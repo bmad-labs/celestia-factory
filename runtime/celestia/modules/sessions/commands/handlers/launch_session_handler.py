@@ -25,7 +25,7 @@ from celestia.shared.domain.repositories.registry_repository import RegistryRepo
 from celestia.shared.domain.repositories.session_env_repository import SessionEnvRepository
 from celestia.shared.domain.repositories.settings_repository import SettingsRepository
 from celestia.shared.domain.rules.claude_provider import ClaudeProvider, key_helper_script
-from celestia.shared.domain.rules.record_files import agent_dir
+from celestia.shared.domain.rules.record_files import agent_dir, lab_of
 from celestia.shared.domain.rules.render_settings import (
     broken_pins,
     holdout_deny_rules,
@@ -149,7 +149,10 @@ class LaunchSessionHandler:
             *self._claude.launch_argv(pin, launch),
         ]
         # D26: every Agent is a pane of its tab, so the view stays at two tabs however many Labs run.
-        pane = self._launch_window(tab_of(command.role), display_name, command.cwd, argv)
+        old_panes = self._session_panes(session_id)
+        pane = self._launch_window(tab_of(command.role), display_name, command.cwd, argv, session_id)
+        if lab_of(command.agent_id) is not None:
+            self._kill_placeholders()
         try:
             started = self._now()
             self._registry.save(
@@ -168,6 +171,9 @@ class LaunchSessionHandler:
             # An unregistered live `claude` would hold its display name and refuse every later start.
             self._tmux.kill_window(pane.window_id)
             raise
+        # The old pane goes only after the new session is registered and recorded; a failed commit
+        # keeps it beside the new pane until the launch retries.
+        self._kill_panes(old_panes - {pane.window_id}, session_id)
         return display_name
 
     def _flagged_resume(self, command: LaunchSessionCommand) -> bool:
@@ -192,14 +198,59 @@ class LaunchSessionHandler:
             session.session_id == command.resume_session_id and session.holdout_read for session in sessions
         )
 
-    def _launch_window(self, tab: str, display_name: str, cwd: Path, argv: list[str]) -> TmuxWindow:
+    def _session_panes(self, session_id: str) -> set[str]:
+        """The panes a relaunch replaces: this session's option, or an older pane of its recorded pid.
+
+        A pane list that fails refuses the launch: a second pane with the same option would follow from
+        guessing, and the kept pane is still there for the next attempt.
+        """
+        try:
+            sessions = self._registry.sessions()
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the registry did not read; no old pane is matched: %r", session_id, error)
+            sessions = []
+        pid = next((session.pid for session in sessions if session.session_id == session_id), None)
+        if not self._tmux.has_session():
+            # The first launch creates the session; there is no pane to replace yet.
+            return set()
+        panes = self._tmux.panes_with_sessions()
+        return {
+            pane_id
+            for pane_id, tagged, pane_pid in panes
+            if tagged == session_id or (not tagged and pid is not None and pane_pid == pid)
+        }
+
+    def _kill_panes(self, pane_ids: set[str], session_id: str) -> None:
+        """Close the replaced panes of one session; a failure is a warning, never a second record."""
+        for pane_id in sorted(pane_ids):
+            try:
+                self._tmux.kill_window(pane_id)
+            except (FactoryError, OSError) as error:
+                logger.warning("the pane %s of session %s was not closed: %r", pane_id, session_id, error)
+
+    def _kill_placeholders(self) -> None:
+        """The first Lab Agent replaces the empty tab's pane, whichever process opened it (tmux.md)."""
+        try:
+            placeholders = self._tmux.placeholders()
+        except (FactoryError, OSError) as error:
+            logger.warning("the placeholder panes did not list: %r", error)
+            return
+        for pane_id in placeholders:
+            try:
+                self._tmux.kill_window(pane_id)
+            except (FactoryError, OSError) as error:
+                logger.warning("the placeholder pane %s was not closed: %r", pane_id, error)
+
+    def _launch_window(
+        self, tab: str, display_name: str, cwd: Path, argv: list[str], session_id: str
+    ) -> TmuxWindow:
         """Open the Agent's pane in `tab`, then prove that pane lives: one retry, then refuse `CF999` (AD-1).
 
         A `claude` that ends at once leaves a dead pane behind; the tick's crash window would resume it
         and spend its retry on the same failure. The read is one `list-panes`, not a wait.
         """
         for _ in range(LAUNCH_ATTEMPTS):
-            window = self._tmux.new_window(tab, cwd, argv)
+            window = self._tmux.new_window(tab, cwd, argv, session_id)
             try:
                 alive = self._window_alive(window.window_id)
             except BaseException:

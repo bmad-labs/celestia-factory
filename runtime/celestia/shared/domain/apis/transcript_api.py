@@ -25,3 +25,10 @@ class TranscriptApi(Protocol):
         overlapping window equally instead of guessing which review spent it.
         """
         ...
+
+    def running_subagents(self, transcript: Path) -> int:
+        """How many subagent calls the transcript's tail starts and never sees end.
+
+        Raises `OSError` when the file exists and cannot be read; the caller prints `0 sub`.
+        """
+        ...

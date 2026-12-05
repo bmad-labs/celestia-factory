@@ -128,3 +128,26 @@ def test_should_give_no_window_when_the_plan_limit_has_no_reset():
 
     # Assert
     assert result.five_hour is None
+
+
+def test_should_read_the_effort_level_when_the_status_line_reports_one():
+    # Arrange
+    document = {"effort": {"level": "high"}}
+
+    # Act
+    result = status_line.effort_of(document)
+
+    # Assert
+    assert result == "high"
+
+
+@pytest.mark.parametrize("document", [{}, {"effort": {}}, {"effort": {"level": ""}}, {"effort": "high"}])
+def test_should_answer_no_effort_when_the_status_line_reports_none(document):
+    # Arrange
+    given = document
+
+    # Act
+    result = status_line.effort_of(given)
+
+    # Assert
+    assert result is None

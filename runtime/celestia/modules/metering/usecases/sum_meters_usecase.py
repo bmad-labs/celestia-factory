@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 from celestia.modules.control.commands.resume_factory_command import ResumeFactoryCommand
 from celestia.modules.metering.models.requests.sum_meters_request import SumMetersRequest
 from celestia.modules.metering.models.responses.meter_response import MeterResponse
+from celestia.modules.metering.usecases.cost_inputs import newest_starts, session_starts
 from celestia.modules.metering.usecases.handle_rate_limit_usecase import REASON as RATE_LIMIT_REASON
 from celestia.modules.metering.usecases.notices import send_notice
 from celestia.shared.bus.command_bus import CommandBus
@@ -43,9 +44,10 @@ logger = logging.getLogger(__name__)
 class SumMetersUseCase:
     """The meter pass (AD-13): sum every reading into `budget.json`, then act on the guard.
 
-    The spend of the day is each session's cumulative reading minus its baseline: a session seen for
-    the first time starts at $0, a new local day starts every baseline at its current reading, and a
-    reading that dropped starts a new baseline and is logged. Only a reading younger than
+    The spend of the day is each session's cumulative reading minus its baseline: a session first seen
+    with a reading of today starts at $0, one first seen with an earlier reading starts at that reading
+    (RD-3), a new local day starts every baseline at its current reading, and a reading that dropped
+    starts a new baseline and is logged. Only a reading younger than
     `METER_READING_MAX_AGE` moves a plan window; the spend counts every reading of the day, because
     money spent is spent even when its session is gone. A write happens only when the document
     changes, because every snapshot version of `budget.json` is kept in `.factory/archive/`.
@@ -143,11 +145,19 @@ class SumMetersUseCase:
         self, state: MeterState | None, readings: Mapping[str, MeterReading], today: str
     ) -> tuple[MeterState, float, dict[str, float]]:
         previous = state.sessions if state is not None else {}
+        registered = (
+            {session.session_id: str(session.role) for session in self._registry.sessions()}
+            if readings
+            else {}
+        )
+        started = self._started_roles() if any(name not in registered for name in readings) else {}
         sessions: dict[str, MeterBaseline] = {}
         by_role: dict[str, float] = {}
         spent_usd = 0.0
         for session_id, reading in readings.items():
-            baseline = self._baseline(session_id, reading, previous.get(session_id), today)
+            baseline = self._baseline(
+                session_id, reading, previous.get(session_id), today, registered, started
+            )
             sessions[session_id] = baseline
             spend = baseline.spend_usd()
             spent_usd += spend
@@ -156,12 +166,20 @@ class SumMetersUseCase:
         return MeterState(today, sessions), round(spent_usd, 4), by_role
 
     def _baseline(
-        self, session_id: str, reading: MeterReading, old: MeterBaseline | None, today: str
+        self,
+        session_id: str,
+        reading: MeterReading,
+        old: MeterBaseline | None,
+        today: str,
+        registered: Mapping[str, str],
+        started: Mapping[str, str],
     ) -> MeterBaseline:
-        role = self._role(session_id, old)
+        role = self._role(session_id, old, registered, started)
         if old is None:
-            # A session is new to the runner: its own cumulative cost started at $0 for that session.
-            return MeterBaseline(reading.cost_usd, 0.0, today, role)
+            # A reading written before today is money already spent: it starts at itself, adding $0.
+            written = reading.written_at.astimezone().date().isoformat()
+            baseline = reading.cost_usd if written < today else 0.0
+            return MeterBaseline(reading.cost_usd, baseline, today, role)
         if old.day != today:
             # The first reading of a new day: today's spend starts here (at most one refresh late).
             return MeterBaseline(reading.cost_usd, reading.cost_usd, today, role)
@@ -175,12 +193,26 @@ class SumMetersUseCase:
             return MeterBaseline(reading.cost_usd, reading.cost_usd, today, role)
         return MeterBaseline(reading.cost_usd, old.baseline_usd, today, role)
 
-    def _role(self, session_id: str, old: MeterBaseline | None) -> str | None:
-        """The Role of the session now; a session that already ended keeps the Role it had."""
-        for session in self._registry.sessions():
-            if session.session_id == session_id:
-                return str(session.role)
+    def _role(
+        self,
+        session_id: str,
+        old: MeterBaseline | None,
+        registered: Mapping[str, str],
+        started: Mapping[str, str],
+    ) -> str | None:
+        """The Role of the session now; one no longer registered keeps the Role of its own start line."""
+        role = registered.get(session_id) or started.get(session_id)
+        if role is not None:
+            return role
         return old.role if old is not None else None
+
+    def _started_roles(self) -> dict[str, str]:
+        """The Role of every session the `sessions.jsonl` lines name, newest start per id."""
+        return {
+            start.session_id: str(start.role)
+            for start in newest_starts(session_starts(self._records))
+            if start.role is not None
+        }
 
     def _save_state(self, previous: MeterState | None, state: MeterState) -> None:
         if previous == state:

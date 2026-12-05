@@ -14,6 +14,7 @@ from celestia.shared.domain.constants.timings import (
     AGENTS_FAILURES_BEFORE_PROBLEM,
     LAUNCH_CRASH_WINDOW,
 )
+from celestia.shared.domain.entities.meter import moment_of
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode
@@ -26,8 +27,13 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.inbox import inbox_log, notice, summary
+from celestia.shared.domain.rules.pane_end_line import pane_end_line
 from celestia.shared.domain.rules.record_files import agent_dir
-from celestia.shared.domain.rules.session_end import session_end_fields, session_end_request_id
+from celestia.shared.domain.rules.session_end import (
+    recorded_end_reason,
+    session_end_fields,
+    session_end_request_id,
+)
 from celestia.shared.domain.rules.session_health import is_early_crash, verdict_for
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.session_verdict import EndReason
@@ -131,17 +137,18 @@ class RefreshSessionStatusUseCase:
                     stopped.append(entry.agent_id)
                     if verdict.end_reason == "crash" and fresh:
                         tails[entry.agent_id] = self._report_crash(entry, record, now)
+                    self._print_end(entry, record)
                 elif verdict.end_reason is not None:
                     record, fresh = self._end(entry, verdict.end_reason, now)
                     if not fresh:
-                        # An earlier tick recorded this launch's end: nothing is left to resume.
+                        # An Agent's own process wrote this end (`story-end`): its pane still takes the line.
+                        self._print_end(entry, record)
                         continue
                     ended.append(entry.agent_id)
-                    if verdict.end_reason == "crash" and fresh:
-                        # Read the lines and tell the DM before the window goes with its pane.
+                    if verdict.end_reason == "crash":
+                        # Read the lines and tell the DM before the pane takes its end line.
                         tails[entry.agent_id] = self._report_crash(entry, record, now)
-                        # A dead pane leaves its window behind: the runner would collect one per crash.
-                        self._tmux.kill_window(entry.window_id)
+                    self._print_end(entry, record)
                     if entry.role is Role.DEV:
                         # Its worktree is one Story's and the registry holds no `cwd`: only a new
                         # session brings it back, and the reconcile dispatches that one (AD-1, D5).
@@ -209,6 +216,16 @@ class RefreshSessionStatusUseCase:
             if first is None:
                 raise
             return first, False
+
+    def _print_end(self, entry: Session, record: Record) -> None:
+        """Keep the dead pane and print its end line, from the record's own reason and time (RD-5)."""
+        reason = recorded_end_reason(record)
+        line = pane_end_line(reason, moment_of(record.time) or self._now())
+        try:
+            if not self._tmux.print_pane_end(entry.window_id, entry.session_id, line, entry.pid):
+                logger.debug("%s: window %s was already gone", entry.agent_id, entry.window_id)
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: window %s was not kept: %r", entry.agent_id, entry.window_id, error)
 
     def _report_crash(self, entry: Session, record: Record, now: datetime) -> str:
         """Keep the pane's last lines and tell the Delivery Manager; a gone pane keeps nothing.
