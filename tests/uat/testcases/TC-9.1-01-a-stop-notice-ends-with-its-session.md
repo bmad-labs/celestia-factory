@@ -1,7 +1,7 @@
 # TC-9.1-01: A stop notice ends with its session
 
 Proves Story 9.1 (`epics.md:2218-2244`; CAP-1 `SPEC.md:31-42`; FR-36, NFR-4; AD-1, AD-10; RD-4): every
-shutdown notice carries the session it was written for, a resumed session hides and acknowledges the
+shutdown notice carries the session it was written for, a restarted session hides and acknowledges the
 notice from its earlier run while it takes the next item, and an open Lab's App Validator comes back with
 `celestia start`.
 
@@ -58,20 +58,32 @@ holds one record per Agent, and each record's `session_id` equals the same Agent
 
 ---
 
-### Scenario 2: A resumed session hides the stop notice and takes the next item
+### Scenario 2: A restarted session hides the stop notice and takes the next item
 
 **Priority**: Critical
 **Design Ref**: `epics.md:2228-2234`; CAP-1 `SPEC.md:31-42`; AD-1, RD-4; G2
 
 **Given** the stop from Scenario 1 has ended, and the stop notices are in each Agent's inbox  
 ```bash
-export FACTORY_HOME RUN_DIR
-ROLE="${ROLE:?export ROLE to a shared Agent the case resumes, such as review-lead}"
+export PROJECT_ROOT FACTORY_HOME RUN_DIR
+cat > "$RUN_DIR/evidence/tc-9102-stopped.sh" <<'SH'
+#!/bin/sh
+if [ -f "$FACTORY_HOME/registry/stop.json" ] &&
+  jq -e '.stopping == true' "$FACTORY_HOME/registry/stop.json" >/dev/null 2>&1; then
+  exit 1
+fi
+if [ -f "$FACTORY_HOME/registry/sessions.json" ]; then
+  jq -e '(.sessions | length) == 0' "$FACTORY_HOME/registry/sessions.json" >/dev/null 2>&1 || exit 1
+fi
+SH
+chmod +x "$RUN_DIR/evidence/tc-9102-stopped.sh"
+"$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 240 2 -- "$RUN_DIR/evidence/tc-9102-stopped.sh"
+ROLE="${ROLE:?export ROLE to a shared Agent the case restarts, such as review-lead}"
 OLD_NOTICE="$(grep '"item":"notice"' "$FACTORY_HOME/factory/agents/$ROLE/inbox.jsonl" | tail -1 | jq -r .id)"
 OLD_SESSION="$(grep '"item":"notice"' "$FACTORY_HOME/factory/agents/$ROLE/inbox.jsonl" | tail -1 | jq -r .session_id)"
 printf '%s\n%s\n' "$OLD_NOTICE" "$OLD_SESSION" > "$RUN_DIR/evidence/tc-9102-old-notice.txt"
 ```  
-**When** `celestia start` launches the court again, the Agent resumes that session, and the Delivery Manager dispatches the next Story to it  
+**When** `celestia start` launches the court again, the Role starts a fresh session, and the Delivery Manager dispatches the next Story to it  
 ```bash
 export FACTORY_HOME RUN_DIR ROLE OLD_NOTICE OLD_SESSION
 celestia start "$PRODUCT_ROOT/.ai-aftifacts/planning-artifacts" > "$RUN_DIR/evidence/tc-9102-start.txt" 2>&1
@@ -79,13 +91,15 @@ celestia status --json > "$RUN_DIR/evidence/tc-9102-status.json"
 jq -r --arg a "$ROLE" '.sessions[] | select(.agent_id == $a) | [.session_id, .status] | @tsv' \
   "$FACTORY_HOME/registry/sessions.json" > "$RUN_DIR/evidence/tc-9102-session-after.txt"
 ```  
-**Then** the Agent's latest `session.started` for the resumed id is later than the old notice  
+**Then** the Agent's latest `session.started` is later than the old notice  
 (verify: `grep '"kind":"session.started"' "$FACTORY_HOME/factory/agents/$ROLE/sessions.jsonl" | tail -1 | jq -r .time`
 is later than the old notice's `time` in
 `grep '"item":"notice"' "$FACTORY_HOME/factory/agents/$ROLE/inbox.jsonl" | tail -1 | jq -r .time`)  
 
-**And** the resumed session keeps the id the stop ended  
-(verify: the first field of `$RUN_DIR/evidence/tc-9102-session-after.txt` equals `$OLD_SESSION`)  
+**And** the Role is started fresh, not resumed with the id the stop ended  
+(verify: the first field of `$RUN_DIR/evidence/tc-9102-session-after.txt` does not equal `$OLD_SESSION`, and
+`grep '"kind":"session.started"' "$FACTORY_HOME/factory/agents/$ROLE/sessions.jsonl" | tail -1 | jq -r .resumed`
+is `false`)  
 
 **And** the Agent's first `agent.inbox` call acknowledges the old notice and does not return it  
 (verify: the newest `"kind":"inbox.acked"` record in `$FACTORY_HOME/factory/agents/$ROLE/inbox.jsonl` holds
@@ -104,15 +118,18 @@ Agent's transcript shows its turn on that item)
 **Priority**: Critical
 **Design Ref**: `epics.md:2236-2239`; CAP-1 `SPEC.md:31-42`; D17, AD-1; G3
 
-**Given** the stop from Scenario 1 ended the Lab's App Validator, and `labs.jsonl` still holds the open Lab  
+**Given** the court is stopped again, `labs.jsonl` still holds the open Lab, and its last line is torn  
 ```bash
-export FACTORY_HOME RUN_DIR
+export PROJECT_ROOT FACTORY_HOME RUN_DIR
 LAB_ID="${LAB_ID:?export LAB_ID to the open Lab}"
 grep '"kind":"lab.created"' "$FACTORY_HOME/factory/labs.jsonl" | tail -1 \
   > "$RUN_DIR/evidence/tc-9103-lab.json"
 printf '%s-validator\n' "$LAB_ID" > "$RUN_DIR/evidence/tc-9103-agent.txt"
 OLD_VALIDATOR_SESSION="$(awk -v a="$LAB_ID-validator" '$1 == a {print $2}' "$RUN_DIR/evidence/tc-9101-sessions.txt")"
 test -n "$OLD_VALIDATOR_SESSION"
+test "$OLD_VALIDATOR_SESSION" = "$(grep '"kind":"session.started"' "$FACTORY_HOME/factory/labs/$LAB_ID/agents/$LAB_ID-validator/sessions.jsonl" | tail -1 | jq -r .session_id)"
+cp "$FACTORY_HOME/factory/labs.jsonl" "$RUN_DIR/evidence/tc-9103-labs-before.jsonl"
+printf '{"kind":"lab.created"' >> "$FACTORY_HOME/factory/labs.jsonl"
 celestia stop > "$RUN_DIR/evidence/tc-9103-stop.txt" 2>&1 || true
 cat > "$RUN_DIR/evidence/tc-9103-gone.sh" <<'SH'
 #!/bin/sh
@@ -120,7 +137,7 @@ cat > "$RUN_DIR/evidence/tc-9103-gone.sh" <<'SH'
   "$FACTORY_HOME/registry/sessions.json" >/dev/null
 SH
 chmod +x "$RUN_DIR/evidence/tc-9103-gone.sh"
-"$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 180 2 -- "$RUN_DIR/evidence/tc-9103-gone.sh"
+"$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 240 2 -- "$RUN_DIR/evidence/tc-9103-gone.sh"
 ```  
 **When** `celestia start` runs again  
 ```bash
@@ -139,6 +156,11 @@ and `grep '"kind":"session.started"' "$FACTORY_HOME/factory/labs/$LAB_ID/agents/
 
 **And** `start` names it in its own answer  
 (verify: `grep -c "App Validator\\|$(cut -f3 "$RUN_DIR/evidence/tc-9103-validator.txt")" "$RUN_DIR/evidence/tc-9103-start.txt"` prints a number above `0`)  
+
+**And** the torn line opens one `labs` health problem that matches what `start` did  
+(verify: `jq -r '.problems[] | select(.key == "labs") | .message' "$FACTORY_HOME/registry/health.json"` names the
+unreadable `labs.jsonl` line and does not say "no open Lab it names was checked", because the readable Lab's
+App Validator was launched in the first Then)  
 
 ---
 
@@ -183,6 +205,7 @@ is not `true`)
 ## Cleanup
 
 - [ ] Stop the court with `celestia stop`; leave its records in place.  
+- [ ] Restore `labs.jsonl` from `$RUN_DIR/evidence/tc-9103-labs-before.jsonl` if Scenario 3 appended the torn line.  
 - [ ] Keep the run's evidence folder.  
 - [ ] Restore any config value changed for the run, and say so in the summary.  
 - [ ] Stop the VM with `tart-box stop`, then write the result after `tart-box status` says it is off.  
