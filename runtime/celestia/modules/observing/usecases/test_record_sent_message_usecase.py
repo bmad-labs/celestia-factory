@@ -124,6 +124,32 @@ def test_should_write_one_message_item_and_wake_the_dm_when_a_direct_message_arr
     )
 
 
+def test_should_record_the_dm_when_the_receiver_is_a_labs_termset_title():
+    # Arrange: a restarted Validator lists as the Term Set title, not its `lab.created` name.
+    term_set = TermSet(
+        "teyvat",
+        "Name this Domain.",
+        {"lab": "Domain", "delivery-manager": "Domain Keeper", "review-lead": "Neuvillette", "po": "Nahida"},
+    )
+    records = FakeRecords()
+    records.paths["labs.jsonl"] = [LAB]
+    bus = FakeBus()
+    target = RecordSentMessageUseCase(
+        records, FakeConfig(term_set), FakeHealth(), FakeRegistry(), bus, lambda: NOW, lambda: "abc"
+    )
+
+    # Act
+    target.execute(_request(to="Domain 1 App Validator"), "delivery-manager")
+
+    # Assert
+    [channel] = [record for path, record in records.appended if path.startswith("channels/")]
+    assert channel.fields["to"] == ["lab-1-validator"]
+    [item] = records.records(inbox_log("lab-1-validator"))
+    assert item.fields["to"] == "lab-1-validator"
+    [command] = bus.commands
+    assert command.agent_id == "lab-1-validator"
+
+
 def test_should_write_no_second_item_or_wake_when_the_same_message_is_reported_again(tmp_path):
     # Arrange
     records = JsonlRecordRepository(tmp_path, FakeJournal(), JsonschemaValidator(), lambda: NOW)

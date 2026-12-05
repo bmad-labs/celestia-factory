@@ -34,6 +34,7 @@ def display_name_index(term_set: TermSet, lab_records: Iterable[Record]) -> dict
     """
     names = {name: fixed_id for fixed_id, name in term_set.display_names.items() if _is_agent(fixed_id)}
     names.update(_lab_names(lab_records))
+    names.update(_lab_titles(term_set, lab_records))
     return names
 
 
@@ -65,3 +66,20 @@ def _lab_names(lab_records: Iterable[Record]) -> dict[str, str]:
             if isinstance(name, str) and name:
                 names[name] = f"{lab_id}-{member}"
     return names
+
+
+def _lab_titles(term_set: TermSet, lab_records: Iterable[Record]) -> dict[str, str]:
+    """The Term Set's own title for each open Lab member (`Domain 1 App Validator`), keyed the same way.
+
+    A restarted session can list under that title instead of the name `lab.created` holds, and a DM that
+    addresses the title must still reach the fixed id (FR-37).
+    """
+    titles: dict[str, str] = {}
+    for lab_id in _open_labs(lab_records):
+        for member, _ in LAB_MEMBERS:
+            fixed_id = f"{lab_id}-{member}"
+            try:
+                titles[term_set.display_name(fixed_id)] = fixed_id
+            except ValueError:
+                continue
+    return titles
