@@ -2240,6 +2240,55 @@ def test_should_accept_an_old_submitted_lab_create_without_pronoun_fields_when_i
     )
 
 
+def test_should_refuse_a_previous_name_pronouns_row_when_it_is_rebuilt():
+    # Arrange
+    record = Record.create(
+        "delivery-manager",
+        "request.submitted",
+        "delivery-manager:request:lab-create:round2",
+        {
+            "action": "lab-create",
+            "lab_id": "lab-1",
+            "work_unit": UNIT,
+            "names": {"lab": "Liyue", "dev": "Keqing (she/her)", "validator": "Ganyu (he/him)"},
+        },
+        NOW,
+    )
+
+    # Act
+    with pytest.raises(FactoryError) as caught:
+        _request_from(record)
+
+    # Assert
+    assert caught.value.error_code is ErrorCode.INPUT_INVALID
+    assert "names.dev holds the old `Name (pronouns)` shape" in caught.value.message
+
+
+def test_should_refuse_a_row_with_one_pronoun_field_when_it_is_rebuilt():
+    # Arrange
+    record = Record.create(
+        "delivery-manager",
+        "request.submitted",
+        "delivery-manager:request:lab-create:partial",
+        {
+            "action": "lab-create",
+            "lab_id": "lab-1",
+            "work_unit": UNIT,
+            "names": dict(LAB_NAMES),
+            "dev_pronouns": "she/her",
+        },
+        NOW,
+    )
+
+    # Act
+    with pytest.raises(FactoryError) as caught:
+        _request_from(record)
+
+    # Assert
+    assert caught.value.error_code is ErrorCode.INPUT_INVALID
+    assert "one pronoun field" in caught.value.message
+
+
 def test_should_accept_a_replay_when_each_members_pronouns_match_their_own_name(tmp_path):
     # Arrange
     world = _world(tmp_path)
@@ -2259,6 +2308,25 @@ def test_should_accept_a_replay_when_each_members_pronouns_match_their_own_name(
     assert result.to_data()["state"] == "accepted"
     assert "code" not in result.to_data()
     assert len(_lab_records(world, "lab.created")) == 1
+
+
+def test_should_strip_a_padded_pronoun_when_a_lab_is_created(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    names = {
+        "lab": "Liyue",
+        "dev": {"name": "Keqing", "pronouns": "  she/her  "},
+        "validator": "Ganyu",
+    }
+
+    # Act
+    world.target.execute(_lab_request(names=names))
+
+    # Assert
+    [created] = _lab_records(world, "lab.created")
+    [submitted] = _records_of(world.records, "request.submitted")
+    assert created.fields["dev_pronouns"] == "she/her"
+    assert submitted.fields["dev_pronouns"] == "she/her"
 
 
 def test_should_refuse_cf101_when_a_member_name_holds_the_prose_form(tmp_path):

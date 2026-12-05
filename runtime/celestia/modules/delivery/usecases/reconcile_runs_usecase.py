@@ -24,6 +24,7 @@ from celestia.shared.domain.rules.live_session import live_dev_session
 from celestia.shared.domain.rules.story_worktree import story_worktree
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 logger = logging.getLogger(__name__)
@@ -177,7 +178,8 @@ def _request_from(record) -> ExecuteRequestRequest:
 
     The record keeps the bare names and the two pronouns apart, so the rebuild puts the object form back
     and the replayed ask writes the same record. A record written before the pronoun fields keeps its bare
-    names and replays without them, so its identity does not change.
+    names and replays without them, so its identity does not change. A row that holds only one pronoun
+    field, or the round-2 `Name (pronouns)` names, is refused with a sentence rather than dropped.
     """
     fields = record.fields
     params = {"request_id": record.request_id}
@@ -186,10 +188,27 @@ def _request_from(record) -> ExecuteRequestRequest:
     names = request.names
     if not isinstance(names, dict):
         return request
-    carried = all(isinstance(fields.get(f"{member}_pronouns"), str) for member in ("dev", "validator"))
-    if not carried:
+    members = ("dev", "validator")
+    held = [member for member in members if isinstance(fields.get(f"{member}_pronouns"), str)]
+    if len(held) == 1:
+        raise FactoryError(
+            ErrorCode.INPUT_INVALID,
+            "request.submitted: a lab-create row holds one pronoun field; hold both or neither",
+        )
+    if not held:
+        old = [
+            member
+            for member in members
+            if isinstance(names.get(member), str) and ("(" in names[member] or ")" in names[member])
+        ]
+        if old:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"request.submitted: names.{old[0]} holds the old `Name (pronouns)` shape; "
+                "resend the lab-create",
+            )
         return replace(request, carry_pronouns=False)
     bare = {key: name_of(value) for key, value in names.items()}
-    for member in ("dev", "validator"):
-        bare[member] = {"name": bare[member], "pronouns": fields[f"{member}_pronouns"]}
+    for member in members:
+        bare[member] = {"name": bare[member], "pronouns": fields[f"{member}_pronouns"].strip()}
     return replace(request, names=bare)

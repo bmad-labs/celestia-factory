@@ -559,13 +559,14 @@ def test_should_refuse_cf608_when_a_term_set_entry_has_pronouns_that_are_not_a_s
     assert error.message == "term-sets/teyvat.toml: names.po.pronouns: the pronouns must be a string"
 
 
-def test_should_refuse_cf608_when_a_term_set_entry_has_blank_pronouns(node_config):
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_should_refuse_cf608_when_a_term_set_entry_has_blank_pronouns(node_config, blank):
     # Arrange
     path = node_config / "term-sets" / "teyvat.toml"
     path.write_text(
         path.read_text(encoding="utf-8").replace(
             'po = { name = "Nahida", pronouns = "she/her" }',
-            'po = { name = "Nahida", pronouns = "" }',
+            f'po = {{ name = "Nahida", pronouns = "{blank}" }}',
         ),
         encoding="utf-8",
     )
@@ -619,6 +620,67 @@ def test_should_refuse_cf608_when_a_term_set_entry_has_pronouns_longer_than_fort
     assert error.message == (
         "term-sets/teyvat.toml: names.po.pronouns: the pronouns must be 1 to 40 characters"
     )
+
+
+def test_should_refuse_cf608_when_a_term_set_display_name_holds_the_prose_form(node_config):
+    # Arrange
+    path = node_config / "term-sets" / "teyvat.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            'po = { name = "Nahida", pronouns = "she/her" }',
+            'po = { name = "Product Owner (they/them)", pronouns = "they/them" }',
+        ),
+        encoding="utf-8",
+    )
+
+    # Act
+    with pytest.raises(ConfigError) as caught:
+        load_config(node_config, AcceptingValidator())
+
+    # Assert
+    error = caught.value
+    assert error.error_code is ErrorCode.CONFIG_INVALID
+    assert error.message == "term-sets/teyvat.toml: names.po: the display name may not hold parentheses"
+
+
+def test_should_refuse_cf608_when_a_term_set_display_name_is_only_zero_width(node_config):
+    # Arrange
+    path = node_config / "term-sets" / "teyvat.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            'po = { name = "Nahida", pronouns = "she/her" }',
+            'po = { name = "\u200b", pronouns = "they/them" }',
+        ),
+        encoding="utf-8",
+    )
+
+    # Act
+    with pytest.raises(ConfigError) as caught:
+        load_config(node_config, AcceptingValidator())
+
+    # Assert
+    error = caught.value
+    assert error.error_code is ErrorCode.CONFIG_INVALID
+    assert error.message == "term-sets/teyvat.toml: names.po: the display name must not be blank"
+
+
+def test_should_trim_a_padded_display_name_when_a_term_set_loads(node_config):
+    # Arrange
+    path = node_config / "term-sets" / "teyvat.toml"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            'po = { name = "Nahida", pronouns = "she/her" }',
+            'po = { name = "  Nahida  ", pronouns = "she/her" }',
+        ),
+        encoding="utf-8",
+    )
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    assert config.term_set.display_names["po"] == "Nahida"
+    assert config.term_set.names["po"]["name"] == "Nahida"
 
 
 def test_should_refuse_cf608_when_a_term_set_entry_has_a_blank_display_name(node_config):

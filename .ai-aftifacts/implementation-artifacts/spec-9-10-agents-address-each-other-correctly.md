@@ -51,9 +51,11 @@ has none.
 
 - **Loader.** `_load_term_set` keeps the stored value per fixed id instead of flattening it to a string.
   `display_names` normalises through `name_of`, which strips both forms; `pronouns_of` strips a value and
-  falls back to `they/them`. A non-string, blank, too-long, whitespace-only name or duplicate-name entry
-  is `CF608` naming the file and key, before a reader sees the entry. The pronoun rule is the schemas'
-  rule: a string of 1 to 40 characters, so a prompt-legal value such as `she/her (preferred)` loads.
+  falls back to `they/them`. A non-string, blank, too-long, whitespace-only, zero-width-only or
+  duplicate-name entry is `CF608` naming the file and key, before a reader sees the entry; a name that
+  holds `(` or `)` is also refused, so a Term Set cannot take a member's `Name (pronouns)` prose form.
+  The stored name is trimmed. The pronoun rule is the schemas' rule: a string of 1 to 40 characters,
+  so a prompt-legal value such as `she/her (preferred)` loads.
 - **Shipped sets.** All nine entries in each set are objects. Teyvat uses the character's pronouns where
   the set knows them (`Neuvillette` he/him, `Nahida` she/her, `Zhongli` he/him) and `they/them` for the
   Factory, the terms and `Asmoday`; the Enterprise set uses `they/them` throughout. The User entry is
@@ -67,11 +69,13 @@ has none.
   that holds parentheses is refused `CF101`, so the prose form cannot collide with a bare name.
   `request.submitted` keeps `names` bare and carries `dev_pronouns`/`validator_pronouns` beside it;
   `_request_from` rebuilds the `{name, pronouns}` shape from those fields, so a crash replay writes the
-  same record. An old record without the fields replays with bare names and no pronoun fields. A
-  corrected retry is other input (`CF104`); a replay with a new request id and a changed pronoun is
-  `CF101`, and its message prints the pronouns. `lab.created` keeps the two fields apart.
-- **Record schema.** `P_REQUEST_SUBMITTED` gains the two optional pronoun fields beside `names`, and the
-  generated `request.submitted.md` lists them.
+  same record. An old main-era record without the fields replays with bare names and no pronoun fields.
+  A row that holds one pronoun field, or the round-2 `Name (pronouns)` names, is refused with a sentence
+  naming the shape rather than silently dropped. A corrected retry is other input (`CF104`); a replay
+  with a new request id and a changed pronoun is `CF101`, and its message prints the pronouns.
+  `lab.created` keeps the two fields apart.
+- **Record schema.** `P_REQUEST_SUBMITTED` gains the two optional pronoun fields beside `names`, required
+  together or not at all; the generated `request.submitted.md` lists them.
 - **Addressing.** The common clause in the seven Role skills reads the pronouns beside the Term Set name,
   reads `dev_pronouns`/`validator_pronouns` from `lab.created` with a `they/them` fallback for an older
   row, and uses `they/them` for an absent User entry. It says `SendMessage` takes the bare display name;
@@ -102,7 +106,7 @@ assert {'teyvat': ['factory', 'operations-director', ...], ...} == {'teyvat': []
 | --- | --- | --- |
 | 1 | `ruff format --check` | 1151 files already formatted |
 | 2 | `ruff check` | All checks passed! |
-| 3 | `pytest` | **6730 passed, 0 failed** (6 min 34 s) |
+| 3 | `pytest` | **6738 passed, 0 failed** (6 min 46 s) |
 | 4 | `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
 
 **AC result:**
@@ -164,3 +168,21 @@ pronoun fields; no `epics.md` or harness edit.
 | UAT scenario 1 | reads the two shipped files, not every file in the product config | the case's own precondition and scenario |
 | Replay log message | the warning names the request id, its action and the error | `test_should_name_the_action_when_a_replay_is_refused` |
 | UAT user-set assumption | the case requires a non-empty User value, not `they/them` | the case's own scenario 1 |
+
+## Fix round 3
+
+All gates green on the fix commit: `ruff format --check` 1151 files, `ruff check` clean,
+`pytest` 6738 passed, `node --test` 37 pass.
+
+A `request.submitted` row in the round-2 `Name (pronouns)` shape is **refused**, not parsed: the
+rebuild raises `CF101` with a sentence naming that shape, so a crash from the round-2 code asks for a
+new ask instead of silently double-formatting. A row with one pronoun field is refused the same way,
+and `P_REQUEST_SUBMITTED` makes the two fields depend on each other.
+
+| Row | Fix | Test that fails when reverted |
+| --- | --- | --- |
+| Term Set names | a `Name (pronouns)` form or any `(`/`)` is `CF608`; zero-width-only is blank `CF608`; stored names are trimmed | `test_should_refuse_cf608_when_a_term_set_display_name_holds_the_prose_form`, `test_should_refuse_cf608_when_a_term_set_display_name_is_only_zero_width`, `test_should_trim_a_padded_display_name_when_a_term_set_loads`, `test_should_refuse_cf608_when_a_term_set_entry_has_a_blank_display_name` |
+| Pronoun pair | `P_REQUEST_SUBMITTED` requires both fields or neither; the rebuild refuses a partial pair instead of dropping both; values are stripped | `test_should_refuse_a_submitted_lab_create_with_one_pronoun_field_when_the_schema_is_read`, `test_should_refuse_a_row_with_one_pronoun_field_when_it_is_rebuilt`, `test_should_strip_a_padded_pronoun_when_a_lab_is_created` |
+| Blank pronouns at load | a blank or whitespace `pronouns` is `CF608` before any request | `test_should_refuse_cf608_when_a_term_set_entry_has_blank_pronouns` (both `""` and `"   "`) |
+| Old submitted row | the round-2 `Name (pronouns)` row is refused with a sentence naming the shape | `test_should_refuse_a_previous_name_pronouns_row_when_it_is_rebuilt` |
+| Docstrings | `pronouns_of`, `pronouns_are_valid` and `_check_same_lab` state the current rules | the tests above; no separate wording test |
