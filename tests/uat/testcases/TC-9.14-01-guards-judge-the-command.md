@@ -43,9 +43,11 @@ mkdir -p "$RUN_DIR/evidence"
 - [ ] The hook script exists and answers: `test -x "$HOOK"` and `"$HOOK" --help` names `pre-tool-use`  
 - [ ] The worktree exists: `test -d "$WORKTREE"`  
 - [ ] The spool is empty or absent before the run: `test ! -s "$FACTORY_HOME/spool/hooks.jsonl"`  
+- [ ] The runner is stopped (`celestia stop`), so any alert a refusal writes lands in
+  `spool/hooks.jsonl`, the one place the no-alert checks read  
 - [ ] This branch's parser is the one the hook runs:
   `grep -c "GhCommand.UNPARSEABLE" "$FACTORY_HOME/runtime/$(jq -r .sha "$FACTORY_HOME/registry/runtime.json")/celestia/shared/domain/rules/gh_write_command.py"`
-  prints `1`  
+  prints `3`  
 
 ---
 
