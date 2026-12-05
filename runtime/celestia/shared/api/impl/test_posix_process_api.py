@@ -3,17 +3,12 @@ import time
 
 import pytest
 
-from celestia.shared.api.impl.posix_process_api import PosixProcessApi
+from celestia.shared.api.impl.posix_process_api import PosixProcessApi, _elapsed_seconds
 from celestia.shared.api.impl.run_fakes import FakeRun
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
-PS_TABLE = (
-    "  100     1 Mon Nov  2 07:00:00 2026\n"
-    "  300   100 Mon Nov  2 08:00:00 2026\n"
-    "  200   100 Mon Nov  2 09:00:00 2026\n"
-    "  400     1 Mon Nov  2 10:00:00 2026\n"
-)
+PS_TABLE = "  100     1 10:00:00\n  300   100 02:00:00\n  200   100 01:00:00\n  400     1 00:10:00\n"
 
 
 def _sleeping_child() -> subprocess.Popen:
@@ -31,9 +26,9 @@ def test_should_list_each_direct_child_when_ps_prints_the_table():
     assert result == [300, 200]
 
 
-def test_should_list_the_oldest_child_first_when_start_time_disagrees_with_pid_order():
+def test_should_list_the_oldest_child_first_when_elapsed_time_disagrees_with_pid_order():
     # Arrange
-    table = "  200   100 Mon Nov  2 09:00:00 2026\n  300   100 Mon Nov  2 08:00:00 2026\n"
+    table = "  200   100 01:00:00\n  300   100 02:00:00\n"
     target = PosixProcessApi(FakeRun(lambda argv: (0, table, "")))
 
     # Act
@@ -41,6 +36,17 @@ def test_should_list_the_oldest_child_first_when_start_time_disagrees_with_pid_o
 
     # Assert
     assert result == [300, 200]
+
+
+def test_should_read_a_days_elapsed_time_without_a_locale():
+    # Arrange
+    target = _elapsed_seconds
+
+    # Act
+    seconds = target("1-02:03:04")
+
+    # Assert
+    assert seconds == 93784
 
 
 def test_should_raise_cf999_when_ps_fails():

@@ -101,13 +101,13 @@ ImportError: cannot import name 'BLOCKED_SESSION' from
 | --- | --- | --- |
 | 1 | `ruff format --check` | 1138 files already formatted |
 | 2 | `ruff check` | All checks passed! |
-| 3 | `pytest` | **6257 passed, 0 failed** (5 min 59 s) |
+| 3 | `pytest` | **6263 passed, 0 failed** (5 min 53 s) |
 | 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
 
-Targeted suites after fix round 2: `test_health_digest.py` 44,
-`test_run_health_digest_usecase.py` 43, `test_contacts_seed.py` 4, `test_plan_review_request.py` 21,
-`test_health_digest_skill.py` 7, `test_posix_process_api.py` — 143 together, and the delivery suite at
-263 passed.
+Targeted suites after fix round 3: `test_health_digest.py` 45,
+`test_run_health_digest_usecase.py` 45, `test_contacts_seed.py` 4, `test_plan_review_request.py` 26,
+`test_health_digest_skill.py` 19, `test_posix_process_api.py` 10 — 149 together, and the delivery suite
+at 263 passed.
 
 **AC result:**
 
@@ -120,8 +120,9 @@ Targeted suites after fix round 2: `test_health_digest.py` 44,
 | 9.5-5 | PASS — both Lab members and the DM gain each other; an existing list is kept |
 | 9.5-6 | PASS — one `blocked-session` names the waiting Agent; the DM `health` item is the notice |
 
-**UAT:** `TC-9.5-01` is `NOT RUN`: the case is drivable on `factory-lab`, but no court was started for this
-Story. No guest VM was started and no `tests/uat/run/` folder was written.
+**UAT:** `TC-9.5-01` is `NOT RUN` (drivable, unscheduled) — the corrected case reads the registry's
+`blocked` status and its `.sessions[]`, and its harness gate is `PARTIAL`. No court was started for this
+Story, and no `tests/uat/run/` folder was written.
 
 **Pre-existing main break.** `main` at `c1b09141` applied clause 22 to the design's CF610 row, but the
 runtime message still named no setup slug, so `test_error_codes.py` failed before any Story 9.5 change.

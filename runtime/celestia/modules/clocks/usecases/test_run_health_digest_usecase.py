@@ -1124,7 +1124,7 @@ def test_should_item_only_the_new_agent_row_when_an_acked_scheduled_row_still_ri
 def test_should_write_the_blocked_session_row_on_a_non_due_pass():
     # Arrange
     blocked = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BLOCKED, story_id=None)
-    records, _, _, target = _case(
+    records, checks, _, target = _case(
         seeded={"health.jsonl": [_digest(minutes_ago=14)]},
         sessions=[blocked],
         locks=FakeLocks(held={SESSION}),
@@ -1136,6 +1136,8 @@ def test_should_write_the_blocked_session_row_on_a_non_due_pass():
 
     # Assert
     [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert saved.request_id.startswith("runner:health-early:")
+    assert checks.asked == []
     assert ("blocked-session", "po") in [
         (problem["check"], problem["subject"]) for problem in saved.fields["problems"]
     ]
@@ -1150,7 +1152,7 @@ def test_should_write_the_help_request_row_on_a_non_due_pass():
         {"step": "lab", "helpers": ["po"]},
         NOW - timedelta(minutes=1),
     )
-    records, _, _, target = _case(
+    records, checks, _, target = _case(
         seeded={"health.jsonl": [_digest(minutes_ago=14)], HELP_LOG: [request]},
         awake_by_moment={NOW - timedelta(minutes=14): timedelta(minutes=14)},
     )
@@ -1160,6 +1162,8 @@ def test_should_write_the_help_request_row_on_a_non_due_pass():
 
     # Assert
     [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert saved.request_id.startswith("runner:health-early:")
+    assert checks.asked == []
     assert ("health-problem", f"po:{request.id}") in [
         (problem["check"], problem["subject"]) for problem in saved.fields["problems"]
     ]
@@ -1204,3 +1208,51 @@ def test_should_skip_a_busy_entry_whose_session_is_no_longer_live():
     # Assert
     [saved] = [record for path, record in records.appended if path == "health.jsonl"]
     assert "hung-session" not in [problem["check"] for problem in saved.fields["problems"]]
+
+
+def test_should_report_a_message_item_when_its_agent_has_no_live_session():
+    # Arrange
+    review_lead = make_session(
+        "review-lead", Role.REVIEW_LEAD, SESSION, PID, status=SessionStatus.IDLE, story_id=None
+    )
+    item = Record.create(
+        "po",
+        "inbox.item",
+        "po:channel-item:message-1:review-lead",
+        {"to": "review-lead", "item": "message", "ref": "message-1", "summary": "Review the Plan PR"},
+        NOW - timedelta(minutes=2),
+    )
+    records, _, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)], inbox_log("review-lead"): [item]},
+        sessions=[review_lead],
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    [problem] = [entry for entry in saved.fields["problems"] if entry["check"] == "health-problem"]
+    assert problem["subject"] == f"review-lead:{item.id}"
+    assert "no live session" in problem["detail"]
+
+
+def test_should_name_a_duplicate_agent_once_when_a_non_due_pass_items_it():
+    # Arrange
+    first = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BLOCKED, story_id=None)
+    second = make_session("po", Role.PO, "second-session", 48212, status=SessionStatus.BLOCKED, story_id=None)
+    records, _, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=14)]},
+        sessions=[first, second],
+        locks=FakeLocks(held={SESSION, "second-session"}),
+        awake_by_moment={NOW - timedelta(minutes=14): timedelta(minutes=14)},
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [written] = [
+        record for record in records.records(inbox_log(DELIVERY_MANAGER)) if record.kind == "inbox.item"
+    ]
+    assert written.fields["summary"].count("blocked-session po") == 1

@@ -54,6 +54,32 @@ def test_should_address_the_review_request_to_the_review_lead_not_the_delivery_m
     assert (addressed, warns) == (True, True)
 
 
+def test_should_not_readmit_the_help_request_leg_when_the_po_reads_the_plan_section():
+    # Arrange
+    plan = _prose("### The Plan PR", "factory-po")
+
+    # Act
+    exact = "Ask the Review Lead to review that head with one `SendMessage` to its display name" in plan
+    refused = "or with `celestia help-request open`" in plan
+    only_warning = plan.count("`celestia help-request open`") == 1
+
+    # Assert
+    assert (exact, refused, only_warning) == (True, False, True)
+
+
+def test_should_not_readmit_the_help_request_leg_when_the_po_reads_the_fix_section():
+    # Arrange
+    fix = _prose("### Fix Stories first", "factory-po")
+
+    # Act
+    exact = "Ask the Review Lead for that review with one `SendMessage` to its display name" in fix
+    refused = "or with `celestia help-request open`" in fix
+    only_warning = fix.count("`celestia help-request open`") == 1
+
+    # Assert
+    assert (exact, refused, only_warning) == (True, False, True)
+
+
 @pytest.mark.parametrize(
     "wording",
     [
@@ -100,7 +126,7 @@ def test_should_request_the_merge_on_the_verdict_when_the_dm_reads_the_plan_sect
     [
         "asks you to review a Plan PR",
         "answer that asker",
-        "`celestia help-request reply`",
+        "`celestia help-request reply` when its item is a help request",
         "otherwise one `SendMessage`",
         "`celestia review verdict`",
         "no `story_id`",

@@ -600,6 +600,19 @@ def test_should_name_no_persisting_problem_when_its_item_is_still_unacked():
     assert found == ()
 
 
+def test_should_not_re_item_a_problem_an_older_digest_still_holds_when_the_newest_dropped_it():
+    # Arrange
+    returning = Problem(STALE_CLAIM, STORY, "claimed 35 minutes ago with no live Dev Agent session")
+    previous = _digest([])
+    older = _digest([{"check": STALE_CLAIM, "subject": STORY, "detail": "older item still unacked"}])
+
+    # Act
+    found = new_problems(previous, [returning], held=[older])
+
+    # Assert
+    assert found == ()
+
+
 def test_should_name_no_persisting_problem_when_the_inbox_did_not_read():
     # Arrange
     persisting = Problem(HEALTH_PROBLEM, "sync:main-staging", "main does not merge into staging")

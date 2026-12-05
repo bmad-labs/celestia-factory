@@ -93,3 +93,30 @@ Base `90d8138d`; triage `triage-9-5-r2.md`. Every row has a test that fails when
 
 The delivery suite (`test_execute_request_usecase.py`) ran 263 passed. No UAT run was made; `TC-9.5-01`
 stays `NOT RUN`.
+
+## Fix round 3
+
+Base `c466acc2`; reports `review-verification-gap-finder-r3-s9-5.md` and
+`review-edge-cases-hunter-r3-s9-5.md`. Every row has a test that fails when its fix is reverted.
+
+| Row | Fix | New or changed test |
+| --- | --- | --- |
+| AA1 | The two non-due tests now assert `request_id` starts `runner:health-early:` and `checks.asked == []` | `test_should_write_the_blocked_session_row_on_a_non_due_pass`; `test_should_write_the_help_request_row_on_a_non_due_pass` |
+| AA2 | The PO text has one exact `SendMessage` sentence; the refused `help-request open` leg may appear only in the warning | `test_should_not_readmit_the_help_request_leg_when_the_po_reads_the_plan_section`; the Fix Stories counterpart |
+| AA3 | Carried the corrected `TC-9.5-01` and test-plan row from `63d7a225`; the Story record says `NOT RUN` with the corrected case and `PARTIAL` gate | No code test; the case and plan row are the artifact |
+| AA4 | An unacked `message` item whose registry Agent has no live session is one `health-problem` row, keyed by Agent and item | `test_should_report_a_message_item_when_its_agent_has_no_live_session` |
+| AA5 | Children sort by `ps -o etime=` elapsed seconds, not localized `lstart` | `test_should_list_the_oldest_child_first_when_elapsed_time_disagrees_with_pid_order`; `test_should_read_a_days_elapsed_time_without_a_locale` |
+| AA6 | `new_problems` uses `still_held` alone; the non-due Agent tuple is deduped | `test_should_not_re_item_a_problem_an_older_digest_still_holds_when_the_newest_dropped_it`; `test_should_name_a_duplicate_agent_once_when_a_non_due_pass_items_it` |
+| AA7 | The Review Lead text test pins the help-item condition | `test_plan_review_request.py` |
+
+**Gates (fix round 3):**
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| 1 | `ruff format --check` | 1138 files already formatted |
+| 2 | `ruff check` | All checks passed |
+| 3 | `pytest` | 6263 passed, 0 failed |
+| 4 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
+
+The delivery suite (`test_execute_request_usecase.py`) ran 263 passed. No UAT run was made; the corrected
+`TC-9.5-01` stays `NOT RUN`.

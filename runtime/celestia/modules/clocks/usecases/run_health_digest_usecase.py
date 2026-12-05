@@ -51,6 +51,7 @@ from celestia.shared.domain.rules.health_digest import (
     recorded_problems,
     stale_claims,
     stuck_labs,
+    unanswered_messages,
 )
 from celestia.shared.domain.rules.help_ladder import HELP_LOG, requests_from
 from celestia.shared.domain.rules.inbox import inbox_log, unacked
@@ -114,7 +115,7 @@ class RunHealthDigestUseCase:
         digests, unreadable = self._read(HEALTH)
         previous = last_digest(digests)
         scheduled = last_scheduled_digest(digests)
-        agents = self._agent_rows()
+        agents = dedupe(self._agent_rows())
         held = self._held(digests)
         if not digest_due(scheduled, self._clock):
             # Only the Agent rows were re-read, so only they may become a new item: a scheduled problem
@@ -194,9 +195,10 @@ class RunHealthDigestUseCase:
     def _agent_rows(self) -> tuple[Problem, ...]:
         """`stuck-lab`, `blocked-session` and `hung-session`: the rows a silent wait needs within one loop.
 
-        The registry, the Lab log and the help log are read once. A `busy` Agent's inbox, transcript and
-        oldest child are read only for that Agent, so an idle court costs nothing here. Nothing is
-        signalled: a child command is read for the report alone.
+        The registry, the Lab log and the help log are read once. A `busy` Agent's transcript and oldest
+        child are read only for that Agent; an inbox is read for a busy Agent and for a gone one, whose
+        unacked `message` item is a row too. Nothing is signalled: a child command is read for the report
+        alone.
         """
         labs, lab_problems = self._read(LABS)
         sessions, session_problems = self._sessions()
@@ -209,24 +211,30 @@ class RunHealthDigestUseCase:
             for session in sessions
             if session.status is SessionStatus.BUSY and is_live(session, self._locks, self._process)
         ]
+        inbox_sessions = {session.agent_id: session for session in busy}
+        for session in sessions:
+            if not is_live(session, self._locks, self._process):
+                inbox_sessions.setdefault(session.agent_id, session)
         unacked_by_agent: dict[str, list[Record]] = {}
         last_growth: dict[str, datetime | None] = {}
         child_commands: dict[str, str | None] = {}
         inbox_problems: list[Problem] = []
-        for session in busy:
+        for session in inbox_sessions.values():
             path = inbox_log(session.agent_id)
             try:
                 unacked_by_agent[session.agent_id] = unacked(self._records.records(path))
             except (FactoryError, OSError, KeyError, ValueError) as error:
                 logger.warning("%s did not read: %s", path, error)
                 inbox_problems.append(_unreadable(path, error))
-            last_growth[session.agent_id] = self._growth(session)
-            child_commands[session.agent_id] = self._oldest_child(session)
+            if session.status is SessionStatus.BUSY:
+                last_growth[session.agent_id] = self._growth(session)
+                child_commands[session.agent_id] = self._oldest_child(session)
         rows = (
             *log_problems,
             *help_problems,
             *inbox_problems,
             *blocked_sessions(logs, sessions, self._locks, self._process, requests_from(help_records)),
+            *unanswered_messages(sessions, unacked_by_agent, self._locks, self._process),
         )
         try:
             minutes = self._config.load().factory.timeouts.busy_no_progress_min
@@ -235,7 +243,7 @@ class RunHealthDigestUseCase:
             return (*rows, _unreadable("factory.toml", error))
         return (
             *rows,
-            *hung_sessions(sessions, unacked_by_agent, last_growth, child_commands, self._clock, minutes),
+            *hung_sessions(busy, unacked_by_agent, last_growth, child_commands, self._clock, minutes),
         )
 
     def _growth(self, session: Session) -> datetime | None:
