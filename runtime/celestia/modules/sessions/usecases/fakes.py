@@ -180,7 +180,7 @@ class FakeTmux:
     def panes_with_sessions(self):
         return self.session_panes
 
-    def print_pane_end(self, window_id, session_id, line):
+    def print_pane_end(self, window_id, session_id, line, pid=None):
         if self.print_error is not None:
             raise self.print_error
         if window_id in self.gone:

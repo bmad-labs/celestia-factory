@@ -137,3 +137,22 @@ request; no VM and no `tests/uat/run/` folder was used.
 
 **Gates:** `ruff format --check` 1151 files already formatted; `ruff check` All checks passed;
 `pytest` **6581 passed, 0 failed**; `node --test` 37 pass, 0 fail.
+
+## Fix round 2
+
+| Row | Fix | Test |
+| --- | --- | --- |
+| Option write failure | The option is written before the placeholder drop; a refused write kills the new pane and re-raises | `test_tmux_cli_api.py` — `test_should_raise_cf999_when_tmux_refuses_the_session_option` asserts `kill-pane -t %7` |
+| Old panes | A pane with no option is matched by `#{pane_pid}` against the recorded pid in the end line, the relaunch and the destroy; it takes the option on the next write | `test_tmux_cli_api.py` — the two untagged-pane tests; `test_launch_session_handler.py` — `test_should_replace_an_untagged_pane_when_the_registry_pid_matches_it`; `test_advance_stop_usecase.py` — the `%11` untagged Validator pane in `test_should_close_the_panes_when_the_lab_is_destroyed` |
+| Crash-resume test | The fake models a live session with one dead pane; pane replacement is now what the test observes | `test_runner_app.py` — `test_should_keep_one_pane_when_a_crash_resumes_the_session` (`panes == 2`, `session_of == {"%2": DEAD_SESSION}`) |
+| Failed pane list | A failed list refuses the launch instead of tagging a second pane; the old pane is killed only after the new one lives | `test_launch_session_handler.py` — `test_should_refuse_the_launch_when_the_session_panes_do_not_list`, `test_should_keep_the_old_pane_when_the_relaunch_never_lives` |
+| Destroy record read | `_lab_session_ids` guards each log read; the missing-entry destroy keeps the tick alive | `test_advance_stop_usecase.py` — `test_should_close_the_lab_panes_when_the_registry_entry_is_gone`, `test_should_finish_the_step_and_warn_when_a_destroyed_labs_pane_cannot_close` |
+| Subagent count | A mid-turn prompt or a system reminder leaves a running start; only a turn end clears it | `test_running_subagents.py` — `test_should_keep_a_running_subagent_when_the_user_types_mid_turn`, `test_should_keep_a_running_subagent_when_a_system_reminder_arrives`, `test_should_not_count_a_start_when_the_turn_ended_without_a_tool_call` |
+| Model precedence | `status-line.md`: the input's model wins, else `session.started` | `test_write_meter_reading_usecase.py` — `test_should_print_the_input_model_when_the_record_names_another` |
+| UAT | Scenario 3 waits on the Lab panes and checks them by option; scenario 4 seeds an `operations-director` reading, asserts the meter baseline and a sub-dollar delta, and checks `by_role["operations-director"] == 0` | the case file |
+| Record time | The end line uses the record's own time in both writers | `test_refresh_session_status_usecase.py` — the story-end test at a clock three minutes later; `test_advance_stop_usecase.py` — `test_should_finish_the_step_when_another_tick_already_recorded_that_end` |
+| Destroy step reason | The destroy branch follows the step's reason, not an earlier `crash` record | `test_advance_stop_usecase.py` — `test_should_close_the_lab_panes_when_an_earlier_record_says_crash` |
+| C27 note | The proposal records C27 as the leader's autonomous decision on 2026-12-05, outside the 2026-12-04 answers | the proposal's C27 bullet |
+
+**Gates:** `ruff format --check` 1151 files already formatted; `ruff check` All checks passed;
+`pytest` **6590 passed, 0 failed**; `node --test` 37 pass, 0 fail.

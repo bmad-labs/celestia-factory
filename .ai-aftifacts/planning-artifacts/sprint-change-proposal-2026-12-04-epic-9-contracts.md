@@ -1427,6 +1427,8 @@ one code learns where the other one applies.
   closes "a pane" without saying which.
 - Why no new decision: RD-5 keeps a pane and closes it on destroy; the option is the only way to find it after a
   relaunch, crash or runtime restart.
+- Decision date: C27 was settled by the leader in autonomous mode on 2026-12-05. It is not part of the User's
+  2026-12-04 answers, which covered C1–C26.
 
 **C27.1 — `designs/04-egress-api/tmux.md:8`** (the Open an Agent pane row; the option is set after the layout).
 

@@ -21,7 +21,8 @@ PLACEHOLDER_OPTION = "@celestia-placeholder"
 PLACEHOLDER_FORMAT = f"#{{pane_id}} #{{{PLACEHOLDER_OPTION}}}"
 # Every Agent pane names its session, so a relaunch or a destroy finds it from any process.
 SESSION_OPTION = "@celestia-session"
-SESSION_FORMAT = f"#{{pane_id}} #{{{SESSION_OPTION}}}"
+# The `-` sentinel keeps one option field for a pane an older runtime launched.
+SESSION_FORMAT = f"#{{pane_id}} #{{?{SESSION_OPTION},#{{{SESSION_OPTION}}},-}} #{{pane_pid}}"
 # RD-5: a pane keeps its last line, so the process's exit must leave the pane in place.
 KEEP_PANE = "remain-on-exit"
 # The User's key presses, and the mode of the client that made them: the iTerm2 view is a control client.
@@ -108,13 +109,18 @@ class TmuxCliApi:
         self._tmux("set-option", "-w", "-t", target, "automatic-rename", "off")
         # The pane must outlive its `claude`: its last line is the session's end (RD-5).
         self._tmux("set-option", "-w", "-t", target, KEEP_PANE, "on")
-        self._drop_placeholder(name)
-        self._tmux("select-layout", "-t", target, "tiled")
         fields = printed.split()
         if len(fields) != 2 or not fields[1].isdigit():
             raise FactoryError(ErrorCode.UNKNOWN, f"tmux printed {printed!r}, not '{PANE_FORMAT}'")
         pane_id = fields[0]
-        self._checked("set-option", "-p", "-t", pane_id, SESSION_OPTION, session_id)
+        try:
+            self._checked("set-option", "-p", "-t", pane_id, SESSION_OPTION, session_id)
+        except FactoryError:
+            # An untaggable pane is one no relaunch or destroy can find: close it with its `claude`.
+            self._tmux("kill-pane", "-t", pane_id)
+            raise
+        self._drop_placeholder(name)
+        self._tmux("select-layout", "-t", target, "tiled")
         return TmuxWindow(pane_id, int(fields[1]))
 
     def open_placeholder(self, tab: str, text: str) -> None:
@@ -160,8 +166,8 @@ class TmuxCliApi:
                 found.append(fields[0])
         return tuple(found)
 
-    def panes_with_sessions(self) -> tuple[tuple[str, str], ...]:
-        """Every pane and the session its option names, read from the server."""
+    def panes_with_sessions(self) -> tuple[tuple[str, str, int], ...]:
+        """Every pane, the session its option names (or ``) and its pid, read from the server."""
         listed = self._tmux("list-panes", "-s", "-t", SESSION, "-F", SESSION_FORMAT)
         if listed.returncode != 0:
             reason = listed.stderr.strip()
@@ -171,19 +177,28 @@ class TmuxCliApi:
         found = []
         for line in listed.stdout.splitlines():
             fields = line.split()
-            if len(fields) == 2:
-                found.append((fields[0], fields[1]))
+            if len(fields) == 3 and fields[2].isdigit():
+                found.append((fields[0], "" if fields[1] == "-" else fields[1], int(fields[2])))
         return tuple(found)
 
-    def print_pane_end(self, pane_id: str, session_id: str, line: str) -> bool:
+    def print_pane_end(self, pane_id: str, session_id: str, line: str, pid: int | None = None) -> bool:
         """Respawn the dead pane as a shell that prints `line` and waits, keeping the pane id (RD-5).
 
         A pane id can name another session after a tmux restart, so only the pane whose option carries
-        `session_id` is written; any other answer is False and nothing is respawned.
+        `session_id` is written. A pane from an older runtime has no option: its `#{pane_pid}` matching
+        the session's recorded pid proves it, and it takes the option for the next relaunch.
         """
-        owner = self._tmux("display", "-p", "-t", pane_id, f"#{{{SESSION_OPTION}}}")
-        if owner.returncode != 0 or owner.stdout.strip() != session_id:
+        owner = self._tmux(
+            "display", "-p", "-t", pane_id, f"#{{?{SESSION_OPTION},#{{{SESSION_OPTION}}},-}} #{{pane_pid}}"
+        )
+        fields = owner.stdout.split()
+        if owner.returncode != 0 or len(fields) != 2 or not fields[1].isdigit():
             return False
+        tagged = "" if fields[0] == "-" else fields[0]
+        if tagged != session_id and (tagged or pid is None or int(fields[1]) != pid):
+            return False
+        if not tagged:
+            self._tmux("set-option", "-p", "-t", pane_id, SESSION_OPTION, session_id)
         self._tmux("set-option", "-w", "-t", pane_id, KEEP_PANE, "on")
         respawned = self._tmux(
             "respawn-pane",

@@ -715,11 +715,12 @@ def test_should_print_the_story_end_line_when_an_agents_own_process_recorded_the
     case = Case(config, [entry], windows=[TmuxWindowState(entry.window_id, PID, True)], transcripts=[SESSION])
     save = ConfirmFinalSaveUseCase(case.stops, case.records, case.registry, now=case.clock)
     save.execute(ConfirmFinalSaveRequest("lab-1-dev:final-save:1", "lab-1-dev", SESSION))
+    case.clock.now = NOW + timedelta(minutes=3)
 
     # Act
     result = case.tick()
 
-    # Assert
+    # Assert: the record's time, not this late tick's.
     assert result.ended == ()
     assert case.tmux.printed == [
         (entry.window_id, SESSION, "session ended story-end at 2026-11-02T09:00:00Z")

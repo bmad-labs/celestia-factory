@@ -17,6 +17,8 @@ from celestia.shared.domain.repositories.registry_repository import RegistryRepo
 from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.pane_end_line import pane_end_line
 from celestia.shared.domain.rules.record_files import agent_dir, lab_of
+from celestia.shared.domain.rules.session_end import recorded_end_reason
+from celestia.shared.domain.types.session_verdict import EndReason
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -131,41 +133,46 @@ class AdvanceStopUseCase:
         for child in children:
             self._process.kill(child)
         record = self._record_end(entry, step, now)
+        # The pane work precedes the removal: a retried tick still finds the entry and its pid, and
+        # `_close_lab_panes` can match an untagged pane against it.
+        self._end_pane(entry, step.end_reason, record)
         self._registry.remove(entry.agent_id)
-        self._end_pane(entry, record)
         return shutdown.with_session(replace(step, phase=ShutdownPhase.DONE))
 
-    def _end_pane(self, entry: Session, record: Record) -> None:
+    def _end_pane(self, entry: Session, step_reason: EndReason, record: Record) -> None:
         """A destroyed Lab closes every pane of its Agents; every other end keeps its pane (RD-5).
 
-        The record is already written, so no tmux answer may fail the step: a pane the User closed is
-        only a debug line, and any other failure is a warning. The line names the record's own reason and
-        time, so a retried tick writes what the first one recorded.
+        The step's reason decides, because an earlier `crash` record for the same launch must not turn a
+        destroy into a kept pane. The line names the record's own reason and time, so a retried tick
+        writes what the first one recorded.
         """
-        end_reason = str(record.fields.get("end_reason", "stop"))
         try:
-            if end_reason == "lab-destroyed":
+            if step_reason == "lab-destroyed":
                 self._close_lab_panes(entry.agent_id)
+                # An older pane may carry no option, and it is still this session's.
+                self._tmux.kill_window(entry.window_id)
                 return
+            end_reason = recorded_end_reason(record)
             line = pane_end_line(end_reason, moment_of(record.time) or self._now())
-            if not self._tmux.print_pane_end(entry.window_id, entry.session_id, line):
+            if not self._tmux.print_pane_end(entry.window_id, entry.session_id, line, entry.pid):
                 logger.debug("%s: window %s was already gone", entry.agent_id, entry.window_id)
         except (FactoryError, OSError) as error:
             logger.warning("%s: window %s was not kept: %r", entry.agent_id, entry.window_id, error)
 
     def _close_lab_panes(self, agent_id: str) -> None:
-        """Close every pane whose session option names one of the Lab's Agents, ended ones included."""
+        """Close every pane whose option (or, untagged, pid) names one of the Lab's Agents."""
         lab = lab_of(agent_id)
         if lab is None:
             return
         session_ids = self._lab_session_ids(lab)
+        pids = self._lab_pids(lab)
         try:
             panes = self._tmux.panes_with_sessions()
         except (FactoryError, OSError) as error:
             logger.warning("%s: the Lab panes did not list: %r", lab, error)
             return
-        for pane_id, tagged in panes:
-            if tagged not in session_ids:
+        for pane_id, tagged, pane_pid in panes:
+            if tagged not in session_ids and (tagged or pane_pid not in pids):
                 continue
             try:
                 self._tmux.kill_window(pane_id)
@@ -173,14 +180,27 @@ class AdvanceStopUseCase:
                 logger.warning("%s: pane %s was not closed: %r", lab, pane_id, error)
 
     def _lab_session_ids(self, lab: str) -> set[str]:
-        """Every session id the Lab's two Agents recorded, ended or not."""
+        """Every session id the Lab's two Agents recorded, ended or not; an unreadable log is skipped."""
         found: set[str] = set()
         for agent_id in (f"{lab}-dev", f"{lab}-validator"):
-            for record in self._records.records(f"{agent_dir(agent_id)}/sessions.jsonl"):
+            try:
+                records = self._records.records(f"{agent_dir(agent_id)}/sessions.jsonl")
+            except (FactoryError, OSError) as error:
+                logger.warning("%s: its session log did not read: %r", agent_id, error)
+                continue
+            for record in records:
                 session_id = record.fields.get("session_id")
                 if record.kind == "session.started" and isinstance(session_id, str):
                     found.add(session_id)
         return found
+
+    def _lab_pids(self, lab: str) -> set[int]:
+        """The pids of the Lab's registered Agents, for a pane an older runtime launched untagged."""
+        try:
+            return {session.pid for session in self._registry.sessions() if lab_of(session.agent_id) == lab}
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the registry did not read, no pane matches by pid: %r", lab, error)
+            return set()
 
     def _record_end(self, entry: Session, step: SessionShutdown, now: datetime) -> Record:
         """Append `session.ended` once per launch; an earlier tick's record of it stands.

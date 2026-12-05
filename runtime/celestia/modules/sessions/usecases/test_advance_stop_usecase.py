@@ -272,7 +272,14 @@ def test_should_close_the_panes_when_the_lab_is_destroyed():
                 NOW,
             ),
         )
-    tmux = FakeTmux(session_panes=(("%8", dev), ("%9", validator), ("%10", "s-other")))
+    tmux = FakeTmux(
+        session_panes=(
+            ("%8", dev, 48211),
+            ("%9", validator, PID),
+            ("%10", "s-other", 48213),
+            ("%11", "", PID),
+        )
+    )
     stop = _stop(
         agent_id="lab-1-validator",
         mode=ShutdownMode.SESSION,
@@ -289,7 +296,53 @@ def test_should_close_the_panes_when_the_lab_is_destroyed():
     target.execute(AdvanceStopRequest())
 
     # Assert
-    assert sorted(tmux.killed) == ["%8", "%9"]
+    assert sorted(tmux.killed) == sorted(["%8", "%9", "%11", "@9"])
+    assert tmux.printed == []
+
+
+def test_should_close_the_lab_panes_when_an_earlier_record_says_crash():
+    # Arrange: the step's reason decides; the earlier record only supplies the printed line's text.
+    validator = "s-validator"
+    registry = FakeRegistry([make_session("lab-1-validator", Role.VALIDATOR, validator, PID, window_id="@9")])
+    records = FakeRecords()
+    records.append(
+        "labs/lab-1/agents/lab-1-validator/sessions.jsonl",
+        Record.create(
+            "runner",
+            "session.started",
+            f"runner:session:{validator}:start",
+            {"agent_id": "lab-1-validator", "session_id": validator},
+            NOW,
+        ),
+    )
+    records.append(
+        "labs/lab-1/agents/lab-1-validator/sessions.jsonl",
+        Record.create(
+            "runner",
+            "session.ended",
+            f"runner:session:{validator}:end:{registry.sessions()[0].marker}",
+            {"agent_id": "lab-1-validator", "session_id": validator, "end_reason": "crash"},
+            NOW,
+        ),
+    )
+    tmux = FakeTmux(session_panes=(("%9", validator, PID),))
+    stop = _stop(
+        agent_id="lab-1-validator",
+        mode=ShutdownMode.SESSION,
+        phase=ShutdownPhase.TERM,
+        final_save_at=NOW,
+        term_at=NOW,
+        end_reason="lab-destroyed",
+    )
+    target = _target(
+        stop, registry=registry, records=records, tmux=tmux, clock=Clock(NOW + timedelta(seconds=11))
+    )
+
+    # Act
+    target.execute(AdvanceStopRequest())
+
+    # Assert
+    assert "%9" in tmux.killed
     assert tmux.printed == []
 
 
@@ -307,7 +360,7 @@ def test_should_close_the_lab_panes_when_the_registry_entry_is_gone():
             NOW,
         ),
     )
-    tmux = FakeTmux(session_panes=(("%9", session_id), ("%10", "s-other")))
+    tmux = FakeTmux(session_panes=(("%9", session_id, PID), ("%10", "s-other", 48213)))
     stop = _stop(
         agent_id="lab-1-validator",
         mode=ShutdownMode.SESSION,
@@ -339,7 +392,7 @@ def test_should_finish_the_step_and_warn_when_a_destroyed_labs_pane_cannot_close
         ),
     )
     tmux = FakeTmux(
-        session_panes=(("%9", session_id),),
+        session_panes=(("%9", session_id, PID),),
         kill_error=FactoryError(ErrorCode.UNKNOWN, "tmux kill-pane failed: server hung"),
     )
     stop = _stop(
@@ -558,7 +611,8 @@ def test_should_finish_the_step_when_another_tick_already_recorded_that_end():
     )
     records.append("agents/po/sessions.jsonl", earlier)
     stops = FakeStops(_stop(phase=ShutdownPhase.TERM, final_save_at=NOW, term_at=NOW))
-    target = _target(stops=stops, records=records, clock=Clock(NOW + timedelta(seconds=11)))
+    tmux = FakeTmux()
+    target = _target(stops=stops, records=records, tmux=tmux, clock=Clock(NOW + timedelta(seconds=11)))
 
     # Act
     result = target.execute(AdvanceStopRequest())
@@ -566,6 +620,8 @@ def test_should_finish_the_step_when_another_tick_already_recorded_that_end():
     # Assert
     assert (result.ended, stops.shutdown.stopping) == (("po",), False)
     assert [record.request_id for _, record in records.appended] == [earlier.request_id]
+    # The record's own reason and time, not this tick's `stop` at 09:00:11.
+    assert tmux.printed == [("@7", "s-po", "session ended crash at 2026-11-02T09:00:00Z")]
 
 
 class RacingRecords(FakeRecords):

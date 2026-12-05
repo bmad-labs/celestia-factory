@@ -93,6 +93,8 @@ class Launcher:
         self.opened: list[tuple[str, int]] = []
         self.placeholders_answer = ""
         self.session_tags: dict[str, str] = {}
+        self.killed_panes: set[str] = set()
+        self.session_list_error: str | None = None
         self.registry = registry or JsonRegistryRepository(self.home.sessions_file, lambda: NOW)
         self.records = records or JsonlRecordRepository(
             self.home.factory_root, FileWriteJournal(self.home.write_journal), JsonschemaValidator()
@@ -126,7 +128,7 @@ class Launcher:
         if "agents" in argv:
             return (0, self.agents, "")
         if "has-session" in argv:
-            return (1, "", "no server running on /tmp/tmux-501/celestia")
+            return (0, "", "") if self.opened else (1, "", "no server running on /tmp/tmux-501/celestia")
         if "new-session" in argv or "new-window" in argv or "split-window" in argv:
             self.opened.append((f"%{len(self.opened) + 3}", 48211 + len(self.opened)))
             pane_id, pid = self.opened[-1]
@@ -136,7 +138,17 @@ class Launcher:
             if "celestia-placeholder" in fmt:
                 return (0, self.placeholders_answer, "")
             if "celestia-session" in fmt:
-                return (0, "".join(f"{pane} {session}\n" for pane, session in self.session_tags.items()), "")
+                if self.session_list_error is not None:
+                    return (1, "", self.session_list_error)
+                return (
+                    0,
+                    "".join(
+                        f"{pane} {self.session_tags.get(pane, '-')} {pid}\n"
+                        for pane, pid in self.opened
+                        if pane not in self.killed_panes
+                    ),
+                    "",
+                )
             if not self.opened:
                 return (0, "", "")
             pane_id, pid = self.opened[-1]
@@ -145,7 +157,9 @@ class Launcher:
         if "set-option" in argv and "@celestia-session" in argv:
             self.session_tags[argv[argv.index("-t") + 1]] = argv[-1]
         if "kill-pane" in argv:
-            self.session_tags.pop(argv[argv.index("-t") + 1], None)
+            pane = argv[argv.index("-t") + 1]
+            self.session_tags.pop(pane, None)
+            self.killed_panes.add(pane)
         return (0, "", "")
 
     @property
@@ -172,9 +186,8 @@ def test_should_open_the_factory_tab_register_the_pane_pid_and_record_the_start_
     assert result == "Nahida"
     tmux = ["tmux", "-L", "celestia"]
     claude = str(tmp_path / "tools" / "2.1.308" / "claude")
-    assert launcher.run.argvs[:3] == [
+    assert launcher.run.argvs[:2] == [
         [claude, "agents", "--json"],
-        [*tmux, "list-panes", "-s", "-t", "factory", "-F", "#{pane_id} #{@celestia-session}"],
         [*tmux, "has-session", "-t", "factory"],
     ]
     env_file = home.session_env(SESSION)
@@ -233,8 +246,8 @@ def test_should_open_the_factory_tab_register_the_pane_pid_and_record_the_start_
         "remain-on-exit",
         "on",
     ]
-    assert launcher.run.argvs[6] == [*tmux, "select-layout", "-t", "factory:Factory", "tiled"]
-    assert launcher.run.argvs[7] == [*tmux, "set-option", "-p", "-t", "%3", "@celestia-session", SESSION]
+    assert launcher.run.argvs[6] == [*tmux, "set-option", "-p", "-t", "%3", "@celestia-session", SESSION]
+    assert launcher.run.argvs[7] == [*tmux, "select-layout", "-t", "factory:Factory", "tiled"]
     assert launcher.run.argvs[8] == [
         *tmux,
         "list-panes",
@@ -315,7 +328,7 @@ def test_should_kill_the_placeholder_pane_when_the_first_lab_agent_opens(tmp_pat
     # Assert
     killed = ["tmux", "-L", "celestia", "kill-pane", "-t", "%5"]
     assert killed in launcher.run.argvs
-    assert launcher.run.argvs.index(killed) < launcher.run.argvs.index(
+    assert launcher.run.argvs.index(killed) > launcher.run.argvs.index(
         next(argv for argv in launcher.run.argvs if "new-session" in argv)
     )
 
@@ -343,7 +356,55 @@ def test_should_keep_one_pane_per_agent_when_a_session_relaunches(tmp_path, conf
         for index, argv in enumerate(launcher.run.argvs)
         if "set-option" in argv and "@celestia-session" in argv
     ]
-    assert launcher.run.argvs.index(killed) < tagged[-1]
+    assert tagged[-1] < launcher.run.argvs.index(killed)
+
+
+def test_should_replace_an_untagged_pane_when_the_registry_pid_matches_it(tmp_path, config):
+    # Arrange: a pane the previous runtime launched carries no option, only its recorded pid.
+    launcher = Launcher(tmp_path, config)
+    home = launcher.home
+    launcher.target.execute(_command(home))
+    launcher.session_tags.clear()
+
+    # Act
+    launcher.target.execute(_command(home, SESSION))
+
+    # Assert
+    assert ["tmux", "-L", "celestia", "kill-pane", "-t", "%3"] in launcher.run.argvs
+    assert launcher.session_tags == {"%4": SESSION}
+
+
+def test_should_refuse_the_launch_when_the_session_panes_do_not_list(tmp_path, config):
+    # Arrange: a guessed pane list could tag a second pane with the same session id.
+    launcher = Launcher(tmp_path, config)
+    home = launcher.home
+    launcher.target.execute(_command(home))
+    launcher.session_list_error = "server is busy"
+
+    # Act
+    act = lambda: launcher.target.execute(_command(home, SESSION))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.UNKNOWN
+    assert len(launcher.opened) == 1
+
+
+def test_should_keep_the_old_pane_when_the_relaunch_never_lives(tmp_path, config):
+    # Arrange: the kept crash pane must survive a launch that cannot start.
+    launcher = Launcher(tmp_path, config)
+    home = launcher.home
+    launcher.target.execute(_command(home))
+    launcher.dead_panes = [1, 1]
+
+    # Act
+    act = lambda: launcher.target.execute(_command(home, SESSION))
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    assert ["tmux", "-L", "celestia", "kill-pane", "-t", "%3"] not in launcher.run.argvs
 
 
 def test_should_name_the_pane_and_the_session_with_the_generated_name_when_one_is_given(tmp_path, config):

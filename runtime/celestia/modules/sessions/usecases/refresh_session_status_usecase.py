@@ -29,7 +29,11 @@ from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.inbox import inbox_log, notice, summary
 from celestia.shared.domain.rules.pane_end_line import pane_end_line
 from celestia.shared.domain.rules.record_files import agent_dir
-from celestia.shared.domain.rules.session_end import session_end_fields, session_end_request_id
+from celestia.shared.domain.rules.session_end import (
+    recorded_end_reason,
+    session_end_fields,
+    session_end_request_id,
+)
 from celestia.shared.domain.rules.session_health import is_early_crash, verdict_for
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.session_verdict import EndReason
@@ -215,10 +219,10 @@ class RefreshSessionStatusUseCase:
 
     def _print_end(self, entry: Session, record: Record) -> None:
         """Keep the dead pane and print its end line, from the record's own reason and time (RD-5)."""
-        reason = str(record.fields.get("end_reason", "crash"))
+        reason = recorded_end_reason(record)
         line = pane_end_line(reason, moment_of(record.time) or self._now())
         try:
-            if not self._tmux.print_pane_end(entry.window_id, entry.session_id, line):
+            if not self._tmux.print_pane_end(entry.window_id, entry.session_id, line, entry.pid):
                 logger.debug("%s: window %s was already gone", entry.agent_id, entry.window_id)
         except (FactoryError, OSError) as error:
             logger.warning("%s: window %s was not kept: %r", entry.agent_id, entry.window_id, error)

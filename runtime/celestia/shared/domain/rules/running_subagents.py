@@ -14,6 +14,7 @@ def running_subagents(lines: Iterable[str]) -> int:
     A line that is not JSON is a line still being written, so it is skipped.
     """
     started: set[str] = set()
+    turn_ended = False
     for line in lines:
         entry = _entry(line)
         if entry is None:
@@ -22,12 +23,16 @@ def running_subagents(lines: Iterable[str]) -> int:
         if not isinstance(message, dict):
             continue
         content = message.get("content")
-        if entry.get("type") == "user" and _is_prompt(content):
+        # A prompt between turns ends the previous one; a mid-turn prompt or a system reminder leaves
+        # a running subagent counted.
+        if entry.get("type") == "user" and turn_ended and _is_prompt(entry, content):
             started.clear()
         if entry.get("type") == "assistant":
             stop_reason = message.get("stop_reason")
-            if isinstance(stop_reason, str) and stop_reason != "tool_use":
-                started.clear()
+            if isinstance(stop_reason, str):
+                turn_ended = stop_reason != "tool_use"
+                if turn_ended:
+                    started.clear()
         if not isinstance(content, list):
             continue
         for block in content:
@@ -47,15 +52,24 @@ def running_subagents(lines: Iterable[str]) -> int:
     return len(started)
 
 
-def _is_prompt(content: object) -> bool:
-    """True for a user entry that starts a turn: a text prompt, not a tool result."""
+INJECTED_PREFIXES = ("<system-reminder>", "<local-command", "<command-name")
+
+
+def _is_prompt(entry: dict, content: object) -> bool:
+    """True for a user entry that the User typed: not a tool result, a system reminder or a command."""
+    if entry.get("isMeta") is True:
+        return False
     if isinstance(content, str):
-        return bool(content.strip())
+        text = content.strip()
+        return bool(text) and not text.startswith(INJECTED_PREFIXES)
     if not isinstance(content, list):
         return False
     blocks = [block for block in content if isinstance(block, dict)]
-    return any(block.get("type") == "text" for block in blocks) and not any(
-        block.get("type") == "tool_result" for block in blocks
+    if any(block.get("type") == "tool_result" for block in blocks):
+        return False
+    return any(
+        block.get("type") == "text" and not str(block.get("text", "")).lstrip().startswith(INJECTED_PREFIXES)
+        for block in blocks
     )
 
 

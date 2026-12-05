@@ -29,12 +29,12 @@ class TmuxApi(Protocol):
         """Every pane that carries the `@celestia-placeholder` option; `()` when the session does not run."""
         ...
 
-    def panes_with_sessions(self) -> tuple[tuple[str, str], ...]:
-        """Every pane and the session its option names; `()` when the session does not run."""
+    def panes_with_sessions(self) -> tuple[tuple[str, str, int], ...]:
+        """Every pane, the session its option names (or ``) and its pid; `()` when none runs."""
         ...
 
-    def print_pane_end(self, pane_id: str, session_id: str, line: str) -> bool:
-        """Keep the pane and print `line` as its last line; False when it is gone or another session's."""
+    def print_pane_end(self, pane_id: str, session_id: str, line: str, pid: int | None = None) -> bool:
+        """Keep the pane and print `line`; False when it is gone, or another session's and not `pid`'s."""
         ...
 
     def view_attached(self) -> bool:
