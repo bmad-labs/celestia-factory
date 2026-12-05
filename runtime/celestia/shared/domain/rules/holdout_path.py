@@ -5,6 +5,7 @@ in a command (AD-10). The guard on disk is a tripwire; this rule is the refusal.
 """
 
 import re
+import shlex
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -23,6 +24,44 @@ def is_holdout(text: str) -> bool:
     """True when `text` names a path under the Blueprint's holdout folder; the comparison folds case."""
     normalized = text.replace("\\", "/").casefold()
     return HOLDOUT_FOLDER in normalized or BARE_FOLDER.search(normalized) is not None
+
+
+def strip_exclude_pathspecs(command: str) -> str:
+    """The command without the pathspec words that exclude the holdout folder, so they name no read.
+
+    Git spells an exclude pathspec `:!<path>` or `:(exclude)<path>`, and the magic list may hold other
+    names beside `exclude`; the path after it is what a command skips, never what it reads (AD-10). A
+    nested shell (`bash -c "... ':!<path>'"`) keeps its inner command as one word, so that word is
+    filtered again. A command the shell words cannot parse is filtered by whitespace instead, because
+    the guard must still answer.
+    """
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        words = command.split()
+    cleaned = []
+    for word in words:
+        if _is_exclude_pathspec(word):
+            continue
+        if " " in word:
+            word = strip_exclude_pathspecs(word)
+        cleaned.append(word)
+    return " ".join(cleaned)
+
+
+def _is_exclude_pathspec(word: str) -> bool:
+    """True for `:!<path>` and a `:(...)` magic list with `exclude` as one whole item.
+
+    `:(attr:exclude)` names an attribute, not the exclude magic, so it is not an exclude pathspec.
+    """
+    if word.startswith((":!", ":^")):
+        return True
+    if not word.startswith(":("):
+        return False
+    end = word.find(")")
+    if end == -1:
+        return False
+    return any(part == "exclude" for part in word[2:end].split(","))
 
 
 def alert_names_holdout(tool: str, target: str) -> bool:

@@ -33,7 +33,7 @@ from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeRead
 from celestia.modules.github_writes.usecases.fakes import FakeGitHub
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
-from celestia.modules.sessions.usecases.fakes import FakeStops
+from celestia.modules.sessions.usecases.fakes import FakeRecords, FakeStops
 from celestia.modules.talk.commands.ensure_general_channel_command import EnsureGeneralChannelCommand
 from celestia.modules.talk.commands.ensure_interviews_channel_command import (
     EnsureInterviewsChannelCommand,
@@ -49,9 +49,11 @@ from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.constants.branches import MERGE_WORKTREE
 from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.health_problem import HealthProblem
@@ -117,13 +119,17 @@ def _target(
     deploy=None,
     power=None,
     stops=None,
+    records=None,
+    health=None,
     prepare_claude_code=None,
     github=None,
     load_app_env=None,
+    home=None,
 ):
+    home = home or HOME
     staged = list(blueprint) if staging_blueprint is None else list(staging_blueprint)
     return StartFactoryUseCase(
-        FakeBlueprints({BLUEPRINT: list(blueprint), HOME.work / "staging" / RELATIVE: staged}),
+        FakeBlueprints({BLUEPRINT: list(blueprint), home.work / "staging" / RELATIVE: staged}),
         FakeConfig(config, config_error),
         claude or FakeClaude(),
         bus or FakeBus(),
@@ -132,8 +138,8 @@ def _target(
         FakeAppToken(),
         github or FakeGitHub(),
         URL,
-        HOME,
-        FakeHealth(),
+        home,
+        health or FakeHealth(),
         registry or FakeRegistry(),
         locks or FakeLocks(),
         claude_config or FakeClaudeConfig(),
@@ -142,6 +148,7 @@ def _target(
         load_app_env or FakeLoadAppEnv(),
         power or FakePower(),
         stops or FakeStops(),
+        records or FakeRecords(),
     )
 
 
@@ -504,6 +511,7 @@ def _real_target(config, home: Path, origin: Path, health=None) -> StartFactoryU
         FakeLoadAppEnv(),
         FakePower(),
         FakeStops(),
+        JsonlRecordRepository(FactoryHome(home).factory_root, journal, JsonschemaValidator()),
     )
 
 
@@ -942,3 +950,664 @@ def test_should_refuse_cf612_and_send_no_other_command_when_claude_code_is_not_l
     assert error.error_code is ErrorCode.LOGIN_REQUIRED
     assert "claude.com/cai/oauth/authorize" in error.message
     assert bus.commands == [RequireLoginCommand()]
+
+
+LAB_FIELDS = {
+    "lab_id": "lab-1",
+    "work_unit": "epic-9",
+    "term_set": "teyvat",
+    "lab_name": "Liyue",
+    "dev_name": "Keqing",
+    "validator_name": "Ganyu",
+    "port_base": 4100,
+}
+
+
+def _lab(records, kind="lab.created", lab_id="lab-1", fields=None):
+    selected = dict(fields or LAB_FIELDS) | {"lab_id": lab_id}
+    request_id = f"runner:lab-create:{lab_id}" if kind == "lab.created" else f"runner:lab-destroy:{lab_id}"
+    return records.append("labs.jsonl", Record.create("runner", kind, request_id, selected, NOW))
+
+
+def _lab_home(tmp_path, *labs):
+    """A Factory home whose work clone holds the named Labs' Validator worktrees."""
+    home = FactoryHome(tmp_path / "home")
+    for lab in labs:
+        (home.work / lab / "validator").mkdir(parents=True)
+    return home
+
+
+def _lab_git(home, *labs):
+    """A git fake that reports the named Labs' Validator folders as worktrees."""
+    return FakeGit(repositories=[home.work / lab / "validator" for lab in labs])
+
+
+def _validator_session(records, agent_id, session_id, when):
+    fields = {"agent_id": agent_id, "session_id": session_id, "resumed": False}
+    return records.append(
+        record_source("sessions", agent_id=agent_id),
+        Record.create("runner", "session.started", f"runner:session:{session_id}", fields, when),
+    )
+
+
+def _real_records(home):
+    home.factory_root.mkdir(parents=True, exist_ok=True)
+    return JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.registry / "write-journal.txt"), JsonschemaValidator()
+    )
+
+
+def _real_session_started(records, home, session_id, when):
+    fields = {
+        "agent_id": "lab-1-validator",
+        "session_id": session_id,
+        "resumed": False,
+        "display_name": "Ganyu",
+        "cwd": str(home.work / "lab-1" / "validator"),
+        "model": "claude-sonnet-5-5",
+        "effort": "high",
+        "autocompact_window": 500000,
+        "runtime_sha": "b" * 40,
+        "transcript": str(home.claude_config / "projects" / f"{session_id}.jsonl"),
+    }
+    return records.append(
+        record_source("sessions", agent_id="lab-1-validator"),
+        Record.create("runner", "session.started", f"runner:session:{session_id}", fields, when),
+    )
+
+
+def _validator_launches(bus):
+    return [
+        command
+        for command in bus.commands
+        if isinstance(command, LaunchSessionCommand) and command.agent_id.endswith("-validator")
+    ]
+
+
+def _validator_launch(bus):
+    return next(iter(_validator_launches(bus)), None)
+
+
+def test_should_launch_the_app_validator_of_an_open_lab_when_start_runs(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    registry = FakeRegistry(
+        [make_session("lab-1-validator", Role.VALIDATOR, "s-val", 55, display_name="Ganyu")]
+    )
+    target = _target(
+        config,
+        home=home,
+        records=records,
+        bus=bus,
+        registry=registry,
+        claude_config=FakeClaudeConfig(transcripts={"s-val"}),
+        git=_lab_git(home, "lab-1"),
+    )
+
+    # Act
+    result = target.execute(_request())
+
+    # Assert
+    command = _validator_launch(bus)
+    assert (command.cwd, command.resume_session_id, command.display_name) == (
+        home.work / "lab-1" / "validator",
+        "s-val",
+        "Ganyu",
+    )
+    assert "Agents running: po, architect, delivery-manager, review-lead, operations-director, Ganyu." in (
+        result.summary
+    )
+
+
+def test_should_resume_the_validators_last_session_when_the_registry_entry_is_gone_after_a_stop(
+    config, tmp_path
+):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    _validator_session(records, "lab-1-validator", "s-old", datetime(2026, 11, 2, 8, 0, tzinfo=UTC))
+    _validator_session(records, "lab-1-validator", "s-new", datetime(2026, 11, 2, 9, 0, tzinfo=UTC))
+    registry = FakeRegistry(
+        [make_session("lab-1-validator", Role.VALIDATOR, "s-new", 55, display_name="Ganyu")]
+    )
+    registry.registered.clear()
+    target = _target(
+        config,
+        home=home,
+        records=records,
+        bus=bus,
+        registry=registry,
+        claude_config=FakeClaudeConfig(transcripts={"s-old", "s-new"}),
+        git=_lab_git(home, "lab-1"),
+    )
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus).resume_session_id == "s-new"
+
+
+def test_should_start_the_app_validator_fresh_when_its_transcript_is_gone(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    _validator_session(records, "lab-1-validator", "s-val", datetime(2026, 11, 2, 8, 55, tzinfo=UTC))
+    target = _target(
+        config,
+        home=home,
+        records=records,
+        bus=bus,
+        claude_config=FakeClaudeConfig(),
+        git=_lab_git(home, "lab-1"),
+    )
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    command = _validator_launch(bus)
+    assert (command.cwd, command.resume_session_id) == (home.work / "lab-1" / "validator", None)
+
+
+def test_should_start_the_app_validator_fresh_when_an_open_lab_has_no_session(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    target = _target(config, home=home, records=records, bus=bus, git=_lab_git(home, "lab-1"))
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    command = _validator_launch(bus)
+    assert (command.cwd, command.resume_session_id, command.display_name) == (
+        home.work / "lab-1" / "validator",
+        None,
+        "Ganyu",
+    )
+
+
+def test_should_skip_the_lab_and_open_one_problem_when_its_worktree_is_gone(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path)
+    records, bus, health = FakeRecords(), FakeBus(), FakeHealth()
+    _lab(records)
+    target = _target(config, home=home, records=records, bus=bus, health=health)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus) is None
+    assert "lab-worktree:lab-1" in health.open
+    assert str(home.work / "lab-1" / "validator") in health.open["lab-worktree:lab-1"].message
+
+
+def test_should_launch_no_validator_when_the_lab_is_closed(config):
+    # Arrange
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    _lab(records, "lab.destroyed", fields={"work_unit": "epic-9"})
+    target = _target(config, records=records, bus=bus)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus) is None
+
+
+def test_should_keep_a_live_app_validator_when_the_lab_is_open(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    registry = FakeRegistry(
+        [make_session("lab-1-validator", Role.VALIDATOR, "s-val", 55, display_name="Ganyu")]
+    )
+    claude = FakeClaude(agents=[AgentStatus(session_id="s-val", name="Ganyu", pid=55, status="idle")])
+    health = FakeHealth()
+    health.add("lab-worktree:lab-1", "gone", NOW)
+    health.add("lab-launch:lab-1", "refused", NOW)
+    target = _target(
+        config, home=home, records=records, bus=bus, registry=registry, claude=claude, health=health
+    )
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus) is None
+    assert "lab-worktree:lab-1" in health.open
+
+
+def test_should_clear_the_lab_worktree_row_when_a_live_validator_has_its_worktree(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    registry = FakeRegistry(
+        [make_session("lab-1-validator", Role.VALIDATOR, "s-val", 55, display_name="Ganyu")]
+    )
+    claude = FakeClaude(agents=[AgentStatus(session_id="s-val", name="Ganyu", pid=55, status="idle")])
+    health = FakeHealth()
+    health.add("lab-worktree:lab-1", "gone", NOW)
+    health.add("lab-launch:lab-1", "refused", NOW)
+    target = _target(
+        config,
+        home=home,
+        records=records,
+        bus=bus,
+        registry=registry,
+        claude=claude,
+        health=health,
+        git=_lab_git(home, "lab-1"),
+    )
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus) is None
+    assert health.open == {}
+
+
+def test_should_keep_the_validator_when_its_lock_is_held_without_a_listing(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    registry = FakeRegistry(
+        [make_session("lab-1-validator", Role.VALIDATOR, "s-val", 55, display_name="Ganyu")]
+    )
+    target = _target(
+        config, home=home, records=records, bus=bus, registry=registry, locks=FakeLocks({"s-val"})
+    )
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus) is None
+
+
+def test_should_skip_the_resumed_validator_when_its_lock_is_held_and_the_registry_is_gone(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    _validator_session(records, "lab-1-validator", "s-held", NOW)
+    target = _target(config, home=home, records=records, bus=bus, locks=FakeLocks({"s-held"}))
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus) is None
+
+
+def test_should_skip_the_resumed_validator_when_it_is_listed_live_and_the_registry_is_gone(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    _validator_session(records, "lab-1-validator", "s-held", NOW)
+    claude = FakeClaude(agents=[AgentStatus(session_id="s-held", name="Ganyu", pid=55, status="idle")])
+    target = _target(config, home=home, records=records, bus=bus, claude=claude)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus) is None
+
+
+def test_should_launch_every_open_labs_validator_when_two_labs_are_open(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1", "lab-2")
+    records, bus = FakeRecords(), FakeBus()
+    _lab(records)
+    _lab(records, lab_id="lab-2", fields=LAB_FIELDS | {"validator_name": "Shenhe"})
+    target = _target(config, home=home, records=records, bus=bus, git=_lab_git(home, "lab-1", "lab-2"))
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert [(command.cwd, command.display_name) for command in _validator_launches(bus)] == [
+        (home.work / "lab-1" / "validator", "Ganyu"),
+        (home.work / "lab-2" / "validator", "Shenhe"),
+    ]
+
+
+class RefusingBus(FakeBus):
+    """A bus that refuses one Agent's launch and records every other command."""
+
+    def __init__(self, agent_id):
+        super().__init__()
+        self.refused = agent_id
+
+    def execute(self, command):
+        if getattr(command, "agent_id", None) == self.refused:
+            self.commands.append(command)
+            raise FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Ganyu")
+        return super().execute(command)
+
+
+def test_should_continue_to_the_next_lab_when_one_validator_is_refused(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1", "lab-2")
+    records = FakeRecords()
+    _lab(records)
+    _lab(records, lab_id="lab-2", fields=LAB_FIELDS | {"validator_name": "Shenhe"})
+    bus, health, power = RefusingBus("lab-1-validator"), FakeHealth(), FakePower()
+    target = _target(
+        config,
+        home=home,
+        records=records,
+        bus=bus,
+        health=health,
+        power=power,
+        git=_lab_git(home, "lab-1", "lab-2"),
+    )
+
+    # Act
+    result = target.execute(_request())
+
+    # Assert
+    assert "lab-2-validator" in [command.agent_id for command in _validator_launches(bus)]
+    assert "lab-launch:lab-1" in health.open
+    assert "Agents running" in result.summary
+    assert "Shenhe" in result.summary
+    assert power.held
+
+
+class OneBadLock:
+    """A lock probe that cannot read one session's lock and answers every other one as free."""
+
+    def __init__(self, bad_session):
+        self.bad = bad_session
+
+    def is_held(self, session_id):
+        if session_id == self.bad:
+            raise OSError("the lock file refuses to open")
+        return False
+
+
+def test_should_continue_to_the_next_lab_when_one_lock_cannot_be_read(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1", "lab-2")
+    records, bus, health = FakeRecords(), FakeBus(), FakeHealth()
+    _lab(records)
+    _lab(records, lab_id="lab-2", fields=LAB_FIELDS | {"validator_name": "Shenhe"})
+    registry = FakeRegistry(
+        [make_session("lab-1-validator", Role.VALIDATOR, "s-bad", 55, display_name="Ganyu")]
+    )
+    target = _target(
+        config,
+        home=home,
+        records=records,
+        bus=bus,
+        health=health,
+        registry=registry,
+        locks=OneBadLock("s-bad"),
+        git=_lab_git(home, "lab-1", "lab-2"),
+    )
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert "lab-2-validator" in [command.agent_id for command in _validator_launches(bus)]
+    assert "lab-launch:lab-1" in health.open
+
+
+def test_should_skip_an_empty_validator_folder_when_it_is_not_a_worktree(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records, bus, health = FakeRecords(), FakeBus(), FakeHealth()
+    _lab(records)
+    target = _target(config, home=home, records=records, bus=bus, health=health)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus) is None
+    assert "lab-worktree:lab-1" in health.open
+    assert "not a git worktree" in health.open["lab-worktree:lab-1"].message
+
+
+def test_should_clear_the_lab_rows_when_the_lab_is_closed(config):
+    # Arrange
+    records, health = FakeRecords(), FakeHealth()
+    _lab(records)
+    _lab(records, "lab.destroyed", fields={"work_unit": "epic-9"})
+    health.add("lab-worktree:lab-1", "gone", NOW)
+    health.add("lab-launch:lab-1", "refused", NOW)
+    health.add("sessions:lab-1-validator", "damaged", NOW)
+    target = _target(config, records=records, health=health)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert health.open == {}
+
+
+def test_should_clear_the_labs_health_row_when_the_file_reads_again(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records, health = FakeRecords(), FakeHealth()
+    health.add("labs", "labs.jsonl could not be read", NOW)
+    health.add("lab-worktree:lab-1", "work/lab-1/validator is gone", NOW)
+    _lab(records)
+    target = _target(config, home=home, records=records, health=health, git=_lab_git(home, "lab-1"))
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert health.open == {}
+
+
+def test_should_still_launch_the_shared_agents_and_open_one_problem_when_labs_jsonl_is_corrupt(config):
+    # Arrange
+    class BrokenRecords(FakeRecords):
+        def records(self, path):
+            raise FactoryError(ErrorCode.INPUT_INVALID, "labs.jsonl: the line is not an object")
+
+    bus, health = FakeBus(), FakeHealth()
+    target = _target(config, records=BrokenRecords(), bus=bus, health=health)
+
+    # Act
+    result = target.execute(_request())
+
+    # Assert
+    assert [command for command in bus.commands if isinstance(command, LaunchSessionCommand)] == [
+        _launch(role) for role in ROLES
+    ]
+    assert list(health.open) == ["labs"]
+    assert "labs.jsonl" in health.open["labs"].message
+    assert "App Validator" in health.open["labs"].message
+    assert "operations-director" in result.summary
+
+
+def _torn_after(home, raw: bytes) -> None:
+    path = home.factory_root / "labs.jsonl"
+    path.write_bytes(path.read_bytes() + raw)
+
+
+def test_should_launch_only_the_labs_read_whole_when_a_created_line_is_torn(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records = _real_records(home)
+    _lab(records)
+    _torn_after(home, b'{"kind":"lab.created","lab_id":"lab-2"\n')
+    bus, health = FakeBus(), FakeHealth()
+    target = _target(config, home=home, records=records, bus=bus, health=health, git=_lab_git(home, "lab-1"))
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus).agent_id == "lab-1-validator"
+    assert "labs" in health.open
+    assert "readable Lab(s) were started" in health.open["labs"].message
+
+
+def test_should_not_revive_a_destroyed_lab_when_its_line_is_torn(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records = _real_records(home)
+    _lab(records)
+    _torn_after(home, b'{"kind":"lab.destroyed","lab_id":"lab-1"\n')
+    bus, health = FakeBus(), FakeHealth()
+    target = _target(config, home=home, records=records, bus=bus, health=health, git=_lab_git(home, "lab-1"))
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus) is None
+    assert "labs" in health.open
+
+
+def test_should_open_the_labs_problem_when_a_real_line_lacks_its_envelope(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records = _real_records(home)
+    _lab(records)
+    _torn_after(home, b'{"kind":"lab.created"}\n')
+    bus, health = FakeBus(), FakeHealth()
+    target = _target(config, home=home, records=records, bus=bus, health=health, git=_lab_git(home, "lab-1"))
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus) is None
+    assert "labs" in health.open
+
+
+def test_should_launch_a_whole_lab_beside_a_kind_less_torn_tail(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records = _real_records(home)
+    _lab(records)
+    _torn_after(home, b'{"id":"x","time":"2026-11-02T08:00:00.000Z","agent":"run')
+    bus, health = FakeBus(), FakeHealth()
+    target = _target(config, home=home, records=records, bus=bus, health=health, git=_lab_git(home, "lab-1"))
+
+    # Act
+    result = target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus).agent_id == "lab-1-validator"
+    assert "labs" in health.open
+    assert "readable Lab(s) were started" in health.open["labs"].message
+    assert "operations-director" in result.summary
+
+
+def test_should_treat_a_torn_multi_byte_line_as_torn_instead_of_crashing(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records = _real_records(home)
+    _lab(records)
+    _torn_after(home, b"\xff\xfe\n")
+    bus, health = FakeBus(), FakeHealth()
+    target = _target(config, home=home, records=records, bus=bus, health=health, git=_lab_git(home, "lab-1"))
+
+    # Act
+    result = target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus).agent_id == "lab-1-validator"
+    assert "labs" in health.open
+    assert "operations-director" in result.summary
+
+
+def test_should_say_no_validator_started_when_a_torn_line_is_beside_a_missing_worktree(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path)
+    records = _real_records(home)
+    _lab(records)
+    _torn_after(home, b'{"kind":"lab.created","lab_id":"lab-2"\n')
+    bus, health = FakeBus(), FakeHealth()
+    target = _target(config, home=home, records=records, bus=bus, health=health)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus) is None
+    assert "no App Validator was started" in health.open["labs"].message
+
+
+def test_should_start_fresh_and_open_one_problem_when_the_sessions_log_is_damaged(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records = _real_records(home)
+    _lab(records)
+    _real_session_started(
+        records, home, "11111111-1111-4111-8111-111111111111", datetime(2026, 11, 2, 8, 0, tzinfo=UTC)
+    )
+    path = home.factory_root / record_source("sessions", agent_id="lab-1-validator")
+    path.write_bytes(path.read_bytes() + b'{"kind":"session.started"\n')
+    bus, health = FakeBus(), FakeHealth()
+    target = _target(
+        config,
+        home=home,
+        records=records,
+        bus=bus,
+        health=health,
+        claude_config=FakeClaudeConfig(transcripts={"11111111-1111-4111-8111-111111111111"}),
+        git=_lab_git(home, "lab-1"),
+    )
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert _validator_launch(bus).resume_session_id is None
+    assert "sessions:lab-1-validator" in health.open
+    assert "labs" not in health.open
+
+
+def test_should_clear_the_sessions_problem_when_a_later_start_reads_the_log(config, tmp_path):
+    # Arrange
+    home = _lab_home(tmp_path, "lab-1")
+    records = _real_records(home)
+    _lab(records)
+    _real_session_started(
+        records, home, "11111111-1111-4111-8111-111111111111", datetime(2026, 11, 2, 8, 0, tzinfo=UTC)
+    )
+    path = home.factory_root / record_source("sessions", agent_id="lab-1-validator")
+    clean = path.read_bytes()
+    path.write_bytes(clean + b'{"kind":"session.started"\n')
+    bus, health = FakeBus(), FakeHealth()
+    target = _target(
+        config,
+        home=home,
+        records=records,
+        bus=bus,
+        health=health,
+        claude_config=FakeClaudeConfig(transcripts={"11111111-1111-4111-8111-111111111111"}),
+        git=_lab_git(home, "lab-1"),
+    )
+    target.execute(_request())
+    damaged = "sessions:lab-1-validator" in health.open
+    path.write_bytes(clean)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert damaged is True
+    assert "sessions:lab-1-validator" not in health.open

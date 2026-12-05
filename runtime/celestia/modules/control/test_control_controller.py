@@ -73,6 +73,7 @@ def controller(config):
             FakeLoadAppEnv(),
             power,
             stops,
+            records,
         )
         watch_power = WatchPowerUseCase(power, snapshots, health)
         return ControlController(

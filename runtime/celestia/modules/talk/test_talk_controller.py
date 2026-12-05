@@ -14,7 +14,7 @@ from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.inbox import inbox_log
-from celestia.shared.domain.rules.record_files import channel_file
+from celestia.shared.domain.rules.record_files import channel_file, record_source
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -84,6 +84,60 @@ def test_should_answer_the_items_and_ack_them_when_a_session_asks():
         "inbox.item",
         "inbox.acked",
     ]
+
+
+def test_should_hide_the_old_notice_when_the_caller_binds_a_resumed_session():
+    # Arrange
+    records = FakeRecords()
+    day = datetime(2026, 12, 3, tzinfo=UTC)
+    started = {
+        "agent_id": CALLER.agent_id,
+        "session_id": CALLER.session_id,
+        "resumed": True,
+        "display_name": "Albedo",
+        "cwd": "/home/.celestia/acme-shop/work/lab-1/story-9-1",
+        "model": "claude-sonnet-5-5",
+    }
+    records.append(
+        record_source("sessions", agent_id=CALLER.agent_id),
+        Record.create(
+            "runner", "session.started", "runner:session:bound", started, day.replace(hour=8, minute=20)
+        ),
+    )
+    old_fields = {
+        "to": CALLER.agent_id,
+        "item": "notice",
+        "ref": "control.json",
+        "summary": "The Factory is stopping.",
+        "session_id": "96ba0c1d-2e3f-4a5b-8c6d-7e8f9a0b1c2d",
+    }
+    old = records.append(
+        inbox_log(CALLER.agent_id),
+        Record.create(
+            "runner", "inbox.item", "runner:notice:old", old_fields, day.replace(hour=8, minute=19)
+        ),
+    )
+    dispatch_fields = {
+        "to": CALLER.agent_id,
+        "item": "story-dispatch",
+        "ref": "runs/9-1/state.jsonl",
+        "summary": "Story 9.1 waits.",
+    }
+    dispatch = records.append(
+        inbox_log(CALLER.agent_id),
+        Record.create(
+            "runner", "inbox.item", "runner:dispatch:9-1", dispatch_fields, day.replace(hour=8, minute=21)
+        ),
+    )
+    target = _controller(records)
+
+    # Act
+    response = target.agent_inbox(CALLER, {})
+
+    # Assert
+    assert [item["id"] for item in response.data["items"]] == [dispatch.id]
+    ack = records.records(inbox_log(CALLER.agent_id))[-1]
+    assert (ack.kind, ack.fields["items"]) == ("inbox.acked", [old.id, dispatch.id])
 
 
 def test_should_answer_the_users_words_when_a_reply_item_waits():
