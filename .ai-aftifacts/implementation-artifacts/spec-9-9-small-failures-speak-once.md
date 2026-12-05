@@ -98,7 +98,7 @@ The one test that reported the current defect quoted the row:
 
 1. `ruff format --check` — 1151 files already formatted.
 2. `ruff check` — All checks passed.
-3. `pytest` — **6670 passed, 0 failed** (6 min 28 s).
+3. `pytest` — **6673 passed, 0 failed** (6 min 33 s).
 4. `node --test "installer/**/test_*.mjs"` — 37 pass, 0 fail.
 
 **UAT:** `TC-9.9-01` is `NOT RUN (drivable, unscheduled)` with a Control PARTIAL gate. No VM and no
@@ -160,3 +160,19 @@ passed; `pytest` **6663 passed, 0 failed** (6 min 32 s); `node --test` 37 pass, 
 
 **Gates on round 2:** `ruff format --check` 1151 files already formatted; `ruff check` All checks
 passed; `pytest` **6670 passed, 0 failed** (6 min 28 s); `node --test` 37 pass, 0 fail.
+
+## Fix round 3
+
+| Row | Fix | Test |
+| --- | --- | --- |
+| Tail marker on real panes (high) | A full box with its top rule directly above the marker and a tall tail records `earlier lines omitted`; a normal box does not | `test_should_mark_the_visible_tail_once_when_a_long_draft_loses_its_head` with the real top rule |
+| Pasted rule line | The last rule-only line is the box edge; an earlier U+2500 line stays in the draft | `test_should_keep_a_pasted_rule_line_when_the_box_edge_is_later` |
+| 404 scope | Only `board_read` raises `_BoardMissing`; a project write 404 keeps its health problem and asks for no board | `test_should_write_no_board_notice_when_a_board_write_answers_a_project_404` |
+| `ProjectV2Item` prefix | The GraphQL alternative ends at `projectv2\b` | `test_board.py` `ProjectV2Item` row |
+| First no-session stop | A first `stop` with no session saves the finished record and answers `stopped` | `test_should_record_a_finished_stop_when_no_session_runs` and the controller stop answer |
+| Clause 29 badge | The badge reads `leader, autonomous 2026-12-05` | the proposal |
+| Held-ended evidence | The held case asserts the `ended` entry as well as the single `agents` row | `test_should_list_a_held_ended_agent_once_with_its_display_name` |
+| Regenerated catalog | Clause 31's `_api.json` change is rendered into `agent_command_catalog.py` | `test_agent_command_catalog.py` |
+
+**Gates on round 3:** `ruff format --check` 1151 files already formatted; `ruff check` All checks
+passed; `pytest` **6673 passed, 0 failed** (6 min 33 s); `node --test` 37 pass, 0 fail.

@@ -96,3 +96,19 @@ passed; `pytest` **6663 passed, 0 failed** (6 min 32 s); `node --test` 37 pass, 
 
 **Gates on round 2:** `ruff format --check` 1151 files already formatted; `ruff check` All checks
 passed; `pytest` **6670 passed, 0 failed** (6 min 28 s); `node --test` 37 pass, 0 fail.
+
+## Fix round 3
+
+| Finding | Fix | New tests |
+| --- | --- | --- |
+| Tail marker was dead on real boxes | A tall tail under a visible top rule gets one marker; a short box does not | the real-top-rule long-tail case |
+| A pasted rule line cut the draft | The last rule-only line is the box edge | pasted-rule case |
+| A write 404 asked to create an existing board | Only `board_read` raises the onboarding ask | write-404 handler case |
+| `ProjectV2Item` matched the board phrase | Word boundary after `projectv2` | board table row |
+| First no-session stop answered running | It saves the finished record and answers stopped | stop-state assertion |
+| Clause 29 badge contradicted the header | `leader, autonomous 2026-12-05` | proposal |
+| Held-ended test stopped short | It also asserts `ended` | held-ended case |
+| Clause 31 catalog not regenerated | `tools/render_agent_commands.py` output committed | catalog test |
+
+**Gates on round 3:** `ruff format --check` 1151 files already formatted; `ruff check` All checks
+passed; `pytest` **6673 passed, 0 failed** (6 min 33 s); `node --test` 37 pass, 0 fail.

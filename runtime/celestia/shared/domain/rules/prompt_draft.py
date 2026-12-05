@@ -9,6 +9,8 @@ import re
 PROMPT_MARKER = "❯"
 BOX_RULE = re.compile(r"─+")
 EARLIER_LINES_OMITTED = "earlier lines omitted"
+# A box this tall shows only its tail; a couple of draft lines are never a cut.
+BOX_TAIL_MIN_LINES = 20
 # One SGR sequence: `ESC [ … m`, parameters digits and semicolons only.
 SGR = re.compile(r"\x1b\[[0-9;]*m")
 # An OSC sequence (`ESC ] … BEL` or `ESC ] … ESC \`) and other terminal controls must not reach a record.
@@ -42,14 +44,18 @@ def prompt_line_text(captured: str) -> str | None:
         return None
     above = _visible_lines(captured[:start])
     lines = _visible_lines(captured[start + len(PROMPT_MARKER) :])
-    closing = next((index for index, line in enumerate(lines) if BOX_RULE.fullmatch(line)), None)
+    closing = next(
+        (index for index in range(len(lines) - 1, -1, -1) if BOX_RULE.fullmatch(lines[index])),
+        None,
+    )
     if closing is not None:
         lines = lines[:closing]
     while lines and not lines[-1]:
         lines.pop()
     text = "\n".join(lines)
-    # A closing rule with no rule above it means the box top is scrolled off: the capture is a tail.
-    if closing is not None and not any(BOX_RULE.search(line) for line in above):
+    # A full box whose top rule sits directly above the marker shows a tail: its head is scrolled out.
+    top = next((line for line in reversed(above) if line), "")
+    if closing is not None and BOX_RULE.search(top) and len(lines) >= BOX_TAIL_MIN_LINES:
         return f"{EARLIER_LINES_OMITTED}\n{text}" if text else EARLIER_LINES_OMITTED
     return text
 

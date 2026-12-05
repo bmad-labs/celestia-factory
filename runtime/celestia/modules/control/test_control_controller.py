@@ -158,7 +158,7 @@ def test_should_answer_paused_and_running_when_pause_and_resume_are_called(contr
     assert (paused.data["state"], running.data["state"]) == ("paused", "running")
 
 
-def test_should_answer_stopping_at_once_when_stop_is_called(controller):
+def test_should_answer_stopped_at_once_when_stop_has_no_session(controller):
     # Arrange
     target = controller()
 
@@ -166,7 +166,7 @@ def test_should_answer_stopping_at_once_when_stop_is_called(controller):
     result = target.stop(USER, {})
 
     # Assert
-    assert result.data["summary"].startswith("Stopping.")
+    assert result.data["summary"].startswith("Stopped.")
 
 
 def test_should_raise_cf102_when_hold_names_no_agent(controller):

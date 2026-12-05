@@ -412,6 +412,7 @@ def test_should_answer_no_issue_when_the_cache_names_none_for_the_story(document
     [
         ("GraphQL: Could not resolve to a ProjectV2 with the number 3.", True),
         ("gh project: HTTP 404: Not Found", True),
+        ("GraphQL: Could not resolve to a ProjectV2Item with the ID PVTI_x.", False),
         ("gh issue: HTTP 404: Not Found", False),
         ("gh project: HTTP 403: Resource not accessible by integration", False),
         ("gh project: rate limit exceeded", False),

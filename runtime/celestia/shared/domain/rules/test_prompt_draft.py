@@ -127,7 +127,8 @@ def test_should_answer_empty_when_the_real_box_holds_no_draft():
 
 def test_should_mark_the_visible_tail_once_when_a_long_draft_loses_its_head():
     # Arrange
-    captured = "❯ " + "\n".join(f"line {index}" for index in range(300)) + "\n────\nfooter\n"
+    tail = "\n".join(f"line {index}" for index in range(300))
+    captured = f"──── Nahida ─\n❯ {tail}\n────────────────────\n  Nahida · $0.08 · ctx 6 · 5h 1\n"
 
     # Act
     result = prompt_line_text(captured)
@@ -137,6 +138,24 @@ def test_should_mark_the_visible_tail_once_when_a_long_draft_loses_its_head():
     assert result.startswith("earlier lines omitted\n")
     assert result.count("earlier lines omitted") == 1
     assert result.endswith("line 299")
+
+
+def test_should_keep_a_pasted_rule_line_when_the_box_edge_is_later():
+    # Arrange
+    captured = (
+        "──── Nahida ─\n"
+        "❯ rm -rf build\n"
+        "──────────\n"
+        "  git push --force\n"
+        "────────────────────────────────────\n"
+        "  Nahida · $0.08 · ctx 6 · 5h 1\n"
+    )
+
+    # Act
+    result = prompt_line_text(captured)
+
+    # Assert
+    assert result == "rm -rf build\n──────────\ngit push --force"
 
 
 def test_should_strip_sgr_and_other_terminal_controls_from_the_text():

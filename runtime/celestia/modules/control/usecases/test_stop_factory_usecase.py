@@ -99,10 +99,11 @@ def test_should_record_a_finished_stop_when_no_session_runs():
     target = _target(stops=stops)
 
     # Act
-    target.execute(StopFactoryRequest())
+    result = target.execute(StopFactoryRequest())
 
     # Assert
     assert (stops.shutdown.stopping, stops.shutdown.finished_at) == (False, NOW)
+    assert result.to_data()["state"] == "stopped"
 
 
 def test_should_keep_the_finished_stop_record_when_a_retry_finds_no_live_session():
