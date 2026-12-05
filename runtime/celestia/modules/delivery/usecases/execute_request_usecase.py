@@ -58,6 +58,7 @@ from celestia.shared.domain.constants.requests import (
     SUBMITTED,
     SYNC_STAGING,
 )
+from celestia.shared.domain.entities.config import THEY_THEM, name_of, pronouns_are_valid, pronouns_of
 from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run, RunMoveRefused
@@ -228,6 +229,7 @@ class LabCreate:
     lab_id: str
     work_unit: str
     names: dict[str, str]
+    pronouns: dict[str, str]
 
 
 @dataclass(frozen=True)
@@ -1634,7 +1636,9 @@ class ExecuteRequestUseCase:
             "term_set": config.term_set.name,
             "lab_name": names["lab"],
             "dev_name": names["dev"],
+            "dev_pronouns": create.pronouns["dev"],
             "validator_name": names["validator"],
+            "validator_pronouns": create.pronouns["validator"],
             "port_base": port_base(lab_id),
         }
         record = Record.create(RUNNER, LAB_CREATED, f"runner:lab-create:{lab_id}", fields, now)
@@ -1682,20 +1686,29 @@ class ExecuteRequestUseCase:
             logger.warning("%s did not write after %s: %s", CONTACTS, lab_id, error)
 
     def _check_same_lab(self, opened: Record, create: LabCreate) -> None:
-        """A retry names the same unit and the three names as the record it replays (`CF101`)."""
+        """A retry names the same unit, three names and two pronoun values as the record (`CF101`)."""
         recorded = (
             opened.fields.get("work_unit"),
             opened.fields.get("lab_name"),
             opened.fields.get("dev_name"),
             opened.fields.get("validator_name"),
+            opened.fields.get("dev_pronouns") or THEY_THEM,
+            opened.fields.get("validator_pronouns") or THEY_THEM,
         )
-        asked = (create.work_unit, create.names["lab"], create.names["dev"], create.names["validator"])
+        asked = (
+            create.work_unit,
+            create.names["lab"],
+            create.names["dev"],
+            create.names["validator"],
+            create.pronouns["dev"],
+            create.pronouns["validator"],
+        )
         if recorded != asked:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
                 f"lab_id: Lab {create.lab_id} is recorded for {recorded[0]} as "
-                f"{recorded[1]}/{recorded[2]}/{recorded[3]}, and this retry names {asked[0]} as "
-                f"{asked[1]}/{asked[2]}/{asked[3]}",
+                f"{recorded[1]}/{recorded[2]} ({recorded[4]})/{recorded[3]} ({recorded[5]}), and this "
+                f"retry names {asked[0]} as {asked[1]}/{asked[2]} ({asked[4]})/{asked[3]} ({asked[5]})",
             )
 
     def _reserved_names(self, config, records: list[Record], lab_id: str) -> list[str]:
@@ -1837,36 +1850,57 @@ class ExecuteRequestUseCase:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID, "work_unit: a lab-create names the work unit the Lab builds"
             )
-        return LabCreate(request.lab_id, request.work_unit, self._lab_names(request))
+        names, pronouns = self._lab_names(request)
+        return LabCreate(request.lab_id, request.work_unit, names, pronouns)
 
     def _lab_id(self, request: ExecuteRequestRequest) -> str:
         if request.lab_id is None:
             raise FactoryError(ErrorCode.INPUT_INVALID, "lab_id: a lab-destroy names the Lab it closes")
         return request.lab_id
 
-    def _lab_names(self, request: ExecuteRequestRequest) -> dict[str, str]:
+    def _lab_names(self, request: ExecuteRequestRequest) -> tuple[dict[str, str], dict[str, str]]:
         names = request.names
         if not isinstance(names, dict):
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
                 "names: a lab-create carries an object with lab, dev and validator",
             )
-        blank = [
-            key
-            for key in LAB_NAME_KEYS
-            if not isinstance(names.get(key), str) or not lab_name_key(names[key])
-        ]
+        chosen: dict[str, str] = {}
+        pronouns: dict[str, str] = {}
+        blank = []
+        for key in LAB_NAME_KEYS:
+            value = names.get(key)
+            name = name_of(value)
+            if not name or not lab_name_key(name):
+                blank.append(key)
+                continue
+            if key in ("dev", "validator") and ("(" in name or ")" in name):
+                raise FactoryError(
+                    ErrorCode.INPUT_INVALID,
+                    f"names.{key}: a member name may not hold parentheses; the prose form reads "
+                    "`Name (pronouns)`",
+                )
+            if (
+                isinstance(value, Mapping)
+                and "pronouns" in value
+                and not pronouns_are_valid(value["pronouns"])
+            ):
+                raise FactoryError(
+                    ErrorCode.INPUT_INVALID,
+                    f"names.{key}.pronouns: {value['pronouns']!r} must be a string of 1 to 40 characters",
+                )
+            chosen[key] = name.strip()
+            pronouns[key] = pronouns_of(value)
         if blank:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
                 f"names: a lab-create names {', '.join(blank)}; the DM generates them",
             )
-        chosen = {key: str(names[key]).strip() for key in LAB_NAME_KEYS}
         if len({lab_name_key(name) for name in chosen.values()}) < len(LAB_NAME_KEYS):
             raise FactoryError(
                 ErrorCode.LAB_NAME_USED, "names: the three generated names must differ; generate new names"
             )
-        return chosen
+        return chosen, pronouns
 
     def _validator_worktree(self, lab_id: str) -> Path:
         """`work/<lab>/validator/`, detached at `origin/staging`: AD-7 names no validator branch.

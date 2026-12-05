@@ -32,6 +32,8 @@
 |  | `lab` | string | Yes |  |
 |  | `dev` | string | Yes |  |
 |  | `validator` | string | Yes |  |
+| `dev_pronouns` |  | string | No | lab-create: the Dev Agent's pronouns, beside the bare name in `names` (FR-37) |
+| `validator_pronouns` |  | string | No | lab-create: the App Validator's pronouns, beside the bare name in `names` (FR-37) |
 | `work_unit` |  | string (workUnit) | No | lab-create: the unit the Lab serves; plan merge: the unit the Plan PR adds |
 | `board_status` |  | string | No | board-status: the board column |
 

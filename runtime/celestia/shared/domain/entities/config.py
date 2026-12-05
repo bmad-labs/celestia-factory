@@ -7,6 +7,7 @@ from celestia.shared.domain.enums.role import Role
 
 _LAB_MEMBER_ID = re.compile(r"lab-([1-9]\d*)-(dev|validator)")
 _LAB_MEMBER_TITLES = {"dev": "Dev Agent", "validator": "App Validator"}
+THEY_THEM = "they/them"
 # What a registry entry's Profile may hold; a value of another type is not read (06-data-modeling).
 _FIELD_KINDS: Mapping[str, tuple[type, ...]] = {
     "model": (str,),
@@ -111,12 +112,32 @@ def name_of(value: object) -> str:
     answers `""`; the loader refuses it as `CF608` instead of a later `TypeError` or `KeyError`.
     """
     if isinstance(value, str):
-        return value
+        return value.strip()
     if isinstance(value, Mapping):
         name = value.get("name")
         if isinstance(name, str):
-            return name
+            return name.strip()
     return ""
+
+
+def pronouns_of(value: object) -> str:
+    """The pronouns a Term Set entry carries, or `they/them` when it carries none.
+
+    A bare name has no pronoun, and neither has an object without one, so both read `they/them` (FR-37).
+    The loader refuses a `pronouns` value outside the schemas' 1-to-40-character string as `CF608`.
+    """
+    if isinstance(value, Mapping):
+        pronouns = value.get("pronouns")
+        if isinstance(pronouns, str) and pronouns.strip():
+            return pronouns.strip()
+    return THEY_THEM
+
+
+def pronouns_are_valid(value: object) -> bool:
+    """True for the 1-to-40-character string the request and Term Set schemas accept, once space is gone."""
+    if not isinstance(value, str):
+        return False
+    return 0 < len(value.strip()) <= 40
 
 
 @dataclass(frozen=True)
