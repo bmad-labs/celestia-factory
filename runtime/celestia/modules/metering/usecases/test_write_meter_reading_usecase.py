@@ -116,6 +116,17 @@ def test_should_print_the_input_effort_and_the_running_count_when_the_status_lin
     assert result.line == ("Albedo · Dev Agent · claude-sonnet-5-5 low · 2 sub · $3.41 · ctx 22 · 5h 37.5")
 
 
+def test_should_print_the_launch_models_name_when_the_input_names_another():
+    # Arrange: a session's Profile never changes while it runs (AD-1), so its start record wins.
+    target = _target(records=_start(model="claude-opus-4-6"))
+
+    # Act
+    result = target.execute(WriteMeterReadingRequest.from_text(json.dumps(STATUS_LINE)))
+
+    # Assert
+    assert result.line == ("Albedo · Dev Agent · claude-opus-4-6 high · 0 sub · $3.41 · ctx 22 · 5h 37.5")
+
+
 def test_should_print_a_dash_and_write_nothing_when_the_input_is_not_json():
     # Arrange
     meters = FakeMeters()

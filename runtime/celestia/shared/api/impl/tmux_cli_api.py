@@ -19,6 +19,9 @@ WINDOW_FORMAT = "#{pane_id} #{pane_pid} #{pane_dead}"
 # `open_view` marks the empty tab's pane, so the runner finds it from its own process (tmux.md).
 PLACEHOLDER_OPTION = "@celestia-placeholder"
 PLACEHOLDER_FORMAT = f"#{{pane_id}} #{{{PLACEHOLDER_OPTION}}}"
+# Every Agent pane names its session, so a relaunch or a destroy finds it from any process.
+SESSION_OPTION = "@celestia-session"
+SESSION_FORMAT = f"#{{pane_id}} #{{{SESSION_OPTION}}}"
 # RD-5: a pane keeps its last line, so the process's exit must leave the pane in place.
 KEEP_PANE = "remain-on-exit"
 # The User's key presses, and the mode of the client that made them: the iTerm2 view is a control client.
@@ -50,11 +53,12 @@ class TmuxCliApi:
         except FactoryError:
             return False
 
-    def new_window(self, name: str, cwd: Path, argv: Sequence[str]) -> TmuxWindow:
+    def new_window(self, name: str, cwd: Path, argv: Sequence[str], session_id: str) -> TmuxWindow:
         """Open `argv` in a pane of tab `name`, creating the session, tab or split as needed.
 
         The first Agent of a tab starts the session or the window; the next one splits it. `-d` keeps the
-        focus where the User left it. The pane id is the target every later call uses.
+        focus where the User left it. The pane carries its session's option, so a relaunch finds it. The
+        pane id is the target every later call uses.
         """
         target = f"{SESSION}:{name}"
         if not self.has_session():
@@ -109,7 +113,9 @@ class TmuxCliApi:
         fields = printed.split()
         if len(fields) != 2 or not fields[1].isdigit():
             raise FactoryError(ErrorCode.UNKNOWN, f"tmux printed {printed!r}, not '{PANE_FORMAT}'")
-        return TmuxWindow(fields[0], int(fields[1]))
+        pane_id = fields[0]
+        self._checked("set-option", "-p", "-t", pane_id, SESSION_OPTION, session_id)
+        return TmuxWindow(pane_id, int(fields[1]))
 
     def open_placeholder(self, tab: str, text: str) -> None:
         """Create an empty tab that says why, so the view shows both groups before the first Story."""
@@ -154,8 +160,30 @@ class TmuxCliApi:
                 found.append(fields[0])
         return tuple(found)
 
-    def print_pane_end(self, pane_id: str, line: str) -> bool:
-        """Respawn the dead pane as a shell that prints `line` and waits, keeping the pane id (RD-5)."""
+    def panes_with_sessions(self) -> tuple[tuple[str, str], ...]:
+        """Every pane and the session its option names, read from the server."""
+        listed = self._tmux("list-panes", "-s", "-t", SESSION, "-F", SESSION_FORMAT)
+        if listed.returncode != 0:
+            reason = listed.stderr.strip()
+            if any(answer in reason.lower() for answer in NO_WINDOW_ANSWERS):
+                return ()
+            raise FactoryError(ErrorCode.UNKNOWN, f"tmux list-panes failed: {reason or listed.returncode}")
+        found = []
+        for line in listed.stdout.splitlines():
+            fields = line.split()
+            if len(fields) == 2:
+                found.append((fields[0], fields[1]))
+        return tuple(found)
+
+    def print_pane_end(self, pane_id: str, session_id: str, line: str) -> bool:
+        """Respawn the dead pane as a shell that prints `line` and waits, keeping the pane id (RD-5).
+
+        A pane id can name another session after a tmux restart, so only the pane whose option carries
+        `session_id` is written; any other answer is False and nothing is respawned.
+        """
+        owner = self._tmux("display", "-p", "-t", pane_id, f"#{{{SESSION_OPTION}}}")
+        if owner.returncode != 0 or owner.stdout.strip() != session_id:
+            return False
         self._tmux("set-option", "-w", "-t", pane_id, KEEP_PANE, "on")
         respawned = self._tmux(
             "respawn-pane",

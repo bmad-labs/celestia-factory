@@ -51,6 +51,17 @@ def test_should_count_only_the_subagents_still_running_when_two_started_and_one_
     assert count == 1
 
 
+def test_should_not_count_a_start_from_an_earlier_turn_when_a_new_prompt_follows():
+    # Arrange: a session killed mid-subagent resumes on the same transcript and writes a new prompt.
+    lines = [_tool_use("t-1"), json.dumps({"type": "user", "message": {"content": "carry on"}})]
+
+    # Act
+    count = running_subagents(lines)
+
+    # Assert
+    assert count == 0
+
+
 def test_should_ignore_other_tools_and_a_half_written_line():
     # Arrange
     lines = [_tool_use("r-1", "Read"), '{"type": "assistant", "message": {', ""]

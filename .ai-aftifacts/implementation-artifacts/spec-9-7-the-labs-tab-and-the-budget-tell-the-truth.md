@@ -119,3 +119,21 @@ request; no VM and no `tests/uat/run/` folder was used.
 
 **Not proven:** the live status-line input on 2.1.308 (Q2), a real tmux 3.x `set-option -p` on
 `factory-lab`, and a live court's pane shape after the first Lab launch.
+
+## Fix round 1
+
+| Row | Fix | Test |
+| --- | --- | --- |
+| Pane identity | Every Agent pane carries a checked `-p @celestia-session <session_id>`; a launch kills the panes of its own session before spawning; `lab-destroy` closes every pane whose option names one of the Lab's Agents, ended ones included | `test_tmux_cli_api.py` — `test_should_raise_cf999_when_tmux_refuses_the_session_option`, `test_should_list_each_pane_with_its_session_option_when_the_session_runs`; `test_launch_session_handler.py` — `test_should_keep_one_pane_per_agent_when_a_session_relaunches[relaunch,crash-resume,runtime-restart]`; `test_runner_app.py` — `test_should_keep_one_pane_when_a_crash_resumes_the_session`; `test_advance_stop_usecase.py` — the two destroy tests |
+| `story-end` line | The tick prints the end line when an earlier process wrote the record; the line uses the record's own reason and time | `test_refresh_session_status_usecase.py` — `test_should_print_the_story_end_line_when_an_agents_own_process_recorded_the_end` |
+| `story-end` via the real tick | The advance-stop keep test is parametrized over every reason but `lab-destroyed` | `test_advance_stop_usecase.py` — `test_should_keep_the_pane_and_print_the_end_line_when_a_session_ends[...]` |
+| Meter | An unregistered first-seen session of today counts in full and reads its Role from `sessions.jsonl` | `test_sum_meters_usecase.py` — `test_should_count_the_whole_cost_and_read_the_role_when_a_new_session_starts_today_unregistered` |
+| Stale pane id | `print_pane_end` writes only a pane whose session option matches; a `%n` reused after a tmux restart is left alone | `test_tmux_cli_api.py` — `test_should_not_respawn_a_stale_pane_id_that_now_names_another_session` |
+| Subagent count | A start older than the 512 KB tail reads the whole file; a start from an earlier turn, or a killed mid-subagent run, is not running | `test_claude_transcript_api.py` — `test_should_count_a_start_older_than_the_tail_when_the_tail_is_truncated`; `test_running_subagents.py` — `test_should_not_count_a_start_from_an_earlier_turn_when_a_new_prompt_follows` |
+| Option read | The exact `list-panes -F` argv is pinned for the placeholder and the session option | `test_tmux_cli_api.py` — the two-instance placeholder test, `test_should_list_each_pane_with_its_session_option_when_the_session_runs` |
+| Model precedence | The launch Profile's model wins over a differing input (AD-1) | `test_write_meter_reading_usecase.py` — `test_should_print_the_launch_models_name_when_the_input_names_another` |
+| Role title map | One map, shared by the GitHub header and the status line | `test_role_title.py` — `test_should_share_one_role_title_map_when_a_github_body_names_a_role` |
+| UAT case | Scenario 3 checks every Lab session's pane by option; the spend check is a delta and the ended session's cost; the trailing spaces are back | the case file |
+
+**Gates:** `ruff format --check` 1151 files already formatted; `ruff check` All checks passed;
+`pytest` **6581 passed, 0 failed**; `node --test` 37 pass, 0 fail.

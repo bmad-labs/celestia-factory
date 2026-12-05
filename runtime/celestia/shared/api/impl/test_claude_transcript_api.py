@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from celestia.shared.api.impl.claude_transcript_api import ClaudeTranscriptApi
+from celestia.shared.api.impl.claude_transcript_api import TAIL_BYTES, ClaudeTranscriptApi
 from celestia.shared.domain.apis.transcript_api import SubagentUsage
 
 SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
@@ -117,3 +117,23 @@ def test_should_keep_the_text_blocks_when_the_prompt_is_structured(tmp_path):
 
     # Assert
     assert usage.prompt == "Review Story 7-1\nCode only."
+
+
+def test_should_count_a_start_older_than_the_tail_when_the_tail_is_truncated(tmp_path):
+    # Arrange: the start sits before the 512 KB window; reading only the tail would answer 0.
+    transcript = _tree(tmp_path)
+    start = {
+        "type": "assistant",
+        "message": {"content": [{"type": "tool_use", "id": "t-1", "name": "Agent"}]},
+    }
+    filler = json.dumps(
+        {"type": "assistant", "message": {"content": [{"type": "text", "text": "x" * TAIL_BYTES}]}}
+    )
+    transcript.write_text(f"{json.dumps(start)}\n{filler}\n", encoding="utf-8")
+    target = ClaudeTranscriptApi()
+
+    # Act
+    count = target.running_subagents(transcript)
+
+    # Assert
+    assert count == 1

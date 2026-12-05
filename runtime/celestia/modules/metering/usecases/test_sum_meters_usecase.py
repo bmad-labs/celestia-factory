@@ -180,6 +180,31 @@ def test_should_add_zero_to_today_when_a_first_seen_session_has_a_reading_from_a
     assert baselines.state.sessions[old_session].role == "dev"
 
 
+def test_should_count_the_whole_cost_and_read_the_role_when_a_new_session_starts_today_unregistered():
+    # Arrange
+    new_session = "9c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f"
+    records = FakeRecords()
+    records.append(
+        "agents/review-lead/sessions.jsonl",
+        Record.create(
+            "runner",
+            "session.started",
+            f"runner:session:{new_session}:start",
+            {"agent_id": "review-lead", "session_id": new_session, "display_name": "Neuvillette"},
+            NOW,
+        ),
+    )
+    snapshots = FakeSnapshots()
+    target = _target([_reading(session_id=new_session, cost_usd=2.5)], records=records, snapshots=snapshots)
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.spent_usd == 2.5
+    assert snapshots.documents[BUDGET]["by_role"] == {"review-lead": 2.5}
+
+
 def test_should_start_the_day_at_the_current_reading_when_the_baseline_is_older_than_today():
     # Arrange
     baselines = FakeBaselines(MeterState("2026-11-01", {DEV: MeterBaseline(2.0, 0.0, "2026-11-01", "dev")}))

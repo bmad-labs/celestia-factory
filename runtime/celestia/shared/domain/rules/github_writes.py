@@ -18,18 +18,9 @@ from celestia.shared.domain.constants.branches import (
 )
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.role_title import ROLE_TITLES
 from celestia.shared.domain.types.github_objects import Comment
 
-# Human titles of the fixed Roles. The Term Set names Agents, not Roles, so the header of a body uses these.
-ROLE_TITLES: dict[Role, str] = {
-    Role.PO: "PO",
-    Role.ARCHITECT: "Architect",
-    Role.DELIVERY_MANAGER: "Delivery Manager",
-    Role.REVIEW_LEAD: "Review Lead",
-    Role.OPERATIONS_DIRECTOR: "Operations Director",
-    Role.DEV: "Dev Agent",
-    Role.VALIDATOR: "App Validator",
-}
 # AD-23: the PR kind picks the base, and never the Agent. Wiki publish is the runner's and not here.
 PR_BASES: dict[str, str] = {
     "story": "staging",
