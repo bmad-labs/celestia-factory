@@ -49,6 +49,8 @@ from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, 
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.doorbell import line as doorbell_line
+from celestia.shared.domain.rules.record_files import agent_dir
+from celestia.shared.domain.rules.session_end import session_end_fields, session_end_request_id
 from celestia.shared.domain.rules.transcript_path import transcript_path
 from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.awake_duration import AwakeDuration
@@ -79,6 +81,42 @@ ALERT = {
     "target": ".github/workflows/ci.yml",
     "request_id": "alert-0001",
 }
+
+
+class FakeRunnerLaunchd:
+    """Never touches launchd: it records the plist and the reload a loop asks for."""
+
+    def __init__(self):
+        self.jobs = []
+        self.reloads = []
+
+    def write_plist(self, job):
+        self.jobs.append(job)
+        return Path(f"/plist/{job.label}.plist")
+
+    def reload_after_exit(self, label, plist):
+        self.reloads.append((label, plist))
+
+    def restart(self, label, plist):
+        raise AssertionError("a loop must not call the inline restart")
+
+    def bootout(self, label):
+        raise AssertionError("a loop must not boot the job out")
+
+
+LAUNCHD_CALLS: list[tuple[tuple, dict]] = []
+
+
+@pytest.fixture(autouse=True)
+def _no_real_launchd(monkeypatch):
+    """A runner built by a test must never spawn the real reload child, which signals this process."""
+
+    def build(*arguments, **options):
+        LAUNCHD_CALLS.append((arguments, options))
+        return FakeRunnerLaunchd()
+
+    LAUNCHD_CALLS.clear()
+    monkeypatch.setattr(runner_app, "MacosLaunchdApi", build)
 
 
 class FakeProcessTree:
@@ -313,7 +351,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert result["data"]["summary"].splitlines()[1].endswith("1 health problem.")
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [7, 15, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [7, 16, 0]
     assert git.calls == []
 
 
@@ -371,6 +409,7 @@ def test_should_commit_journaled_write_and_reject_stray_inside_state_worktree_wh
                 "delivery.release",
                 "knowledge.wiki-lint",
                 "knowledge.daily-review",
+                "control.restart-runner",
             ],
         ),
         ("token", ["publishing.token"]),
@@ -386,6 +425,9 @@ def test_should_register_publishing_entries_when_config_is_valid(tmp_path, timer
 
     # Assert
     assert [entry.name for entry in target.timers[timer].entries] == expected
+    assert target.timers[timer].entries[-1].name == (
+        "control.restart-runner" if timer == "loop" else "publishing.token"
+    )
 
 
 def test_should_close_config_problem_and_problems_of_unregistered_entries_when_config_is_valid(tmp_path):
@@ -483,8 +525,10 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
         "knowledge.wiki-lint",
         "knowledge.daily-review",
         "publishing.loop",
+        "control.restart-runner",
         "publishing.token",
     ]
+    assert target.timers["loop"].entries[-1].name == "control.restart-runner"
 
 
 def test_should_launch_the_five_shared_agents_in_tmux_and_bind_each_pane_pid_when_control_start_passes(
@@ -1508,6 +1552,142 @@ def test_should_name_no_deploy_when_the_runner_runs_from_a_checkout(tmp_path, mo
 
     # Assert
     assert result is None
+
+
+class LiveSessionAnswer(ToolsAnswer):
+    """`claude agents --json` with one live idle session at `pid`, so the tick keeps it."""
+
+    def __init__(self, pid, session_id):
+        super().__init__()
+        self.pid = pid
+        self.session_id = session_id
+
+    def __call__(self, argv):
+        if argv[1:] == ["agents", "--json"]:
+            return (
+                0,
+                json.dumps(
+                    [{"sessionId": self.session_id, "name": "Nahida", "pid": self.pid, "status": "idle"}]
+                ),
+                "",
+            )
+        return super().__call__(argv)
+
+
+def test_should_build_the_launchd_api_with_the_reload_and_stop_records(tmp_path):
+    # Arrange
+    home = FactoryHome(tmp_path / "h")
+
+    # Act
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), _outside())
+    target.executor.shutdown()
+
+    # Assert
+    [(_arguments, options)] = LAUNCHD_CALLS
+    assert options["reload_file"] == home.reload_file
+    assert options["stop_file"] == home.stop_file
+
+
+def test_should_reload_the_running_runner_into_the_deployed_tree_when_the_loop_ends(tmp_path, monkeypatch):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    home = FactoryHome(Path("h"))
+    old_sha, new_sha = "a" * 40, "b" * 40
+    old_tree = tmp_path / "h" / "runtime" / old_sha
+    old_tree.parent.mkdir(parents=True)
+    old_tree.symlink_to(RUNTIME)
+    new_tree = tmp_path / "h" / "runtime" / new_sha
+    (new_tree / "celestia" / "apps").mkdir(parents=True)
+    (new_tree / "celestia" / "apps" / "runner_app.py").write_text("")
+    (new_tree / "VERSION").write_text("0.1.0\n")
+    marker = new_tree / "RELOAD_MARKER"
+    marker.write_text("9.13\n")
+    home.registry.mkdir(parents=True)
+    home.runtime_record.write_text(
+        json.dumps({"sha": new_sha, "digest": tree_digest(new_tree), "deployed_at": "2026-12-05T00:00:00Z"})
+    )
+    monkeypatch.setattr(runner_app, "RUNTIME", old_tree)
+    entry = make_session(
+        "po",
+        Role.PO,
+        "8d7c2f10-3a4b-4c5d-8e9f-01a2b3c4d5e6",
+        4242,
+        display_name="Nahida",
+        runtime_sha=old_sha,
+        status=SessionStatus.IDLE,
+    )
+    JsonRegistryRepository(home.sessions_file).save(entry)
+    config = install_config(tmp_path / "config", "node")
+    mock_launchd = FakeRunnerLaunchd()
+    target = build_runner(
+        home,
+        REPO,
+        config,
+        _outside(
+            run=FakeRun(LiveSessionAnswer(4242, "8d7c2f10-3a4b-4c5d-8e9f-01a2b3c4d5e6")),
+            process=FakeProcess(commands={4242: "claude"}),
+        ),
+        launchd=mock_launchd,
+    )
+
+    # Act: the live session still runs the old tree, so the first loop reloads nothing.
+    target.timers["loop"].fire()
+
+    # Assert
+    assert mock_launchd.jobs == []
+
+    # Act: the session ends, so the next loop reloads into the deploy.
+    JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    ).append(
+        f"{agent_dir('po')}/sessions.jsonl",
+        Record.create(
+            "runner",
+            "session.ended",
+            session_end_request_id(entry),
+            session_end_fields(entry, "window-closed", False),
+            datetime.now(UTC),
+        ),
+    )
+    target.timers["loop"].fire()
+
+    # Assert
+    [job] = mock_launchd.jobs
+    assert job.program_arguments[3] == str(new_tree / "celestia" / "apps" / "runner_app.py")
+    assert Path(job.program_arguments[3]).is_file()
+    assert mock_launchd.reloads == [(job.label, Path(f"/plist/{job.label}.plist"))]
+    assert target.timers["loop"].entries[-1].name == "control.restart-runner"
+    [reloaded] = JsonRegistryRepository(home.sessions_file).sessions()
+    assert reloaded.pid == 4242
+
+    # The child's reboot starts the next process from the deployed tree; it reads the same registry.
+    JsonRegistryRepository(home.sessions_file).save(
+        replace(entry, runtime_sha=new_sha, status=SessionStatus.BUSY)
+    )
+    monkeypatch.setattr(runner_app, "RUNTIME", new_tree)
+    second = build_runner(
+        home,
+        REPO,
+        config,
+        _outside(
+            run=FakeRun(LiveSessionAnswer(4242, "8d7c2f10-3a4b-4c5d-8e9f-01a2b3c4d5e6")),
+            process=FakeProcess(commands={4242: "claude"}),
+        ),
+        launchd=FakeRunnerLaunchd(),
+    )
+    second.timers["tick"].fire()
+    result, _ = asyncio.run(_call_while_serving(second, home))
+
+    # Assert
+    assert result["data"]["runtime_sha"] == new_sha
+    assert marker.read_text() == "9.13\n"
+    [session] = JsonRegistryRepository(home.sessions_file).sessions()
+    assert (session.agent_id, session.session_id, session.pid, session.status) == (
+        "po",
+        "8d7c2f10-3a4b-4c5d-8e9f-01a2b3c4d5e6",
+        4242,
+        SessionStatus.IDLE,
+    )
 
 
 class PlanPullGitHub(FakeGitHub):

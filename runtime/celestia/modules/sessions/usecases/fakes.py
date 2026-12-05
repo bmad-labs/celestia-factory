@@ -59,6 +59,9 @@ class FakeProcess:
         self.terminated = []
         self.killed = []
 
+    def pid_alive(self, pid):
+        return None if self.error is not None else pid in self.commands
+
     def rss_mb(self, pid):
         return 128 if pid in self.commands else None
 

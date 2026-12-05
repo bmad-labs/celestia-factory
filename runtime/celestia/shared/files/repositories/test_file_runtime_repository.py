@@ -5,6 +5,7 @@ import os
 import shutil
 import stat
 import tarfile
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -133,6 +134,88 @@ def test_should_answer_no_digest_when_the_tree_of_the_record_is_gone(tmp_path):
     # Assert
     act()
     assert target.digest(SHA) is None
+
+
+def test_should_keep_the_tree_a_session_still_runs_when_another_deploys(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    session_tree = target.install(SHA, _write_archive(tmp_path), lambda folder: None)
+    target.install(SECOND, _write_archive(tmp_path), lambda folder: None, keep=(SHA,))
+    target.install(THIRD, _write_archive(tmp_path), lambda folder: None, keep=(SHA,))
+
+    # Act
+    fourth = target.install("3" * 40, _write_archive(tmp_path), lambda folder: None, keep=(SHA,))
+
+    # Assert
+    assert session_tree.root.is_dir()
+    assert fourth.root.is_dir()
+
+
+def test_should_keep_every_tree_when_the_registry_did_not_read(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    first = target.install(SHA, _write_archive(tmp_path), lambda folder: None)
+    second = target.install(SECOND, _write_archive(tmp_path), lambda folder: None)
+
+    # Act
+    third = target.install(THIRD, _write_archive(tmp_path), lambda folder: None, keep=None)
+
+    # Assert
+    assert (first.root.is_dir(), second.root.is_dir(), third.root.is_dir()) == (True, True, True)
+
+
+def test_should_remove_a_stale_hidden_copy_a_killed_deploy_left(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    (tmp_path / "runtime").mkdir()
+    stale = tmp_path / "runtime" / f".{SHA}.dead.tmp"
+    stale.mkdir()
+    (stale / "celestia").mkdir()
+    (stale / "celestia" / "cli_app.py").write_text("stale")
+    archive = tmp_path / "runtime" / f".{SHA}.dead.tmp.tar"
+    archive.write_text("stale")
+    old = time.time() - 3600
+    os.utime(stale, (old, old))
+    os.utime(archive, (old, old))
+
+    # Act
+    target.install(SHA, _write_archive(tmp_path), lambda folder: None)
+
+    # Assert
+    assert not stale.exists()
+    assert not archive.exists()
+
+
+def test_should_keep_a_fresh_hidden_copy_of_a_deploy_in_flight(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    (tmp_path / "runtime").mkdir()
+    fresh = tmp_path / "runtime" / f".{SHA}.live.tmp"
+    fresh.mkdir()
+
+    # Act
+    target.install(SHA, _write_archive(tmp_path), lambda folder: None)
+
+    # Assert
+    assert fresh.is_dir()
+
+
+def test_should_use_a_separate_staging_folder_and_archive_when_two_installs_run(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    archives = []
+
+    def export(path):
+        archives.append(path)
+        _archive(path)
+
+    # Act
+    first = target.install(SHA, export, lambda folder: None)
+    second = target.install(SECOND, export, lambda folder: None)
+
+    # Assert
+    assert len(set(archives)) == 2
+    assert (first.root.is_dir(), second.root.is_dir()) == (True, True)
 
 
 def test_should_keep_the_live_tree_and_the_one_before_it_when_another_deploys(tmp_path):

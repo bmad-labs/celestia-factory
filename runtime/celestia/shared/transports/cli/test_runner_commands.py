@@ -1,10 +1,11 @@
 import itertools
 import sys
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
+from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.transports.cli.runner_commands import (
@@ -53,9 +54,11 @@ class FakeLaunchd:
         self.folder = folder
         self.steps = []
         self.booted = []
+        self.jobs = []
 
     def write_plist(self, job):
         self.steps.append(("write_plist", job.label))
+        self.jobs.append(job)
         return self.folder / f"{job.label}.plist"
 
     def restart(self, label, plist):
@@ -66,7 +69,7 @@ class FakeLaunchd:
         self.booted.append(label)
 
 
-def _no_job():
+def _no_job(root):
     raise AssertionError("the launchd job must not be built while the runner is up")
 
 
@@ -84,7 +87,17 @@ class FakeClock:
 
 
 def _job(tmp_path):
-    return lambda: runner_job(REPO, FactoryHome(tmp_path / "home"), Path("/r"), "/opt/homebrew/bin/uv")
+    return lambda root: runner_job(REPO, FactoryHome(tmp_path / "home"), root, "/opt/homebrew/bin/uv")
+
+
+def _deploy(tmp_path, sha=DEPLOYED):
+    root = tmp_path / "home" / "runtime" / sha
+    root.mkdir(parents=True, exist_ok=True)
+    return RuntimeDeploy(sha, "d" * 64, datetime(2026, 12, 5, tzinfo=UTC), root)
+
+
+def _never_deploy():
+    raise AssertionError("the deploy must not run when a deploy is already recorded")
 
 
 def test_should_send_start_without_touching_launchd_when_runner_is_up(tmp_path):
@@ -111,7 +124,16 @@ def test_should_write_plist_restart_job_and_wait_for_socket_when_runner_is_down(
     target = start
 
     # Act
-    result = target("bp", None, mock_runner, mock_launchd, job, monotonic=clock.monotonic, sleep=clock.sleep)
+    result = target(
+        "bp",
+        None,
+        mock_runner,
+        mock_launchd,
+        job,
+        deploy=lambda: _deploy(tmp_path),
+        monotonic=clock.monotonic,
+        sleep=clock.sleep,
+    )
 
     # Assert
     assert result.status == "ok"
@@ -120,6 +142,8 @@ def test_should_write_plist_restart_job_and_wait_for_socket_when_runner_is_down(
         ("restart", "dev.celestia.acme-shop.runner", tmp_path / "dev.celestia.acme-shop.runner.plist"),
     ]
     assert (tmp_path / "home" / "logs").is_dir()
+    [written] = mock_launchd.jobs
+    assert written.program_arguments[3] == str(_deploy(tmp_path).root / "celestia" / "apps" / "runner_app.py")
     assert mock_runner.calls == [("control.start", {"blueprint_path": "bp"})]
 
 
@@ -136,6 +160,7 @@ def test_should_answer_cf601_naming_the_log_when_runner_never_opens_its_socket(t
         mock_runner,
         FakeLaunchd(tmp_path),
         _job(tmp_path),
+        deploy=lambda: _deploy(tmp_path),
         wait=timedelta(seconds=10),
         monotonic=clock.monotonic,
         sleep=clock.sleep,
@@ -238,7 +263,15 @@ def test_should_send_start_without_touching_launchd_when_the_runner_runs_the_dep
     target = start
 
     # Act
-    result = target("bp", None, mock_runner, mock_launchd, _no_job, lambda: DEPLOYED)
+    result = target(
+        "bp",
+        None,
+        mock_runner,
+        mock_launchd,
+        _no_job,
+        deployed=lambda: _deploy(tmp_path),
+        deploy=_never_deploy,
+    )
 
     # Assert
     assert result.status == "ok"
@@ -256,7 +289,15 @@ def test_should_restart_the_job_once_when_the_runner_runs_another_runtime(tmp_pa
     target = start
 
     # Act
-    result = target("bp", None, mock_runner, mock_launchd, _job(tmp_path), lambda: DEPLOYED)
+    result = target(
+        "bp",
+        None,
+        mock_runner,
+        mock_launchd,
+        _job(tmp_path),
+        deployed=lambda: _deploy(tmp_path),
+        deploy=_never_deploy,
+    )
 
     # Assert
     assert result.status == "ok"
@@ -265,6 +306,129 @@ def test_should_restart_the_job_once_when_the_runner_runs_another_runtime(tmp_pa
         ("control.status", {}),
         ("control.start", {"blueprint_path": "bp"}),
     ]
+
+
+def test_should_name_the_deployed_runtime_when_start_writes_the_launchd_job(tmp_path):
+    # Arrange
+    home = FactoryHome(tmp_path / "home")
+    mock_runner = FakeRunner()
+    mock_launchd = FakeLaunchd(tmp_path)
+    deployed = _deploy(tmp_path)
+    job = lambda root: runner_job(REPO, home, root, "/opt/homebrew/bin/uv")
+    target = start
+
+    # Act
+    target("bp", None, mock_runner, mock_launchd, job, deployed=lambda: deployed, deploy=_never_deploy)
+
+    # Assert
+    [written] = mock_launchd.jobs
+    assert written.program_arguments == (
+        "/opt/homebrew/bin/uv",
+        "run",
+        "--no-project",
+        str(deployed.root / "celestia" / "apps" / "runner_app.py"),
+        "--home",
+        str(home.root.absolute()),
+        "--repo",
+        "acme/shop",
+    )
+
+
+def test_should_refuse_cf604_and_write_no_plist_when_no_runtime_can_be_deployed(tmp_path):
+    # Arrange
+    mock_runner = FakeRunner(up_after=1)
+    mock_launchd = FakeLaunchd(tmp_path)
+
+    def refuse():
+        raise FactoryError(ErrorCode.CONFIG_MISSING, "no .factory-runtime/ is deployed from origin/main")
+
+    target = start
+
+    # Act
+    result = target("bp", None, mock_runner, mock_launchd, _job(tmp_path), deploy=refuse)
+
+    # Assert
+    assert result.error_code is ErrorCode.CONFIG_MISSING
+    assert mock_launchd.steps == []
+    assert mock_runner.calls == []
+
+
+def test_should_deploy_again_when_the_record_names_a_tree_that_is_gone(tmp_path):
+    # Arrange
+    mock_runner = FakeRunner(up_after=1)
+    mock_launchd = FakeLaunchd(tmp_path)
+    gone = RuntimeDeploy(
+        DEPLOYED, "d" * 64, datetime(2026, 12, 5, tzinfo=UTC), tmp_path / "missing" / DEPLOYED
+    )
+    fresh = _deploy(tmp_path, "e" * 40)
+    calls = []
+    target = start
+
+    # Act
+    target(
+        "bp",
+        None,
+        mock_runner,
+        mock_launchd,
+        _job(tmp_path),
+        deployed=lambda: gone,
+        deploy=lambda: (calls.append(fresh), fresh)[1],
+    )
+
+    # Assert
+    assert calls == [fresh]
+    assert mock_launchd.jobs[0].program_arguments[3] == str(
+        fresh.root / "celestia" / "apps" / "runner_app.py"
+    )
+
+
+def test_should_write_no_plist_when_a_gone_tree_cannot_be_redeployed(tmp_path):
+    # Arrange
+    mock_runner = FakeRunner(up_after=1)
+    mock_launchd = FakeLaunchd(tmp_path)
+    gone = RuntimeDeploy(
+        DEPLOYED, "d" * 64, datetime(2026, 12, 5, tzinfo=UTC), tmp_path / "missing" / DEPLOYED
+    )
+    stale = RuntimeDeploy(
+        "e" * 40, "d" * 64, datetime(2026, 12, 5, tzinfo=UTC), tmp_path / "missing" / ("e" * 40)
+    )
+    target = start
+
+    # Act
+    result = target(
+        "bp", None, mock_runner, mock_launchd, _job(tmp_path), deployed=lambda: gone, deploy=lambda: stale
+    )
+
+    # Assert
+    assert result.error_code is ErrorCode.CONFIG_MISSING
+    assert mock_launchd.steps == []
+    assert mock_runner.calls == []
+
+
+def test_should_restart_the_job_when_a_checkout_runner_answers_no_runtime(tmp_path):
+    # Arrange
+    mock_runner = FakeRunner(status=_status(None))
+    mock_launchd = FakeLaunchd(tmp_path)
+    deployed = _deploy(tmp_path)
+    target = start
+
+    # Act
+    result = target(
+        "bp",
+        None,
+        mock_runner,
+        mock_launchd,
+        _job(tmp_path),
+        deployed=lambda: deployed,
+        deploy=_never_deploy,
+    )
+
+    # Assert
+    assert result.status == "ok"
+    assert [step[0] for step in mock_launchd.steps] == ["write_plist", "restart"]
+    assert mock_launchd.jobs[0].program_arguments[3] == str(
+        deployed.root / "celestia" / "apps" / "runner_app.py"
+    )
 
 
 def test_should_send_the_pushed_blueprint_path_when_the_start_names_one(tmp_path):

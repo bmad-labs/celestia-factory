@@ -81,6 +81,11 @@ class FactoryHome:
         return self.registry / "runtime.json"
 
     @property
+    def reload_file(self) -> Path:
+        """`registry/reload.json`: the deploy SHA whose launchd reload failed, so the next loop can say so."""
+        return self.registry / "reload.json"
+
+    @property
     def meter(self) -> Path:
         """`meter/`: one reading file per session, written by the status line (AD-13)."""
         return self.root / "meter"

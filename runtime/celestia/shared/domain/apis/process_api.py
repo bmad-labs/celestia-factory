@@ -12,6 +12,10 @@ class ProcessApi(Protocol):
         """Send SIGKILL; a pid that is already gone is not an error."""
         ...
 
+    def pid_alive(self, pid: int) -> bool | None:
+        """True while `ps` lists the pid, False when it is gone, None when `ps` did not answer."""
+        ...
+
     def children(self, pid: int) -> list[int]:
         """The direct children of `pid`; empty when it runs none or is gone."""
         ...

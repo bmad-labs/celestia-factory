@@ -25,6 +25,23 @@ class PosixProcessApi:
     def kill(self, pid: int) -> None:
         self._signal(pid, signal.SIGKILL)
 
+    def pid_alive(self, pid: int) -> bool | None:
+        """`ps -p` lists the pid while it runs; a non-zero code is gone, any other answer is a fault."""
+        try:
+            completed = self._run(
+                ["ps", "-o", "pid=", "-p", str(pid)],
+                capture_output=True,
+                encoding="utf-8",
+                timeout=PS_TIMEOUT_SECONDS,
+                check=False,
+            )
+        except subprocess.SubprocessError, OSError:
+            return None
+        if completed.returncode != 0:
+            return False
+        text = completed.stdout.strip()
+        return True if text.isdigit() else None
+
     def children(self, pid: int) -> list[int]:
         """The direct children of `pid`, oldest first by elapsed time; an unparseable time keeps pid order."""
         try:

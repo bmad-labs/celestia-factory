@@ -204,6 +204,18 @@ def test_should_exit_three_with_cf607_when_script_runs_with_no_tools_on_path(tmp
 # Relative to the test's working folder (tmp_path): macOS caps a socket path at 104 bytes.
 HOME = FactoryHome(Path("h"))
 ENVIRONMENT = {"FACTORY_HOME": "h"}
+DEPLOYED_SHA = "b7e2c9d0a1f2e3d4c5b6a7980f1e2d3c4b5a6978"
+
+
+def _record_deploy(folder, sha=DEPLOYED_SHA):
+    """One recorded deploy of `folder/runtime/<sha>/`, so `start` writes its job without deploying."""
+    apps = folder / "runtime" / sha / "celestia" / "apps"
+    apps.mkdir(parents=True)
+    (apps / "runner_app.py").write_text("")
+    (folder / "registry").mkdir(parents=True, exist_ok=True)
+    (folder / "registry" / "runtime.json").write_text(
+        json.dumps({"sha": sha, "digest": "d" * 64, "deployed_at": "2026-12-05T00:00:00Z"})
+    )
 
 
 class FakeProcessTree:
@@ -341,6 +353,7 @@ def test_should_exit_three_with_cf201_when_registered_session_asks_status(tmp_pa
 
 def test_should_write_plist_start_runner_and_send_start_when_runner_is_down(product_checkout, capsys, view):
     # Arrange
+    _record_deploy(product_checkout / "h")
     with ExitStack() as stack:
         launchd = LaunchdStartingRunner(product_checkout / "LaunchAgents", stack)
         target = main
@@ -361,9 +374,44 @@ def test_should_write_plist_start_runner_and_send_start_when_runner_is_down(prod
     assert plist["KeepAlive"] is True
     assert plist["RunAtLoad"] is True
     assert plist["StandardErrorPath"] == str(product_checkout / "h" / "logs" / "runner.err.log")
+    assert plist["ProgramArguments"][3] == str(
+        product_checkout / "h" / "runtime" / DEPLOYED_SHA / "celestia" / "apps" / "runner_app.py"
+    )
     assert plist["ProgramArguments"][-4:] == ["--home", str(product_checkout / "h"), "--repo", "acme/shop"]
     # A python.org build has no CA bundle, so the job carries the macOS roots for its GitHub calls.
     assert plist["EnvironmentVariables"]["SSL_CERT_FILE"] == "/etc/ssl/cert.pem"
+
+
+def test_should_deploy_the_checkout_runtime_when_the_home_has_no_gate(
+    product_checkout, tmp_path, monkeypatch, capsys, view
+):
+    # Arrange
+    checkout = tmp_path / "checkout-runtime"
+    apps = checkout / "celestia" / "apps"
+    apps.mkdir(parents=True)
+    (apps / "runner_app.py").write_text("")
+    install_config(checkout / "config", "node")
+    (checkout / "VERSION").write_text("0.1.0\n")
+    monkeypatch.setattr(cli_app, "RUNTIME", checkout)
+    with ExitStack() as stack:
+        launchd = LaunchdStartingRunner(product_checkout / "LaunchAgents", stack)
+        target = main
+
+        # Act
+        exit_code = target(
+            ["start", "bp"], environment=ENVIRONMENT, launchd=launchd, tmux=view["tmux"], iterm=view["iterm"]
+        )
+
+    # Assert
+    assert exit_code == 2
+    record = json.loads((product_checkout / "h" / "registry" / "runtime.json").read_text())
+    assert len(record["sha"]) == 40
+    plist = plistlib.loads(
+        (product_checkout / "LaunchAgents" / "dev.celestia.acme-shop.runner.plist").read_bytes()
+    )
+    assert plist["ProgramArguments"][3] == str(
+        product_checkout / "h" / "runtime" / record["sha"] / "celestia" / "apps" / "runner_app.py"
+    )
 
 
 def test_should_list_and_ack_the_waiting_items_when_a_session_runs_inbox(tmp_path, monkeypatch, capsys):

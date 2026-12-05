@@ -282,7 +282,7 @@ Records what hooks report (D9, D13) and what the User writes on GitHub (D21).
 | --- | --- | --- | --- |
 | `CreateChannelUseCase`, `AddChannelMemberUseCase` | the tool | Writes the Channel header or a member line | `RecordWrittenResponse` |
 | `PostToChannelUseCase` | `agent.channel.post` | Members only (`CF205`); writes the message and one `inbox.item` per receiver; after commit `WakeAgentCommand` per receiver. If lost: `RewakeInboxesUseCase` | `RecordWrittenResponse` |
-| `ReadInboxUseCase` | `agent.inbox` | Returns the caller's unacked items and acks them | `InboxPresenter` |
+| `ReadInboxUseCase` | `agent.inbox` | Returns the caller's unacked items and acks them; a shutdown `notice` carries the `session_id` it was written for, and one written before the caller's latest `session.started` is hidden and acked in the same call, whose answer then holds the next item (RD-4) | `InboxPresenter` |
 | `SetContactsUseCase` | `agent.contacts.set` | DM only; replaces `contacts.json` | `RecordWrittenResponse` |
 | `SeedContactsUseCase` | `SeedContactsCommand` | Writes one `may_message` list per started Role from the Term Set and the Role map; adds only the Roles that are missing and writes nothing when none is missing | `RecordWrittenResponse` |
 
