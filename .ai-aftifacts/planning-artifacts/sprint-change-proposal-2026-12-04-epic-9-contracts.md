@@ -5,8 +5,8 @@ Source tree: `003bdec`
 Status: **C1–C26 approved by the User on 2026-12-04** ("Approve all five"; clause 6 by "Correct the line"; clause 7 by
 "Micro-fix, verifier only"; clause 8 on its own answer; clauses 9 and 10 together; clauses 11–15 by autonomous-mode
 instruction, since CAP-11, RD-6 and AC 9.11 already decide them). C27 was settled by the leader in autonomous
-mode on 2026-12-05 and is not one of those answers. Applied to the design package, one `epics.md` line, and the
-shipped config schema copy.
+mode on 2026-12-05 and is not one of those answers; C28 and C29 were settled the same day and land with Story
+9.8. Applied to the design package, one `epics.md` line, and the shipped config schema copy.
 Edits: `designs/01-project-structure/error-codes.md`, `designs/01-project-structure/modules.md`,
 `designs/02-factory-records/` (`P_INBOX_ITEM.schema.json`, `_catalog.json`, `P_HOLD_DRAFT_CLEARED.schema.json`),
 `designs/03-ingress-api/` (`_api.json`, `user-control.md`, `agent-commands.md`),
@@ -1568,8 +1568,8 @@ The four rules, as the rows now state them:
 2. **Probe.** `window_open()` asks `System Events`; the first probe waits up to 60 s for the macOS Automation grant,
    later probes 2 s. A failed probe answers unknown (`None`), never "no window", so an unanswered probe opens the
    view.
-3. **Script file.** The tell block is written under `~/.celestia/<repo>/`, mode `0600`, removed in `finally`, and run
-   with `osascript <file>` only.
+3. **Script file.** The tell block is written under `~/.celestia`, the parent of every Factory home, mode `0600`,
+   removed in `finally`, and run with `osascript <file>` only.
 4. **launchd.** A job counts as loaded unless `launchctl print` answers exit 113; any other launchctl failure keeps
    `CF601`.
 
@@ -1590,7 +1590,7 @@ NEW:
 **C29.2 — `designs/04-egress-api/macos-host.md:25`** (the Command row; the file's path, mode and cleanup).
 
 ```
-... the file lives under `~/.celestia/<repo>/`, mode `0600`, and is removed in `finally`, so a failed run leaves no script behind; ...
+... the file is written under `~/.celestia`, the parent of every Factory home, mode `0600`, and removed in `finally`, so a failed run leaves no script behind; ...
 ```
 
 The other three rules already sit in the rows the build edited: exits in `user-control.md:9` and `:26` and

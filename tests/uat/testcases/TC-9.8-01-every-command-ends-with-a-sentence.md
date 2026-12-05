@@ -44,10 +44,14 @@ mkdir -p "$RUN_DIR/evidence"
   `grep -c "def window_open" "$FACTORY_HOME/runtime/$(jq -r .sha "$FACTORY_HOME/registry/runtime.json")/celestia/shared/api/impl/macos_iterm_api.py"`
   prints `1`  
 - [ ] iTerm2 is installed at `/Applications/iTerm.app` and `System Events` allows `osascript` to read it  
+- [ ] The first view command answers the System Events prompt: allow it, and write
+  `allowed` to `"$RUN_DIR/evidence/tc-9801-grant.txt"` (a step, not a hidden tweak)  
 - [ ] iTerm2 is 3.6 or later and its tmux pair is set, so a successful open says the exact sentence:
   `defaults write com.googlecode.iterm2 OpenTmuxWindowsIn -int 2` and
-  `defaults write com.googlecode.iterm2 AutoHideTmuxClientSession -bool true`; `defaults export
-  com.googlecode.iterm2 -` shows `2` and `true`  
+  `defaults write com.googlecode.iterm2 AutoHideTmuxClientSession -bool true`; quit iTerm2 if it runs,
+  then `defaults read com.googlecode.iterm2 OpenTmuxWindowsIn` prints `2` and
+  `defaults read com.googlecode.iterm2 AutoHideTmuxClientSession` prints `1` (iTerm2 can rewrite the
+  domain on quit, so the read follows the quit)  
 - [ ] The Factory runs one court with at least one live Agent: `"$CELESTIA" status` starts with `Running.`  
 - [ ] `factory.toml` sets a budget line high enough for the day  
 
@@ -115,7 +119,7 @@ echo "$?" > "$RUN_DIR/evidence/tc-9801-s2-status.exit"
 **Priority**: Critical
 **Design Ref**: `epics.md:2416-2418`; D12; D26
 
-**Given** a running Factory with a tmux control client left behind and iTerm2 quit  
+**Given** a running Factory and iTerm2 quit with a tmux control client left behind  
 ```bash
 export FACTORY_HOME PRODUCT CELESTIA RUN_DIR
 export HARNESS="${HARNESS:?export HARNESS to tests/uat/harness}"
@@ -123,12 +127,13 @@ export HARNESS="${HARNESS:?export HARNESS to tests/uat/harness}"
 "$CELESTIA" start "$PRODUCT" > "$RUN_DIR/evidence/tc-9801-s3-start.txt" 2>&1
 "$HARNESS/wait_until.sh" 60 5 -- tmux -L celestia has-session -t factory
 "$CELESTIA" open > "$RUN_DIR/evidence/tc-9801-s3-open-before.txt" 2>&1
-tmux -L celestia list-clients -F '#{client_name}' > "$RUN_DIR/evidence/tc-9801-s3-clients-before.txt" 2>&1
 osascript -e 'tell application "System Events" to if exists process "iTerm2" then return count of windows of process "iTerm2"
 return 0' > "$RUN_DIR/evidence/tc-9801-s3-windows-before.txt" 2>&1
 osascript -e 'tell application "iTerm2" to quit'
 "$HARNESS/wait_until.sh" 30 1 -- sh -c \
   '! osascript -e '\''tell application "System Events" to exists process "iTerm2"'\'' | grep -q true'
+# The list is taken after the quit: a client that dies with the app is not a stale client.
+tmux -L celestia list-clients -F '#{client_name}' > "$RUN_DIR/evidence/tc-9801-s3-clients-before.txt" 2>&1
 test -s "$RUN_DIR/evidence/tc-9801-s3-clients-before.txt" \
   && echo stale-client-present > "$RUN_DIR/evidence/tc-9801-s3-stale.txt" \
   || echo no-client > "$RUN_DIR/evidence/tc-9801-s3-stale.txt"
@@ -146,6 +151,9 @@ return 0' > "$RUN_DIR/evidence/tc-9801-s3-windows-after.txt" 2>&1
 `cat tc-9801-s3-open.exit` prints `0`, and `cat tc-9801-s3-windows-after.txt` prints a number `1` or
 more; `cat tc-9801-s3-stale.txt` read `stale-client-present`, so tmux alone would have answered "already
 open")  
+
+> When the post-quit client list is empty, this scenario is BLOCKED for the stale-client leg; the open
+> still proves the window path, but not AC3's "even if a stale tmux client exists".
 
 **And** no run of the command wrote the AppleScript tell block to its answer  
 (verify: `grep -c 'tell application' tc-9801-s3-open.out` prints `0`)  

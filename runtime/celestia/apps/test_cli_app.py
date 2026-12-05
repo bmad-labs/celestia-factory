@@ -692,6 +692,9 @@ def view(tmp_path):
         if argv[0] == "osascript":
             scripts.append(Path(argv[1]).read_text())
             return (0, "", "")
+        if "list-clients" in argv:
+            # A live control client, so a successful open's attach wait returns at once.
+            return (0, "1\n", "")
         if "new-window" in argv:
             return (0, "%9 999\n", "")
         if argv[0] == "defaults":
@@ -811,6 +814,9 @@ def test_should_print_the_setting_paths_and_exit_zero_when_the_tab_pair_is_off(
     pair_off = plistlib.dumps({"OpenTmuxWindowsIn": 1, "AutoHideTmuxClientSession": False}).decode()
 
     def answer(argv):
+        if "list-clients" in argv:
+            # A live control client, so a successful open's attach wait returns at once.
+            return (0, "1\n", "")
         if "new-window" in argv:
             return (0, "%9 999\n", "")
         if argv[0] == "defaults":
@@ -936,7 +942,41 @@ def test_should_keep_the_started_sentence_and_exit_zero_when_the_started_view_is
     # Assert
     assert exit_code == 0
     assert capsys.readouterr().out == (
-        f"Started. Open the Factory view with: {ATTACH} (iTerm2 refused the command).\n"
+        f"Started. CF613: Open the Factory view with: {ATTACH} (iTerm2 refused the command).\n"
+    )
+
+
+def test_should_keep_started_and_exit_zero_when_the_tmux_view_check_raises(
+    product_checkout, monkeypatch, capsys, view
+):
+    # Arrange
+    monkeypatch.setattr(cli_app, "RunnerRpcApi", _runner_answering(STARTED))
+    config = _config(product_checkout / "config", open_on_start=True)
+
+    def answer(argv):
+        if "list-clients" in argv:
+            raise OSError("tmux did not answer")
+        if argv[0] == "osascript":
+            return (0, "true\n", "")
+        return (0, "", "")
+
+    view["run"].respond = answer
+    target = main
+
+    # Act
+    exit_code = target(
+        ["start", "bp"],
+        environment=ENVIRONMENT,
+        tmux=view["tmux"],
+        iterm=view["iterm"],
+        config_directory=config,
+    )
+
+    # Assert
+    assert exit_code == 0
+    assert capsys.readouterr().out == (
+        "Started. CF613: Open the Factory view with: "
+        f"{ATTACH} (tmux list-clients did not run: tmux did not answer).\n"
     )
 
 

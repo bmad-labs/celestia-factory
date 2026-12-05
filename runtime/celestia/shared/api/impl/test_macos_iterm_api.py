@@ -150,17 +150,19 @@ def test_should_answer_true_when_the_iterm2_process_runs_a_window(iterm_app, tmp
 
     # Act
     result = target.window_open()
+    again = target.window_open()
 
     # Assert
-    assert result is True
-    # The probe has its own short bound; a TCC prompt must not stall the command for the 60 s open bound.
-    assert mock_run.calls[0][1]["timeout"] == 2
+    assert (result, again) == (True, True)
+    # The first probe may wait for the System Events grant; later probes use the short bound.
+    assert mock_run.calls[0][1]["timeout"] == 60
+    assert mock_run.calls[1][1]["timeout"] == 2
     # System Events reads the running process: `tell application "iTerm2"` would launch the app.
     assert 'exists process "iTerm2"' in scripts[0]
     assert 'tell application "iTerm2"' not in scripts[0]
 
 
-def test_should_write_the_script_under_the_factory_data_when_no_folder_is_passed(
+def test_should_write_the_script_under_the_celestia_folder_when_no_folder_is_passed(
     iterm_app, tmp_path, monkeypatch
 ):
     # Arrange
@@ -172,7 +174,7 @@ def test_should_write_the_script_under_the_factory_data_when_no_folder_is_passed
     target.open_window(ATTACH)
 
     # Assert
-    # D11 puts the file beside the Factory's own data, not in the shared `/tmp`.
+    # D11 puts the file under `~/.celestia`, the parent of every Factory home, not in the shared `/tmp`.
     assert Path(mock_run.argvs[0][1]).parent == tmp_path / ".celestia"
 
 
@@ -189,7 +191,7 @@ def test_should_raise_cf613_when_the_script_cannot_be_written(iterm_app, tmp_pat
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.VIEW_FAILED
-    assert raised.value.message == "osascript did not run"
+    assert raised.value.message == f"the view script could not be written in {blocked}"
 
 
 def test_should_answer_false_when_the_iterm2_process_runs_no_window(iterm_app, tmp_path):
@@ -230,7 +232,7 @@ def test_should_answer_unknown_when_the_window_probe_fails(iterm_app, tmp_path):
 
 def test_should_answer_unknown_when_the_window_probe_times_out(iterm_app, tmp_path):
     # Arrange
-    timeout = subprocess.TimeoutExpired("osascript", 2)
+    timeout = subprocess.TimeoutExpired("osascript", 60)
     target = MacosItermApi(iterm_app, FakeRun(lambda argv: timeout), script_folder=tmp_path)
 
     # Act
