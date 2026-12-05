@@ -138,7 +138,7 @@ External services. Implemented in `shared/api/impl/`; wired by the process app.
 | `DoorbellApi` | `DoorbellFileApi` | `ring(agent_id, line)` (AD-12 step 2) |
 | `KeychainApi` | `MacosKeychainApi` | `read(service, account) -> secret \| None` (None: item missing) |
 | `PowerApi` | `MacosPowerApi` | `hold_awake(pid)`, `on_battery() -> bool` |
-| `ItermApi` | `MacosItermApi` | `open_window(command) -> str \| None` (None: the window opened; else the reason in plain words) — `celestia start` and `celestia open` only (D26) |
+| `ItermApi` | `MacosItermApi` | `open_window(command) -> str \| None` (None: the window opened; else the reason in plain words) — `celestia start` and `celestia open` only (D26); `window_open() -> bool` — true when an iTerm2 window exists, probed through `System Events` on the running process, so a status check never launches iTerm2 as a side effect |
 | `RunnerApi` | `RunnerRpcApi` | `is_running() -> bool`, `call(method, params) -> response object` (`CF601` when the runner does not answer) — JSON-RPC to the runner socket; used by the hook app and the `celestia` CLI only |
 | `SpoolApi` | `SpoolFileApi` | `append(report)` (`spool/hooks.jsonl`, one line under a lock), `drain() -> list[report]` (the complete lines; a line still being written stays) (D13) |
 | `ProcessTreeApi` | `MacosProcessTreeApi` | `ancestors(pid) -> list[pid]` (`ps -A -o pid=,ppid=`) — caller binding (AD-2). The JSON-RPC transport reads the peer pid itself (`LOCAL_PEERPID`) |

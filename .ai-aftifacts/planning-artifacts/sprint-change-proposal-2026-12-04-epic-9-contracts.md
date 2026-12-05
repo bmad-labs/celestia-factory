@@ -55,6 +55,7 @@ one gap.
 | C25 | No code names a write outside the worktree | AC 9.14-4 (`epics.md:2543-2544`); AD-9 | The 200 block ends at `CF209`, so the hook has no code for that refusal |
 | C26 | No code names a missing skill | CAP-6; AC 9.6 | The 600 block ends at `CF613`; `CF607` covers a missing tool only |
 | C27 | No pane option names an Agent's session | AC 9.7-1…9.7-3; RD-5 | `tmux.md:8` sets no session option, so a relaunch cannot find the kept pane |
+| C28 | The view rows launch iTerm2 with `-e` and name no status probe | AC 9.8-3, 9.8-4; D26; D11 | `shared-domain.md:141` has `open_window` only; `macos-host.md:25` and `user-control.md:26` build the script with `-e` |
 
 ## 2. Impact analysis
 
@@ -68,7 +69,7 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | 9.1 | C5.3, C24 | The holdout note states the exclude-pathspec rule its fifth AC tests, and the inbox row states the old-notice rule its second AC tests |
 | 9.3 | C5.1, C9, C10 | The build-result row names the Validator wake, the final-save row names the end reason, and the sequence splits the hook read from the loop write |
 | 9.4 | C5.2, C19, C20 | The sync sentence is removed, and a setup Story's worktree and baseline are recordable and named |
-| 9.8 | C2 | `celestia open` and `start` get the code its fourth AC needs |
+| 9.8 | C2, C28 | `celestia open` and `start` get the code its fourth AC needs, the view judges the window without launching it, and the script is a file |
 | 9.9 | C4 | The flag and the record its fourth AC needs |
 | 9.12 | C3, C18 | The field the red-check item carries, and the planned-package rule for `risk_flags` |
 | 9.14 | C1, C25 | The code its second AC names as "its own code, not `CF204`", and the outside-worktree refusal its fourth AC asks for |
@@ -89,7 +90,7 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | `designs/02-factory-records/P_HOLD_DRAFT_CLEARED.schema.json` | C4 | New file |
 | `designs/02-factory-records/_catalog.json` | C4 | One kind, `hold.draft-cleared` |
 | `designs/03-ingress-api/_api.json` | C4 | `control.hold` gains `clear_draft` and `CF302` |
-| `designs/03-ingress-api/user-control.md` | C4 | The CLI row names `--clear-draft` |
+| `designs/03-ingress-api/user-control.md` | C4, C28 | The CLI row names `--clear-draft`; `celestia open` names `CF613`; the view row uses a script file |
 | `designs/01-project-structure/modules.md` | C4, C5, C9, C24 | `control` writes the new kind; the build-result row wakes the Validator; the sync sentence is removed; the final-save row names the end reason; the inbox row names the session rule |
 | `designs/05-claude-code-integration/hooks.md` | C5, C25 | One sentence on exclude pathspecs; the `PreToolUse` row names every deny code |
 | `designs/README.md` | C4 | One catalog row for the new kind |
@@ -97,7 +98,8 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | `designs/03-ingress-api/_api.json` | C4, C11, C12 | `control.hold` fields; `agent.inbox` `text` and `detail`; `agent.pr.open` `draft` and `assignee` |
 | `designs/04-egress-api/github.md` | C12, C13, C14, C17 | `gh pr create` flags; the watch reads `body`; `gh pr ready` and `isDraft`; the inline-comment read |
 | `designs/04-egress-api/tmux.md` | C27 | `@celestia-session`, the find row, the destroy close |
-| `designs/01-project-structure/shared-domain.md` | C13, C14, C17, C18, C21, C23 | The read calls return the `body`; `ready_pr(n)`; `pull_inline_comments(pr)`; the planned-package rule; `wiki_worktree`; `reload_after_exit` |
+| `designs/04-egress-api/macos-host.md` | C28 | `osascript <file>`; the refused view answers `CF613` |
+| `designs/01-project-structure/shared-domain.md` | C13, C14, C17, C18, C21, C23, C28 | The read calls return the `body`; `ready_pr(n)`; `pull_inline_comments(pr)`; the planned-package rule; `wiki_worktree`; `reload_after_exit`; `window_open` |
 | `designs/01-project-structure/README.md` | C21 | `gate/wiki/` and the one-owner sentence |
 | `designs/06-data-modeling/factory-config.schema.json` | C8 | One optional `timeouts` object |
 | `designs/06-data-modeling/worktrees.schema.json` | C19 | `setup` in the `kind` enum |
@@ -125,9 +127,10 @@ the design reversed.
 
 ## 3. Recommended approach
 
-**Direct adjustment.** Twenty-six clauses approved by the User on 2026-12-04, plus C27 settled by the leader on
-2026-12-05; one clause per gap, no rollback. Each clause changed a document before any code depended on the old
-wording; where code exists (9.1, 9.2, 9.3, 9.4, 9.11, 9.12), the clause makes the document match it.
+**Direct adjustment.** Twenty-eight clauses: twenty-six approved by the User on 2026-12-04, and C27 and C28 settled
+by the leader on 2026-12-05; one clause per gap, no rollback. Each clause changed a document before any code
+depended on the old wording; where code exists (9.1, 9.2, 9.3, 9.4, 9.11, 9.12), the clause makes the document match
+it.
 
 Scope class: **minor**. The leader applies the edits after the User's answer; no backlog reorganization follows.
 
@@ -1475,6 +1478,78 @@ The option is pane-scoped (`-p`), so a tab's other panes keep their own values, 
 `@celestia-placeholder` stays a separate key. One writer (the runner) and one reader (the CLI for the placeholder)
 per option.
 
+### C28 — The view judges the iTerm2 window
+
+- Tier: **detail inside AC 9.8-3 and 9.8-4**. The boundaries are AC 9.8-3 (`epics.md:2418-2419`, an open works with
+  a stale client) and AC 9.8-4 (`:2421-2422`, a refused view answers a `CF` code, one sentence, no raw AppleScript),
+  plus D26 and D11.
+- Boundary: AC 9.8-3, AC 9.8-4; D26; D11.
+- Owner Story: **9.8**. Blocks it: **no**. The code probes the window and answers `CF613`; the rows name neither, and
+  three rows still show `osascript -e`.
+- Evidence: `shared-domain.md:141` has `open_window` only; `user-control.md:9` says the open happens; `macos-host.md:25`
+  and `user-control.md:26` show `-e`.
+- Why no new decision: D26 and FR-43 decide both; the interface and the view rows lag behind.
+
+**C28.1 — `designs/01-project-structure/shared-domain.md:141`** (the `ItermApi` row).
+
+OLD:
+
+```
+... `open_window(command) -> str | None` (None: the window opened; else the reason in plain words) — `celestia start` and `celestia open` only (D26) |
+```
+
+NEW:
+
+```
+... `open_window(command) -> str | None` (None: the window opened; else the reason in plain words) — `celestia start` and `celestia open` only (D26); `window_open() -> bool` — true when an iTerm2 window exists, probed through `System Events` on the running process, so a status check never launches iTerm2 as a side effect |
+```
+
+**C28.2 — `designs/03-ingress-api/user-control.md:9`** (the `celestia open` row).
+
+OLD:
+
+```
+| "open the factory" | `celestia open` | none: opens the iTerm2 view (D26) | FR-2 |
+```
+
+NEW:
+
+```
+| "open the factory" | `celestia open` | none: opens the iTerm2 view (D26); a refused or failed open answers `CF613` with one sentence and no AppleScript text, while a missing app or the settings pair keeps the printed attach command and exit 0 | FR-2 |
+```
+
+**C28.3 — `designs/03-ingress-api/user-control.md:26`** and **`designs/04-egress-api/macos-host.md:25`** (the view
+command). Both name `osascript -e`; D11 requires a file.
+
+OLD (each):
+
+```
+osascript -e 'tell application "iTerm2" to create window with default profile command "sh -lc '<attach>'"'
+```
+
+NEW:
+
+```
+osascript <file> — the CLI writes the tell block to a file and runs it, never -e (D11)
+```
+
+**C28.4 — `designs/04-egress-api/macos-host.md:31`** (the Failure row).
+
+OLD:
+
+```
+iTerm2 missing, automation refused (...), osascript timeout, or no factory session after the wait: the summary ends with "Open the Factory view with: ..."; exit 0; ...
+```
+
+NEW:
+
+```
+automation refused or osascript timeout: the answer is CF613 with one sentence and the manual command, and no raw AppleScript text; iTerm2 missing or no factory session after the wait: the summary ends with "Open the Factory view with: ..."; exit 0
+```
+
+A refused view is a failure with a code; a missing app or an absent tmux session is the documented fallback, which
+still exits 0 with the attach line.
+
 ## 5. Implementation handoff
 
 Scope: **minor** and already applied by this proposal's writer for C1–C26 under the User's recorded answer of
@@ -1490,7 +1565,7 @@ Order:
    -failfast2` on the changed sequence.
 3. Run the design package checks from `designs/tools/README.md`. All pass; results in §7.
 4. One commit when the leader decides. Suggested message:
-   `docs(epic-9): add the twenty-seven contract surfaces the Epic 9 stories name`.
+   `docs(epic-9): add the twenty-eight contract surfaces the Epic 9 stories name`.
 
 Success criteria:
 
@@ -1532,6 +1607,7 @@ Success criteria:
   separates `CF614` from `CF607`.
 - C27: the Open row sets `@celestia-session` with `set-option -p`, the find row reads it, and the destroy close
   names the Lab Agent panes.
+- C28: `ItermApi` names `window_open()`, `celestia open` names `CF613`, and both view rows run a script file.
 - No other line changes.
 
 ## 6. Evidence conflicts
