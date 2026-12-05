@@ -2,6 +2,7 @@
 
 import shlex
 from collections.abc import Iterator
+from enum import StrEnum
 
 # The subcommands of these groups that only read. Any other subcommand writes, and a group or a
 # subcommand a newer `gh` adds is denied until this table learns it.
@@ -12,31 +13,262 @@ READ_SUBCOMMANDS = {
     "repo": frozenset({"view", "list", "clone"}),
     "label": frozenset({"list"}),
     "workflow": frozenset({"view", "list"}),
+    "run": frozenset({"view", "list"}),
 }
 # Words that start a new command. `shlex` returns them as their own token, also when glued: `x&&gh`.
 SEPARATORS = frozenset({";", ";;", "&", "&&", "|", "||", "|&", "(", ")", "{", "}", "!", "then", "else", "do"})
 # A command that runs another command in command position.
 WRAPPERS = frozenset({"sudo", "env", "time", "nohup"})
+# Shells whose `-c` words hold another command line.
+SHELLS = frozenset({"sh", "bash", "zsh", "dash", "ksh"})
+# Shell flags that take the next word as their value, unless that word is a `-c` flag: `-O` is
+# value-less in zsh and `-o` is value-less in ksh, so `zsh -O -c '…'` keeps its `-c`.
+SHELL_VALUE_FLAGS = frozenset({"-o", "-O", "--rcfile", "--init-file", "--init-command"})
 # `gh` global flags that take the next word as their value.
 VALUE_FLAGS = frozenset({"-R", "--repo"})
 METHOD_FLAGS = ("-X", "--method")
 READ_METHOD = "GET"
+# One follow of a nested shell's command line; a second level is not followed.
+NESTED_DEPTH = 1
+# Characters that end a bare heredoc delimiter word.
+DELIMITER_END = frozenset(" \t\n;|&<>()")
 
 
-def is_gh_write(command: str) -> bool:
-    """True when any command of the line runs a `gh` call that writes to GitHub (D12).
+class GhCommand(StrEnum):
+    """What a `Bash` command line does: a `gh` write, a read, or a line the guard cannot parse."""
 
-    `gh` counts in command position when it is the first word of a command (a `;`, `&&` or `|` starts
-    the next one, also when it is glued to the word before), after leading `NAME=value` assignments,
-    or after a wrapper (`sudo`, `env`, `time`, `nohup`) and its flag words. A wrapper flag that takes
-    a value (`sudo -u root gh …`) is not followed, and quoting is not resolved beyond `shlex`.
+    WRITE = "write"
+    READ = "read"
+    UNPARSEABLE = "unparseable"
+
+
+def gh_command(command: str) -> GhCommand:
+    """Whether any command of the line runs a `gh` call that writes to GitHub (D12).
+
+    `gh` counts in command position when it is the first word of a command (a `;`, `&&`, a newline or
+    a `|` starts the next one, also when it is glued to the word before), after leading `NAME=value`
+    assignments, or after a wrapper (`sudo`, `env`, `time`, `nohup`) and its flag words. A wrapper flag
+    that takes a value (`sudo -u root gh …`) is not followed, and quoting is not resolved beyond `shlex`.
+
+    A physical line is one command line, so a newline separates commands; a backslash before the newline
+    joins the next line, and so does a quote the line leaves open. Heredoc bodies are data: their text is
+    dropped before a line is judged, so an apostrophe or a `gh` call in prose counts for nothing. Only a
+    `<<` the shell reads opens a body: one that is unquoted, unescaped, outside arithmetic (`$((…))`,
+    `$[…]`) and not a here-string (`<<<`). `sh -c` and `bash -c` (also `zsh`, `dash`, `ksh`, with flags
+    in front) are lexed once more, so a wrapped write is still caught, but a second nested shell is not
+    followed. A line with no write that this parser cannot read (an unclosed quote or heredoc) answers
+    `unparseable`, never `write`: the hook names that answer.
     """
+    return _verdict(command, depth=0)
+
+
+def _verdict(command: str, depth: int) -> GhCommand:
+    lines = _line_words(command)
+    if lines is None:
+        return GhCommand.UNPARSEABLE
+    verdicts = [
+        _command_verdict(command_words, depth) for words in lines for command_words in _commands(words)
+    ]
+    if GhCommand.WRITE in verdicts:
+        return GhCommand.WRITE
+    if GhCommand.UNPARSEABLE in verdicts:
+        return GhCommand.UNPARSEABLE
+    return GhCommand.READ
+
+
+def _line_words(command: str) -> list[list[str]] | None:
+    """The words of each command line, with every heredoc body dropped; None when a line is unreadable.
+
+    A physical line is one command line, so a newline separates commands; a trailing `\\` joins the
+    next line, as the shell does. Heredoc openers come from the line's own tokens, so quoting, a
+    here-string and an arithmetic shift need no second rule. A body ends at the first line that is
+    exactly the closing word; `<<-` ignores leading tabs. An opener with no closing word is None.
+    """
+    physical = command.split("\n")
+    lines: list[list[str]] = []
+    index = 0
+    while index < len(physical):
+        line, index = _continued(physical, index)
+        try:
+            words = _words(line)
+        except ValueError:
+            return None
+        openers = _openers(line)
+        if openers is None:
+            return None
+        lines.append(words)
+        for delimiter, dash in openers:
+            while index < len(physical):
+                body = physical[index]
+                index += 1
+                if (body.lstrip("\t") if dash else body) == delimiter:
+                    break
+            else:
+                return None
+    return lines
+
+
+def _continued(physical: list[str], index: int) -> tuple[str, int]:
+    """One logical line: an odd trailing `\\` joins the next line, and so does a quote left open."""
+    line = physical[index]
+    index += 1
+    trail = _backslash_trail(line)
+    while trail % 2 == 1 and index < len(physical):
+        line = line[:-1] + physical[index]
+        index += 1
+        trail = _backslash_trail(line)
+    while not _readable(line) and index < len(physical):
+        line = f"{line}\n{physical[index]}"
+        index += 1
+    return line, index
+
+
+def _backslash_trail(line: str) -> int:
+    """How many backslashes end the line; two escape each other, so only an odd count continues it."""
+    return len(line) - len(line.rstrip("\\"))
+
+
+def _readable(line: str) -> bool:
     try:
-        words = _words(command)
+        _words(line)
     except ValueError:
-        # A command this parser cannot read is denied: the tripwire cannot tell what it would run.
-        return True
-    return any(_writes(command_words) for command_words in _commands(words))
+        return False
+    return True
+
+
+def _openers(line: str) -> list[tuple[str, bool]] | None:
+    """Each heredoc opener's closing word and whether it is the attached `<<-`; None for no word.
+
+    The scan reads the raw line, because `shlex` strips the quoting and escaping that decide whether a
+    `<<` is an operator. A `<<` inside `'…'` or `"…"`, after a backslash, inside `$((…))` or `$[…]`, or
+    as part of a here-string (`<<<`) is text, as are comments. A quoted delimiter keeps its text
+    (`<<'MD'` gives `MD`), and only the attached dash strips tabs later (`<<-EOF`); `<<'-EOF'` keeps its
+    dash.
+    """
+    found: list[tuple[str, bool]] = []
+    index = 0
+    while index < len(line):
+        char = line[index]
+        if char == "\\":
+            index += 2
+            continue
+        if char in ("'", '"'):
+            index = _after_quote(line, index, char)
+            continue
+        if char == "#" and _starts_word(line, index):
+            break
+        if line.startswith("$[", index):
+            index = _after_group(line, index + 2, "]")
+            continue
+        if line.startswith("${", index):
+            index = _after_braces(line, index + 2)
+            continue
+        if line.startswith("$((", index):
+            index = _after_arithmetic(line, index + 1)
+            continue
+        if line.startswith("((", index):
+            index = _after_arithmetic(line, index)
+            continue
+        if line.startswith("<<<", index):
+            index += 3
+            continue
+        if line.startswith("<<", index):
+            delimiter, dash, index = _delimiter(line, index + 2)
+            if delimiter is None:
+                return None
+            found.append((delimiter, dash))
+            continue
+        index += 1
+    return found
+
+
+def _after_quote(line: str, index: int, quote: str) -> int:
+    """The index after the closing quote; the line's lex already proved every quote closes."""
+    index += 1
+    while index < len(line):
+        if quote == '"' and line[index] == "\\":
+            index += 2
+            continue
+        if line[index] == quote:
+            return index + 1
+        index += 1
+    return index
+
+
+def _after_group(line: str, index: int, close: str) -> int:
+    """The index after the first `close`; an unclosed group takes the rest of the line."""
+    end = line.find(close, index)
+    return len(line) if end < 0 else end + 1
+
+
+def _after_braces(line: str, index: int) -> int:
+    """The index after the `}` that closes a `${…}` expansion; an unclosed one takes the line's rest."""
+    depth = 1
+    while index < len(line):
+        char = line[index]
+        if char == "\\":
+            index += 2
+            continue
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return index + 1
+        index += 1
+    return index
+
+
+def _after_arithmetic(line: str, index: int) -> int:
+    """The index after the `))` that closes the arithmetic expansion whose first `(` is at `index`."""
+    depth = 0
+    while index < len(line):
+        char = line[index]
+        if char == "\\":
+            index += 2
+            continue
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return index + 1
+        index += 1
+    return index
+
+
+def _delimiter(line: str, index: int) -> tuple[str | None, bool, int]:
+    """The closing word after a `<<`, whether the dash was attached, and the index after the word."""
+    dash = False
+    if index < len(line) and line[index] == "-":
+        dash = True
+        index += 1
+    while index < len(line) and line[index] in " \t":
+        index += 1
+    word: list[str] = []
+    while index < len(line):
+        char = line[index]
+        if char in ("'", '"'):
+            close = line.find(char, index + 1)
+            word.append(line[index + 1 : close] if close >= 0 else line[index + 1 :])
+            index = len(line) if close < 0 else close + 1
+            continue
+        if char == "\\":
+            if index + 1 < len(line):
+                word.append(line[index + 1])
+            index += 2
+            continue
+        if char in DELIMITER_END:
+            break
+        word.append(char)
+        index += 1
+    delimiter = "".join(word)
+    return (delimiter or None), dash, index
+
+
+def _starts_word(line: str, index: int) -> bool:
+    """True when a `#` at `index` begins a comment, as the shell reads it at the start of a word."""
+    return index == 0 or line[index - 1] in " \t\n;|&("
 
 
 def _words(command: str) -> list[str]:
@@ -57,19 +289,59 @@ def _commands(words: list[str]) -> Iterator[list[str]]:
     yield current
 
 
-def _writes(words: list[str]) -> bool:
+def _command_verdict(words: list[str], depth: int) -> GhCommand:
     command = _after_prefix(words)
-    if not command or command[0].rsplit("/", 1)[-1] != "gh":
-        return False
+    if not command:
+        return GhCommand.READ
+    name = command[0].rsplit("/", 1)[-1]
+    if name in SHELLS:
+        if depth >= NESTED_DEPTH:
+            return GhCommand.READ
+        nested = _shell_line(command[1:])
+        return GhCommand.READ if nested is None else _verdict(nested, depth + 1)
+    if name != "gh":
+        return GhCommand.READ
     group, arguments = _group(command[1:])
     if group is None:
-        return False
+        return GhCommand.READ
     if group == "api":
-        return _method(arguments) != READ_METHOD
+        return GhCommand.WRITE if _method(arguments) != READ_METHOD else GhCommand.READ
     if group not in READ_SUBCOMMANDS:
-        return True
+        return GhCommand.WRITE
     subcommand = _first_word(arguments)
-    return subcommand is not None and subcommand not in READ_SUBCOMMANDS[group]
+    if subcommand is None or subcommand in READ_SUBCOMMANDS[group]:
+        return GhCommand.READ
+    return GhCommand.WRITE
+
+
+def _shell_line(arguments: list[str]) -> str | None:
+    """The command line a shell runs with `-c` (also `-ce`, `-lc`, `-c'…'`); None for a script file."""
+    index = 0
+    while index < len(arguments):
+        word = arguments[index]
+        if word in SHELL_VALUE_FLAGS:
+            # `bash -o pipefail -c …` takes the value; `zsh -O -c …` and `ksh -o -c …` do not.
+            takes_value = index + 1 < len(arguments) and not _command_flag(arguments[index + 1])
+            index += 2 if takes_value else 1
+            continue
+        if word.startswith("--"):
+            index += 1
+            continue
+        if word.startswith("-"):
+            if "c" in word[1:]:
+                glued = word[2:] if word.startswith("-c") and " " in word[2:] else ""
+                if glued:
+                    return glued
+                return arguments[index + 1] if index + 1 < len(arguments) else None
+            index += 1
+            continue
+        return None
+    return None
+
+
+def _command_flag(word: str) -> bool:
+    """True for a shell flag word that names `-c`, such as `-c`, `-ce` or `-lc`."""
+    return word.startswith("-") and not word.startswith("--") and "c" in word[1:]
 
 
 def _after_prefix(words: list[str]) -> list[str]:
