@@ -57,6 +57,14 @@ class Problem:
     detail: str
 
 
+@dataclass(frozen=True)
+class ChildProcess:
+    """The oldest child of one Agent: its command line, and how long it has run when `ps` answered."""
+
+    command: str
+    age_seconds: int | None
+
+
 def stuck_labs(
     logs: Iterable[Sequence[Record]],
     sessions: Iterable[Session],
@@ -178,23 +186,38 @@ def hung_sessions(
     sessions: Iterable[Session],
     unacked_by_agent: Mapping[str, Sequence[Record]],
     last_growth: Mapping[str, datetime | None],
-    child_commands: Mapping[str, str | None],
+    child_processes: Mapping[str, ChildProcess | None],
     clock: ClockApi,
     minutes: int,
 ) -> tuple[Problem, ...]:
-    """Every `busy` Agent whose unacked work waited `minutes` with no transcript growth.
+    """Every `busy` Agent that made no progress for `minutes`, with or without unacked work.
 
-    Nothing is signalled: the report names the oldest item and the oldest child command so the Delivery
-    Manager can act, and the wake rule stays as it is. A transcript that does not read counts as no
-    growth. The clock starts at the later of the oldest unacked item, the last growth and the session's
-    own start, and it runs in awake time, so a sleep or a fresh relaunch is never blamed on the Agent.
+    The first shape has unacked inbox items: the clock starts at the later of the oldest item, the last
+    growth and the session's own start, and it runs in awake time, so a sleep or a fresh relaunch is
+    never blamed on the Agent. The second shape has no item but an oldest child command that has run
+    longer than `minutes`: a wedged Agent such as a DM busy on a shell after a direct `SendMessage`
+    wrote only the dm Channel. Nothing is signalled: the report names the oldest item and the oldest
+    child command so the Delivery Manager can act, and the wake rule stays as it is. A transcript that
+    does not read counts as no growth, and a child with no readable age proves nothing.
     """
     found: list[Problem] = []
     for session in sessions:
         if session.status is not SessionStatus.BUSY:
             continue
+        child = child_processes.get(session.agent_id)
+        command = child.command if child is not None else "none"
         items = unacked_by_agent.get(session.agent_id, ())
         if not items:
+            if child is None or child.age_seconds is None or child.age_seconds < minutes * 60:
+                continue
+            found.append(
+                Problem(
+                    HUNG_SESSION,
+                    session.agent_id,
+                    f"busy with no progress; oldest child command: {command}, "
+                    f"running {child.age_seconds // 60} minutes",
+                )
+            )
             continue
         oldest = items[0]
         moment = _moment(oldest.time) or session.started_at
@@ -203,7 +226,6 @@ def hung_sessions(
         stalled = int(clock.awake_since(since).total_seconds // 60)
         if stalled < minutes:
             continue
-        command = child_commands.get(session.agent_id) or "none"
         found.append(
             Problem(
                 HUNG_SESSION,

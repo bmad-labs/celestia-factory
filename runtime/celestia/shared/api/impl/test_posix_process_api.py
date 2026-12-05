@@ -49,6 +49,28 @@ def test_should_read_a_days_elapsed_time_without_a_locale():
     assert seconds == 93784
 
 
+def test_should_answer_the_elapsed_seconds_when_ps_prints_the_age():
+    # Arrange
+    target = PosixProcessApi(FakeRun(lambda argv: (0, "06:30\n", "")))
+
+    # Act
+    result = target.age_seconds(9001)
+
+    # Assert
+    assert result == 390
+
+
+def test_should_answer_nothing_when_the_child_age_does_not_read():
+    # Arrange
+    target = PosixProcessApi(FakeRun(lambda argv: (1, "", "ps: 9001: No such process")))
+
+    # Act
+    result = target.age_seconds(9001)
+
+    # Assert
+    assert result is None
+
+
 def test_should_raise_cf999_when_ps_fails():
     # Arrange
     target = PosixProcessApi(FakeRun(lambda argv: subprocess.CalledProcessError(1, argv, "", "ps: no such")))

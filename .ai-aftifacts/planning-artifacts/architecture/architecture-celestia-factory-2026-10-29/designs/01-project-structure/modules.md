@@ -122,7 +122,7 @@ Every timer of the Factory (AD-12). Agents keep no timers.
 | `AdvanceHelpClocksUseCase` | timer `loop` | Moves every Help Request whose 5-min step (or its wait reply) ran out, skipping sleep; after commit `WakeAgentCommand` to the next helper. If lost: the next loop re-checks open requests | `ClockResponse` |
 | `ApplyEscalationDeadlinesUseCase` | timer `loop` | Uses the safe default of each Escalation past its deadline; after commit `WakeAgentCommand` to the opener. If lost: next loop | `ClockResponse` |
 | `RewakeInboxesUseCase` | timer `tick` | Sends `WakeAgentCommand` for each idle Agent with an unacked `inbox.item` older than one tick (D16) | `ClockResponse` |
-| `RunHealthDigestUseCase` | timer `loop`, every 15 min | Runs the digest script; writes `health.digest`; on a problem `WakeAgentCommand` to the DM (FR-27). The checks are `stuck-lab`, `stale-claim`, `dependency-changed`, `staging-failing`, `health-problem` and `stuck-review`: a Story in `reviewing` whose `review_cycle` is at the cap and whose run has not moved for `HEALTH_STALL_WINDOW`. If lost: the next digest | `ClockResponse` |
+| `RunHealthDigestUseCase` | timer `loop`, every 15 min | Runs the digest script; writes `health.digest`; on a problem `WakeAgentCommand` to the DM (FR-27). The checks are `stuck-lab`, `stale-claim`, `dependency-changed`, `staging-failing`, `health-problem` and `stuck-review`: a Story in `reviewing` whose `review_cycle` is at the cap and whose run has not moved for `HEALTH_STALL_WINDOW`. The Agent rows run every loop and also write `hung-session` for a `busy` Agent whose oldest child command has run longer than `busy_no_progress_min`, with or without unacked inbox items. If lost: the next digest | `ClockResponse` |
 
 ### Commands sent (owned elsewhere)
 
@@ -236,7 +236,7 @@ Records what hooks report (D9, D13) and what the User writes on GitHub (D21).
 
 | Use case | Called by | Does | Returns |
 | --- | --- | --- | --- |
-| `RecordSentMessageUseCase` | `hook.message-sent` | Maps display names to fixed ids (`contacts.json`); appends to `dm-<id-a>-<id-b>` | `ObserveResponse` |
+| `RecordSentMessageUseCase` | `hook.message-sent` | Maps display names to fixed ids (`contacts.json`); appends to `dm-<id-a>-<id-b>`; then writes the receiver's `message` `inbox.item` with the message id as `ref`, idempotent by that id, and sends `WakeAgentCommand` so an idle or wedged receiver is covered | `ObserveResponse` |
 | `RecordAlertUseCase` | `hook.alert` | Appends `guard.alert`; a holdout alert also sends `WakeAgentCommand` to the DM | `ObserveResponse` |
 | `RecordCompactionUseCase` | `hook.pre-compact` | Counts the compaction for `RestartOnSignalUseCase` | `ObserveResponse` |
 | `WatchGitHubUseCase` | timer `loop` | Polls comments on open Escalations and on open Plan PRs, reviews and comments on waiting Silver PRs, new issues by the User (D21), and the head of `main`; adds an open `plan/*` PR to `plan_prs` on sight and drops it when the PR merges or closes; writes one `inbox.item` per new User message and moves the cursor; when the `main` head differs from `main_sha`, after commit sends `SyncStagingCommand` and moves `main_sha` to that head in the same step, so one new head gets exactly one sync whatever its outcome (a missing `main_sha` sends the command once and stores the head); a `CF609` refusal reaches the DM as a health problem, never as a retry from this loop; after commit `WakeAgentCommand` to the owner (the DM, or the PO for a Plan PR). If lost: the next loop reads from the same cursor | `ObserveResponse` |

@@ -1160,7 +1160,7 @@ def _observing_controller(
 ) -> ObservingController:
     """`hook.alert`, `hook.message-sent` and the spool drain; the one record store the commit checks."""
     record_alert = RecordAlertUseCase(records, home.state_worktree.is_dir, bus, registry)
-    record_sent_message = RecordSentMessageUseCase(records, config, health, registry)
+    record_sent_message = RecordSentMessageUseCase(records, config, health, registry, bus)
     return ObservingController(
         record_alert, record_sent_message, DrainSpoolUseCase(SpoolFileApi(home.spool), record_alert, registry)
     )

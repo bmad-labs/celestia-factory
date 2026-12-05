@@ -166,7 +166,7 @@ def test_should_kill_the_placeholder_pane_opened_by_another_instance_when_the_fi
         "has-session": (0, "", ""),
         "list-windows": (0, "Factory\n", ""),
         "new-window": (0, "%5 48211\n", ""),
-        "list-panes": (0, "%5 1\n%6 0\n%7\n", ""),
+        "list-panes": (0, "%5 1 0 sleep\n%6 - 1 claude\n%7 - 1 sleep\n", ""),
     }
     mock_run = FakeRun(lambda argv: next((v for k, v in answers.items() if k in argv), (0, "", "")))
     opener = TmuxCliApi(lambda: str(tmux_folder), mock_run)
@@ -181,9 +181,42 @@ def test_should_kill_the_placeholder_pane_opened_by_another_instance_when_the_fi
     # Assert
     assert placeholders == ("%5",)
     assert (
-        _tmux(tmux_folder, "list-panes", "-s", "-t", "factory", "-F", "#{pane_id} #{@celestia-placeholder}")
+        _tmux(
+            tmux_folder,
+            "list-panes",
+            "-s",
+            "-t",
+            "factory",
+            "-F",
+            "#{pane_id} #{?@celestia-placeholder,#{@celestia-placeholder},-} "
+            "#{?@celestia-session,1,0} #{pane_current_command}",
+        )
         in mock_run.argvs
     )
+    assert mock_run.argvs[-1] == _tmux(tmux_folder, "kill-pane", "-t", "%5")
+
+
+def test_should_kill_an_untagged_placeholder_a_runtime_before_the_option_left(tmux_folder):
+    # Arrange: the Labs pane runs `sleep` and carries no option, as an older CLI left it; the Lab Agent
+    # panes carry their session option. The find runs in the runner, a second process with no memory.
+    answers = {
+        "has-session": (0, "", ""),
+        "list-windows": (0, "Factory\n", ""),
+        "new-window": (0, "%5 48211\n", ""),
+        "list-panes": (0, "%5 - 0 sleep\n%6 0 1 claude\n%7 0 1 claude\n", ""),
+    }
+    mock_run = FakeRun(lambda argv: next((v for k, v in answers.items() if k in argv), (0, "", "")))
+    opener = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+    opener.open_placeholder("Labs", "No Lab runs yet.")
+    runner = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    placeholders = runner.placeholders()
+    for pane_id in placeholders:
+        runner.kill_window(pane_id)
+
+    # Assert
+    assert placeholders == ("%5",)
     assert mock_run.argvs[-1] == _tmux(tmux_folder, "kill-pane", "-t", "%5")
 
 
@@ -691,29 +724,19 @@ def test_should_read_twenty_lines_of_plain_text_when_a_crashed_pane_is_captured(
     assert mock_run.argvs == [_tmux(tmux_folder, "capture-pane", "-p", "-t", "%7", "-S", "-20")]
 
 
-def test_should_type_the_line_and_press_enter_in_one_call_when_keys_are_sent(tmux_folder):
+def test_should_type_the_line_and_press_enter_as_two_events_when_a_wake_is_typed(tmux_folder):
     # Arrange
     mock_run = FakeRun(lambda argv: (0, "", ""))
     target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
 
     # Act
-    target.send_keys("%7", "[factory-wake id=w-1] New work is waiting.")
+    target.type_text("%7", "[factory-wake id=w-1] New work is waiting.")
+    target.press_enter("%7")
 
     # Assert
     assert mock_run.argvs == [
-        _tmux(
-            tmux_folder,
-            "send-keys",
-            "-t",
-            "%7",
-            "-l",
-            "[factory-wake id=w-1] New work is waiting.",
-            ";",
-            "send-keys",
-            "-t",
-            "%7",
-            "Enter",
-        )
+        _tmux(tmux_folder, "send-keys", "-t", "%7", "-l", "[factory-wake id=w-1] New work is waiting."),
+        _tmux(tmux_folder, "send-keys", "-t", "%7", "Enter"),
     ]
 
 
@@ -722,7 +745,7 @@ def test_should_raise_cf999_when_the_keys_cannot_be_sent(tmux_folder):
     target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(lambda argv: (1, "", "no such pane\n")))
 
     # Act
-    act = lambda: target.send_keys("%7", "line")
+    act = lambda: target.type_text("%7", "line")
 
     # Assert
     with pytest.raises(FactoryError) as raised:

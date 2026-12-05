@@ -426,24 +426,31 @@ def test_should_enqueue_nothing_when_no_runtime_is_deployed():
     assert (result.checked, bus.commands, target._stop.read()) == (0, [], None)
 
 
-def test_should_leave_a_lab_session_alone_when_the_tick_runs():
-    # Arrange
+def test_should_enqueue_a_runtime_update_step_for_a_lab_validator_when_it_runs_an_older_sha():
+    # Arrange: a Lab is open and its App Validator still runs the tree before the deploy.
     lab = make_session(
-        "lab-1-dev",
-        Role.DEV,
+        "lab-1-validator",
+        Role.VALIDATOR,
         SESSION,
         4321,
         status=SessionStatus.IDLE,
         runtime_sha="a" * 40,
         profile=PROFILE,
     )
-    target, _, _ = _target([lab])
+    target, bus, _ = _target([lab])
 
     # Act
     target.execute(RestartSessionsRequest())
 
     # Assert
-    assert target._stop.read() is None
+    [step] = target._stop.read().sessions
+    assert (step.agent_id, step.phase, step.end_reason) == (
+        "lab-1-validator",
+        ShutdownPhase.NOTICE,
+        "runtime-update",
+    )
+    assert step.relaunch == Relaunch(Role.VALIDATOR, SESSION)
+    assert [type(command).__name__ for command in bus.commands] == ["WakeAgentCommand"]
 
 
 def test_should_give_a_later_restart_its_own_attempts_when_an_earlier_one_was_given_up():
