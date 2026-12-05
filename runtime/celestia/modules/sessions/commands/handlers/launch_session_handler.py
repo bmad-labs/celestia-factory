@@ -25,7 +25,7 @@ from celestia.shared.domain.repositories.registry_repository import RegistryRepo
 from celestia.shared.domain.repositories.session_env_repository import SessionEnvRepository
 from celestia.shared.domain.repositories.settings_repository import SettingsRepository
 from celestia.shared.domain.rules.claude_provider import ClaudeProvider, key_helper_script
-from celestia.shared.domain.rules.record_files import agent_dir
+from celestia.shared.domain.rules.record_files import agent_dir, lab_of
 from celestia.shared.domain.rules.render_settings import (
     broken_pins,
     holdout_deny_rules,
@@ -149,6 +149,8 @@ class LaunchSessionHandler:
             *self._claude.launch_argv(pin, launch),
         ]
         # D26: every Agent is a pane of its tab, so the view stays at two tabs however many Labs run.
+        if lab_of(command.agent_id) is not None:
+            self._kill_placeholders()
         pane = self._launch_window(tab_of(command.role), display_name, command.cwd, argv)
         try:
             started = self._now()
@@ -191,6 +193,19 @@ class LaunchSessionHandler:
         return any(
             session.session_id == command.resume_session_id and session.holdout_read for session in sessions
         )
+
+    def _kill_placeholders(self) -> None:
+        """The first Lab Agent replaces the empty tab's pane, whichever process opened it (tmux.md)."""
+        try:
+            placeholders = self._tmux.placeholders()
+        except (FactoryError, OSError) as error:
+            logger.warning("the placeholder panes did not list: %r", error)
+            return
+        for pane_id in placeholders:
+            try:
+                self._tmux.kill_window(pane_id)
+            except (FactoryError, OSError) as error:
+                logger.warning("the placeholder pane %s was not closed: %r", pane_id, error)
 
     def _launch_window(self, tab: str, display_name: str, cwd: Path, argv: list[str]) -> TmuxWindow:
         """Open the Agent's pane in `tab`, then prove that pane lives: one retry, then refuse `CF999` (AD-1).

@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.14"
-# dependencies = []
+# dependencies = ["jsonschema==4.26.0"]
 # ///
 """`celestia-statusline`: the cost meter every Agent session shows (AD-13, 05-claude-code-integration).
 
@@ -25,9 +25,13 @@ from celestia.modules.metering.models.requests.write_meter_reading_request impor
     WriteMeterReadingRequest,
 )
 from celestia.modules.metering.usecases.write_meter_reading_usecase import WriteMeterReadingUseCase
+from celestia.shared.api.impl.claude_transcript_api import ClaudeTranscriptApi
+from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.files.repositories.file_meter_repository import FileMeterRepository
+from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
+from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 
 # Claude Code sends a small object; a larger line is not a status-line document.
 MAX_INPUT_BYTES = 1024 * 1024
@@ -55,6 +59,8 @@ def _write_reading(environment: Mapping[str, str], source: TextIO) -> StatusLine
     use_case = WriteMeterReadingUseCase(
         FileMeterRepository(home.meter),
         JsonRegistryRepository(home.sessions_file),
+        JsonlRecordRepository(home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()),
+        ClaudeTranscriptApi(),
     )
     return use_case.execute(WriteMeterReadingRequest.from_text(source.read(MAX_INPUT_BYTES)))
 

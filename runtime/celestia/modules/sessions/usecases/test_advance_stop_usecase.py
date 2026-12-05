@@ -238,7 +238,7 @@ def test_should_record_the_end_path_beside_the_agent_when_the_session_ends():
     assert [path for path, _ in records.appended] == ["agents/po/sessions.jsonl"]
 
 
-def test_should_kill_the_window_of_the_session_when_the_stop_ends_it():
+def test_should_keep_the_pane_and_print_the_end_line_when_a_session_ends():
     # Arrange
     tmux = FakeTmux()
     stop = _stop(phase=ShutdownPhase.TERM, final_save_at=NOW, term_at=NOW)
@@ -248,7 +248,27 @@ def test_should_kill_the_window_of_the_session_when_the_stop_ends_it():
     target.execute(AdvanceStopRequest())
 
     # Assert
-    assert tmux.killed == ["@7"]
+    assert tmux.killed == []
+    assert tmux.printed == [("@7", "session ended stop at 2026-11-02T09:00:11Z")]
+
+
+def test_should_close_the_panes_when_the_lab_is_destroyed():
+    # Arrange
+    tmux = FakeTmux()
+    stop = _stop(
+        mode=ShutdownMode.SESSION,
+        phase=ShutdownPhase.TERM,
+        final_save_at=NOW,
+        term_at=NOW,
+        end_reason="lab-destroyed",
+    )
+    target = _target(stop, tmux=tmux, clock=Clock(NOW + timedelta(seconds=11)))
+
+    # Act
+    target.execute(AdvanceStopRequest())
+
+    # Assert
+    assert (tmux.killed, tmux.printed) == (["@7"], [])
 
 
 def test_should_finish_the_step_and_log_at_debug_when_the_window_is_already_gone(caplog):
@@ -272,7 +292,7 @@ def test_should_finish_the_step_and_log_at_debug_when_the_window_is_already_gone
 
 def test_should_finish_the_step_and_warn_when_the_window_cannot_be_closed(caplog):
     # Arrange
-    tmux = FakeTmux(kill_error=FactoryError(ErrorCode.UNKNOWN, "tmux kill-window failed: server hung"))
+    tmux = FakeTmux(print_error=FactoryError(ErrorCode.UNKNOWN, "tmux respawn-pane failed: server hung"))
     stops = FakeStops(_stop(phase=ShutdownPhase.TERM, final_save_at=NOW, term_at=NOW))
     records = FakeRecords()
     target = _target(stops=stops, tmux=tmux, records=records, clock=Clock(NOW + timedelta(seconds=11)))
@@ -285,7 +305,7 @@ def test_should_finish_the_step_and_warn_when_the_window_cannot_be_closed(caplog
     assert result.ended == ("po",)
     assert stops.shutdown.session("po").phase is ShutdownPhase.DONE
     assert [record.kind for _, record in records.appended] == ["session.ended"]
-    assert "window @7 was not closed" in caplog.text
+    assert "window @7 was not kept" in caplog.text
 
 
 def test_should_record_the_restart_reason_and_keep_the_step_when_a_restart_step_ends():

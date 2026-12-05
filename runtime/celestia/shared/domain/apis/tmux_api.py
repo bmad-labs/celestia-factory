@@ -19,7 +19,18 @@ class TmuxApi(Protocol):
         ...
 
     def open_placeholder(self, tab: str, text: str) -> None:
-        """Create an empty tab that says why it is empty; the first Agent of that tab replaces it."""
+        """Create an empty tab that says why it is empty; the first Agent of that tab replaces it.
+
+        The pane carries the `@celestia-placeholder` option, so another process (the runner) finds it.
+        """
+        ...
+
+    def placeholders(self) -> tuple[str, ...]:
+        """Every pane that carries the `@celestia-placeholder` option; `()` when the session does not run."""
+        ...
+
+    def print_pane_end(self, pane_id: str, line: str) -> bool:
+        """Keep the pane and print `line` as its last line; False when the pane is already gone."""
         ...
 
     def view_attached(self) -> bool:

@@ -216,7 +216,8 @@ def test_should_record_a_crash_and_resume_when_the_pane_is_dead(config):
         WakeAgentCommand("delivery-manager", "notice"),
         LaunchSessionCommand("po", Role.PO, Path("/home/registry-root/work/po"), PROMPT, SESSION),
     ]
-    assert case.tmux.killed == ["@3"]
+    assert case.tmux.killed == []
+    assert case.tmux.printed == [("@3", "session ended crash at 2026-11-02T09:00:00Z")]
 
 
 def test_should_start_a_fresh_session_when_the_dead_one_left_no_transcript(config):

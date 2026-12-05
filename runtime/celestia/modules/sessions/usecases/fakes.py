@@ -1,5 +1,7 @@
 """Test fakes for the sessions use cases."""
 
+from fnmatch import fnmatch
+
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.entities.shutdown import Shutdown
 from celestia.utils.error_codes import ErrorCode
@@ -117,6 +119,8 @@ class FakeTmux:
         gone=(),
         kill_error: Exception | None = None,
         tail: str = "Error: the session ended\n",
+        placeholder_panes=(),
+        print_error: Exception | None = None,
     ):
         self.listed = list(windows)
         self.error = error
@@ -129,6 +133,9 @@ class FakeTmux:
         self.gone = set(gone)
         self.kill_error = kill_error
         self.tail = tail
+        self.placeholder_panes = tuple(placeholder_panes)
+        self.print_error = print_error
+        self.printed: list[tuple[str, str]] = []
         self.tails: list[str] = []
         self.ended = 0
         self.enters = 0
@@ -164,6 +171,17 @@ class FakeTmux:
             raise self.kill_error
         self.killed.append(window_id)
         return window_id not in self.gone
+
+    def placeholders(self):
+        return self.placeholder_panes
+
+    def print_pane_end(self, window_id, line):
+        if self.print_error is not None:
+            raise self.print_error
+        if window_id in self.gone:
+            return False
+        self.printed.append((window_id, line))
+        return True
 
     def last_client_activity(self):
         return self.activity
@@ -223,7 +241,7 @@ class FakeRecords:
         return [record for saved_path, record in self.appended if saved_path == path]
 
     def log_paths(self, pattern):
-        return []
+        return tuple(dict.fromkeys(path for path, _ in self.appended if fnmatch(path, pattern)))
 
     def find_by_request_id(self, path, request_id):
         return self._first.get((path, request_id))

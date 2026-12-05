@@ -1418,7 +1418,7 @@ def test_should_sigterm_then_kill_a_session_and_record_its_end_when_the_tick_adv
     assert stops.read().session("po").phase is ShutdownPhase.TERM
 
 
-def test_should_close_the_pane_of_a_session_when_the_tick_ends_it_in_a_stop(tmp_path, monkeypatch):
+def test_should_keep_the_pane_and_print_the_end_line_when_the_tick_ends_it_in_a_stop(tmp_path, monkeypatch):
     # Arrange
     monkeypatch.chdir(tmp_path)
     home = FactoryHome(Path("h"))
@@ -1449,8 +1449,10 @@ def test_should_close_the_pane_of_a_session_when_the_tick_ends_it_in_a_stop(tmp_
     target.executor.shutdown()
 
     # Assert
-    [killed] = [argv for argv in run.argvs if "kill-pane" in argv]
-    assert killed[-3:] == ["kill-pane", "-t", "%1"]
+    [kept] = [argv for argv in run.argvs if "respawn-pane" in argv]
+    assert kept[kept.index("-t") + 1] == "%1"
+    assert "session ended stop at " in kept[-1]
+    assert not any("kill-pane" in argv for argv in run.argvs)
 
 
 def test_should_pause_with_the_reset_when_a_session_reports_a_rate_limit(tmp_path, monkeypatch):

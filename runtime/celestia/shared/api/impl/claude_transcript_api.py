@@ -3,10 +3,13 @@ from pathlib import Path
 from typing import Any
 
 from celestia.shared.domain.apis.transcript_api import SubagentUsage
+from celestia.shared.domain.rules.running_subagents import running_subagents
 
 SUBAGENTS = "subagents"
 SUBAGENT_GLOB = "agent-*.jsonl"
 USER = "user"
+# The status line runs every 30 s, so it reads only the tail that can hold a start of this turn.
+TAIL_BYTES = 512 * 1024
 
 
 class ClaudeTranscriptApi:
@@ -22,6 +25,16 @@ class ClaudeTranscriptApi:
         if not folder.is_dir():
             return ()
         return tuple(self._usage(path) for path in sorted(folder.glob(SUBAGENT_GLOB)))
+
+    def running_subagents(self, transcript: Path) -> int:
+        """Count the start/result pairs of the transcript's tail; the first partial line is dropped."""
+        size = transcript.stat().st_size
+        with transcript.open("rb") as source:
+            if size > TAIL_BYTES:
+                source.seek(size - TAIL_BYTES)
+                source.readline()
+            text = source.read().decode("utf-8", errors="replace")
+        return running_subagents(text.splitlines())
 
     def _usage(self, path: Path) -> SubagentUsage:
         prompt = ""
