@@ -16,6 +16,11 @@ SESSION = "factory"
 # D26: one tab per pane group; iTerm2 renders a tmux window as a tab and its panes as splits.
 PANE_FORMAT = "#{pane_id} #{pane_pid}"
 WINDOW_FORMAT = "#{pane_id} #{pane_pid} #{pane_dead}"
+# `open_view` marks the empty tab's pane, so the runner finds it from its own process (tmux.md).
+PLACEHOLDER_OPTION = "@celestia-placeholder"
+PLACEHOLDER_FORMAT = f"#{{pane_id}} #{{{PLACEHOLDER_OPTION}}}"
+# RD-5: a pane keeps its last line, so the process's exit must leave the pane in place.
+KEEP_PANE = "remain-on-exit"
 # The User's key presses, and the mode of the client that made them: the iTerm2 view is a control client.
 CLIENT_FORMAT = "#{client_activity} #{client_control_mode}"
 # The view as the session sees it: a control-mode client of `factory`, not a client of another session.
@@ -97,6 +102,8 @@ class TmuxCliApi:
             ).stdout
         # Interactive programs rename their window; the tab must keep the group's name.
         self._tmux("set-option", "-w", "-t", target, "automatic-rename", "off")
+        # The pane must outlive its `claude`: its last line is the session's end (RD-5).
+        self._tmux("set-option", "-w", "-t", target, KEEP_PANE, "on")
         self._drop_placeholder(name)
         self._tmux("select-layout", "-t", target, "tiled")
         fields = printed.split()
@@ -126,8 +133,46 @@ class TmuxCliApi:
             line,
         ).stdout
         fields = printed.split()
-        if fields:
-            self._placeholders[tab] = fields[0]
+        if not fields:
+            return
+        self._placeholders[tab] = fields[0]
+        self._tmux("set-option", "-w", "-t", fields[0], KEEP_PANE, "on")
+        self._tmux("set-option", "-p", "-t", fields[0], PLACEHOLDER_OPTION, "1")
+
+    def placeholders(self) -> tuple[str, ...]:
+        """Every pane that carries the option, listed from the server so any process finds it."""
+        listed = self._tmux("list-panes", "-s", "-t", SESSION, "-F", PLACEHOLDER_FORMAT)
+        if listed.returncode != 0:
+            reason = listed.stderr.strip()
+            if any(answer in reason.lower() for answer in NO_WINDOW_ANSWERS):
+                return ()
+            raise FactoryError(ErrorCode.UNKNOWN, f"tmux list-panes failed: {reason or listed.returncode}")
+        found = []
+        for line in listed.stdout.splitlines():
+            fields = line.split()
+            if len(fields) == 2 and fields[1] == "1":
+                found.append(fields[0])
+        return tuple(found)
+
+    def print_pane_end(self, pane_id: str, line: str) -> bool:
+        """Respawn the dead pane as a shell that prints `line` and waits, keeping the pane id (RD-5)."""
+        self._tmux("set-option", "-w", "-t", pane_id, KEEP_PANE, "on")
+        respawned = self._tmux(
+            "respawn-pane",
+            "-k",
+            "-t",
+            pane_id,
+            "--",
+            "sh",
+            "-c",
+            f"printf '%s\\n' {shlex.quote(line)}; exec sleep 86400",
+        )
+        if respawned.returncode == 0:
+            return True
+        reason = respawned.stderr.strip()
+        if any(answer in reason.lower() for answer in MISSING_WINDOW_ANSWERS):
+            return False
+        raise FactoryError(ErrorCode.UNKNOWN, f"tmux respawn-pane failed: {reason or respawned.returncode}")
 
     def _drop_placeholder(self, tab: str) -> None:
         placeholder = self._placeholders.pop(tab, None)

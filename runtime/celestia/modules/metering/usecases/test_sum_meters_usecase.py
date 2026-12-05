@@ -13,6 +13,7 @@ from celestia.modules.metering.usecases.sum_meters_usecase import (
 from celestia.modules.sessions.usecases.fakes import FakeRecords
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.meter import MeterBaseline, MeterReading, MeterState, RateWindow
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.budget_guard import BudgetGuard
 from celestia.shared.domain.enums.role import Role
 
@@ -89,7 +90,7 @@ def _target(readings=(), baselines=None, snapshots=None, records=None, bus=None,
     )
 
 
-def test_should_count_a_new_session_from_zero_when_the_meter_pass_runs():
+def test_should_count_the_whole_cost_when_a_new_session_starts_today():
     # Arrange
     snapshots = FakeSnapshots()
     target = _target([_reading(cost_usd=3.41)], snapshots=snapshots)
@@ -144,6 +145,39 @@ def test_should_copy_the_config_line_when_the_stored_budget_is_from_another_day(
     assert snapshots.documents[BUDGET]["budget_usd"] == 120.0
     assert snapshots.documents[BUDGET]["day"] == "2026-11-02"
     assert snapshots.documents[BUDGET]["spent_usd"] == 3.41
+
+
+def test_should_add_zero_to_today_when_a_first_seen_session_has_a_reading_from_an_earlier_day():
+    # Arrange
+    old_session = "8b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e"
+    records = FakeRecords()
+    records.append(
+        "labs/lab-2/agents/lab-2-dev/sessions.jsonl",
+        Record.create(
+            "runner",
+            "session.started",
+            f"runner:session:{old_session}:start",
+            {"agent_id": "lab-2-dev", "session_id": old_session, "display_name": "Albedo"},
+            NOW - timedelta(days=1),
+        ),
+    )
+    baselines = FakeBaselines()
+    snapshots = FakeSnapshots()
+    readings = [
+        _reading(session_id=old_session, cost_usd=104.83, age=timedelta(days=1)),
+        _reading(cost_usd=0.76),
+    ]
+    target = _target(readings, baselines=baselines, snapshots=snapshots, records=records)
+
+    # Act
+    result = target.execute(SumMetersRequest())
+    target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.spent_usd == 0.76
+    assert snapshots.documents[BUDGET]["spent_usd"] == 0.76
+    assert snapshots.documents[BUDGET]["by_role"] == {"dev": 0.76}
+    assert baselines.state.sessions[old_session].role == "dev"
 
 
 def test_should_start_the_day_at_the_current_reading_when_the_baseline_is_older_than_today():

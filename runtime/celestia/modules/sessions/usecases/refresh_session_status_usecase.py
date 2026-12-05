@@ -26,6 +26,7 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.inbox import inbox_log, notice, summary
+from celestia.shared.domain.rules.pane_end_line import pane_end_line
 from celestia.shared.domain.rules.record_files import agent_dir
 from celestia.shared.domain.rules.session_end import session_end_fields, session_end_request_id
 from celestia.shared.domain.rules.session_health import is_early_crash, verdict_for
@@ -131,6 +132,7 @@ class RefreshSessionStatusUseCase:
                     stopped.append(entry.agent_id)
                     if verdict.end_reason == "crash" and fresh:
                         tails[entry.agent_id] = self._report_crash(entry, record, now)
+                        self._print_end(entry, verdict.end_reason, now)
                 elif verdict.end_reason is not None:
                     record, fresh = self._end(entry, verdict.end_reason, now)
                     if not fresh:
@@ -138,10 +140,9 @@ class RefreshSessionStatusUseCase:
                         continue
                     ended.append(entry.agent_id)
                     if verdict.end_reason == "crash" and fresh:
-                        # Read the lines and tell the DM before the window goes with its pane.
+                        # Read the lines and tell the DM before the pane takes its end line.
                         tails[entry.agent_id] = self._report_crash(entry, record, now)
-                        # A dead pane leaves its window behind: the runner would collect one per crash.
-                        self._tmux.kill_window(entry.window_id)
+                        self._print_end(entry, verdict.end_reason, now)
                     if entry.role is Role.DEV:
                         # Its worktree is one Story's and the registry holds no `cwd`: only a new
                         # session brings it back, and the reconcile dispatches that one (AD-1, D5).
@@ -209,6 +210,14 @@ class RefreshSessionStatusUseCase:
             if first is None:
                 raise
             return first, False
+
+    def _print_end(self, entry: Session, end_reason: EndReason, now: datetime) -> None:
+        """Keep the dead pane and print its end line; the record is already written (RD-5)."""
+        try:
+            if not self._tmux.print_pane_end(entry.window_id, pane_end_line(end_reason, now)):
+                logger.debug("%s: window %s was already gone", entry.agent_id, entry.window_id)
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: window %s was not kept: %r", entry.agent_id, entry.window_id, error)
 
     def _report_crash(self, entry: Session, record: Record, now: datetime) -> str:
         """Keep the pane's last lines and tell the Delivery Manager; a gone pane keeps nothing.

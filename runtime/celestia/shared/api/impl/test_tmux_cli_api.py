@@ -60,6 +60,7 @@ def test_should_create_the_session_and_its_first_tab_when_no_session_runs(tmux_f
     ]
     assert mock_run.argvs[2:] == [
         _tmux(tmux_folder, "set-option", "-w", "-t", "factory:Factory", "automatic-rename", "off"),
+        _tmux(tmux_folder, "set-option", "-w", "-t", "factory:Factory", "remain-on-exit", "on"),
         _tmux(tmux_folder, "select-layout", "-t", "factory:Factory", "tiled"),
     ]
 
@@ -134,6 +135,101 @@ def test_should_split_an_existing_tab_when_it_holds_another_agent(tmux_folder):
         )
         in mock_run.argvs
     )
+
+
+def test_should_mark_the_empty_tabs_pane_with_its_option_when_the_placeholder_opens(tmux_folder):
+    # Arrange
+    answers = {
+        "has-session": (0, "", ""),
+        "list-windows": (0, "Factory\n", ""),
+        "new-window": (0, "%5 48211\n", ""),
+    }
+    mock_run = FakeRun(lambda argv: next((v for k, v in answers.items() if k in argv), (0, "", "")))
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    target.open_placeholder("Labs", "No Lab runs yet.")
+
+    # Assert
+    assert _tmux(tmux_folder, "set-option", "-p", "-t", "%5", "@celestia-placeholder", "1") in (
+        mock_run.argvs
+    )
+    assert _tmux(tmux_folder, "set-option", "-w", "-t", "%5", "remain-on-exit", "on") in mock_run.argvs
+
+
+def test_should_kill_the_placeholder_pane_opened_by_another_instance_when_the_first_lab_agent_opens(
+    tmux_folder,
+):
+    # Arrange: the option lives on the server, so a second process finds it with no shared memory.
+    answers = {
+        "has-session": (0, "", ""),
+        "list-windows": (0, "Factory\n", ""),
+        "new-window": (0, "%5 48211\n", ""),
+        "list-panes": (0, "%5 1\n%6 0\n%7\n", ""),
+    }
+    mock_run = FakeRun(lambda argv: next((v for k, v in answers.items() if k in argv), (0, "", "")))
+    opener = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+    opener.open_placeholder("Labs", "No Lab runs yet.")
+    runner = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    placeholders = runner.placeholders()
+    for pane_id in placeholders:
+        runner.kill_window(pane_id)
+
+    # Assert
+    assert placeholders == ("%5",)
+    assert mock_run.argvs[-1] == _tmux(tmux_folder, "kill-pane", "-t", "%5")
+
+
+def test_should_answer_no_placeholder_when_the_factory_session_does_not_run(tmux_folder):
+    # Arrange
+    target = TmuxCliApi(
+        lambda: str(tmux_folder), FakeRun(lambda argv: (1, "", "no server running on /tmp/x"))
+    )
+
+    # Act
+    placeholders = target.placeholders()
+
+    # Assert
+    assert placeholders == ()
+
+
+def test_should_respawn_the_pane_with_the_end_line_when_the_session_ends(tmux_folder):
+    # Arrange
+    mock_run = FakeRun(lambda argv: (0, "", ""))
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    kept = target.print_pane_end("%7", "session ended stop at 2026-11-02T09:12:30Z")
+
+    # Assert
+    assert kept is True
+    assert mock_run.argvs == [
+        _tmux(tmux_folder, "set-option", "-w", "-t", "%7", "remain-on-exit", "on"),
+        _tmux(
+            tmux_folder,
+            "respawn-pane",
+            "-k",
+            "-t",
+            "%7",
+            "--",
+            "sh",
+            "-c",
+            "printf '%s\\n' 'session ended stop at 2026-11-02T09:12:30Z'; exec sleep 86400",
+        ),
+    ]
+
+
+def test_should_answer_false_when_the_ended_panes_window_is_already_gone(tmux_folder):
+    # Arrange
+    target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(lambda argv: (1, "", "can't find pane: %7")))
+
+    # Act
+    kept = target.print_pane_end("%7", "session ended stop at 2026-11-02T09:12:30Z")
+
+    # Assert
+    assert kept is False
 
 
 def test_should_call_plain_tmux_when_the_login_path_has_none(tmp_path):

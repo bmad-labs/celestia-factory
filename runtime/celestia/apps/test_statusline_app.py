@@ -15,6 +15,7 @@ STATUS_LINE = {
     "context_window": {"used_percentage": 22},
     "rate_limits": {"five_hour": {"used_percentage": 37.5, "resets_at": 1793635200}},
 }
+LINE = "Albedo · Dev Agent · claude-sonnet-5-5 high · 0 sub · $3.41 · ctx 22 · 5h 37.5"
 
 
 def _home(tmp_path):
@@ -24,6 +25,33 @@ def _home(tmp_path):
         make_session(
             agent_id="lab-1-dev", role=Role.DEV, session_id=SESSION_ID, pid=48211, display_name="Albedo"
         )
+    )
+    transcript = home.claude_config / "projects" / "-w" / f"{SESSION_ID}.jsonl"
+    transcript.parent.mkdir(parents=True)
+    session_log = home.factory_root / "labs" / "lab-1" / "agents" / "lab-1-dev" / "sessions.jsonl"
+    session_log.parent.mkdir(parents=True)
+    session_log.write_text(
+        json.dumps(
+            {
+                "id": "0198c0de-0000-7000-8000-000000000001",
+                "time": "2026-11-02T09:00:00.000Z",
+                "agent": "runner",
+                "kind": "session.started",
+                "request_id": f"runner:session:{SESSION_ID}:start",
+                "agent_id": "lab-1-dev",
+                "session_id": SESSION_ID,
+                "resumed": False,
+                "display_name": "Albedo",
+                "cwd": "/w/lab-1",
+                "model": "claude-sonnet-5-5",
+                "effort": "high",
+                "autocompact_window": 500000,
+                "runtime_sha": "b7e2c9d0a1f2e3d4c5b6a7980f1e2d3c4b5a6978",
+                "transcript": str(transcript),
+            }
+        )
+        + "\n",
+        encoding="utf-8",
     )
     return home
 
@@ -46,11 +74,33 @@ def test_should_print_the_line_and_write_the_reading_when_the_status_line_docume
     printed = _run(home, json.dumps(STATUS_LINE))
 
     # Assert
-    assert printed == "Albedo · $3.41 · ctx 22 · 5h 37.5\n"
+    assert printed == f"{LINE}\n"
     document = json.loads((home.meter / f"{SESSION_ID}.json").read_text(encoding="utf-8"))
     assert (document["session_id"], document["cost_usd"]) == (SESSION_ID, 3.41)
     assert document["five_hour"]["used_pct"] == 37.5
     assert document["context_used_pct"] == 22.0
+
+
+def test_should_print_one_sub_when_the_transcript_holds_a_subagent_start_without_its_result(tmp_path):
+    # Arrange
+    home = _home(tmp_path)
+    transcript = home.claude_config / "projects" / "-w" / f"{SESSION_ID}.jsonl"
+    transcript.write_text(
+        json.dumps(
+            {
+                "type": "assistant",
+                "message": {"content": [{"type": "tool_use", "id": "t-1", "name": "Agent"}]},
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    # Act
+    printed = _run(home, json.dumps(STATUS_LINE))
+
+    # Assert
+    assert printed == f"{LINE.replace('0 sub', '1 sub')}\n"
 
 
 def test_should_print_a_dash_and_write_nothing_when_the_input_is_not_json(tmp_path):

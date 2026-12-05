@@ -14,7 +14,9 @@ from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, 
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
+from celestia.shared.domain.rules.pane_end_line import pane_end_line
 from celestia.shared.domain.rules.record_files import agent_dir
+from celestia.shared.domain.types.session_verdict import EndReason
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -28,9 +30,9 @@ class AdvanceStopUseCase:
 
     `shutdown` notice → SIGTERM after `celestia final-save` or `FINAL_SAVE_TIMEOUT` 180 s → SIGKILL
     after `SHUTDOWN_GRACE` 10 s → leftover children killed → `session.ended` (`stop`, or the restart
-    reason of its step) → the registry entry removed → its window closed (tmux.md). The step lives in
-    `registry/stop.json`, so a restarted runner continues it and every answer of this use case is a
-    small step the one worker thread can take. A `restart` record is the same order for the sessions
+    reason of its step) → the registry entry removed → its pane kept with the end line, or closed for a
+    destroyed Lab (RD-5). The step lives in `registry/stop.json`, so a restarted runner continues it and
+    every answer of this use case is a small step the one worker thread can take. A `restart` record is the same order for the sessions
     Story 1.17 restarts: its steps stay until `RestartOnSignalUseCase` launched them again. A `session`
     record ends one session, for a Lab destroy, and is deleted once its step is done.
     """
@@ -127,20 +129,25 @@ class AdvanceStopUseCase:
             self._process.kill(child)
         self._record_end(entry, step, now)
         self._registry.remove(entry.agent_id)
-        self._close_window(entry)
+        self._end_pane(entry, step.end_reason, now)
         return shutdown.with_session(replace(step, phase=ShutdownPhase.DONE))
 
-    def _close_window(self, entry: Session) -> None:
-        """A dead pane is left behind by the kill; the stop closes its window (tmux.md).
+    def _end_pane(self, entry: Session, end_reason: EndReason, now: datetime) -> None:
+        """A destroyed Lab closes its pane; every other end keeps it with the end line (RD-5).
 
-        The record is already written, so no tmux answer may fail the step: a window the User closed
-        is only a debug line, and any other failure is a warning.
+        The record is already written, so no tmux answer may fail the step: a pane the User closed is
+        only a debug line, and any other failure is a warning.
         """
         try:
-            if not self._tmux.kill_window(entry.window_id):
+            if end_reason == "lab-destroyed":
+                if not self._tmux.kill_window(entry.window_id):
+                    logger.debug("%s: window %s was already gone", entry.agent_id, entry.window_id)
+                return
+            line = pane_end_line(end_reason, now)
+            if not self._tmux.print_pane_end(entry.window_id, line):
                 logger.debug("%s: window %s was already gone", entry.agent_id, entry.window_id)
         except (FactoryError, OSError) as error:
-            logger.warning("%s: window %s was not closed: %r", entry.agent_id, entry.window_id, error)
+            logger.warning("%s: window %s was not kept: %r", entry.agent_id, entry.window_id, error)
 
     def _record_end(self, entry: Session, step: SessionShutdown, now: datetime) -> None:
         """Append `session.ended` once per launch; an earlier tick's record of it stands.
