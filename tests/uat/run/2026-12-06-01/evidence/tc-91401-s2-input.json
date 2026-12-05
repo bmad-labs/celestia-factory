@@ -1,0 +1,1 @@
+{"session_id": "uat-9-14-session", "cwd": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/po", "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "echo \"unclosed"}}

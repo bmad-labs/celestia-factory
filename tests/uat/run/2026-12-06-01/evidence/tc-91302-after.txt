@@ -1,0 +1,4 @@
+old pid 2192
+new pid 52217
+b1c17d013a6db743dc670dbaca7d52c2393a0e93
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/b1c17d013a6db743dc670dbaca7d52c2393a0e93/celestia/apps/runner_app.py

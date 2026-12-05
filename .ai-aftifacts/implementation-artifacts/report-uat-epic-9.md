@@ -1,91 +1,111 @@
 # UAT report — Epic 9 full-court sweep
 
-Date: 2026-12-05 UTC (host and guest). Host: `factory-lab` VM, real court, real Claude Code 2.1.308,
-real GitHub App. Host tree `29e88def` (all 14 Epic 9 Stories merged). Run folder:
-`tests/uat/run/2026-12-05-04/` (the folders `-01`…`-03` already existed for this date).
+Date: 2026-12-06 (guest 2026-12-05 UTC). Host: `factory-lab` VM, real court, real Claude Code
+2.1.308, real GitHub App. Host tree `296a0256` (the four fixes for the defects in run
+`2026-12-05-04`). Run folder: `tests/uat/run/2026-12-06-01/`; the `-01`…`-04` folders already exist
+for 2026-12-05.
 
 ## Result
 
-**Journey: FAIL.** The court planned, built, validated and opened a correct Story PR, but it
-stalled at the App Validator → Delivery Manager handoff. Two operator `Enter` presses were needed
-before that: one for the PO wake and one attempt on the wedged DM pane. The epic's success signal —
-a full court with no babysitter — was not met.
+**Journey: PASS for the feature pipeline, FAIL for the setup leg.** The court ran Plan PR #61 →
+User answer → merge → Lab claim → Dev PR #69 → App Validator → Review Lead `approve` → Delivery
+Manager `gold` grade → merge, with no wake or state workaround. The setup Story failed 9.4: PR #63
+targeted `staging`, not `main`, and its hand merge was accepted through Escalation #65. Two stalls
+recovered only via the 30-minute health digest and User decisions: a Help Request handoff deadlock
+(~36 min) and a setup-Story deadlock (Escalations #64 and #65).
 
 | Check | Verdict |
 | --- | --- |
-| Journey: PO asks → User answers → Plan PR merges → Lab builds → Validator validates → Review Lead reviews → DM merges → restart | **FAIL** at Validator → DM; no grade, no verdict, no merge |
-| 9.1 stop notice / resumed Role / open-Lab Validator relaunch | PASS |
-| 9.3 build result waits for the PR and wakes the Validator | PASS |
-| 9.4 setup Story reaches `main` | NOT RUN — the PO planned no `kind: setup` Story |
-| 9.5 silent wait becomes one health problem | NOT RUN — the court stalled before a grade |
-| 9.6 missing named skill refuses `install-check` | PASS (`CF614`, exit 3) |
-| 9.7 Labs tab / budget / status line | PARTIAL — s1 FAIL, s2 PASS, s3 NOT RUN, s4 PARTIAL |
-| 9.8 every command ends with a sentence | PASS (stop, status stopped, open; s4 NOT RUN) |
-| 9.11 the User's words reach the Agent | PARTIAL — s1 PASS on the Plan PR, s3 PASS; s2/s4 NOT RUN |
-| 9.13 runner runs its deployed code | FAIL (automatic reload); PASS of the reload and marker after the blocker was killed |
-| 9.14 guards judge the command, not its text | PASS |
+| Journey: Plan → User answer → Lab → Dev PR → Validator → Review Lead → grade → merge | **PASS** (feature pipeline); setup leg **FAIL** |
+| 9.1 stop notice / resumed Role / open-Lab Validator | PASS |
+| 9.4 setup Story reaches `main` | **FAIL** — PR #63 base `staging`; setup run never reached `in-review`; hand merge accepted |
+| 9.5 silent wait becomes one health row | PASS (silent-wait shape); busy-child shape NOT RUN |
+| 9.6 missing named skill refuses `install-check` | PASS (s1, s3); s2 NOT RUN |
+| 9.7 Labs tab / budget / status line | PARTIAL — s1 PASS, s2 PASS, s3 NOT RUN, s4 PARTIAL |
+| 9.8 every command ends with a sentence | PASS (s1, s2); s3 stale leg NOT RUN; s4 NOT RUN |
+| 9.13 the runner runs its deployed code | PASS |
+| 9.14 guards judge the command | PASS |
+
+## The four fixes
+
+| Fix | Verdict | Evidence |
+| --- | --- | --- |
+| Keys rung types the line and presses `Enter` as two events | PASS (mechanism); live keys-rung wake NOT RUN | A User answer typed with `send-keys -l` plus a separate `Enter` submitted. Every live session had a messaging socket, so no wake needed the keys rung. |
+| A pre-option placeholder is found by the Labs tab's untagged `sleep` | PASS | Placeholder `%5` was killed when the first Lab Agent launched; the Labs tab held one pane per Agent. |
+| Every session restarts at a deploy, a Lab Agent included | PASS | Marker tree `b1c17d01`: `lab-1-validator` ended `runtime-update` at 19:17:23Z and resumed the same id at 19:17:24Z; runner pid `2192 → 52217`; plist named the new tree. |
+| A direct message writes the recipient's `message` item and rings it | PASS | 7 `message` items to the Delivery Manager; it woke from idle and acted. The first was the PO's Plan-PR approval at 18:01:53Z. |
 
 ## Journey records
 
-- Deploy: product `main` `0550440`, `.factory-runtime` tree `49d6103`, `VERSION` `0.1.0`, 0 tracked
-  `.pyc`. Staging force-pushed to the same commit with no plan. `always_review = []`.
-- Plan PR **#59**: draft, assigned `thuantan2060`, body `**What I understood**` / `**Gaps**` /
-  `**The question**`, unit `spec-todo-cli`, Story `todo-cli.1` (feature).
-- User answer 15:51:13: `yes, approve the plan and all four choices`; the PO `user-reply` item
-  carries the text and the comment `ref`; Decision `01a246ea-b639-77b3-a272-5bb69ebe515c`; Plan PR
-  merged 15:55:35 at `330bfe0` with `approved_by:`.
-- Lab `lab-1` Liyue Harbor: Dev Xiangling, App Validator Keqing. Claim 15:56:11, building 15:56:26.
-- Story PR **#60** open 16:00:43 at `78961c0`; `run.build-result` `in-review` 16:01:47 at that head;
-  DM item `build-result` (ref + `in-review`), Validator item (ref + `validate 78961c0dc4c3`);
-  Validator moved to `validating` 16:02:15 at the same SHA; Dev `session.ended story-end
-  final_save true` 16:02:17.
-- Checks at `78961c0`: `factory-quality/duplication` **failure** `5.40373 > base 5.39982`, gate
-  `factory-quality` and `quality` failure; the other checks success. Bronze.
-- The Validator's validation passed (five criteria, holdouts H-1…H-4). It sent the DM one
-  cross-session `SendMessage`; the DM stayed idle with a draft and never graded.
-- 9.13 marker deploy: `main` `16dba97`, tree `d47cb02`; the five shared sessions restarted
-  `runtime-update` with their own ids; the runner reloaded at 16:28:51Z (`pid 19971 → 27522`) and
-  logged `MARKER_9_13_UAT` once the Lab Validator process no longer held the old tree.
+- Deploy: product `main` `9e11b2d`, `.factory-runtime` tree `187f3a4`, VERSION `0.1.0`, 0 tracked
+  `.pyc`; plist named the deployed tree on the first start. All four fix markers are in the
+  deployed tree.
+- Plan PR **#61**: draft, 5 Stories, first `todo-cli.setup` (setup); User answer
+  `yes, approve the plan and all five Stories` at 18:00:40Z; merged 18:02:09Z at `9a66ac6`.
+- Lab `lab-1` Liyue Harbor: Dev Xiangling, Validator Keqing, created 18:02:24Z. Placeholder `%5`
+  killed; Labs tab held one pane per Agent.
+- Setup Story claimed 18:02:51Z on `setup/add-the-toolchain-…`; `worktrees.json` `kind: setup`.
+  The Dev could not write its plan into the spec (`CF202`) and opened a Help Request at 18:03:58Z.
+- **Help deadlock:** the Validator answered and deferred to the DM; the DM's reply was refused
+  `CF302` ("already answered"). The Dev held commit `d64e818` for ~36 min. The `stuck-lab` row
+  fired at 18:40 and 18:55; the direct-message fix woke the DM at 18:41–18:43 and the court moved.
+- Plan PR **#62** (setup-Story amendment) 18:43:12Z; User answer 18:46:25Z; merged. Setup PR
+  **#63** opened 18:48:32Z with base **`staging`**, contrary to the plan; User squash-merged at
+  18:49:37Z.
+- **Setup deadlock:** on `setup/*` the Dev may not set the spec `status: in-review`, and the
+  build-result reader needs it; no in-review item can exist. Escalation #64 (User: `A`) let the
+  Validator take the Story at 18:59:13Z; the three criteria passed. Escalation #65 (User: `A`)
+  accepted the hand merge; Plan PR #66 merged at 19:06:05Z and set the Story `done`.
+- `todo-cli.1` started 19:06; Story PR **#69** opened 19:09:43Z on `staging`. `run.build-result`
+  `in-review` 19:10:05Z at `03ba9c1`; Validator `validating` 19:10:27Z; Review Lead `reviewing`
+  19:11:01Z; verdict `approve`, 0 findings, 19:12:56Z; `grade.pr` **gold**, no failed check and no
+  risk flag, 19:13:07Z; `merging` and `merged` 19:13:12Z; GitHub merged 19:13:19Z at `1cc826c`.
+- The branch head moved after the verdict by one spec-only commit (`status: 'in-review'` →
+  `'done'`). It is inside the approved unit and AD-16 allows it; GitHub merged `41fcff3` while the
+  graded SHA stayed `03ba9c1`.
+- 9.13 marker: product `main` `8e09b72`, tree `b1c17d01`; runner reloaded at 19:20:04Z, marker
+  present, every live session back with its own id.
 
-## Findings (actionable)
+## Findings
 
-1. **Wake delivery is still broken.** The PO session had no `messaging_socket`; the keys rung typed
-   the doorbell but its `Enter` did not submit. `po: wake w-2 reached no rung` every ~5 s. One
-   operator `Enter` was needed. This is the same class as the 9.3/9.11 findings and blocks the
-   Epic 9 success signal.
-2. **A cross-session `SendMessage` does not start the DM.** The send answered success; the DM never
-   ran a turn and its pane would not accept `Enter`, `C-m` or a pane selection. The court cannot
-   reach the grade unassisted.
-3. **9.7 s1: the Labs placeholder is never killed.** No pane carries `@celestia-placeholder`; the
-   placeholder survives beside the Lab Agents.
-4. **9.13 s2: an open Lab blocks the runner reload.** `RestartOnSignalUseCase._sessions()` keeps
-   only `SHARED_ROLES`; the Lab Validator stays on the old tree and
-   `RestartRunnerUseCase._live_on_old_tree()` refuses to reload. A Proposal merged while a Lab is
-   open does not reach the runner.
-5. **Duplication is a real Bronze cause** on the built PR. The fix loop was not reached.
-6. **The Wiki publish loop fails every minute** with `CF412 … factory-plan.yaml … outside docs/wiki/`
-   (26 failures in a row). Standing health problem.
-7. **Stop waits on the wedged PO** (~200 s; `Nahida` had no `final_save_at` and was terminated).
-   The stop sentence and exit 0 still hold.
+1. **A setup Story can never reach `in-review`.** The write guard forbids the Dev on `setup/*` to
+   flip its spec `status`; the build-result reader needs `in-review`. The run stayed `building`
+   until the User's Escalation answer.
+2. **The setup Story's PR opened on `staging`.** #63 base was `staging` though the plan and
+   `PR_BASES["setup"]` say `main`. 9.4 cannot pass on this flow.
+3. **Help Request handoff deadlocks.** The Validator's answer defers to the DM, but the DM's reply
+   is refused `CF302`. Only the 30-minute digest and the direct-message fix recovered the Dev.
+4. **`bmad-build-auto` cannot write its own Story spec on a Lab branch.** Every spec write is
+   refused `CF202`; the Dev built by hand.
+5. **A Lab title is not a display name.** The DM messaged `Domain 1 App Validator`; no Agent has
+   that name, the message was not recorded (`dm-recipient`). 9.10 class; a lost message.
+6. **Standing:** the Wiki publish loop fails every loop with `CF412` (`factory-plan.yaml` outside
+   `docs/wiki/`); the board cache could not find the Story item; the PO missed its compaction
+   window; the PO worktree held a commit `origin/staging` lacks.
+7. **Budget guard:** claims stopped at 92 % ($90.28) before the run ended.
 
-## Resets and config
+## Resets and operator actions
 
-- Court reset (state worktree and `factory/state` local+remote, `work/`, `logs/`, `spool/`, registry
-  session files); `registry/runtime.json` kept, so the first start loaded the old tree and the
-  second reloaded to `49d6103`.
-- Staging force-pushed to `main` `0550440`; plan and specs removed for the PO plan leg.
-- Host `skills/factory-*` copied into `.claude/skills/` on `main` and `staging`.
-- 9.7 s4 seed removed after the observation. `always_review` never raised; no config lowered.
-- Nudges logged in `log.md`: PO `Enter` 15:55, DM `Enter`/`C-m` 16:08, Lab Validator killed 16:27.
+- Reset: state worktree and `factory/state` (local and remote), gate worktrees, `work/`, registry
+  session/lock/doorbell/env files, `health.json`, runner socket and `runtime.json`; `meter.json`
+  and budget history kept. Staging force-pushed to `main` `9e11b2d`.
+- Deploy: `main` `9e11b2d` (tree `187f3a4`), then marker `8e09b72` (tree `b1c17d01`). Skills
+  unchanged since `29e88def`.
+- User actions, all journey steps, no wake or state workaround: the answer typed in the PO pane
+  (`type_text` then `Enter`), comments on #61, #62 and #63, answers `A` on #64 and #65, and the
+  squash merge of #63. A pre-existing PO draft did not submit with `Enter` or `C-m`; `C-j` cleared
+  it and the retyped line submitted.
+- No runner process was killed; no Agent state was forced. The 9.7 s4 seed was removed.
 
 ## Budget
 
-`spent_usd` 54.97 of 100 (55 %) for the day. A second full journey would not fit.
+92 % at stop; guard on, claims stopped.
 
 ## Cleanup and VM
 
-- `celestia stop`: `Stopped. No Agent runs.`, exit 0; no runner, no tmux server.
-- PR #60 closed, story branch deleted, plan branch deleted, story worktree removed. Issues #56,
-  #46, #44 left open for the next reset.
+- `celestia stop`: `Stopped. No Agent runs.`, exit 0, 194 s; `status --json` → `stopped` `CF000`;
+  no runner, no tmux server, launchd job absent.
+- PRs #67, #68 and #70 closed; all run branches deleted; issue #72 closed; gate worktrees and the
+  `work/` clone removed.
 - Run folder copied to the host before the VM stop.
-- `tart-box stop`, then `tart-box status` says `factory-lab is off`.
+- `tart-box stop`; `tart-box status` says `factory-lab is off`.

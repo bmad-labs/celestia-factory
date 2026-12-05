@@ -1,0 +1,21 @@
+product main: 9e11b2d8891432f91153381b2fc977d6a54143d5
+runtime tree: 187f3a48e19bb7a0f0d499d59d14a73c7c8fb7d8
+VERSION: 0.1.0
+origin/staging: 9e11b2d8891432f91153381b2fc977d6a54143d5
+main planning:
+architecture
+design
+holdouts
+intent
+prds
+staging planning:
+architecture
+design
+holdouts
+intent
+prds
+tracked pyc: 0
+.factory-runtime/celestia/modules/sessions/commands/handlers/wake_agent_handler.py: 1
+.factory-runtime/celestia/shared/api/impl/tmux_cli_api.py: 2
+.factory-runtime/celestia/modules/sessions/usecases/restart_on_signal_usecase.py: 1
+.factory-runtime/celestia/modules/observing/usecases/record_sent_message_usecase.py: 1

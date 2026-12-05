@@ -1,0 +1,1 @@
+{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "CF210 This path is outside your worktree; write only inside the worktree the runner gave you"}}

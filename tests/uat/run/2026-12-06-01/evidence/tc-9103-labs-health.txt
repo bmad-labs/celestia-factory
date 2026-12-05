@@ -1,0 +1,1 @@
+labs.jsonl holds a line that does not read, so the 1 readable Lab(s) were started. Fix the file, then run `celestia start` again.

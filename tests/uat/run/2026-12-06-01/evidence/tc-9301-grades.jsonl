@@ -1,0 +1,1 @@
+{"id":"01a2479f-e0bc-7628-8691-1ec2df65d6b4","time":"2026-12-05T19:13:07.825Z","agent":"runner","kind":"grade.pr","request_id":"runner:grade:69:03ba9c1d59b7","story_id":"todo-cli.1","pr":69,"sha":"03ba9c1d59b7902bcf81203e8fe7f9b8c02fdabe","base_sha":"0657787a6af4638d5cbe9b93e03dd0a185ee5dd9","grade":"gold","failed_checks":[],"risk_flags":[]}

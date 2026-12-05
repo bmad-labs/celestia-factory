@@ -1,0 +1,60 @@
+celestia.utils.factory_error.FactoryError: the Wiki publish changes .ai-aftifacts/implementation-artifacts/factory-plan.yaml, which is outside `docs/wiki/`; nothing was pushed
+2026-12-05 19:32:56,911 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of e3483fd waits at PR 71: no result for holdouts
+2026-12-05 19:33:07,019 INFO celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: pid 54342 ends; its children are none
+2026-12-05 19:33:56,925 INFO celestia.modules.publishing.usecases.publish_wiki_usecase: the Factory Wiki changed since the last publish; publishing it
+2026-12-05 19:33:56,925 INFO celestia.modules.publishing.commands.handlers.publish_wiki_handler: publishing the Factory Wiki (changed)
+2026-12-05 19:33:57,781 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/b1c17d013a6db743dc670dbaca7d52c2393a0e93/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/b1c17d013a6db743dc670dbaca7d52c2393a0e93/celestia/modules/publishing/publishing_controller.py", line 30, in loop
+    self._publish_wiki.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/b1c17d013a6db743dc670dbaca7d52c2393a0e93/celestia/modules/publishing/usecases/publish_wiki_usecase.py", line 41, in execute
+    self._bus.execute(PublishWikiCommand("changed"))
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/b1c17d013a6db743dc670dbaca7d52c2393a0e93/celestia/shared/bus/command_bus.py", line 23, in execute
+    return handler(command)
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/b1c17d013a6db743dc670dbaca7d52c2393a0e93/celestia/modules/publishing/commands/handlers/publish_wiki_handler.py", line 91, in execute
+    self._cut(state, prefix)
+    ~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/b1c17d013a6db743dc670dbaca7d52c2393a0e93/celestia/modules/publishing/commands/handlers/publish_wiki_handler.py", line 107, in _cut
+    self._check_paths(head, prefix)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/b1c17d013a6db743dc670dbaca7d52c2393a0e93/celestia/modules/publishing/commands/handlers/publish_wiki_handler.py", line 187, in _check_paths
+    raise FactoryError(
+    ...<2 lines>...
+    )
+celestia.utils.factory_error.FactoryError: the Wiki publish changes .ai-aftifacts/implementation-artifacts/factory-plan.yaml, which is outside `docs/wiki/`; nothing was pushed
+2026-12-05 19:34:03,718 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of e3483fd waits at PR 71: no result for holdouts
+2026-12-05 19:34:58,919 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-12-05 19:35:03,752 INFO celestia.modules.publishing.usecases.publish_wiki_usecase: the Factory Wiki changed since the last publish; publishing it
+2026-12-05 19:35:03,753 INFO celestia.modules.publishing.commands.handlers.publish_wiki_handler: publishing the Factory Wiki (changed)
+2026-12-05 19:35:04,714 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/b1c17d013a6db743dc670dbaca7d52c2393a0e93/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/b1c17d013a6db743dc670dbaca7d52c2393a0e93/celestia/modules/publishing/publishing_controller.py", line 30, in loop
+    self._publish_wiki.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/b1c17d013a6db743dc670dbaca7d52c2393a0e93/celestia/modules/publishing/usecases/publish_wiki_usecase.py", line 41, in execute
+    self._bus.execute(PublishWikiCommand("changed"))
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/b1c17d013a6db743dc670dbaca7d52c2393a0e93/celestia/shared/bus/command_bus.py", line 23, in execute
+    return handler(command)
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/b1c17d013a6db743dc670dbaca7d52c2393a0e93/celestia/modules/publishing/commands/handlers/publish_wiki_handler.py", line 91, in execute
+    self._cut(state, prefix)
+    ~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/b1c17d013a6db743dc670dbaca7d52c2393a0e93/celestia/modules/publishing/commands/handlers/publish_wiki_handler.py", line 107, in _cut
+    self._check_paths(head, prefix)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/b1c17d013a6db743dc670dbaca7d52c2393a0e93/celestia/modules/publishing/commands/handlers/publish_wiki_handler.py", line 187, in _check_paths
+    raise FactoryError(
+    ...<2 lines>...
+    )
+celestia.utils.factory_error.FactoryError: the Wiki publish changes .ai-aftifacts/implementation-artifacts/factory-plan.yaml, which is outside `docs/wiki/`; nothing was pushed
+2026-12-05 19:35:11,624 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of e3483fd waits at PR 71: no result for holdouts
+2026-12-05 19:35:11,655 INFO celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: pid 54505 ends; its children are none
+2026-12-05 19:35:11,668 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped
