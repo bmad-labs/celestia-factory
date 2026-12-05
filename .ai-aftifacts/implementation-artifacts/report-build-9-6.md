@@ -63,3 +63,21 @@ multi-need grouping, the help text and the UAT `mv` order are pinned.
 | 4 `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
 
 18 Python tests and one installer test were added; `TC-9.6-01` remains `NOT RUN` (drivable, unscheduled).
+
+## Fix round 2
+
+The host-level `~/.claude/skills` probe is gone; the check reads the project tree only. `start` names the
+product repo root and says commit and push to `origin/staging`, and checks each Role worktree for a stale
+skill. A declaration-less product names the Factory re-install; a checkout holding a skill the staging tree
+lacks names commit and push. A YAML comment, quote or list parses; duplicate needs are named once; a
+chained fallback and a `name:`-only skill are refused. `install-check` outside a product runs tools only
+and says so. The demo test executes `setup.sh` twice.
+
+| Gate | Result |
+| --- | --- |
+| 1 `ruff format --check` | 1145 files already formatted |
+| 2 `ruff check` | All checks passed! |
+| 3 `pytest` | **6527 passed, 0 failed** (6 min 20 s) |
+| 4 `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
+
+Nine Python tests were added; the executed demo test replaces the text-only check.

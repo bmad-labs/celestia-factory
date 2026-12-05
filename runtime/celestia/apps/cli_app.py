@@ -99,7 +99,7 @@ from celestia.utils.error_codes import ErrorCode, Status
 from celestia.utils.factory_error import FactoryError
 from celestia.utils.response import Response
 
-# The Factory-owned tools live beside every repo home, so `install-check` needs no repo (AD-22).
+# The tool check needs no repo; the skill check reads the product the command runs in, so run it there.
 CELESTIA_ROOT = Path.home() / ".celestia"
 # `inbox` prints the response object alone and `final-save` fills a hand-run request id, so each keeps its own
 # CLI handling; every other Agent command is one call to the runner with its flags as params.
@@ -352,18 +352,29 @@ def _install_check(
     config_directory: Path,
     tools_only: bool = False,
 ) -> tuple[Response, str]:
-    """`celestia install-check`: the tools, Claude Code, and every skill a Role skill names."""
+    """`celestia install-check`: the tools, Claude Code, and every skill a Role skill names.
+
+    Outside a product the command runs the tool check only and says so; it never tells the User to
+    install the Factory into the folder they ran it from.
+    """
     tools = claude_tools(CELESTIA_ROOT)
     claude = install or NpmClaudeInstallApi(tools)
     pin = pin_of(Path.cwd(), config_directory)
     requirement = claude_requirement(tools, pin)
-    return run_install_check(
+    product = Path.cwd()
+    is_product = (product / ".factory-runtime").is_dir()
+    response, summary = run_install_check(
         probe,
         lambda: check_claude_install(requirement, claude, pin),
         FileSkillRepository(),
-        Path.cwd(),
-        tools_only,
+        product,
+        tools_only or not is_product,
     )
+    if not is_product:
+        summary += (
+            "\nThis folder is not a product; the tool check passed. Run install-check at the product root."
+        )
+    return response, summary
 
 
 def _smoke() -> SmokeTestApi:

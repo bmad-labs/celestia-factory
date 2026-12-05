@@ -62,8 +62,13 @@ printf '\nFactory state:\n\n'
 "$CELESTIA" status || printf 'No runner yet. That is normal before the first start.\n'
 
 printf '\nStill yours to do, once:\n\n'
-printf '  0. Install BMAD-METHOD 6.12.4 in the product, then check the skills:\n'
-printf '     (cd "%s" && npx bmad-method@6.12.4 install && %s install-check)\n' "$DEMO_REPO" "$CELESTIA"
+if [ -d "$DEMO_REPO/_bmad" ]; then
+  printf '  0. BMAD-METHOD is already installed; check the skills and push them:\n'
+else
+  printf '  0. Install BMAD-METHOD 6.12.4 in the product, check the skills, then push them:\n'
+  printf '     (cd "%s" && npx bmad-method@6.12.4 install)\n' "$DEMO_REPO"
+fi
+printf '     (cd "%s" && %s install-check && git add .claude/skills && git commit -m "chore: install the skills" && git push)\n' "$DEMO_REPO" "$CELESTIA"
 printf '  1. GitHub App on %s, per docs/setup-github-app.md\n' "$slug"
 printf '     security add-generic-password -U -a "<APP_ID>" -s "celestia.%s.app-key" -w "$(cat <key>.pem)"\n' "$slug"
 printf '  2. The App installed on the repo, so the Factory may write.\n'

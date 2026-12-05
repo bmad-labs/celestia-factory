@@ -135,6 +135,7 @@ def test_should_exit_three_with_cf614_naming_the_skill_and_the_product_when_inst
 ):
     # Arrange
     monkeypatch.chdir(tmp_path)
+    (tmp_path / ".factory-runtime").mkdir()
     folder = tmp_path / ".claude" / "skills" / "factory-dev"
     folder.mkdir(parents=True)
     (folder / "SKILL.md").write_text(
@@ -154,19 +155,20 @@ def test_should_exit_three_with_cf614_naming_the_skill_and_the_product_when_inst
     assert str(tmp_path) in printed["message"]
 
 
-def test_should_refuse_cf614_when_install_check_runs_outside_a_product(tmp_path, monkeypatch, capsys):
+def test_should_check_the_tools_only_when_install_check_runs_outside_a_product(tmp_path, monkeypatch, capsys):
     # Arrange
     monkeypatch.chdir(tmp_path)
     target = main
 
     # Act
-    exit_code = target(["install-check", "--json"], ALL_PRESENT.get, install=FakeClaudeInstall())
+    exit_code = target(["install-check"], ALL_PRESENT.get, install=FakeClaudeInstall())
+    printed = capsys.readouterr().out
 
     # Assert
-    printed = json.loads(capsys.readouterr().out)
-    assert exit_code == 3
-    assert printed["code"] == "CF614"
-    assert str(tmp_path) in printed["message"]
+    assert exit_code == 0
+    assert "This folder is not a product; the tool check passed." in printed
+    assert "Run install-check at the product root." in printed
+    assert "npx celestia-factory install" not in printed
 
 
 def test_should_name_the_skill_check_in_the_install_check_help(capsys):

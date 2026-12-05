@@ -147,8 +147,9 @@ A dry run costs a few cents of subscription use and removes every surprise.
 cd "$DEMO_REPO" && "$CELESTIA" install-check --tools-only && "$CELESTIA" auth && "$CELESTIA" status
 ```
 
-The tool gate checks the tools only. Install BMAD-METHOD 6.12.4 in the product and run the full
-`celestia install-check` before `start`; the full check also reads the skills the Role skills name.
+The tool gate checks the tools only. Install BMAD-METHOD 6.12.4 in the product, commit and push
+`.claude/skills`, then run the full `celestia install-check` before `start`. The full check reads the
+checkout; `start` reads `origin/staging`, so an unpushed skill still refuses the start.
 
 | Check | Expected | If not |
 | --- | --- | --- |

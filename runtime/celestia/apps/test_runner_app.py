@@ -199,6 +199,7 @@ RUNTIME = Path(runner_app.RUNTIME)
 RUNTIME_SPEC = "refs/remotes/origin/main:.factory-runtime"
 BLUEPRINT_PARTS = ["intent/i.md", "prds/p.md", "architecture/a.md", "design/d.md"]
 BLUEPRINT_RELATIVE = ".ai-aftifacts/planning-artifacts"
+ROLES = ("po", "architect", "delivery-manager", "review-lead", "operations-director")
 
 
 def _stage_blueprint(home: FactoryHome) -> None:
@@ -233,14 +234,15 @@ def _blueprint(root: Path) -> Path:
 
 
 def _skills(home: FactoryHome) -> None:
-    """One Role skill and the skill it names in the staging tree the start reads."""
-    staging = home.work / "staging"
-    role = staging / ".claude" / "skills" / "factory-po"
-    role.mkdir(parents=True, exist_ok=True)
-    (role / "SKILL.md").write_text("---\nname: factory-po\nrequires-skills: bmad-spec\n---\n")
-    skill = staging / ".claude" / "skills" / "bmad-spec"
-    skill.mkdir(parents=True, exist_ok=True)
-    (skill / "SKILL.md").write_text("---\nname: bmad-spec\n---\n")
+    """One Role skill and the skill it names in staging and every Role worktree the start reads."""
+    folders = [home.work / "staging", *[home.work / role for role in ROLES]]
+    for folder in folders:
+        role = folder / ".claude" / "skills" / "factory-po"
+        role.mkdir(parents=True, exist_ok=True)
+        (role / "SKILL.md").write_text("---\nname: factory-po\nrequires-skills: bmad-spec\n---\n")
+        skill = folder / ".claude" / "skills" / "bmad-spec"
+        skill.mkdir(parents=True, exist_ok=True)
+        (skill / "SKILL.md").write_text("---\nname: bmad-spec\ndescription: a BMAD skill\n---\n")
 
 
 def _outside(git=None, run=None, tools=Path("/tools"), clock=None, power=None, process=None, github=None):
