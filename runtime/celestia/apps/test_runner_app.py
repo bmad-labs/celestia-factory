@@ -313,7 +313,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert result["data"]["summary"].splitlines()[1].endswith("1 health problem.")
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [7, 15, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [7, 16, 0]
     assert git.calls == []
 
 
@@ -371,6 +371,7 @@ def test_should_commit_journaled_write_and_reject_stray_inside_state_worktree_wh
                 "delivery.release",
                 "knowledge.wiki-lint",
                 "knowledge.daily-review",
+                "control.restart-runner",
             ],
         ),
         ("token", ["publishing.token"]),
@@ -482,6 +483,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
         "delivery.release",
         "knowledge.wiki-lint",
         "knowledge.daily-review",
+        "control.restart-runner",
         "publishing.loop",
         "publishing.token",
     ]
@@ -1508,6 +1510,70 @@ def test_should_name_no_deploy_when_the_runner_runs_from_a_checkout(tmp_path, mo
 
     # Assert
     assert result is None
+
+
+class LiveSessionAnswer(ToolsAnswer):
+    """`claude agents --json` with one live idle session at `pid`, so the tick keeps it."""
+
+    def __init__(self, pid, session_id):
+        super().__init__()
+        self.pid = pid
+        self.session_id = session_id
+
+    def __call__(self, argv):
+        if argv[1:] == ["agents", "--json"]:
+            return (
+                0,
+                json.dumps(
+                    [{"sessionId": self.session_id, "name": "Nahida", "pid": self.pid, "status": "idle"}]
+                ),
+                "",
+            )
+        return super().__call__(argv)
+
+
+def test_should_adopt_a_live_session_on_the_first_tick_when_the_registry_holds_it(tmp_path, monkeypatch):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    home = FactoryHome(Path("h"))
+    new_sha = "c" * 40
+    _deploy(home)
+    live = tmp_path / "h" / "runtime" / new_sha
+    live.symlink_to(RUNTIME)
+    home.runtime_record.write_text(
+        json.dumps({"sha": new_sha, "digest": tree_digest(live), "deployed_at": "2026-12-05T00:00:00Z"})
+    )
+    monkeypatch.setattr(runner_app, "RUNTIME", live)
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session(
+            "po",
+            Role.PO,
+            "s-live",
+            4242,
+            display_name="Nahida",
+            runtime_sha=new_sha,
+            status=SessionStatus.IDLE,
+        )
+    )
+    target = build_runner(
+        home,
+        REPO,
+        install_config(tmp_path / "config", "node"),
+        _outside(run=FakeRun(LiveSessionAnswer(4242, "s-live"))),
+    )
+
+    # Act
+    target.timers["tick"].fire()
+    result, _ = asyncio.run(_call_while_serving(target, home))
+
+    # Assert
+    [session] = JsonRegistryRepository(home.sessions_file).sessions()
+    assert (session.session_id, session.pid, session.status) == (
+        "s-live",
+        4242,
+        SessionStatus.IDLE,
+    )
+    assert result["data"]["runtime_sha"] == new_sha
 
 
 class PlanPullGitHub(FakeGitHub):

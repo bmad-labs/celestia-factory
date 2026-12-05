@@ -55,7 +55,7 @@ class FakeShims:
         self.roots.append(runtime_root)
 
 
-def _deploy(git=None, runtime=None, shims=None, health=None, check=None):
+def _deploy(git=None, runtime=None, shims=None, health=None, check=None, request_restart=None):
     return DeployRuntimeUseCase(
         git or FakeGit(repositories={GATE}, trees={SPEC: SHA}),
         FakeAppToken(),
@@ -64,6 +64,7 @@ def _deploy(git=None, runtime=None, shims=None, health=None, check=None):
         health or FakeHealth(),
         GATE,
         check or (lambda folder: None),
+        request_restart=request_restart or (lambda sha: None),
         now=lambda: NOW,
     )
 
@@ -192,6 +193,31 @@ def test_should_open_the_runtime_problem_when_main_holds_no_runtime():
     [problem] = health.problems()
     assert problem.key == RUNTIME_PROBLEM
     assert ".factory-runtime" in problem.message
+
+
+def test_should_ask_for_one_reload_when_a_new_runtime_is_installed():
+    # Arrange
+    restarts = []
+    target = _deploy(request_restart=restarts.append)
+
+    # Act
+    target.execute()
+
+    # Assert
+    assert restarts == [SHA]
+
+
+def test_should_ask_for_no_reload_when_the_deploy_is_already_current():
+    # Arrange
+    deployed = RuntimeDeploy(SHA, "e" * 64, NOW, Path(f"/runtime/{SHA}"))
+    restarts = []
+    target = _deploy(runtime=FakeRuntime(deployed, "e" * 64), request_restart=restarts.append)
+
+    # Act
+    target.execute()
+
+    # Assert
+    assert restarts == []
 
 
 def test_should_refuse_with_cf604_when_a_start_finds_no_runtime_to_launch():

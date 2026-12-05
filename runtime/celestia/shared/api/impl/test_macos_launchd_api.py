@@ -1,3 +1,4 @@
+import os
 import plistlib
 import subprocess
 from pathlib import Path
@@ -38,9 +39,30 @@ class FakeClock:
         self.now += seconds
 
 
-def _target(tmp_path, mock_run, clock=None):
+class FakeSpawn:
+    """Records each `Popen` and answers a plain object; `error` is raised instead."""
+
+    def __init__(self, error=None):
+        self.calls = []
+        self.error = error
+
+    def __call__(self, argv, **options):
+        self.calls.append((argv, options))
+        if self.error is not None:
+            raise self.error
+        return object()
+
+
+def _target(tmp_path, mock_run, clock=None, spawn=None):
     clock = clock or FakeClock()
-    return MacosLaunchdApi(tmp_path, mock_run, uid=501, monotonic=clock.monotonic, sleep=clock.sleep)
+    return MacosLaunchdApi(
+        tmp_path,
+        mock_run,
+        uid=501,
+        monotonic=clock.monotonic,
+        sleep=clock.sleep,
+        spawn=spawn or FakeSpawn(),
+    )
 
 
 def test_should_write_keep_alive_job_with_logs_when_plist_is_written(tmp_path):
@@ -90,6 +112,46 @@ def test_should_merge_the_extra_environment_when_the_job_carries_one(tmp_path):
         "PATH": "/opt:/usr/bin:/bin",
         "SSL_CERT_FILE": "/etc/ssl/cert.pem",
     }
+
+
+def test_should_leave_one_detached_child_to_reload_after_the_runner_exits(tmp_path):
+    # Arrange
+    mock_run, mock_spawn = FakeRun(), FakeSpawn()
+    target = _target(tmp_path, mock_run, spawn=mock_spawn)
+
+    # Act
+    target.reload_after_exit(LABEL, tmp_path / "job.plist")
+
+    # Assert
+    assert mock_run.calls == []
+    [(argv, options)] = mock_spawn.calls
+    assert argv[:2] == ["/bin/sh", "-c"]
+    assert 'kill -TERM "$1"' in argv[2]
+    assert "kill -0" in argv[2]
+    assert 'launchctl bootout "$2"' in argv[2]
+    assert "launchctl print" in argv[2]
+    assert 'launchctl bootstrap "$3" "$4"' in argv[2]
+    assert argv[4:] == [
+        str(os.getpid()),
+        f"gui/501/{LABEL}",
+        "gui/501",
+        str(tmp_path / "job.plist"),
+    ]
+    assert options["start_new_session"] is True
+
+
+def test_should_refuse_cf601_when_the_reload_child_cannot_start(tmp_path):
+    # Arrange
+    target = _target(tmp_path, FakeRun(), spawn=FakeSpawn(error=OSError("no fork")))
+
+    # Act
+    act = lambda: target.reload_after_exit(LABEL, tmp_path / "job.plist")
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.RUNNER_UNAVAILABLE
+    assert "will not reload" in raised.value.message
 
 
 def test_should_boot_out_wait_until_unloaded_then_bootstrap_when_job_is_restarted(tmp_path):

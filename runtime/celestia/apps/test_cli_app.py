@@ -204,6 +204,18 @@ def test_should_exit_three_with_cf607_when_script_runs_with_no_tools_on_path(tmp
 # Relative to the test's working folder (tmp_path): macOS caps a socket path at 104 bytes.
 HOME = FactoryHome(Path("h"))
 ENVIRONMENT = {"FACTORY_HOME": "h"}
+DEPLOYED_SHA = "b7e2c9d0a1f2e3d4c5b6a7980f1e2d3c4b5a6978"
+
+
+def _record_deploy(folder, sha=DEPLOYED_SHA):
+    """One recorded deploy of `folder/runtime/<sha>/`, so `start` writes its job without deploying."""
+    apps = folder / "runtime" / sha / "celestia" / "apps"
+    apps.mkdir(parents=True)
+    (apps / "runner_app.py").write_text("")
+    (folder / "registry").mkdir(parents=True, exist_ok=True)
+    (folder / "registry" / "runtime.json").write_text(
+        json.dumps({"sha": sha, "digest": "d" * 64, "deployed_at": "2026-12-05T00:00:00Z"})
+    )
 
 
 class FakeProcessTree:
@@ -341,6 +353,7 @@ def test_should_exit_three_with_cf201_when_registered_session_asks_status(tmp_pa
 
 def test_should_write_plist_start_runner_and_send_start_when_runner_is_down(product_checkout, capsys, view):
     # Arrange
+    _record_deploy(product_checkout / "h")
     with ExitStack() as stack:
         launchd = LaunchdStartingRunner(product_checkout / "LaunchAgents", stack)
         target = main
@@ -361,6 +374,9 @@ def test_should_write_plist_start_runner_and_send_start_when_runner_is_down(prod
     assert plist["KeepAlive"] is True
     assert plist["RunAtLoad"] is True
     assert plist["StandardErrorPath"] == str(product_checkout / "h" / "logs" / "runner.err.log")
+    assert plist["ProgramArguments"][3] == str(
+        product_checkout / "h" / "runtime" / DEPLOYED_SHA / "celestia" / "apps" / "runner_app.py"
+    )
     assert plist["ProgramArguments"][-4:] == ["--home", str(product_checkout / "h"), "--repo", "acme/shop"]
     # A python.org build has no CA bundle, so the job carries the macOS roots for its GitHub calls.
     assert plist["EnvironmentVariables"]["SSL_CERT_FILE"] == "/etc/ssl/cert.pem"

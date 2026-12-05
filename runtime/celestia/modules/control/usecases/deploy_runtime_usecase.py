@@ -42,6 +42,7 @@ class DeployRuntimeUseCase:
         gate: Path,
         check_config: Callable[[Path], None],
         running_sha: Callable[[], str | None] = lambda: None,
+        request_restart: Callable[[str], None] = lambda sha: None,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._git = git
@@ -52,6 +53,7 @@ class DeployRuntimeUseCase:
         self._gate = gate
         self._check_config = check_config
         self._running_sha = running_sha
+        self._request_restart = request_restart
         self._now = now
         self._failures = 0
 
@@ -83,6 +85,8 @@ class DeployRuntimeUseCase:
         self._shims.install(installed.root)
         self._clear()
         logger.info("deployed runtime %s at %s", installed.sha, installed.root)
+        # The runner still runs the old tree; the loop reloads it once its sessions restarted (AD-1).
+        self._request_restart(installed.sha)
         return installed
 
     def execute_for_start(self) -> RuntimeDeploy:
