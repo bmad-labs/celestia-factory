@@ -1,15 +1,17 @@
 # Fix report — Epic 9 court sweep
 
 Branch `fix/epic-9-court-sweep`, from `main` at `29e88def`. Source run:
-`tests/uat/run/2026-12-05-04/`. No `epics.md` or UAT run file changed. The only design change is the
-one-sentence `hung-session` row the leader approved for defect 4.
+`tests/uat/run/2026-12-05-04/`. No `epics.md` or UAT run file changed. Design changes are the
+`hung-session` row, the direct-message item row and the `configuration.md` alignment the leader
+approved for defect 4.
 
 | Defect | Commit |
 | --- | --- |
 | 1. Open Lab blocks the runner reload | `1ad544fc` |
 | 2. Placeholder never killed | `65d96c0e` |
 | 3. PO wake never lands | `65d96c0e` |
-| 4. DM wedge | `aab56742` |
+| 4. DM wedge (busy child row) | `aab56742` |
+| 4. DM wedge (direct-message item) | `046f098e` |
 
 ## Defect 1 — an open Lab blocks the runner reload
 
@@ -97,45 +99,49 @@ runtime/celestia/modules/sessions/commands/handlers/test_wake_agent_handler.py:2
 
 ## Defect 4 — the DM wedge
 
-**Cause (verified in source).** A cross-session `SendMessage` writes only the `dm-*` Channel record
-(`runtime/celestia/modules/observing/usecases/record_sent_message_usecase.py:69`). It writes no inbox
-item and sends no `WakeAgentCommand`; the design says this on purpose
-(`designs/03-ingress-api/rpc/hook.message-sent.md:6`). The health digest's `hung-session` row at
-`runtime/celestia/shared/domain/rules/health_digest.py` required an **unacked inbox item**:
+**Cause (verified in source).** A cross-session `SendMessage` wrote only the `dm-*` Channel record at
+`runtime/celestia/modules/observing/usecases/record_sent_message_usecase.py:69`. It wrote no inbox item
+and sent no `WakeAgentCommand`. The sweep DM was **idle** (`evidence/stall-sessions.json`), so the
+wake path had nothing to ring and the health digest had no item to key a row on. The design already has
+the `inbox.item` kind `message`; the direct-message path never used it.
 
-```python
-items = unacked_by_agent.get(session.agent_id, ())
-if not items:
-    continue
+**Fix 1 — the recipient item and its wake (`046f098e`).** `RecordSentMessageUseCase` now also writes
+the receiver's inbox `message` item: `ref` is the channel message id, the summary names the sender and
+a short line, and the request id is derived from the message id, so a repeat writes no second item and
+rings nobody again. It then sends the same `WakeAgentCommand` as any inbox item, so an idle receiver
+starts and `RewakeInboxesUseCase` can ring it later. A Channel post keeps `PostToChannelUseCase` and its
+own items.
+
+**Fix 2 — the busy child row (`aab56742`, kept).** The existing `hung-session` check also covers a
+`busy` Agent whose oldest child command has run longer than `busy_no_progress_min`, with or without
+unacked items. The row names the Agent, the child command and its age, reaches the same digest item and
+DM wake, and kills nothing. `ProcessApi.age_seconds` answers the child age; an unreadable age proves
+nothing.
+
+**Tests.** `test_should_write_one_message_item_and_wake_the_dm_when_a_direct_message_arrives` and
+`test_should_write_no_second_item_or_wake_when_the_same_message_is_reported_again` in
+`runtime/celestia/modules/observing/usecases/test_record_sent_message_usecase.py`; the controller test
+also asserts the item beside the channel record. The busy shape keeps
+`test_should_report_a_busy_agent_with_no_unacked_item_when_its_oldest_child_outlasts_the_window`,
+`test_should_report_nothing_when_the_busy_agents_oldest_child_is_younger_than_the_window` and the digest
+pass test.
+
+Red before fix 1 (no item written):
+
+```text
+ValueError: not enough values to unpack (expected 1, got 0)
+runtime/celestia/modules/observing/usecases/test_record_sent_message_usecase.py:113
 ```
 
-The DM acked its `build-result` item at 16:02. The Validator's message at 16:04 was not an item, so a
-busy DM on a child shell had nothing to key the row on. `RewakeInboxesUseCase` also had nothing to ring.
-The wake-path return for a busy Agent (`wake_agent_handler.py:101`) is correct by design.
-
-**Fix (leader decision).** The existing `hung-session` check now also covers a `busy` Agent whose
-oldest child command has run longer than `busy_no_progress_min`, with or without unacked items. The row
-names the Agent, the child command and its age, reaches the same digest item and DM wake, and kills
-nothing. The digest pass reads the child's age through the new `ProcessApi.age_seconds`; a child with
-no readable age proves nothing.
-
-**Test.** `test_should_report_a_busy_agent_with_no_unacked_item_when_its_oldest_child_outlasts_the_window`
-and `test_should_report_nothing_when_the_busy_agents_oldest_child_is_younger_than_the_window` in
-`runtime/celestia/shared/domain/rules/test_health_digest.py`;
-`test_should_name_a_busy_agent_with_no_unacked_item_when_its_child_outlasts_the_window` in
-`runtime/celestia/modules/clocks/usecases/test_run_health_digest_usecase.py` proves the row, the DM item
-and the wake; `test_should_answer_the_elapsed_seconds_when_ps_prints_the_age` in
-`runtime/celestia/shared/api/impl/test_posix_process_api.py`.
-
-Red before:
+Red before fix 2 (no busy row):
 
 ```text
 ValueError: not enough values to unpack (expected 1, got 0)
 runtime/celestia/modules/clocks/usecases/test_run_health_digest_usecase.py:960
 ```
 
-The widened use is a one-sentence row in `designs/01-project-structure/modules.md` (Clocks module) and
-is noted in the Story 9.5 spec's deferred list.
+**Docs.** `modules.md` names the direct-message item and the widened `hung-session` row;
+`configuration.md:98` now matches that busy rule. Both are noted in the Story 9.5 spec's deferred list.
 
 ## Verification
 
@@ -143,8 +149,9 @@ is noted in the Story 9.5 spec's deferred list.
 | --- | --- | --- |
 | 1 | `ruff format --check` | 1151 files already formatted |
 | 2 | `ruff check` | All checks passed |
-| 3 | `pytest` | 6746 passed |
+| 3 | `pytest` | 6748 passed |
 | 4 | `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
 
-Targeted suites after the fixes: 203 passed; the health, digest and process suites: 109 passed. No UAT
-run was made; this branch changes no UAT file and the VM was not started.
+Targeted suites after the fixes: 203 passed; the health, digest and process suites: 109 passed; the
+observing and runner-app suites: 170 passed. No UAT run was made; this branch changes no UAT file and
+the VM was not started.
