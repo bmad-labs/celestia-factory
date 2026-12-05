@@ -32,6 +32,7 @@ def _prose(validation: str) -> str:
         "take the `head` and the `status`",
         "`validator_name`",
         "`validator_pronouns`",
+        "when the row holds no pronoun, use `they/them` and never a guess",
         "`lab.created`",
         "--record run-state",
         "`lab_id`",

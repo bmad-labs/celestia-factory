@@ -167,8 +167,11 @@ def test_should_ship_one_profile_per_role_when_profiles_are_listed():
     assert target == roles
 
 
-@pytest.mark.parametrize("name", ["teyvat", "enterprise"])
-def test_should_match_prd_names_and_extend_the_prompt_when_a_term_set_ships(name):
+TERM_SETS = sorted(path.stem for path in (CONFIG / "term-sets").glob("*.toml"))
+
+
+@pytest.mark.parametrize("name", TERM_SETS)
+def test_should_match_prd_names_and_ask_for_pronouns_when_a_term_set_ships(name):
     # Arrange
     expected = _expected_term_sets()[name]
 
@@ -177,9 +180,12 @@ def test_should_match_prd_names_and_extend_the_prompt_when_a_term_set_ships(name
 
     # Assert
     assert target["name"] == name
-    assert target["lab_naming_prompt"].startswith(expected["lab_naming_prompt"])
+    assert expected["lab_naming_prompt"] in target["lab_naming_prompt"]
+    assert "Return each member's name with its pronouns (for example" in target["lab_naming_prompt"]
     assert {fixed_id: entry["name"] for fixed_id, entry in target["names"].items()} == expected["names"]
     assert all(entry.get("pronouns") for entry in target["names"].values())
+    if name == "teyvat":
+        assert '`{ name = "<character>", pronouns = "she/her" }`' in target["lab_naming_prompt"]
 
 
 STACKS = ["node", "python", "go", "other"]

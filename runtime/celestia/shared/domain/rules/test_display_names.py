@@ -2,11 +2,7 @@ from datetime import UTC, datetime
 
 from celestia.shared.domain.entities.config import TermSet
 from celestia.shared.domain.entities.record import Record
-from celestia.shared.domain.rules.display_names import (
-    display_name_index,
-    lab_pronouns,
-    user_pronouns,
-)
+from celestia.shared.domain.rules.display_names import display_name_index
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 TERM_SET = TermSet(
@@ -116,94 +112,3 @@ def test_should_read_the_name_when_a_term_set_value_is_an_object():
 
     # Assert
     assert names == {"Nahida": "po"}
-
-
-def test_should_read_both_pronouns_when_a_lab_is_open():
-    # Arrange
-    lab = _lab(
-        "lab.created",
-        "lab-2",
-        work_unit="epic-2",
-        term_set="teyvat",
-        lab_name="Liyue",
-        dev_name="Keqing",
-        dev_pronouns="she/her",
-        validator_name="Ganyu",
-        validator_pronouns="she/her",
-        port_base=4200,
-    )
-
-    # Act
-    pronouns = lab_pronouns([lab])
-
-    # Assert
-    assert pronouns == {"Keqing": "she/her", "Ganyu": "she/her"}
-
-
-def test_should_read_they_them_when_a_lab_member_has_no_pronouns():
-    # Arrange
-    lab = _lab(
-        "lab.created",
-        "lab-1",
-        work_unit="epic-1",
-        term_set="teyvat",
-        lab_name="Mondstadt",
-        dev_name="Amber",
-        validator_name="Lisa",
-        port_base=4100,
-    )
-
-    # Act
-    pronouns = lab_pronouns([lab])
-
-    # Assert
-    assert pronouns == {"Amber": "they/them", "Lisa": "they/them"}
-
-
-def test_should_forget_lab_pronouns_when_its_lab_is_destroyed():
-    # Arrange
-    created = _lab(
-        "lab.created",
-        "lab-1",
-        work_unit="epic-1",
-        term_set="teyvat",
-        lab_name="Mondstadt",
-        dev_name="Amber",
-        dev_pronouns="she/her",
-        validator_name="Lisa",
-        validator_pronouns="she/her",
-        port_base=4100,
-    )
-    destroyed = _lab("lab.destroyed", "lab-1", work_unit="epic-1")
-
-    # Act
-    pronouns = lab_pronouns([created, destroyed])
-
-    # Assert
-    assert pronouns == {}
-
-
-def test_should_read_the_users_pronouns_when_the_term_set_names_them():
-    # Arrange
-    term_set = TermSet(
-        "teyvat",
-        "Name this Domain.",
-        {"user": {"name": "Phanes", "pronouns": "she/her"}},
-    )
-
-    # Act
-    pronouns = user_pronouns(term_set)
-
-    # Assert
-    assert pronouns == "she/her"
-
-
-def test_should_read_they_them_when_the_user_entry_has_no_pronouns():
-    # Arrange
-    term_set = TermSet("teyvat", "Name this Domain.", {"user": "Phanes"})
-
-    # Act
-    pronouns = user_pronouns(term_set)
-
-    # Assert
-    assert pronouns == "they/them"

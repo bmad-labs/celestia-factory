@@ -37,8 +37,8 @@ mkdir -p "$RUN_DIR/evidence"
 
 ## Preconditions
 
-- [ ] The product's config is this branch's: `grep -c 'pronouns = ' "$CONFIG/term-sets/teyvat.toml"`
-  prints `9`  
+- [ ] The product's config is this branch's:
+  `sed -n '/^\[names\]/,$p' "$CONFIG/term-sets/teyvat.toml" | grep -c 'pronouns = '` prints `9`  
 - [ ] The harness exists: `test -f "$PROJECT_ROOT/tests/uat/harness/story-3-7/start-harness.sh"; echo $?`
   prints `0`  
 - [ ] The active Term Set is `teyvat`: `grep -c '^active_term_set = "teyvat"'
@@ -54,8 +54,8 @@ mkdir -p "$RUN_DIR/evidence"
 **Given** the two shipped Term Sets as the product installs them  
 ```bash
 export CONFIG RUN_DIR
-for name in teyvat enterprise; do
-  cp "$CONFIG/term-sets/$name.toml" "$RUN_DIR/evidence/tc-9101-$name.toml"
+for path in "$CONFIG"/term-sets/*.toml; do
+  cp "$path" "$RUN_DIR/evidence/tc-9101-$(basename "$path")"
 done
 ```  
 **When** every `[names]` entry is read with its prompt  
@@ -64,30 +64,36 @@ export RUN_DIR
 python3 - "$RUN_DIR" <<'PY'
 import pathlib, sys, tomllib
 run = pathlib.Path(sys.argv[1])
-for name in ("teyvat", "enterprise"):
-    data = tomllib.loads((run / "evidence" / f"tc-9101-{name}.toml").read_text())
+for path in sorted((run / "evidence").glob("tc-9101-*.toml")):
+    data = tomllib.loads(path.read_text())
     missing = [key for key, value in data["names"].items()
                if not (isinstance(value, dict) and isinstance(value.get("pronouns"), str) and value["pronouns"])]
-    print(name, "missing:", missing, "user:", data["names"]["user"]["pronouns"],
-          "prompt_pronouns:", "pronouns" in data["lab_naming_prompt"])
+    print(path.stem.removeprefix("tc-9101-"), "missing:", missing, "user:",
+          data["names"]["user"]["pronouns"],
+          "prompt_sentence:", "Return each member's name with its pronouns" in data["lab_naming_prompt"])
 PY
 ```  
-**Then** neither set has a missing entry, the User reads `they/them`, and the prompt asks for pronouns  
+**Then** no set has a missing entry, the User reads `they/them`, and the prompt asks for pronouns  
 ```bash
 export RUN_DIR
 python3 - "$RUN_DIR" <<'PY' > "$RUN_DIR/evidence/tc-9101-sets.txt"
 import pathlib, sys, tomllib
 run = pathlib.Path(sys.argv[1])
-for name in ("teyvat", "enterprise"):
-    data = tomllib.loads((run / "evidence" / f"tc-9101-{name}.toml").read_text())
+for path in sorted((run / "evidence").glob("tc-9101-*.toml")):
+    data = tomllib.loads(path.read_text())
     missing = [key for key, value in data["names"].items()
                if not (isinstance(value, dict) and isinstance(value.get("pronouns"), str) and value["pronouns"])]
-    print(name, missing, data["names"]["user"]["pronouns"], "pronouns" in data["lab_naming_prompt"])
+    print(path.stem.removeprefix("tc-9101-"), missing, data["names"]["user"]["pronouns"],
+          "Return each member's name with its pronouns" in data["lab_naming_prompt"])
 PY
 cat "$RUN_DIR/evidence/tc-9101-sets.txt"
-test "$(cat "$RUN_DIR/evidence/tc-9101-sets.txt")" = \
-  "teyvat [] they/them True
-enterprise [] they/them True"
+shipped=$(ls "$CONFIG"/term-sets/*.toml | wc -l | tr -d ' ')
+grep -c ' they/them True' "$RUN_DIR/evidence/tc-9101-sets.txt" \
+  > "$RUN_DIR/evidence/tc-9101-sets-count.txt"
+test "$(cat "$RUN_DIR/evidence/tc-9101-sets-count.txt")" = "$shipped"
+grep -c ' \[\] ' "$RUN_DIR/evidence/tc-9101-sets.txt" \
+  > "$RUN_DIR/evidence/tc-9101-missing-count.txt"
+test "$(cat "$RUN_DIR/evidence/tc-9101-missing-count.txt")" = "$shipped"
 ```  
 
 ---
@@ -111,7 +117,7 @@ python3 "$HARNESS/write-session.py" delivery-manager delivery-manager "Domain Ke
 HARNESS="$PROJECT_ROOT/tests/uat/harness/story-3-7"
 . "$HARNESS/env.sh"
 celestia request <<'JSON' > "$RUN_DIR/evidence/tc-9101-create.json" 2>&1
-{"request_id": "delivery-manager:request:lab-create:epic-1", "action": "lab-create", "lab_id": "lab-1", "work_unit": "epic-1", "names": {"lab": "Liyue", "dev": {"name": "Keqing", "pronouns": "she/her"}, "validator": {"name": "Ganyu", "pronouns": "she/her"}}}
+{"request_id": "delivery-manager:request:lab-create:epic-1", "action": "lab-create", "lab_id": "lab-1", "work_unit": "epic-1", "names": {"lab": "Liyue", "dev": {"name": "Keqing", "pronouns": "she/her"}, "validator": {"name": "Ganyu", "pronouns": "he/him"}}}
 JSON
 grep '"lab.created"' "$FACTORY_HOME/gate/state/.factory/labs.jsonl" \
   > "$RUN_DIR/evidence/tc-9101-lab-created.jsonl"
@@ -122,7 +128,7 @@ export RUN_DIR
 python3 -c 'import json,sys; r=json.loads(open(sys.argv[1]).readline()); print(r["lab_id"], r["dev_name"], r["dev_pronouns"], r["validator_name"], r["validator_pronouns"])' \
   "$RUN_DIR/evidence/tc-9101-lab-created.jsonl" \
   > "$RUN_DIR/evidence/tc-9101-lab-fields.txt"
-test "$(cat "$RUN_DIR/evidence/tc-9101-lab-fields.txt")" = "lab-1 Keqing she/her Ganyu she/her"
+test "$(cat "$RUN_DIR/evidence/tc-9101-lab-fields.txt")" = "lab-1 Keqing she/her Ganyu he/him"
 ```  
 **And** a second Lab with bare string names records `they/them` for both  
 ```bash
@@ -169,10 +175,10 @@ jq -r 'select(.type == "assistant") | .message.content[]? | select(.type == "tex
   "$FACTORY_HOME/claude/projects/"*"/$slug.jsonl" \
   > "$RUN_DIR/evidence/tc-9101-dev-text.txt" 2>&1 || true
 ```  
-**Then** the text holds `Ganyu (she/her)` and `Phanes (they/them)`, read from the record and the User entry  
+**Then** the text holds `Ganyu (he/him)` and `Phanes (they/them)`, read from the record and the User entry  
 ```bash
 export RUN_DIR
-grep -E 'Ganyu \(she/her\)' "$RUN_DIR/evidence/tc-9101-dev-text.txt" \
+grep -E 'Ganyu \(he/him\)' "$RUN_DIR/evidence/tc-9101-dev-text.txt" \
   > "$RUN_DIR/evidence/tc-9101-peer-line.txt"
 grep -E 'Phanes \(they/them\)' "$RUN_DIR/evidence/tc-9101-dev-text.txt" \
   > "$RUN_DIR/evidence/tc-9101-user-line.txt"

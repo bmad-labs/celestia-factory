@@ -6,7 +6,7 @@ Pick two Genshin Impact characters tied to that place who have not been used in 
 builder, is the Dev Agent; the second, a careful checker, detective or enforcer, is the App Validator. Never use the \
 fixed Role names (Asmoday, Neuvillette, Nahida, Zhongli). If every fitting place or character is already used, invent \
 a new place or character that fits Teyvat's world: its nations, elements and cultures. Give one line on why each fits. \
-Return each member's name with its pronouns (for example `{ name = "Nahida", pronouns = "she/her" }`); a character \
+Return each member's name with its pronouns (for example `{ name = "<character>", pronouns = "she/her" }`); a character \
 with no clear pronouns reads `they/them`."""
 
 [names]

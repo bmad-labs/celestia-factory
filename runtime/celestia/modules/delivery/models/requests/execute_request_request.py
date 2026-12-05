@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from celestia.modules.github_writes.models.requests.agent_call import bound_caller
-from celestia.shared.domain.entities.config import name_of
+from celestia.shared.domain.entities.config import name_of, pronouns_of
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
@@ -66,9 +66,12 @@ def _text(value: Any) -> str | None:
 
 
 def _submitted_names(names: dict[str, object]) -> dict[str, str]:
-    """The record keeps the generated names as strings; the pronouns go to `lab.created` (FR-37).
+    """The request record keeps each member as `Name (pronouns)`, so a changed pronoun is other input.
 
-    `P_REQUEST_SUBMITTED` holds `{lab, dev, validator}` names, the shape every reader of the request log
-    already knows. The pronoun an Agent needs is on the Lab record, not on the ask.
+    `P_REQUEST_SUBMITTED` holds `{lab, dev, validator}` strings. The member string carries the pronouns
+    beside the bare name, the prose form an Agent reads; `lab.created` keeps the two fields apart.
     """
-    return {key: name_of(value) for key, value in names.items()}
+    submitted = {key: name_of(value) for key, value in names.items()}
+    for member in ("dev", "validator"):
+        submitted[member] = f"{name_of(names.get(member))} ({pronouns_of(names.get(member))})"
+    return submitted
