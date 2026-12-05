@@ -76,6 +76,7 @@ from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules import done_commit
 from celestia.shared.domain.rules.approved_by import done_diff_only, with_approved_by
 from celestia.shared.domain.rules.board import BOARD, BOARD_PROBLEM, belongs_to_board
+from celestia.shared.domain.rules.contacts_seed import lab_lists
 from celestia.shared.domain.rules.decision import (
     DECISION,
     DECISIONS_LOG,
@@ -177,6 +178,7 @@ MERGED_STATE = "runner:merged-state:{pr}:{sha}"
 MERGE_CLAIM = "runner:merge-claim:{pr}:{sha}"
 HEALTH_LOG = "health.jsonl"
 HEALTH_DIGEST = "health.digest"
+CONTACTS = "contacts.json"
 # D15: the one column a landed merge writes.
 MERGED_COLUMN = "Merged"
 DEV_AGENT = "dev"
@@ -1635,6 +1637,7 @@ class ExecuteRequestUseCase:
         }
         record = Record.create(RUNNER, LAB_CREATED, f"runner:lab-create:{lab_id}", fields, now)
         self._records.append(LABS_LOG, record)
+        self._add_lab_contacts(lab_id, now)
         try:
             self._launch_validator(lab_id, names["validator"], worktree)
         except FactoryError, OSError:
@@ -1642,6 +1645,39 @@ class ExecuteRequestUseCase:
             self._close_lab(lab_id, unit, now, REFUSED_LAUNCH_SUFFIX)
             raise
         return self._done(request, submitted, now, f"Lab {lab_id} opened for {unit}", f"lab-create:{lab_id}")
+
+    def _add_lab_contacts(self, lab_id: str, now: datetime) -> None:
+        """AD-3: top the Lab's two members and the Delivery Manager up; a list already there stays whole.
+
+        A `lab-create` adds only the entries that are missing, so the DM's own list keeps every contact it
+        chose. A snapshot that cannot be written logs; the Lab exists and the DM can repair the lists with
+        `celestia contacts set`.
+        """
+        try:
+            current = self._snapshots.read(CONTACTS)
+            document = dict(current) if isinstance(current, dict) else {}
+            may_message = document.get("may_message")
+            existing = dict(may_message) if isinstance(may_message, dict) else {}
+            changed = False
+            for agent, contacts in lab_lists(lab_id).items():
+                members = existing.get(agent)
+                current_list = list(members) if isinstance(members, list) else []
+                missing = [contact for contact in contacts if contact not in current_list]
+                if agent not in existing or missing:
+                    existing[agent] = current_list + missing
+                    changed = True
+            if not changed:
+                return
+            document.update(
+                {
+                    "updated_at": now.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),
+                    "updated_by": RUNNER,
+                    "may_message": dict(sorted(existing.items())),
+                }
+            )
+            self._snapshots.replace(CONTACTS, document)
+        except (FactoryError, OSError, KeyError, ValueError) as error:
+            logger.warning("%s did not write after %s: %s", CONTACTS, lab_id, error)
 
     def _check_same_lab(self, opened: Record, create: LabCreate) -> None:
         """A retry names the same unit and the three names as the record it replays (`CF101`)."""

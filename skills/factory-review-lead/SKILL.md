@@ -88,8 +88,12 @@ Your per-PR reviewer subagent sees only its review packet (AD-21), never a Lab w
 
 ## Review a Story PR
 
-The Delivery Manager messages you when a Story PR is ready, with its PR number and its SHA. Start the
-review with the move that proves the runner checked the PR: `celestia run set` with `to: reviewing`, the
+The Delivery Manager messages you when a Story PR is ready, with its PR number and its SHA. When the PO
+or the Delivery Manager asks you to review a Plan PR, answer that asker: `celestia help-request reply`
+when its item is a help request, otherwise one `SendMessage`. Then post one `celestia review verdict`
+with no `story_id`; the verdict item goes to the Delivery Manager. Never
+poll or recheck on a timer. Start a Story review with the move that proves the runner checked the PR:
+`celestia run set` with `to: reviewing`, the
 Story id and that `sha` (`pr` too, when you have it). The runner refuses `CF304` and writes nothing unless
 CI is green at that SHA and the App Validator validated the same SHA with every Holdout Scenario passing,
 so a refusal means the PR is not ready for you; tell the Delivery Manager what the message names.
