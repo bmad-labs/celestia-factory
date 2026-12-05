@@ -47,11 +47,12 @@ mkdir -p "$RUN_DIR/evidence"
 - [ ] The first view command answers the System Events prompt: allow it, and write
   `allowed` to `"$RUN_DIR/evidence/tc-9801-grant.txt"` (a step, not a hidden tweak)  
 - [ ] iTerm2 is 3.6 or later and its tmux pair is set, so a successful open says the exact sentence:
+  quit iTerm2 if it runs, wait until `System Events` reports no `iTerm2` process, then
   `defaults write com.googlecode.iterm2 OpenTmuxWindowsIn -int 2` and
-  `defaults write com.googlecode.iterm2 AutoHideTmuxClientSession -bool true`; quit iTerm2 if it runs,
-  then `defaults read com.googlecode.iterm2 OpenTmuxWindowsIn` prints `2` and
+  `defaults write com.googlecode.iterm2 AutoHideTmuxClientSession -bool true`; `defaults read
+  com.googlecode.iterm2 OpenTmuxWindowsIn` prints `2` and
   `defaults read com.googlecode.iterm2 AutoHideTmuxClientSession` prints `1` (iTerm2 can rewrite the
-  domain on quit, so the read follows the quit)  
+  domain on quit, so both writes and the read follow the quit)  
 - [ ] The Factory runs one court with at least one live Agent: `"$CELESTIA" status` starts with `Running.`  
 - [ ] `factory.toml` sets a budget line high enough for the day  
 
@@ -173,6 +174,10 @@ export HARNESS="${HARNESS:?export HARNESS to tests/uat/harness}"
 # Scenario 3 can only fail its open leg; the Factory must still run for this one.
 "$CELESTIA" start "$PRODUCT" > "$RUN_DIR/evidence/tc-9801-s4-start.txt" 2>&1
 "$HARNESS/wait_until.sh" 60 5 -- tmux -L celestia has-session -t factory
+# Close the scenario-3 view: an open window answers ALREADY_ATTACHED, never the refusal.
+osascript -e 'tell application "iTerm2" to quit' 2>/dev/null || true
+"$HARNESS/wait_until.sh" 30 1 -- sh -c \
+  '! osascript -e '\''tell application "System Events" to exists process "iTerm2"'\'' | grep -q true'
 # The grant is a GUI step: record it, do not fake it.
 printf '%s\n' "automation denied for osascript -> iTerm2" \
   > "$RUN_DIR/evidence/tc-9801-s4-grant.txt"
