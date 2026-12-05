@@ -81,6 +81,21 @@ def test_should_not_count_a_start_from_an_earlier_turn_when_a_new_prompt_follows
     assert count == 0
 
 
+def test_should_not_count_a_killed_resume_subagent_after_its_turn_ends():
+    # Arrange: a killed session resumes on `[tool_use, wake prompt]`; its count falls when the turn ends.
+    lines = [
+        _tool_use("t-1"),
+        json.dumps({"type": "user", "message": {"content": "carry on"}}),
+        _end_turn(),
+    ]
+
+    # Act
+    count = running_subagents(lines)
+
+    # Assert
+    assert count == 0
+
+
 def test_should_keep_a_running_subagent_when_the_user_types_mid_turn():
     # Arrange: queued steering input is written while the subagent still runs.
     lines = [_tool_use("t-1"), json.dumps({"type": "user", "message": {"content": "carry on"}})]

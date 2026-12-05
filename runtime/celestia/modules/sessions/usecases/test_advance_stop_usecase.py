@@ -296,8 +296,43 @@ def test_should_close_the_panes_when_the_lab_is_destroyed():
     target.execute(AdvanceStopRequest())
 
     # Assert
-    assert sorted(tmux.killed) == sorted(["%8", "%9", "%11", "@9"])
+    assert sorted(tmux.killed) == sorted(["%8", "%9", "%11"])
     assert tmux.printed == []
+
+
+def test_should_not_close_a_recycled_pane_id_owned_by_another_agent():
+    # Arrange: the recorded id `%9` now names a pane the Lab's option and pid do not claim.
+    validator = "s-validator"
+    registry = FakeRegistry([make_session("lab-1-validator", Role.VALIDATOR, validator, PID, window_id="%9")])
+    records = FakeRecords()
+    records.append(
+        "labs/lab-1/agents/lab-1-validator/sessions.jsonl",
+        Record.create(
+            "runner",
+            "session.started",
+            f"runner:session:{validator}:start",
+            {"agent_id": "lab-1-validator", "session_id": validator},
+            NOW,
+        ),
+    )
+    tmux = FakeTmux(session_panes=(("%9", "s-foreign", 9999),))
+    stop = _stop(
+        agent_id="lab-1-validator",
+        mode=ShutdownMode.SESSION,
+        phase=ShutdownPhase.TERM,
+        final_save_at=NOW,
+        term_at=NOW,
+        end_reason="lab-destroyed",
+    )
+    target = _target(
+        stop, registry=registry, records=records, tmux=tmux, clock=Clock(NOW + timedelta(seconds=11))
+    )
+
+    # Act
+    target.execute(AdvanceStopRequest())
+
+    # Assert
+    assert tmux.killed == []
 
 
 def test_should_close_the_lab_panes_when_an_earlier_record_says_crash():
