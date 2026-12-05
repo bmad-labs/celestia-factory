@@ -4,7 +4,7 @@
   Built from .agents/skills/bmad-leader/assets/review-pack.template.html.
   Diagrams are ASCII inside <pre>: the running model is DeepSeek V4.1, not Opus 5.5
   (references/review-pack.md, "Diagram rules").
-  The twenty-nine clauses were approved by the User on 2026-12-04 ("Approve all five"; clause 6
+  The thirty clauses were approved by the User on 2026-12-04 ("Approve all five"; clause 6
   by "Correct the line"), so no
   "your decision" badge appears and every review row states the recorded answer.
 -->
@@ -93,7 +93,7 @@
 
 <header>
   <h1>Epic 9 contract corrections</h1>
-  <p class="meta">Celestia Factory · 2026-12-04 · 29 clauses in 1 batch · source tree <code>003bdec</code></p>
+  <p class="meta">Celestia Factory · 2026-12-04 · 30 clauses in 1 batch · source tree <code>003bdec</code></p>
   <nav class="nav">
     <a href="#overview">Overview</a>
     <a href="#purpose">Purpose</a>
@@ -121,7 +121,7 @@
 <table>
   <tbody>
     <tr><td style="width:170px"><b>Scope</b></td>
-        <td><b>29 clauses</b>: <b>6</b> technical-design contract, <b>22</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>, <b>1</b> build-plan line. <b>29 applied</b>, <b>0 proposed</b>. Twenty-one source files change; the renderers rebuilt the generated copies.</td></tr>
+        <td><b>30 clauses</b>: <b>6</b> technical-design contract, <b>23</b> <span class="term" data-tip="A change that stays inside a line of an approval-tier document which already states the rule. No approval step of its own.">detail</span>, <b>1</b> build-plan line. <b>30 applied</b>, <b>0 proposed</b>. Twenty-one source files change; the renderers rebuilt the generated copies.</td></tr>
     <tr><td><b>Reason</b></td>
         <td>Epic 9 has <b>acceptance criteria</b> that name a surface the design package does not carry, <b>one build-plan line</b> that states a rule the design reverses, <b>several sentences</b> that contradict the documents above them or omit a fact the code holds, and <b>one config schema</b> that refuses the table its design names. A builder would invent a contract of its own.</td></tr>
     <tr><td><b>Effect on the user's work</b></td>
@@ -385,7 +385,7 @@ runner wants the send-keys rung
 
 <h2 id="documents">4. Document-only changes</h2>
 
-<p>Twenty-four clauses: three design sentences, one build-plan sentence, one design row, one config schema, one module row, one sequence diagram, one answer schema, one request and egress pair, one read field list, one egress ready row, two error messages, one interface read, one rule row, one enum value, one baseline SHA, one layout line, one plan rule, one interface method, one inbox rule, one error code, one skill code, one pane option, one view probe, and one exits record. <b>No decision is needed from you in this section:</b> each change restates a rule an adopted document, the code or an Epic 9 acceptance criterion already gives.</p>
+<p>Twenty-five clauses: three design sentences, one build-plan sentence, one design row, one config schema, one module row, one sequence diagram, one answer schema, one request and egress pair, one read field list, one egress ready row, two error messages, one interface read, one rule row, one enum value, one baseline SHA, one layout line, one plan rule, one interface method, one inbox rule, one error code, one skill code, one pane option, one view probe, one exits record, and one status field. <b>No decision is needed from you in this section:</b> each change restates a rule an adopted document, the code or an Epic 9 acceptance criterion already gives.</p>
 
 <div class="scroll">
 <table>
@@ -526,6 +526,11 @@ runner wants the send-keys rung
         <td><span class="del">No record of the exits, the probe's first 60 s, the script's mode and cleanup, or the launchctl 113 rule</span>.</td>
         <td><span class="add">Leader decision, 2026-12-05, amended 2026-12-07: <code>open</code> answers <code>CF613</code> with exit 1, <code>start</code> answers <code>CF000</code> and its sentence names <code>CF613</code>; the first probe in each <code>celestia</code> process waits 60 s, later calls in that process 2 s, and a dismissed prompt is a 60 s wait then the manual grant; script under <code>~/.celestia</code>, mode <code>0600</code>, removed in <code>finally</code>; a job is loaded unless <code>launchctl print</code> answers 113.</span></td>
         <td>The proposal would <strong>miss four facts the rows already hold</strong>.</td></tr>
+    <tr><td>30</td>
+        <td><code>designs/03-ingress-api/_api.json:4520</code><br>The <code>control.status</code> answer, after <code>open_escalations</code>; <code>designs/01-project-structure/modules.md:42</code><br>the status use case.</td>
+        <td><span class="del">No field names the Agents a stop ended</span>, so the CLI cannot print them.</td>
+        <td><span class="add">Optional <code>ended</code>: one <code>{agent_id, reason, at}</code> per terminated Agent, read from the stop record; the runner prints one line per entry before the terminal sentence.</span></td>
+        <td>A stop's terminations are <strong>absent from the status answer</strong>.</td></tr>
   </tbody>
 </table>
 </div>
@@ -590,7 +595,7 @@ runner wants the send-keys rung
 
 <h3>6.2 How the batch is applied</h3>
 <pre>PROPOSAL            USER APPROVAL      EDIT SOURCES         REGENERATE          VERIFY              COMMIT
-29 clauses     ───▶ "Approve all   ───▶ 21 source files  ───▶ render_records  ───▶ 15 design     ───▶ 1 commit,
+30 clauses     ───▶ "Approve all   ───▶ 21 source files  ───▶ render_records  ───▶ 15 design     ───▶ 1 commit,
 with before/        five"              error-codes.md       render_api           checks, all     then Story 9.2
 after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)    pass            (build order)</pre>
 
@@ -618,7 +623,7 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
 
 <h2 id="decisions">8. Decisions</h2>
 
-<p>All twenty-nine clauses were put to the User on 2026-12-04. Five were one batch, answered "Approve all five"; clause 6 was answered "Correct the line"; clause 7 came with "Micro-fix, verifier only"; clause 8 was approved on its own; clauses 9 and 10 together; clauses 11 to 29 by autonomous-mode instruction, since CAP-11, RD-6, RD-8, D17, AD-23 and AC 9.4/9.11/9.12 already decide them. No clause waits for an answer.</p>
+<p>All thirty clauses were put to the User on 2026-12-04. Five were one batch, answered "Approve all five"; clause 6 was answered "Correct the line"; clause 7 came with "Micro-fix, verifier only"; clause 8 was approved on its own; clauses 9 and 10 together; clauses 11 to 30 by autonomous-mode instruction, since CAP-11, RD-6, RD-8, D17, AD-23 and AC 9.4/9.11/9.12 already decide them. No clause waits for an answer.</p>
 
 <ol>
   <li><span class="badge done">approved 2026-12-04</span> <b>Add <code>CF209 GUARD_UNPARSEABLE</code> to the error catalogue.</b> The guard answers it when it cannot parse a command.</li>
@@ -650,11 +655,12 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
   <li><span class="badge done">approved 2026-12-04</span> <b>Tag every Agent pane with <code>@celestia-session</code>.</b> A relaunch replaces the kept pane; a destroyed Lab closes its panes.</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>Judge the iTerm2 window without launching it, and run the view script from a file.</b> <code>window_open()</code>, <code>CF613</code>, <code>osascript &lt;file&gt;</code>.</li>
   <li><span class="badge done">approved 2026-12-04</span> <b>Record the view's exits and probe.</b> Leader decision 2026-12-05, amended 2026-12-07 after round 3: per-process 60 s / 2 s, <code>start</code> answers <code>CF000</code>, script under <code>~/.celestia</code>.</li>
+  <li><span class="badge done">approved 2026-12-04</span> <b>Carry the stopped Agents in <code>control.status</code>.</b> Optional <code>ended</code>, printed before the terminal sentence.</li>
 </ol>
 
 <h2 id="appendix">Appendix — full clause list</h2>
 <details>
-<summary>29 clauses with path, line, before, after, change and reason</summary>
+<summary>30 clauses with path, line, before, after, change and reason</summary>
 <div class="scroll">
 <table>
   <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
@@ -775,6 +781,10 @@ after + reason      2026-12-04         _api.json, _catalog  (4 files rebuilt)   
         <td>The rows held the behaviour; the proposal did not carry it.</td>
         <td><span class="add">Exits (<code>open</code> <code>CF613</code> exit 1; <code>start</code> <code>CF000</code>), per-process probe bounds, script mode and cleanup under <code>~/.celestia</code>, and the launchctl 113 rule recorded.</span></td>
         <td>One record; two facts added</td><td><strong class="hl">Round 1 H5, round 3 R3; AC 9.8-4.</strong> Leader decision 2026-12-05, amended 2026-12-07.</td></tr>
+    <tr><td>30</td><td><code>designs/03-ingress-api/_api.json:4520</code>; <code>designs/01-project-structure/modules.md:42</code> — the status answer and its use case</td>
+        <td>No <code>ended</code>; the use case read no stop record.</td>
+        <td><span class="add">Optional <code>ended</code> with <code>agent_id</code>, <code>reason</code>, <code>at</code>; the use case reads the stop record and prints the lines.</span></td>
+        <td>One optional array</td><td><strong class="hl">AC 9.9-3 names the ended Agents.</strong> Story 9.9.</td></tr>
   </tbody>
 </table>
 </div>

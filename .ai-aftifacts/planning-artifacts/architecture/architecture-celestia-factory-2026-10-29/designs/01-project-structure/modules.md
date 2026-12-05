@@ -39,7 +39,7 @@ Start, stop and steer the whole Factory for the User.
 | Use case | Called by | Does | Returns |
 | --- | --- | --- | --- |
 | `StartFactoryUseCase` | `control.start` | Validates the Blueprint parts (`blueprint_parts`; `CF101`, `CF604`, one warning), config (`CF604`, `CF608`), the Claude Code pin (`CF605`) and the smoke test on a new version (`CF606`); runs `SyncStagingCommand` (`CF609`); prepares the work clone, its `staging/` and Role worktrees; sends `LaunchSessionCommand` for the five shared Agents; holds `caffeinate` | `FactoryStatusResponse` |
-| `GetStatusUseCase` | `control.status` | Reads registry, `control.json`, `budget.json` and open Escalations into a plain-words summary | `FactoryStatusPresenter` |
+| `GetStatusUseCase` | `control.status` | Reads registry, `control.json`, `budget.json`, the stop record and open Escalations into a plain-words summary; one `ended` line per Agent the current or last stop terminated prints before the terminal sentence | `FactoryStatusPresenter` |
 | `PauseFactoryUseCase`, `ResumeFactoryUseCase` | `control.pause`, `control.resume` | Sets `paused`; after commit sends `WakeAgentCommand` with a `notice` item to every Agent. If lost: `RewakeInboxesUseCase` (clocks) wakes owners of unacked items | `FactoryStatusResponse` |
 | `StopFactoryUseCase` | `control.stop` | Sends `StopSessionCommand` to every session in shutdown order (AD-1) | `FactoryStatusResponse` |
 | `SetHoldUseCase` | `control.hold` | Sets or clears one Agent's `hold` flag (AD-12); with `--clear-draft` it clears the prompt line of an `idle` Agent and writes one `hold.draft-cleared` (RD-2) | `FactoryStatusResponse` |
