@@ -96,6 +96,7 @@ class StopSessionUseCase:
                 f"lab:{lab}",
                 f"{line} {SAVE}",
                 now,
+                session_id=entry.session_id,
             ),
             "stop",
         )

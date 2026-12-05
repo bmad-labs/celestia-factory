@@ -63,6 +63,25 @@ def test_should_send_one_shutdown_notice_to_every_session_and_ring_it_when_stop_
     assert [command.agent_id for command in bus.commands] == ["po", "architect"]
 
 
+def test_should_put_the_session_id_in_every_stop_notice_when_five_sessions_live():
+    # Arrange
+    sessions = [
+        make_session(role.value, role, f"s-{role.value}", 48211 + index)
+        for index, role in enumerate(
+            [Role.PO, Role.ARCHITECT, Role.DELIVERY_MANAGER, Role.REVIEW_LEAD, Role.OPERATIONS_DIRECTOR]
+        )
+    ]
+    records = FakeRecords()
+    target = _target(registry=FakeRegistry(sessions), records=records)
+
+    # Act
+    target.execute(StopFactoryRequest())
+
+    # Assert
+    notices = [record for _, record in records.appended]
+    assert [record.fields["session_id"] for record in notices] == [session.session_id for session in sessions]
+
+
 def test_should_answer_stopping_at_once_when_stop_runs():
     # Arrange
     target = _target(registry=FakeRegistry([PO]))

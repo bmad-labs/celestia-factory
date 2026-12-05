@@ -1,6 +1,10 @@
 import pytest
 
-from celestia.shared.domain.rules.holdout_path import first_holdout, is_holdout
+from celestia.shared.domain.rules.holdout_path import (
+    first_holdout,
+    is_holdout,
+    strip_exclude_pathspecs,
+)
 
 
 @pytest.mark.parametrize(
@@ -49,6 +53,65 @@ def test_should_name_no_holdout_folder_when_the_text_is_not_a_path_under_it(text
 
     # Assert
     assert refused is False
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git diff -- ':!.ai-aftifacts/planning-artifacts/holdouts/**'",
+        "git diff -- ':^.ai-aftifacts/planning-artifacts/holdouts/**'",
+        "git status -- ':(exclude).ai-aftifacts/planning-artifacts/holdouts/**'",
+        "git diff -- ':(exclude,glob).ai-aftifacts/planning-artifacts/holdouts/**'",
+        "git status -- ':(top,exclude).ai-aftifacts/planning-artifacts/holdouts/**'",
+    ],
+    ids=["negation", "caret-negation", "exclude-magic", "exclude-and-glob", "top-and-exclude"],
+)
+def test_should_name_no_holdout_when_the_pathspec_excludes_the_folder(command):
+    # Arrange
+    text = command
+
+    # Act
+    stripped = strip_exclude_pathspecs(text)
+
+    # Assert
+    assert is_holdout(stripped) is False
+    assert is_holdout(text) is True
+
+
+def test_should_keep_a_magic_attribute_when_its_name_is_exclude():
+    # Arrange
+    command = "git diff -- ':(attr:exclude).ai-aftifacts/planning-artifacts/holdouts/**'"
+
+    # Act
+    stripped = strip_exclude_pathspecs(command)
+
+    # Assert
+    assert ":(attr:exclude)" in stripped
+    assert is_holdout(stripped) is True
+
+
+def test_should_strip_an_exclude_pathspec_inside_a_nested_shell():
+    # Arrange
+    command = "bash -c \"git diff -- ':!.ai-aftifacts/planning-artifacts/holdouts/**'\""
+
+    # Act
+    stripped = strip_exclude_pathspecs(command)
+
+    # Assert
+    assert is_holdout(command) is True
+    assert is_holdout(stripped) is False
+
+
+def test_should_keep_the_rest_of_the_command_when_a_pathspec_excludes_the_folder():
+    # Arrange
+    command = "cat .ai-aftifacts/planning-artifacts/holdouts/HS-07.md ':!holdouts/HS-07.md'"
+
+    # Act
+    stripped = strip_exclude_pathspecs(command)
+
+    # Assert
+    assert stripped == "cat .ai-aftifacts/planning-artifacts/holdouts/HS-07.md"
+    assert is_holdout(stripped) is True
 
 
 @pytest.mark.parametrize(

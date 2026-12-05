@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any
 
 from celestia.shared.domain.enums.role import Role
-from celestia.shared.domain.rules.holdout_path import is_holdout
+from celestia.shared.domain.rules.holdout_path import is_holdout, strip_exclude_pathspecs
 from celestia.shared.domain.rules.record_files import lab_of
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -79,11 +79,14 @@ class CheckToolUseRequest:
 
         A file tool is matched on its paths and its `pattern`. `Bash` is matched on its `command` only,
         never its `description`, and the target is that command's first word, so the alert carries no
-        holdout text (AD-10). A `Grep` or `Glob` whose scan path reaches the holdout folder or the
-        worktree root reads them too, so it is refused; its target is `.` when it named no folder.
+        holdout text (AD-10). An exclude pathspec (`:!`, `:(exclude)`) names a path the command skips,
+        so the pathspec words are dropped before the match. A `Grep` or `Glob` whose scan path reaches
+        the holdout folder or the worktree root reads them too, so it is refused; its target is `.`
+        when it named no folder.
         """
         if self.tool_name == "Bash":
-            return self.command.split()[0] if is_holdout(self.command) else None
+            readable = strip_exclude_pathspecs(self.command)
+            return self.command.split()[0] if is_holdout(readable) else None
         if self.tool_name not in READ_TOOLS:
             return None
         named = [self.tool_input[name] for name in READ_FIELDS if isinstance(self.tool_input.get(name), str)]

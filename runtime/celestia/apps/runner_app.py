@@ -1107,6 +1107,7 @@ def _control_controller(
         ),
         outside.power,
         stop,
+        records,
     )
     watch_power = WatchPowerUseCase(outside.power, snapshots, health)
     return ControlController(
