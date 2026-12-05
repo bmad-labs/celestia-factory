@@ -149,8 +149,6 @@ class AdvanceStopUseCase:
         try:
             if step_reason == "lab-destroyed":
                 self._close_lab_panes(entry.agent_id)
-                # An older pane may carry no option, and it is still this session's.
-                self._tmux.kill_window(entry.window_id)
                 return
             end_reason = recorded_end_reason(record)
             line = pane_end_line(end_reason, moment_of(record.time) or self._now())
@@ -172,7 +170,8 @@ class AdvanceStopUseCase:
             logger.warning("%s: the Lab panes did not list: %r", lab, error)
             return
         for pane_id, tagged, pane_pid in panes:
-            if tagged not in session_ids and (tagged or pane_pid not in pids):
+            # The option names the session; a pane an older runtime left untagged is its recorded pid.
+            if tagged not in session_ids and pane_pid not in pids:
                 continue
             try:
                 self._tmux.kill_window(pane_id)

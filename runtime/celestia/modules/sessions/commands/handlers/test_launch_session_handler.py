@@ -407,6 +407,25 @@ def test_should_keep_the_old_pane_when_the_relaunch_never_lives(tmp_path, config
     assert ["tmux", "-L", "celestia", "kill-pane", "-t", "%3"] not in launcher.run.argvs
 
 
+def test_should_keep_the_old_pane_when_the_new_session_cannot_be_registered(tmp_path, config):
+    # Arrange: the commit is the last chance to keep the kept pane's history.
+    launcher = Launcher(tmp_path, config)
+    home = launcher.home
+    launcher.target.execute(_command(home))
+    launcher.registry.save = lambda session: (_ for _ in ()).throw(
+        FactoryError(ErrorCode.UNKNOWN, "the registry did not write")
+    )
+
+    # Act
+    act = lambda: launcher.target.execute(_command(home, SESSION))
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    assert ["tmux", "-L", "celestia", "kill-pane", "-t", "%3"] not in launcher.run.argvs
+    assert ["tmux", "-L", "celestia", "kill-pane", "-t", "%4"] in launcher.run.argvs
+
+
 def test_should_name_the_pane_and_the_session_with_the_generated_name_when_one_is_given(tmp_path, config):
     # Arrange
     launcher = Launcher(tmp_path, config)

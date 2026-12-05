@@ -193,8 +193,8 @@ line = {"id": "0198c0de-0000-7000-8000-000000000002", "time": datetime.now(UTC).
         "effort": "high", "transcript": "/nonexistent"}
 open(path, "a", encoding="utf-8").write(json.dumps(line) + "\n")
 PY
-"$HARNESS/wait_until.sh" 120 5 -- jq -e --arg id "$OLD" '.sessions[$id]' \
-  "$FACTORY_HOME/registry/meter.json" >/dev/null
+"$HARNESS/wait_until.sh" 120 5 -- jq -e '.by_role["operations-director"] == 0' \
+  "$FACTORY_HOME/gate/state/.factory/budget.json" >/dev/null
 cp "$FACTORY_HOME/registry/meter.json" "$RUN_DIR/evidence/tc-9701-s4-meter.json"
 cp "$FACTORY_HOME/gate/state/.factory/budget.json" "$RUN_DIR/evidence/tc-9701-s4-budget-after.json"
 sleep 5

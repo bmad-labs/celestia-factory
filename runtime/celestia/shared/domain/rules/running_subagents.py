@@ -9,8 +9,9 @@ def running_subagents(lines: Iterable[str]) -> int:
     """The subagent calls the session started and whose result is not in these lines yet.
 
     The status line reads the transcript's tail: a start without its matching result is a subagent the
-    session runs now. A start from an earlier turn is not running: a new prompt, or a turn that ended
-    without a tool call, clears every start still open (a session killed mid-subagent resumes at zero).
+    session runs now. A start from an earlier turn is not running: a turn that ends without a tool
+    call clears every start still open, so a session killed mid-subagent reads zero once its resumed turn
+    ends, while a prompt typed mid-turn leaves the running count.
     A line that is not JSON is a line still being written, so it is skipped.
     """
     started: set[str] = set()

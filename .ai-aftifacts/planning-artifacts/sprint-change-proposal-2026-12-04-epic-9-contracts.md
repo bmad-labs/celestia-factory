@@ -2,10 +2,11 @@
 
 Date: 2026-12-04
 Source tree: `003bdec`
-Status: **approved by the User on 2026-12-04** ("Approve all five"; clause 6 by "Correct the line"; clause 7 by
+Status: **C1–C26 approved by the User on 2026-12-04** ("Approve all five"; clause 6 by "Correct the line"; clause 7 by
 "Micro-fix, verifier only"; clause 8 on its own answer; clauses 9 and 10 together; clauses 11–15 by autonomous-mode
-instruction, since CAP-11, RD-6 and AC 9.11 already decide them). Applied to the design package, one `epics.md`
-line, and the shipped config schema copy.
+instruction, since CAP-11, RD-6 and AC 9.11 already decide them). C27 was settled by the leader in autonomous
+mode on 2026-12-05 and is not one of those answers. Applied to the design package, one `epics.md` line, and the
+shipped config schema copy.
 Edits: `designs/01-project-structure/error-codes.md`, `designs/01-project-structure/modules.md`,
 `designs/02-factory-records/` (`P_INBOX_ITEM.schema.json`, `_catalog.json`, `P_HOLD_DRAFT_CLEARED.schema.json`),
 `designs/03-ingress-api/` (`_api.json`, `user-control.md`, `agent-commands.md`),
@@ -124,9 +125,9 @@ the design reversed.
 
 ## 3. Recommended approach
 
-**Direct adjustment.** Twenty-seven clauses, one clause per gap, no rollback. Each clause changed a document before
-any code depended on the old wording; where code exists (9.1, 9.2, 9.3, 9.4, 9.11, 9.12), the clause makes the
-document match it.
+**Direct adjustment.** Twenty-six clauses approved by the User on 2026-12-04, plus C27 settled by the leader on
+2026-12-05; one clause per gap, no rollback. Each clause changed a document before any code depended on the old
+wording; where code exists (9.1, 9.2, 9.3, 9.4, 9.11, 9.12), the clause makes the document match it.
 
 Scope class: **minor**. The leader applies the edits after the User's answer; no backlog reorganization follows.
 
@@ -1441,13 +1442,13 @@ OLD:
 NEW:
 
 ```
-... Then `set-option -w -t factory:<tab> automatic-rename off` and `select-layout -t factory:<tab> tiled`, then `set-option -p -t <pane> @celestia-session <session_id>`: the runner finds the pane again by that option, so a relaunch, a crash resume or a runtime restart replaces the kept pane instead of splitting beside it (RD-5). The runner is the only writer of the option; the CLI reads it | `LaunchSessionCommand` | ...
+... Then `set-option -p -t <pane> @celestia-session <session_id>` (a refusal kills the new pane and answers `CF999`), `set-option -w -t factory:<tab> automatic-rename off`, `set-option -w -t factory:<tab> remain-on-exit on`, `select-layout -t factory:<tab> tiled`, and only then the placeholder drop: the runner finds the pane again by that option, so a relaunch, a crash resume or a runtime restart replaces the kept pane instead of splitting beside it (RD-5). The runner is the only writer of the option; the CLI reads it | `LaunchSessionCommand` | ...
 ```
 
 **C27.2 — `designs/04-egress-api/tmux.md:10`** (new read row, after List panes).
 
 ```
-| Find a session's pane | `tmux -L celestia list-panes -s -t factory -F '#{pane_id} #{@celestia-session}'` | `LaunchSessionCommand`, `RefreshSessionStatusUseCase`, `StopSessionCommand` | the pane whose option equals the session id; no line means the pane is gone. The placeholder's `@celestia-placeholder` is a different option, so a Lab Agent never matches it |
+| Find a session's pane | `tmux -L celestia list-panes -s -t factory -F '#{pane_id} #{?@celestia-session,#{@celestia-session},-} #{pane_pid}'` | `LaunchSessionCommand`, `RefreshSessionStatusUseCase`, `StopSessionCommand` | the pane whose option equals the session id; an untagged pane is accepted only when its `#{pane_pid}` equals the session's recorded pid, and it takes the option on the next write; a `-` keeps one field for the empty option; no line means the pane is gone |
 ```
 
 **C27.3 — `designs/04-egress-api/tmux.md:18`** (the Close a pane row).
@@ -1461,8 +1462,14 @@ OLD:
 NEW:
 
 ```
-| Close a pane | `tmux -L celestia kill-pane -t <pane>` when the Lab is destroyed (`lab-destroyed`): every pane whose `@celestia-session` names a Lab Agent, found by that option; or after a launch that failed once its pane opened | `DestroyLabCommand`, `LaunchSessionCommand` | exit code |
+| Close a pane | `tmux -L celestia kill-pane -t <pane>` when the Lab is destroyed (`lab-destroyed`): every pane whose `@celestia-session` names a Lab Agent, plus an untagged pane whose `#{pane_pid}` is a registered Lab Agent's; a recorded pane id alone is never killed; or after a launch that failed once its pane opened | `DestroyLabCommand`, `LaunchSessionCommand` | exit code |
 ```
+
+**C27 amendment — fix round 3.** The implemented write order is the option, then `automatic-rename off`,
+`remain-on-exit on`, the layout, and the placeholder drop; the option write is checked and a refusal kills the
+pane. The find row reads three fields with a `-` sentinel and accepts an untagged pane by `#{pane_pid}`; the close
+row uses the same option-or-pid rule and never a bare pane id. This is C27's detail, settled with it on
+2026-12-05.
 
 The option is pane-scoped (`-p`), so a tab's other panes keep their own values, and the placeholder's
 `@celestia-placeholder` stays a separate key. One writer (the runner) and one reader (the CLI for the placeholder)
@@ -1470,7 +1477,8 @@ per option.
 
 ## 5. Implementation handoff
 
-Scope: **minor** and already applied by this proposal's writer, under the User's recorded answer of 2026-12-04.
+Scope: **minor** and already applied by this proposal's writer for C1–C26 under the User's recorded answer of
+2026-12-04, and for C27 under the leader's autonomous decision of 2026-12-05.
 
 Order:
 

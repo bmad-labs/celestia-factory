@@ -151,8 +151,6 @@ class LaunchSessionHandler:
         # D26: every Agent is a pane of its tab, so the view stays at two tabs however many Labs run.
         old_panes = self._session_panes(session_id)
         pane = self._launch_window(tab_of(command.role), display_name, command.cwd, argv, session_id)
-        # The old pane goes only once the new one lives; a refused launch keeps its end line.
-        self._kill_panes(old_panes - {pane.window_id}, session_id)
         if lab_of(command.agent_id) is not None:
             self._kill_placeholders()
         try:
@@ -173,6 +171,9 @@ class LaunchSessionHandler:
             # An unregistered live `claude` would hold its display name and refuse every later start.
             self._tmux.kill_window(pane.window_id)
             raise
+        # The old pane goes only after the new session is registered and recorded; a failed commit
+        # keeps it beside the new pane until the launch retries.
+        self._kill_panes(old_panes - {pane.window_id}, session_id)
         return display_name
 
     def _flagged_resume(self, command: LaunchSessionCommand) -> bool:
