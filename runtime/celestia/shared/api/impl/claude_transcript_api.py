@@ -27,14 +27,21 @@ class ClaudeTranscriptApi:
         return tuple(self._usage(path) for path in sorted(folder.glob(SUBAGENT_GLOB)))
 
     def running_subagents(self, transcript: Path) -> int:
-        """Count the start/result pairs of the transcript's tail; the first partial line is dropped."""
+        """Count the starts without a result; a long transcript is re-read whole only when the tail is 0.
+
+        A start older than the tail would read as none, so the whole file answers that case. The tail is
+        enough while a subagent runs, because its start then sits after every result of the same turn.
+        """
         size = transcript.stat().st_size
         with transcript.open("rb") as source:
             if size > TAIL_BYTES:
                 source.seek(size - TAIL_BYTES)
                 source.readline()
             text = source.read().decode("utf-8", errors="replace")
-        return running_subagents(text.splitlines())
+        count = running_subagents(text.splitlines())
+        if count or size <= TAIL_BYTES:
+            return count
+        return running_subagents(transcript.read_text(encoding="utf-8", errors="replace").splitlines())
 
     def _usage(self, path: Path) -> SubagentUsage:
         prompt = ""

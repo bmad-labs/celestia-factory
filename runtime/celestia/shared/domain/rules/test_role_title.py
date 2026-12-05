@@ -1,5 +1,6 @@
 from celestia.shared.domain.enums.role import Role
-from celestia.shared.domain.rules.role_title import role_title
+from celestia.shared.domain.rules import github_writes
+from celestia.shared.domain.rules.role_title import ROLE_TITLES, role_title
 
 
 def test_should_name_every_role_with_its_glossary_title_when_the_title_is_read():
@@ -16,6 +17,17 @@ def test_should_name_every_role_with_its_glossary_title_when_the_title_is_read()
         Role.DEV: "Dev Agent",
         Role.VALIDATOR: "App Validator",
     }
+
+
+def test_should_share_one_role_title_map_when_a_github_body_names_a_role():
+    # Arrange
+    target = github_writes.ROLE_TITLES
+
+    # Act
+    shared = target is ROLE_TITLES
+
+    # Assert
+    assert shared
 
 
 def test_should_answer_no_title_when_the_session_has_no_role():

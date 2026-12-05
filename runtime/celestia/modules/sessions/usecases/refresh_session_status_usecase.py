@@ -14,6 +14,7 @@ from celestia.shared.domain.constants.timings import (
     AGENTS_FAILURES_BEFORE_PROBLEM,
     LAUNCH_CRASH_WINDOW,
 )
+from celestia.shared.domain.entities.meter import moment_of
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode
@@ -132,17 +133,18 @@ class RefreshSessionStatusUseCase:
                     stopped.append(entry.agent_id)
                     if verdict.end_reason == "crash" and fresh:
                         tails[entry.agent_id] = self._report_crash(entry, record, now)
-                        self._print_end(entry, verdict.end_reason, now)
+                    self._print_end(entry, record)
                 elif verdict.end_reason is not None:
                     record, fresh = self._end(entry, verdict.end_reason, now)
                     if not fresh:
-                        # An earlier tick recorded this launch's end: nothing is left to resume.
+                        # An Agent's own process wrote this end (`story-end`): its pane still takes the line.
+                        self._print_end(entry, record)
                         continue
                     ended.append(entry.agent_id)
-                    if verdict.end_reason == "crash" and fresh:
+                    if verdict.end_reason == "crash":
                         # Read the lines and tell the DM before the pane takes its end line.
                         tails[entry.agent_id] = self._report_crash(entry, record, now)
-                        self._print_end(entry, verdict.end_reason, now)
+                    self._print_end(entry, record)
                     if entry.role is Role.DEV:
                         # Its worktree is one Story's and the registry holds no `cwd`: only a new
                         # session brings it back, and the reconcile dispatches that one (AD-1, D5).
@@ -211,10 +213,12 @@ class RefreshSessionStatusUseCase:
                 raise
             return first, False
 
-    def _print_end(self, entry: Session, end_reason: EndReason, now: datetime) -> None:
-        """Keep the dead pane and print its end line; the record is already written (RD-5)."""
+    def _print_end(self, entry: Session, record: Record) -> None:
+        """Keep the dead pane and print its end line, from the record's own reason and time (RD-5)."""
+        reason = str(record.fields.get("end_reason", "crash"))
+        line = pane_end_line(reason, moment_of(record.time) or self._now())
         try:
-            if not self._tmux.print_pane_end(entry.window_id, pane_end_line(end_reason, now)):
+            if not self._tmux.print_pane_end(entry.window_id, entry.session_id, line):
                 logger.debug("%s: window %s was already gone", entry.agent_id, entry.window_id)
         except (FactoryError, OSError) as error:
             logger.warning("%s: window %s was not kept: %r", entry.agent_id, entry.window_id, error)

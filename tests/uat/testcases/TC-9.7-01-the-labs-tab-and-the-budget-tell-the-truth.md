@@ -125,20 +125,31 @@ tmux -L celestia list-panes -s -t factory -F '#{pane_id}' > "$RUN_DIR/evidence/t
 export PROJECT_ROOT FACTORY_HOME RUN_DIR
 export HARNESS="$PROJECT_ROOT/tests/uat/harness"
 . "$HARNESS/env.sh"
-tmux -L celestia list-panes -s -t factory -F '#{pane_id} #{window_name}' \
+cat "$FACTORY_HOME/gate/state/.factory/labs/lab-1/agents/lab-1-dev/sessions.jsonl" \
+  "$FACTORY_HOME/gate/state/.factory/labs/lab-1/agents/lab-1-validator/sessions.jsonl" \
+  | jq -r 'select(.kind == "session.started") | .session_id' | sort -u \
+  > "$RUN_DIR/evidence/tc-9701-s3-lab-sessions.txt"
+tmux -L celestia list-panes -s -t factory -F '#{pane_id} #{@celestia-session}' \
   > "$RUN_DIR/evidence/tc-9701-s3-panes-before.txt" 2>&1
+grep -F -f "$RUN_DIR/evidence/tc-9701-s3-lab-sessions.txt" \
+  "$RUN_DIR/evidence/tc-9701-s3-panes-before.txt" \
+  > "$RUN_DIR/evidence/tc-9701-s3-lab-panes-before.txt" || true
 celestia request <<'JSON' > "$RUN_DIR/evidence/tc-9701-s3-destroy.json" 2>&1
 {"request_id": "delivery-manager:request:lab-destroy:lab-1:tc9701", "action": "lab-destroy", "lab_id": "lab-1"}
 JSON
 "$HARNESS/wait_until.sh" 300 5 -- grep -q '"end_reason":"lab-destroyed"' \
   "$FACTORY_HOME/gate/state/.factory/labs/lab-1/agents/lab-1-validator/sessions.jsonl"
-tmux -L celestia list-panes -s -t factory -F '#{pane_id} #{window_name}' \
+tmux -L celestia list-panes -s -t factory -F '#{pane_id} #{@celestia-session}' \
   > "$RUN_DIR/evidence/tc-9701-s3-panes-after.txt" 2>&1
+grep -F -f "$RUN_DIR/evidence/tc-9701-s3-lab-sessions.txt" \
+  "$RUN_DIR/evidence/tc-9701-s3-panes-after.txt" \
+  > "$RUN_DIR/evidence/tc-9701-s3-lab-panes-after.txt" || true
 ```  
 **When** the Lab's ended record carries `lab-destroyed`  
-**Then** its panes are closed: no pane that existed before the destroy remains  
-(verify: `comm -23 <(sort "$RUN_DIR/evidence/tc-9701-s3-panes-before.txt") <(sort "$RUN_DIR/evidence/tc-9701-s3-panes-after.txt")`
-is empty, and the end record holds `"end_reason":"lab-destroyed"`)  
+**Then** every pane whose session option names one of the Lab's Agents is closed, the ended Dev's pane included  
+(verify: `grep -c . "$RUN_DIR/evidence/tc-9701-s3-lab-panes-before.txt"` printed `2`,
+`test ! -s "$RUN_DIR/evidence/tc-9701-s3-lab-panes-after.txt"` succeeds, and the Validator's record
+holds `"end_reason":"lab-destroyed"`)  
 
 ---
 
@@ -147,10 +158,14 @@ is empty, and the end record holds `"end_reason":"lab-destroyed"`)
 **Priority**: Critical
 **Design Ref**: `epics.md:2393-2401`; CAP-7; AD-13; RD-3, RD-5; D19; `status-line.md:11-13`
 
-**Given** one meter file from yesterday for a session the runner never saw, and one live session today  
+**Given** one meter file from yesterday for a session the runner never saw, and one ended session today  
+whose reading is stable  
 ```bash
 export FACTORY_HOME RUN_DIR
 OLD="8b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e"
+DEV="$(cat "$FACTORY_HOME/gate/state/.factory/labs/lab-1/agents/lab-1-dev/sessions.jsonl" \
+  | jq -r 'select(.kind == "session.started") | .session_id' | tail -1)"
+cp "$FACTORY_HOME/gate/state/.factory/budget.json" "$RUN_DIR/evidence/tc-9701-s4-budget-before.json"
 mkdir -p "$FACTORY_HOME/meter"
 python3 - "$FACTORY_HOME/meter" "$OLD" > "$RUN_DIR/evidence/tc-9701-s4-old-reading.json" <<'PY'
 import json, sys
@@ -174,22 +189,31 @@ line = {"id": "0198c0de-0000-7000-8000-000000000002", "time": datetime.now(UTC).
         "effort": "high", "transcript": "/nonexistent"}
 open(path, "a", encoding="utf-8").write(json.dumps(line) + "\n")
 PY
-"$HARNESS/wait_until.sh" 120 5 -- test -f "$FACTORY_HOME/gate/state/.factory/budget.json"
-cp "$FACTORY_HOME/gate/state/.factory/budget.json" "$RUN_DIR/evidence/tc-9701-s4-budget.json"
+BEFORE="$(jq -r '.updated_at' "$RUN_DIR/evidence/tc-9701-s4-budget-before.json")"
+"$HARNESS/wait_until.sh" 120 5 -- sh -c \
+  "! grep -q '\"updated_at\":\"$BEFORE\"' '$FACTORY_HOME/gate/state/.factory/budget.json'"
+cp "$FACTORY_HOME/gate/state/.factory/budget.json" "$RUN_DIR/evidence/tc-9701-s4-budget-after.json"
+sleep 5
+cp "$FACTORY_HOME/gate/state/.factory/budget.json" "$RUN_DIR/evidence/tc-9701-s4-budget-later.json"
 ```  
-**When** the meter pass runs at least twice  
-**Then** today's spend is the live session's whole cost, and the old reading adds $0  
-(verify: `jq '.spent_usd' "$RUN_DIR/evidence/tc-9701-s4-budget.json"` is the live session's
-`cost_usd` from its own `meter/<id>.json`, and a second copy of `budget.json` five seconds later is
-equal)  
+**When** the meter pass runs again after the old reading appears  
+**Then** the old reading adds $0 to today  
+(verify: `jq '.spent_usd' "$RUN_DIR/evidence/tc-9701-s4-budget-after.json"` equals
+`jq '.spent_usd' "$RUN_DIR/evidence/tc-9701-s4-budget-before.json"`, and a five-second-later copy
+`tc-9701-s4-budget-later.json` is equal)  
+
+**And** the ended session's whole cost is in today's total and in `dev`  
+(verify: `jq '.spent_usd' "$RUN_DIR/evidence/tc-9701-s4-budget-after.json"` is at least the Dev
+session's `cost_usd` from `"$FACTORY_HOME/meter/$DEV.json"`, and `jq '.by_role.dev'` is at least that
+cost; `by_role.dev` is not absent)  
 
 **And** the old session's Role is `dev`, from its `sessions.jsonl` line  
-(verify: `jq '.by_role' "$RUN_DIR/evidence/tc-9701-s4-budget.json"` holds `"dev"`; no key is absent)  
+(verify: `jq '.by_role' "$RUN_DIR/evidence/tc-9701-s4-budget-after.json"` holds `"dev"`)  
 
-**And** the live pane's status line reads
+**And** a live Factory Agent pane's status line reads  
 `<display name> · <Role> · <model> <effort> · <n> sub · $<cost> · ctx <%> · 5h <%>`, with `0 sub`
 shown when the session runs none  
-(verify: `tmux -L celestia capture-pane -p -t "<live pane>" -S -2 | tail -1` matches that shape,
+(verify: `tmux -L celestia capture-pane -p -t "<live Factory Agent pane>" -S -2 | tail -1` matches that shape,
 holds `Dev Agent`, `claude-sonnet-5-5 high`, `0 sub` or `N sub`, `$`, `ctx` and `5h`; copy the line and
 the session's `meter/<id>.json` as evidence)  
 

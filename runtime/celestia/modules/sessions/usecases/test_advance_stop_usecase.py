@@ -1,6 +1,8 @@
 import logging
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from celestia.modules.sessions.models.requests.advance_stop_request import AdvanceStopRequest
 from celestia.modules.sessions.usecases.advance_stop_usecase import AdvanceStopUseCase
 from celestia.modules.sessions.usecases.fakes import (
@@ -19,6 +21,7 @@ from celestia.shared.domain.entities.shutdown import (
     ShutdownPhase,
 )
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.types.session_verdict import END_REASONS
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -238,10 +241,11 @@ def test_should_record_the_end_path_beside_the_agent_when_the_session_ends():
     assert [path for path, _ in records.appended] == ["agents/po/sessions.jsonl"]
 
 
-def test_should_keep_the_pane_and_print_the_end_line_when_a_session_ends():
+@pytest.mark.parametrize("reason", sorted(END_REASONS - {"lab-destroyed"}))
+def test_should_keep_the_pane_and_print_the_end_line_when_a_session_ends(reason):
     # Arrange
     tmux = FakeTmux()
-    stop = _stop(phase=ShutdownPhase.TERM, final_save_at=NOW, term_at=NOW)
+    stop = _stop(phase=ShutdownPhase.TERM, final_save_at=NOW, term_at=NOW, end_reason=reason)
     target = _target(stop, tmux=tmux, clock=Clock(NOW + timedelta(seconds=11)))
 
     # Act
@@ -249,26 +253,112 @@ def test_should_keep_the_pane_and_print_the_end_line_when_a_session_ends():
 
     # Assert
     assert tmux.killed == []
-    assert tmux.printed == [("@7", "session ended stop at 2026-11-02T09:00:11Z")]
+    assert tmux.printed == [("@7", "s-po", f"session ended {reason} at 2026-11-02T09:00:11Z")]
 
 
 def test_should_close_the_panes_when_the_lab_is_destroyed():
-    # Arrange
-    tmux = FakeTmux()
+    # Arrange: the ended Dev pane and the Validator's pane both carry their sessions' options.
+    dev, validator = "s-dev", "s-validator"
+    registry = FakeRegistry([make_session("lab-1-validator", Role.VALIDATOR, validator, PID, window_id="@9")])
+    records = FakeRecords()
+    for agent_id, session_id in (("lab-1-dev", dev), ("lab-1-validator", validator)):
+        records.append(
+            f"labs/lab-1/agents/{agent_id}/sessions.jsonl",
+            Record.create(
+                "runner",
+                "session.started",
+                f"runner:session:{session_id}:start",
+                {"agent_id": agent_id, "session_id": session_id},
+                NOW,
+            ),
+        )
+    tmux = FakeTmux(session_panes=(("%8", dev), ("%9", validator), ("%10", "s-other")))
     stop = _stop(
+        agent_id="lab-1-validator",
         mode=ShutdownMode.SESSION,
         phase=ShutdownPhase.TERM,
         final_save_at=NOW,
         term_at=NOW,
         end_reason="lab-destroyed",
     )
-    target = _target(stop, tmux=tmux, clock=Clock(NOW + timedelta(seconds=11)))
+    target = _target(
+        stop, registry=registry, records=records, tmux=tmux, clock=Clock(NOW + timedelta(seconds=11))
+    )
 
     # Act
     target.execute(AdvanceStopRequest())
 
     # Assert
-    assert (tmux.killed, tmux.printed) == (["@7"], [])
+    assert sorted(tmux.killed) == ["%8", "%9"]
+    assert tmux.printed == []
+
+
+def test_should_close_the_lab_panes_when_the_registry_entry_is_gone():
+    # Arrange: a destroy racing a crash end loses the entry, but the panes' options still name the Lab.
+    session_id = "s-validator"
+    records = FakeRecords()
+    records.append(
+        "labs/lab-1/agents/lab-1-validator/sessions.jsonl",
+        Record.create(
+            "runner",
+            "session.started",
+            f"runner:session:{session_id}:start",
+            {"agent_id": "lab-1-validator", "session_id": session_id},
+            NOW,
+        ),
+    )
+    tmux = FakeTmux(session_panes=(("%9", session_id), ("%10", "s-other")))
+    stop = _stop(
+        agent_id="lab-1-validator",
+        mode=ShutdownMode.SESSION,
+        end_reason="lab-destroyed",
+    )
+    target = _target(
+        stop, registry=FakeRegistry(), records=records, tmux=tmux, clock=Clock(NOW + timedelta(seconds=1))
+    )
+
+    # Act
+    target.execute(AdvanceStopRequest())
+
+    # Assert
+    assert tmux.killed == ["%9"]
+
+
+def test_should_finish_the_step_and_warn_when_a_destroyed_labs_pane_cannot_close(caplog):
+    # Arrange
+    session_id = "s-validator"
+    records = FakeRecords()
+    records.append(
+        "labs/lab-1/agents/lab-1-validator/sessions.jsonl",
+        Record.create(
+            "runner",
+            "session.started",
+            f"runner:session:{session_id}:start",
+            {"agent_id": "lab-1-validator", "session_id": session_id},
+            NOW,
+        ),
+    )
+    tmux = FakeTmux(
+        session_panes=(("%9", session_id),),
+        kill_error=FactoryError(ErrorCode.UNKNOWN, "tmux kill-pane failed: server hung"),
+    )
+    stop = _stop(
+        agent_id="lab-1-validator",
+        mode=ShutdownMode.SESSION,
+        phase=ShutdownPhase.TERM,
+        final_save_at=NOW,
+        term_at=NOW,
+        end_reason="lab-destroyed",
+    )
+    target = _target(stop, records=records, tmux=tmux, clock=Clock(NOW + timedelta(seconds=11)))
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        result = target.execute(AdvanceStopRequest())
+
+    # Assert
+    assert result.ended == ()
+    assert "pane %9 was not closed" in caplog.text
 
 
 def test_should_finish_the_step_and_log_at_debug_when_the_window_is_already_gone(caplog):

@@ -217,7 +217,7 @@ def test_should_record_a_crash_and_resume_when_the_pane_is_dead(config):
         LaunchSessionCommand("po", Role.PO, Path("/home/registry-root/work/po"), PROMPT, SESSION),
     ]
     assert case.tmux.killed == []
-    assert case.tmux.printed == [("@3", "session ended crash at 2026-11-02T09:00:00Z")]
+    assert case.tmux.printed == [("@3", SESSION, "session ended crash at 2026-11-02T09:00:00Z")]
 
 
 def test_should_start_a_fresh_session_when_the_dead_one_left_no_transcript(config):
@@ -707,6 +707,24 @@ def test_should_keep_the_story_end_when_the_window_closed_tick_follows_a_final_s
     [record] = case.records.records("labs/lab-1/agents/lab-1-dev/sessions.jsonl")
     assert record.fields["end_reason"] == "story-end"
     assert (result.ended, case.bus.commands) == ((), [])
+
+
+def test_should_print_the_story_end_line_when_an_agents_own_process_recorded_the_end(config):
+    # Arrange: `celestia final-save` writes `session.ended` before the pane's process exits.
+    entry = _entry(agent_id="lab-1-dev", role=Role.DEV, story_id="4-5")
+    case = Case(config, [entry], windows=[TmuxWindowState(entry.window_id, PID, True)], transcripts=[SESSION])
+    save = ConfirmFinalSaveUseCase(case.stops, case.records, case.registry, now=case.clock)
+    save.execute(ConfirmFinalSaveRequest("lab-1-dev:final-save:1", "lab-1-dev", SESSION))
+
+    # Act
+    result = case.tick()
+
+    # Assert
+    assert result.ended == ()
+    assert case.tmux.printed == [
+        (entry.window_id, SESSION, "session ended story-end at 2026-11-02T09:00:00Z")
+    ]
+    assert case.tmux.killed == []
 
 
 def test_should_keep_the_story_end_and_its_save_when_the_window_closed_tick_falls_in_the_stop_grace(config):

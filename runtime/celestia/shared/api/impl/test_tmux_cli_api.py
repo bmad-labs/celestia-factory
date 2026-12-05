@@ -36,7 +36,7 @@ def test_should_create_the_session_and_its_first_tab_when_no_session_runs(tmux_f
     target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
 
     # Act
-    result = target.new_window("Factory", Path("/w/po"), ARGV)
+    result = target.new_window("Factory", Path("/w/po"), ARGV, "s-1")
 
     # Assert
     assert result == TmuxWindow("%7", 48211)
@@ -62,6 +62,7 @@ def test_should_create_the_session_and_its_first_tab_when_no_session_runs(tmux_f
         _tmux(tmux_folder, "set-option", "-w", "-t", "factory:Factory", "automatic-rename", "off"),
         _tmux(tmux_folder, "set-option", "-w", "-t", "factory:Factory", "remain-on-exit", "on"),
         _tmux(tmux_folder, "select-layout", "-t", "factory:Factory", "tiled"),
+        _tmux(tmux_folder, "set-option", "-p", "-t", "%7", "@celestia-session", "s-1"),
     ]
 
 
@@ -76,7 +77,7 @@ def test_should_open_a_new_tab_when_the_session_runs_without_that_tab(tmux_folde
     target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
 
     # Act
-    result = target.new_window("Labs", Path("/w/lab-1"), ARGV)
+    result = target.new_window("Labs", Path("/w/lab-1"), ARGV, "s-1")
 
     # Assert
     assert result == TmuxWindow("%8", 48212)
@@ -115,7 +116,7 @@ def test_should_split_an_existing_tab_when_it_holds_another_agent(tmux_folder):
     target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
 
     # Act
-    result = target.new_window("Factory", Path("/w/zhongli"), ARGV)
+    result = target.new_window("Factory", Path("/w/zhongli"), ARGV, "s-1")
 
     # Assert
     assert result == TmuxWindow("%9", 48213)
@@ -179,6 +180,10 @@ def test_should_kill_the_placeholder_pane_opened_by_another_instance_when_the_fi
 
     # Assert
     assert placeholders == ("%5",)
+    assert (
+        _tmux(tmux_folder, "list-panes", "-s", "-t", "factory", "-F", "#{pane_id} #{@celestia-placeholder}")
+        in mock_run.argvs
+    )
     assert mock_run.argvs[-1] == _tmux(tmux_folder, "kill-pane", "-t", "%5")
 
 
@@ -197,15 +202,21 @@ def test_should_answer_no_placeholder_when_the_factory_session_does_not_run(tmux
 
 def test_should_respawn_the_pane_with_the_end_line_when_the_session_ends(tmux_folder):
     # Arrange
-    mock_run = FakeRun(lambda argv: (0, "", ""))
+    def answer(argv):
+        if "display" in argv:
+            return (0, "s-1\n", "")
+        return (0, "", "")
+
+    mock_run = FakeRun(answer)
     target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
 
     # Act
-    kept = target.print_pane_end("%7", "session ended stop at 2026-11-02T09:12:30Z")
+    kept = target.print_pane_end("%7", "s-1", "session ended stop at 2026-11-02T09:12:30Z")
 
     # Assert
     assert kept is True
     assert mock_run.argvs == [
+        _tmux(tmux_folder, "display", "-p", "-t", "%7", "#{@celestia-session}"),
         _tmux(tmux_folder, "set-option", "-w", "-t", "%7", "remain-on-exit", "on"),
         _tmux(
             tmux_folder,
@@ -226,10 +237,62 @@ def test_should_answer_false_when_the_ended_panes_window_is_already_gone(tmux_fo
     target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(lambda argv: (1, "", "can't find pane: %7")))
 
     # Act
-    kept = target.print_pane_end("%7", "session ended stop at 2026-11-02T09:12:30Z")
+    kept = target.print_pane_end("%7", "s-1", "session ended stop at 2026-11-02T09:12:30Z")
 
     # Assert
     assert kept is False
+
+
+def test_should_not_respawn_a_stale_pane_id_that_now_names_another_session(tmux_folder):
+    # Arrange: tmux pane ids restart at `%0`, so a recorded id can name a new pane after a restart.
+    mock_run = FakeRun(lambda argv: (0, "s-other\n", ""))
+
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    kept = target.print_pane_end("%7", "s-1", "session ended stop at 2026-11-02T09:12:30Z")
+
+    # Assert
+    assert kept is False
+    assert [argv[3] for argv in mock_run.argvs] == ["display"]
+
+
+def test_should_list_each_pane_with_its_session_option_when_the_session_runs(tmux_folder):
+    # Arrange
+    mock_run = FakeRun(lambda argv: (0, "%3 s-1\n%4 s-2\n%5\n", ""))
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    panes = target.panes_with_sessions()
+
+    # Assert
+    assert panes == (("%3", "s-1"), ("%4", "s-2"))
+    assert mock_run.argvs == [
+        _tmux(tmux_folder, "list-panes", "-s", "-t", "factory", "-F", "#{pane_id} #{@celestia-session}")
+    ]
+
+
+def test_should_raise_cf999_when_tmux_refuses_the_session_option(tmux_folder):
+    # Arrange: a tmux without user pane options leaves the pane untaggable, so the launch must refuse.
+    def answer(argv):
+        if "set-option" in argv and "@celestia-session" in argv:
+            return (1, "", "unknown option: @celestia-session")
+        if "has-session" in argv:
+            return (1, "", "no server running")
+        if "new-session" in argv:
+            return (0, "%7 48211\n", "")
+        return (0, "", "")
+
+    target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(answer))
+
+    # Act
+    act = lambda: target.new_window("Factory", Path("/w/po"), ["claude"], "s-1")
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.UNKNOWN
+    assert raised.value.message.startswith("tmux set-option failed")
 
 
 def test_should_call_plain_tmux_when_the_login_path_has_none(tmp_path):
@@ -240,7 +303,7 @@ def test_should_call_plain_tmux_when_the_login_path_has_none(tmp_path):
     target = TmuxCliApi(lambda: str(tmp_path), mock_run)
 
     # Act
-    target.new_window("Factory", Path("/w/po"), ["claude"])
+    target.new_window("Factory", Path("/w/po"), ["claude"], "s-1")
 
     # Assert
     assert mock_run.argvs[0][0] == "tmux"
@@ -262,7 +325,7 @@ def test_should_raise_cf999_when_tmux_fails(tmux_folder, answer, message):
     target = TmuxCliApi(lambda: str(tmux_folder), FakeRun(lambda argv: answer))
 
     # Act
-    act = lambda: target.new_window("Factory", Path("/w/po"), ["claude"])
+    act = lambda: target.new_window("Factory", Path("/w/po"), ["claude"], "s-1")
 
     # Assert
     with pytest.raises(FactoryError) as raised:

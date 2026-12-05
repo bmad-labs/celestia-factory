@@ -121,6 +121,7 @@ class FakeTmux:
         tail: str = "Error: the session ended\n",
         placeholder_panes=(),
         print_error: Exception | None = None,
+        session_panes=(),
     ):
         self.listed = list(windows)
         self.error = error
@@ -134,8 +135,9 @@ class FakeTmux:
         self.kill_error = kill_error
         self.tail = tail
         self.placeholder_panes = tuple(placeholder_panes)
+        self.session_panes = tuple(session_panes)
         self.print_error = print_error
-        self.printed: list[tuple[str, str]] = []
+        self.printed: list[tuple[str, str, str]] = []
         self.tails: list[str] = []
         self.ended = 0
         self.enters = 0
@@ -175,12 +177,15 @@ class FakeTmux:
     def placeholders(self):
         return self.placeholder_panes
 
-    def print_pane_end(self, window_id, line):
+    def panes_with_sessions(self):
+        return self.session_panes
+
+    def print_pane_end(self, window_id, session_id, line):
         if self.print_error is not None:
             raise self.print_error
         if window_id in self.gone:
             return False
-        self.printed.append((window_id, line))
+        self.printed.append((window_id, session_id, line))
         return True
 
     def last_client_activity(self):

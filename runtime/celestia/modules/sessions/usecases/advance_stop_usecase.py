@@ -8,6 +8,7 @@ from celestia.modules.sessions.models.responses.tick_response import TickRespons
 from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
 from celestia.shared.domain.constants.timings import FINAL_SAVE_TIMEOUT, SHUTDOWN_GRACE
+from celestia.shared.domain.entities.meter import moment_of
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, ShutdownMode, ShutdownPhase
@@ -15,8 +16,7 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.pane_end_line import pane_end_line
-from celestia.shared.domain.rules.record_files import agent_dir
-from celestia.shared.domain.types.session_verdict import EndReason
+from celestia.shared.domain.rules.record_files import agent_dir, lab_of
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -70,8 +70,11 @@ class AdvanceStopUseCase:
                 continue
             entry = entries.get(step.agent_id)
             if entry is None:
-                # Its entry is gone already: nothing is left to signal or record.
+                # Its entry is gone already: nothing is left to signal or record, but a destroyed Lab
+                # still closes every pane its records name (RD-5).
                 logger.warning("%s: no registry entry left; the stop drops its step", step.agent_id)
+                if step.end_reason == "lab-destroyed":
+                    self._close_lab_panes(step.agent_id)
                 shutdown = shutdown.with_session(replace(step, phase=ShutdownPhase.DONE))
                 continue
             try:
@@ -127,29 +130,59 @@ class AdvanceStopUseCase:
         self._process.kill(entry.pid)
         for child in children:
             self._process.kill(child)
-        self._record_end(entry, step, now)
+        record = self._record_end(entry, step, now)
         self._registry.remove(entry.agent_id)
-        self._end_pane(entry, step.end_reason, now)
+        self._end_pane(entry, record)
         return shutdown.with_session(replace(step, phase=ShutdownPhase.DONE))
 
-    def _end_pane(self, entry: Session, end_reason: EndReason, now: datetime) -> None:
-        """A destroyed Lab closes its pane; every other end keeps it with the end line (RD-5).
+    def _end_pane(self, entry: Session, record: Record) -> None:
+        """A destroyed Lab closes every pane of its Agents; every other end keeps its pane (RD-5).
 
         The record is already written, so no tmux answer may fail the step: a pane the User closed is
-        only a debug line, and any other failure is a warning.
+        only a debug line, and any other failure is a warning. The line names the record's own reason and
+        time, so a retried tick writes what the first one recorded.
         """
+        end_reason = str(record.fields.get("end_reason", "stop"))
         try:
             if end_reason == "lab-destroyed":
-                if not self._tmux.kill_window(entry.window_id):
-                    logger.debug("%s: window %s was already gone", entry.agent_id, entry.window_id)
+                self._close_lab_panes(entry.agent_id)
                 return
-            line = pane_end_line(end_reason, now)
-            if not self._tmux.print_pane_end(entry.window_id, line):
+            line = pane_end_line(end_reason, moment_of(record.time) or self._now())
+            if not self._tmux.print_pane_end(entry.window_id, entry.session_id, line):
                 logger.debug("%s: window %s was already gone", entry.agent_id, entry.window_id)
         except (FactoryError, OSError) as error:
             logger.warning("%s: window %s was not kept: %r", entry.agent_id, entry.window_id, error)
 
-    def _record_end(self, entry: Session, step: SessionShutdown, now: datetime) -> None:
+    def _close_lab_panes(self, agent_id: str) -> None:
+        """Close every pane whose session option names one of the Lab's Agents, ended ones included."""
+        lab = lab_of(agent_id)
+        if lab is None:
+            return
+        session_ids = self._lab_session_ids(lab)
+        try:
+            panes = self._tmux.panes_with_sessions()
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the Lab panes did not list: %r", lab, error)
+            return
+        for pane_id, tagged in panes:
+            if tagged not in session_ids:
+                continue
+            try:
+                self._tmux.kill_window(pane_id)
+            except (FactoryError, OSError) as error:
+                logger.warning("%s: pane %s was not closed: %r", lab, pane_id, error)
+
+    def _lab_session_ids(self, lab: str) -> set[str]:
+        """Every session id the Lab's two Agents recorded, ended or not."""
+        found: set[str] = set()
+        for agent_id in (f"{lab}-dev", f"{lab}-validator"):
+            for record in self._records.records(f"{agent_dir(agent_id)}/sessions.jsonl"):
+                session_id = record.fields.get("session_id")
+                if record.kind == "session.started" and isinstance(session_id, str):
+                    found.add(session_id)
+        return found
+
+    def _record_end(self, entry: Session, step: SessionShutdown, now: datetime) -> Record:
         """Append `session.ended` once per launch; an earlier tick's record of it stands.
 
         Its marker in the request id makes a repeat idempotent, so a step whose end was recorded by a
@@ -164,15 +197,18 @@ class AdvanceStopUseCase:
         }
         request_id = f"runner:session:{entry.session_id}:end:{entry.marker}"
         path = f"{agent_dir(entry.agent_id)}/sessions.jsonl"
-        if self._records.find_by_request_id(path, request_id) is not None:
-            return
+        existing = self._records.find_by_request_id(path, request_id)
+        if existing is not None:
+            return existing
         try:
-            self._records.append(path, Record.create(RUNNER, "session.ended", request_id, fields, now))
+            return self._records.append(path, Record.create(RUNNER, "session.ended", request_id, fields, now))
         except FactoryError as error:
             if error.error_code is not ErrorCode.REQUEST_ID_REUSED:
                 raise
-            if self._records.find_by_request_id(path, request_id) is None:
+            first = self._records.find_by_request_id(path, request_id)
+            if first is None:
                 raise
+            return first
 
     def _finish_when_done(self, shutdown: Shutdown, now: datetime) -> Shutdown | None:
         """A stop whose sessions all ended is finished: `control.status` answers `stopped` from here.
