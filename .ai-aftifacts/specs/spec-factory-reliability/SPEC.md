@@ -199,14 +199,14 @@ that closes the gap, so the User can restart a run and trust what the screen and
     before it makes a worktree, and a launch that still fails removes the branch and worktree it made; a
     test refuses a launch and the next dispatch of that setup Story starts. A setup worktree holds the
     unit's `SPEC.md`, untracked. The Release report fires when every feature and fix Story of the unit is
-    merged, the same check as the retro notice, and lists any open setup Story with its PR (RD-11).
+    merged, whatever state a setup Story is in, and lists any open setup Story with its PR (RD-11).
 
 - **CAP-17 Every User answer is heard, and each question is asked once** (R18, R22, R16, R14b, R1, R13)
   - **intent:** The User answers a question once, in one place, and that answer always reaches an Agent.
   - **success:** The runner watches an Escalation until its issue closes, so a User comment after the first
     answer still becomes a `user-reply` item. A Silver PR keeps one Escalation: a new SHA comments on the
     open issue, and the runner closes it when the PR merges or closes. The Silver Escalation names every
-    new package and its licence; the PO lists each Story's planned packages in `dependencies` (RD-8). An
+    new package, and its licence when the lock file holds it; the PO lists each Story's planned packages in `dependencies` (RD-8). An
     Agent reads a PR's state before it escalates about that PR. `board_owner` (RD-7) is built, and
     `board_project_number = 0` means no board: no sync and no health problem (RD-13).
 
@@ -214,8 +214,8 @@ that closes the gap, so the User can restart a run and trust what the screen and
   - **intent:** The same code gets the same gate and review answer, and no gate fails on files the Story
     never wrote.
   - **success:** The python preset's duplication check ignores `.venv`, `.claude`, `.factory-runtime`,
-    `_bmad`, `.ai-aftifacts` and `report/`. A graded PR stays mergeable when `staging` moved only by Ticket
-    Tree files (RD-12). The Review Lead gives each reviewer subagent the Story's plan entry. A spec at `done`
+    `_bmad`, `.ai-aftifacts` and `report/`. A graded Story PR stays mergeable when `staging` moved only by
+    Ticket Tree files (RD-12); Plan, Epic and Retro PRs keep today's rule. The Review Lead gives each reviewer subagent the Story's plan entry. A spec at `done`
     while the Dev session is live writes no build result: it is the override's commit before its flip. The guard lets a session write under its own
     Claude Code scratchpad folder. Product commits carry no `Co-Authored-By` trailer. The start message
     and the Plan PR template read correctly.

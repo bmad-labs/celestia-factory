@@ -155,10 +155,10 @@ development_status:
   9-12-gates-judge-the-real-thing: done  # 48d90174
   9-13-the-runner-runs-the-code-it-deployed: done  # merged 9-13
   9-14-guards-judge-the-command-not-its-text: done  # merged 9-14
-  9-15-every-handoff-has-an-owner-the-runner-checks: backlog
-  9-16-a-setup-story-ends-when-the-user-merges-it: backlog
-  9-17-every-user-answer-is-heard-and-each-question-is-asked-once: backlog
-  9-18-gates-and-reviews-stay-stable: backlog
+  9-15-every-handoff-has-an-owner-the-runner-checks: ready-for-dev
+  9-16-a-setup-story-ends-when-the-user-merges-it: ready-for-dev
+  9-17-every-user-answer-is-heard-and-each-question-is-asked-once: ready-for-dev
+  9-18-gates-and-reviews-stay-stable: ready-for-dev
   epic-9-retrospective: done  # epic-9-retro-2026-12-06.md (accepted-with-open-items)
 action_items:
   - id: RETRO-1-01
