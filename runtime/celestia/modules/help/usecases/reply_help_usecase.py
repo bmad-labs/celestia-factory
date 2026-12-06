@@ -7,6 +7,7 @@ from celestia.modules.help.models.requests.reply_help_request import ReplyHelpRe
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.enums.help_status import HelpStatus
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.rules.help_ladder import (
     HELP_LOG,
@@ -26,8 +27,11 @@ logger = logging.getLogger(__name__)
 class ReplyHelpUseCase:
     """`agent.help-request.reply`: a helper answers, or says how many more minutes it needs (FR-34).
 
-    An answer closes the step as `answered`. A wait reply leaves it open and restarts its clock at N minutes.
-    Either way the requester gets one `help-reply` item and one wake, after the reply is written.
+    An answer closes the step as `answered`, and a wait reply leaves it open and restarts its clock at N
+    minutes. A step can name more than one helper (the Lab's partner and the Delivery Manager), so every
+    helper asked there may still answer after another helper closed the step; only a second answer by the
+    same helper is refused. Either way the requester gets one `help-reply` item and one wake, after the
+    reply is written.
     """
 
     def __init__(
@@ -60,7 +64,7 @@ class ReplyHelpUseCase:
                 ErrorCode.ROLE_NOT_ALLOWED,
                 f"You are not a helper of step {help_request.step}; the requester's helper answers it",
             )
-        if not help_request.is_open:
+        if help_request.status is HelpStatus.MOVED_UP or help_request.answered_by(request.agent_id):
             raise FactoryError(
                 ErrorCode.STATE_MOVE_INVALID,
                 f"Help Request {request.help_id} is {help_request.status}; nothing waits for a reply",

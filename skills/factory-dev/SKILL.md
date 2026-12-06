@@ -64,18 +64,23 @@ Every Story session ends with a Story Handover Note, because it is the first thi
 
 Before you change any code, write your understanding and your build plan in the Story spec under
 `## Implementation Notes`. Commit that text on its own first, so the Review Lead reads the plan next to the
-result (NFR-6). Then run `bmad-build-auto`, or `bmad-build` when `celestia install-check` reports that
+result (NFR-6). For a `kind: setup` Story, keep the spec's `in-review` flip uncommitted: the runner reads the
+status from the worktree and the PR carries product files only (AD-23). Then run `bmad-build-auto`, or `bmad-build` when `celestia install-check` reports that
 fallback, for the build.
 
 ## Open the Story PR
 
-When the build ends `in-review`, your work reaches the User as one Story PR on `staging`:
+When the build ends `in-review`, your work reaches the User as one Story PR on `staging` (on `main` for a
+`kind: setup` Story):
 
-1. Push your branch: `celestia push` with `branch` set to `story/<id>-<slug>`.
-2. Open the PR: `celestia pr open` with `kind: story`, the Story id, a `title` that starts with that id, a
-   plain `summary` the User reads in 30 seconds, and a `body` with two sections: `## Built` says what the
-   Story changed, `## Decided` says what you chose and why.
-3. Commit no run evidence. The runner moves `bmad-build-auto-result-*.md` and the saved patches to
+1. Push your branch: `celestia push` with `branch` set to `story/<id>-<slug>` (`setup/<slug>` for a
+   `kind: setup` Story).
+2. Open the PR: `celestia pr open` with `kind: story` (`kind: setup` for a setup Story), the Story id, a
+   `title` that starts with that id, a plain `summary` the User reads in 30 seconds, and a `body` with two
+   sections: `## Built` says what the Story changed, `## Decided` says what you chose and why.
+3. For a `kind: setup` Story, leave the spec's `in-review` flip **uncommitted**: the runner reads the status
+   from the worktree, and the PR carries product files only, never a Ticket Tree file (AD-23).
+4. Commit no run evidence. The runner moves `bmad-build-auto-result-*.md` and the saved patches to
    `.factory/runs/<story-id>/` before the PR exists, and they never enter it (AD-6). A commit that
    carries one makes the result `blocked`.
 
@@ -148,7 +153,7 @@ Every commit you make in your worktree ends with two trailers:
 
 `FACTORY_AGENT_ID` is your fixed id. Never write another Agent's id, and add no `Co-authored-by` trailer.
 Every commit of a `bmad-build-auto` run carries both trailers, the hand-off commit that moves the spec to
-`in-review` included.
+`in-review` included (except a `kind: setup` Story's flip, which stays uncommitted).
 
 ## Commands
 

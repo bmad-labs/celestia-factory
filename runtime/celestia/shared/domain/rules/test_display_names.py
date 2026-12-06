@@ -88,6 +88,27 @@ def test_should_forget_a_lab_name_when_its_lab_is_destroyed():
     assert "Nahida" in names
 
 
+def test_should_map_the_termsets_lab_title_when_a_session_lists_under_it():
+    # Arrange
+    lab = _lab(
+        "lab.created",
+        "lab-1",
+        work_unit="epic-1",
+        term_set="teyvat",
+        lab_name="Liyue",
+        dev_name="Xiangling",
+        validator_name="Keqing",
+        port_base=4100,
+    )
+
+    # Act
+    names = display_name_index(TERM_SET, [lab])
+
+    # Assert
+    assert names["Domain 1 App Validator"] == "lab-1-validator"
+    assert names["Domain 1 Dev Agent"] == "lab-1-dev"
+
+
 def test_should_answer_no_id_when_the_name_is_not_in_the_term_set_or_the_labs():
     # Arrange
     target = display_name_index

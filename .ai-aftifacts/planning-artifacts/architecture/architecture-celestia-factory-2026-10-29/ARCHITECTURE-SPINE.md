@@ -571,6 +571,8 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 | Setup (FR-1: CI, app start) | Dev Agent | as Story, plus `.github/workflows/**` and `.factory-runtime/config/**` | bot | `main` | User; the runner writes its `done` on the `main` → `staging` sync |
 | Wiki publish | runner (copy of `.factory/wiki/`) | `factory_wiki_path` only | gate | `staging` | gate, after the path check (AD-4) |
 
+- **Setup status lives in the worktree.** A `kind: setup` Story's spec status is read from its worktree, where the `in-review` flip stays uncommitted. The setup PR carries product files only, never a Ticket Tree file, and the committed spec on `main` stays `ready-for-dev` until the `main` → `staging` sync writes the status-only `done` (AD-6, AD-7).
+
 ### AD-24 — Optional Release to `main` and production deploy, off by default [amended] [POST-MVP]
 
 - **Binds:** FR-12, FR-13, FR-18, FR-38, NFR-2

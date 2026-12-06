@@ -60,6 +60,7 @@ one gap.
 | C30 | `control.status` has no field for the stop's ended Agents | AC 9.9-3 (`epics.md:2438-2439`) | G2 requires them in the answer; the schema names no `ended` |
 | C31 | `lab-create` carries names only | AC 9.10-2 (`epics.md:2455-2456`); FR-37 | `_api.json` `names` is three strings; the record needs pronouns the request cannot carry |
 | C32 | `request.submitted` held no pronouns for a replayed `lab-create` | AC 9.10-2; FR-37 | A replay would format a display name twice instead of rebuilding `{name, pronouns}` |
+| C33 | AD-23 names no status source for a setup Story | FR-1; AD-6/AD-7; AD-23 | The committed spec cannot carry `in-review`, so the status must come from the worktree |
 
 ## 2. Impact analysis
 
@@ -72,7 +73,7 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | --- | --- | --- |
 | 9.1 | C5.3, C24 | The holdout note states the exclude-pathspec rule its fifth AC tests, and the inbox row states the old-notice rule its second AC tests |
 | 9.3 | C5.1, C9, C10 | The build-result row names the Validator wake, the final-save row names the end reason, and the sequence splits the hook read from the loop write |
-| 9.4 | C5.2, C19, C20 | The sync sentence is removed, and a setup Story's worktree and baseline are recordable and named |
+| 9.4 | C5.2, C19, C20, C21, C22, C33 | The sync sentence is removed; a setup Story's worktree, baseline and slug are recordable, named and refused when taken; AD-23 says where its status lives |
 | 9.8 | C2, C28, C29 | `celestia open` and `start` get the code its fourth AC needs, the view judges the window without launching it, and the exits, probe and script rules are recorded |
 | 9.9 | C4, C30 | The flag and the record its fourth AC needs; the status answer names the Agents a stop ended |
 | 9.12 | C3, C18 | The field the red-check item carries, and the planned-package rule for `risk_flags` |
@@ -95,7 +96,8 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | `designs/02-factory-records/_catalog.json` | C4 | One kind, `hold.draft-cleared` |
 | `designs/03-ingress-api/_api.json` | C4 | `control.hold` gains `clear_draft` and `CF302` |
 | `designs/03-ingress-api/user-control.md` | C4, C28, C29 | The CLI row names `--clear-draft`; `celestia open` names `CF613`; the view row uses a script file; the exits and `launchctl print` 113 |
-| `designs/01-project-structure/modules.md` | C4, C5, C9, C24, C30 | `control` writes the new kind; the build-result row wakes the Validator; the sync sentence is removed; the final-save row names the end reason; the inbox row names the session rule; `control.status` reads the stop record |
+| `designs/01-project-structure/modules.md` | C4, C5, C9, C24, C30, C33 | `control` writes the new kind; the build-result row wakes the Validator and names the setup status source; the sync sentence is removed; the final-save row names the end reason; the inbox row names the session rule; `control.status` reads the stop record |
+| `ARCHITECTURE-SPINE.md` | C33 | AD-23 gains the setup status bullet |
 | `designs/05-claude-code-integration/hooks.md` | C5, C25 | One sentence on exclude pathspecs; the `PreToolUse` row names every deny code |
 | `designs/README.md` | C4 | One catalog row for the new kind |
 | `designs/03-ingress-api/agent-commands.md` | C7 | One Input row |
@@ -116,8 +118,8 @@ Epic 9 is not re-sliced. The fourteen Stories stay, and the build order is uncha
 | `runtime/celestia/shared/config/schemas/factory-config.schema.json` | C8 | Verbatim copy of the design schema (the parity test compares them) |
 | `epics.md` | C6 | One sentence of Story 2.1's acceptance criteria |
 
-No spine change and no PRD change. `epics.md` changes on one line, in Story 2.1, because that line states the rule
-the design reversed.
+No PRD change. `epics.md` changes on one line, in Story 2.1, because that line states the rule the design reversed. The spine
+changes on one line too: AD-23's setup status bullet (C33, the User's choice on 2026-12-06).
 
 ### Technical
 
@@ -133,11 +135,10 @@ the design reversed.
 
 ## 3. Recommended approach
 
-**Direct adjustment.** Thirty-two clauses: twenty-six approved by the User on 2026-12-04, and C27–C32 settled by
-the leader from 2026-12-05; C29 was amended on 2026-12-07 after round 3, and C30–C32 are the leader's autonomous
-decisions of 2026-12-05 to 2026-12-07. One clause per gap, no rollback. Each clause changed a document before any
-code depended on the old wording; where code exists (9.1, 9.2, 9.3, 9.4, 9.8, 9.11, 9.12), the clause makes the
-document match it.
+**Direct adjustment.** Thirty-three clauses: twenty-six approved by the User on 2026-12-04, C33 decided by the User
+on 2026-12-06, and C27–C32 settled by the leader from 2026-12-05; C29 was amended on 2026-12-07 after round 3. One
+clause per gap, no rollback. Each clause changed a document before any code depended on the old wording; where code
+exists (9.1, 9.2, 9.3, 9.4, 9.8, 9.11, 9.12), the clause makes the document match it.
 
 Scope class: **minor**. The leader applies the edits after the User's answer; no backlog reorganization follows.
 
@@ -1755,6 +1756,34 @@ The runtime copies are equal: `cmp` reports no difference for
 `runtime/celestia/shared/files/repositories/schemas/02-factory-records/P_REQUEST_SUBMITTED.schema.json` and
 `request.submitted.schema.json`.
 
+### C33 — A setup Story's status lives in its worktree
+
+- Tier: **architecture**. AD-23 is an adopted AD; the User decided this on 2026-12-06 (option "worktree status,
+  product-only PR").
+- Boundary: FR-1; AD-6 and AD-7 (the `done` on the sync); AD-23's Setup row.
+- Owner Story: **9.4**. Blocks it: **yes**. A setup Story's `in-review` lives only in its worktree; a reader of the
+  committed spec would see `ready-for-dev` forever, and a PR that carried the spec would put a Ticket Tree file in a
+  `main` PR.
+- Evidence: AD-23's Setup row names the sync's `done` and no status source; `modules.md:178` read "spec status"
+  without saying where.
+- Why the User decided: two readings were possible (worktree status with a product-only PR, or a committed status
+  change in the PR); AD-6/AD-7 only fit the first, and the User chose it.
+
+**C33.1 — `ARCHITECTURE-SPINE.md:566`** (AD-23, one bullet after the write matrix).
+
+```
+- **Setup status lives in the worktree.** A `kind: setup` Story's spec status is read from its worktree, where the `in-review` flip stays uncommitted. The setup PR carries product files only, never a Ticket Tree file, and the committed spec on `main` stays `ready-for-dev` until the `main` → `staging` sync writes the status-only `done` (AD-6, AD-7).
+```
+
+**C33.2 — `designs/01-project-structure/modules.md:178`** (the `ReadBuildResultUseCase` row).
+
+```
+... for a `kind: setup` Story it reads the spec status from the **worktree**, where the `in-review` flip stays uncommitted, and the committed spec on `main` stays `ready-for-dev` until the sync's `done` (AD-23); writes `run.build-result` (`head` and the spec path stay recorded); ...
+```
+
+The result still records `head` and the spec path. The `in-review` flip never reaches `main` inside the setup PR, and
+the sync's `done` commit is the only status write that does.
+
 ## 5. Implementation handoff
 
 Scope: **minor** and already applied by this proposal's writer for C1–C26 under the User's recorded answer of
@@ -1770,7 +1799,7 @@ Order:
    -failfast2` on the changed sequence.
 3. Run the design package checks from `designs/tools/README.md`. All pass; results in §7.
 4. One commit when the leader decides. Suggested message:
-   `docs(epic-9): add the thirty-two contract surfaces the Epic 9 stories name`.
+   `docs(epic-9): add the thirty-three contract surfaces the Epic 9 stories name`.
 
 Success criteria:
 
@@ -1820,6 +1849,8 @@ Success criteria:
 - C31: `lab-create` accepts `{name, pronouns}` per member, a bare string still reads `they/them`, and the prompt and
   `lab.created` carry both values.
 - C32: `request.submitted` holds both pronouns beside the bare `names`, and the runtime copies are byte-equal.
+- C33: AD-23 and the build-result row state the worktree as the setup Story's status source, the PR stays product-only,
+  and `main` keeps `ready-for-dev` until the sync's `done`.
 - No other line changes.
 
 ## 6. Evidence conflicts

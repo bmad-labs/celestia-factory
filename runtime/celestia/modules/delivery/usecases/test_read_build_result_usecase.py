@@ -45,6 +45,10 @@ ARTIFACTS = ".ai-aftifacts/implementation-artifacts"
 SPEC = f"{ARTIFACTS}/spec-4-5-build.md"
 SECOND_SPEC = f"{ARTIFACTS}/spec-4-5-second.md"
 RUN_LOG = f"runs/{STORY}/state.jsonl"
+SETUP_STORY = "todo-cli.setup"
+SETUP_BRANCH = "setup/add-the-toolchain"
+SETUP_SPEC = ".ai-aftifacts/specs/spec-todo-cli/stories/setup-toolchain.md"
+RUN_SETUP = f"runs/{SETUP_STORY}/state.jsonl"
 SESSIONS_LOG = f"labs/{LAB}/agents/{DEV_ID}/sessions.jsonl"
 DM_INBOX = "agents/delivery-manager/inbox.jsonl"
 VALIDATOR_INBOX = f"labs/{LAB}/agents/{VALIDATOR_ID}/inbox.jsonl"
@@ -285,6 +289,61 @@ def test_should_write_one_in_review_result_when_the_dev_agent_stops(tmp_path):
     assert result.fields["dirty"] is False
     assert "reason" not in result.fields
     assert answer.to_data() == {}
+
+
+def test_should_read_the_setup_spec_from_the_worktree_when_the_flip_is_uncommitted(tmp_path):
+    # Arrange: a setup Story branches from `main`, so its spec lives in the worktree, not in `HEAD`.
+    worktree = _worktree(tmp_path, SETUP_STORY, status="in-review", names=(SETUP_SPEC,))
+    snapshots = FakeSnapshots(
+        {
+            "worktrees": [
+                {
+                    "path": str(worktree),
+                    "kind": "setup",
+                    "story_id": SETUP_STORY,
+                    "branch": SETUP_BRANCH,
+                    "head": HEAD,
+                    "dirty": True,
+                }
+            ]
+        }
+    )
+    git = ReadGit(
+        branch=SETUP_BRANCH,
+        refs={"HEAD": HEAD, f"origin/{SETUP_BRANCH}": HEAD},
+        changed=("pyproject.toml",),
+        files={},
+        changes=["?? .ai-aftifacts"],
+    )
+    session = make_session(DEV_ID, Role.DEV, SESSION, 48211, story_id=SETUP_STORY)
+    case = _case(
+        tmp_path,
+        {
+            RUN_SETUP: [
+                _move("claimed", story_id=SETUP_STORY, sha=BASELINE),
+                _move("building", story_id=SETUP_STORY),
+            ]
+        },
+        sessions=[session],
+        git=git,
+        snapshots=snapshots,
+        story_id=SETUP_STORY,
+        names=(SETUP_SPEC,),
+    )
+    case.records.paths[SESSIONS_LOG] = [_session_started(story_id=SETUP_STORY)]
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results(RUN_SETUP)
+    assert result.fields["status"] == "in-review"
+    assert result.fields["spec_path"] == SETUP_SPEC
+    assert result.fields["head"] == HEAD
+    assert result.fields["dirty"] is True
+    # The flip stays uncommitted: neither the commit's tree nor its changed paths carry the spec.
+    assert SETUP_SPEC not in git.files
+    assert git.changed == ["pyproject.toml"]
 
 
 @pytest.mark.parametrize("status", ["draft", "ready-for-dev", "in-progress"])
