@@ -122,6 +122,25 @@ def test_should_rebind_the_bound_entry_when_a_clear_reports_a_new_session():
     assert saved.messaging_socket == "/private/tmp/claude-501/msg-48211-clear.sock"
 
 
+def test_should_clear_the_turn_blocks_when_a_clear_report_rebinds_the_session():
+    # Arrange
+    target, registry = _case(
+        sessions=[make_session("po", Role.PO, SESSION, 1001, marker="n-1", turn_blocks=5)]
+    )
+    params = {
+        **PARAMS,
+        "session_id": "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e",
+        "source": "clear",
+    }
+
+    # Act
+    target.execute(RegisterSessionStartRequest.from_params(params, CALLER))
+
+    # Assert
+    [saved] = registry.saved
+    assert saved.turn_blocks == 0
+
+
 def test_should_refuse_with_cf207_when_a_clear_report_carries_another_marker():
     # Arrange
     target, registry = _case(marker="n-2")

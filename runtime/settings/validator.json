@@ -109,7 +109,7 @@
           {
             "type": "command",
             "command": "{{home}}/bin/celestia-hook stop",
-            "timeout": 5
+            "timeout": 10
           }
         ]
       }

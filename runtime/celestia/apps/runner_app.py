@@ -148,10 +148,13 @@ from celestia.modules.sessions.commands.handlers.stop_session_handler import Sto
 from celestia.modules.sessions.commands.handlers.wake_agent_handler import WakeAgentHandler
 from celestia.modules.sessions.sessions_controller import SessionsController
 from celestia.modules.sessions.usecases.advance_stop_usecase import AdvanceStopUseCase
+from celestia.modules.sessions.usecases.check_turn_outcome_usecase import CheckTurnOutcomeUseCase
 from celestia.modules.sessions.usecases.compact_session_usecase import CompactSessionUseCase
 from celestia.modules.sessions.usecases.confirm_final_save_usecase import ConfirmFinalSaveUseCase
 from celestia.modules.sessions.usecases.count_compaction_usecase import CountCompactionUseCase
+from celestia.modules.sessions.usecases.end_turn_usecase import EndTurnUseCase
 from celestia.modules.sessions.usecases.epic_restart_usecase import EpicRestartUseCase
+from celestia.modules.sessions.usecases.note_turn_outcome_usecase import NoteTurnOutcomeUseCase
 from celestia.modules.sessions.usecases.recover_after_sleep_usecase import RecoverAfterSleepUseCase
 from celestia.modules.sessions.usecases.refresh_session_status_usecase import (
     RefreshSessionStatusUseCase,
@@ -646,6 +649,9 @@ def build_runner(
         restart_on_signal,
         compact_session,
         epic_restart,
+        check_turn=CheckTurnOutcomeUseCase(records, sessions.registry, config_repository),
+        end_turn=EndTurnUseCase(records),
+        note_outcome=NoteTurnOutcomeUseCase(sessions.registry),
     )
     for timer, named in sessions_module.timer_entries(sessions_controller).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -865,6 +871,7 @@ def build_runner(
         home.runner_lock,
         JsonschemaValidator(),
         control_module.READ_ONLY_METHODS,
+        on_outcome=sessions_controller.note_outcome,
     )
     intervals = {
         "tick": RUNNER_TICK_INTERVAL,

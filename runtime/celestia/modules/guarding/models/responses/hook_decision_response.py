@@ -47,6 +47,11 @@ class HookDecisionResponse:
         return cls(0, {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}})
 
     @classmethod
+    def blocked(cls, reason: str) -> HookDecisionResponse:
+        """Keep one `Stop` turn going, with the reason the Agent reads (`hook-io.schema.json` `stopBlock`)."""
+        return cls(0, {"decision": "block", "reason": reason})
+
+    @classmethod
     def bell(cls, line: str) -> HookDecisionResponse:
         """Ring the doorbell: exit 2 with the line on stderr, and no JSON (05 hooks.md)."""
         return cls(2, None, line)

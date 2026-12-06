@@ -1,0 +1,71 @@
+"""FR-17, AD-26: the record logs the obligation projection reads, loaded once per caller.
+
+`record_globs` names the files, so the generated catalog stays the one path truth. The sweep and the
+turn check read the same eleven families; one copy here keeps them from drifting (D-19-1).
+"""
+
+import logging
+from collections.abc import Sequence
+from pathlib import PurePosixPath
+
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.repositories.record_repository import RecordRepository
+from celestia.shared.domain.rules.health_digest import HEALTH_ITEM
+from celestia.shared.domain.rules.inbox import ACKED, ITEM, NOTICE
+from celestia.shared.domain.rules.record_files import record_globs
+from celestia.utils.factory_error import FactoryError
+
+# Item rows and turn records name their owner's folder; the run rows come from the Story files.
+AGENT_LOGS = ("inbox", "turns")
+STORY_LOGS = ("run-state", "holdouts")
+FACTORY_LOGS = ("pushes", "escalations", "obligations")
+# Read only when some acked item may still wait for an outcome (the sweep's own guard).
+OUTCOME_LOGS = ("requests", "help", "decisions", "channel")
+
+logger = logging.getLogger(__name__)
+
+
+def read_obligation_logs(records: RecordRepository) -> dict[str, list[Record]]:
+    """Every record the projection reads, by path relative to `.factory/`; a fault reads as `[]`."""
+    logs: dict[str, list[Record]] = {}
+    for name in (*AGENT_LOGS, *STORY_LOGS, *FACTORY_LOGS):
+        _add(records, name, logs)
+    if _needs_outcomes(logs):
+        for name in OUTCOME_LOGS:
+            _add(records, name, logs)
+    return logs
+
+
+def _add(records: RecordRepository, name: str, logs: dict[str, list[Record]]) -> None:
+    for pattern in record_globs(name):
+        try:
+            paths = records.log_paths(pattern)
+        except (FactoryError, OSError, KeyError, ValueError) as error:
+            logger.warning("%s did not list: %s", pattern, error)
+            continue
+        for path in paths:
+            try:
+                logs[path] = records.records(path)
+            except (FactoryError, OSError, KeyError, ValueError) as error:
+                logger.warning("%s did not read: %s", path, error)
+                logs[path] = []
+
+
+def _needs_outcomes(logs: dict[str, Sequence[Record]]) -> bool:
+    """True when some item has an ack and may still need an outcome, so the outcome logs are read."""
+    for path, records in logs.items():
+        if PurePosixPath(path).name != "inbox.jsonl":
+            continue
+        acked = {
+            item_id
+            for record in records
+            if record.kind == ACKED
+            for item_id in record.fields.get("items", ())
+            if isinstance(item_id, str)
+        }
+        for record in records:
+            if record.kind != ITEM or record.id not in acked:
+                continue
+            if record.fields.get("item") not in (NOTICE, HEALTH_ITEM):
+                return True
+    return False
