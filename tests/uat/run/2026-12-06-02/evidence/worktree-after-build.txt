@@ -1,0 +1,8 @@
+dc6598fdf647d28f7e46a0b91434cd9fba5f7239
+?? .ai-aftifacts/specs/
+spec status:
+status: 'in-review'
+ls-files others:
+.ai-aftifacts/specs/spec-todo-cli/stories/setup-pr-template-add-pr-template.md
+ls-tree HEAD spec:
+NONE

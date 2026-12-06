@@ -1,0 +1,1 @@
+{"baseRefName":"main","files":[{"path":".github/pull_request_template.md","additions":13,"deletions":0,"changeType":"ADDED"}],"headRefName":"setup/add-github-pull-request-template-md","headRefOid":"dc6598fdf647d28f7e46a0b91434cd9fba5f7239","mergeable":"MERGEABLE","number":76,"state":"OPEN","title":"todo-cli.setup-pr-template: Add .github/pull_request_template.md"}
