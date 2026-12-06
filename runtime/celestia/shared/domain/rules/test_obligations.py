@@ -612,7 +612,7 @@ def test_should_open_no_building_row_when_the_story_moved_past_building():
     assert [row for row in rows if ":building:" in row.key] == []
 
 
-def test_should_open_a_building_row_owned_by_the_push_agent_when_the_state_log_is_missing(caplog):
+def test_should_open_no_building_row_when_the_state_log_is_missing(caplog):
     # Arrange
     push = _push(STORY, SHA, NOW - timedelta(minutes=2), "01a24930-0000-7000-8000-000000000025")
     records = {"pushes.jsonl": [push]}
@@ -621,9 +621,24 @@ def test_should_open_a_building_row_owned_by_the_push_agent_when_the_state_log_i
     rows = open_obligations(records, (), SETTINGS, NOW)
 
     # Assert
-    [row] = rows
-    assert (row.owner, row.story_id, row.deadline) == (DEV, STORY, NOW + timedelta(minutes=8))
-    assert "no run state" in caplog.text
+    assert rows == ()
+    assert "no state log" in caplog.text
+
+
+def test_should_open_no_building_row_when_the_state_log_holds_a_result_but_no_move(caplog):
+    # Arrange
+    push = _push(STORY, SHA, NOW - timedelta(minutes=2), "01a24930-0000-7000-8000-000000000027")
+    records = {
+        f"runs/{STORY}/state.jsonl": [_result(STORY, SHA, NOW - timedelta(minutes=1))],
+        "pushes.jsonl": [push],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW)
+
+    # Assert
+    assert rows == ()
+    assert "holds no move" in caplog.text
 
 
 def test_should_open_no_building_row_when_a_shared_agent_pushes():
@@ -679,3 +694,22 @@ def test_should_carry_the_settling_records_of_each_row_kind():
         "item" if row.key.startswith("item:") else row.key.split(":")[2]: row.settled_by for row in rows
     }
     assert by_state == dict(SETTLED_BY)
+
+
+def test_should_open_a_row_for_a_runner_help_escalation_notice():
+    # Arrange
+    notice = Record.create(
+        "runner",
+        "inbox.item",
+        "runner:help-escalation:rec-1",
+        {"to": "delivery-manager", "item": "notice", "ref": "rec-1", "summary": "A Help Request ran out"},
+        NOW,
+    )
+    records = {"agents/delivery-manager/inbox.jsonl": [notice]}
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW)
+
+    # Assert
+    [row] = rows
+    assert (row.key, row.owner) == (f"item:{notice.id}", "delivery-manager")

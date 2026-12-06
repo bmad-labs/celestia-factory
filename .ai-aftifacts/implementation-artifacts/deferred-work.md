@@ -551,3 +551,6 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-20-every-obligation-has-an-owner-and-a-deadline.md`
   summary: `designs/tools/validate_json.py` reports six failures on `obligation.overdue.examples.json` and `turn.ended.examples.json`, because a full-record example is validated against the payload schema.
   evidence: medium. The same six failures reproduce at base `42232b30`; no `branch.pushed` file is named. Blocker: a design decision on payload versus full-record examples. Unblock: apply that decision to the validation tool or to the examples.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-20-every-obligation-has-an-owner-and-a-deadline.md`
+  summary: The health TTL skips every `runner:obligation:` problem, so an obligation problem whose sweep stops running neither archives nor routes; `recorded_problems` excludes the key and the digest never names it.
+  evidence: medium. `archive_stale_health_usecase.py` keeps the problem forever on the premise that the sweep removes it; a config fault or a rule raise before `_maintain_health` leaves it silent. Blocker: the lifetime of an obligation problem needs a design decision (keep forever, a longer TTL, or a sweep-liveness log). Unblock: a correct-course that states the lifetime and the liveness rule.

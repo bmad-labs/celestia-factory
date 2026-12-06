@@ -180,7 +180,6 @@ def _item_rows(records_by_log: Mapping[str, Sequence[Record]], settings: Timeout
                     opened_at,
                     deadline,
                     settled_by=SETTLED_BY["item"],
-                    ref=str(item.fields.get("ref") or ""),
                     summary=str(item.fields.get("summary") or ""),
                 )
             )
@@ -188,10 +187,8 @@ def _item_rows(records_by_log: Mapping[str, Sequence[Record]], settings: Timeout
 
 
 def _runner_reminder(item: Record) -> bool:
-    """True for a runner-written reminder, which opens no row: its wake is the tick's job (D16)."""
-    if item.request_id.startswith(OBLIGATION_KEY) or item.request_id.startswith(f"{RUNNER}:health-item:"):
-        return True
-    return item.agent == RUNNER and item.fields.get("item") in (NOTICE, HEALTH_ITEM)
+    """True for a reminder the sweep or the digest wrote, which opens no row: the tick re-wakes it (D16)."""
+    return item.request_id.startswith(OBLIGATION_KEY) or item.request_id.startswith(f"{RUNNER}:health-item:")
 
 
 def _item_settled(item: Record, ack: Record | None, owner: str, records: Sequence[Record]) -> bool:
@@ -407,32 +404,32 @@ def _building_rows(
         if not isinstance(sha, str) or not sha:
             continue
         state = states.get(story)
+        if state is None:
+            logger.warning("%s: a branch.pushed record has no state log; no building row", story)
+            continue
         newest = _newest_move(state)
         if newest is None:
-            logger.warning("%s: a branch.pushed record has no run state; the row uses the push agent", story)
-            owner = push.agent
-            opened_at = _moment(push.time)
-        else:
-            if _state(newest.fields.get("to")) not in (RunState.CLAIMED, RunState.BUILDING):
-                continue
-            run = Run.from_records(state)
-            if run.lab_id is not None:
-                owner = f"{run.lab_id}-{Role.DEV.value}"
-            else:
-                logger.warning("%s: a branch.pushed record names no Lab; the row uses the push agent", story)
-                owner = push.agent
-            if any(record.kind == BUILD_RESULT and record.fields.get("head") == sha for record in state):
-                continue
-            moved_at = _moment(newest.time)
-            pushed_at = _moment(push.time)
-            opened_at = max(pushed_at, moved_at) if pushed_at and moved_at else pushed_at or moved_at
+            logger.warning("%s: the state log holds no move; no building row", story)
+            continue
+        if any(record.kind == BUILD_RESULT and record.fields.get("head") == sha for record in state):
+            continue
+        if _state(newest.fields.get("to")) not in (RunState.CLAIMED, RunState.BUILDING):
+            continue
+        run = Run.from_records(state)
+        if run.lab_id is None:
+            logger.warning("%s: a branch.pushed record names no Lab; no building row", story)
+            continue
+        pushed_at = _moment(push.time)
+        moved_at = _moment(newest.time)
+        opened_at = max(pushed_at, moved_at) if pushed_at and moved_at else pushed_at or moved_at
         if opened_at is None:
+            logger.warning("%s: a branch.pushed record has no readable time; no building row", story)
             continue
         deadline = opened_at + timedelta(minutes=settings.build_result_wait_min)
         rows.append(
             Obligation(
                 f"run:{story}:building:{push.id}",
-                owner,
+                f"{run.lab_id}-{Role.DEV.value}",
                 push.id,
                 opened_at,
                 deadline,
@@ -571,4 +568,5 @@ def _moment(value: object) -> datetime | None:
         moment = datetime.fromisoformat(value)
     except ValueError:
         return None
+    # Every writer stamps an offset; a naive legacy line is read as UTC, not left to raise in the clock.
     return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)

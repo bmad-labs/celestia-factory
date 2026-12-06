@@ -38,6 +38,7 @@ from celestia.shared.domain.rules.health_digest import (
     last_digest,
     new_problems,
     recorded_problems,
+    request_key,
     stale_claims,
     stuck_labs,
     unanswered_help_requests,
@@ -802,3 +803,15 @@ def test_should_report_nothing_when_a_failed_staging_check_has_a_newer_green_att
 
     # Assert
     assert found == ()
+
+
+def test_should_keep_the_request_key_within_128_characters_for_a_long_suffix():
+    # Arrange
+    key = f"run:{'s' * 200}:building:rec-1"
+    suffix = f"health-item:{'d' * 200}"
+
+    # Act
+    result = request_key(key, suffix)
+
+    # Assert
+    assert len(result) <= 128

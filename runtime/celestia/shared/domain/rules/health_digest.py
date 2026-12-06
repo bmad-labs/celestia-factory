@@ -458,13 +458,16 @@ def request_key(key: str, suffix: str) -> str:
     """The idempotency key of one obligation write, never longer than the schema's 128 characters.
 
     The full obligation key stays in the record's `obligation` field. When the readable key would exceed
-    the request-id limit, a 16-character SHA-256 of the key stands in for it, so the id is deterministic and
-    a retry computes the same one.
+    the request-id limit, a 32-character SHA-256 of the key and suffix stands in for both, so the id is
+    deterministic and a retry computes the same one.
     """
     readable = f"{OBLIGATION_KEY}{key}:{suffix}"
     if len(readable) <= REQUEST_ID_LIMIT:
         return readable
-    return f"{OBLIGATION_KEY}{hashlib.sha256(key.encode('utf-8')).hexdigest()[:16]}:{suffix}"
+    digest = hashlib.sha256(f"{key}:{suffix}".encode()).hexdigest()[:32]
+    shortened = f"{OBLIGATION_KEY}{digest}"
+    assert len(shortened) <= REQUEST_ID_LIMIT
+    return shortened
 
 
 def _live_agent(
