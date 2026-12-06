@@ -1,7 +1,7 @@
 ---
 id: '9.19'
 title: 'Every turn ends with an outcome'
-status: 'ready-for-dev'
+status: 'in-progress'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '91952ac2'
@@ -283,4 +283,18 @@ Result: all three probes agree with the design. 9.19 may be built.
 
 ### Story
 
-Not built.
+Built (code only). Report: `report-builder-9-19.md`.
+
+Code: new `shared/domain/rules/turn_outcome.py`, `user_question.py`, `shared/files/repositories/obligation_logs.py`,
+the `sessions` requests/responses and `CheckTurnOutcomeUseCase`, `EndTurnUseCase`, `NoteTurnOutcomeUseCase`; the
+turn state on `Session`; the transport's `on_outcome`; `hook.turn-check` and `agent.turn.done` on the socket;
+the Stop hook's two calls; the 10 s Stop timeout in all seven settings; `--disallowedTools AskUserQuestion` in
+both launch argv builders; the turn-end paragraph in all seven Role skills. The plan's T1–T39 are done except
+T39 (the UAT run), which the leader runs.
+
+Gates: ruff format `1176 files already formatted`; ruff check `All checks passed!`; pytest `6906 passed`
+(baseline 6845); `node --test` 37 pass. Drift tests `2 passed`; `validate_json` on `02-factory-records`
+`BAD 0`; `check_records_negative.py` 492 cases, 0 wrongly accepted; `check_api.py` 49 methods, 0 problems.
+Four mutants from the plan were killed in an exported copy, then removed.
+
+UAT: **NOT RUN by the builder.** `TC-9.19-01` and the fixtures are untouched.
