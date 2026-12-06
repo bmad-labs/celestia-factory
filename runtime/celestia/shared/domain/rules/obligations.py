@@ -5,9 +5,10 @@ never stores a row; `overdue_actions` decides what the sweep does with a row who
 pure: the caller reads the files, writes the records and rings the owners.
 """
 
+import logging
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import PurePosixPath
 
 from celestia.shared.domain.constants.timings import RUNNER_LOOP_INTERVAL
@@ -25,10 +26,13 @@ from celestia.shared.domain.rules.health_digest import (
     HEALTH_ITEM,
     OBLIGATION_KEY,
     OBLIGATION_OVERDUE,
+    RUNNER,
     Problem,
 )
 from celestia.shared.domain.rules.inbox import ACKED, ITEM, NOTICE
 from celestia.shared.domain.types.health_problem import HealthProblem
+
+logger = logging.getLogger(__name__)
 
 PUSHES = "pushes.jsonl"
 ESCALATIONS = "escalations.jsonl"
@@ -38,6 +42,15 @@ HOLDOUT_RESULT = "holdout.result"
 VERDICT = "review.verdict"
 TURNS = "turns.jsonl"
 NOT_AN_OUTCOME = frozenset({"inbox.item", "inbox.acked", "session.started", "session.ended"})
+SETTLED_BY: Mapping[str, tuple[str, ...]] = {
+    "item": ("the owner's outcome after its ack",),
+    "claimed": ("a run.state-changed move",),
+    "building": ("a run.build-result at its sha", "a newer branch.pushed of the same Story"),
+    "validating": ("a holdout.result", "a run.state-changed move", "an Escalation on the Story"),
+    "reviewing": ("a review.verdict at its sha", "a run.state-changed move"),
+    "grading": ("a run.state-changed move",),
+    "parked": ("a run.state-changed move", "an Escalation on the Story"),
+}
 
 
 def open_obligations(
@@ -81,16 +94,20 @@ def overdue_actions(
             continue
         done = tuple(done_actions.get(row.key, ()))
         rings = [record for record in done if record.fields.get("action") == RERING]
+        health_done = any(record.fields.get("action") == HEALTH for record in done)
         deadline = _action_deadline(row, done, clock)
         if len(rings) < settings.rering_cap:
             if _ring_spaced(rings, clock):
                 actions.append(Action(row.key, RERING, len(rings) + 1, deadline))
-        elif not any(record.fields.get("action") == HEALTH for record in done):
+        elif not health_done:
             actions.append(Action(row.key, HEALTH, settings.rering_cap, deadline))
-        if not any(record.fields.get("action") == ESCALATION for record in done) and _escalation_due(
-            deadline, settings, clock
+        if (
+            len(rings) >= settings.rering_cap
+            and health_done
+            and not any(record.fields.get("action") == ESCALATION for record in done)
+            and _escalation_due(deadline, settings, clock)
         ):
-            actions.append(Action(row.key, ESCALATION, settings.rering_cap, deadline))
+            actions.append(Action(row.key, ESCALATION, len(rings), deadline))
     return tuple(actions)
 
 
@@ -144,6 +161,8 @@ def _item_rows(records_by_log: Mapping[str, Sequence[Record]], settings: Timeout
         for item in records:
             if item.kind != ITEM:
                 continue
+            if _runner_reminder(item):
+                continue
             to = item.fields.get("to")
             if not isinstance(to, str) or not to:
                 continue
@@ -153,8 +172,26 @@ def _item_rows(records_by_log: Mapping[str, Sequence[Record]], settings: Timeout
             if _item_settled(item, acked.get(item.id), to, all_records):
                 continue
             deadline = opened_at + timedelta(minutes=settings.item_outcome_wait_min)
-            rows.append(Obligation(f"item:{item.id}", to, item.id, opened_at, deadline))
+            rows.append(
+                Obligation(
+                    f"item:{item.id}",
+                    to,
+                    item.id,
+                    opened_at,
+                    deadline,
+                    settled_by=SETTLED_BY["item"],
+                    ref=str(item.fields.get("ref") or ""),
+                    summary=str(item.fields.get("summary") or ""),
+                )
+            )
     return rows
+
+
+def _runner_reminder(item: Record) -> bool:
+    """True for a runner-written reminder, which opens no row: its wake is the tick's job (D16)."""
+    if item.request_id.startswith(OBLIGATION_KEY) or item.request_id.startswith(f"{RUNNER}:health-item:"):
+        return True
+    return item.agent == RUNNER and item.fields.get("item") in (NOTICE, HEALTH_ITEM)
 
 
 def _item_settled(item: Record, ack: Record | None, owner: str, records: Sequence[Record]) -> bool:
@@ -171,20 +208,26 @@ def _item_settled(item: Record, ack: Record | None, owner: str, records: Sequenc
     if acked_at is None:
         return False
     return any(
-        _is_outcome(record, owner) and (_at := _moment(record.time)) is not None and _at > acked_at
+        _is_outcome(record, owner) and (_at := _moment(record.time)) is not None and _at >= acked_at
         for record in records
     )
 
 
 def _is_outcome(record: Record, owner: str) -> bool:
-    """True when `record` is an outcome the owner wrote (RD-14)."""
+    """True when `record` is an outcome the owner wrote (RD-14); `agent_id` wins over the envelope."""
     if record.kind == "channel.message":
         return record.fields.get("from") == owner
-    if record.agent != owner:
+    if owner_of(record) != owner:
         return False
     if record.kind == "turn.ended":
         return record.fields.get("next") == "none"
     return record.kind not in NOT_AN_OUTCOME
+
+
+def owner_of(record: Record) -> str:
+    """The Agent a record is about: its `agent_id` field wins, else the envelope `agent`."""
+    agent_id = record.fields.get("agent_id")
+    return agent_id if isinstance(agent_id, str) and agent_id else record.agent
 
 
 def _run_rows(
@@ -232,6 +275,7 @@ def _run_rows(
                 deadline,
                 story_id=named,
                 refusals=refusals_for_story,
+                settled_by=SETTLED_BY.get(str(state), ()),
             )
         )
     return rows
@@ -275,7 +319,10 @@ def _validating_owner(
     escalations,
 ) -> str | None:
     """The App Validator until its results are in and its session is idle; then the Delivery Manager (R10)."""
-    validator = f"{run.lab_id}-{Role.VALIDATOR.value}" if run.lab_id else Role.VALIDATOR.value
+    if run.lab_id is None:
+        logger.warning("%s: a validating move names no Lab; no obligation row", story)
+        return None
+    validator = f"{run.lab_id}-{Role.VALIDATOR.value}"
     sha = _sha(newest, run)
     results = [
         record
@@ -356,30 +403,52 @@ def _building_rows(
             newest_by_story[story] = record
     rows: list[Obligation] = []
     for story, push in newest_by_story.items():
-        state = states.get(story)
-        if state is None:
-            continue
-        lab_id = Run.from_records(state).lab_id
         sha = push.fields.get("sha")
-        if lab_id is None or not isinstance(sha, str) or not sha:
+        if not isinstance(sha, str) or not sha:
             continue
-        if any(record.kind == BUILD_RESULT and record.fields.get("head") == sha for record in state):
-            continue
-        opened_at = _moment(push.time)
+        state = states.get(story)
+        newest = _newest_move(state)
+        if newest is None:
+            logger.warning("%s: a branch.pushed record has no run state; the row uses the push agent", story)
+            owner = push.agent
+            opened_at = _moment(push.time)
+        else:
+            if _state(newest.fields.get("to")) not in (RunState.CLAIMED, RunState.BUILDING):
+                continue
+            run = Run.from_records(state)
+            if run.lab_id is not None:
+                owner = f"{run.lab_id}-{Role.DEV.value}"
+            else:
+                logger.warning("%s: a branch.pushed record names no Lab; the row uses the push agent", story)
+                owner = push.agent
+            if any(record.kind == BUILD_RESULT and record.fields.get("head") == sha for record in state):
+                continue
+            moved_at = _moment(newest.time)
+            pushed_at = _moment(push.time)
+            opened_at = max(pushed_at, moved_at) if pushed_at and moved_at else pushed_at or moved_at
         if opened_at is None:
             continue
         deadline = opened_at + timedelta(minutes=settings.build_result_wait_min)
         rows.append(
             Obligation(
                 f"run:{story}:building:{push.id}",
-                f"{lab_id}-{Role.DEV.value}",
+                owner,
                 push.id,
                 opened_at,
                 deadline,
-                story,
+                story_id=story,
+                settled_by=SETTLED_BY["building"],
             )
         )
     return rows
+
+
+def _newest_move(state: Sequence[Record] | None) -> Record | None:
+    """The newest `run.state-changed` of a Story's state log, or None when the log is absent or empty."""
+    if state is None:
+        return None
+    moves = [record for record in state if record.kind == "run.state-changed"]
+    return moves[-1] if moves else None
 
 
 def _with_unsettled_turns(
@@ -387,7 +456,7 @@ def _with_unsettled_turns(
 ) -> tuple[Obligation, ...]:
     """Set every row an Agent owns to overdue at the time its turn ended `unsettled` (AC 4, RD-15)."""
     turns = [
-        (record.fields.get("agent_id") or record.agent, _moment(record.time))
+        (owner_of(record), _moment(record.time))
         for path, records in records_by_log.items()
         if PurePosixPath(path).name == TURNS
         for record in records
@@ -502,4 +571,4 @@ def _moment(value: object) -> datetime | None:
         moment = datetime.fromisoformat(value)
     except ValueError:
         return None
-    return moment
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)

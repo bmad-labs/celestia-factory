@@ -1323,11 +1323,130 @@ def test_should_send_a_health_item_to_the_operations_director_for_an_obligation_
 
     # Assert
     [item] = records.records(inbox_log("operations-director"))
+    [dm_item] = [
+        record for record in records.records(inbox_log(DELIVERY_MANAGER)) if record.kind == "inbox.item"
+    ]
     [digest] = [record for path, record in records.appended if path == "health.jsonl"]
     assert (item.fields["to"], item.fields["item"], item.fields["ref"]) == (
         "operations-director",
         "health",
         digest.id,
     )
+    assert dm_item.fields["ref"] == digest.id
+    assert "stale-claim" in dm_item.fields["summary"]
+    assert key not in dm_item.fields["summary"]
+    assert key in item.fields["summary"]
+    assert "stale-claim" not in item.fields["summary"]
     assert WakeAgentCommand("operations-director", "health") in bus.commands
     assert "operations-director" in answer.to_data()["woken"]
+
+
+def test_should_keep_the_health_item_request_id_within_128_characters_for_a_long_obligation_key():
+    # Arrange
+    story = "s" * 70
+    key = f"run:{story}:validating:rec-1"
+    overdue = Record.create(
+        "runner",
+        OBLIGATION_OVERDUE,
+        f"{OBLIGATION_KEY}{key}:health",
+        {
+            "obligation": key,
+            "owner": DELIVERY_MANAGER,
+            "opened_by": "rec-1",
+            "deadline": (NOW - timedelta(minutes=1)).isoformat(timespec="seconds").replace("+00:00", "Z"),
+            "action": "health",
+            "attempt": 2,
+            "story_id": story,
+        },
+        NOW - timedelta(minutes=1),
+    )
+    health = FakeHealthProblems([HealthProblem(f"{OBLIGATION_KEY}{key}", "the row is overdue", NOW)])
+    records, _, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)], "obligations.jsonl": [overdue]},
+        awake=timedelta(minutes=20),
+        health=health,
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [item] = records.records(inbox_log("operations-director"))
+    [digest] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert len(item.request_id) <= 128
+    assert item.fields["ref"] == digest.id
+
+
+def test_should_write_no_second_operations_director_item_when_the_previous_one_is_unacked():
+    # Arrange
+    key = "run:1-2:validating:rec-1"
+    previous = _digest(
+        problems=[{"check": "obligation-overdue", "subject": key, "detail": "the row is overdue"}],
+        minutes_ago=20,
+    )
+    od_item = Record.create(
+        "runner",
+        "inbox.item",
+        f"{OBLIGATION_KEY}{key}:health-item:{previous.id}",
+        {
+            "to": "operations-director",
+            "item": "health",
+            "ref": previous.id,
+            "summary": "Health digest found obligation-overdue",
+        },
+        NOW - timedelta(minutes=19),
+    )
+    overdue = Record.create(
+        "runner",
+        OBLIGATION_OVERDUE,
+        f"{OBLIGATION_KEY}{key}:health",
+        {
+            "obligation": key,
+            "owner": DELIVERY_MANAGER,
+            "opened_by": "rec-1",
+            "deadline": (NOW - timedelta(minutes=1)).isoformat(timespec="seconds").replace("+00:00", "Z"),
+            "action": "health",
+            "attempt": 2,
+            "story_id": "1-2",
+        },
+        NOW - timedelta(minutes=1),
+    )
+    health = FakeHealthProblems([HealthProblem(f"{OBLIGATION_KEY}{key}", "the row is overdue", NOW)])
+    records, _, _, target = _case(
+        seeded={
+            "health.jsonl": [previous],
+            "obligations.jsonl": [overdue],
+            inbox_log("operations-director"): [od_item],
+        },
+        awake=timedelta(minutes=20),
+        health=health,
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    assert records.records(inbox_log("operations-director")) == [od_item]
+
+
+def test_should_write_the_dm_item_when_the_operations_director_inbox_is_unreadable():
+    # Arrange
+    previous = _digest(
+        problems=[{"check": "stale-claim", "subject": STORY, "detail": "claimed with no live Dev"}],
+        minutes_ago=20,
+    )
+    records, _, bus, target = _case(
+        seeded={"health.jsonl": [previous]},
+        awake=timedelta(minutes=20),
+        errors={inbox_log("operations-director"): OSError("the file is broken")},
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [item] = [
+        record for record in records.records(inbox_log(DELIVERY_MANAGER)) if record.kind == "inbox.item"
+    ]
+    assert item.fields["item"] == "health"
+    assert WakeAgentCommand(DELIVERY_MANAGER, "health") in bus.commands

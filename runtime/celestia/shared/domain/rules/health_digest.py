@@ -5,6 +5,7 @@ and decide when a digest is due. A problem is `(check, subject)`: the pair dedup
 later digest what is new.
 """
 
+import hashlib
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime
@@ -39,6 +40,7 @@ DEPENDENCY_UNREADABLE = "plan:depends-on-unreadable"
 HEALTH_PROBLEM = "health-problem"
 OBLIGATION_OVERDUE = "obligation-overdue"
 OBLIGATION_KEY = "runner:obligation:"
+REQUEST_ID_LIMIT = 128
 HEALTH_ITEM = "health"
 MESSAGE_ITEM = "message"
 RUNNER = "runner"
@@ -447,9 +449,22 @@ def digest_items(
             "ref": digest.id,
             "summary": summary(text),
         }
-        request_id = f"{OBLIGATION_KEY}{subject}:health-item:{digest.id}"
+        request_id = request_key(subject, f"health-item:{digest.id}")
         items.append(Record.create(RUNNER, ITEM, request_id, fields, now))
     return tuple(items)
+
+
+def request_key(key: str, suffix: str) -> str:
+    """The idempotency key of one obligation write, never longer than the schema's 128 characters.
+
+    The full obligation key stays in the record's `obligation` field. When the readable key would exceed
+    the request-id limit, a 16-character SHA-256 of the key stands in for it, so the id is deterministic and
+    a retry computes the same one.
+    """
+    readable = f"{OBLIGATION_KEY}{key}:{suffix}"
+    if len(readable) <= REQUEST_ID_LIMIT:
+        return readable
+    return f"{OBLIGATION_KEY}{hashlib.sha256(key.encode('utf-8')).hexdigest()[:16]}:{suffix}"
 
 
 def _live_agent(

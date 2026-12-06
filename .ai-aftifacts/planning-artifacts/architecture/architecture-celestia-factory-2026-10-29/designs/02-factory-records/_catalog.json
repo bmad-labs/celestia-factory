@@ -1361,7 +1361,7 @@
     "path": "pushes.jsonl",
     "class": "log",
     "schema": "P_BRANCH_PUSHED",
-    "writer": "runner, for the caller's `celestia push` (`agent.push`)",
+    "writer": "the caller's bound id, appended by the runner for its `celestia push`",
     "module": "github_writes",
     "when": "An Agent pushed its own branch to GitHub and the runner has the head SHA (AD-8, AD-26).",
     "readers": "The obligation sweep (the `building` row).",

@@ -23,7 +23,13 @@ from celestia.shared.domain.repositories.health_problem_repository import Health
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.rules.escalation import RUNNER, deadline_text
-from celestia.shared.domain.rules.health_digest import HEALTH_ITEM, OBLIGATION_KEY, OBLIGATION_OVERDUE
+from celestia.shared.domain.rules.github_writes import display_name_of
+from celestia.shared.domain.rules.health_digest import (
+    HEALTH_ITEM,
+    OBLIGATION_KEY,
+    OBLIGATION_OVERDUE,
+    request_key,
+)
 from celestia.shared.domain.rules.inbox import ACKED, ITEM, NOTICE, inbox_log, notice, summary
 from celestia.shared.domain.rules.obligations import open_obligations, overdue_actions
 from celestia.utils.factory_error import FactoryError
@@ -106,12 +112,11 @@ class SweepObligationsUseCase:
         if action.kind == "rering":
             self._ring(row, action, now)
             return True
-        self._write_overdue(row, action, now)
         self._escalate(row, action, now)
         return False
 
     def _ring(self, row: Obligation, action, now: datetime) -> None:
-        request_id = f"{OBLIGATION_KEY}{row.key}:{action.attempt}"
+        request_id = request_key(row.key, str(action.attempt))
         path = inbox_log(row.owner)
         if self._records.find_by_request_id(path, request_id) is None:
             item = notice(row.owner, request_id, row.opened_by, self._ring_summary(row), now)
@@ -124,7 +129,7 @@ class SweepObligationsUseCase:
 
     def _write_overdue(self, row: Obligation, action, now: datetime) -> None:
         suffix = str(action.attempt) if action.kind == "rering" else action.kind
-        request_id = f"{OBLIGATION_KEY}{row.key}:{suffix}"
+        request_id = request_key(row.key, suffix)
         if self._records.find_by_request_id(OBLIGATIONS, request_id) is not None:
             return
         fields: dict[str, object] = {
@@ -140,36 +145,39 @@ class SweepObligationsUseCase:
         self._records.append(OBLIGATIONS, Record.create(RUNNER, OBLIGATION_OVERDUE, request_id, fields, now))
 
     def _escalate(self, row: Obligation, action, now: datetime) -> None:
-        request_id = f"{OBLIGATION_KEY}{row.key}:escalation"
+        request_id = request_key(row.key, "escalation")
+        owner = self._display_name(row.owner)
         awaited = int(self._clock.awake_since(action.deadline).total_seconds // 60)
         question = (
-            f"{row.story_id or row.key} has waited {awaited} min for {row.owner} to "
+            f"{row.story_id or row.key} has waited {awaited} min for {owner} to "
             f"{self._settles(row)}. How should the Factory go on?"
         )
         context = (
             f"Opened by record {row.opened_by} at {deadline_text(row.opened_at)}. "
-            f"The runner rang {row.owner} {action.attempt} time(s). "
+            f"The runner rang {owner} {action.attempt} time(s). "
             f"The row has been overdue for {awaited} minutes."
         )
-        self._bus.execute(
-            OpenEscalationCommand(
-                agent_id=RUNNER,
-                role=Role.OPERATIONS_DIRECTOR,
-                request_id=request_id,
-                escalation_kind=EscalationKind.RESCUE,
-                question=question,
-                context=context,
-                options=(
-                    "Ring the owner again and keep waiting",
-                    "Restart the owner's session",
-                    "Park the Story",
-                ),
-                recommendation="Restart the owner's session: two rings got no outcome.",
-                default="The Story stays as it is and the runner keeps ringing once a loop.",
-                default_safe=True,
-                story_id=row.story_id,
+        if self._records.find_by_request_id(ESCALATIONS, request_id) is None:
+            self._bus.execute(
+                OpenEscalationCommand(
+                    agent_id=RUNNER,
+                    role=Role.OPERATIONS_DIRECTOR,
+                    request_id=request_id,
+                    escalation_kind=EscalationKind.RESCUE,
+                    question=question,
+                    context=context,
+                    options=(
+                        "Ring the owner again and keep waiting",
+                        "Restart the owner's session",
+                        "Park the Story",
+                    ),
+                    recommendation=f"Restart the owner's session: {action.attempt} rings got no outcome.",
+                    default="The Story stays as it is and the runner keeps ringing once a loop.",
+                    default_safe=True,
+                    story_id=row.story_id,
+                )
             )
-        )
+        self._write_overdue(row, action, now)
 
     def _maintain_health(self, obligations: Iterable[Obligation], now: datetime) -> None:
         """Add a health problem again for an open row that has a health record; remove every stale one."""
@@ -232,24 +240,22 @@ class SweepObligationsUseCase:
             return []
 
     def _ring_summary(self, row: Obligation) -> str:
-        return summary(f"Overdue: {self._settles(row)}; decide the next step")
+        owner = self._display_name(row.owner)
+        if row.summary:
+            return summary(f"Overdue: {row.summary}; {owner}, decide the next step")
+        return summary(f"Overdue: {self._settles(row)}; {owner}, decide the next step")
 
     def _settles(self, row: Obligation) -> str:
-        state = row.key.split(":")[2] if row.key.count(":") >= 2 else ""
-        what = {
-            "claimed": "the next run move",
-            "building": "a build result",
-            "validating": "a next step after the validation pass",
-            "reviewing": "a review verdict",
-            "grading": "the next run move",
-            "parked": "the next run move",
-        }.get(state, "an outcome")
+        what = " or ".join(row.settled_by) if row.settled_by else "an outcome"
         if row.story_id:
             return f"{what} for {row.story_id}"
         return what
 
     def _health_detail(self, row: Obligation) -> str:
-        return f"{row.key}: {self._settles(row)}; owner {row.owner} has not acted"
+        return f"{row.key}: {self._settles(row)}; {self._display_name(row.owner)} has not acted"
+
+    def _display_name(self, agent_id: str) -> str:
+        return display_name_of(agent_id, self._registry.sessions())
 
 
 def _done_actions(records: Sequence[Record]) -> dict[str, list[Record]]:

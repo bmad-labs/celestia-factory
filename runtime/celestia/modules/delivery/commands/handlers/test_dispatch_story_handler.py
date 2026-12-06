@@ -92,3 +92,15 @@ def test_should_clear_the_count_when_the_next_dispatch_succeeds():
 
     # Assert
     assert refusals.count("4-3") == 0
+
+
+def test_should_count_the_refusal_when_the_dispatch_reports_not_dispatched():
+    # Arrange
+    refusals = DispatchRefusals()
+    target = DispatchStoryHandler(StubDispatch(DispatchPresenter("4-3", False)), refusals)
+
+    # Act
+    target.execute(COMMAND)
+
+    # Assert
+    assert refusals.count("4-3") == 1
