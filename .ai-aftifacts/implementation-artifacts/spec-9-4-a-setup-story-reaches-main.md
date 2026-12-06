@@ -3,7 +3,7 @@ id: '9.4'
 title: 'A setup Story reaches main'
 status: 'in-review'
 epic: '9'
-review_loop_iteration: 1
+review_loop_iteration: 4
 baseline_commit: '48d90174'
 deferred:
   - summary: 'The sync proves a merged Setup PR from two facts: a canonical subject (`<id>:` or `<id> `) in this sync's own commits, and the branch `worktrees.json` records, whose changed content `main` must hold. A squash merge keeps no branch commit, so content is the proof that survives a refused sync and a hand-merge. It adds one read to `GitApi`, `commit_subjects(base, head)`.'
