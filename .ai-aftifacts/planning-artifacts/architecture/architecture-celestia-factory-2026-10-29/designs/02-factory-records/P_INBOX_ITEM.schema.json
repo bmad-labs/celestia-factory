@@ -31,7 +31,8 @@
         "user-reply",
         "user-review",
         "review-reply",
-        "user-issue"
+        "user-issue",
+        "review-request"
       ],
       "description": "What waits"
     },

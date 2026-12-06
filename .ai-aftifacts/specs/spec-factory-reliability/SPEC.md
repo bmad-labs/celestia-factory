@@ -180,6 +180,46 @@ that closes the gap, so the User can restart a run and trust what the screen and
     its own code and message, not as a GitHub write. `gh run list` and `gh run view` are reads. A write
     outside the worktree is refused with a message that says so, not "Protected".
 
+- **CAP-15 Every handoff has an owner the runner checks** (R10, R21, R8, R12)
+  - **intent:** No Story waits on a step that only a model remembers to take.
+  - **success:** When every Holdout Scenario or criterion result at a Story PR's head passes, the runner
+    sends the Review Lead one `review-request` item naming the PR and the SHA (RD-10); a test records two
+    passing results and the item appears once. The build-result reader reads a run in `claimed` or
+    `building` while a Dev session holds it, so a fix-loop head pushed without the `building` move is read
+    and the Delivery Manager is rung. When a setup Story passes validation, the runner assigns its Setup
+    PR to the User and posts one "ready for you to merge" comment. The health digest names a Story
+    validated with no review for 10 minutes, a dispatch refused 3 loops running, and a pushed head with no
+    build result for 10 minutes, each as one problem with the Story id.
+
+- **CAP-16 A setup Story ends when the User merges it** (R14, R11, R24, R6, R7)
+  - **intent:** A setup Story the User merged never holds a Lab, a parked slot or a Release.
+  - **success:** The `main` → `staging` sync that writes a setup Story's `done` also writes its run state
+    `merged` (`AD-7`), so it leaves the Lab's parked count; a DM merge request for a merged Setup PR
+    accepts the Story's recorded `setup/` branch. A dispatch checks that the Lab's Dev session is free
+    before it makes a worktree, and a launch that still fails removes the branch and worktree it made; a
+    test refuses a launch and the next dispatch of that setup Story starts. A setup worktree holds the
+    unit's `SPEC.md`, untracked. The Release report fires when every feature and fix Story of the unit is
+    merged, the same check as the retro notice, and lists any open setup Story with its PR (RD-11).
+
+- **CAP-17 Every User answer is heard, and each question is asked once** (R18, R22, R16, R14b, R1, R13)
+  - **intent:** The User answers a question once, in one place, and that answer always reaches an Agent.
+  - **success:** The runner watches an Escalation until its issue closes, so a User comment after the first
+    answer still becomes a `user-reply` item. A Silver PR keeps one Escalation: a new SHA comments on the
+    open issue, and the runner closes it when the PR merges or closes. The Silver Escalation names every
+    new package and its licence; the PO lists each Story's planned packages in `dependencies` (RD-8). An
+    Agent reads a PR's state before it escalates about that PR. `board_owner` (RD-7) is built, and
+    `board_project_number = 0` means no board: no sync and no health problem (RD-13).
+
+- **CAP-18 Gates and reviews stay stable** (R15, R17, R19, R23, R4, R9, R2, R5)
+  - **intent:** The same code gets the same gate and review answer, and no gate fails on files the Story
+    never wrote.
+  - **success:** The python preset's duplication check ignores `.venv`, `.claude`, `.factory-runtime`,
+    `_bmad`, `.ai-aftifacts` and `report/`. A graded PR stays mergeable when `staging` moved only by Ticket
+    Tree files (RD-12). The Review Lead gives each reviewer subagent the Story's plan entry. A spec at `done`
+    while the Dev session is live writes no build result: it is the override's commit before its flip. The guard lets a session write under its own
+    Claude Code scratchpad folder. Product commits carry no `Co-Authored-By` trailer. The start message
+    and the Plan PR template read correctly.
+
 ## Constraints
 
 - A fix that needs a spine decision stops and goes through `bmad-correct-course` before any code.
@@ -209,7 +249,9 @@ that closes the gap, so the User can restart a run and trust what the screen and
 
 A fresh court runs the documented demo end to end on `factory-lab` with no manual state edit: plan,
 claim, build, validate, review, merge. A `stop` and `start` in the middle of that run resumes it. The
-Labs tab, the Story state, and the budget total each match the records for the whole run.
+Labs tab, the Story state, and the budget total each match the records for the whole run. The User journey
+(`tests/uat/run/2026-12-03-journey/journey-map.md`) runs from the same reset with no operator workaround
+and ends with a Release report.
 
 ## Assumptions
 

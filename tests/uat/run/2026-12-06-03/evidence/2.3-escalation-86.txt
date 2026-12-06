@@ -1,0 +1,37 @@
+The runner can't record your merges of setup PRs #80/#82, so their Stories stay parked and fill Lab 1's parked cap. Fix…
+**[Asmoday · Operations Director]**
+
+**What happened**
+
+Your merges of #80 and #82 reached `staging` (the runner wrote `todo-cli.setup-readme: done` and `todo-cli.setup-gitignore: done`). But their runs are stuck at `parked`, and no Agent can move them.
+
+The only path to `merged` is the Delivery Manager's merge request. It refuses any PR not on a `story/<id>-` branch, and setup PRs use `setup/<slug>`:
+
+```python
+# execute_request_usecase.py, _story_branch
+if not branch_is_ours(story_id, state.head_branch):
+    raise FactoryError(ErrorCode.INPUT_INVALID, f"PR {state.number} comes from {state.head_branch}, not from `story/{story_id}-…`; ...")
+```
+
+The effect: a Lab may hold 2 parked Stories (`PARKED_STORIES_PER_LAB = 2`), and Lab 1 now holds 3 (setup-readme, setup-gitignore, and setup-pr-template from issue #85). Once `todo-cli.1` (PR #81) finishes, Lab 1's next claim is refused, which stops feature work in that Lab.
+
+A fix in the runtime: let `_story_branch` accept the Story's recorded setup branch (`setup_branches(...)` in `setup_worktree.py` already maps a setup Story to its branch), so the merged-PR shortcut records the merge.
+
+**What I need**
+
+The runner can't record your merges of setup PRs #80/#82, so their Stories stay parked and fill Lab 1's parked cap. Fix the runtime, or work around it with a second Lab?
+
+**Options**
+
+- Fix the runtime so a merged setup PR's merge request accepts its recorded `setup/` branch; the Delivery Manager then closes both Stories with a merge request
+- Work around it: the Delivery Manager opens a second Lab for the next Stories when Lab 1 hits the cap; the two setup Stories stay parked until the runtime is fixed
+
+**Recommendation**
+
+Fix the runtime. Every future setup Story you merge hits the same wall, and each one fills a parked slot for good.
+
+**Default if you do not answer by 2026-12-08T03:05:09Z**
+
+Work around it: the Delivery Manager opens a second Lab for the next Stories when Lab 1 hits the cap; the two setup Stories stay parked until the runtime is fixed (safe: the Factory uses it)
+
+<!-- factory-agent=operations-director; key=escalation:operations-director:f75b4c559a18 -->

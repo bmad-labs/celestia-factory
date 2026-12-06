@@ -1,0 +1,2 @@
+76	todo-cli.setup-pr-template: Add .github/pull_request_template.md	setup/add-github-pull-request-template-md	OPEN	2026-12-06T01:24:26Z
+75	wiki: publish 2026-12-06	wiki/2026-12-06	OPEN	2026-12-06T01:23:54Z

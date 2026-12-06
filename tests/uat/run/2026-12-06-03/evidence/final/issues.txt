@@ -1,0 +1,20 @@
+94	OPEN	README examples do not match what the app prints		2026-12-06T04:55:42Z
+90	OPEN	Approve merging PR 81? It is Silver.	factory:escalation	2026-12-06T04:02:56Z
+89	OPEN	Approve merging PR 81? It is Silver.	factory:escalation	2026-12-06T03:57:12Z
+86	CLOSED	The runner can't record your merges of setup PRs #80/#82, so their Stories stay parked and fill Lab 1's parked cap. Fix…	factory:escalation	2026-12-06T03:43:39Z
+85	CLOSED	The runner stranded setup Story todo-cli.setup-pr-template with its own leftover branch. Will you delete the leftover s…	factory:escalation	2026-12-06T03:07:06Z
+84	OPEN	Approve merging PR 81? It is Silver.	factory:escalation	2026-12-06T03:04:15Z
+83	CLOSED	Will you merge setup PRs #80 (README) and #82 (.gitignore) to main though CI is red, since main has no Python toolchain…	factory:escalation	2026-12-06T03:02:01Z
+79	CLOSED	The Factory's GitHub Project board (number 1) does not exist. Will you create it, or should the Factory run without a b…	factory:escalation	2026-12-06T02:33:24Z
+72	CLOSED	The daily budget guard stopped new Story claims at $90.28 of $100. Raise the budget or wait?	factory:escalation	2026-12-05T19:36:29Z
+65	CLOSED	todo-cli.setup cannot pass the Quality Contract, because the contract counts code-less changes as failures. Accept your…	factory:escalation	2026-12-05T19:08:25Z
+64	CLOSED	A setup Story can never reach in-review on its own (runner deadlock). May the Validator start todo-cli.setup (PR #63) w…	factory:escalation	2026-12-05T18:59:27Z
+56	CLOSED	PR #55 (a one-file .gitignore) cannot pass the Factory's checks on main. Do you review and merge it yourself?	factory:escalation	2026-12-06T02:14:21Z
+46	CLOSED	todo add accepts an empty task		2026-12-06T02:14:24Z
+44	CLOSED	Approve merging PR 40? It is Silver.	factory:escalation	2026-12-06T02:14:27Z
+33	CLOSED	The Factory cannot find its Projects board (#1 under thuantan2060). Where should the board live?	factory:escalation	2026-12-03T14:56:30Z
+32	CLOSED	The build skill is missing in Lab 1, so the Python Quality Contract Story cannot start. Should the Dev build the two co…	factory:escalation	2026-12-03T14:41:39Z
+31	CLOSED	Board sync fails: GitHub has no Projects v2 board #1 where the Factory looks. Which board should the Factory use?	factory:escalation	2026-12-03T14:41:43Z
+29	CLOSED	Every PR fails the quality checks because the Quality Contract is set for Node, not Python. How should we unblock PR #2…	factory:escalation	2026-12-03T14:41:47Z
+26	CLOSED	Today's Factory budget ($100) is spent. Raise it, or wait for tomorrow?	factory:escalation	2026-12-03T14:41:51Z
+25	CLOSED	Today's Factory budget is spent. Raise it, or wait for tomorrow?	factory:escalation	2026-12-03T14:41:54Z

@@ -1,0 +1,31 @@
+{
+  "id": "01a2499b-495d-7000-bae9-cff8da9a2b38",
+  "time": "2026-12-06T04:27:23.357Z",
+  "agent": "review-lead",
+  "kind": "review.verdict",
+  "request_id": "review-lead:verdict:93:f6a0403",
+  "pr": 93,
+  "sha": "f6a04032ee331f98cc73d63057744501d7f8dbcc",
+  "verdict": "send-back",
+  "review_url": "https://github.com/bmad-labs/celestia-factory-test/pull/93#pullrequestreview-6208377871",
+  "findings": [
+    {
+      "n": 1,
+      "path": ".ai-aftifacts/specs/spec-todo-cli/RETROSPECTIVE.md",
+      "line": 73,
+      "severity": "should-fix",
+      "cites": "RETROSPECTIVE.md › Finding 11 (source: stories/3-complete-a-task.md Review Triage Log; reviews/92/d7ac9a9….json finding 1)",
+      "text": "This action item does not match finding 11, so it would not stop the problem happening again. The Dev did not reject a Review Lead finding: the Dev's own Review Triage Log rejected its own reviewer's newline finding as \"input nobody types\" before the PR reached review, and the Review Lead then raised it as blocking. Reword it to: \"**Dev role:** in the Review Triage Log, never reject a finding that breaks a rule in the Story's frozen block; fix it, or ask the User to waive it. Only the User waives a frozen rule.\"",
+      "comment_id": 4815104588
+    },
+    {
+      "n": 2,
+      "path": ".ai-aftifacts/specs/spec-todo-cli/RETROSPECTIVE.md",
+      "line": 58,
+      "severity": "suggestion",
+      "cites": "RETROSPECTIVE.md › Behavior verification; runner review packet for PR #92 at 7c20f39",
+      "text": "\"The Validator also recorded Holdouts H-1 to H-4 as pass at this SHA\" follows a check run at staging `42f7298`, but the Validator validated the PR head `7c20f39`, not the staging squash commit. Name the SHA: \"at PR #92's head `7c20f39`, squashed into `42f7298`\".",
+      "comment_id": 4815104592
+    }
+  ]
+}
