@@ -1,0 +1,68 @@
+{
+  "id": "01a24963-163c-7103-a73f-27a6bcb1f03a",
+  "time": "2026-12-06T03:26:00.252Z",
+  "agent": "review-lead",
+  "kind": "review.verdict",
+  "request_id": "review-lead:verdict:81:ea3d02b",
+  "story_id": "todo-cli.1",
+  "pr": 81,
+  "sha": "ea3d02bb931b3148093e5492a61b1e1d82c8150a",
+  "verdict": "send-back",
+  "review_url": "https://github.com/bmad-labs/celestia-factory-test/pull/81#pullrequestreview-6208071579",
+  "findings": [
+    {
+      "n": 1,
+      "path": "pyproject.toml",
+      "line": 45,
+      "severity": "blocking",
+      "cites": "quality.toml › checks.coverage-changed-lines (Protected: only the User loosens a threshold); Story › Acceptance Criteria 1",
+      "text": "`source = [\"todo\"]` also measures the tests, because they sit in `todo/` (`todo/test_*.py`). Test lines always run, so they count as covered and pad the changed-lines percentage. That quietly loosens the 80% threshold for this Story and every later one. Leave the tests out of the measurement:\n\n```toml\n[tool.coverage.run]\nsource = [\"todo\"]\nomit = [\"todo/test_*.py\"]\n```\n\nThen confirm diff-cover still reports at least 80% for the app code.",
+      "comment_id": 4814885426
+    },
+    {
+      "n": 2,
+      "path": ".jscpd.json",
+      "line": 1,
+      "severity": "should-fix",
+      "cites": "factory-plan.yaml › todo-cli.1 › touches",
+      "text": "This file is outside the Story's `touches` (`pyproject.toml`, `uv.lock`, `main.py`, `todo/**`), and the Story's Files changed list leaves it out. It was added on the Delivery Manager's fix list, so the file itself stays. The plan must catch up: the PO adds `.jscpd.json` to todo-cli.1's `touches` in a Plan PR, and the Dev lists the file, and why it exists, under Auto Run Result › Files changed.",
+      "comment_id": 4814885430
+    },
+    {
+      "n": 3,
+      "path": "todo/cli.py",
+      "line": 15,
+      "severity": "should-fix",
+      "cites": "design.md › Modules (\"one branch per command\")",
+      "text": "One condition both picks the command and checks `add`'s arguments: `if args and args[0] == \"add\" and len(args) == 2 and args[1].strip():`. Stories 2 and 3 would have to take it apart to add `list` and `done`. Since this PR is going back anyway, dispatch on the command first and check the text inside the `add` branch, with the usage message as the fall-through.",
+      "comment_id": 4814885433
+    },
+    {
+      "n": 4,
+      "path": "todo/test_cli.py",
+      "line": 82,
+      "severity": "suggestion",
+      "cites": "design.md › Tests",
+      "text": "`test_default_path_is_next_to_the_package` rebuilds the same expression as `store.py` line 9 (`Path(...).resolve().parent.parent / \"todo.json\"`), so it fails only if someone edits one copy and not the other. Assert against a fixed place, such as the folder that holds `pyproject.toml`, or drop the test.",
+      "comment_id": 4814885434
+    },
+    {
+      "n": 5,
+      "path": "todo/test_store.py",
+      "line": 24,
+      "severity": "suggestion",
+      "cites": "design.md › Tests",
+      "text": "`test_wrong_shape_loads_empty` checks four inputs in one loop, so the first failure hides the rest and doesn't name the input that broke. Use `@pytest.mark.parametrize`, as `test_cli.py` already does.",
+      "comment_id": 4814885437
+    },
+    {
+      "n": 6,
+      "path": ".ai-aftifacts/specs/spec-todo-cli/stories/1-add-a-task.md",
+      "line": 78,
+      "severity": "suggestion",
+      "cites": "Story › Review Triage Log",
+      "text": "The builder's notes don't match the code or themselves:\n- This line claims 17 findings, 11 of them low, but the log lists 15 entries, 9 of them low.\n- The Auto Run Result says 14 were rejected, but the log shows 12.\n- Line 66 says the console script is \"wrapped\", but `pyproject.toml` points straight at `todo.cli:main`.\n\nCorrect the counts and the wording so the next reader can trust the notes.",
+      "comment_id": 4814885440
+    }
+  ]
+}

@@ -51,7 +51,12 @@
     },
     "board_project_number": {
       "type": "integer",
-      "minimum": 1
+      "minimum": 0,
+      "description": "The Projects v2 board; 0 means no board: no board sync and no board health problem (RD-13)"
+    },
+    "board_owner": {
+      "type": "string",
+      "description": "Owner of the Projects v2 board: the User's login, or the org for an org-owned repo; empty = user_github_login (RD-7)"
     },
     "app_start_command": {
       "type": "string",
@@ -106,7 +111,7 @@
     },
     "timeouts": {
       "type": "object",
-      "description": "RD-1: the three waits the runner reports, in minutes; absent means the defaults",
+      "description": "RD-1: the waits the runner reports, in minutes or loops; absent means the defaults",
       "properties": {
         "busy_no_progress_min": {
           "type": "integer",
@@ -122,6 +127,51 @@
           "type": "integer",
           "minimum": 1,
           "description": "A meter reading older than this many minutes is ignored for the plan windows only (default 5)"
+        },
+        "review_wait_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A Story PR whose head passed validation and has no `reviewing` move after this many minutes is one health problem naming the Story (default 10)"
+        },
+        "build_result_wait_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A Story whose Dev pushed a head with no build result after this many minutes is one health problem naming the Story (default 10)"
+        },
+        "dispatch_refusal_loops": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A Story whose dispatch was refused this many runner loops in a row is one health problem naming the Story and the refusal (default 3)"
+        },
+        "item_outcome_wait_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "An inbox item whose recipient recorded no outcome after acking it for this many minutes is an overdue obligation (AD-26) (default 10)"
+        },
+        "review_verdict_wait_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A Story in `reviewing` with no verdict after this many minutes is an overdue obligation of the Review Lead (default 30)"
+        },
+        "grade_wait_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A Story in `grading` with no next move after this many minutes is an overdue obligation of the Delivery Manager (default 10)"
+        },
+        "parked_wait_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A Story parked with no open Escalation for this many minutes is an overdue obligation of the Delivery Manager (default 30)"
+        },
+        "rering_cap": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Rings of the owner of one overdue obligation before it becomes a health problem (default 2)"
+        },
+        "escalate_after_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Minutes after an obligation's deadline before the runner opens an Escalation to the User (default 30)"
         }
       },
       "additionalProperties": false

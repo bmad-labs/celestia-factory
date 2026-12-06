@@ -1,0 +1,50 @@
+{
+  "id": "01a24993-3b89-74c5-8c85-7692296b6df7",
+  "time": "2026-12-06T04:18:35.529Z",
+  "agent": "review-lead",
+  "kind": "review.verdict",
+  "request_id": "review-lead:verdict:92:d7ac9a9",
+  "story_id": "todo-cli.3",
+  "pr": 92,
+  "sha": "d7ac9a90056ab1fc083a0b561e7c0d3a91132568",
+  "verdict": "send-back",
+  "review_url": "https://github.com/bmad-labs/celestia-factory-test/pull/92#pullrequestreview-6208334402",
+  "findings": [
+    {
+      "n": 1,
+      "path": "todo/cli.py",
+      "line": 39,
+      "severity": "blocking",
+      "cites": "Story › Boundaries & Constraints › Always (\"An unknown or non-numeric `n` prints one line on stderr and exits 1\")",
+      "text": "`print(f\"error: not a task number: {raw}\", file=sys.stderr)` echoes the argument as given, so `todo done $'1\\n2'` prints two lines on stderr. The Review Triage Log (line 77) rejects this as \"input nobody types\", but the rule sits in the frozen block, so only the User can waive it. Use `{raw!r}` (or leave the argument out), and add a newline case such as `\"1\\n2\"` to `test_done_rejects_bad_input` that asserts stderr is one line.",
+      "comment_id": 4815071033
+    },
+    {
+      "n": 2,
+      "path": "todo/cli.py",
+      "line": 42,
+      "severity": "should-fix",
+      "cites": "design.md › Modules (cli.py: errors on stderr and exit 1); maintainability",
+      "text": "The comment explains `int()`'s 4300-digit limit, but the code cuts off at 18 and never says why 18. The cut-off also counts leading zeros: `\"0\" * 17 + \"1\"` is task 1, while `\"0\" * 18 + \"1\"` is \"no task\". Strip leading zeros before the length check, and name the limit with a comment that says what it guards, for example `MAX_DIGITS = 18  # far past any real list; keeps int() cheap`.",
+      "comment_id": 4815071036
+    },
+    {
+      "n": 3,
+      "path": ".ai-aftifacts/specs/spec-todo-cli/stories/3-complete-a-task.md",
+      "line": 113,
+      "severity": "should-fix",
+      "cites": "Story › Boundaries & Constraints › Always; builder notes must agree with themselves",
+      "text": "The Summary (line 100) says a non-numeric `n` prints one line on stderr, while Residual risks (this line) says a non-numeric argument with a newline prints over several lines. Once the blocking finding is fixed, update this line and the rejected entries at lines 77 and 79 so the notes match the code.",
+      "comment_id": 4815071041
+    },
+    {
+      "n": 4,
+      "path": "todo/cli.py",
+      "line": 45,
+      "severity": "suggestion",
+      "cites": "design.md › Modules; maintainability",
+      "text": "`error: no task {raw[:40]}` cuts the argument at an unexplained 40 characters, while the message on line 39 does not cut it at all. With leading zeros stripped (finding 2), print the parsed number here, `error: no task {number}`, or format the argument by one rule in both messages.",
+      "comment_id": 4815071043
+    }
+  ]
+}

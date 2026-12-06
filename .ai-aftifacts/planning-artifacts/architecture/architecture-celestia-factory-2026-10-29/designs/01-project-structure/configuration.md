@@ -19,7 +19,7 @@ key refuses the start with `CF604`; a wrong value, an unknown key or a missing P
 | `factory_wiki_path` | path | `docs/wiki/` | Where the runner publishes the Factory Wiki on `staging` (D17, AD-4) |
 | `github_app_id` | integer | — (required) | The one Factory App in the MVP, acting as bot and gate (AD-14); post-MVP `bot_app_id` and `gate_app_id` |
 | `github_installation_id` | integer | — (required) | NEW: installation on the product repo, needed to mint tokens |
-| `board_project_number` | integer | — (required) | NEW: the Projects v2 board (FR-6) |
+| `board_project_number` | integer | — (required) | NEW: the Projects v2 board (FR-6); `0` means no board: no board sync and no board health problem (RD-13) |
 | `board_owner` | string | `user_github_login` | Owner of the Projects v2 board: the User's login, or the org for an org-owned repo (FR-6, RD-7) |
 | `app_start_command` | string | from the stack preset; `""` = not set (D28) | How the App Validator starts the app in a Lab worktree (FR-1) |
 | `app_env_keys` | list of strings | `[]` | Keychain items the runner loads into `secrets/` for the app under test (AD-22) |
@@ -97,6 +97,15 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | Shutdown grace | 10 s SIGTERM → SIGKILL | AD-1 |
 | Busy without progress | 5 min (`busy_no_progress_min`) | A `busy` Agent is one health problem naming the Agent and its oldest child command when either its unacked inbox items and transcript have not moved for this long, or that child command has run this long with or without unacked items. Nothing is killed. Matches FR-34's 5-minute ladder |
 | Build PR wait | 15 min (`build_pr_wait_min`) | After a Dev spec reaches `in-review`, the runner waits this long for the remote branch to hold `HEAD` and an open Story PR to have it; then the result is `blocked` with the reason `no PR at <head>` |
+| Review wait | 10 min (`review_wait_min`) | A Story PR whose head passed validation with no `reviewing` move for this long is one health problem naming the Story (R10, R12); the runner already sent the `review-request` item, so this catches a lost one |
+| Build result wait | 10 min (`build_result_wait_min`) | A Story whose Dev pushed a head with no build result for this long is one health problem naming the Story (R21, R12) |
+| Dispatch refusal loops | 3 loops (`dispatch_refusal_loops`) | A dispatch refused this many runner loops in a row is one health problem naming the Story and the refusal (R11, R12); about 3 min at the 60 s loop |
+| Item outcome wait | 10 min (`item_outcome_wait_min`) | An acked inbox item with no outcome from its recipient for this long is an overdue obligation (AD-26, `09-story-pipeline/obligations.md`) |
+| Review verdict wait | 30 min (`review_verdict_wait_min`) | A Story in `reviewing` with no verdict for this long is overdue for the Review Lead; a review with a fresh reviewer subagent takes 2 to 5 min in the 2026-12-06 run |
+| Grade wait | 10 min (`grade_wait_min`) | A Story in `grading` with no next move for this long is overdue for the Delivery Manager |
+| Parked wait | 30 min (`parked_wait_min`) | A Story parked with no open Escalation for this long is overdue for the Delivery Manager |
+| Re-ring cap | 2 rings (`rering_cap`) | Rings of an overdue obligation's owner before it becomes one `obligation-overdue` health problem |
+| Escalate after | 30 min (`escalate_after_min`) | After an obligation's deadline, how long before the runner opens one Escalation to the User |
 | Metric reading stale | 5 min (`metric_reading_stale_min`) | AD-13: a meter reading older than this is ignored for the plan windows only |
 | `send-keys` quiet time | 5 min of no client key activity | AD-12 |
 | Status-line refresh | 30 s | AD-13: updates during long subagent runs and idle time |

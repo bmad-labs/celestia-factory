@@ -87,7 +87,7 @@
           {
             "type": "command",
             "command": "/Users/tannt/.celestia/tannt-shop/bin/celestia-hook stop",
-            "timeout": 5
+            "timeout": 10
           }
         ]
       }

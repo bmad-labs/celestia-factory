@@ -639,7 +639,7 @@ Your Role may call these commands, and no other. The runner refuses any other wi
 
 <!-- commands:start -->
 `diary add`, `memory add`, `memory list`, `memory retire`, `handover write`, `final-save`,
-`wiki propose`, `channel create`, `channel add-member`, `channel post`, `inbox`,
+`turn done`, `wiki propose`, `channel create`, `channel add-member`, `channel post`, `inbox`,
 `help-request open`, `help-request reply`, `help-request move-up`, `decision record`,
 `worktree list`, `push`, `pr open`, `comment`, `issue open`, `records tail`, `records search`,
 `records show`

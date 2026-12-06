@@ -638,6 +638,93 @@
     "command": "celestia final-save"
   },
   {
+    "name": "agent.turn.done",
+    "transport": "rpc",
+    "group": "memory",
+    "module": "sessions",
+    "controller": "SessionsController",
+    "useCase": "EndTurnUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director",
+      "dev",
+      "validator"
+    ],
+    "requirements": "AD-26, FR-34",
+    "description": "Say that nothing comes next after this turn, and why. Use it only when no handoff, move, request, Help Request or Escalation is right; the Stop contract then lets the turn end.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "Why nothing comes next, in your own words"
+        }
+      },
+      "required": [
+        "request_id",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "record_id": {
+          "$ref": "common:uuid7"
+        }
+      },
+      "required": [
+        "record_id"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF104",
+        "Request id reused with other input"
+      ],
+      [
+        "CF301",
+        "The record file stayed locked"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Nothing comes next",
+        "request": {
+          "request_id": "review-lead:turn:0001",
+          "reason": "The DM's message was a thank-you; no PR waits for my review."
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "record_id": "0199a6f0-0101-7000-8000-000000000101"
+          }
+        }
+      }
+    ],
+    "command": "celestia turn done"
+  },
+  {
     "name": "agent.wiki.propose",
     "transport": "rpc",
     "group": "wiki",
@@ -5900,6 +5987,112 @@
           "code": "CF000",
           "message": "Done",
           "data": {}
+        }
+      }
+    ]
+  },
+  {
+    "name": "hook.turn-check",
+    "transport": "rpc",
+    "group": "hook",
+    "module": "sessions",
+    "controller": "SessionsController",
+    "useCase": "CheckTurnOutcomeUseCase",
+    "callers": [
+      "hook"
+    ],
+    "requirements": "AD-26, FR-34, FR-17",
+    "description": "An Agent turn is ending; the runner checks the turn-end contract and answers block with a reason, or nothing.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "session_id": {
+          "$ref": "common:sessionId",
+          "description": "Claude Code session id from the hook input"
+        },
+        "stop_hook_active": {
+          "type": "boolean",
+          "description": "True when Claude is already continuing because of a stop hook"
+        },
+        "last_assistant_message": {
+          "type": "string",
+          "maxLength": 20000,
+          "description": "The turn's last assistant text, cut at 20000 characters"
+        },
+        "background_tasks": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Count of the hook input's background_tasks entries"
+        }
+      },
+      "required": [
+        "session_id",
+        "stop_hook_active",
+        "background_tasks"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "enum": [
+            "block"
+          ],
+          "description": "Present only when the turn must go on"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "What is missing: the open obligations, the Role's outcome commands and `celestia turn done`, or the rule that the User is asked only through an Escalation"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF101",
+        "Input does not match the schema"
+      ],
+      [
+        "CF207",
+        "Unknown session"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Turn has an outcome",
+        "request": {
+          "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+          "stop_hook_active": false,
+          "last_assistant_message": "I asked Neuvillette to review PR #81 at 3f5ea07.",
+          "background_tasks": 0
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {}
+        }
+      },
+      {
+        "title": "Turn with no outcome",
+        "request": {
+          "session_id": "7a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+          "stop_hook_active": false,
+          "last_assistant_message": "Keqing validated todo-cli.1, so I am waiting for the review.",
+          "background_tasks": 0
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "decision": "block",
+            "reason": "This turn recorded no outcome. Open: item 0199a6f0-0042 (todo-cli.1 passed validation at d049ace). Decide the next step: a SendMessage to the Agent who should act, celestia run set, celestia help-request open, celestia escalation open, or celestia turn done --reason if nothing comes next."
+          }
         }
       }
     ]

@@ -1,0 +1,8 @@
+431	0	dev.celestia.bmad-labs-celestia-factory-test.runner
+431 /opt/homebrew/bin/uv run --no-project /Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/f4d50dd523f10e54289602462974c1d254bc8560/celestia/apps/runner_app.py --home /Users/admin/.celestia/bmad-labs-celestia-factory-test --repo bmad-labs/celestia-factory-test
+615 /Users/admin/.cache/uv/environments-v2/runner-app-9923e81c39248f5e/bin/python /Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/f4d50dd523f10e54289602462974c1d254bc8560/celestia/apps/runner_app.py --home /Users/admin/.celestia/bmad-labs-celestia-factory-test --repo bmad-labs/celestia-factory-test
+{
+  "sha": "f4d50dd523f10e54289602462974c1d254bc8560",
+  "digest": "aedd2b7d9c5d1e540836d8e14081f86b95e2c2ac9526078bc33275bda809b658",
+  "deployed_at": "2026-12-06T00:51:10Z"
+}

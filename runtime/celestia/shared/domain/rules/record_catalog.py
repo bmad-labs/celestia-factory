@@ -140,4 +140,16 @@ RECORDS: tuple[dict[str, object], ...] = (
         "root": "factory",
         "path": "runner/sleeps.jsonl",
     },
+    {
+        "name": "turns",
+        "kinds": ("turn.ended",),
+        "root": "agent",
+        "path": "turns.jsonl",
+    },
+    {
+        "name": "obligations",
+        "kinds": ("obligation.overdue",),
+        "root": "factory",
+        "path": "obligations.jsonl",
+    },
 )

@@ -184,6 +184,22 @@
     "exit_code": 0
   },
   {
+    "event": "Stop",
+    "input": {
+      "session_id": "7a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+      "cwd": "/Users/tannt/.celestia/tannt-shop/work/delivery-manager",
+      "hook_event_name": "Stop",
+      "stop_hook_active": false,
+      "last_assistant_message": "Keqing validated todo-cli.1, so I am waiting for the review.",
+      "background_tasks": []
+    },
+    "exit_code": 0,
+    "stdout": {
+      "decision": "block",
+      "reason": "This turn recorded no outcome. Open: item 0199a6f0-0042 (todo-cli.1 passed validation at d049ace). Decide the next step: a SendMessage to the Agent who should act, celestia run set, celestia help-request open, celestia escalation open, or celestia turn done --reason if nothing comes next."
+    }
+  },
+  {
     "event": "PreCompact",
     "input": {
       "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",

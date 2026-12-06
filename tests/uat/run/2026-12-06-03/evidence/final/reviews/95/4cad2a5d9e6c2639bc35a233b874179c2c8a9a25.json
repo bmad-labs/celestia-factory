@@ -1,0 +1,12 @@
+{
+  "id": "01a249ae-25ad-77bf-8a23-0dcf58c838b2",
+  "time": "2026-12-06T04:47:59.405Z",
+  "agent": "review-lead",
+  "kind": "review.verdict",
+  "request_id": "review-lead:verdict:95:4cad2a5d9e6c",
+  "pr": 95,
+  "sha": "4cad2a5d9e6c2639bc35a233b874179c2c8a9a25",
+  "verdict": "approve",
+  "review_url": "https://github.com/bmad-labs/celestia-factory-test/pull/95#pullrequestreview-6208516533",
+  "findings": []
+}

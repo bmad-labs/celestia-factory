@@ -140,7 +140,7 @@ development_status:
   8-5-the-sign-in-can-be-read-before-the-first-start: done  # 2a1eac7
   8-6-the-court-opens-as-one-window-with-two-tabs: done  # 808116f
   epic-8-retrospective: done  # epic-8-retro-2026-11-30.md
-  epic-9: done  # all 14 Stories merged; retro epic-9-retro-2026-12-06.md
+  epic-9: in-progress  # 9.15-9.18 from the 2026-12-06 journey re-run (sprint-change-proposal-2026-12-06-journey-rerun.md)
   9-1-a-stop-notice-ends-with-its-session: done  # merged 9-1
   9-2-a-celestia-call-never-waits-on-its-own-input: done  # c787e17
   9-3-the-build-result-waits-for-the-pr-and-wakes-the-app-validator: done  # 6d9e69c
@@ -155,6 +155,12 @@ development_status:
   9-12-gates-judge-the-real-thing: done  # 48d90174
   9-13-the-runner-runs-the-code-it-deployed: done  # merged 9-13
   9-14-guards-judge-the-command-not-its-text: done  # merged 9-14
+  9-15-every-handoff-has-an-owner-the-runner-checks: ready-for-dev
+  9-16-a-setup-story-ends-when-the-user-merges-it: ready-for-dev
+  9-17-every-user-answer-is-heard-and-each-question-is-asked-once: ready-for-dev
+  9-18-gates-and-reviews-stay-stable: ready-for-dev
+  9-19-every-turn-ends-with-an-outcome: ready-for-dev
+  9-20-every-obligation-has-an-owner-and-a-deadline: ready-for-dev
   epic-9-retrospective: done  # epic-9-retro-2026-12-06.md (accepted-with-open-items)
 action_items:
   - id: RETRO-1-01
