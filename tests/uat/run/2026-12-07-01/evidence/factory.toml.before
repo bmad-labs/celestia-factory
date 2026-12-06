@@ -1,0 +1,19 @@
+# .factory-runtime/config/factory.toml — the User's settings (AD-22). Protected: changed only by a PR the User merges.
+# Read by the runner at start and at every deploy; an empty required key refuses the start (CF604).
+budget_usd_per_day = 250.0                      # raised for the 9.20 UAT and journey
+max_labs = 5                                  # FR-7
+active_term_set = "teyvat"                    # FR-37; a file in term-sets/
+always_review = []                            # Silver risk-flag areas (FR-33), as globs
+user_priorities_path = "docs/priorities.md"                     # required; the User Priorities file (FR-28)
+user_github_login = "thuantan2060"                        # required; assignee of Escalations and reports (FR-17)
+github_app_id = 5556412                            # required; the one Factory App in the MVP (AD-14)
+github_installation_id = 177260101                   # required; to mint installation tokens
+board_project_number = 1                     # required; the Projects v2 board (FR-6)
+app_start_command = "uv run main.py"          # from the stack preset; "" = not set (D28); how the App Validator starts the app (FR-1)
+app_env_keys = []                             # keychain items loaded for the app under test only (AD-22)
+claude_code_version = "2.1.308"               # pinned; start refuses on drift (CF605)
+factory_wiki_path = "docs/wiki/"              # where the Factory Wiki is published on staging (D17)
+open_iterm_on_start = true                     # D26: the UAT run wants the view
+allow_main_merge = false                      # [POST-MVP] AD-24; the MVP refuses true
+allow_production_deploy = false               # [POST-MVP] AD-24; the MVP refuses true
+

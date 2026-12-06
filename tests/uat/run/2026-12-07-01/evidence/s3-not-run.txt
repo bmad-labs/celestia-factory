@@ -1,0 +1,1 @@
+Scenario 3 NOT RUN: STORY3=todo-cli.6 never dispatched. runs/ holds only todo-cli.4, which is stuck at validating. The required restart is also blocked by grade.readiness request-id reuse. No obligation.overdue record can be written anyway (defect below).

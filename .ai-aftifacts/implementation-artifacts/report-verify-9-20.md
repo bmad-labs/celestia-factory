@@ -1,18 +1,18 @@
 # Verifier report — Story 9.20
 
-Final small patch. Branch `feat/epic-9-reliability`. Base `42232b30`; round-3 head `43aa1e63`; product
-`e8c231721c3f58a71faa0980a3024536a826ba6f`; docs head
-`48908e2d3d65b78ce78fa696d377d153786f91ed`.
+UAT-driven fixes. Branch `feat/epic-9-reliability`. Base `42232b30`; product
+`e3e5c2b3bbfd6f724a556f251496b5329ff162c0`; docs `d777d859` plus the payload proposal, final docs head
+`e657bb363ea7ff043cc948bca78ef774c92d187c`.
 
-Reports: `review-blind-hunter-r4-s9-20.md`, `review-edge-cases-r4-s9-20.md`,
-`review-verification-gap-r4-s9-20.md`; builder fix report `report-builder-9-20-fix4.md`.
+Reports: `report-builder-9-20-uatfix.md`, `sprint-change-proposal-2026-12-07-payload-envelope-schemas.md`.
+UAT run: `tests/uat/run/2026-12-07-01/`.
 
-No product code or design file was edited by this verifier. The UAT case's scenario-1 bullet was patched
-(section 6). The two dirty submodule pointers under `tests/uat/run/2026-11-10-01/` were already there.
+No product code, design file, Story spec or UAT case was edited by this verifier. The two dirty submodule
+pointers under `tests/uat/run/2026-11-10-01/` were already there.
 
 ## 1. Gates
 
-Run once from the repository root at `48908e2d`.
+Run once from the repository root at `e657bb36`.
 
 ### 1. `uv run --no-project --with ruff==0.17.3 ruff format --check`
 
@@ -31,7 +31,7 @@ EXIT:0
 ### 3. `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest`
 
 ```text
-6842 passed in 411.03s (0:06:51)
+6845 passed in 412.67s (0:06:52)
 EXIT:0
 ```
 
@@ -43,94 +43,114 @@ pass 37
 fail 0
 ```
 
-Counts match the builder (`1159` / `6842` / `37`). Test count rose from `6838` at `43aa1e63` by 4.
+Counts match the builder (`1159` / `6845` / `37`). Test count rose from `6842` at `48908e2d` by 3.
 
-## 2. The four fixes
+## 2. D1 — wrong record kind
 
-| Row | State | Evidence at head | Verdict |
-| --- | --- | --- | --- |
-| R4-1 | Fixed | `_write` collects `delivered_subjects` only from items that were written; a DM item refusal adds none; `_consume` gets only those subjects (`run_health_digest_usecase.py:178-226`). Test `test_run_health_digest_usecase.py:1524` refuses the DM item with a dependency key and a DM obligation, asserts the dependency key stays, then the next good pass writes the DM item and consumes the key without a second OD item. | Pass; mutant red |
-| R4-2 | Fixed | OD items are written before the DM items (`:192`); a refused OD item returns before the DM item and digest (`:194-196`); `_held` holds every problem for a DM item and only the matching subject for an OD item (`:403-448`). Tests `:1568` (OD refused: no item, no digest; next pass writes both) and `:1611` (DM refused: OD item and digest land; next pass writes the DM item only). | Pass; both mutants red |
-| R4-3 | Fixed | `_ring_summary` is `Overdue for <owner>: <summary if non-blank else settles> for <story>`, with no trailing `; decide the next step` (`sweep_obligations_usecase.py:257-262`). Test `test_sweep_obligations_usecase.py:1053` asserts the exact text and one ask; the run-row and summary-row tests hold the new form; the R2-8 long-summary test stays green. | Pass; mutant red |
-| R4-4 | Note only | The `health` branch of the item phrase is unreachable while every health item carries a skipped request id. No code change; recorded in `report-builder-9-20-fix4.md`. | Disposed |
+`OBLIGATION_RECORD = "obligation.overdue"` (`shared/domain/entities/obligation.py:10`) is the record
+kind. The sweep writes it at `sweep_obligations_usecase.py:157`; `_maintain_health` and `_done_actions`
+read it (`:207`, `:293`; `obligations.py:132`, `:150`). `OBLIGATION_OVERDUE = "obligation-overdue"`
+remains only the health check name (`health_digest.py:41`), used for the `Problem` (`obligations.py:135`)
+and in prose. No use of the health name as a record kind remains.
 
-## 3. Falsification
+The real-store test `test_should_write_one_obligation_overdue_record_when_the_real_store_checks_the_kind`
+(`test_sweep_obligations_usecase.py:1096`) writes through `JsonlRecordRepository` with the real
+`JsonschemaValidator` (`help/usecases/fakes.py:98`) and asserts one line with `kind:
+"obligation.overdue"`, `action: rering`, `attempt: 1`. The old constant fails it (section 5).
 
-Copy `/tmp/verify-9-20-r5` at `48908e2d`, removed after the probes. No mutant is in the tree.
+## 3. D2 — readiness request id includes the content
 
-### R4-1 — consume every new problem
+`_request_id` is `runner:readiness:<trigger>:<sha12>:<sha256(fields)[:12]>`
+(`grade_readiness_usecase.py:507-512`). `_graded` reads the exact old latch or the new prefix
+(`:514-522`), `_earlier` picks the newest settled grade (`:524-531`), `_forced` reads the `:forced`
+suffix (`:533-535`). The `celestia start` path issues `GradeReadinessCommand` from
+`start_factory_usecase.py:159`; it uses the same id, so a restart with unchanged content is idempotent
+and a changed check writes a new grade.
+
+Tests: `test_should_use_the_same_request_id_when_the_same_sha_is_graded_at_start_twice`
+(`test_grade_readiness_usecase.py:194`) asserts one row for two identical start grades;
+`test_should_write_two_grades_when_a_check_flips_at_the_same_sha` (`:207`) flips `ci-green` at one SHA,
+asserts two rows with different ids, and a third identical call leaves two. The UAT conflict line
+`runner:readiness:start:102ff614d5ce` (old sha-only id) is reproduced by the mutant (section 5).
+
+## 4. D3 — the ring names the validating Story
+
+`_ring_summary` (`sweep_obligations_usecase.py:257-262`) produces
+`Overdue for <owner>: <ask> for <story>`. The guard test
+`test_should_name_todo_cli_4_once_in_the_dm_ring_when_the_validating_row_has_no_summary`
+(`test_sweep_obligations_usecase.py:1113`) asserts the exact text
+`Overdue for Domain Keeper: decide the next step after the holdout results for todo-cli.4` and one
+`todo-cli.4`. The UAT ring evidence that named no Story came from a deployed runtime older than
+`e8c23172` (D3 was already fixed there); no product change was needed in this patch.
+
+The UAT case's scenario-1 bullet already states this form, so the case was not changed:
+"its `summary` names `$STORY` once and the DM's settling action once … its `request_id` carries the
+obligation key." The case's evidence select filters `s1-obligations.jsonl` by `story_id`, so it captures
+the validating row's ring, not the item row's.
+
+## 5. Falsification
+
+Copy `/tmp/verify-9-20-r6` at `e657bb36`, removed after the probes.
+
+### D1 — write `obligation-overdue` as the kind
 
 ```text
-FAILED ...::test_should_keep_a_dependency_key_when_the_delivery_manager_item_is_refused
+FAILED ...::test_should_write_one_obligation_overdue_record_when_the_real_store_checks_the_kind
+FactoryError('obligation-overdue is not a known record kind')
 ```
 
-### R4-2 — an unacked item holds every problem of its digest
+### D2 — sha-only readiness id
 
 ```text
-FAILED ...::test_should_write_the_dm_item_without_a_second_od_item_when_the_dm_item_is_refused
+FAILED ...::test_should_write_two_grades_when_a_check_flips_at_the_same_sha
+FactoryError: request id ... used with different input
 ```
 
-### R4-2 — DM items written before OD items
+### D3 — drop the Story from the ring
 
 ```text
-FAILED ...::test_should_write_no_item_or_digest_when_the_operations_director_item_is_refused
+FAILED ...::test_should_name_todo_cli_4_once_in_the_dm_ring_when_the_validating_row_has_no_summary
 ```
 
-### R4-3 — old ring text
+## 6. Payload schemas
 
-```text
-FAILED ...::test_should_name_the_story_once_in_the_dm_ring_when_a_validating_row_has_no_summary
-```
+- `validate_json.py 02-factory-records .` → `BAD 0` (the two `obligation.overdue` and four
+  `turn.ended` failures are gone).
+- `check_records_negative.py` → `negative cases 492, wrongly accepted 0`.
+- Both payload copies are byte-identical between the design folder and the shipped schemas:
+  `P_OBLIGATION_OVERDUE.schema.json`, `P_TURN_ENDED.schema.json`, and the earlier `branch.pushed`
+  pair. The catalog holds 44 kinds.
+- Unknown fields are still refused: validating the first `turn.ended` and `obligation.overdue`
+  examples through the design schemas accepts them, and the same document with `bogus` is refused
+  (`Unevaluated properties are not allowed ('bogus' was unexpected)`).
 
-## 4. AC tests
+The corrections are the proposal's C1 (commit `78671b30`) and C2 (`e3e5c2b3`), one removed line each.
+The proposal is detail tier and records "applied-pending-approval"; the User's confirmation is the only
+open step, and it is not a code finding. With `BAD 0`, the deferred `validate_json` entry
+(`deferred-work.md:551-553`) can close; its diagnosis should be corrected to the payload closer.
 
-All 23 tests named by the spec's AC-to-test table are present at `48908e2d` and collect (`AC: 23`).
+## 7. AC tests and open findings
 
-## 5. Design checks
+All 23 tests named by the spec's AC-to-test table are present at `e657bb36` and collect (`AC: 23`).
 
-`validate_json.py 02-factory-records .` reports `BAD 6`, the same six pre-existing failures;
-`branch.pushed` passes. `check_records_negative.py` reports `negative cases 492, wrongly accepted 0`.
-No planning artifact changed at `e8c23172` or `48908e2d`. The only design change in the Story remains
-R1-16 (three files); the shipped `branch.pushed` schemas are byte-identical and the catalog holds 44 kinds.
+No high or medium product finding is open. The four round-4 findings are fixed; the three UAT defects
+are fixed; the earlier low rows (R3-6, R3-7) stay accepted. The UAT run of 2026-12-07-01 recorded
+scenario 1 FAIL and scenario 4 FAIL on D1, and scenario 2 BLOCKED on D2; the verdicts are in
+`tests/uat/run/2026-12-07-01/log.md`. The case and fixture are unchanged and ready to rerun; the guest
+tree must carry `e657bb36`, and `fixture/setup.sh` deploys it.
 
-## 6. UAT
-
-The round-4 verification-gap medium said scenario 1 asserted a ring summary the product never writes. R4-3
-changed the product text to `Overdue for <owner>: decide the next step after the holdout results for
-<story>`, which names the Story and the ask once. The case bullet was patched to match:
-
-> `s1-dm-ring-notice.jsonl` … its `summary` names `$STORY` once and the DM's settling action once
-> ("decide the next step after the holdout results"), and … its `request_id` carries the obligation key.
-
-The case is otherwise unchanged: scenarios 3 and 4 have their deterministic Given, preconditions name three
-Stories, and all six shell blocks pass `bash -n` and `zsh -n`. That patch is uncommitted in the working tree;
-it is the verifier's file.
-
-Fixture: `tests/uat/run/2026-12-07-01/fixture/` is now tracked (README, `setup.sh`, `stories.yaml`, the
-three specs, `factory-plan.yaml`) and `todo-cli.4/.5/.6` all carry `depends_on: []`. The guest copy has the
-same fixed plan. `setup.sh` deploys `runtime/celestia/` and `VERSION` to `.factory-runtime` (excluding
-`__pycache__`/`*.pyc`), seeds `staging`, clears gate/work/session state, keeps `registry/runtime.json` and
-starts the court in the GUI session.
-
-Runner: sync the host tree to `48908e2d`, copy the fixture if the sync excludes `tests/uat/run/`, export
-`STORY=todo-cli.4`, `STORY2=todo-cli.5`, `STORY3=todo-cli.6`, run the case in
-`tests/uat/run/2026-12-07-01/` with `evidence/`. Guest tools were measured in round 1 (`gh` 2.103.3, `jq`,
-`tmux` 3.7c, `wait_until.sh`, `uv`, `node`, `claude` 2.1.308). The working tree also holds a concurrent
-`fixture/setup.sh` change (budget raise, `factory/state` reset) made by another session; it does not change
-the plan, the Stories or the case.
-
-## 7. Verdict
+## 8. Verdict
 
 **PASS.**
 
 - Four gates pass with the builder's counts.
 - Every AC maps to a test; all 23 collect.
-- R4-1, R4-2 and R4-3 are fixed and their mutants redden the named tests; R4-4 is a note.
-- The round-4 blocking findings (BH M1/M2, EC M1) and the VG medium are closed; R3-6/R3-7 remain the only
-  accepted lows. No high or medium finding is open.
-- Design is unchanged beyond R1-16; the six `validate_json` failures are the pre-existing ones; 492/0.
-- The UAT case and fixture are ready.
+- D1, D2 and D3 are fixed and their mutants redden the named tests.
+- `validate_json` is `BAD 0`, the negative check is 492/0, the shipped schemas match, and unknown
+  fields are still refused.
+- No high or medium finding is open.
+- The UAT case and fixture are ready for the rerun that closes AC 5 and the Escalation artifact.
 
-The UAT itself is not run here; the leader dispatches the UAT Runner.
+The payload proposal's C1/C2 await the User's confirmation; the technical verification is complete.
 
 Nothing this verifier started is left running; the probe worktree is removed.

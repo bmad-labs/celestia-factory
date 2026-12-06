@@ -1,0 +1,1 @@
+Run celestia inside the product repo: its origin remote must be a github.com repo
