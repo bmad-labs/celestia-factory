@@ -3,7 +3,7 @@ id: '9.14'
 title: 'Guards judge the command, not its text'
 status: 'in-review'
 epic: '9'
-review_loop_iteration: 0
+review_loop_iteration: 3
 baseline_commit: '19186d1e'
 ---
 

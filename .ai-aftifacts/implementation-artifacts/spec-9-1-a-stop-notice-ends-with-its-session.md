@@ -3,7 +3,7 @@ id: '9.1'
 title: 'A stop notice ends with its session'
 status: 'in-review'
 epic: '9'
-review_loop_iteration: 0
+review_loop_iteration: 3
 baseline_commit: '592cef8b91b9ce5d316ae937c3a3e906ea169a78'
 ---
 

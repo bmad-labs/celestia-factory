@@ -3,7 +3,7 @@ id: '9.8'
 title: 'Every command ends with a sentence'
 status: 'in-review'
 epic: '9'
-review_loop_iteration: 2
+review_loop_iteration: 3
 baseline_commit: 'a2ddf5ea'
 ---
 

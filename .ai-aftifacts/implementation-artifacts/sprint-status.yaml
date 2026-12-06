@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-30-2026 23:38
-last_updated: 12-06-2026 10:00
+last_updated: 12-06-2026 23:00
 project: celestia-factory
 project_key: NOKEY
 tracking_system: file-system
@@ -140,7 +140,7 @@ development_status:
   8-5-the-sign-in-can-be-read-before-the-first-start: done  # 2a1eac7
   8-6-the-court-opens-as-one-window-with-two-tabs: done  # 808116f
   epic-8-retrospective: done  # epic-8-retro-2026-11-30.md
-  epic-9: in-progress  # source: demo-issues-2026-12-03.md
+  epic-9: done  # all 14 Stories merged; retro epic-9-retro-2026-12-06.md
   9-1-a-stop-notice-ends-with-its-session: done  # merged 9-1
   9-2-a-celestia-call-never-waits-on-its-own-input: done  # c787e17
   9-3-the-build-result-waits-for-the-pr-and-wakes-the-app-validator: done  # 6d9e69c
@@ -155,7 +155,7 @@ development_status:
   9-12-gates-judge-the-real-thing: done  # 48d90174
   9-13-the-runner-runs-the-code-it-deployed: done  # merged 9-13
   9-14-guards-judge-the-command-not-its-text: done  # merged 9-14
-  epic-9-retrospective: optional
+  epic-9-retrospective: done  # epic-9-retro-2026-12-06.md (accepted-with-open-items)
 action_items:
   - id: RETRO-1-01
     summary: A wake's socket rung needed the auth line; the spine, context and 
@@ -391,3 +391,63 @@ action_items:
     owner: "User"
     status: open
     ref: ".ai-aftifacts/implementation-artifacts/epic-7-retro-2026-11-08.md"
+  - id: "RETRO-9-01"
+    epic: 9
+    action: "Reconcile the Epic 9 record: epic-9 done, the TC-9 rows replaced with the 2026-12-06 runs, TC-9.3-01 to the 2026-12-05 PASS"
+    owner: "Leader at epic close"
+    status: done
+    ref: ".ai-aftifacts/implementation-artifacts/epic-9-retro-2026-12-06.md"
+  - id: "RETRO-9-02"
+    epic: 9
+    action: "Set review_loop_iteration to the highest round in every spec-9-* and add the missing 9.9 triage file"
+    owner: "Leader at epic close"
+    status: done
+    ref: ".ai-aftifacts/implementation-artifacts/epic-9-retro-2026-12-06.md"
+  - id: "RETRO-9-03"
+    epic: 9
+    action: "Cap a Story at three review rounds; a fourth becomes a rescue with a named scope; a no-r5-lens-without-rescue check"
+    owner: "Leader; build brief"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-9-retro-2026-12-06.md"
+  - id: "RETRO-9-04"
+    epic: 9
+    action: "Move the AC-to-contract check to plan time, so a field a Story needs has its clause before the build"
+    owner: "Leader; correct-course"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-9-retro-2026-12-06.md"
+  - id: "RETRO-9-05"
+    epic: 9
+    action: "Make a full-court sweep a gate before an epic close, with a journey PASS in the report"
+    owner: "Leader"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-9-retro-2026-12-06.md"
+  - id: "RETRO-9-06"
+    epic: 9
+    action: "Run the TC-9 cases the sweeps did not cover: 9.5 busy-child, 9.6 s2, 9.7 s3, 9.8 s3/s4, 9.9, 9.10, 9.12"
+    owner: "Leader, next epic"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-9-retro-2026-12-06.md"
+  - id: "RETRO-9-07"
+    epic: 9
+    action: "Split ExecuteRequestUseCase (2,272 lines) and ReadBuildResultUseCase (588 lines)"
+    owner: "A refactor Story"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-9-retro-2026-12-06.md"
+  - id: "RETRO-9-08"
+    epic: 9
+    action: "Triage the four standing court findings: wiki CF412 loop, board cache item, PO compaction, PO worktree ahead"
+    owner: "Leader; backlog"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-9-retro-2026-12-06.md"
+  - id: "RETRO-9-09"
+    epic: 9
+    action: "Enforce a Story scope in commit subjects for Story work and court fixes"
+    owner: "Leader; commit convention"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-9-retro-2026-12-06.md"
+  - id: "RETRO-9-10"
+    epic: 9
+    action: "Append missing RETRO-5/6/8 sets; every RETRO id has a sprint-status entry"
+    owner: "Retro owner"
+    status: open
+    ref: ".ai-aftifacts/implementation-artifacts/epic-9-retro-2026-12-06.md"

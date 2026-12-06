@@ -3,7 +3,7 @@ id: '9.12'
 title: 'Gates judge the real thing'
 status: 'done'
 epic: '9'
-review_loop_iteration: 1
+review_loop_iteration: 4
 baseline_commit: '67de6ed'
 deferred:
   - summary: '`shared-domain.md`''s `risk_flags` row now names RD-8 and `stories[].dependencies` (clause 18, `f813162`); the entity field itself is carried by the plan schema and the code, and that design row does not enumerate entity fields.'

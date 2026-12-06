@@ -3,7 +3,7 @@ id: '9.5'
 title: 'No work waits on an Agent that cannot take it'
 status: 'done'
 epic: '9'
-review_loop_iteration: 0
+review_loop_iteration: 3
 baseline_commit: 'c1b09141'
 deferred:
   - summary: 'A failed wake rung (`w-3 reached no rung`) is a wake-ladder follow-up, not this Story; the report names the defect but adds no rung.'

@@ -3,7 +3,7 @@ id: '9.10'
 title: 'Agents address each other correctly'
 status: 'in-review'
 epic: '9'
-review_loop_iteration: 0
+review_loop_iteration: 3
 baseline_commit: 'c787d40c'
 ---
 
