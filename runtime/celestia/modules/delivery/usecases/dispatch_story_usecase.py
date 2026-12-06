@@ -14,6 +14,7 @@ from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import (
     IMPLEMENTATION_ARTIFACTS,
     REMOTE_MAIN_BRANCH,
+    REMOTE_STAGING_BRANCH,
     setup_branch,
 )
 from celestia.shared.domain.entities.run import Run
@@ -32,7 +33,7 @@ from celestia.shared.domain.rules.setup_worktree import (
     setup_branches,
     worktree_entries,
 )
-from celestia.shared.domain.rules.story_spec import spec_problem, spec_slug
+from celestia.shared.domain.rules.story_spec import spec_paths, spec_problem, spec_slug
 from celestia.shared.domain.rules.story_worktree import (
     branch_is_ours,
     slug_of,
@@ -132,6 +133,8 @@ class DispatchStoryUseCase:
         try:
             if not reuse:
                 branch = self._worktree(command, story, worktree, slug, intended)
+            if setup:
+                self._copy_setup_spec(worktree, story)
             self._touch_context(worktree)
             self._launch(command, story, unit, worktree)
         except FactoryError, OSError:
@@ -323,6 +326,25 @@ class DispatchStoryUseCase:
                 f"the work clone has no `{REMOTE_MAIN_BRANCH}`; fetch it, then let the loop retry",
             )
         return sha
+
+    def _copy_setup_spec(self, worktree: Path, story: Story) -> None:
+        """Copy the plan tree's Story spec into a setup worktree as an untracked file (AD-23, J13).
+
+        A setup Story branches from `main`, where its spec does not exist; the plan tree (`staging`) holds
+        it. The Dev reads and flips it there, and the setup PR carries product files only, so no commit of
+        this dispatch ever adds the file.
+        """
+        found = spec_paths(self._git.ls_tree(self._home.work, REMOTE_STAGING_BRANCH), story.id)
+        if len(found) != 1:
+            return
+        target = worktree / found[0]
+        if target.exists():
+            return
+        text = self._git.file_at(self._home.work, REMOTE_STAGING_BRANCH, found[0])
+        if text is None:
+            return
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
 
     def _touch_context(self, worktree: Path) -> None:
         """AD-8: every committed epic context reads as current, so BMAD's file-time check passes (R56)."""
