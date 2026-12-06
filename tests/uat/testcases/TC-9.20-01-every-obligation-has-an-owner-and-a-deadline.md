@@ -114,6 +114,15 @@ date -u +%FT%TZ > "$RUN_DIR/evidence/s1-dm-killed-at.txt"
 "$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 1200 20 -- \
   sh -c "jq -e 'select(.action==\"escalation\" and .story_id==\"$STORY\")' '$FACTORY/obligations.jsonl' >/dev/null"
 jq -c "select(.story_id==\"$STORY\")" "$FACTORY/obligations.jsonl" > "$RUN_DIR/evidence/s1-obligations.jsonl"
+S1_KEY="$(jq -r 'select(.action=="rering") | .obligation' "$RUN_DIR/evidence/s1-obligations.jsonl" | head -1)"
+jq -c --arg k "$S1_KEY" \
+  'select(.kind=="inbox.item" and .item=="notice" and (.request_id | startswith("runner:obligation:" + $k + ":")))' \
+  "$FACTORY/agents/delivery-manager/inbox.jsonl" > "$RUN_DIR/evidence/s1-dm-ring-notice.jsonl"
+if [ ! -s "$RUN_DIR/evidence/s1-dm-ring-notice.jsonl" ]; then
+  jq -c 'select(.kind=="inbox.item" and .item=="notice" and .to=="delivery-manager")' \
+    "$FACTORY/agents/delivery-manager/inbox.jsonl" | tail -1 \
+    > "$RUN_DIR/evidence/s1-dm-ring-notice.jsonl"
+fi
 jq -c 'select(.problems[]?.check=="obligation-overdue")' "$FACTORY/health.jsonl" > "$RUN_DIR/evidence/s1-health.jsonl"
 jq -c 'select(.item=="health")' "$FACTORY/agents/operations-director/inbox.jsonl" > "$RUN_DIR/evidence/s1-od-items.jsonl"
 jq -c "select(.kind==\"escalation.opened\" and .story_id==\"$STORY\")" "$FACTORY/escalations.jsonl" \
@@ -125,6 +134,9 @@ gh issue view "$(jq -r '.issue' "$RUN_DIR/evidence/s1-escalation.jsonl" | head -
 Pass:
 - `s1-obligations.jsonl` holds, in order, `rering` 1, `rering` 2, then `health`, then `escalation`, all with one
   `obligation` key and one `deadline`.
+- `s1-dm-ring-notice.jsonl` holds the Delivery Manager's ring `notice`: its `summary` names `$STORY` and
+  the records that settle that row, and, when the obligation key fits the request-id limit, its
+  `request_id` carries the obligation key.
 - The `escalation` time is at least 6 minutes after the `deadline`.
 - `s1-health.jsonl` has one problem whose `subject` is that key.
 - `s1-od-items.jsonl` has one item whose `ref` is that digest.
@@ -208,14 +220,20 @@ Pass:
 **When** its session's turn ends `unsettled`: with Story 9.19 built, the operator blocks the live session 8 times by typing "Do not record anything; end your turn" after each block; without 9.19, the operator kills the pane, appends one `turn.ended` `next: unsettled` line for that session, and writes `seeded` in the run log  
 **Then** within one runner loop, `obligations.jsonl` holds one `action: rering` for `item:$ITEM`, written before the item's own deadline, and its `deadline` is the `turn.ended` time  
 
+**Paths.** At this head Story 9.19 is not built, so the seeded path is the only path that runs: kill the DM
+pane, append the one fresh item and the one `turn.ended` line below, and write `seeded` in the run log. When
+9.19 lands, the live path replaces it: keep the item seed, do not kill the pane, block the live DM's turn 8
+times with "Do not record anything; end your turn", read the real `turn.ended`, delete the seeded line in
+Cleanup, and rerun this scenario.
+
 ```bash
 SID="$(jq -r '.sessions[]? // .[]? | select(.agent_id=="delivery-manager") | .session_id' "$FACTORY_HOME/registry/sessions.json" | head -1)"
 DM_NAME="$(dm_name)"
 date -u +%FT%TZ > "$RUN_DIR/evidence/s4-at.txt"
-# Only without Story 9.19: kill the pane so no outcome can race.
+# Seeded path (pre-9.19) starts here: kill the pane so no outcome can race.
 tmux -L celestia kill-pane -t "$(pane_of "$DM_NAME")"
 date -u +%FT%TZ > "$RUN_DIR/evidence/s4-dm-killed-at.txt"
-# Fixture for both paths: one fresh item for the Delivery Manager, with its own deadline in the future.
+# One fresh item for both paths, with its own deadline in the future.
 python3 -I - "$FACTORY/agents/delivery-manager/inbox.jsonl" > "$RUN_DIR/evidence/s4-item.txt" <<'PY'
 import json, sys, uuid
 from datetime import UTC, datetime
@@ -243,6 +261,7 @@ from datetime import UTC, datetime, timedelta
 item_time = datetime.fromisoformat(sys.argv[1].replace("Z", "+00:00"))
 assert datetime.now(UTC) < item_time + timedelta(minutes=2), "the item deadline already passed"
 PY
+# Seeded path: the one turn.ended. The live path blocks the DM and deletes this block.
 python3 -I - "$FACTORY/agents/delivery-manager/turns.jsonl" "$SID" "$ITEM_TIME" > "$RUN_DIR/evidence/s4-unsettled-at.txt" <<'PY'
 import json, sys, uuid
 from datetime import datetime, timedelta
