@@ -134,9 +134,9 @@ gh issue view "$(jq -r '.issue' "$RUN_DIR/evidence/s1-escalation.jsonl" | head -
 Pass:
 - `s1-obligations.jsonl` holds, in order, `rering` 1, `rering` 2, then `health`, then `escalation`, all with one
   `obligation` key and one `deadline`.
-- `s1-dm-ring-notice.jsonl` holds the Delivery Manager's ring `notice`: its `summary` names `$STORY` and
-  the records that settle that row, and, when the obligation key fits the request-id limit, its
-  `request_id` carries the obligation key.
+- `s1-dm-ring-notice.jsonl` holds the Delivery Manager's ring `notice`: its `summary` names `$STORY`
+  once and the DM's settling action once ("decide the next step after the holdout results"), and, when the
+  obligation key fits the request-id limit, its `request_id` carries the obligation key.
 - The `escalation` time is at least 6 minutes after the `deadline`.
 - `s1-health.jsonl` has one problem whose `subject` is that key.
 - `s1-od-items.jsonl` has one item whose `ref` is that digest.
