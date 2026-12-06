@@ -313,3 +313,18 @@ now pin the full outcome set, the nine phrases, the unsettled counter and owners
 Gates: ruff format `1176 files already formatted`; ruff check `All checks passed!`; pytest `6924 passed`;
 `node --test` 37 pass. Design checks unchanged (`BAD 0`, 492 negative cases, 49 API methods). Four mutants
 (R1-19-1, R1-19-3, R1-19-7, R1-19-8) were red in an exported copy, then removed.
+
+### Fix round 2
+
+Triage `triage-9-19-r2.md`: R2-19-1 … R2-19-7 fixed; the accepted/deferred rows are unchanged. Report:
+`report-builder-9-19-fix2.md`.
+
+A `/clear` or a new/resumed `SessionStart` starts the escalation window at the reset time; the question parser
+now reads one prose paragraph past ` ``` `/`~~~` fences, indented code, block quotes, tables (with or without
+pipes), footnote definitions and continuations, and inline quotes, with headings kept as prose; a corrupt
+Escalation log counts as unanswered; the tail cut moves past a fence it would split; the eighth block reuses
+the rows already built, and one `escalation.may_escalate` decides the Escalation route.
+
+Gates: ruff format `1176 files already formatted`; ruff check `All checks passed!`; pytest `6938 passed`;
+`node --test` 37 pass. Design checks unchanged. Three mutants (R2-19-1, R2-19-2, R2-19-3) were red in an
+exported copy, then removed.

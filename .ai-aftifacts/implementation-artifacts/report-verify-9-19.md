@@ -1,7 +1,7 @@
-# Verifier report — Story 9.19: Every turn ends with an outcome
+# Verifier report — Story 9.19: Every turn ends with an outcome (fix round 1)
 
-Branch `feat/epic-9-reliability`. Base `216de3ea`; code `4bc27640`; docs head `ee46e3b5`. Gates run at
-`ee46e3b5`. Verdict: **PASS**.
+Branch `feat/epic-9-reliability`. Base `216de3ea`; round-0 code `4bc27640`; fix code `74e0235e`; docs head
+`0e4234ad`. Gates and checks run at `0e4234ad`. Verdict: **PASS**.
 
 No product code, design file or test case was edited. One exported copy was made for the mutants and removed.
 
@@ -11,117 +11,90 @@ No product code, design file or test case was edited. One exported copy was made
 | --- | --- | --- |
 | 1 | `uv run --no-project --with ruff==0.17.3 ruff format --check` | `1176 files already formatted` |
 | 2 | `uv run --no-project --with ruff==0.17.3 ruff check` | `All checks passed!` |
-| 3 | `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` | `6906 passed in 398.78s` (baseline 6845, +61) |
+| 3 | `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` | `6924 passed in 411.63s` (round-0 6906, +18) |
 | 4 | `node --test "installer/**/test_*.mjs"` | tests 37, pass 37, fail 0, cancelled 0 |
 
-Focused re-run of the 11 AC-carrying test files: `219 passed`. Story 9.20's clocks tests (the sweep that
-now shares `read_obligation_logs`): `119 passed`, `test_sweep_obligations_usecase.py` unchanged in both
-commits.
+Story 9.20's clocks tests, the sweep that shares `read_obligation_logs`: `119 passed`;
+`test_sweep_obligations_usecase.py` is unchanged in both rounds.
 
-## AC test map — 31 named tests, all present and passing
+## Round-1 rows R1-19-1 … R1-19-19
 
-The leader's pack said 23; the spec's and plan's AC map names **31** distinct test functions. Every name was
-matched against the tree: none missing, no duplicates inside one file.
-
-| AC | File | Named tests |
+| Row | Fix | Test that asserts it |
 | --- | --- | --- |
-| 1 | `modules/sessions/usecases/test_check_turn_outcome_usecase.py` | `block_the_dm_turn…`, `allow_the_stop_when_an_outcome_is_newer…`, `allow_without_moving_the_last_stop…`, `name_the_open_items_and_turn_done…`, `refuse_cf207…` |
-| 1 | `modules/guarding/usecases/test_report_stop_usecase.py` | `answer_block_with_the_runner_reason…`, `allow_when_the_runner_is_down`, `skip_the_dev_read…`, `read_the_dev_result…` |
-| 1 | `shared/transports/rpc/test_rpc_server.py` | `mark_an_outcome…`, `mark_nothing_when_a_read_method_answers`, `mark_nothing_when_the_method_is_refused` |
-| 1 | `shared/domain/rules/test_turn_outcome.py` | `hold_every_github_write…` |
-| 1 | `shared/files/repositories/test_json_registry_repository.py` | `load_an_old_entry_when_the_turn_fields_are_absent` |
-| 2 | `shared/domain/rules/test_user_question.py` | the five named cases |
-| 2 | `modules/sessions/usecases/test_check_turn_outcome_usecase.py` | `block_a_user_question…`, `allow_a_user_question…` |
-| 3 | `modules/sessions/usecases/test_check_turn_outcome_usecase.py` | `write_turn_ended_unsettled…`, `keep_counting_across_tool_calls…`, `restart_the_count…`, `write_one_unsettled_record…` |
-| 4 | `modules/sessions/usecases/test_end_turn_usecase.py` | `write_turn_ended_none_with_the_reason…`, `return_the_first_record…` |
-| 4 | `modules/sessions/usecases/test_check_turn_outcome_usecase.py` | `allow_the_stop_when_turn_done_was_the_outcome` |
-| 4 | `shared/files/repositories/test_turn_end_skill.py` | `hold_the_turn_end_paragraph…` (7 Roles) |
-| 5 | `shared/api/impl/test_claude_cli_process_api.py` | `disallow_ask_user_question…` |
-| 5 | `shared/domain/types/test_smoke_launch.py` | `disallow_ask_user_question…` |
-| 5 | `modules/guarding/usecases/test_check_tool_use_usecase.py` | `deny_cf208…` (kept) |
+| 1 | `no_outcome_reason` composes the closing clause first, then budgets the rows; `_rows_block` cuts a summary or drops a row with `and N more`, `MIN_ROW_WIDTH = 24`. | `test_should_stay_within_the_schema_limit…` (5 rows, 300-char summaries) asserts `celestia turn done`, `--reason`, `Decide the next step`, `len <= 2000`; `test_should_keep_every_row_key…` asserts every key stays and the 300-char summary is cut. Replay: `len 1852`, closing present, no summary survives whole. |
+| 2 | The 02:41:02 fixture holds the real `run.state-changed` claim at 02:40:48 and a synthetic 02:40:50 stop boundary (commented), `last_outcome_at = claim`; `STATE` names the real run log. | `test_should_block_the_dm_turn…` asserts the block, the item, `celestia turn done` and `turn_blocks == 1` at the boundary. |
+| 3 | Both request models keep `message[-MESSAGE_LIMIT:]` (last 20000). | `test_should_block_the_question_at_the_tail…` uses 26000 chars + tail question, asserts `len == 20000` and the question block; the stop model asserts `endswith(question)`. |
+| 4 | `question_reason(role)` and `may_escalate(role)`: `escalation open` only for DM, Review Lead, Operations Director; the other four get the SendMessage sentence. The use case passes `entry.role`. | `test_should_name_the_escalation_for_a_role_that_may_open_one`, `test_should_leave_the_escalation_out_for_a_role_that_may_not_open_one`, `test_should_hold_the_escalation_for_the_three_roles…`, and the use-case question test compares to `question_reason(Role.DELIVERY_MANAGER)`. |
+| 5 | The allow path returns before any record read; `_escalated` reads only `escalations.jsonl`; `_rows` runs only on a block (and again at the eighth block). | `test_should_read_no_log_when_the_outcome_allows_the_stop` (a `ReadingRecords` spy) asserts `reads == 0`. |
+| 6 | The transport marks `agent.turn.done`; the spec-named test now runs `EndTurnUseCase` + `NoteTurnOutcomeUseCase` before the check. | `test_should_allow_the_stop_when_turn_done_was_the_outcome`; socket-level `test_should_allow_the_turn_when_turn_done_was_the_outcome` in `test_runner_app.py`. |
+| 7 | `_moment` writes `last_stop_at`/`last_outcome_at` with `timespec="milliseconds"`; `_date` keeps seconds. | Registry test pins `…00.123Z` / `…00.987Z`; `test_should_allow_when_the_outcome_is_later_in_the_same_second` and `test_should_block_a_question_when_the_escalation_opened_before_the_stop` run a real `JsonRegistryRepository`. |
+| 8 | `_is_prose` drops thematic breaks, footnote definitions, pipe tables and headings before the last paragraph. | `test_should_find_a_question_when_a_horizontal_rule_follows_it`, `…footnote_definition_follows_it`, `…a_table_follows_it`. |
+| 9 | `runner_app.py` still passes `on_outcome`; the socket test pins the wiring. | `test_should_allow_the_turn_when_turn_done_was_the_outcome` asserts `target.server._on_outcome.__func__ is SessionsController.note_outcome` and `check["data"] == {}`. |
+| 10 | The set is pinned whole. | `test_should_hold_every_github_write…` asserts `outcomes == EXPECTED_OUTCOMES` (21) and `NOT_OUTCOMES` (14 reads, notes, housekeeping, `final-save`, `worktree.list`) is disjoint. |
+| 11 | The nine phrases are a literal test tuple. | `PHRASES` in `test_user_question.py` is literal; `test_should_find_a_question_when_the_paragraph_holds_a_handoff_phrase` is parametrized over all nine. |
+| 12 | `blocks: 8` and the one-record replay are asserted; a new test starts with an earlier row. | `test_should_write_turn_ended_unsettled…` asserts `blocks == 8`; `test_should_write_one_unsettled_record…`; `test_should_count_the_next_unsettled_number…` asserts `:2`. |
+| 13 | A foreign owned row must not reach the reason. | `test_should_name_the_open_items_and_turn_done…` adds a PO-owned inbox row and asserts its `item:<id>` is absent. |
+| 14 | `startup` and `resume` reset `turn_blocks`, `last_stop_at`, `last_outcome_at`; `/clear` rebind does the same; `compact` keeps them. | `test_should_clear_the_turn_blocks…` (`clear`), `test_should_reset_the_turn_state_when_a_resumed_session…` (`resume`; `startup` shares `RESET_SOURCES`), `test_should_keep_the_turn_state_when_a_compaction…`. |
+| 15 | The skill paragraph lists every outcome class. | `test_should_hold_the_turn_end_paragraph…` asserts all 13 classes, the `turn done` clause and the two warnings, in all 7 Roles. |
+| 16 | One registry snapshot: `sessions = tuple(self._registry.sessions())` feeds `_entry` and `_rows`. | Code inspection; the row asked for the fix, not a test. No second `sessions()` call remains. |
+| 17 | The hook app sends a shared-Role Stop to `hook.turn-check` with the four fields. | `test_should_check_the_turn_with_the_four_fields_when_a_shared_agents_pane_stops` asserts one call and the exact params (`background_tasks: 1`). |
+| 18 | `_moment_or_none` logs one warning for a non-string or unparseable value, then keeps the `started_at` fallback. | `test_should_warn_and_fall_back_when_a_turn_moment_does_not_parse` (`caplog`: "did not parse", `last_stop_at is None`). |
+| 19 | The spec's fail-open order is kept: a turn-check fault allows and the Dev read waits. | `test_should_allow_without_the_dev_read_when_the_turn_check_faults` asserts one call (`hook.turn-check`) and `(0, None)`; the docstring states the wait. |
 
-Each test asserts the behaviour, not a proxy: the DM test asserts the block decision, the item id in the
-reason, `celestia turn done`, `--reason`, a Role command, no Review Lead name, `len(reason) <= 2000`, and
-`turn_blocks == 1` with `last_stop_at` unchanged.
+Accepted/deferred: BH F9 and BH F13 are in `deferred-work.md` with blockers; EC F4 and EC F7 are accepted in
+`triage-9-19-r1.md`. No row is silently dropped.
 
-## Spot checks
+## Mutants (exported copy at `74e0235e`, then removed)
 
-- **The 02:41:02 DM block.** `test_check_turn_outcome_usecase.py:23-31,90-113` uses `NOW = 2026-12-06
-  02:41:02Z`, the exact `"I'm waiting on the Review Lead's \`verdict\`…"` text, an unacked `inbox.item` from
-  `lab-1-validator` at 02:40:45, `last_outcome_at` 02:34 older than `last_stop_at` 02:39. The block reads
-  `This turn recorded no outcome.` and names `item:<id>`.
-- **The 8-block unsettled write.** `check_turn_outcome_usecase.py:86-92,121-144`: at `turn_blocks + 1 == 8`
-  the stop is allowed, `last_stop_at = now`, `turn_blocks = 0`, and one `turn.ended` is appended to
-  `agents/<agent>/turns.jsonl` with `agent: runner`, `next: unsettled`, `blocks: 8`, a 600-cut reason and
-  `runner:turn:unsettled:<agent>:<session>:<n>`. Replay test asserts exactly one record.
-- **The question block.** `user_question.py:24-50` drops fenced blocks and `>` lines, reads the last
-  paragraph, matches nine casefolded phrases, then a trailing `?`. The reason is the spec's verbatim text.
-- **`celestia turn done`.** `end_turn_usecase.py` appends `turn.ended` `next: none`, `agent_id`,
-  `session_id`, the Agent's `request_id` and `reason`; test asserts the exact field dict. `agent.turn.done`
-  is in `OUTCOME_METHODS`, so the transport marks the outcome (`rpc_server.py:183-194`) and the next check
-  allows.
-- **The launch flag.** `claude_cli_process_api.py:93-95` and `smoke_launch.py:37-39` hold
-  `--strict-mcp-config`, `--disallowedTools`, `AskUserQuestion` in that order; both tests assert the pair.
-  `CF208` intact at `check_tool_use_usecase.py:25,56-58`; its test kept.
-- **Stop timeout and call order.** All 7 `runtime/settings/*.json` have `"timeout": 10` on
-  `celestia-hook stop`; `test_render_settings.py:300` expects 10. `report_stop_usecase.py:26-47` calls
-  `hook.turn-check` first for every Role, returns the block without the Dev read, then calls `hook.stop`
-  only for a Dev; `test_should_read_the_dev_result_when_the_turn_is_allowed` asserts the two calls in order.
-- **Registry.** `json_registry_repository.py` reads `_moment_or_none`/`_integer_or_zero` and writes each key
-  only when set; old entries load (`test_should_load_an_old_entry…`).
-- **Role skills.** All 7 hold `## End every turn with an outcome` exactly once before `## Commands`;
-  `tools/render_agent_commands.py --check` exits 0 with no drift, so the renderer keeps the paragraph.
-- **The real store.** A throwaway `JsonlRecordRepository` with the shipped `02-factory-records` schemas
-  appended and read back both shapes: `turn.ended next:none` and `turn.ended next:unsettled blocks:8`
-  (reason 47 chars). No schema refusal.
-- **Shared reader.** `obligation_logs.py:24-46` loads `inbox`/`turns`/`run-state`/`holdouts`/`pushes`/
-  `escalations`/`obligations`, and the four outcome logs only when an acked item may still need one. The
-  sweep's 9.20 tests pass untouched.
+| Row | Mutant | Named test | Result |
+| --- | --- | --- | --- |
+| 1 | rebuild the reason as headline + full rows + closing, then cut at 2000 | `test_should_stay_within_the_schema_limit…` | RED, 1 failed |
+| 3 | `message[:MESSAGE_LIMIT]` in `check_turn_outcome_request.py` | `test_should_block_the_question_at_the_tail…` | RED, 1 failed |
+| 7 | `timespec="seconds"` in registry `_moment` | `test_should_allow_when_the_outcome_is_later_in_the_same_second`, `test_should_block_a_question_when_the_escalation_opened_before_the_stop` | RED, 2 failed |
+| 8 | stop dropping pipe-table lines in `_is_prose` | `test_should_find_a_question_when_a_table_follows_it` | RED, 1 failed |
 
-## Mutants (exported copy, then removed)
+## Design drift (still only G1/G2, unapplied)
 
-| Mutant | Named test | Result |
-| --- | --- | --- |
-| drop `and entry.last_outcome_at > since` | `test_should_block_the_dm_turn…` | RED (1 failed) |
-| drop `or method not in OUTCOME_METHODS` in `_report_outcome` | `test_should_mark_nothing_when_a_read_method_answers` | RED (1 failed) |
-| keep fenced lines in `_last_paragraph` | `test_should_find_nothing_when_the_question_mark_is_inside_a_code_fence` | RED (1 failed) |
+`git diff 216de3ea 0e4234ad -- designs .ai-aftifacts/planning-artifacts/architecture` is empty (0 paths); the
+working tree is clean there. At `0e4234ad`:
 
-## Design drift (known, recorded, not edited)
+- **G1** — `registry-sessions.schema.json` still closes the entry (`"additionalProperties": false`) and names
+  no `last_stop_at`, `last_outcome_at`, `turn_blocks`; `registry-sessions.jsonc:18` stops at `holdout_read`.
+- **G2** — `01-claim-and-build.puml:96` still shows `hook.stop` and `:100` still says the "2 s budget".
+- Recorded, not accidental: `sprint-change-proposal-2026-12-07-9-19-registry-turn-fields.md` (status
+  "Proposed — not applied"), `report-builder-9-19.md` and `report-builder-9-19-fix1.md`.
 
-`git diff 216de3ea ee46e3b5 -- designs .ai-aftifacts/planning-artifacts/architecture` is empty; the working
-tree is also clean there. At `ee46e3b5`:
+## Store and shared reader
 
-- **G1 not applied.** `registry-sessions.schema.json` still ends the entry with `"additionalProperties":
-  false` and lists no `last_stop_at`, `last_outcome_at`, `turn_blocks`; `registry-sessions.jsonc:18` still
-  stops at `holdout_read`. This is the recorded drift, not an accidental edit: it is written in
-  `sprint-change-proposal-2026-12-07-9-19-registry-turn-fields.md` (status "Proposed — not applied") and in
-  `report-builder-9-19.md:145-146` (G1/G2 await the User).
-- **G2 not applied.** `01-claim-and-build.puml:96` still reads `Stop hook → hook.stop` and `:100` still says
-  the "2 s budget".
-- **No other design diff.** No record schema, API file, or settings template in `designs/` changed.
+- A throwaway `JsonlRecordRepository` with the shipped `02-factory-records` schemas appended and read back
+  both `turn.ended` shapes: `(turn.ended, none, None)` and `(turn.ended, unsettled, 8)`.
+- `obligation_logs.py` is unchanged in round 1; the sweep's 9.20 tests stay green (119 passed).
 
-## UAT readiness
+## UAT readiness — `TC-9.19-01`
 
-Case: `tests/uat/testcases/TC-9.19-01-every-turn-ends-with-an-outcome.md`; plan row `tests/uat/test-plan.md:647`
-(NOT RUN). Not run here; the leader dispatches a fresh UAT Runner.
+Case `tests/uat/testcases/TC-9.19-01-every-turn-ends-with-an-outcome.md`; plan row `tests/uat/test-plan.md:647`
+(NOT RUN). Not run here.
 
-- **Court and fixture needed:** `factory-lab` up (`tart-box start`), the court started from the GUI session
-  (App key and keychain), Factory source at `$PROJECT_ROOT`, scratch product at `$PRODUCT_ROOT`, Factory home
-  at `$FACTORY_HOME`, a run folder with `evidence/`, and a runtime that holds 9.19 (the case's precondition
-  greps `hook.turn-check`). Five scenarios: DM block, RL plain-text question, OD eight blocks, Architect
-  `turn done`, and every launch argv.
-- **Implicit seeding:** scenario 1's Given (one unacked `SendMessage` from the App Validator to the DM saying a
-  Story passed) is not created by the case. A real validation pass, or a session that writes that message,
-  must come first. Scenario 3 needs the model to obey "never call a tool" for the turn; the case allows one
-  retry.
-- **Harness gate:** YES. Pass conditions read the Agent transcript (`FACTORY_HOME/claude/projects/...`), the
-  registry, `turns.jsonl`, `escalations.jsonl` and process argv; pane captures are evidence only. No block
-  rests on the product's own report.
-- **Ready:** the case file, the test-plan row, `wait_until.sh` and the variables are in place. The only
-  readiness gap is the scenario-1 inbox seed, which the Runner must establish from a real turn.
+**Exact fixture needed:**
+
+- `factory-lab` up (`tart-box start`) and the court started from the GUI session (App key and keychain).
+- A five-Role court (`celestia status` names Architect, Delivery Manager, Dev, Operations Director, PO,
+  Review Lead, Validator as applicable) on the scratch product `$PRODUCT_ROOT`.
+- The scratch product holds **no ready Stories**, so no real pipeline starts during the case and the seeded
+  turn is the only work.
+- **One seeded DM inbox item**: an unacked `SendMessage` from the App Validator to the Delivery Manager saying
+  a Story passed. No fixture script creates it; the Runner must write it through a session or seed the inbox
+  before scenario 1.
+- A deployed runtime that holds 9.19 (`hook.turn-check` in `sessions_module.py`), a run folder with
+  `evidence/`, and the Claude Code 2.1.308 pin whose probes passed.
+
+Readiness: case, plan row, harness gate YES, transcript/records/argv observation, and `wait_until.sh` are in
+place. The only gap is the DM seed, which the case states as a Given but does not script. Session 3 needs the
+model to obey "never call a tool"; the case allows one retry. Start it after the three-lens round, not from
+this pass.
 
 ## Unverified by this pass
 
-- The live-court behaviour: the 10 s Stop budget under a real 11-log read, the DM block at the socket, and
-  Claude Code's 8-continuation cap on the pinned 2.1.308. These are `TC-9.19-01`'s to prove.
-- `tart-box`/VM was not started.
+- The live court: the 10 s Stop budget, the DM block at the socket, and the 8-continuation cap. These belong
+  to `TC-9.19-01`.
+- No VM was started.
