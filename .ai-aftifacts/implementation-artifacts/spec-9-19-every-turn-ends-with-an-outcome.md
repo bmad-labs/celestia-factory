@@ -298,3 +298,18 @@ Gates: ruff format `1176 files already formatted`; ruff check `All checks passed
 Four mutants from the plan were killed in an exported copy, then removed.
 
 UAT: **NOT RUN by the builder.** `TC-9.19-01` and the fixtures are untouched.
+
+### Fix round 1
+
+Triage `triage-9-19-r1.md`: R1-19-1 … R1-19-19 fixed; BH F9 and BH F13 deferred with blockers; EC F4 and
+EC F7 accepted. Report: `report-builder-9-19-fix1.md`.
+
+Reason composition keeps the closing clause and cuts the rows; the message cut keeps its tail; the question
+reason is Role-aware; the allow path reads no log; registry turn moments keep milliseconds; a `startup`,
+`resume` or `/clear` report resets the turn state; trailing Markdown blocks no longer hide a question. Tests
+now pin the full outcome set, the nine phrases, the unsettled counter and ownership filter, the runner's
+`on_outcome` wiring at the socket, and the hook's four-field Stop for a shared Role.
+
+Gates: ruff format `1176 files already formatted`; ruff check `All checks passed!`; pytest `6924 passed`;
+`node --test` 37 pass. Design checks unchanged (`BAD 0`, 492 negative cases, 49 API methods). Four mutants
+(R1-19-1, R1-19-3, R1-19-7, R1-19-8) were red in an exported copy, then removed.
