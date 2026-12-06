@@ -203,6 +203,31 @@ def _digest(problems=(), minutes_ago=20, request_id="seed:digest"):
     )
 
 
+def _dm_obligation(key: str) -> Record:
+    """The sweep's health record for one DM-owned row, so the digest routes it to the OD."""
+    return Record.create(
+        "runner",
+        OBLIGATION_OVERDUE,
+        f"{OBLIGATION_KEY}{key}:health",
+        {
+            "obligation": key,
+            "owner": DELIVERY_MANAGER,
+            "opened_by": "rec-1",
+            "deadline": (NOW - timedelta(minutes=1)).isoformat(timespec="seconds").replace("+00:00", "Z"),
+            "action": "health",
+            "attempt": 2,
+            "story_id": "1-2",
+        },
+        NOW - timedelta(minutes=1),
+    )
+
+
+def _subject_of(item: Record) -> str:
+    """The obligation key an OD health item carries, read from its request id."""
+    rest = item.request_id.removeprefix(OBLIGATION_KEY)
+    return rest.rsplit(":health-item:", 1)[0]
+
+
 def _case(
     seeded=None,
     awake=timedelta(minutes=20),
@@ -1494,6 +1519,136 @@ def test_should_write_the_operations_director_item_when_the_delivery_manager_inb
     assert [record for path, record in records.appended if path == inbox_log(DELIVERY_MANAGER)] == []
     assert WakeAgentCommand("operations-director", "health") in bus.commands
     assert "operations-director" in answer.to_data()["woken"]
+
+
+def test_should_keep_a_dependency_key_when_the_delivery_manager_item_is_refused():
+    # Arrange
+    dependency = f"{DEPENDENCY_KEY}6-6:aaaaaaaaaaaa"
+    key = "run:1-2:validating:rec-1"
+    health = FakeHealthProblems(
+        [
+            HealthProblem(dependency, "Story 6-6 changed", NOW),
+            HealthProblem(f"{OBLIGATION_KEY}{key}", "the row is overdue", NOW),
+        ]
+    )
+    records, _, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)], "obligations.jsonl": [_dm_obligation(key)]},
+        awake=timedelta(minutes=20),
+        health=health,
+        errors={inbox_log(DELIVERY_MANAGER): OSError("the file is broken")},
+        append_errors={inbox_log(DELIVERY_MANAGER): OSError("the file is broken")},
+    )
+    clock = target._clock
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    assert dependency in [problem.key for problem in health.open]
+    assert [record for path, record in records.appended if path == inbox_log(DELIVERY_MANAGER)] == []
+    [od_item] = records.records(inbox_log("operations-director"))
+
+    # Arrange the next good pass: the fault clears and the gate is due again.
+    records.errors.clear()
+    records.append_errors.clear()
+    clock.awake = timedelta(minutes=40)
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [dm_item] = [
+        record for record in records.records(inbox_log(DELIVERY_MANAGER)) if record.kind == "inbox.item"
+    ]
+    assert "dependency-changed 6-6" in dm_item.fields["summary"]
+    assert dependency not in [problem.key for problem in health.open]
+    assert records.records(inbox_log("operations-director")) == [od_item]
+
+
+def test_should_write_no_item_or_digest_when_the_operations_director_item_is_refused():
+    # Arrange
+    dependency = f"{DEPENDENCY_KEY}6-6:aaaaaaaaaaaa"
+    key = "run:1-2:validating:rec-1"
+    health = FakeHealthProblems(
+        [
+            HealthProblem(dependency, "Story 6-6 changed", NOW),
+            HealthProblem(f"{OBLIGATION_KEY}{key}", "the row is overdue", NOW),
+        ]
+    )
+    records, _, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)], "obligations.jsonl": [_dm_obligation(key)]},
+        awake=timedelta(minutes=20),
+        health=health,
+        append_errors={inbox_log("operations-director"): OSError("the disk is full")},
+    )
+    clock = target._clock
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    assert [record for path, record in records.appended if path == inbox_log(DELIVERY_MANAGER)] == []
+    assert [record for path, record in records.appended if path == "health.jsonl"] == []
+    assert dependency in [problem.key for problem in health.open]
+
+    # Arrange the next good pass: the disk is free and the gate is due again.
+    records.append_errors.clear()
+    clock.awake = timedelta(minutes=40)
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [dm_item] = [
+        record for record in records.records(inbox_log(DELIVERY_MANAGER)) if record.kind == "inbox.item"
+    ]
+    [od_item] = records.records(inbox_log("operations-director"))
+    assert "dependency-changed 6-6" in dm_item.fields["summary"]
+    assert _subject_of(od_item) == key
+    assert dependency not in [problem.key for problem in health.open]
+
+
+def test_should_write_the_dm_item_without_a_second_od_item_when_the_dm_item_is_refused():
+    # Arrange
+    dependency = f"{DEPENDENCY_KEY}6-6:aaaaaaaaaaaa"
+    key = "run:1-2:validating:rec-1"
+    health = FakeHealthProblems(
+        [
+            HealthProblem(dependency, "Story 6-6 changed", NOW),
+            HealthProblem(f"{OBLIGATION_KEY}{key}", "the row is overdue", NOW),
+        ]
+    )
+    records, _, _, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)], "obligations.jsonl": [_dm_obligation(key)]},
+        awake=timedelta(minutes=20),
+        health=health,
+        append_errors={inbox_log(DELIVERY_MANAGER): OSError("the disk is full")},
+    )
+    clock = target._clock
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [od_item] = records.records(inbox_log("operations-director"))
+    assert _subject_of(od_item) == key
+    assert [record for path, record in records.appended if path == inbox_log(DELIVERY_MANAGER)] == []
+    assert dependency in [problem.key for problem in health.open]
+
+    # Arrange the next good pass: the disk is free and the gate is due again.
+    records.append_errors.clear()
+    clock.awake = timedelta(minutes=40)
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [dm_item] = [
+        record for record in records.records(inbox_log(DELIVERY_MANAGER)) if record.kind == "inbox.item"
+    ]
+    assert "dependency-changed 6-6" in dm_item.fields["summary"]
+    assert dependency not in [problem.key for problem in health.open]
+    assert records.records(inbox_log("operations-director")) == [od_item]
 
 
 def test_should_skip_the_operations_director_item_on_a_read_fault_and_resume_it():

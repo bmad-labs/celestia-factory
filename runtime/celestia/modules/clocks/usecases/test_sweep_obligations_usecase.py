@@ -986,7 +986,7 @@ def test_should_ask_the_owner_to_read_and_ack_a_notice_when_a_notice_item_is_ove
     )
 
 
-def test_should_keep_the_owner_and_the_action_in_a_ring_with_a_long_summary():
+def test_should_keep_the_owner_and_the_summary_in_a_ring_with_a_long_summary():
     # Arrange
     opened_at = NOW - timedelta(minutes=10)
     item = _unacked_item(opened_at, summary_text="x" * 200)
@@ -1002,8 +1002,8 @@ def test_should_keep_the_owner_and_the_action_in_a_ring_with_a_long_summary():
 
     # Assert
     [ring] = _inbox(records, "delivery-manager")
-    assert "Domain Keeper" in ring.fields["summary"]
-    assert "decide the next step" in ring.fields["summary"]
+    assert ring.fields["summary"].startswith("Overdue for Domain Keeper: x")
+    assert len(ring.fields["summary"]) == 200
 
 
 def test_should_word_the_ring_for_a_run_row_when_it_has_no_summary():
@@ -1027,7 +1027,7 @@ def test_should_word_the_ring_for_a_run_row_when_it_has_no_summary():
     # Assert
     [ring] = _inbox(records, DEV)
     assert ring.fields["summary"] == (
-        "Overdue for Albedo: get a build result at the pushed sha; decide the next step"
+        "Overdue for Albedo: get a build result at the pushed sha for todo-cli.1"
     )
 
 
@@ -1047,7 +1047,30 @@ def test_should_word_the_ring_for_an_item_row_when_it_has_a_summary():
 
     # Assert
     [ring] = _inbox(records, "delivery-manager")
-    assert ring.fields["summary"] == "Overdue for Domain Keeper: Work waits; decide the next step"
+    assert ring.fields["summary"] == "Overdue for Domain Keeper: Work waits"
+
+
+def test_should_name_the_story_once_in_the_dm_ring_when_a_validating_row_has_no_summary():
+    # Arrange
+    state = _validating_logs()
+    records = FakeRecords(state)
+    opened_at = datetime.fromisoformat(state[f"runs/{STORY}/state.jsonl"][1].time)
+    clock = FakeClock(NOW, {opened_at: timedelta(minutes=30)})
+    sessions = (
+        make_session(VALIDATOR, Role.VALIDATOR, "sid", 1, status=SessionStatus.IDLE, display_name="Kaveh"),
+        make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid-2", 2, display_name="Domain Keeper"),
+    )
+    target = _target(records, clock, sessions=sessions)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [ring] = _inbox(records, "delivery-manager")
+    assert ring.fields["summary"] == (
+        "Overdue for Domain Keeper: decide the next step after the holdout results for todo-cli.1"
+    )
+    assert ring.fields["summary"].count("decide the next step") == 1
 
 
 def test_should_read_the_registry_once_when_actions_use_display_names():

@@ -51,6 +51,7 @@ from celestia.shared.domain.rules.health_digest import (
     new_problems,
     problems_in,
     recorded_problems,
+    request_key,
     stale_claims,
     stuck_labs,
     unanswered_messages,
@@ -128,7 +129,7 @@ class RunHealthDigestUseCase:
         if not digest_due(scheduled, self._clock):
             # Only the Agent rows were re-read, so only they may become a new item: a scheduled problem
             # that healed or was acked waits for the next scheduled digest to prove it still stands (W2).
-            new = new_problems(previous, agents, held)
+            new = _fresh(previous, agents, held)
             if not new:
                 return ClockResponse(())
             problems = dedupe((*problems_in(previous), *agents))
@@ -148,7 +149,7 @@ class RunHealthDigestUseCase:
             problems,
             now,
             scheduled=True,
-            new=new_problems(previous, problems, held),
+            new=_fresh(previous, problems, held),
             operations_reachable=operations_reachable,
         )
 
@@ -168,30 +169,50 @@ class RunHealthDigestUseCase:
         new: tuple[Problem, ...],
         operations_reachable: bool,
     ) -> ClockResponse:
-        """Write the digest and, for a new problem, its items and wakes; a refused item writes nothing."""
+        """Write the digest and, for a new problem, its items and wakes.
+
+        The OD items land first: a refused one returns before the DM item and the digest, so the next pass
+        retries it instead of the DM item holding it. A refused DM item after the OD items landed still
+        writes the digest, and only the problems its item delivered are consumed.
+        """
         digest = digest_record(problems, now, scheduled)
         woken: list[str] = []
+        delivered_subjects: set[str] = set()
         if new:
             obligation_records, _ = self._read(OBLIGATIONS)
             to_operations = (
                 addressed_to_operations(obligation_records) if operations_reachable else frozenset()
             )
-            items = digest_items(new, digest, now, to_operations)
+            operations = frozenset(to_operations)
+            delivered = tuple(problem for problem in new if problem.subject not in operations)
+            items = digest_items(new, digest, now, operations)
+            operations_items = [item for item in items if item.fields["to"] == OPERATIONS_DIRECTOR]
+            dm_items = [item for item in items if item.fields["to"] != OPERATIONS_DIRECTOR]
             wrote = False
-            for item in items:
+            for item in (*operations_items, *dm_items):
                 written = self._write_item(item)
                 if written is None:
-                    # One refused inbox must not hold the other items or the digest: the next pass retries.
+                    if item.fields["to"] == OPERATIONS_DIRECTOR:
+                        return ClockResponse(())
                     continue
                 wrote = True
                 recipient = str(item.fields["to"])
+                if recipient == DELIVERY_MANAGER:
+                    delivered_subjects.update(problem.subject for problem in delivered)
+                else:
+                    delivered_subjects.update(
+                        problem.subject
+                        for problem in new
+                        if problem.subject in operations
+                        and request_key(problem.subject, f"health-item:{digest.id}") == item.request_id
+                    )
                 if written.id == item.id and self._wake(recipient):
                     woken.append(recipient)
             if items and not wrote:
                 return ClockResponse(())
         self._records.append(HEALTH, digest)
         if new:
-            self._consume(new)
+            self._consume(tuple(problem for problem in new if problem.subject in delivered_subjects))
         return ClockResponse(tuple(woken))
 
     def _consume(self, problems: tuple[Problem, ...]) -> None:
@@ -379,15 +400,17 @@ class RunHealthDigestUseCase:
             kept.append(problem)
         return (*recorded_problems(kept), *dependency_changed(kept))
 
-    def _held(self, digests: Sequence[Record]) -> tuple[tuple[Record, ...] | None, bool]:
-        """The digests an Agent still holds an unacked `health` item for, and whether the OD inbox read.
+    def _held(self, digests: Sequence[Record]) -> tuple[set[tuple[str, str]] | None, bool]:
+        """The `(check, subject)` pairs an unacked `health` item still carries, and whether the OD read.
 
         A problem the previous digest named is new again only once its item is acked: until then the tick
         rings it, so a second item each 15 minutes would only duplicate it. The Delivery Manager's inbox is
         read first, as before; the Operations Director's inbox holds the items for DM-owned obligations. A
         DM fault keeps the old "all held" answer but not the routing: the OD items still build, because
         the DM is the owner such a problem goes around. An OD fault writes the DM item and skips the OD
-        items for this pass, so the fault cannot add one OD item per digest.
+        items for this pass, so the fault cannot add one OD item per digest. A DM item holds every problem
+        its digest named; an OD item holds only the subject it was built for, so a refused DM item does
+        not keep an OD subject from being retried.
         """
         items: list[Record] = []
         operations_reachable = True
@@ -405,14 +428,25 @@ class RunHealthDigestUseCase:
                 )
                 operations_reachable = False
         by_id = {record.id: record for record in digests}
-        held: list[Record] = []
+        obligation_records, _ = self._read(OBLIGATIONS)
+        operations = addressed_to_operations(obligation_records)
+        held: set[tuple[str, str]] = set()
         for item in items:
             if item.fields.get("item") != HEALTH_ITEM:
                 continue
             digest = by_id.get(item.fields.get("ref"))
-            if digest is not None:
-                held.append(digest)
-        return tuple(held), operations_reachable
+            if digest is None:
+                continue
+            recipient = str(item.fields.get("to"))
+            for entry in digest.fields.get("problems", ()):
+                subject = entry.get("subject")
+                if recipient != DELIVERY_MANAGER and (
+                    subject not in operations
+                    or request_key(subject, f"health-item:{digest.id}") != item.request_id
+                ):
+                    continue
+                held.add((entry.get("check"), subject))
+        return held, operations_reachable
 
     def _read(self, path: str) -> tuple[list[Record], tuple[Problem, ...]]:
         """One log, or the `health-problem` that names it when it does not read.
@@ -450,3 +484,12 @@ class RunHealthDigestUseCase:
 def _unreadable(path: str, error: Exception) -> Problem:
     """One `health-problem` for an input that did not read: the Delivery Manager hears of it."""
     return Problem(HEALTH_PROBLEM, path, f"{path} did not read: {error}")
+
+
+def _fresh(
+    previous: Record | None, problems: Sequence[Problem], held: set[tuple[str, str]] | None
+) -> tuple[Problem, ...]:
+    """The problems no unacked item still carries; a DM fault holds every problem its digest named."""
+    if held is None:
+        return new_problems(previous, problems, None)
+    return tuple(problem for problem in problems if (problem.check, problem.subject) not in held)
