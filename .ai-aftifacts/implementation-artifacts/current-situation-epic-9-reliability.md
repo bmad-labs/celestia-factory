@@ -3,9 +3,14 @@
 Goal: close the six blockers of the 2026-12-06 journey re-run under AD-26, then prove a full journey with no
 operator workaround (RETRO-9-05).
 
-Done: none.
-In progress: `9.20` — plan approved (26 tasks, includes the approved `branch.pushed` proposal); builder running.
+Done: none merged. `9.20` built, verified PASS, four review rounds closed, UAT running on `factory-lab`
+(run `2026-12-07-01`).
+In progress: `9.20` UAT; `9.19` plan approved for code.
 Remaining, in build order: `9.19`, `9.16`, `9.15`, `9.17`, `9.18`.
+Open for the User: approve the 9.19 design edits in
+`sprint-change-proposal-2026-12-07-9-19-registry-turn-fields.md` (G1 registry schema, G2 sequence diagram).
+The code does not depend on them; the build proceeds and the design drift is recorded. Also confirm the
+scratch-repo daily budget raise 100 → 250 USD (leader decision, needed for the UAT and journey in one day).
 Branch / head: `main` at `42232b30` (clean except two pre-existing submodule pointers under
 `tests/uat/run/2026-11-10-01/`). Story branch `feat/epic-9-reliability` is created after the User confirms.
 Blockers: none.
