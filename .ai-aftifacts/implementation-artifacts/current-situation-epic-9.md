@@ -6,7 +6,7 @@ Updated: 2026-12-04, at Epic 9 activation.
 
 | Item | Value |
 | --- | --- |
-| Branch | `feat/9-11-user-words` at `7d641b1`; `main` at `57dd975` |
+| Branch | `main` at `6bfc0b08`; all 14 Stories merged |
 | Dirty tree | two submodule pointers under `tests/uat/run/2026-11-10-01/` (`product`, `product19`); pre-existing, untouched |
 | Epic | Epic 9 "The court runs without a babysitter" — `epics.md:2211`, fourteen Stories (`9.1`…`9.14`) |
 | Contract | `.ai-aftifacts/specs/spec-factory-reliability/` — `SPEC.md`, `issue-map.md`, `reliability-decisions.md`, `stories.yaml` |
@@ -14,9 +14,9 @@ Updated: 2026-12-04, at Epic 9 activation.
 | Autonomy | **Granted 2026-12-04**: auto commit and merge a verified Story branch without a per-commit prompt. A push of the Factory repo, a history rewrite, and a scope change still need the User's word |
 | UAT level | **UAT per Story** on `factory-lab`, after the four gates. One folder per run under `tests/uat/run/<date>-<nn>/` |
 | Docs | Contract stays in the reliability spec folder; Story records at `spec-9-<x>-<slug>.md`; cases at `tests/uat/testcases/TC-9.<x>-<nn>-<slug>.md` |
-| Next | Story 9.11 in review on `feat/9-11-user-words`, then 9.12, 9.4, 9.13, 9.1, 9.5, 9.14, 9.6-9.9, 9.10 |
+| Next | the Epic 9 retrospective and close |
 | Design clauses | 1-16 applied in `sprint-change-proposal-2026-12-04-epic-9-contracts.md`; the merged `main` carries 1-8, the 9.11 branch carries 11-16 |
-| Stories done | 9.2 (`e06c17f`) and 9.3 (`af6366e`): 9.3's UAT is live PASS `2026-12-05-01` after a FAIL `2026-12-04-01`; the `story-end` fix is `8316d74` |
+| Stories done | all 14; the feature journey is live PASS in `2026-12-06-01`; the setup leg reaches a reviewable PR in `2026-12-06-02`, the User's main merge BLOCKED by design |
 | Epic plan | `epic-9-context.md` approved; order stands |
 
 ## Build order — approved
