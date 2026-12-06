@@ -25,6 +25,7 @@ class Obligation:
     refusals: int = 0
     settled_by: tuple[str, ...] = ()
     summary: str = ""
+    item_kind: str | None = None
 
 
 @dataclass(frozen=True)

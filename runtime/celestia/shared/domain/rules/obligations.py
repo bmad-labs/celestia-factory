@@ -181,6 +181,7 @@ def _item_rows(records_by_log: Mapping[str, Sequence[Record]], settings: Timeout
                     deadline,
                     settled_by=SETTLED_BY["item"],
                     summary=str(item.fields.get("summary") or ""),
+                    item_kind=str(item.fields.get("item") or ""),
                 )
             )
     return rows
