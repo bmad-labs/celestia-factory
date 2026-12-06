@@ -1,0 +1,12 @@
+✓ Closed pull request bmad-labs/celestia-factory-test#76 (todo-cli.setup-pr-template: Add .github/pull_request_template.md)
+closed PR 76
+✓ Closed pull request bmad-labs/celestia-factory-test#75 (wiki: publish 2026-12-06)
+closed PR 75
+✓ Closed issue bmad-labs/celestia-factory-test#56 (PR #55 (a one-file .gitignore) cannot pass the Factory's checks on main. Do you review and merge it yourself?)
+closed issue 56
+✓ Closed issue bmad-labs/celestia-factory-test#46 (todo add accepts an empty task)
+closed issue 46
+✓ Closed issue bmad-labs/celestia-factory-test#44 (Approve merging PR 40? It is Silver.)
+closed issue 44
+deleted remote: blueprint/entry-point-main blueprint/python-toolchain factory/state plan/todo-cli plan/todo-cli-2-gitignore-touches plan/todo-cli-from-blueprint plan/todo-cli-gitignore-negations plan/todo-cli-one-story plan/todo-cli-toolchain proposal/quality-value-from-stdout proposal/retro-quick-flow-no-sprint-status setup/add-github-pull-request-template-md wiki/2026-12-03 wiki/2026-12-04 wiki/2026-12-05 wiki/2026-12-06
+restored: 66be9992

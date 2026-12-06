@@ -84,3 +84,35 @@ Paths are in `$FACTORY_HOME` on `factory-lab` unless stated.
   check against.
 
 - J1-J26: `tests/uat/run/2026-12-03-journey/findings.md` (evidence per finding) and `summary.md`.
+
+## Journey re-run 2026-12-06 (R1-R25)
+
+Evidence per finding: `tests/uat/run/2026-12-06-03/findings.md`. R20 is not used.
+
+| Finding | Severity | Capability | What closes it |
+| --- | --- | --- | --- |
+| R1 `board_owner` never built | High | CAP-17 | `board_owner` setting and the org board lookup (RD-7) |
+| R2 start message grammar | Low | CAP-18 | Text fix |
+| R3 runner finishes an old stop at boot | Low | — | No change: correct behaviour |
+| R4 guard refuses the session scratchpad | Low | CAP-18 | Allow the session's own scratchpad folder |
+| R5 empty Gaps heading in the Plan PR | Low | CAP-18 | PO template fix |
+| R6 second claim while the Dev is live | Medium | CAP-16 | DM claims only into an idle Lab; dispatch checks first |
+| R7 setup worktree has no unit SPEC.md | Medium | CAP-16 | Copy it untracked |
+| R8 nobody tells the User a Setup PR is ready | High | CAP-15 | Assign the User and post one comment |
+| R9 `Co-Authored-By` in product commits | Low | CAP-18 | Role settings drop the trailer |
+| R10 nobody asks the Review Lead | Blocker | CAP-15 | `review-request` item from the runner (RD-10) |
+| R11 refused dispatch leaves a branch | Blocker | CAP-16 | Check the Dev first; remove what a failed launch made |
+| R12 digest misses stalled Stories | High | CAP-15 | Three stall checks with the Story id |
+| R13 board sync after "no board" | Low | CAP-17 | `board_project_number = 0` (RD-13) |
+| R14 merged setup Story stays parked | Blocker | CAP-16 | Sync writes `merged`; merge request accepts `setup/` |
+| R14b Escalation about merged PRs | Medium | CAP-17 | Read the PR before escalating |
+| R15 duplication check scans tool folders | High | CAP-18 | Preset ignore list |
+| R16 Silver Escalation names no package | High | CAP-17 | Name packages; PO lists `dependencies` |
+| R17 plan-only commits force a rebase | High | CAP-18 | Ticket Tree commits keep the grade (RD-12) |
+| R18 second User reply lost | Blocker | CAP-17 | Watch until the issue closes |
+| R19 review result not stable | High | CAP-18 | Reviewer gets the plan entry |
+| R21 fix-loop head never read | Blocker | CAP-15 | Reader reads `claimed` with a live Dev |
+| R22 one Silver question per SHA | High | CAP-17 | One Escalation per PR, closed on merge |
+| R23 result read between the override's two commits | Low | CAP-18 | A `done` spec with a live Dev writes nothing |
+| R24 no Release report | Blocker | CAP-16 | Release on all features merged (RD-11) |
+| R25 `celestia push` cannot force | Low | — | Deferred |

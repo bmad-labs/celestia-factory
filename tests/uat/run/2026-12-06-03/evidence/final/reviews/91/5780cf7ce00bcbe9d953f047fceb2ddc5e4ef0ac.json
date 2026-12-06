@@ -1,0 +1,13 @@
+{
+  "id": "01a2498b-347c-7062-8d7d-59d2b2a84688",
+  "time": "2026-12-06T04:09:49.436Z",
+  "agent": "review-lead",
+  "kind": "review.verdict",
+  "request_id": "review-lead:verdict:91:5780cf7",
+  "story_id": "todo-cli.2",
+  "pr": 91,
+  "sha": "5780cf7ce00bcbe9d953f047fceb2ddc5e4ef0ac",
+  "verdict": "approve",
+  "review_url": "https://github.com/bmad-labs/celestia-factory-test/pull/91#pullrequestreview-6208290271",
+  "findings": []
+}

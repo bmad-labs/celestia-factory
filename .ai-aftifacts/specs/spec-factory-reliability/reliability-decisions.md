@@ -86,6 +86,29 @@ A pane stays after its session ends, with one line that says what happened.
 - `AD-1` stands: one Lab per work unit. Two Labs in v1 means two work units at once (look-ahead). The
   Delivery Manager skill changes (J9).
 
+### RD-10 The runner asks the Review Lead
+
+- When every Holdout Scenario or criterion result at a Story PR's head passes, the runner sends the Review
+  Lead one `review-request` inbox item that names the PR and the SHA. The Delivery Manager skill names the
+  same step. A model-only handoff was skipped in the 2026-12-06 journey (R10).
+
+### RD-11 The Release report waits for features, not setup
+
+- The Release report fires when every feature and fix Story of a work unit is merged, the same check as the
+  retro notice. It lists any setup Story still open, with its PR. Setup work reaches `main` on its own path
+  (`AD-7`), so it never holds a Feature back (R24).
+
+### RD-12 Ticket Tree commits keep a grade
+
+- A graded PR stays mergeable when `staging` moved only by status-only `done` lines or by commits that
+  change only Ticket Tree files: `factory-plan.yaml`, Story specs and retro files. A commit that brings a
+  product file, such as a `main` → `staging` setup sync, still needs the rebase (R17).
+
+### RD-13 No board is a setting
+
+- `board_project_number = 0` in `factory.toml` means the product has no Progress Board: no board sync and no
+  health problem. The Operations Director's board Escalation names this setting and `board_owner` (R13).
+
 ## Awaiting a decision
 
 None.

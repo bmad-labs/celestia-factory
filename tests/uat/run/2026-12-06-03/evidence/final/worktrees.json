@@ -1,0 +1,75 @@
+{
+  "updated_at": "2026-12-06T04:51:21Z",
+  "worktrees": [
+    {
+      "path": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/lab-1/validator",
+      "kind": "validator",
+      "owner": "lab-1-validator",
+      "lab_id": "lab-1",
+      "branch": "origin/staging",
+      "head": "0496f85cb17dbb6871c9513216c7ed727e51d41a",
+      "dirty": false
+    },
+    {
+      "path": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/lab-1/story-todo-cli.setup-readme",
+      "kind": "setup",
+      "owner": "lab-1-dev",
+      "lab_id": "lab-1",
+      "story_id": "todo-cli.setup-readme",
+      "branch": "setup/add-readme-md-with-what-the-todo-cli-does-and-how-to-run-it",
+      "head": "42452415283f5ab0793dfe50c15df0e77add3e82",
+      "dirty": true
+    },
+    {
+      "path": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/lab-1/story-todo-cli.setup-gitignore",
+      "kind": "setup",
+      "owner": "lab-1-dev",
+      "lab_id": "lab-1",
+      "story_id": "todo-cli.setup-gitignore",
+      "branch": "setup/add-a-python-gitignore",
+      "head": "11c2f92db3a9a61b30659a4b41a13698c073500b",
+      "dirty": true
+    },
+    {
+      "path": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/lab-1/story-todo-cli.1",
+      "kind": "story",
+      "owner": "lab-1-dev",
+      "lab_id": "lab-1",
+      "story_id": "todo-cli.1",
+      "branch": "story/todo-cli.1-add-a-task-with-todo-add-on-the-package-scaffold-and-the-json-store",
+      "head": "34e25c670159b95c796fb880fb4302c51424fcc2",
+      "dirty": false,
+      "parked": true
+    },
+    {
+      "path": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/lab-1/story-todo-cli.2",
+      "kind": "story",
+      "owner": "lab-1-dev",
+      "lab_id": "lab-1",
+      "story_id": "todo-cli.2",
+      "branch": "story/todo-cli.2-list-tasks-with-todo-list",
+      "head": "5780cf7ce00bcbe9d953f047fceb2ddc5e4ef0ac",
+      "dirty": false
+    },
+    {
+      "path": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/lab-1/story-todo-cli.3",
+      "kind": "story",
+      "owner": "lab-1-dev",
+      "lab_id": "lab-1",
+      "story_id": "todo-cli.3",
+      "branch": "story/todo-cli.3-complete-a-task-with-todo-done-n",
+      "head": "7c20f396362026b60042b87df805a66d2281b396",
+      "dirty": false
+    },
+    {
+      "path": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/lab-1/story-todo-cli.fix-94",
+      "kind": "story",
+      "owner": "lab-1-dev",
+      "lab_id": "lab-1",
+      "story_id": "todo-cli.fix-94",
+      "branch": "story/todo-cli.fix-94-fix-readme-examples-do-not-match-what-the-app-prints-94",
+      "head": "32558ba7030af231fcd98ef09c2bad5f690007f1",
+      "dirty": false
+    }
+  ]
+}

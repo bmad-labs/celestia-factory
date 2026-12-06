@@ -1,0 +1,25 @@
+272fa305 retro: spec-todo-cli retrospective (#93)
+42f72986 todo-cli.3: todo-cli.3: Complete a task with todo done <n> (#92)
+3c5fd9cf todo-cli.2: todo-cli.2: List tasks with todo list (#91)
+31dda8ee todo-cli.1: todo-cli.1: Add a task with todo add, on the package scaffold and the JSON store (#81)
+3700476b plan: add .jscpd.json to the touches of todo-cli.1 (#88)
+9ce12776 plan: drop merged setup Stories todo-cli.setup-readme and todo-cli.setup-gitignore (#87)
+8a9a6121 todo-cli.setup-gitignore: done
+6c5bee58 Merge remote-tracking branch 'origin/main' into HEAD
+6e2f0bdc chore: add a Python .gitignore (#82)
+86034cbd todo-cli.setup-readme: done
+d05dc0f5 Merge remote-tracking branch 'origin/main' into HEAD
+a0c62fff docs: add README with what the Todo CLI does and how to run it (#80)
+0496f85c Plan: Todo CLI — three setup Stories, then add, list, done (#78)
+6faafbcd wiki: publish 2026-12-06
+05addacf chore: install Celestia Factory 0.1.0 from source cdfe3e17
+66be9992 chore: restore the 2026-12-03 journey start state (e359b53)
+b054629b chore: clear the delivered PR template for the setup-leg UAT
+47fe5e6a chore: deploy the Epic 9 setup-leg fix runtime
+8e09b72e chore: UAT runner marker for TC-9.13-01
+9e11b2d8 chore: deploy the Epic 9 court-sweep fix runtime
+16dba97e chore: UAT runtime marker for TC-9.13-01 scenario 2
+05504400 chore: deploy the Epic 9 runtime and skills for the full-court UAT
+02bdace7 chore: restore always_review after the 9.11 scenario 4 rerun
+cf498c7c chore: deploy the Story 9.12 runtime for the TC-9.11-01 scenario 4 rerun
+743b75af chore: restore the UAT config and drop the tracked bytecode

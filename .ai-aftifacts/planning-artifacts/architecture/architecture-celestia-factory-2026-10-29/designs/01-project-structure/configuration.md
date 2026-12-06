@@ -19,7 +19,7 @@ key refuses the start with `CF604`; a wrong value, an unknown key or a missing P
 | `factory_wiki_path` | path | `docs/wiki/` | Where the runner publishes the Factory Wiki on `staging` (D17, AD-4) |
 | `github_app_id` | integer | — (required) | The one Factory App in the MVP, acting as bot and gate (AD-14); post-MVP `bot_app_id` and `gate_app_id` |
 | `github_installation_id` | integer | — (required) | NEW: installation on the product repo, needed to mint tokens |
-| `board_project_number` | integer | — (required) | NEW: the Projects v2 board (FR-6) |
+| `board_project_number` | integer | — (required) | NEW: the Projects v2 board (FR-6); `0` means no board: no board sync and no board health problem (RD-13) |
 | `board_owner` | string | `user_github_login` | Owner of the Projects v2 board: the User's login, or the org for an org-owned repo (FR-6, RD-7) |
 | `app_start_command` | string | from the stack preset; `""` = not set (D28) | How the App Validator starts the app in a Lab worktree (FR-1) |
 | `app_env_keys` | list of strings | `[]` | Keychain items the runner loads into `secrets/` for the app under test (AD-22) |

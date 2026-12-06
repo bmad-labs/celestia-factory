@@ -1,0 +1,43 @@
+The runner stranded setup Story todo-cli.setup-pr-template with its own leftover branch. Will you delete the leftover s…
+**[Asmoday · Operations Director]**
+
+**What happened**
+
+A runner bug has kept the PR-template setup Story from starting for 20 minutes, and no Agent can clear it.
+
+At 02:40:52 the first dispatch created the worktree and branch, then failed to launch because the previous Dev session was still ending. It dropped its record but left the branch and worktree. Every retry since (21 so far, once a minute) refuses that leftover:
+
+```
+todo-cli.setup-pr-template: the dispatch was refused and the next loop retries it: the setup branch
+`setup/add-github-pull-request-template-md` already exists and no record gives it to Story
+todo-cli.setup-pr-template; change the title or delete the stale branch, then dispatch again
+```
+
+The leftover holds no work: the branch sits at `a0c62ff` (main), and the worktree has only the spec the runner copied in. Deleting it loses nothing:
+
+```sh
+cd ~/.celestia/bmad-labs-celestia-factory-test/work/operations-director
+git worktree remove --force ../lab-1/story-todo-cli.setup-pr-template
+git branch -D setup/add-github-pull-request-template-md
+```
+
+The runner's next loop then dispatches the Story normally. The root bug is that a dispatch that fails at launch keeps its branch and worktree but forgets its record (`dispatch_story_usecase.py`, `_forget_worktree`). It's worth a fix in the runtime.
+
+**What I need**
+
+The runner stranded setup Story todo-cli.setup-pr-template with its own leftover branch. Will you delete the leftover so it can start?
+
+**Options**
+
+- Run the two commands above to delete the leftover worktree and branch; the next loop dispatches the Story
+- Leave it: the Delivery Manager parks the Story, and the PR template (Readiness check `pr-template`) waits until the runner bug is fixed
+
+**Recommendation**
+
+Run the two commands. They delete nothing but the runner's own leftover, and the Readiness Grade can't pass `pr-template` until this Story runs.
+
+**Default if you do not answer by 2026-12-08T03:03:59Z**
+
+Leave it: the Delivery Manager parks the Story, and the PR template (Readiness check `pr-template`) waits until the runner bug is fixed (safe: the Factory uses it)
+
+<!-- factory-agent=operations-director; key=escalation:operations-director:54181d9737b7 -->

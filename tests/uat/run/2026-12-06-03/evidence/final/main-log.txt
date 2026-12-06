@@ -1,0 +1,6 @@
+6e2f0bdc chore: add a Python .gitignore (#82)
+a0c62fff docs: add README with what the Todo CLI does and how to run it (#80)
+05addacf chore: install Celestia Factory 0.1.0 from source cdfe3e17
+66be9992 chore: restore the 2026-12-03 journey start state (e359b53)
+b054629b chore: clear the delivered PR template for the setup-leg UAT
+47fe5e6a chore: deploy the Epic 9 setup-leg fix runtime
