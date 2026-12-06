@@ -9,8 +9,9 @@ from celestia.modules.help.usecases.open_help_usecase import OpenHelpUseCase
 from celestia.modules.help.usecases.reply_help_usecase import ReplyHelpUseCase
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.bus.command_bus import CommandBus
+from celestia.shared.domain.enums.help_step import HelpStep
 from celestia.shared.domain.enums.role import Role
-from celestia.shared.domain.rules.help_ladder import HELP_LOG, requests_from
+from celestia.shared.domain.rules.help_ladder import HELP_LOG, open_record, requests_from
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
@@ -20,6 +21,7 @@ NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 DEV = Caller("lab-1-dev", Role.DEV, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 VALIDATOR = Caller("lab-1-validator", Role.VALIDATOR, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 PO = Caller("po", Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+DM = Caller("delivery-manager", Role.DELIVERY_MANAGER, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 
 
 def _bus(log):
@@ -129,6 +131,68 @@ def test_should_refuse_an_agent_that_is_not_a_helper_when_it_answers(tmp_path):
 
 
 def test_should_refuse_a_second_answer_when_the_request_already_closed(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    help_id = _opened(records)
+    target = ReplyHelpUseCase(records, _bus([]), lambda: NOW)
+    target.execute(ReplyHelpRequest.from_params(_reply(help_id=help_id), VALIDATOR))
+
+    # Act
+    act = lambda: target.execute(
+        ReplyHelpRequest.from_params(
+            _reply(request_id="lab-1-validator:reply:0002", help_id=help_id), VALIDATOR
+        )
+    )
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.STATE_MOVE_INVALID
+
+
+def test_should_deliver_a_second_helpers_answer_when_another_helper_answered_first(tmp_path):
+    # Arrange: the live handoff, where the Lab partner answered and deferred to the Delivery Manager.
+    records = repository(tmp_path, NOW)
+    opened = open_record(
+        DEV.agent_id,
+        HelpStep.LAB,
+        (VALIDATOR.agent_id, DM.agent_id),
+        {
+            "blocked": "The e2e test cannot log in.",
+            "tried": "Seeded users; all get 401.",
+            "looked": ["architecture §5: no seed user named"],
+            "options": ["Create a seed user"],
+            "recommendation": "Use the validator's seed user.",
+        },
+        NOW,
+        "lab-1-dev:help:0001",
+    )
+    records.append(HELP_LOG, opened)
+    woken = []
+    target = ReplyHelpUseCase(records, _bus(woken), lambda: NOW)
+    target.execute(
+        ReplyHelpRequest.from_params(
+            _reply(request_id="lab-1-validator:reply:0001", help_id=opened.id), VALIDATOR
+        )
+    )
+
+    # Act
+    answer = target.execute(
+        ReplyHelpRequest.from_params(
+            _reply(request_id="delivery-manager:reply:0001", help_id=opened.id, text="Take option B."), DM
+        )
+    )
+
+    # Assert
+    [request] = requests_from(records.records(HELP_LOG))
+    assert request.status == "answered"
+    assert [reply.agent for reply in request.replies] == [VALIDATOR.agent_id, DM.agent_id]
+    assert len(records.records(inbox_log(DEV.agent_id))) == 2
+    assert woken == [DEV.agent_id, DEV.agent_id]
+    assert answer.to_data()["record_id"]
+
+
+def test_should_refuse_a_second_answer_from_the_same_helper_when_it_already_answered(tmp_path):
     # Arrange
     records = repository(tmp_path, NOW)
     help_id = _opened(records)
