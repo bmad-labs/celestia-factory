@@ -2,7 +2,7 @@
 
 import pytest
 
-from celestia.shared.domain.rules.user_question import asks_the_user
+from celestia.shared.domain.rules.user_question import asks_the_user, cut_for_turn
 
 PHRASES = (
     "should i",
@@ -119,6 +119,106 @@ def test_should_find_a_question_when_a_table_follows_it():
 
     # Assert
     assert result is True
+
+
+def test_should_find_a_question_when_a_table_without_outer_pipes_follows_it():
+    # Arrange
+    text = "Should I wait for the verdict?\n\nStory | State\n--- | ---\ntodo-cli.1 | reviewing"
+
+    # Act
+    result = asks_the_user(text)
+
+    # Assert
+    assert result is True
+
+
+def test_should_find_a_question_when_a_footnote_with_a_continuation_follows_it():
+    # Arrange
+    text = "Should I wait for the verdict?\n\n[^1]: the run log at 02:41\n    and the DM's turn after it"
+
+    # Act
+    result = asks_the_user(text)
+
+    # Assert
+    assert result is True
+
+
+def test_should_find_a_question_when_a_tilde_fence_follows_it():
+    # Arrange
+    text = "Should I wait for the verdict?\n\n~~~bash\ncelestia inbox\n~~~"
+
+    # Act
+    result = asks_the_user(text)
+
+    # Assert
+    assert result is True
+
+
+def test_should_find_a_question_when_an_indented_code_block_follows_it():
+    # Arrange
+    text = "Should I wait for the verdict?\n\n    celestia inbox\n    celestia records tail"
+
+    # Act
+    result = asks_the_user(text)
+
+    # Assert
+    assert result is True
+
+
+def test_should_find_nothing_when_the_question_is_inside_a_tilde_fence():
+    # Arrange
+    text = "~~~\nShould I park it?\n~~~"
+
+    # Act
+    result = asks_the_user(text)
+
+    # Assert
+    assert result is False
+
+
+def test_should_find_nothing_when_the_question_is_inside_indented_code():
+    # Arrange
+    text = "Done.\n\n    should i retry"
+
+    # Act
+    result = asks_the_user(text)
+
+    # Assert
+    assert result is False
+
+
+def test_should_find_nothing_when_the_question_is_inside_an_inline_quote():
+    # Arrange
+    text = 'I answered: "Should I park it?" is not a question for me.'
+
+    # Act
+    result = asks_the_user(text)
+
+    # Assert
+    assert result is False
+
+
+def test_should_find_a_question_when_the_last_block_is_a_heading():
+    # Arrange
+    text = "The verdict is in.\n\n## Should I park it?"
+
+    # Act
+    result = asks_the_user(text)
+
+    # Assert
+    assert result is True
+
+
+def test_should_move_the_tail_past_a_split_fence_when_the_message_is_cut():
+    # Arrange
+    text = "x" * 1000 + "\n```\n" + "y" * 25000 + "\n```\n\nShould I park it?"
+
+    # Act
+    result = cut_for_turn(text, 20000)
+
+    # Assert
+    assert len(result) <= 20000
+    assert asks_the_user(result) is True
 
 
 def test_should_find_nothing_when_the_text_is_empty():

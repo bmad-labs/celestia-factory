@@ -75,6 +75,7 @@ class CheckTurnOutcomeUseCase:
         since = entry.last_stop_at or entry.started_at
         has_outcome = entry.last_outcome_at is not None and entry.last_outcome_at > since
         question = asks_the_user(request.last_assistant_message)
+        rows: tuple[Obligation, ...] | None = None
         if has_outcome and not question:
             self._allow(entry)
             return TurnCheckResponse.allow()
@@ -82,7 +83,7 @@ class CheckTurnOutcomeUseCase:
             if self._escalated(entry, since):
                 self._allow(entry)
                 return TurnCheckResponse.allow()
-            headline, reason, rows = QUESTION_HEADLINE, question_reason(entry.role), ()
+            headline, reason = QUESTION_HEADLINE, question_reason(entry.role)
         else:
             rows = self._rows(entry, sessions)
             headline, reason = NO_OUTCOME_HEADLINE, no_outcome_reason(entry.role, rows)
@@ -90,7 +91,7 @@ class CheckTurnOutcomeUseCase:
         if blocks < TURN_BLOCK_LIMIT:
             self._registry.save(replace(entry, turn_blocks=blocks))
             return TurnCheckResponse.blocked(reason)
-        if not rows:
+        if rows is None:
             rows = self._rows(entry, sessions)
         self._allow(entry)
         self._write_unsettled(entry, headline, rows)
@@ -113,11 +114,15 @@ class CheckTurnOutcomeUseCase:
         self._registry.save(replace(entry, last_stop_at=self._now(), turn_blocks=0))
 
     def _escalated(self, entry: Session, since: datetime) -> bool:
-        """Read the Escalation log, and only when the message asks a question."""
+        """Read the Escalation log, and only when the message asks a question; a fault counts as unanswered."""
         path = record_source(ESCALATIONS)
         if path is None:
             return False
-        return escalation_opened_since(self._records.records(path), entry.agent_id, since)
+        try:
+            return escalation_opened_since(self._records.records(path), entry.agent_id, since)
+        except (FactoryError, OSError, KeyError, ValueError) as error:
+            logger.warning("escalations did not read; the question counts as unanswered: %s", error)
+            return False
 
     def _rows(self, entry: Session, sessions: Sequence[Session]) -> tuple[Obligation, ...]:
         """The open rows this Agent owns, in the projection's order; a config or log fault reads none."""

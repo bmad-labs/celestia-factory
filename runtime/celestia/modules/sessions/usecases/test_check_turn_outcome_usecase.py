@@ -1,5 +1,6 @@
 """Story 9.19: the turn-end contract, checked by the runner (FR-34, FR-17, AD-26)."""
 
+import logging
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
@@ -50,6 +51,27 @@ class FakeConfig:
         if self.error is not None:
             raise self.error
         return SimpleNamespace(factory=SimpleNamespace(timeouts=self.settings))
+
+
+class BrokenEscalations(FakeRecords):
+    """The Escalation log raises, as a line without its envelope does."""
+
+    def records(self, path):
+        if path == ESCALATIONS:
+            raise ValueError("a line without its envelope")
+        return super().records(path)
+
+
+class CountingRegistry(FakeRegistry):
+    """Counts every read, so the one-snapshot check is assertable."""
+
+    def __init__(self, sessions=()):
+        super().__init__(sessions)
+        self.reads = 0
+
+    def sessions(self):
+        self.reads += 1
+        return super().sessions()
 
 
 class ReadingRecords(FakeRecords):
@@ -407,6 +429,76 @@ def test_should_block_a_question_when_the_escalation_opened_before_the_stop(tmp_
 
     # Act
     result = target.execute(_request(QUESTION))
+
+    # Assert
+    assert result.to_data()["reason"] == question_reason(Role.DELIVERY_MANAGER)
+
+
+def test_should_block_a_post_clear_question_when_the_escalation_predates_the_clear():
+    # Arrange
+    cleared = datetime(2026, 12, 6, 2, 40, tzinfo=UTC)
+    records = FakeRecords()
+    records.append(ESCALATIONS, _escalation(datetime(2026, 12, 6, 2, 35, tzinfo=UTC)))
+    registry = FakeRegistry([_dm_session(last_stop_at=cleared, last_outcome_at=NOW)])
+    target = CheckTurnOutcomeUseCase(records, registry, FakeConfig(), now=lambda: NOW)
+
+    # Act
+    result = target.execute(_request(QUESTION))
+
+    # Assert
+    assert result.to_data()["reason"] == question_reason(Role.DELIVERY_MANAGER)
+
+
+def test_should_allow_a_post_clear_question_when_the_escalation_follows_the_clear():
+    # Arrange
+    cleared = datetime(2026, 12, 6, 2, 40, tzinfo=UTC)
+    records = FakeRecords()
+    records.append(ESCALATIONS, _escalation(datetime(2026, 12, 6, 2, 40, 30, tzinfo=UTC)))
+    registry = FakeRegistry([_dm_session(last_stop_at=cleared, last_outcome_at=NOW)])
+    target = CheckTurnOutcomeUseCase(records, registry, FakeConfig(), now=lambda: NOW)
+
+    # Act
+    result = target.execute(_request(QUESTION))
+
+    # Assert
+    assert result.to_data() == {}
+
+
+def test_should_block_a_question_when_the_escalation_log_does_not_read(caplog):
+    # Arrange
+    records = BrokenEscalations()
+    registry = FakeRegistry([_dm_session(last_outcome_at=NEWER_OUTCOME)])
+    target = CheckTurnOutcomeUseCase(records, registry, FakeConfig(), now=lambda: NOW)
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        result = target.execute(_request(QUESTION))
+
+    # Assert
+    assert result.to_data()["reason"] == question_reason(Role.DELIVERY_MANAGER)
+    assert "counts as unanswered" in caplog.text
+
+
+def test_should_read_the_registry_once_when_the_turn_blocks():
+    # Arrange
+    registry = CountingRegistry([_dm_session()])
+    target = CheckTurnOutcomeUseCase(FakeRecords(), registry, FakeConfig(), now=lambda: NOW)
+
+    # Act
+    target.execute(_request())
+
+    # Assert
+    assert registry.reads == 1
+
+
+def test_should_block_the_question_after_the_cut_when_it_splits_a_fence():
+    # Arrange
+    message = "x" * 1000 + "\n```\n" + "y" * 25000 + "\n```\n\nShould I park todo-cli.1?"
+    registry = FakeRegistry([_dm_session(last_outcome_at=NEWER_OUTCOME)])
+    target = CheckTurnOutcomeUseCase(FakeRecords(), registry, FakeConfig(), now=lambda: NOW)
+
+    # Act
+    result = target.execute(_request(message))
 
     # Assert
     assert result.to_data()["reason"] == question_reason(Role.DELIVERY_MANAGER)
