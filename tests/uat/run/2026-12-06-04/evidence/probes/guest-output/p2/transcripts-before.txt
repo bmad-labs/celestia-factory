@@ -1,0 +1,11 @@
+/Users/admin/.claude/projects/-private-tmp-probe-cwd/2a577f32-6c0c-4b50-b8a8-3fe091304317.jsonl
+/Users/admin/.claude/projects/-Users-admin/2d027f29-ec50-49e1-9a99-eab2b6f93ded.jsonl
+/Users/admin/.claude/projects/-Users-admin/3158b780-53bb-4599-b03b-4fefa43dc99a.jsonl
+/Users/admin/.claude/projects/-Users-admin/35520176-e68d-43a5-8933-819d5602a24e.jsonl
+/Users/admin/.claude/projects/-Users-admin/4c3924ef-6b76-49a2-a8f3-e247ebc0c721.jsonl
+/Users/admin/.claude/projects/-Users-admin/4d13a8ad-66b9-4493-b582-160628da921e.jsonl
+/Users/admin/.claude/projects/-Users-admin/5f37fdaf-f03c-4d0c-8dd8-077dc3b6840f.jsonl
+/Users/admin/.claude/projects/-Users-admin/712112aa-ecfa-4668-932f-7cf9875d5989.jsonl
+/Users/admin/.claude/projects/-Users-admin/8e556596-715e-4896-80c4-f4c24bf890a6.jsonl
+/Users/admin/.claude/projects/-Users-admin/d9b6a122-8462-4072-a6ac-7a0e5dd32b05.jsonl
+/Users/admin/.claude/projects/-Users-admin/f8bed0b2-91f1-4118-a15b-240562044a1e.jsonl

@@ -1,0 +1,45 @@
+# Epic 9 follow-up (Stories 9.15–9.20) status
+
+Goal: close the six blockers of the 2026-12-06 journey re-run under AD-26, then prove a full journey with no
+operator workaround (RETRO-9-05).
+
+Done: none.
+In progress: `9.20` — plan approved (26 tasks, includes the approved `branch.pushed` proposal); builder running.
+Remaining, in build order: `9.19`, `9.16`, `9.15`, `9.17`, `9.18`.
+Branch / head: `main` at `42232b30` (clean except two pre-existing submodule pointers under
+`tests/uat/run/2026-11-10-01/`). Story branch `feat/epic-9-reliability` is created after the User confirms.
+Blockers: none.
+Open decisions: none. The three 9.19 probes PASS and are recorded in `spec-9-19`.
+Open for the user to confirm: none.
+Autonomy: **granted 2026-12-06 by the User**: full autonomous commit and merge of a verified Story
+branch, and Story-level push decisions. The User's decision ladder: 1. find it in the docs, 2. research a
+best practice, 3. ask the User only when neither settles it. Pyramid confirmed by the User: UAT, E2E,
+Integration and Unit all RUN.
+**User decision 2026-12-06:** the building row opens on a new `branch.pushed` record (Option A of
+`sprint-change-proposal-2026-12-06-building-row-trigger.md`). The proposal is approved at the
+technical-design tier; Story 9.20 applies its 17 clauses.
+**Leader decision while the User is away (open for the User to confirm):** the UAT cases and the final
+journey need commits and pushes in the disposable scratch repo `bmad-labs/celestia-factory-test`
+(`main` reset, `staging` = `main`). Those are test-bed actions and are performed as written. The Factory
+repo `origin` is never pushed. Every other decision follows the ladder: records and design first, then
+research, and only then a question; the User has left, so a question is queued, not blocking, unless the
+action is irreversible outside the test bed.
+Agents alive: none.
+Next: run the three 9.19 probes on `factory-lab`, record the results in `spec-9-19`; plan Story 9.20.
+Updated: 2026-12-06.
+
+## Environment
+
+Skill version: `bmad-leader` at `274ea932`.
+Host: macOS on AC power, repo at `/Users/tannt/Work/GIT/Personal/Sources/celestia-factory`. Timezone `+07`.
+The host must stay awake for the whole run, and online for the VM runs.
+Shell and tools: zsh; BSD userland on the host. Python 3.14 through `uv`, Node 26 for the installer gate.
+Credentials: never printed or copied. The guest holds its own Claude key and GitHub App key (see below).
+In use: `factory-lab` at `192.168.64.50`; host relay `127.0.0.1:8011` (`cua-vm`); tmux server `celestia`
+inside the guest. No other agent holds these.
+Missing tools: none known on the host; CI check-run reads on the guest answer 403 (read CI from Factory
+records).
+Shared resources: the repo working tree — the leader, one builder at a time; `factory-lab` — the leader, one
+UAT runner at a time; `tests/uat/run/<date>-<nn>/` — the run that creates it only.
+VM: `tart-box status` says `factory-lab` is off; relay on; guest bridge off. Tools `cua-vm` are listed.
+Guest tree sync, VM commands and UAT harness facts: AGENTS.md section 15.

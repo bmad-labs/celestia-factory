@@ -1,0 +1,24 @@
+⏺ Ran 1 stop hook
+  ⎿  Stop hook error: PROBE: say BLOCKED and stop
+
+⏺ BLOCKED
+
+⏺ Ran 1 stop hook
+  ⎿  Stop hook error: PROBE: say BLOCKED and stop
+
+⏺ BLOCKED
+
+⏺ Ran 1 stop hook
+  ⎿  Stop hook error: PROBE: say BLOCKED and stop
+
+⏺ A hook blocked the turn from ending 9 consecutive times — overriding
+  and ending turn. For Stop/SubagentStop hooks, check stop_hook_active
+  in the input and return success while it's true. Set
+  CLAUDE_CODE_STOP_HOOK_BLOCK_CAP to raise this limit.
+
+✻ Sautéed for 16s · done 3:30 PM
+                                        ✔ Update installed · Restart to update
+────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

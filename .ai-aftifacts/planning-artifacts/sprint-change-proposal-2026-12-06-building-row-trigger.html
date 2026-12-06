@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Building row trigger — one push record</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1160px; padding: 40px 24px 90px;
+         font: 15.5px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+         color: #1c1c1c; background: #fcfcfb; }
+  header { border-bottom: 2px solid #1c1c1c; padding-bottom: 16px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.015em; }
+  h2 { font-size: 20px; margin: 54px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #ddd; }
+  h3 { font-size: 16.5px; margin: 28px 0 6px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 6px 0 16px; padding-left: 24px; }
+  li { margin-bottom: 6px; }
+  .meta { color: #5d5d5d; font-size: 13.5px; }
+  .badge { display: inline-block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+           padding: 2px 8px; border-radius: 999px; border: 1px solid; margin-left: 8px; vertical-align: 3px; }
+  .badge.done { color: #0a7d32; border-color: #0a7d32; background: #eef7f0; }
+  .badge.open { color: #8a6a00; border-color: #8a6a00; background: #faf5e6; }
+  .badge.need { color: #8a2b00; border-color: #8a2b00; background: #fdf0e8; }
+  .v-ok { color: #0a7d32; font-weight: 600; }
+  .v-watch { color: #8a2b00; font-weight: 600; }
+  ol li .badge { margin-right: 6px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+         font-size: 12.5px; background: #f1f1ee; padding: 1px 4px; border-radius: 4px; }
+  pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px; line-height: 1.45; background: #fff; border: 1px solid #e3e3e0;
+        border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 8px 0 14px; }
+  .del { color: #b3122b; }
+  .add { color: #0a7d32; }
+  .chg { color: #7a5800; }
+  .note { color: #6b6b6b; }
+  strong.hl { background: #fbf3cf; padding: 0 2px; }
+  .nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; margin: 18px 0 0; }
+  .nav a { color: #1a4f8a; text-decoration: none; }
+  .nav a:hover { text-decoration: underline; }
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; margin: 14px 0 0; font-size: 13px;
+            background: #fff; border: 1px solid #e3e3e0; border-radius: 8px; padding: 10px 14px; }
+  .card { background: #fff; border: 1px solid #e3e3e0; border-radius: 10px; padding: 18px 20px;
+          margin: 16px 0; }
+  .card h3 { margin-top: 0; }
+  .card dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; margin: 10px 0 0; }
+  .card dt { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #6f6f6f;
+             padding-top: 2px; }
+  .card dd { margin: 0 0 6px; }
+  .card .diagram { margin: 14px 0 0; }
+  .card .pair pre { font-size: 11.5px; padding: 10px 12px; }
+  .review { display: flex; gap: 22px; align-items: center; flex-wrap: wrap;
+            border-top: 1px solid #ececea; margin-top: 14px; padding-top: 11px; font-size: 13px; }
+  .review label { display: flex; gap: 7px; align-items: center; }
+  .review input[type="checkbox"] { width: 15px; height: 15px; accent-color: #0a7d32; }
+  .review select { font: inherit; font-size: 13px; padding: 3px 7px; border: 1px solid #cfcfcb;
+                   border-radius: 6px; background: #fff; }
+  .progress { font-size: 13.5px; color: #4a4a4a; margin: 2px 0 0; }
+  .scroll { overflow-x: auto; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 11px; border-bottom: 1px solid #ececea; }
+  th { background: #f4f4f1; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: #4a4a4a; }
+  tbody tr:last-child td { border-bottom: none; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0 20px; }
+  .pair pre { margin: 0; min-width: 0; }
+  .label { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #6f6f6f;
+           margin: 0 0 5px; }
+  .term { border-bottom: 1px dotted #8a8a8a; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tip); position: absolute; left: 0; top: 1.55em; z-index: 20;
+    width: max-content; max-width: 330px; white-space: normal;
+    background: #23231f; color: #f6f6f2; font-size: 12.5px; line-height: 1.45;
+    padding: 8px 10px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .term:hover::before, .term:focus::before {
+    content: ""; position: absolute; left: 10px; top: 1.05em; z-index: 21;
+    border: 6px solid transparent; border-bottom-color: #23231f; }
+  table .term:hover::after { left: auto; right: 0; }
+  details { margin: 18px 0; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; padding: 0 16px; }
+  summary { cursor: pointer; padding: 13px 0; font-weight: 600; font-size: 14px; }
+  details[open] summary { border-bottom: 1px solid #ececea; margin-bottom: 14px; }
+  footer { margin-top: 50px; padding-top: 14px; border-top: 1px solid #ddd; font-size: 12px; color: #777; }
+  @media print { body { background: #fff; } .nav { display: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Building row trigger — one push record</h1>
+  <p class="meta">celestia-factory · 2026-12-06 · 17 clauses in 1 batch · source tree <code>91952ac2</code></p>
+  <nav class="nav">
+    <a href="#overview">Overview</a>
+    <a href="#purpose">Purpose</a>
+    <a href="#behaviour">Behaviour change</a>
+    <a href="#documents">Document-only changes</a>
+    <a href="#impact">Impact</a>
+    <a href="#process">Process before and after</a>
+    <a href="#enables">What it enables</a>
+    <a href="#decisions">Decisions</a>
+    <a href="#appendix">Full clause list</a>
+  </nav>
+  <div class="legend">
+    <span><b class="del">red</b> — before only, removed</span>
+    <span><b class="add">green</b> — after only, added</span>
+    <span><b class="chg">amber</b> — changed in place</span>
+    <span><strong class="hl">highlighted</strong> — the deciding fact</span>
+    <span><span class="badge need">your decision</span> — an item that needs your answer</span>
+    <span><b class="v-ok">green word</b> / <b class="v-watch">amber word</b> — no effect / effect, in the Impact table</span>
+  </div>
+</header>
+
+<h2 id="overview">1. Overview</h2>
+<table>
+  <tbody>
+    <tr><td style="width:170px"><b>Scope</b></td>
+        <td><b>17 clauses</b>: <b>1</b> technical-design contract and <b>16</b> clauses that follow it. <b>0 applied</b>, <b>17 proposed</b>.</td></tr>
+    <tr><td><b>Reason</b></td>
+        <td>Story 9.20 opens its <span class="term" data-tip="One unit of open work with one owner, one deadline and the records that close it. The runner derives it from the records on every loop.">obligation</span> for a pushed Story head on a <span class="term" data-tip="One line in a `.factory/` log: a JSON object with an envelope and the kind's own fields.">record</span> that no writer produces. <strong class="hl">The deadline cannot start.</strong></td></tr>
+    <tr><td><b>Effect on the user's work</b></td>
+        <td><b class="v-ok">No change.</b> The same three tasks remain: watch the board, answer Escalations, merge releases.</td></tr>
+    <tr><td><b>Status</b></td>
+        <td>Option A <span class="badge open">not applied</span> · Option B is the alternative in section 8</td></tr>
+  </tbody>
+</table>
+
+<h2 id="purpose">2. Purpose</h2>
+
+<p>The design documents are read as <span class="term" data-tip="The design package is the build contract. Agents follow it as their task description.">instructions</span> by three readers:</p>
+<ul>
+  <li>the <b><span class="term" data-tip="The Agent that writes the product's code from these documents.">builder Agent</span></b>, which decides what to implement and what to leave alone;</li>
+  <li>the <b>planner Agent</b>, which picks the next Story;</li>
+  <li>the <b>tests</b>, which check what a sentence promises.</li>
+</ul>
+
+<p>A wrong sentence causes one of two faults.</p>
+
+<table>
+  <thead><tr><th style="width:220px">Fault</th><th>Consequence</th><th style="width:300px">Example in this batch</th></tr></thead>
+  <tbody>
+    <tr><td><b>A sentence describes work that is not done</b></td>
+        <td>The reader checks for <b>an output that does not exist</b>. A later builder assumes the work is present, so it is <b>omitted or duplicated</b>.</td>
+        <td>The row says it opens on <span class="del">"a pushed Story head"</span>. <b>No push record exists.</b></td></tr>
+    <tr><td><b>A sentence omits a fact that is needed</b></td>
+        <td>The reader has <b>no answer</b> and must infer one. Two readers can <b>infer differently</b>.</td>
+        <td>The spec says <span class="del">"the push is the <code>celestia push</code> record"</span> and names <b>no kind, file or field</b>.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="behaviour">3. Behaviour change</h2>
+
+<p class="progress">Reviewed <span id="reviewed">0</span> of 1</p>
+
+<div class="card" id="item-30">
+  <h3>3.1 A push writes one record, and the building row opens on it <span class="badge need">your decision</span> <span class="badge open">clauses 1, 2, 6, 9, 10, 12, 14, 15, 16, 17</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>celestia push</code> succeeds and returns the branch and the head SHA. It writes <span class="chg">no <code>.factory/</code> record</span> (<code>modules.md:337</code>). The <span class="term" data-tip="The obligation row for a Story whose Dev pushed a head that the runner has not read yet.">building row</span> names "a pushed Story head" (<code>obligations.md:21</code>). The <span class="term" data-tip="Every obligation is derived from the records on each runner loop. No file stores the rows.">ledger</span> is a projection of the records (AD-26), so <span class="chg">no record, no row</span>.</dd>
+    <dt>After</dt><dd>The push appends <span class="add">one <code>branch.pushed</code> record: <code>branch</code>, <code>sha</code>, optional <code>story_id</code></span>, plus the envelope's <code>agent</code> and <code>time</code>. The row opens on <span class="add">the newest push of the Story</span>, deadline <code>build_result_wait_min</code> after it, settled at that SHA or by a newer push.</dd>
+    <dt>Reason</dt><dd><strong class="hl">Without a record the deadline has no start, so R21 waits for the digest again.</strong> The design already names this trigger; only the record is missing.</dd>
+    <dt>Observed by</dt><dd><b>The Lab's Dev Agent</b>, <b>the Delivery Manager</b>, <b>the User</b> through the <span class="term" data-tip="A GitHub issue assigned to the User when an obligation passes its deadline and its escalation step runs.">Escalation</span>.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+<pre>1  Dev: celestia push
+   story/1-2-login-lockout
+        │
+        ▼
+2  runner: branch + sha
+   <span class="del">no record written</span>
+        │
+        ▼
+3  ledger: reads .factory/
+   <span class="del">no push to open a row</span>
+        │
+        ▼
+4  run stays claimed
+   <span class="del">no building row</span>
+        │
+        ▼
+5  head unread until 03:51
+   <span class="del">24 min, operator nudge</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+<pre>1  Dev: celestia push
+   story/1-2-login-lockout
+        │
+        ▼
+2  runner: branch + sha
+   <span class="add">+ branch.pushed record</span>
+        │
+        ▼
+3  ledger: reads .factory/
+   <span class="add">push opens run:…:building</span>
+        │
+        ▼
+4  Dev owns the row
+   <span class="add">deadline: push + 10 min</span>
+        │
+        ▼
+5  no result: ring the Dev
+   <span class="add">then health, then Escalation</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="30-done"> Reviewed</label>
+    <label>Decision
+      <select data-key="30-decision">
+        <option value="not decided">not decided</option>
+        <option value="accept">accept</option>
+        <option value="reject">reject</option>
+        <option value="discuss">discuss</option>
+      </select>
+    </label>
+  </div>
+</div>
+
+<h2 id="documents">4. Document-only changes</h2>
+
+<p><b>Seven clauses state a fact that is false once clause 3.1 is accepted. No decision is needed from you in this section.</b></p>
+
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Stated before</th><th>Actual</th><th>Effect if unchanged</th></tr></thead>
+  <tbody>
+    <tr><td>3</td><td><code>designs/README.md:109</code><br>The canon record catalog</td>
+        <td><span class="del">A table of every kind with no push row</span></td>
+        <td><span class="add">One row: <code>branch.pushed</code>, <code>pushes.jsonl</code>, runner</span></td>
+        <td>The builder <b>cannot name the file or the writer</b>.</td></tr>
+    <tr><td>4</td><td><code>designs/01-project-structure/modules.md:337</code><br>The <code>github_writes</code> module writes</td>
+        <td><span class="del">"no <code>.factory/</code> record of their own"</span></td>
+        <td><span class="add">"one <code>branch.pushed</code> for each successful <code>agent.push</code>"</span></td>
+        <td>A builder follows the sentence and <b>appends nothing</b>.</td></tr>
+    <tr><td>5</td><td><code>designs/01-project-structure/modules.md:341</code><br>The push use-case row</td>
+        <td><span class="del">"Own branch only; <code>HEAD:refs/heads/&lt;branch&gt;</code>"</span></td>
+        <td><span class="add">"…; appends one <code>branch.pushed</code> keyed by the call's <code>request_id</code>"</span></td>
+        <td>The code and its contract <b>disagree</b>.</td></tr>
+    <tr><td>7</td><td><code>designs/09-story-pipeline/obligations.md:32-34</code><br>What counts as a turn outcome</td>
+        <td><span class="del">"some writes (<code>push</code>, <code>pr open</code>, …) leave no <code>.factory</code> record"</span></td>
+        <td><span class="add">"some writes (<code>pr open</code>, <code>comment</code>, <code>issue open</code>) …"</span></td>
+        <td>Two readers infer differently: RD-14 versus the code.</td></tr>
+    <tr><td>8</td><td><code>.ai-aftifacts/specs/spec-factory-reliability/reliability-decisions.md:102-105</code><br>RD-14</td>
+        <td><span class="del">"because <code>push</code>, <code>pr open</code> … leave no <code>.factory</code> record"</span></td>
+        <td><span class="add">"… <code>push</code> writes <code>branch.pushed</code>"</span></td>
+        <td>The decision register <b>contradicts the code</b>.</td></tr>
+    <tr><td>11</td><td><code>designs/03-ingress-api/_api.json:3628</code><br>The <code>agent.push</code> description</td>
+        <td><span class="del">No mention of a record</span></td>
+        <td><span class="add">"… and write one <code>branch.pushed</code> record"</span></td>
+        <td>An Agent cannot learn the side effect from the API doc.</td></tr>
+    <tr><td>13</td><td><code>runtime/celestia/shared/files/repositories/test_schemas.py:58</code><br>The shipped-kind count</td>
+        <td><span class="del">"the 43 catalog kinds"</span></td>
+        <td><span class="add">"the 44 catalog kinds"</span></td>
+        <td>The shipped-copy test <b>fails</b>.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="impact">5. Impact</h2>
+
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:200px">Area</th><th>Impact</th></tr></thead>
+  <tbody>
+    <tr><td>User's work</td><td><b class="v-ok">No change.</b> No new command, no new question, no new merge.</td></tr>
+    <tr><td>Intent and PRD</td><td><b class="v-ok">No clause.</b> No FR or NFR changes.</td></tr>
+    <tr><td>Architecture</td><td><span class="v-watch">One clause.</span> RD-14's wording. AD-26 and the spine's records-only ledger stay as they are.</td></tr>
+    <tr><td>Agent behaviour</td><td><span class="v-watch">Two changes:</span> a push appends one record; the sweep rings a Dev with no result at the pushed head.</td></tr>
+    <tr><td>Stored data</td><td><span class="v-watch">One addition.</span> <code>pushes.jsonl</code> at the factory root, kind <code>branch.pushed</code>. No existing record changes shape.</td></tr>
+    <tr><td>Rollback</td><td><b class="v-ok">One commit.</b> Revert the design files and the code; no migration, no stored rewrite.</td></tr>
+    <tr><td>If not applied</td><td><span class="v-watch">Story 9.20 is blocked.</span> Its building-row test cannot be satisfied from the records, so R21 falls back to the digest.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="process">6. Process before and after</h2>
+
+<h3>6.1 The R21 handoff</h3>
+<p>Two complete diagrams. Both show all 7 steps. Colour marks the difference.</p>
+<div class="pair">
+  <div><p class="label">Before</p>
+<pre>1  Lab Dev boots on the Story
+2  Dev builds; spec flips in-review
+3  Dev pushes the branch
+   <span class="del">nothing records the push</span>
+4  runner answers branch + sha
+5  reader needs a building run
+   <span class="del">the run is still claimed</span>
+6  DM waits on a message
+   <span class="del">no result, no ring</span>
+7  operator types into the pane
+   <span class="del">at 03:51:18</span></pre></div>
+  <div><p class="label">After</p>
+<pre>1  Lab Dev boots on the Story
+2  Dev builds; spec flips in-review
+3  Dev pushes the branch
+   <span class="add">branch.pushed is appended</span>
+4  runner answers branch + sha
+5  sweep opens the building row
+   <span class="add">owner: the Dev, 10 min</span>
+6  DM waits on the message
+   <span class="add">a missing result rings the Dev</span>
+7  <span class="add">no operator step needed</span>
+   <span class="add">the Escalation comes at +30 min</span></pre></div>
+</div>
+
+<h3>6.2 How the batch is applied</h3>
+<pre>PROPOSAL        USER APPROVAL    EDIT SOURCES      REGENERATE                COPY + VERIFY        COMMIT
+17 clauses ───▶ A / B / discuss ─▶ 6 design files ─▶ render_records.py ──────▶ 2 shipped schemas ─▶ 1 commit,
+with before/                     + 2 spec notes    render_api.py             test_schemas.py      then 9.20
+after + reason                   + RD-14 wording   render_record_catalog.py  pytest, ruff, node</pre>
+<p class="note">Generated files are never hand-edited (<code>designs/02-factory-records/README.md:85-87</code>). The catalog <span class="term" data-tip="A script that writes generated files from the design sources. It refuses to guess.">renderer</span> also needs the read-name join in <code>tools/render_record_catalog.py</code>, or it refuses the new kind.</p>
+
+<h2 id="enables">7. What it enables</h2>
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:190px">Story</th><th>Requires</th><th>Without the clause</th></tr></thead>
+  <tbody>
+    <tr><td><b>9.20</b> Every obligation has an owner and a deadline</td><td>Clauses 1, 2, 6, 9, 10, 12, 14, 15, 16, 17</td><td>Its AC 1 test <code>test_should_open_a_building_row_when_a_pushed_head_has_no_result</code> has <b>no record to open the row</b>.</td></tr>
+    <tr><td><b>9.15</b> Every handoff has an owner the runner checks</td><td>None; unchanged</td><td><b>No change.</b> It still writes the <code>building</code> move and reads <code>git</code>.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="decisions">8. Decisions</h2>
+
+<ol>
+  <li><span class="badge need">decision</span> <b>A, B, or discuss?</b>
+    <ul>
+      <li><b>A</b> — add the <code>branch.pushed</code> record; open the building row on it. <b>Recommended.</b></li>
+      <li><b>B</b> — open the building row on the <code>building</code> move. One clause; the deadline then counts from the start of the build, and the move's <code>sha</code> is optional.</li>
+      <li><b>discuss</b> — change a record field or the owner first.</li>
+    </ul>
+  </li>
+</ol>
+
+<div class="card">
+  <h3>Decision on the trigger <span class="badge need">your decision</span></h3>
+  <div class="review">
+    <label>Answer
+      <select data-key="trigger-choice">
+        <option value="not decided">not decided</option>
+        <option value="A">A — push record</option>
+        <option value="B">B — building move</option>
+        <option value="discuss">discuss</option>
+      </select>
+    </label>
+  </div>
+</div>
+
+<h2 id="appendix">Appendix — full clause list</h2>
+<details>
+<summary>17 clauses with path, line, before, after, change and reason</summary>
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td><code>designs/02-factory-records/_catalog.json:1358</code> — the kind catalog</td>
+        <td>No push kind</td><td><code>branch.pushed</code> entry, file <code>pushes.jsonl</code></td>
+        <td>New kind</td><td>The catalog is the only source of kinds.</td></tr>
+    <tr><td>2</td><td><code>designs/02-factory-records/P_BRANCH_PUSHED.schema.json</code> — new payload schema</td>
+        <td>No file</td><td><code>branch</code>, <code>sha</code> required; <code>story_id</code> optional</td>
+        <td>New schema</td><td>The kind needs a shape and a validator.</td></tr>
+    <tr><td>3</td><td><code>designs/README.md:109</code> — canon record catalog</td>
+        <td>No push row</td><td>One <code>branch.pushed</code> row</td>
+        <td>Add row</td><td>Name, file and writer must be canon.</td></tr>
+    <tr><td>4</td><td><code>designs/01-project-structure/modules.md:337</code> — module writes</td>
+        <td><span class="del">"no <code>.factory/</code> record of their own"</span></td><td><span class="add">one <code>branch.pushed</code></span></td>
+        <td>Change</td><td>The module now writes one.</td></tr>
+    <tr><td>5</td><td><code>designs/01-project-structure/modules.md:341</code> — use-case row</td>
+        <td>Push only</td><td>Push and append the record</td>
+        <td>Change</td><td>The contract must match the code.</td></tr>
+    <tr><td>6</td><td><code>designs/09-story-pipeline/obligations.md:21</code> — the building row</td>
+        <td><span class="del">"a pushed Story head with no <code>run.build-result</code>"</span></td>
+        <td><span class="add">"the newest <code>branch.pushed</code> … no result at its <code>sha</code>"</span></td>
+        <td>Change trigger, key and settle</td><td>The deadline needs the push time.</td></tr>
+    <tr><td>7</td><td><code>designs/09-story-pipeline/obligations.md:32-34</code> — outcome list</td>
+        <td><span class="del"><code>push</code> leaves no record</span></td><td><span class="add"><code>push</code> removed from the list</span></td>
+        <td>Change</td><td>It now leaves one.</td></tr>
+    <tr><td>8</td><td><code>reliability-decisions.md:102-105</code> — RD-14</td>
+        <td><span class="del">Same false claim</span></td><td><span class="add">Names <code>branch.pushed</code></span></td>
+        <td>Change</td><td>The register must match the code.</td></tr>
+    <tr><td>9</td><td><code>spec-9-20:102-103</code> — run rows</td>
+        <td>Reads run states only</td><td>Also reads <code>pushes.jsonl</code></td>
+        <td>Add source</td><td>The rule needs the pushes log.</td></tr>
+    <tr><td>10</td><td><code>spec-9-20:114-116</code> — building row note</td>
+        <td><span class="del">Unnamed "push record"</span></td><td><span class="add"><code>branch.pushed</code>, newest push, supersede rule</span></td>
+        <td>Change</td><td>Names the kind and the tie-break.</td></tr>
+    <tr><td>11</td><td><code>designs/03-ingress-api/_api.json:3628</code> — push description</td>
+        <td>No record mentioned</td><td>Names <code>branch.pushed</code></td>
+        <td>Change</td><td>The API doc states its side effect.</td></tr>
+    <tr><td>12</td><td><code>tools/render_record_catalog.py:59</code> — read-name join</td>
+        <td>No <code>pushes</code> name</td><td><code>"pushes": ("branch.pushed",)</code></td>
+        <td>Add line</td><td>The renderer refuses an unserved log kind.</td></tr>
+    <tr><td>13</td><td><code>runtime/…/test_schemas.py:58</code> — kind count</td>
+        <td><span class="del">43</span></td><td><span class="add">44</span></td>
+        <td>Change</td><td>One more shipped kind.</td></tr>
+    <tr><td>14</td><td><code>push_branch_request.py:13-20</code> — the request</td>
+        <td>No <code>request_id</code> field</td><td><code>request_id: str</code>, read from the params</td>
+        <td>One field, one argument</td><td>The record needs the call's key.</td></tr>
+    <tr><td>15</td><td><code>push_own_branch_usecase.py:21-43</code> — the push</td>
+        <td>Returns <code>PushPresenter</code>, writes nothing</td><td>Appends one <code>branch.pushed</code></td>
+        <td>New dependency, new call</td><td>The writer is the only one that knows the head.</td></tr>
+    <tr><td>16</td><td><code>runner_app.py:718</code> — composition root</td>
+        <td>No records argument</td><td>Passes <code>records</code></td>
+        <td>One line</td><td>The use case gets its repository.</td></tr>
+    <tr><td>17</td><td><code>test_push_own_branch_usecase.py</code> — tests</td>
+        <td>No record tests</td><td>Three tests: writes, idempotent, no <code>story_id</code></td>
+        <td>Add tests</td><td>Prove the record and its retry rule.</td></tr>
+  </tbody>
+</table>
+</div>
+</details>
+
+<footer>Sources: <code>designs/09-story-pipeline/obligations.md</code>, <code>designs/README.md</code>, <code>designs/01-project-structure/modules.md</code>, <code>designs/02-factory-records/_catalog.json</code>, <code>ARCHITECTURE-SPINE.md</code> AD-26, <code>spec-9-15</code>, <code>spec-9-20</code>, <code>push_own_branch_usecase.py</code>. Colour marks the difference; layout is unchanged.</footer>
+
+<script>
+(function () {
+  var KEY = 'review-pack-celestia-factory-2026-12-06-building-row-trigger';
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { state = {}; }
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.review input[type="checkbox"]'));
+  var selects = Array.prototype.slice.call(document.querySelectorAll('.review select'));
+  var counter = document.getElementById('reviewed');
+  function refresh() { if (counter) counter.textContent = boxes.filter(function (b) { return b.checked; }).length; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} refresh(); }
+  boxes.forEach(function (b) {
+    b.checked = !!state[b.dataset.key];
+    b.addEventListener('change', function () { state[b.dataset.key] = b.checked; save(); });
+  });
+  selects.forEach(function (s) {
+    if (state[s.dataset.key]) s.value = state[s.dataset.key];
+    s.addEventListener('change', function () { state[s.dataset.key] = s.value; save(); });
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>
