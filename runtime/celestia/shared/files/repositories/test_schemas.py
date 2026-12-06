@@ -55,9 +55,9 @@ def test_should_equal_the_design_schema_when_a_copy_ships(relative):
     assert shipped == expected
 
 
-def test_should_know_the_43_catalog_kinds_when_the_record_schemas_are_read():
+def test_should_know_the_44_catalog_kinds_when_the_record_schemas_are_read():
     # Arrange
-    expected_count = 43
+    expected_count = 44
 
     # Act
     kinds = RECORD_KINDS

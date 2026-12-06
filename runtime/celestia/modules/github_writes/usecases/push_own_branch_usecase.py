@@ -1,3 +1,5 @@
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 
 from celestia.modules.github_writes.models.presenters.push_presenter import PushPresenter
@@ -6,16 +8,25 @@ from celestia.modules.github_writes.usecases.own_branch import own_worktree_for_
 from celestia.shared.common.utils.with_token import with_token
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
+from celestia.shared.domain.rules.record_files import record_source
+from celestia.shared.domain.rules.story_worktree import story_id_of
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
+
+PUSHES = "pushes"
+BRANCH_PUSHED = "branch.pushed"
 
 
 class PushOwnBranchUseCase:
     """`agent.push`: the caller's own worktree pushes `HEAD:refs/heads/<own branch>` (AD-8, AD-14).
 
     The token travels with the git call only; GitHub never sees the Agent's account. `git` maps a
-    non-fast-forward answer to `CF503`, and the Agent fetches and rebases before its next attempt.
+    non-fast-forward answer to `CF503`, and the Agent fetches and rebases before its next attempt. A
+    successful push appends one `branch.pushed`, keyed by the call's request id, so the obligation sweep
+    can open the building row from the records (AD-26).
     """
 
     def __init__(
@@ -23,12 +34,16 @@ class PushOwnBranchUseCase:
         git: GitApi,
         app_token: AppTokenApi,
         work: Path,
+        records: RecordRepository,
         snapshots: SnapshotRepository | None = None,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._git = git
         self._app_token = app_token
         self._work = work
+        self._records = records
         self._snapshots = snapshots
+        self._now = now
 
     def execute(self, request: PushBranchRequest) -> PushPresenter:
         worktree = own_worktree_for_branch(
@@ -40,4 +55,22 @@ class PushOwnBranchUseCase:
             raise FactoryError(
                 ErrorCode.GITHUB_UNAVAILABLE, "The worktree has no commit to push; commit your work first"
             )
+        self._write_push(request, worktree, sha)
         return PushPresenter(request.branch, sha)
+
+    def _write_push(self, request: PushBranchRequest, worktree: Path, sha: str) -> None:
+        """One `branch.pushed` per success; the store answers a repeated `request_id` with the first record."""
+        path = record_source(PUSHES)
+        if path is None:
+            raise FactoryError(
+                ErrorCode.RECORD_UNKNOWN,
+                "pushes: the record catalog holds no file for a push; the Factory needs a restart",
+            )
+        fields: dict[str, object] = {"branch": request.branch, "sha": sha}
+        story_id = story_id_of(worktree)
+        if story_id:
+            fields["story_id"] = story_id
+        self._records.append(
+            path,
+            Record.create(request.agent_id, BRANCH_PUSHED, request.request_id, fields, self._now()),
+        )

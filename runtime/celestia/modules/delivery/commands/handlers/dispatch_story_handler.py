@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.delivery.models.presenters.dispatch_presenter import DispatchPresenter
+from celestia.shared.common.utils.dispatch_refusals import DispatchRefusals
 from celestia.utils.factory_error import FactoryError
 
 if TYPE_CHECKING:
@@ -22,16 +23,20 @@ class DispatchStoryHandler:
 
     command_type = DispatchStoryCommand
 
-    def __init__(self, dispatch: DispatchStoryUseCase) -> None:
+    def __init__(self, dispatch: DispatchStoryUseCase, refusals: DispatchRefusals) -> None:
         self._dispatch = dispatch
+        self._refusals = refusals
 
     def execute(self, command: DispatchStoryCommand) -> DispatchPresenter | None:
         try:
-            return self._dispatch.execute(command)
+            answer = self._dispatch.execute(command)
         except (FactoryError, OSError) as error:
+            self._refusals.refused(command.story_id)
             logger.warning(
                 "%s: the dispatch was refused and the next loop retries it: %s",
                 command.story_id,
                 getattr(error, "message", error),
             )
             return None
+        self._refusals.dispatched(command.story_id)
+        return answer

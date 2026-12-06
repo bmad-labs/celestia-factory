@@ -1,7 +1,7 @@
 ---
 id: '9.20'
 title: 'Every obligation has an owner and a deadline'
-status: 'ready-for-dev'
+status: 'in-progress'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '91952ac2'
@@ -100,7 +100,8 @@ visible.
   - Skip `notice` items that need no answer: an item whose `item` is `notice` or `health` settles on its ack
     alone. Write that rule in the docstring, so a stop notice never asks for an outcome.
 - **Run rows.**
-  - Read `runs/*/state.jsonl` (the glob is in `run_health_digest_usecase.py:67`).
+  - Read `runs/*/state.jsonl` (the glob is in `run_health_digest_usecase.py:67`) and `pushes.jsonl` for the
+    `branch.pushed` records the building row opens on.
   - The newest `run.state-changed` of a Story opens `run:<story>:<state>:<record id>`, with the owner and
     the deadline from the table in `obligations.md:19-25`.
   - Read the owner Role from that table, not from `RUN_STATE_MOVES` (`shared/domain/entities/run.py:21-41`).
@@ -111,9 +112,9 @@ visible.
     writes one record (`record_holdout_result_usecase.py:47-61`), so use "the Validator's session status is
     `idle` and at least one result names the SHA" as "all results are in".
   - Then the Delivery Manager owns it, with the deadline `last result + review_wait_min`. This is the R10 row.
-- **Building row (R21).** A pushed Story head with no `run.build-result` at that head opens
-  `run:<story>:building:<push record id>`, owned by the Lab's Dev, with the deadline
-  `push + build_result_wait_min`. The push is the `celestia push` record for the Story branch.
+- **Building row (R21).** The newest `branch.pushed` record whose `story_id` is the Story, with no
+  `run.build-result` at its `sha`, opens `run:<story>:building:<push record id>`, owned by the Lab's Dev,
+  with the deadline `push time + build_result_wait_min`. A newer push of the Story supersedes the row.
 - **Claimed row.**
   - The deadline counts refused dispatches, not minutes. The runner logs a refused dispatch every loop
     (`dispatch_story_handler.py`, "the dispatch was refused and the next loop retries it").

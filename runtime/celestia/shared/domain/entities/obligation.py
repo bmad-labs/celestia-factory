@@ -1,0 +1,36 @@
+"""One open obligation and one action the sweep takes on it (AD-26, FR-17, FR-27)."""
+
+from dataclasses import dataclass
+from datetime import datetime
+
+RERING = "rering"
+HEALTH = "health"
+ESCALATION = "escalation"
+
+
+@dataclass(frozen=True)
+class Obligation:
+    """One piece of open work the records name: its owner, its opening record and its deadline.
+
+    `deadline` is None only for the `claimed` row, whose clock is the count of consecutive refused
+    dispatches rather than minutes. `story_id` is set when the row is about one Story.
+    """
+
+    key: str
+    owner: str
+    opened_by: str
+    opened_at: datetime
+    deadline: datetime | None
+    story_id: str | None = None
+    refusals: int = 0
+    settled_by: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Action:
+    """What the sweep does with one overdue obligation, and the deadline its record carries."""
+
+    key: str
+    kind: str
+    attempt: int
+    deadline: datetime

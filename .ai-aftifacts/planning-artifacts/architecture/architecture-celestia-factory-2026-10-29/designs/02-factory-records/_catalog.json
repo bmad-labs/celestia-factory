@@ -1356,6 +1356,50 @@
     ]
   },
   {
+    "kind": "branch.pushed",
+    "name": "Branch Pushed",
+    "path": "pushes.jsonl",
+    "class": "log",
+    "schema": "P_BRANCH_PUSHED",
+    "writer": "runner, for the caller's `celestia push` (`agent.push`)",
+    "module": "github_writes",
+    "when": "An Agent pushed its own branch to GitHub and the runner has the head SHA (AD-8, AD-26).",
+    "readers": "The obligation sweep (the `building` row).",
+    "requirements": "AD-8, AD-14, AD-26",
+    "examples": [
+      {
+        "title": "A Dev pushes the Story branch",
+        "message": {
+          "id": "0199a6f0-0104-7000-8000-000000000104",
+          "time": "2026-12-06T03:27:41Z",
+          "agent": "lab-1-dev",
+          "kind": "branch.pushed",
+          "request_id": "lab-1-dev:push:1-2:2fde47a1",
+          "branch": "story/1-2-login-lockout",
+          "sha": "2fde47a1e5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0",
+          "story_id": "1-2"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "\u2014"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "\u2014"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
     "kind": "holdout.result",
     "name": "Holdout Result",
     "path": "runs/<story-id>/holdouts.jsonl (target story); grades/staging-holdouts.jsonl (target staging)",

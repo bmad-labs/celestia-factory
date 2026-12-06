@@ -35,6 +35,7 @@ call returns (AD-5). A reader ignores kinds and fields it does not know.
 | `decision.recorded` | Decision Recorded | `decisions.jsonl` | the Agent that heard the User (`celestia decision record`) | `P_DECISION` | [decision.recorded](decision.recorded.md) |
 | `run.state-changed` | Run State Changed | `runs/<story-id>/state.jsonl` | the writer of the target state (canon Status transitions) | `P_RUN_STATE` | [run.state-changed](run.state-changed.md) |
 | `run.build-result` | Run Build Result | `runs/<story-id>/state.jsonl` | runner | `P_BUILD_RESULT` | [run.build-result](run.build-result.md) |
+| `branch.pushed` | Branch Pushed | `pushes.jsonl` | runner, for the caller's `celestia push` (`agent.push`) | `P_BRANCH_PUSHED` | [branch.pushed](branch.pushed.md) |
 | `holdout.result` | Holdout Result | `runs/<story-id>/holdouts.jsonl` | App Validator (`celestia holdout result`) | `P_HOLDOUT_RESULT` | [holdout.result](holdout.result.md) |
 | `cost.reading` | Cost Reading | `runs/<story-id>/cost.jsonl` | runner | `P_COST_READING` | [cost.reading](cost.reading.md) |
 | `cost.summary` | Cost Summary | `runs/<story-id>/cost.jsonl` | runner | `P_COST_SUMMARY` | [cost.summary](cost.summary.md) |

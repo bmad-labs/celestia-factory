@@ -334,11 +334,11 @@ Records what hooks report (D9, D13) and what the User writes on GitHub (D21).
 | Item | Value |
 | --- | --- |
 | Controller | `GithubWritesController`: JSON-RPC `agent.push`, `agent.pr.open`, `agent.comment`, `agent.issue.open` |
-| Writes | GitHub objects with the bound id marker; no `.factory/` record of their own |
+| Writes | GitHub objects with the bound id marker; one `branch.pushed` for each successful `agent.push` (`pushes.jsonl`) |
 
 | Use case | Called by | Does | Returns |
 | --- | --- | --- | --- |
-| `PushOwnBranchUseCase` | `agent.push` | Own branch only (`CF206`); `HEAD:refs/heads/<branch>` | `PushResponse` |
+| `PushOwnBranchUseCase` | `agent.push` | Own branch only (`CF206`); `HEAD:refs/heads/<branch>`; appends one `branch.pushed` keyed by the call's `request_id` | `PushResponse` |
 | `OpenPrUseCase`, `PostCommentUseCase`, `OpenIssueUseCase` | the tool | Adds the `**[<display name> · <Role>]**` prefix and the hidden marker with the outside-action key; checks the key first (AD-16) | `GitHubObjectResponse` |
 
 ## `reading` — runner app

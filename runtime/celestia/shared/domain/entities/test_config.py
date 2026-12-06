@@ -6,6 +6,7 @@ import pytest
 from celestia.shared.domain.entities.config import (
     Profile,
     TermSet,
+    TimeoutSettings,
     name_of,
     pronouns_are_valid,
     pronouns_of,
@@ -317,3 +318,24 @@ def test_should_ignore_an_unknown_field_when_a_registry_document_holds_one():
 
     # Assert
     assert result == Profile(**PROFILE_DOCUMENT)
+
+
+def test_should_load_the_obligation_waits_when_timeouts_omits_them():
+    # Arrange
+    target = TimeoutSettings()
+
+    # Act
+    waits = (
+        target.item_outcome_wait_min,
+        target.review_wait_min,
+        target.build_result_wait_min,
+        target.dispatch_refusal_loops,
+        target.review_verdict_wait_min,
+        target.grade_wait_min,
+        target.parked_wait_min,
+        target.rering_cap,
+        target.escalate_after_min,
+    )
+
+    # Assert
+    assert waits == (10, 10, 10, 3, 30, 10, 30, 2, 30)
