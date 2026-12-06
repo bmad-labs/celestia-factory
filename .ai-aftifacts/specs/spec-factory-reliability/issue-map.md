@@ -116,3 +116,14 @@ Evidence per finding: `tests/uat/run/2026-12-06-03/findings.md`. R20 is not used
 | R23 result read between the override's two commits | Low | CAP-18 | A `done` spec with a live Dev writes nothing |
 | R24 no Release report | Blocker | CAP-16 | Release on all features merged (RD-11) |
 | R25 `celestia push` cannot force | Low | — | Deferred |
+
+## No silent stop (2026-12-06 research)
+
+Evidence: `.ai-aftifacts/planning-artifacts/research/technical-reliable-agent-handoffs-2026-12-06/research.md`.
+
+| Finding | Severity | Capability | What closes it |
+| --- | --- | --- | --- |
+| A turn ends with no next step (R10, R21, J19, J20) | Blocker | CAP-19, CAP-20 | The Stop contract asks for an outcome; the obligation sweep rings, then shows the miss |
+| An Agent asks the User in its pane (J6, J8) | Blocker | CAP-19 | `--disallowedTools AskUserQuestion`; the Stop contract catches a plain-text question |
+| Static routing cannot follow what an Agent learned | High | AD-26 | Agents choose the next step; RD-10 replaced |
+

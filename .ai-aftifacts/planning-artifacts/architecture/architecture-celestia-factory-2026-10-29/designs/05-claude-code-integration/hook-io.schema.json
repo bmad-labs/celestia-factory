@@ -253,6 +253,38 @@
           ]
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "Stop"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "input": {
+            "properties": {
+              "stop_hook_active": {
+                "type": "boolean"
+              },
+              "last_assistant_message": {
+                "type": "string"
+              },
+              "background_tasks": {
+                "type": "array"
+              }
+            }
+          },
+          "exit_code": {
+            "const": 0
+          },
+          "stdout": {
+            "$ref": "#/$defs/stopBlock"
+          }
+        }
+      }
     }
   ],
   "$defs": {
@@ -411,6 +443,25 @@
         }
       },
       "additionalProperties": false
+    },
+    "stopBlock": {
+      "type": "object",
+      "required": [
+        "decision",
+        "reason"
+      ],
+      "properties": {
+        "decision": {
+          "const": "block"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      },
+      "additionalProperties": false,
+      "description": "The turn-end contract keeps the Agent working: the reason names what the turn is missing (AD-26)"
     }
   }
 }

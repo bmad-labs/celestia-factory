@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_OBLIGATION_OVERDUE.schema.json",
+  "title": "P_OBLIGATION_OVERDUE",
+  "description": "An obligation passed its deadline and the runner acted on it: a ring again, a health problem, or an Escalation (AD-26)",
+  "type": "object",
+  "required": [
+    "obligation",
+    "owner",
+    "opened_by",
+    "deadline",
+    "action",
+    "attempt"
+  ],
+  "properties": {
+    "obligation": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The obligation key, e.g. `item:<inbox item id>` or `run:<story id>:<state>:<record id>`"
+    },
+    "owner": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/agentId"
+    },
+    "opened_by": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Id of the record that opened the obligation"
+    },
+    "deadline": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the obligation fell due"
+    },
+    "action": {
+      "enum": [
+        "rering",
+        "health",
+        "escalation"
+      ],
+      "description": "What the runner did: rang the owner again, raised one `obligation-overdue` health problem, or opened one Escalation"
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Rings so far for this obligation, the current one included"
+    },
+    "story_id": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}

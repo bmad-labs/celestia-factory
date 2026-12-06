@@ -100,6 +100,12 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | Review wait | 10 min (`review_wait_min`) | A Story PR whose head passed validation with no `reviewing` move for this long is one health problem naming the Story (R10, R12); the runner already sent the `review-request` item, so this catches a lost one |
 | Build result wait | 10 min (`build_result_wait_min`) | A Story whose Dev pushed a head with no build result for this long is one health problem naming the Story (R21, R12) |
 | Dispatch refusal loops | 3 loops (`dispatch_refusal_loops`) | A dispatch refused this many runner loops in a row is one health problem naming the Story and the refusal (R11, R12); about 3 min at the 60 s loop |
+| Item outcome wait | 10 min (`item_outcome_wait_min`) | An acked inbox item with no outcome from its recipient for this long is an overdue obligation (AD-26, `09-story-pipeline/obligations.md`) |
+| Review verdict wait | 30 min (`review_verdict_wait_min`) | A Story in `reviewing` with no verdict for this long is overdue for the Review Lead; a review with a fresh reviewer subagent takes 2 to 5 min in the 2026-12-06 run |
+| Grade wait | 10 min (`grade_wait_min`) | A Story in `grading` with no next move for this long is overdue for the Delivery Manager |
+| Parked wait | 30 min (`parked_wait_min`) | A Story parked with no open Escalation for this long is overdue for the Delivery Manager |
+| Re-ring cap | 2 rings (`rering_cap`) | Rings of an overdue obligation's owner before it becomes one `obligation-overdue` health problem |
+| Escalate after | 30 min (`escalate_after_min`) | After an obligation's deadline, how long before the runner opens one Escalation to the User |
 | Metric reading stale | 5 min (`metric_reading_stale_min`) | AD-13: a meter reading older than this is ignored for the plan windows only |
 | `send-keys` quiet time | 5 min of no client key activity | AD-12 |
 | Status-line refresh | 30 s | AD-13: updates during long subagent runs and idle time |

@@ -31,7 +31,8 @@
               "blocked-session",
               "hung-session",
               "health-problem",
-              "stuck-review"
+              "stuck-review",
+              "obligation-overdue"
             ]
           },
           "subject": {

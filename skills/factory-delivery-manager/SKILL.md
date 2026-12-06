@@ -606,8 +606,8 @@ Your Role may call these commands, and no other. The runner refuses any other wi
 
 <!-- commands:start -->
 `diary add`, `memory add`, `memory list`, `memory retire`, `handover write`, `final-save`,
-`wiki propose`, `wiki write`, `channel create`, `channel add-member`, `channel post`, `inbox`,
-`contacts set`, `help-request open`, `help-request reply`, `help-request move-up`,
+`turn done`, `wiki propose`, `wiki write`, `channel create`, `channel add-member`, `channel post`,
+`inbox`, `contacts set`, `help-request open`, `help-request reply`, `help-request move-up`,
 `escalation open`, `decision record`, `run set`, `worktree list`, `board status`, `request`, `push`,
 `pr open`, `comment`, `issue open`, `records tail`, `records search`, `records show`
 <!-- commands:end -->

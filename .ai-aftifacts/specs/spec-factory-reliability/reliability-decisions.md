@@ -89,11 +89,26 @@ A pane stays after its session ends, with one line that says what happened.
 - `AD-1` stands: one Lab per work unit. Two Labs in v1 means two work units at once (look-ahead). The
   Delivery Manager skill changes (J9).
 
-### RD-10 The runner asks the Review Lead
+### RD-10 The Delivery Manager decides after a pass; the ledger makes sure it does
 
-- When every Holdout Scenario or criterion result at a Story PR's head passes, the runner sends the Review
-  Lead one `review-request` inbox item that names the PR and the SHA. The Delivery Manager skill names the
-  same step. A model-only handoff was skipped in the 2026-12-06 journey (R10).
+- Replaced on 2026-12-06 (sprint-change-proposal-2026-12-06-no-silent-stop.md). When every Holdout Scenario
+  or criterion result at a Story PR's head passes, the Delivery Manager decides the next step: ask the Review
+  Lead, send the Story back, park it, or escalate. The runner sends no review request. The `validating` state
+  is a DM obligation with the deadline `review_wait_min` (AD-26), so a skipped decision is rung again, then
+  made visible (R10).
+
+### RD-14 What counts as a turn outcome
+
+- Since the session's last `Stop`: a successful `celestia` write call, a `channel.message` from its
+  `SendMessage`, or `turn.ended` `next: none` from `celestia turn done --reason`. The runner marks each in the
+  session's registry entry, because `push`, `pr open`, `comment` and `issue open` leave no `.factory` record.
+  The Agent chooses which; the runner judges only that one exists (AD-26).
+
+### RD-15 Eight blocks per turn, counted by the runner
+
+- The turn-end contract blocks a turn at most 8 times, Claude Code's default cap. The runner counts its own
+  blocks per turn, because Claude Code's count restarts at every tool call. On the eighth, it lets the turn
+  end and writes `turn.ended` `next: unsettled`; the obligation sweep then takes over (AD-26).
 
 ### RD-11 The Release report waits for features, not setup
 

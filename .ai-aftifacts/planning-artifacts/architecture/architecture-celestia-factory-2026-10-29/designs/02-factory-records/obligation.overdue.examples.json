@@ -1,0 +1,16 @@
+[
+  {
+    "id": "0199a6f0-0103-7000-8000-000000000103",
+    "time": "2026-12-07T09:15:00Z",
+    "agent": "runner",
+    "kind": "obligation.overdue",
+    "request_id": "runner:obligation:run:todo-cli.1:validating:0199a6f0-0042:1",
+    "obligation": "run:todo-cli.1:validating:0199a6f0-0042",
+    "owner": "delivery-manager",
+    "opened_by": "0199a6f0-0042-7000-8000-000000000042",
+    "deadline": "2026-12-07T09:10:00Z",
+    "action": "rering",
+    "attempt": 1,
+    "story_id": "todo-cli.1"
+  }
+]

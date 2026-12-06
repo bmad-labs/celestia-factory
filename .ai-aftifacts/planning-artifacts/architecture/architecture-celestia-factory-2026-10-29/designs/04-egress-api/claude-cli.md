@@ -16,6 +16,7 @@ wrapper:
   --settings ~/.celestia/<repo>/settings/<agent-id>.json \
   --setting-sources project \
   --strict-mcp-config \
+  --disallowedTools AskUserQuestion \
   --permission-mode <mode from settings> \
   --model <profile.model> --effort <profile.effort> --autocompact <profile.autocompact_window> \
   "<first prompt: Role skill name + boot order>"
@@ -27,6 +28,7 @@ wrapper:
 | `--name` | active Term Set display name | unique among live sessions (`CF603`) |
 | `--settings` | rendered at each launch from the Role template into `~/.celestia/<repo>/settings/<agent-id>.json`, mode `0600` ([`../05-claude-code-integration/README.md`](../05-claude-code-integration/README.md)) | pins hooks, permissions, marker, status line; a broken pin refuses with `CF608` |
 | `--strict-mcp-config` with no `--mcp-config` | fixed | no MCP server at all (D20) |
+| `--disallowedTools AskUserQuestion` | fixed, every Role and every launch | a bare tool name removes the tool from Claude's context, so no Agent can ask the User in its pane; the User is reached only through an Escalation on GitHub (AD-26). The `PreToolUse` `CF208` deny stays as a second net. A settings `permissions.deny` rule is not used: the vendored settings schema refuses that tool name |
 | Profile flags | `profiles/<role>.toml` | equal on start and resume |
 | `--model` value | `profiles/<role>.toml`, mapped by the User's `env` in `~/.claude/settings.json` | a family alias (`ANTHROPIC_DEFAULT_OPUS_MODEL`, `…SONNET…`, `…HAIKU…`) replaces the Profile id, so a proxy's model name reaches the argv and `session.started` holds the same value |
 | env | `CLAUDE_CONFIG_DIR`, `FACTORY_*`, `PATH`, login env ([`../01-project-structure/configuration.md`](../01-project-structure/configuration.md)) | set by the tmux window command |

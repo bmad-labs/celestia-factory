@@ -182,14 +182,11 @@ that closes the gap, so the User can restart a run and trust what the screen and
 
 - **CAP-15 Every handoff has an owner the runner checks** (R10, R21, R8, R12)
   - **intent:** No Story waits on a step that only a model remembers to take.
-  - **success:** When every Holdout Scenario or criterion result at a Story PR's head passes, the runner
-    sends the Review Lead one `review-request` item naming the PR and the SHA (RD-10); a test records two
-    passing results and the item appears once. The build-result reader reads a run in `claimed` or
+  - **success:** After a pass the Delivery Manager decides the next step (RD-10, as replaced); CAP-20 makes
+    sure it does. The build-result reader reads a run in `claimed` or
     `building` while a Dev session holds it, so a fix-loop head pushed without the `building` move is read
     and the Delivery Manager is rung. When a setup Story passes validation, the runner assigns its Setup
-    PR to the User and posts one "ready for you to merge" comment. The health digest names a Story
-    validated with no review for 10 minutes, a dispatch refused 3 loops running, and a pushed head with no
-    build result for 10 minutes, each as one problem with the Story id.
+    PR to the User and posts one "ready for you to merge" comment. Stalled Stories are found by CAP-20.
 
 - **CAP-16 A setup Story ends when the User merges it** (R14, R11, R24, R6, R7)
   - **intent:** A setup Story the User merged never holds a Lab, a parked slot or a Release.
@@ -219,6 +216,26 @@ that closes the gap, so the User can restart a run and trust what the screen and
     while the Dev session is live writes no build result: it is the override's commit before its flip. The guard lets a session write under its own
     Claude Code scratchpad folder. Product commits carry no `Co-Authored-By` trailer. The start message
     and the Plan PR template read correctly.
+
+- **CAP-19 Every turn ends with an outcome** (R10, R21, J6, J8; AD-26, RD-14, RD-15)
+  - **intent:** No Agent turn ends silently, and no Agent asks the User outside GitHub.
+  - **success:** The `Stop` hook of every Role calls `hook.turn-check`. A turn with no outcome is blocked
+    with a reason that names the session's open obligations, the Role's outcome commands and
+    `celestia turn done`; a turn whose last message asks the User a question with no Escalation opened is
+    blocked with "ask the owning Agent, or open an Escalation"; a turn with background tasks passes. After
+    8 blocks in a turn, counted by the runner, the stop is allowed and `turn.ended` `next: unsettled` is
+    written. `celestia turn done --reason` writes `turn.ended` `next: none`. Every launch passes
+    `--disallowedTools AskUserQuestion`. A test replays the R10 DM turn and it is blocked once, then settled.
+
+- **CAP-20 Every obligation has an owner and a deadline** (R10, R12, R21; AD-26)
+  - **intent:** A missed step is always found, rung, and made visible, whatever the model or the hook did.
+  - **success:** Each loop the runner derives the open obligations from the records
+    (`designs/09-story-pipeline/obligations.md`): inbox items and live run states, each with an owner, a
+    deadline and its settling records. An overdue row is rung again up to `rering_cap`, then becomes one
+    `obligation-overdue` health problem, then one Escalation after `escalate_after_min`; each action writes
+    `obligation.overdue`, and a late settling record stops the sweep with no duplicate. A restart rebuilds
+    the same rows. A test replays the R10 evidence and the DM is rung within `review_wait_min` with no
+    operator step.
 
 ## Constraints
 

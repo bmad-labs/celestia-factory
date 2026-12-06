@@ -159,6 +159,8 @@ development_status:
   9-16-a-setup-story-ends-when-the-user-merges-it: ready-for-dev
   9-17-every-user-answer-is-heard-and-each-question-is-asked-once: ready-for-dev
   9-18-gates-and-reviews-stay-stable: ready-for-dev
+  9-19-every-turn-ends-with-an-outcome: ready-for-dev
+  9-20-every-obligation-has-an-owner-and-a-deadline: ready-for-dev
   epic-9-retrospective: done  # epic-9-retro-2026-12-06.md (accepted-with-open-items)
 action_items:
   - id: RETRO-1-01

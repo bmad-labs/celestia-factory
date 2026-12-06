@@ -83,7 +83,7 @@ Every Claude Code session's life: launch, resume, wake, stop, restart (AD-1, AD-
 | Item | Value |
 | --- | --- |
 | Controller | `SessionsController`: JSON-RPC `hook.session-start`, `agent.final-save`; timers `tick`, `loop` (`sessions.epic-restart`) |
-| Writes | `session.started`, `session.ended`, `inbox.item` (runner notices); registry |
+| Writes | `session.started`, `session.ended`, `turn.ended`, `inbox.item` (runner notices); registry |
 
 ### Use cases
 
@@ -91,6 +91,8 @@ Every Claude Code session's life: launch, resume, wake, stop, restart (AD-1, AD-
 | --- | --- | --- | --- |
 | `RegisterSessionStartUseCase` | `hook.session-start` | Binds the `claude` pid from the socket's process tree and checks the settings marker; saves the messaging socket path; on source `compact`, moves the session's compaction to the restore step (D23). A `clear` report rebinds its Agent's session id | `SessionStartPresenter` (`{decision: "allow"}`, or `CF207`), because a use case does not depend on another module's model (D18) |
 | `ConfirmFinalSaveUseCase` | `agent.final-save` (`celestia final-save`) | Marks the shutdown step done, so the stop goes on before its timeout; a Dev session's final save with no stop in progress writes `session.ended` with `story-end`, so the reconcile pass may re-dispatch that Story, and with a stop in progress the stop's reason is kept; on an `epic-restart` step with no `handover.written` of scope `epic` since its notice (`epic_handover_written`), logs the missed Epic Handover Note and never refuses the save | `NotifyResponse` |
+| `CheckTurnOutcomeUseCase` | `hook.turn-check` | The turn-end contract (AD-26): blocks a turn with no outcome or with a question to the User and no Escalation, naming the session's open obligations; after the eighth block in a turn writes `turn.ended` `next: unsettled` (RD-15) | `TurnCheckResponse` |
+| `EndTurnUseCase` | `agent.turn.done` (`celestia turn done`) | Writes `turn.ended` `next: none` with the Agent's reason, so the Stop contract lets the turn end (RD-14) | `RecordResponse` |
 | `RefreshSessionStatusUseCase` | timer `tick` | Reads `claude agents --json`; marks `waiting` sessions `blocked`; resumes a closed window (`window-closed`) or a crashed one (`crash`) | `TickResponse` |
 | `RecoverAfterSleepUseCase` | timer `tick`, on a sleep gap | Writes `runner.sleep`; checks each `claude` pid and status; resumes sessions that died or hang (AD-12) | `TickResponse` |
 | `RestartOnSignalUseCase` | timer `tick` | At a safe point, restarts a session past its compaction, RSS or age limit (`signal-restart`); relaunches each ended step of a `restart` record, with no `--resume` when the step's `relaunch.fresh` is true (Epic restart) | `TickResponse` |
@@ -113,7 +115,7 @@ Every timer of the Factory (AD-12). Agents keep no timers.
 | Item | Value |
 | --- | --- |
 | Controller | `ClocksController`: timers `loop` (60 s), `tick` (inbox re-wake part) |
-| Writes | `help.moved-up` (clock moves), `escalation.default-used`, `health.digest` |
+| Writes | `help.moved-up` (clock moves), `escalation.default-used`, `health.digest`, `obligation.overdue`, `inbox.item` (re-rings) |
 
 ### Use cases
 
@@ -123,6 +125,7 @@ Every timer of the Factory (AD-12). Agents keep no timers.
 | `ApplyEscalationDeadlinesUseCase` | timer `loop` | Uses the safe default of each Escalation past its deadline; after commit `WakeAgentCommand` to the opener. If lost: next loop | `ClockResponse` |
 | `RewakeInboxesUseCase` | timer `tick` | Sends `WakeAgentCommand` for each idle Agent with an unacked `inbox.item` older than one tick (D16) | `ClockResponse` |
 | `RunHealthDigestUseCase` | timer `loop`, every 15 min | Runs the digest script; writes `health.digest`; on a problem `WakeAgentCommand` to the DM (FR-27). The checks are `stuck-lab`, `stale-claim`, `dependency-changed`, `staging-failing`, `health-problem` and `stuck-review`: a Story in `reviewing` whose `review_cycle` is at the cap and whose run has not moved for `HEALTH_STALL_WINDOW`. The Agent rows run every loop and also write `hung-session` for a `busy` Agent whose oldest child command has run longer than `busy_no_progress_min`, with or without unacked inbox items. If lost: the next digest | `ClockResponse` |
+| `SweepObligationsUseCase` | timer `loop` | Derives the open obligations from the records (`09-story-pipeline/obligations.md`); for each overdue row rings the owner again up to `rering_cap`, then raises one `obligation-overdue` problem, then opens one Escalation after `escalate_after_min`; writes `obligation.overdue` for each action (AD-26) | `ClockResponse` |
 
 ### Commands sent (owned elsewhere)
 
@@ -176,6 +179,7 @@ Story dispatch, privileged actions and grades (AD-6, AD-16, AD-20).
 | — `lab-create`, `lab-destroy` | inside `ExecuteRequestUseCase` | Checks `max_labs`, name reuse (`lab_name_free`), active or parked Stories; writes `lab.*`; launches or stops the App Validator | |
 | — `board-status` | inside `ExecuteRequestUseCase` | Writes one Story's status on the Progress Board (D15) | |
 | `ReadBuildResultUseCase` | `hook.stop` (Dev Agent), timer `loop` | Reads spec status, `git status` and `HEAD` vs `baseline_revision`; for a `kind: setup` Story it reads the spec status from the **worktree**, where the `in-review` flip stays uncommitted, and the committed spec on `main` stays `ready-for-dev` until the sync's `done` (AD-23); writes `run.build-result` (`head` and the spec path stay recorded); moves evidence to `runs/<story-id>/`; `WakeAgentCommand` to the DM, and one to the Lab's App Validator with a `build-result` item naming the SHA to validate. If lost: the next loop reads it again | `BuildResultResponse` |
+| `AnnounceSetupReadyUseCase` | timer `loop` | For a `kind: setup` Story whose every result at its PR head passed: assigns the Setup PR to `user_github_login` and posts one "validated at `<sha>`, ready for you to merge" comment, keyed `setup-ready:<story>:<sha>`. It tells the User a fact and routes no Agent (AD-23, AD-26) | `ClockResponse` |
 | `ReconcileRunsUseCase` | timer `loop` | Re-dispatches a `claimed` Story with no live Dev Agent session; replays `request.submitted` records with no outcome | `ReconcileResponse` |
 | `DispatchStoryUseCase` | `DispatchStoryHandler` | Creates or reuses the Story worktree, touches epic context, sends `LaunchSessionCommand` for `lab-<n>-dev` with a first prompt of two lines: `Load the factory-dev skill and follow its boot read order.` (`first_prompt`), then AD-6's dispatch line — the flow form on a first run, the story spec path on a later run | `DispatchPresenter` |
 | `GradeReadinessUseCase` | `GradeReadinessHandler`; the `delivery` `loop` entry `readiness` on the fetched `origin/staging` tip | Grades `staging` (`readiness_grade`) after the check runs and the staging Holdout results settle, or after `READINESS_SETTLE_WINDOW`; writes `grade.readiness`; on a settled drop `WakeAgentCommand` to the DM | `GradePresenter` |
