@@ -237,12 +237,32 @@ waits" today; correct it.
 
 ## Verification
 
-Built. Fix round 4 is commit `e8c231721c3f58a71faa0980a3024536a826ba6f`. The four gates pass:
-ruff format `1159 files already formatted`; ruff check `All checks passed!`; pytest `6842 passed`;
-`node --test "installer/**/test_*.mjs"` `37 passed`. The design renders pass: 44 records, 25 catalog
-names and 49 API methods. `check_records_negative.py` reports `492` cases and `0` wrongly accepted.
-`validate_json.py` keeps the same pre-existing example failures as the base; no design file was
-edited. The consume-all, DM-item-holds-OD and old-ring-text mutants turn their named tests red. The
-fix report is `report-builder-9-20-fix4.md`.
+Built at `e657bb36` (code `e3e5c2b3`). The four gates pass: ruff format `1159 files already
+formatted`; ruff check `All checks passed!`; pytest `6845 passed`; `node --test "installer/**/test_*.mjs"`
+`37 passed`. The design renders pass: 44 records, 25 catalog names, 49 API methods.
+`check_records_negative.py` reports `492` cases and `0` wrongly accepted; `validate_json.py` on
+`02-factory-records` is `BAD 0`.
 
-UAT: not run. The verifier owns `TC-9.20-01`.
+Design: the approved `branch.pushed` proposal (R1-16 wording is detail). The payload schemas
+`P_OBLIGATION_OVERDUE` and `P_TURN_ENDED` dropped `additionalProperties: false`; the design's own
+boundary (`02-factory-records/README.md:90-91`, `unevaluatedProperties: false`) makes that a detail
+correction, recorded in `sprint-change-proposal-2026-12-07-payload-envelope-schemas.md`. The six
+pre-existing `validate_json` failures are gone.
+
+UAT:
+- `tests/uat/run/2026-12-07-01` — FAIL on D1 (the sweep wrote the health-check name `obligation-overdue`
+  as a record kind; the real store refused every write) and BLOCKED on D2 (`grade.readiness` request-id
+  collision on a restart at the same `staging` SHA). Both are fixed at `78671b30`; D3 (the ring omitted
+  the Story) was a stale runtime and is covered by the exact `todo-cli.4` test.
+- `tests/uat/run/2026-12-07-02` — **scenario 4 PASS**: the full seeded item row wrote `rering` 1,
+  `rering` 2, `health`, then `escalation` at deadline + 6 min, one `obligation-overdue` problem, one
+  Operations Director item whose `ref` is the digest, and issue #113. The validating row on
+  `todo-cli.4` wrote two `rering` records at its real deadline and the DM then settled it to
+  `reviewing`; the ring summary named `todo-cli.4` once. **Scenarios 1–3 NOT RUN**: the three fixture
+  Stories (`count`/`clear`/`stats`) are outside the product Blueprint's scope, so the Review Lead sent
+  the PR back, the PO dropped the three Stories and the DM parked `todo-cli.4`; the harness also lost a
+  quote in the holdout wait. Missing for a full local pass: three in-scope Stories and a quote-safe
+  case. The final journey (RETRO-9-05) proves the validating-row health/Escalation path with real
+  in-scope Stories.
+- Verifier verdict: PASS. Fix reports: `report-builder-9-20-fix4.md`,
+  `report-builder-9-20-uatfix.md`.
