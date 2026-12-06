@@ -65,7 +65,8 @@ Every Story session ends with a Story Handover Note, because it is the first thi
 Before you change any code, write your understanding and your build plan in the Story spec under
 `## Implementation Notes`. Commit that text on its own first, so the Review Lead reads the plan next to the
 result (NFR-6). Then run `bmad-build-auto`, or `bmad-build` when `celestia install-check` reports that
-fallback, for the build.
+fallback, for the build. For a `kind: setup` Story, keep the spec's `in-review` flip uncommitted: the runner
+reads the status from the worktree and the PR carries product files only (AD-23).
 
 ## Open the Story PR
 
@@ -152,7 +153,7 @@ Every commit you make in your worktree ends with two trailers:
 
 `FACTORY_AGENT_ID` is your fixed id. Never write another Agent's id, and add no `Co-authored-by` trailer.
 Every commit of a `bmad-build-auto` run carries both trailers, the hand-off commit that moves the spec to
-`in-review` included.
+`in-review` included (except a `kind: setup` Story's flip, which stays uncommitted).
 
 ## Commands
 
