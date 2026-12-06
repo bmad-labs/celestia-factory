@@ -116,3 +116,26 @@ Tests: `modules/clocks/usecases/test_sweep_obligations_usecase.py`,
   committed here.
 - The pre-existing dirty submodule pointers under `tests/uat/run/2026-11-10-01/` are untouched.
 - No merge, push or `Co-Authored-By` trailer.
+
+## Follow-up — `turn.ended` payload close
+
+Commit: `e3e5c2b3bbfd6f724a556f251496b5329ff162c0`.
+
+The same defect as D1 existed in `P_TURN_ENDED.schema.json`: a payload-level
+`additionalProperties: false` cannot see the record envelope under the record schema's `allOf`.
+The store could not write a `turn.ended` record. The close is removed from the design source
+`designs/02-factory-records/P_TURN_ENDED.schema.json` and the file is copied byte for byte to
+`runtime/celestia/shared/files/repositories/schemas/02-factory-records/P_TURN_ENDED.schema.json`.
+The record schema's own `unevaluatedProperties: false` still closes the record: a valid
+`turn.ended` validates, and an unknown field is rejected (`Unevaluated properties are not allowed
+('extra' ...)`). No other design file changed.
+
+This edit is applied now because the store cannot write `turn.ended` without it, and is recorded as
+pending the User's approval of the design correction.
+
+- `validate_json.py 02-factory-records .`: `BAD 0` (was `BAD 6`; the two `obligation.overdue`
+  lines went with the D1 fix and the four `turn.ended` lines go with this one).
+- `check_records_negative.py`: `negative cases 492, wrongly accepted 0`.
+- Gates: ruff format `1159 files already formatted`; ruff check `All checks passed!`; pytest
+  `6845 passed in 395.42s`; installer `37 passed`.
+- UAT case, fixture, evidence and submodule pointers untouched.
