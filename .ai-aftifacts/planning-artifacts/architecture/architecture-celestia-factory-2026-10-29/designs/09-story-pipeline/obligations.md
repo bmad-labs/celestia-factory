@@ -18,7 +18,7 @@ row, and the runner then does nothing more.
 | --- | --- | --- | --- | --- |
 | `item:<item id>` | `inbox.item` | the item's `to` | an outcome of the owner's session after `inbox.acked` for this item (see below) | `item_outcome_wait_min` after the item; the unacked part is the existing tick re-wake (D16) |
 | `run:<story>:claimed:<record id>` | `run.state-changed` `to: claimed` | the Delivery Manager | `to: building`, `to: parked` | `dispatch_refusal_loops` refused dispatches in a row |
-| `run:<story>:building:<record id>` | a pushed Story head with no `run.build-result` | the Lab's Dev Agent | `run.build-result` at that head | `build_result_wait_min` after the push |
+| `run:<story>:building:<push record id>` | the newest `branch.pushed` of a Story with no `run.build-result` at its `sha` | the Lab's Dev Agent | `run.build-result` at that `sha`, or a newer `branch.pushed` of the same Story | `build_result_wait_min` after the push record |
 | `run:<story>:validating:<record id>` | `run.state-changed` `to: validating` | the App Validator until every result at the SHA is in; then the Delivery Manager | the Validator: a `holdout.result` for each check; the DM: `to: reviewing`, `to: claimed`, `to: parked`, or an Escalation on the Story | the Validator: `busy_no_progress_min`; the DM: `review_wait_min` after the last result |
 | `run:<story>:reviewing:<record id>` | `run.state-changed` `to: reviewing` | the Review Lead | `review.verdict` at that SHA | `review_verdict_wait_min` |
 | `run:<story>:grading:<record id>` | `run.state-changed` `to: grading` | the Delivery Manager | `to: merging`, `to: claimed`, `to: parked` | `grade_wait_min` |
@@ -30,7 +30,7 @@ A parked Story with an open Escalation is owned by the User. Its deadline and de
 ## What counts as an outcome
 
 An outcome is any of these, between the session's last `Stop` and now (RD-14). The runner marks each one in the
-session's registry entry as it happens, because some writes (`push`, `pr open`, `comment`, `issue open`) leave no
+session's registry entry as it happens, because some writes (`pr open`, `comment`, `issue open`) leave no
 `.factory` record:
 
 - a successful `celestia` write call: a run move, `request`, `help-request`, `escalation`, `decision`,

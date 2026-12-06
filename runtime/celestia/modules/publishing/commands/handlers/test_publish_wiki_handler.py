@@ -15,6 +15,7 @@ from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.publishing.usecases.wiki_pages import factory_wiki_pages
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeRegistry
+from celestia.shared.common.utils.dispatch_refusals import DispatchRefusals
 from celestia.shared.domain.constants.branches import (
     MERGE_WORKTREE,
     REMOTE_STAGING_BRANCH,
@@ -620,7 +621,8 @@ def test_should_launch_the_dev_when_a_sent_back_story_is_reclaimed_after_a_refus
             FakeProcess(),
             bus,
             home,
-        )
+        ),
+        DispatchRefusals(),
     )
     target = ReconcileRunsUseCase(
         records,

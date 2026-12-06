@@ -152,4 +152,10 @@ RECORDS: tuple[dict[str, object], ...] = (
         "root": "factory",
         "path": "obligations.jsonl",
     },
+    {
+        "name": "pushes",
+        "kinds": ("branch.pushed",),
+        "root": "factory",
+        "path": "pushes.jsonl",
+    },
 )

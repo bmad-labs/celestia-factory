@@ -32,6 +32,7 @@ from celestia.modules.clocks.usecases.apply_escalation_deadlines_usecase import 
 from celestia.modules.clocks.usecases.archive_stale_health_usecase import ArchiveStaleHealthUseCase
 from celestia.modules.clocks.usecases.rewake_inboxes_usecase import RewakeInboxesUseCase
 from celestia.modules.clocks.usecases.run_health_digest_usecase import RunHealthDigestUseCase
+from celestia.modules.clocks.usecases.sweep_obligations_usecase import SweepObligationsUseCase
 from celestia.modules.control import control_module
 from celestia.modules.control.commands import COMMAND_HANDLERS as CONTROL_COMMAND_HANDLERS
 from celestia.modules.control.commands.handlers.pause_factory_handler import PauseFactoryHandler
@@ -216,6 +217,7 @@ from celestia.shared.api.impl.system_clock_api import SystemClockApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.api.impl.unix_socket_messaging_api import UnixSocketMessagingApi
 from celestia.shared.bus.command_bus import CommandBus
+from celestia.shared.common.utils.dispatch_refusals import DispatchRefusals
 from celestia.shared.config.toml_config_repository import TomlConfigRepository
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.claude_auth_api import ClaudeAuthApi
@@ -499,6 +501,8 @@ def build_runner(
     # One command bus per runner process; every module's handlers are on it. The publishing loop sends
     # `SyncBoardCommand` through it, so it exists before the timers are registered.
     bus = CommandBus()
+    # One refusal counter for the dispatch handler and the obligation sweep; a restart starts it at 0.
+    refusals = DispatchRefusals()
 
     def config_is_good(config: Config) -> None:
         """Close the `config` problem; register the publishing entries if an invalid config kept them out."""
@@ -583,6 +587,7 @@ def build_runner(
         resume,
         runtime,
         bus,
+        refusals,
         grade_readiness,
         epic_restart,
         meters,
@@ -648,6 +653,15 @@ def build_runner(
     rewake = RewakeInboxesUseCase(sessions.registry, records, bus)
     advance_help = AdvanceHelpClocksUseCase(records, bus, outside.clock(records))
     apply_deadlines = ApplyEscalationDeadlinesUseCase(records, bus, outside.clock(records))
+    sweep_obligations = SweepObligationsUseCase(
+        records,
+        sessions.registry,
+        health,
+        config_repository,
+        bus,
+        outside.clock(records),
+        refusals,
+    )
     run_health_digest = RunHealthDigestUseCase(
         records,
         sessions.registry,
@@ -665,7 +679,7 @@ def build_runner(
     )
     archive_stale_health = ArchiveStaleHealthUseCase(health, records, outside.clock(records))
     for timer, named in clocks_module.timer_entries(
-        rewake, advance_help, apply_deadlines, run_health_digest, archive_stale_health
+        rewake, advance_help, apply_deadlines, sweep_obligations, run_health_digest, archive_stale_health
     ).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     _close_problems_of_unregistered_entries(health, entries)
@@ -715,7 +729,7 @@ def build_runner(
         RecordDecisionUseCase(github, records, sessions.registry),
     )
     github_writes = GithubWritesController(
-        PushOwnBranchUseCase(outside.git, app_token, home.work, snapshots),
+        PushOwnBranchUseCase(outside.git, app_token, home.work, records, snapshots),
         OpenPrUseCase(
             github, sessions.registry, outside.git, home.work, config_repository, snapshots, merge_plan
         ),
@@ -897,6 +911,7 @@ def _command_handlers(
     resume: ResumeFactoryUseCase,
     runtime: FileRuntimeRepository,
     bus: CommandBus,
+    refusals: DispatchRefusals,
     grade_readiness: GradeReadinessUseCase,
     epic_restart: EpicRestartUseCase,
     meters: FileMeterRepository,
@@ -952,7 +967,8 @@ def _command_handlers(
                 outside.process,
                 bus,
                 home,
-            )
+            ),
+            refusals,
         ),
         GradeReadinessHandler: GradeReadinessHandler(grade_readiness),
         ParkStoryHandler: ParkStoryHandler(ParkStoryUseCase(snapshots, sessions.registry, bus)),

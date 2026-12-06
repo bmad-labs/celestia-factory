@@ -1,0 +1,444 @@
+"""Story 9.20: the obligation rows and the sweep's actions (AD-26, FR-17, FR-27)."""
+
+from datetime import UTC, datetime, timedelta
+
+from celestia.shared.domain.entities.config import TimeoutSettings
+from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.obligations import open_obligations, overdue_actions
+from celestia.shared.domain.types.awake_duration import AwakeDuration
+
+NOW = datetime(2026, 12, 6, 3, 0, tzinfo=UTC)
+SETTINGS = TimeoutSettings()
+STORY = "1-2"
+LAB = "lab-1"
+DEV = "lab-1-dev"
+VALIDATOR = "lab-1-validator"
+SHA = "d049ace9091d7145527d80fae22c4fb1d1abad43"
+
+
+class FakeClock:
+    """A clock whose wall time and awake time are set apart, so a sleep needs no suspend."""
+
+    def __init__(self, now: datetime, awake_by_moment=None) -> None:
+        self.wall = now
+        self.awake_by_moment = dict(awake_by_moment or {})
+        self.asked: list[datetime] = []
+
+    def now(self) -> datetime:
+        return self.wall
+
+    def monotonic(self) -> float:
+        return 0.0
+
+    def awake_since(self, moment: datetime) -> AwakeDuration:
+        self.asked.append(moment)
+        return AwakeDuration(self.awake_by_moment.get(moment, timedelta(0)).total_seconds())
+
+
+def _record(agent: str, kind: str, request_id: str, fields: dict, at: datetime) -> Record:
+    return Record.create(agent, kind, request_id, fields, at)
+
+
+def _item(to: str, at: datetime, item_id: str = "item-1", item: str = "message") -> Record:
+    return _record(
+        "runner",
+        "inbox.item",
+        f"item:{item_id}",
+        {"to": to, "item": item, "ref": "ref-1", "summary": "Work waits"},
+        at,
+    )
+
+
+def _ack(agent: str, item_id: str, at: datetime) -> Record:
+    return _record(agent, "inbox.acked", f"ack:{item_id}", {"items": [item_id]}, at)
+
+
+def _outcome(agent: str, at: datetime) -> Record:
+    return _record(agent, "request.submitted", f"request:{agent}:{at.isoformat()}", {"kind": "x"}, at)
+
+
+def _move(story: str, to: str, at: datetime, record_id: str, sha: str | None = None) -> Record:
+    fields: dict[str, object] = {"story_id": story, "to": to, "lab_id": LAB}
+    if sha is not None:
+        fields["sha"] = sha
+    return Record(
+        id=record_id,
+        time=at.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+        agent="delivery-manager",
+        kind="run.state-changed",
+        request_id=f"move:{record_id}",
+        fields=fields,
+    )
+
+
+def _push(story: str, sha: str, at: datetime, record_id: str) -> Record:
+    return Record(
+        id=record_id,
+        time=at.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+        agent=DEV,
+        kind="branch.pushed",
+        request_id=f"push:{record_id}",
+        fields={"branch": f"story/{story}-x", "sha": sha, "story_id": story},
+    )
+
+
+def _result(story: str, head: str, at: datetime) -> Record:
+    return _record("runner", "run.build-result", f"result:{head}", {"story_id": story, "head": head}, at)
+
+
+def _holdout(story: str, sha: str, at: datetime) -> Record:
+    return _record(
+        "lab-1-validator",
+        "holdout.result",
+        f"holdout:{sha}:{at.isoformat()}",
+        {"story_id": story, "target": "story", "scenario_id": "HS-1", "sha": sha, "result": "pass"},
+        at,
+    )
+
+
+def _turn(agent: str, at: datetime) -> Record:
+    return _record(
+        "runner",
+        "turn.ended",
+        f"turn:{agent}:{at.isoformat()}",
+        {"agent_id": agent, "session_id": "sid", "next": "unsettled", "blocks": 8},
+        at,
+    )
+
+
+def _claimed(story: str = STORY, at: datetime = NOW - timedelta(minutes=30)) -> Record:
+    return _move(story, "claimed", at, "01a24930-0000-7000-8000-000000000001")
+
+
+def test_should_open_an_item_obligation_for_the_recipient_when_an_inbox_item_is_written():
+    # Arrange
+    item = _item(DEV, NOW)
+    records = {"agents/lab-1-dev/inbox.jsonl": [item]}
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW)
+
+    # Assert
+    [row] = rows
+    assert (row.key, row.owner, row.deadline) == (
+        f"item:{item.id}",
+        "lab-1-dev",
+        NOW + timedelta(minutes=10),
+    )
+
+
+def test_should_settle_the_item_obligation_when_the_owner_acks_and_records_an_outcome():
+    # Arrange
+    item = _item(DEV, NOW)
+    records = {
+        "agents/lab-1-dev/inbox.jsonl": [item, _ack(DEV, item.id, NOW + timedelta(minutes=1))],
+        "requests.jsonl": [_outcome(DEV, NOW + timedelta(minutes=2))],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW + timedelta(minutes=3))
+
+    # Assert
+    assert rows == ()
+
+
+def test_should_keep_the_item_obligation_open_when_the_owner_acks_and_records_nothing():
+    # Arrange
+    item = _item(DEV, NOW)
+    records = {"agents/lab-1-dev/inbox.jsonl": [item, _ack(DEV, item.id, NOW + timedelta(minutes=1))]}
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW + timedelta(minutes=20))
+
+    # Assert
+    assert [row.key for row in rows] == [f"item:{item.id}"]
+
+
+def test_should_settle_a_notice_item_on_its_ack_alone():
+    # Arrange
+    item = _item(DEV, NOW, item="notice")
+    records = {"agents/lab-1-dev/inbox.jsonl": [item, _ack(DEV, item.id, NOW + timedelta(minutes=1))]}
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW + timedelta(minutes=20))
+
+    # Assert
+    assert rows == ()
+
+
+def test_should_give_the_validating_row_to_the_dm_when_every_result_is_in():
+    # Arrange
+    records = {
+        f"runs/{STORY}/state.jsonl": [
+            _move(STORY, "building", NOW - timedelta(minutes=20), "01a24930-0000-7000-8000-000000000002"),
+            _move(
+                STORY, "validating", NOW - timedelta(minutes=10), "01a24939-546a-76a7-8299-9057865b81a1", SHA
+            ),
+        ],
+        f"runs/{STORY}/holdouts.jsonl": [_holdout(STORY, SHA, NOW - timedelta(minutes=5))],
+    }
+    sessions = (make_session(VALIDATOR, Role.VALIDATOR, "sid", 1, status=SessionStatus.IDLE),)
+
+    # Act
+    rows = open_obligations(records, sessions, SETTINGS, NOW)
+
+    # Assert
+    [row] = [row for row in rows if ":validating:" in row.key]
+    assert (row.owner, row.deadline) == ("delivery-manager", NOW + timedelta(minutes=5))
+    assert row.key.endswith(":01a24939-546a-76a7-8299-9057865b81a1")
+
+
+def test_should_open_a_building_row_when_a_pushed_head_has_no_result():
+    # Arrange
+    push = _push(STORY, SHA, NOW - timedelta(minutes=2), "01a24930-0000-7000-8000-000000000010")
+    records = {
+        f"runs/{STORY}/state.jsonl": [_claimed()],
+        f"runs/{STORY}/holdouts.jsonl": [],
+        "pushes.jsonl": [push],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW)
+
+    # Assert
+    [row] = [row for row in rows if ":building:" in row.key]
+    assert (row.key, row.owner, row.deadline) == (
+        f"run:{STORY}:building:{push.id}",
+        DEV,
+        NOW + timedelta(minutes=8),
+    )
+
+
+def test_should_supersede_the_building_row_when_a_newer_push_arrives():
+    # Arrange
+    older = _push(STORY, "a" * 40, NOW - timedelta(minutes=20), "01a24930-0000-7000-8000-000000000011")
+    newer = _push(STORY, SHA, NOW - timedelta(minutes=2), "01a24930-0000-7000-8000-000000000012")
+    records = {
+        f"runs/{STORY}/state.jsonl": [_claimed()],
+        "pushes.jsonl": [older, newer],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW)
+
+    # Assert
+    [row] = [row for row in rows if ":building:" in row.key]
+    assert row.key == f"run:{STORY}:building:{newer.id}"
+
+
+def test_should_open_no_building_row_when_the_push_has_a_result_at_its_sha():
+    # Arrange
+    push = _push(STORY, SHA, NOW - timedelta(minutes=2), "01a24930-0000-7000-8000-000000000013")
+    records = {
+        f"runs/{STORY}/state.jsonl": [_claimed(), _result(STORY, SHA, NOW - timedelta(minutes=1))],
+        "pushes.jsonl": [push],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW)
+
+    # Assert
+    assert [row for row in rows if ":building:" in row.key] == []
+
+
+def test_should_skip_a_parked_row_when_an_escalation_names_the_story():
+    # Arrange
+    escalation = _record(
+        "delivery-manager",
+        "escalation.opened",
+        "dm:escalation:1",
+        {
+            "issue": 7,
+            "escalation_kind": "rescue",
+            "question": "Park it?",
+            "context": "context",
+            "options": ["yes", "no"],
+            "recommendation": "yes",
+            "default": "wait",
+            "default_safe": True,
+            "deadline": (NOW + timedelta(hours=1)).isoformat(),
+            "story_id": STORY,
+        },
+        NOW - timedelta(minutes=5),
+    )
+    records = {
+        f"runs/{STORY}/state.jsonl": [
+            _claimed(),
+            _move(STORY, "parked", NOW - timedelta(minutes=1), "01a24930-0000-7000-8000-000000000014"),
+        ],
+        "escalations.jsonl": [escalation],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW)
+
+    # Assert
+    assert [row for row in rows if ":parked:" in row.key] == []
+
+
+def test_should_derive_the_same_keys_and_deadlines_from_the_same_records():
+    # Arrange
+    item = _item(DEV, NOW)
+    records = {
+        "agents/lab-1-dev/inbox.jsonl": [item],
+        f"runs/{STORY}/state.jsonl": [_claimed()],
+        "pushes.jsonl": [
+            _push(STORY, SHA, NOW - timedelta(minutes=2), "01a24930-0000-7000-8000-000000000015")
+        ],
+    }
+
+    # Act
+    first = open_obligations(records, (), SETTINGS, NOW)
+    second = open_obligations(records, (), SETTINGS, NOW + timedelta(hours=3))
+
+    # Assert
+    assert first == second
+
+
+def test_should_mark_the_claimed_row_overdue_when_the_refusals_reach_the_cap():
+    # Arrange
+    records = {f"runs/{STORY}/state.jsonl": [_claimed()]}
+    clock = FakeClock(NOW, {NOW - timedelta(minutes=30): timedelta(minutes=30)})
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, refused_dispatches={STORY: 3})
+    actions = overdue_actions(rows, {}, SETTINGS, clock)
+
+    # Assert
+    [row] = rows
+    assert [action.kind for action in actions] == ["rering"]
+    assert row.owner == "delivery-manager"
+
+
+def test_should_ring_again_when_a_row_is_overdue_and_below_the_cap():
+    # Arrange
+    opened_at = NOW - timedelta(minutes=20)
+    row = _obligation(opened_at, NOW - timedelta(minutes=10))
+    clock = FakeClock(NOW, {opened_at: timedelta(minutes=20)})
+
+    # Act
+    actions = overdue_actions((row,), {}, SETTINGS, clock)
+
+    # Assert
+    assert [(action.kind, action.attempt) for action in actions] == [("rering", 1)]
+
+
+def test_should_raise_health_once_when_the_rings_reach_the_cap():
+    # Arrange
+    opened_at = NOW - timedelta(minutes=20)
+    row = _obligation(opened_at, NOW - timedelta(minutes=10))
+    clock = FakeClock(NOW, {opened_at: timedelta(minutes=20)})
+    done = {
+        row.key: [
+            _record(
+                "runner", "obligation.overdue", "ring:1", {"action": "rering"}, NOW - timedelta(minutes=3)
+            ),
+            _record(
+                "runner", "obligation.overdue", "ring:2", {"action": "rering"}, NOW - timedelta(minutes=2)
+            ),
+        ]
+    }
+
+    # Act
+    actions = overdue_actions((row,), done, SETTINGS, clock)
+
+    # Assert
+    assert [(action.kind, action.attempt) for action in actions] == [("health", 2)]
+
+
+def test_should_escalate_once_when_escalate_after_min_passed():
+    # Arrange
+    opened_at = NOW - timedelta(minutes=90)
+    row = _obligation(opened_at, NOW - timedelta(minutes=60))
+    clock = FakeClock(
+        NOW,
+        {
+            opened_at: timedelta(minutes=90),
+            NOW - timedelta(minutes=60): timedelta(minutes=60),
+        },
+    )
+    done = {
+        row.key: [
+            _record(
+                "runner", "obligation.overdue", "ring:1", {"action": "rering"}, NOW - timedelta(minutes=3)
+            ),
+            _record(
+                "runner", "obligation.overdue", "ring:2", {"action": "rering"}, NOW - timedelta(minutes=2)
+            ),
+            _record(
+                "runner", "obligation.overdue", "health", {"action": "health"}, NOW - timedelta(minutes=2)
+            ),
+        ]
+    }
+
+    # Act
+    actions = overdue_actions((row,), done, SETTINGS, clock)
+
+    # Assert
+    assert [(action.kind, action.attempt) for action in actions] == [("escalation", 2)]
+
+
+def test_should_not_count_sleep_toward_a_deadline():
+    # Arrange
+    opened_at = NOW - timedelta(minutes=30)
+    row = _obligation(opened_at, NOW - timedelta(minutes=10))
+    clock = FakeClock(NOW, {opened_at: timedelta(0)})
+
+    # Act
+    actions = overdue_actions((row,), {}, SETTINGS, clock)
+
+    # Assert
+    assert actions == ()
+
+
+def test_should_close_the_row_when_a_settling_record_comes_after_a_ring():
+    # Arrange
+    item = _item(DEV, NOW)
+    records = {
+        "agents/lab-1-dev/inbox.jsonl": [item, _ack(DEV, item.id, NOW + timedelta(minutes=1))],
+        "requests.jsonl": [_outcome(DEV, NOW + timedelta(minutes=2))],
+    }
+    ring = {
+        f"item:{item.id}": [
+            _record(
+                "runner", "obligation.overdue", "ring:1", {"action": "rering"}, NOW + timedelta(minutes=11)
+            )
+        ]
+    }
+    clock = FakeClock(NOW + timedelta(minutes=20), {NOW: timedelta(minutes=20)})
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW + timedelta(minutes=20))
+    actions = overdue_actions(rows, ring, SETTINGS, clock)
+
+    # Assert
+    assert (rows, actions) == ((), ())
+
+
+def test_should_make_every_owned_row_overdue_when_the_session_turn_ended_unsettled():
+    # Arrange
+    item = _item("delivery-manager", NOW)
+    turn = _turn("delivery-manager", NOW + timedelta(minutes=1))
+    records = {
+        "agents/delivery-manager/inbox.jsonl": [item],
+        "agents/delivery-manager/turns.jsonl": [turn],
+    }
+    clock = FakeClock(NOW + timedelta(minutes=1), {NOW: timedelta(minutes=1)})
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW + timedelta(minutes=1))
+    actions = overdue_actions(rows, {}, SETTINGS, clock)
+
+    # Assert
+    [row] = rows
+    assert row.deadline == NOW + timedelta(minutes=1)
+    assert [(action.kind, action.key) for action in actions] == [("rering", row.key)]
+
+
+def _obligation(opened_at: datetime, deadline: datetime):
+    from celestia.shared.domain.entities.obligation import Obligation
+
+    return Obligation("item:item-1", DEV, "item-1", opened_at, deadline)

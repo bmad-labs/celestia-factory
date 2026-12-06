@@ -37,11 +37,14 @@ HUNG_SESSION = "hung-session"
 DEPENDENCY_KEY = "plan:depends-on:"
 DEPENDENCY_UNREADABLE = "plan:depends-on-unreadable"
 HEALTH_PROBLEM = "health-problem"
+OBLIGATION_OVERDUE = "obligation-overdue"
+OBLIGATION_KEY = "runner:obligation:"
 HEALTH_ITEM = "health"
 MESSAGE_ITEM = "message"
 RUNNER = "runner"
 EARLY_DIGEST_PREFIX = f"{RUNNER}:health-early:"
 DELIVERY_MANAGER = Role.DELIVERY_MANAGER.value
+OPERATIONS_DIRECTOR = Role.OPERATIONS_DIRECTOR.value
 DEV_AGENT = Role.DEV.value
 VALIDATOR_AGENT = Role.VALIDATOR.value
 BUILD_RESULT = "run.build-result"
@@ -303,14 +306,17 @@ def failing_checks(checks: Iterable[CheckRun]) -> tuple[Problem, ...]:
 
 
 def recorded_problems(problems: Iterable[HealthProblem]) -> tuple[Problem, ...]:
-    """Every open problem of `registry/health.json`, except the plan dependency keys.
+    """Every open problem of `registry/health.json`, except the dependency and obligation keys.
 
-    A `plan:depends-on:<id>` key has its own check, so reporting it here too would name one problem twice.
+    A `plan:depends-on:<id>` key has its own check, and an `obligation-overdue` key has its own
+    `obligation-overdue` row, so reporting either here too would name one problem twice.
     """
     return tuple(
         Problem(HEALTH_PROBLEM, problem.key, problem.message)
         for problem in problems
-        if not problem.key.startswith(DEPENDENCY_KEY) and not problem.key.startswith(DEPENDENCY_UNREADABLE)
+        if not problem.key.startswith(DEPENDENCY_KEY)
+        and not problem.key.startswith(DEPENDENCY_UNREADABLE)
+        and not problem.key.startswith(OBLIGATION_KEY)
     )
 
 
@@ -415,6 +421,35 @@ def digest_item(problems: Sequence[Problem], digest: Record, now: datetime) -> R
     text = "Health digest found " + "; ".join(f"{problem.check} {problem.subject}" for problem in problems)
     fields = {"to": DELIVERY_MANAGER, "item": HEALTH_ITEM, "ref": digest.id, "summary": summary(text)}
     return Record.create(RUNNER, ITEM, f"{RUNNER}:health-item:{digest.id}", fields, now)
+
+
+def digest_items(
+    problems: Sequence[Problem], digest: Record, now: datetime, to_operations: Iterable[str]
+) -> tuple[Record, ...]:
+    """The digest's items: one for the Delivery Manager, and one per DM-owned obligation for the OD.
+
+    Every problem not addressed to operations rides the DM's single item, as before. A DM-owned obligation
+    gets its own item in the Operations Director's inbox, keyed by the obligation key and the digest, so a
+    replay writes it once and a stalled DM never holds its own reminder.
+    """
+    operations = frozenset(to_operations)
+    delivered = [problem for problem in problems if problem.subject not in operations]
+    items: list[Record] = []
+    if delivered:
+        items.append(digest_item(delivered, digest, now))
+    subjects = dict.fromkeys(problem.subject for problem in problems if problem.subject in operations)
+    for subject in subjects:
+        named = [problem for problem in problems if problem.subject == subject]
+        text = "Health digest found " + "; ".join(f"{problem.check} {problem.subject}" for problem in named)
+        fields = {
+            "to": OPERATIONS_DIRECTOR,
+            "item": HEALTH_ITEM,
+            "ref": digest.id,
+            "summary": summary(text),
+        }
+        request_id = f"{OBLIGATION_KEY}{subject}:health-item:{digest.id}"
+        items.append(Record.create(RUNNER, ITEM, request_id, fields, now))
+    return tuple(items)
 
 
 def _live_agent(

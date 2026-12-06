@@ -107,6 +107,7 @@ whole by its one owner, old version kept in `archive/` (AD-5).
 | `decision.recorded` | `decisions.jsonl` | log | Agent that heard the User, `celestia decision record` | The User approved or answered in words (FR-18, AD-14) |
 | `run.state-changed` | `runs/<story-id>/state.jsonl` | log | owner of the target state (AD-11) | A Story's run state changes (Status transitions) |
 | `run.build-result` | `runs/<story-id>/state.jsonl` | log | runner | The runner read a Lab run result from the spec, `git status` and `HEAD` (AD-6) |
+| `branch.pushed` | `pushes.jsonl` | log | runner, for the caller's `celestia push` | An Agent pushed its own branch; the head SHA is in the record (AD-8, AD-26) |
 | `holdout.result` | `runs/<story-id>/holdouts.jsonl`; `grades/staging-holdouts.jsonl` for `staging` runs (AD-20) | log | App Validator, `celestia holdout result` | One scenario ran, or one acceptance criterion was proven, on one SHA: `{scenario_id or criterion, sha, result}`, result `pass` or `fail` (AD-10) |
 | `cost.reading`, `cost.summary` | `runs/<story-id>/cost.jsonl` | log | runner | A run state changed (reading) / the Story merged (summary) (AD-13) |
 | `grade.pr` | `runs/<story-id>/grades.jsonl` | log | runner | A PR SHA got its PR Grade (FR-33) |

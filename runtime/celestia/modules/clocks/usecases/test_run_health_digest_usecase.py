@@ -25,7 +25,12 @@ from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
-from celestia.shared.domain.rules.health_digest import DELIVERY_MANAGER, DEPENDENCY_KEY
+from celestia.shared.domain.rules.health_digest import (
+    DELIVERY_MANAGER,
+    DEPENDENCY_KEY,
+    OBLIGATION_KEY,
+    OBLIGATION_OVERDUE,
+)
 from celestia.shared.domain.rules.help_ladder import HELP_LOG
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.rules.sleep_gap import SLEEP_LOG
@@ -1286,3 +1291,43 @@ def test_should_name_a_duplicate_agent_once_when_a_non_due_pass_items_it():
         record for record in records.records(inbox_log(DELIVERY_MANAGER)) if record.kind == "inbox.item"
     ]
     assert written.fields["summary"].count("blocked-session po") == 1
+
+
+def test_should_send_a_health_item_to_the_operations_director_for_an_obligation_problem():
+    # Arrange
+    key = "run:1-2:validating:rec-1"
+    overdue = Record.create(
+        "runner",
+        OBLIGATION_OVERDUE,
+        f"{OBLIGATION_KEY}{key}:health",
+        {
+            "obligation": key,
+            "owner": DELIVERY_MANAGER,
+            "opened_by": "rec-1",
+            "deadline": (NOW - timedelta(minutes=1)).isoformat(timespec="seconds").replace("+00:00", "Z"),
+            "action": "health",
+            "attempt": 2,
+            "story_id": "1-2",
+        },
+        NOW - timedelta(minutes=1),
+    )
+    health = FakeHealthProblems([HealthProblem(f"{OBLIGATION_KEY}{key}", "the row is overdue", NOW)])
+    records, _, bus, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)], "obligations.jsonl": [overdue]},
+        awake=timedelta(minutes=20),
+        health=health,
+    )
+
+    # Act
+    answer = target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [item] = records.records(inbox_log("operations-director"))
+    [digest] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert (item.fields["to"], item.fields["item"], item.fields["ref"]) == (
+        "operations-director",
+        "health",
+        digest.id,
+    )
+    assert WakeAgentCommand("operations-director", "health") in bus.commands
+    assert "operations-director" in answer.to_data()["woken"]
