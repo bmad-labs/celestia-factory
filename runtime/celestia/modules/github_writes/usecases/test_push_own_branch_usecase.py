@@ -333,7 +333,7 @@ def test_should_omit_story_id_when_a_shared_agent_pushes_its_own_branch(tmp_path
     assert "story_id" not in record.fields
 
 
-def test_should_record_the_pushed_branch_head_when_head_is_another_ref(tmp_path):
+def test_should_record_the_head_commit_when_head_differs_from_the_branch_ref(tmp_path):
     # Arrange
     worktree = tmp_path / "lab-1" / "story-1-2"
     worktree.mkdir(parents=True)
@@ -349,7 +349,7 @@ def test_should_record_the_pushed_branch_head_when_head_is_another_ref(tmp_path)
 
     # Assert
     [record] = records.records("pushes.jsonl")
-    assert (result.sha, record.fields["sha"]) == ("c9", "c9")
+    assert (result.sha, record.fields["sha"]) == ("other", "other")
 
 
 def test_should_report_the_push_as_done_when_the_record_write_fails(tmp_path, caplog):

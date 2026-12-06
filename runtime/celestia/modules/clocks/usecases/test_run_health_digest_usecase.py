@@ -1450,3 +1450,64 @@ def test_should_write_the_dm_item_when_the_operations_director_inbox_is_unreadab
     ]
     assert item.fields["item"] == "health"
     assert WakeAgentCommand(DELIVERY_MANAGER, "health") in bus.commands
+
+
+def test_should_skip_the_operations_director_item_on_a_read_fault_and_resume_it():
+    # Arrange
+    key = "run:1-2:validating:rec-1"
+    previous = _digest(
+        problems=[{"check": "obligation-overdue", "subject": key, "detail": "the row is overdue"}],
+        minutes_ago=20,
+    )
+    overdue = Record.create(
+        "runner",
+        OBLIGATION_OVERDUE,
+        f"{OBLIGATION_KEY}{key}:health",
+        {
+            "obligation": key,
+            "owner": DELIVERY_MANAGER,
+            "opened_by": "rec-1",
+            "deadline": (NOW - timedelta(minutes=1)).isoformat(timespec="seconds").replace("+00:00", "Z"),
+            "action": "health",
+            "attempt": 2,
+            "story_id": "1-2",
+        },
+        NOW - timedelta(minutes=1),
+    )
+    health = FakeHealthProblems([HealthProblem(f"{OBLIGATION_KEY}{key}", "the row is overdue", NOW)])
+    records, _, _, target = _case(
+        seeded={"health.jsonl": [previous], "obligations.jsonl": [overdue]},
+        awake=timedelta(minutes=20),
+        health=health,
+        errors={inbox_log("operations-director"): OSError("the file is broken")},
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [dm_item] = [
+        record for record in records.records(inbox_log(DELIVERY_MANAGER)) if record.kind == "inbox.item"
+    ]
+    assert key in dm_item.fields["summary"]
+    assert [record for path, record in records.appended if path == inbox_log("operations-director")] == []
+
+    # Arrange the next pass: the fault is gone and the DM item is acked.
+    records.errors.pop(inbox_log("operations-director"))
+    records.append(
+        inbox_log(DELIVERY_MANAGER),
+        Record.create(
+            DELIVERY_MANAGER,
+            "inbox.acked",
+            "dm:ack:obligation",
+            {"items": [dm_item.id]},
+            NOW,
+        ),
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [od_item] = records.records(inbox_log("operations-director"))
+    assert key in od_item.fields["summary"]

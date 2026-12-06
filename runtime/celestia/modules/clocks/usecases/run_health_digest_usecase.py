@@ -124,7 +124,7 @@ class RunHealthDigestUseCase:
         scheduled = last_scheduled_digest(digests)
         health_problems, health_error = self._health_read()
         agents = dedupe(self._agent_rows(health_problems))
-        held = self._held(digests)
+        held, operations_reachable = self._held(digests)
         if not digest_due(scheduled, self._clock):
             # Only the Agent rows were re-read, so only they may become a new item: a scheduled problem
             # that healed or was acked waits for the next scheduled digest to prove it still stands (W2).
@@ -132,7 +132,9 @@ class RunHealthDigestUseCase:
             if not new:
                 return ClockResponse(())
             problems = dedupe((*problems_in(previous), *agents))
-            return self._write(problems, now, scheduled=False, new=new)
+            return self._write(
+                problems, now, scheduled=False, new=new, operations_reachable=operations_reachable
+            )
         problems = dedupe(
             (
                 *unreadable,
@@ -142,7 +144,13 @@ class RunHealthDigestUseCase:
                 *self._recorded(health_problems, health_error),
             )
         )
-        return self._write(problems, now, scheduled=True, new=new_problems(previous, problems, held))
+        return self._write(
+            problems,
+            now,
+            scheduled=True,
+            new=new_problems(previous, problems, held),
+            operations_reachable=operations_reachable,
+        )
 
     def _health_read(self) -> tuple[list | None, Problem | None]:
         """`registry/health.json` once per pass, so the obligation rows and the recorded rows agree."""
@@ -158,13 +166,16 @@ class RunHealthDigestUseCase:
         now: datetime,
         scheduled: bool,
         new: tuple[Problem, ...],
+        operations_reachable: bool,
     ) -> ClockResponse:
         """Write the digest and, for a new problem, its items and wakes; a refused item writes nothing."""
         digest = digest_record(problems, now, scheduled)
         woken: list[str] = []
         if new:
             obligation_records, _ = self._read(OBLIGATIONS)
-            to_operations = addressed_to_operations(obligation_records)
+            to_operations = (
+                addressed_to_operations(obligation_records) if operations_reachable else frozenset()
+            )
             for item in digest_items(new, digest, now, to_operations):
                 written = self._write_item(item)
                 if written is None:
@@ -362,14 +373,17 @@ class RunHealthDigestUseCase:
             kept.append(problem)
         return (*recorded_problems(kept), *dependency_changed(kept))
 
-    def _held(self, digests: Sequence[Record]) -> tuple[Record, ...] | None:
-        """The digests an Agent still holds an unacked `health` item for; None when unreadable.
+    def _held(self, digests: Sequence[Record]) -> tuple[tuple[Record, ...] | None, bool]:
+        """The digests an Agent still holds an unacked `health` item for, and whether the OD inbox read.
 
         A problem the previous digest named is new again only once its item is acked: until then the tick
         rings it, so a second item each 15 minutes would only duplicate it. The Delivery Manager's inbox is
-        read first, as before; the Operations Director's inbox holds the items for DM-owned obligations.
+        read first, as before; the Operations Director's inbox holds the items for DM-owned obligations. A
+        DM fault keeps the old "all held" answer; an OD fault writes the DM item and skips the OD items for
+        this pass, so the fault cannot add one OD item per digest.
         """
         items: list[Record] = []
+        operations_reachable = True
         for agent_id in (DELIVERY_MANAGER, OPERATIONS_DIRECTOR):
             try:
                 items.extend(unacked(self._records.records(inbox_log(agent_id))))
@@ -378,8 +392,11 @@ class RunHealthDigestUseCase:
                     logger.warning(
                         "the %s inbox did not read, a named problem counts as held: %s", agent_id, error
                     )
-                    return None
-                logger.warning("the %s inbox did not read; its held items are skipped: %s", agent_id, error)
+                    return None, False
+                logger.warning(
+                    "the %s inbox did not read; its items are skipped this pass: %s", agent_id, error
+                )
+                operations_reachable = False
         by_id = {record.id: record for record in digests}
         held: list[Record] = []
         for item in items:
@@ -388,7 +405,7 @@ class RunHealthDigestUseCase:
             digest = by_id.get(item.fields.get("ref"))
             if digest is not None:
                 held.append(digest)
-        return tuple(held)
+        return tuple(held), operations_reachable
 
     def _read(self, path: str) -> tuple[list[Record], tuple[Problem, ...]]:
         """One log, or the `health-problem` that names it when it does not read.

@@ -53,7 +53,7 @@ class PushOwnBranchUseCase:
             self._git, self._work, request.agent_id, request.role, request.branch, self._snapshots
         )
         with_token(self._app_token, lambda token: self._git.push(worktree, request.branch, token))
-        sha = self._git.ref_sha(worktree, f"refs/heads/{request.branch}")
+        sha = self._git.ref_sha(worktree, "HEAD")
         if sha is None:
             raise FactoryError(
                 ErrorCode.GITHUB_UNAVAILABLE, "The worktree has no commit to push; commit your work first"

@@ -53,6 +53,15 @@ class FakeClock:
         self.awake_by_moment[self.wall - timedelta(seconds=seconds)] = timedelta(seconds=seconds)
 
 
+class StrictClock(FakeClock):
+    """A clock that subtracts an unmapped moment, as `SystemClockApi` does, so a naive time raises."""
+
+    def awake_since(self, moment: datetime) -> AwakeDuration:
+        if moment in self.awake_by_moment:
+            return AwakeDuration(self.awake_by_moment[moment].total_seconds())
+        return AwakeDuration.between(moment, self.wall, ())
+
+
 class FakeRecords:
     """The record store with the real request-id contract and fnmatch over the live logs."""
 
@@ -60,9 +69,11 @@ class FakeRecords:
         self.paths = {path: list(records) for path, records in (seeded or {}).items()}
         self.append_errors = dict(append_errors or {})
         self.appended: list[tuple[str, Record]] = []
+        self.append_calls: dict[str, int] = {}
         self._first: dict[tuple[str, str], Record] = {}
 
     def append(self, path, record):
+        self.append_calls[path] = self.append_calls.get(path, 0) + 1
         if path in self.append_errors:
             raise self.append_errors[path]
         first = self._first.get((path, record.request_id))
@@ -75,6 +86,11 @@ class FakeRecords:
         self.appended.append((path, record))
         return record
 
+    def seed(self, path, record):
+        """Put a record in the store without counting an append, as a cut write leaves it."""
+        self._first[(path, record.request_id)] = record
+        self.paths.setdefault(path, []).append(record)
+
     def records(self, path):
         return list(self.paths.get(path, ()))
 
@@ -86,14 +102,6 @@ class FakeRecords:
 
     def find_by_request_id(self, path, request_id):
         return self._first.get((path, request_id))
-
-    def remove(self, path, request_id):
-        """Drop one record, as a crash between its item and its marker leaves the store."""
-        record = self._first.pop((path, request_id), None)
-        if record is None:
-            return
-        self.paths[path] = [entry for entry in self.paths.get(path, ()) if entry is not record]
-        self.appended = [(saved, entry) for saved, entry in self.appended if entry is not record]
 
 
 class FakeHealth:
@@ -132,8 +140,10 @@ class FakeConfig:
 class FakeRegistry:
     def __init__(self, sessions=()) -> None:
         self.registered = list(sessions)
+        self.calls = 0
 
     def sessions(self):
+        self.calls += 1
         return self.registered
 
 
@@ -152,6 +162,17 @@ def _move(to: str, at: datetime, record_id: str, sha: str | None = None) -> Reco
         kind="run.state-changed",
         request_id=f"move:{record_id}",
         fields=fields,
+    )
+
+
+def _push(story: str, sha: str, at: datetime, record_id: str) -> Record:
+    return Record(
+        id=record_id,
+        time=at.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+        agent=DEV,
+        kind="branch.pushed",
+        request_id=f"push:{record_id}",
+        fields={"branch": f"story/{story}-x", "sha": sha, "story_id": story},
     )
 
 
@@ -389,18 +410,30 @@ def test_should_write_nothing_twice_when_the_loop_replays():
     opened_at = datetime.fromisoformat(state[f"runs/{STORY}/state.jsonl"][1].time)
     clock = FakeClock(NOW, {opened_at: timedelta(minutes=30)})
     sessions = (make_session(VALIDATOR, Role.VALIDATOR, "sid", 1, status=SessionStatus.IDLE),)
-    target = _target(records, clock, sessions=sessions)
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+    item = Record.create(
+        "runner",
+        "inbox.item",
+        request_key(VALIDATING_KEY, "1"),
+        {
+            "to": "delivery-manager",
+            "item": "notice",
+            "ref": VALIDATING_ID,
+            "summary": "Overdue",
+        },
+        NOW - timedelta(minutes=1),
+    )
+    records.seed(inbox_log("delivery-manager"), item)
 
     # Act
     target.execute(SweepObligationsRequest())
-    [first] = _overdue_records(records)
-    records.remove("obligations.jsonl", first.request_id)
-    clock.advance(60)
-    target.execute(SweepObligationsRequest())
 
     # Assert
-    assert len(_inbox(records, "delivery-manager")) == 1
-    assert len(_overdue_records(records)) == 1
+    assert [record.fields["action"] for record in _overdue_records(records)] == ["rering"]
+    assert records.append_calls.get(inbox_log("delivery-manager"), 0) == 0
+    assert records.append_calls.get("obligations.jsonl", 0) == 1
+    assert [command.agent_id for command in bus.commands] == ["delivery-manager"]
 
 
 def test_should_go_on_with_other_rows_when_one_ring_fails():
@@ -607,6 +640,7 @@ def test_should_retry_the_escalation_when_the_first_open_fails():
     assert after_failure == []
     assert [record.fields["action"] for record in _overdue_records(records)].count("escalation") == 1
     assert len(bus.commands) == 2
+    assert bus.commands[0].request_id == bus.commands[1].request_id
 
 
 def test_should_name_the_owner_display_name_in_the_ring_and_the_escalation():
@@ -670,14 +704,16 @@ def test_should_sweep_a_good_row_when_another_row_has_a_naive_time():
         fields={"to": "delivery-manager", "item": "message", "ref": "r", "summary": "Naive"},
     )
     records = FakeRecords({inbox_log("delivery-manager"): [good, naive]})
-    clock = FakeClock(NOW, {good_at: timedelta(minutes=20)})
+    clock = StrictClock(NOW, {good_at: timedelta(minutes=20)})
     target = _target(records, clock)
 
     # Act
     target.execute(SweepObligationsRequest())
 
     # Assert
-    assert f"item:{good.id}" in [record.fields["obligation"] for record in _overdue_records(records)]
+    overdue = [record.fields["obligation"] for record in _overdue_records(records)]
+    assert f"item:{good.id}" in overdue
+    assert f"item:{naive.id}" in overdue
 
 
 def test_should_reuse_the_claimed_rows_first_deadline_when_it_escalates():
@@ -704,4 +740,148 @@ def test_should_reuse_the_claimed_rows_first_deadline_when_it_escalates():
     # Assert
     claimed = [record for record in _overdue_records(records) if ":claimed:" in record.fields["obligation"]]
     assert [record.fields["action"] for record in claimed] == ["rering", "rering", "health", "escalation"]
+    assert claimed[0].fields["deadline"] == "2026-12-06T02:51:00Z"
     assert len({record.fields["deadline"] for record in claimed}) == 1
+
+
+def _done_trio(key: str, opened_by: str, deadline: datetime) -> list[Record]:
+    records = [
+        Record.create(
+            "runner",
+            OBLIGATION_OVERDUE,
+            request_key(key, str(attempt)),
+            {
+                "obligation": key,
+                "owner": "delivery-manager",
+                "opened_by": opened_by,
+                "deadline": deadline.isoformat(timespec="seconds").replace("+00:00", "Z"),
+                "action": "rering",
+                "attempt": attempt,
+            },
+            NOW - timedelta(minutes=2),
+        )
+        for attempt in (1, 2)
+    ]
+    records.append(
+        Record.create(
+            "runner",
+            OBLIGATION_OVERDUE,
+            request_key(key, "health"),
+            {
+                "obligation": key,
+                "owner": "delivery-manager",
+                "opened_by": opened_by,
+                "deadline": deadline.isoformat(timespec="seconds").replace("+00:00", "Z"),
+                "action": "health",
+                "attempt": 2,
+            },
+            NOW - timedelta(minutes=1),
+        )
+    )
+    return records
+
+
+def test_should_ask_the_escalation_question_in_plain_english_for_a_building_row():
+    # Arrange
+    push = _push(STORY, SHA, NOW - timedelta(minutes=40), _record_id("b001", 50))
+    key = f"run:{STORY}:building:{push.id}"
+    deadline = NOW - timedelta(minutes=30)
+    records = FakeRecords(
+        {
+            f"runs/{STORY}/state.jsonl": [
+                _move("claimed", NOW - timedelta(minutes=50), _record_id("c0d9", 51))
+            ],
+            "pushes.jsonl": [push],
+            "obligations.jsonl": _done_trio(key, push.id, deadline),
+        }
+    )
+    clock = FakeClock(
+        NOW,
+        {
+            datetime.fromisoformat(push.time): timedelta(minutes=40),
+            deadline: timedelta(minutes=30),
+        },
+    )
+    sessions = (make_session(DEV, Role.DEV, "sid", 1, display_name="Albedo"),)
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [command] = bus.commands
+    assert command.question == (
+        f"{STORY} has waited 30 min for Albedo to get a build result at the pushed sha. "
+        "How should the Factory go on?"
+    )
+
+
+def test_should_ask_the_escalation_question_in_plain_english_for_an_item_row():
+    # Arrange
+    item = _unacked_item(NOW - timedelta(minutes=40))
+    key = f"item:{item.id}"
+    deadline = NOW - timedelta(minutes=30)
+    records = FakeRecords(
+        {
+            inbox_log("delivery-manager"): [item],
+            "obligations.jsonl": _done_trio(key, item.id, deadline),
+        }
+    )
+    clock = FakeClock(
+        NOW,
+        {NOW - timedelta(minutes=40): timedelta(minutes=40), deadline: timedelta(minutes=30)},
+    )
+    sessions = (
+        make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid", 1, display_name="Domain Keeper"),
+    )
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [command] = bus.commands
+    assert command.question == (
+        f"{key} has waited 30 min for Domain Keeper to record an outcome for the item. "
+        "How should the Factory go on?"
+    )
+
+
+def test_should_keep_the_owner_and_the_action_in_a_ring_with_a_long_summary():
+    # Arrange
+    opened_at = NOW - timedelta(minutes=10)
+    item = _unacked_item(opened_at, summary_text="x" * 200)
+    records = FakeRecords({inbox_log("delivery-manager"): [item]})
+    clock = FakeClock(NOW, {opened_at: timedelta(minutes=10)})
+    sessions = (
+        make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid", 1, display_name="Domain Keeper"),
+    )
+    target = _target(records, clock, sessions=sessions)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [ring] = _inbox(records, "delivery-manager")
+    assert "Domain Keeper" in ring.fields["summary"]
+    assert "decide the next step" in ring.fields["summary"]
+
+
+def test_should_read_the_registry_once_when_actions_use_display_names():
+    # Arrange
+    opened_at = NOW - timedelta(minutes=10)
+    item = _unacked_item(opened_at)
+    records = FakeRecords({inbox_log("delivery-manager"): [item]})
+    clock = FakeClock(NOW, {opened_at: timedelta(minutes=10)})
+    sessions = (
+        make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid", 1, display_name="Domain Keeper"),
+    )
+    target = _target(records, clock, sessions=sessions)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert target._registry.calls == 1
