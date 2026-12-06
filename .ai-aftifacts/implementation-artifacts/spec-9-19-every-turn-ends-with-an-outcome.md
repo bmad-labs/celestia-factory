@@ -262,4 +262,25 @@ settings file. The docs read describe 2.1.337 [1]. A different result changes th
 
 ## Verification
 
+### Pre-build probes — 2026-12-06, `factory-lab`, Claude Code 2.1.308
+
+Evidence: `tests/uat/run/2026-12-06-04/evidence/probes/` (script, guest output, transcripts, panes).
+
+1. **Stop block, reason and cap — PASS.** The `Stop` hook answered
+   `{"decision":"block","reason":"PROBE: say BLOCKED and stop"}` 9 times. The model continued 8 times,
+   read the reason each time, made no tool call, and the turn then ended. The observed cap is 8
+   continuations, as research [1][2] says.
+2. **`--disallowedTools AskUserQuestion` — PASS.** The tool was absent. The model tried `ToolSearch`,
+   found nothing, and asked in plain text. No dialog opened, the transcript holds no `AskUserQuestion`
+   tool call, and `claude agents --json` reported `status: idle` with no `waitingFor`.
+3. **Doorbell `asyncRewake` loop risk — PASS with one measured nuance.** 16 file writes in 41 s gave 16
+   hook runs and no self-sustaining loop: 10 new bell lines produced one wake each, and 5 rewrites of the
+   same bytes produced one wake each because `FileChanged` fires on the write, not the content. The
+   Factory's bell is append-only (`FileDoorbell.ring`), so no Story contract depends on suppressing a
+   same-content wake. The probe agrees with `hooks.md`; no correct-course is needed.
+
+Result: all three probes agree with the design. 9.19 may be built.
+
+### Story
+
 Not built.
