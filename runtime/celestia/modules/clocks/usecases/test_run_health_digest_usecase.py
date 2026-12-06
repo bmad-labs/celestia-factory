@@ -22,6 +22,7 @@ from celestia.modules.sessions.commands.wake_agent_command import WakeAgentComma
 from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeRegistry
 from celestia.shared.api.impl.system_clock_api import SystemClockApi
 from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.obligation import OBLIGATION_RECORD
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
@@ -29,7 +30,6 @@ from celestia.shared.domain.rules.health_digest import (
     DELIVERY_MANAGER,
     DEPENDENCY_KEY,
     OBLIGATION_KEY,
-    OBLIGATION_OVERDUE,
 )
 from celestia.shared.domain.rules.help_ladder import HELP_LOG
 from celestia.shared.domain.rules.inbox import inbox_log
@@ -207,7 +207,7 @@ def _dm_obligation(key: str) -> Record:
     """The sweep's health record for one DM-owned row, so the digest routes it to the OD."""
     return Record.create(
         "runner",
-        OBLIGATION_OVERDUE,
+        OBLIGATION_RECORD,
         f"{OBLIGATION_KEY}{key}:health",
         {
             "obligation": key,
@@ -1323,7 +1323,7 @@ def test_should_send_a_health_item_to_the_operations_director_for_an_obligation_
     key = "run:1-2:validating:rec-1"
     overdue = Record.create(
         "runner",
-        OBLIGATION_OVERDUE,
+        OBLIGATION_RECORD,
         f"{OBLIGATION_KEY}{key}:health",
         {
             "obligation": key,
@@ -1372,7 +1372,7 @@ def test_should_keep_the_health_item_request_id_within_128_characters_for_a_long
     key = f"run:{story}:validating:rec-1"
     overdue = Record.create(
         "runner",
-        OBLIGATION_OVERDUE,
+        OBLIGATION_RECORD,
         f"{OBLIGATION_KEY}{key}:health",
         {
             "obligation": key,
@@ -1423,7 +1423,7 @@ def test_should_write_no_second_operations_director_item_when_the_previous_one_i
     )
     overdue = Record.create(
         "runner",
-        OBLIGATION_OVERDUE,
+        OBLIGATION_RECORD,
         f"{OBLIGATION_KEY}{key}:health",
         {
             "obligation": key,
@@ -1482,7 +1482,7 @@ def test_should_write_the_operations_director_item_when_the_delivery_manager_inb
     key = "run:1-2:validating:rec-1"
     overdue = Record.create(
         "runner",
-        OBLIGATION_OVERDUE,
+        OBLIGATION_RECORD,
         f"{OBLIGATION_KEY}{key}:health",
         {
             "obligation": key,
@@ -1660,7 +1660,7 @@ def test_should_skip_the_operations_director_item_on_a_read_fault_and_resume_it(
     )
     overdue = Record.create(
         "runner",
-        OBLIGATION_OVERDUE,
+        OBLIGATION_RECORD,
         f"{OBLIGATION_KEY}{key}:health",
         {
             "obligation": key,

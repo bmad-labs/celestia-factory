@@ -14,7 +14,7 @@ from celestia.modules.sessions.commands.wake_agent_command import WakeAgentComma
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.common.utils.dispatch_refusals import DispatchRefusals
 from celestia.shared.domain.apis.clock_api import ClockApi
-from celestia.shared.domain.entities.obligation import HEALTH, Obligation
+from celestia.shared.domain.entities.obligation import HEALTH, OBLIGATION_RECORD, Obligation
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.escalation_kind import EscalationKind
 from celestia.shared.domain.enums.role import Role
@@ -27,7 +27,6 @@ from celestia.shared.domain.rules.health_digest import (
     DELIVERY_MANAGER,
     HEALTH_ITEM,
     OBLIGATION_KEY,
-    OBLIGATION_OVERDUE,
     request_key,
 )
 from celestia.shared.domain.rules.inbox import ACKED, ITEM, NOTICE, inbox_log, notice, summary
@@ -155,7 +154,7 @@ class SweepObligationsUseCase:
         }
         if row.story_id is not None:
             fields["story_id"] = row.story_id
-        self._records.append(OBLIGATIONS, Record.create(RUNNER, OBLIGATION_OVERDUE, request_id, fields, now))
+        self._records.append(OBLIGATIONS, Record.create(RUNNER, OBLIGATION_RECORD, request_id, fields, now))
 
     def _escalate(self, row: Obligation, action, now: datetime, names: Mapping[str, str]) -> None:
         request_id = request_key(row.key, "escalation")
@@ -205,7 +204,7 @@ class SweepObligationsUseCase:
         health_keys = {
             record.fields.get("obligation")
             for record in records
-            if record.kind == OBLIGATION_OVERDUE and record.fields.get("action") == HEALTH
+            if record.kind == OBLIGATION_RECORD and record.fields.get("action") == HEALTH
         }
         for problem in self._problems():
             if not problem.key.startswith(OBLIGATION_KEY):
@@ -291,7 +290,7 @@ def _row_state(key: str) -> str:
 def _done_actions(records: Sequence[Record]) -> dict[str, list[Record]]:
     done: dict[str, list[Record]] = {}
     for record in records:
-        if record.kind != OBLIGATION_OVERDUE:
+        if record.kind != OBLIGATION_RECORD:
             continue
         key = record.fields.get("obligation")
         if isinstance(key, str):

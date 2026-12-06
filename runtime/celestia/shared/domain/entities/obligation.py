@@ -6,6 +6,8 @@ from datetime import datetime
 RERING = "rering"
 HEALTH = "health"
 ESCALATION = "escalation"
+# The canon record kind; the health check that names the same row is `obligation-overdue`.
+OBLIGATION_RECORD = "obligation.overdue"
 
 
 @dataclass(frozen=True)
