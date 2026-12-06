@@ -30,15 +30,7 @@ from celestia.shared.domain.rules.health_digest import (
     OBLIGATION_OVERDUE,
     request_key,
 )
-from celestia.shared.domain.rules.inbox import (
-    ACKED,
-    ITEM,
-    NOTICE,
-    SUMMARY_LIMIT,
-    inbox_log,
-    notice,
-    summary,
-)
+from celestia.shared.domain.rules.inbox import ACKED, ITEM, NOTICE, inbox_log, notice, summary
 from celestia.shared.domain.rules.obligations import open_obligations, overdue_actions
 from celestia.utils.factory_error import FactoryError
 
@@ -263,12 +255,11 @@ class SweepObligationsUseCase:
             return []
 
     def _ring_summary(self, row: Obligation, names: Mapping[str, str]) -> str:
-        """The ring names the owner and the ask; a long row summary is cut so the ask still fits."""
+        """The ring names the owner and the ask, and the Story when the row is about one."""
         owner = self._display_name(names, row.owner)
-        head = f"Overdue for {owner}: "
-        tail = "; decide the next step"
-        text = row.summary or self._settles(row)
-        return summary(f"{head}{text[: max(SUMMARY_LIMIT - len(head) - len(tail), 0)]}{tail}")
+        text = row.summary if row.summary.strip() else self._settles(row)
+        story = f" for {row.story_id}" if row.story_id is not None else ""
+        return summary(f"Overdue for {owner}: {text}{story}")
 
     def _settles(self, row: Obligation) -> str:
         state = _row_state(row.key)
