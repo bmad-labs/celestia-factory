@@ -30,6 +30,22 @@ def test_should_hold_the_turn_end_paragraph_when_a_role_skill_is_read(role):
     # Assert
     assert "Every turn ends with a step you chose" in text
     assert "`SendMessage` to the Agent who should act" in text
+    for outcome in (
+        "a run move",
+        "a push",
+        "a request",
+        "a Help Request",
+        "an Escalation",
+        "a decision",
+        "a handover",
+        "a PR",
+        "a comment",
+        "an issue",
+        "a holdout result",
+        "a review verdict",
+        "a wiki write",
+    ):
+        assert outcome in text
     assert 'celestia turn done --reason "<why>"` when nothing comes next' in text
     assert "Never ask the User in your pane; the User reads only GitHub." in text
     assert "Do not end a turn by saying you are waiting for someone you have not asked." in text

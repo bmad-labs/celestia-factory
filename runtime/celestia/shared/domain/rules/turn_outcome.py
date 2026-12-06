@@ -44,12 +44,11 @@ ESCALATION_OPENED = "escalation.opened"
 REASON_LIMIT = 2000
 UNSETTLED_REASON_LIMIT = 600
 OPEN_ROWS = 5
+# A cut row keeps its key and part of its settled-by text: below this it stops being a row.
+MIN_ROW_WIDTH = 24
 NO_OUTCOME_HEADLINE = "This turn recorded no outcome."
 QUESTION_HEADLINE = "This turn asks the User a question."
-QUESTION_REASON = (
-    f"{QUESTION_HEADLINE} The User reads only GitHub. Ask the Agent that owns the answer "
-    "with SendMessage, or open an Escalation with celestia escalation open."
-)
+ESCALATION_OPEN = "agent.escalation.open"
 
 
 def outcome_commands(role: Role | None) -> tuple[str, ...]:
@@ -60,6 +59,12 @@ def outcome_commands(role: Role | None) -> tuple[str, ...]:
         for entry in COMMANDS
         if entry["method"] in OUTCOME_METHODS and entry["method"] != TURN_DONE and name in entry["roles"]
     )
+
+
+def may_escalate(role: Role | None) -> bool:
+    """True when the Role may call `celestia escalation open`; the other four would get `CF201`."""
+    name = str(role) if role is not None else ""
+    return any(entry["method"] == ESCALATION_OPEN and name in entry["roles"] for entry in COMMANDS)
 
 
 def escalation_opened_since(records: Iterable[Record], agent_id: str, since: datetime) -> bool:
@@ -74,25 +79,52 @@ def escalation_opened_since(records: Iterable[Record], agent_id: str, since: dat
 
 
 def no_outcome_reason(role: Role | None, rows: Sequence[Obligation]) -> str:
-    """The block that names the open rows, the Role's outcome commands and `celestia turn done`."""
-    lines = [NO_OUTCOME_HEADLINE]
-    if rows:
-        lines.append("Open:")
-        lines.extend(_row_line(row) for row in rows[:OPEN_ROWS])
-        if len(rows) > OPEN_ROWS:
-            lines.append(f"and {len(rows) - OPEN_ROWS} more")
-    commands = outcome_commands(role)
-    options = "".join(f"{command}, " for command in commands)
-    lines.append(
+    """The block that names the open rows, the Role's outcome commands and `celestia turn done`.
+
+    The closing clause is composed first and always survives the 2000-character limit: the rows are cut,
+    a summary at a time, or dropped with `and N more`.
+    """
+    closing = _closing_clause(role)
+    budget = REASON_LIMIT - len(NO_OUTCOME_HEADLINE) - len(closing) - 2
+    lines = [NO_OUTCOME_HEADLINE, *_rows_block(rows, budget), closing]
+    return "\n".join(lines)
+
+
+def _closing_clause(role: Role | None) -> str:
+    options = "".join(f"{command}, " for command in outcome_commands(role))
+    return (
         "Decide the next step: a SendMessage to the Agent who should act, "
         f'{options}or celestia turn done --reason "…" if nothing comes next.'
     )
-    return "\n".join(lines)[:REASON_LIMIT]
 
 
-def question_reason() -> str:
-    """The block for a turn that asks the User in its pane."""
-    return QUESTION_REASON
+def _rows_block(rows: Sequence[Obligation], budget: int) -> list[str]:
+    """`Open:`, then as many owned rows as fit; each row is cut so the closing clause keeps its room."""
+    if not rows or budget <= len("Open:"):
+        return []
+    shown = rows[:OPEN_ROWS]
+    for count in range(len(shown), 0, -1):
+        more = len(rows) - count
+        tail = f"and {more} more" if more else ""
+        overhead = len("Open:") + len(tail) + count + (1 if tail else 0)
+        width = (budget - overhead) // count
+        if width < MIN_ROW_WIDTH:
+            continue
+        lines = ["Open:", *(_row_line(row)[:width] for row in shown[:count])]
+        if tail:
+            lines.append(tail)
+        return lines
+    return []
+
+
+def question_reason(role: Role | None) -> str:
+    """The block for a turn that asks the User in its pane, with the route this Role can take."""
+    head = (
+        f"{QUESTION_HEADLINE} The User reads only GitHub. Ask the Agent that owns the answer with SendMessage"
+    )
+    if may_escalate(role):
+        return f"{head}, or open an Escalation with celestia escalation open."
+    return f"{head}."
 
 
 def unsettled_reason(headline: str, rows: Sequence[Obligation]) -> str:

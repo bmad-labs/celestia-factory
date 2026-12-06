@@ -17,7 +17,8 @@ class ReportStopUseCase:
     Every Role calls `hook.turn-check`. A `block` answer goes back as the turn's reason and the rest of the
     hook is skipped: the turn goes on, and a Dev's result is read at the stop the contract allows. A hook
     fault never blocks a turn (AD-9): a runner that is down, or one that refuses the call, answers allow,
-    and Story 9.20's sweep catches what the turn left open.
+    and Story 9.20's sweep catches what the turn left open. A Dev's build result is not read on that fault;
+    the next stop the contract allows reads it, as the spec's fail-open order says.
     """
 
     def __init__(self, runner: RunnerApi) -> None:

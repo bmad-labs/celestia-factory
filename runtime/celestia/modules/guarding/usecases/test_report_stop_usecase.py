@@ -118,16 +118,17 @@ def test_should_read_the_build_result_for_no_other_role_when_the_turn_is_allowed
     assert result.stdout is None
 
 
-def test_should_cut_the_last_message_and_count_the_background_tasks_when_the_input_is_read():
+def test_should_cut_the_last_message_to_its_tail_and_count_the_background_tasks():
     # Arrange
     target = ReportStopRequest
+    message = "x" * 26000 + " Should I park todo-cli.1?"
 
     # Act
     result = target.from_hook_input(
         {
             "session_id": "s",
             "stop_hook_active": True,
-            "last_assistant_message": "x" * 20001,
+            "last_assistant_message": message,
             "background_tasks": [{"id": 1}, {"id": 2}],
         },
         {},
@@ -135,7 +136,21 @@ def test_should_cut_the_last_message_and_count_the_background_tasks_when_the_inp
 
     # Assert
     assert (len(result.last_assistant_message), result.background_tasks) == (20000, 2)
+    assert result.last_assistant_message.endswith("Should I park todo-cli.1?")
     assert result.stop_hook_active is True
+
+
+def test_should_allow_without_the_dev_read_when_the_turn_check_faults():
+    # Arrange
+    runner = FakeRunner(error=FactoryError(ErrorCode.RUNNER_UNAVAILABLE))
+    target = ReportStopUseCase(runner)
+
+    # Act
+    result = target.execute(_request())
+
+    # Assert
+    assert [method for method, _ in runner.calls] == ["hook.turn-check"]
+    assert (result.exit_code, result.stdout) == (0, None)
 
 
 def test_should_refuse_cf101_when_the_input_has_no_session_id():

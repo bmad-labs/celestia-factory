@@ -43,7 +43,7 @@ class ReportStopRequest:
             session_id=session_id,
             role=environment.get("FACTORY_ROLE"),
             stop_hook_active=hook_input.get("stop_hook_active") is True,
-            last_assistant_message=message[:MESSAGE_LIMIT] if isinstance(message, str) else "",
+            last_assistant_message=message[-MESSAGE_LIMIT:] if isinstance(message, str) else "",
             background_tasks=_background_count(hook_input.get("background_tasks")),
         )
 

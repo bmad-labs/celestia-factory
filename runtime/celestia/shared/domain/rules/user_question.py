@@ -2,8 +2,10 @@
 
 A question reaches the User only through a GitHub issue or an Escalation. The text the Agent writes in its
 pane is judged here by shape alone: no model call, and a question inside a quote or a fenced block does
-not count.
+not count. Trailing Markdown blocks that hold no prose are dropped before the last paragraph is read.
 """
+
+import re
 
 # The phrases an Agent uses to hand a choice to the User without a question mark.
 QUESTION_PHRASES: tuple[str, ...] = (
@@ -19,6 +21,9 @@ QUESTION_PHRASES: tuple[str, ...] = (
 )
 # Markdown that can close a question mark: `**Ask?**` and `"Ask?"` end with the mark, then a wrapper.
 _TRAILING = "*_~`\"')]} \t"
+# A thematic break, with optional spaces between its three marks.
+_RULE = re.compile(r"^([-*_])(\s*\1){2,}$")
+_FOOTNOTE = re.compile(r"^\[\^[^\]]+\]:")
 
 
 def asks_the_user(text: str) -> bool:
@@ -33,7 +38,7 @@ def asks_the_user(text: str) -> bool:
 
 
 def _last_paragraph(text: str) -> str:
-    """The last non-empty paragraph after dropping fenced blocks and `>` lines."""
+    """The last non-empty paragraph of prose after dropping quotes, fences and trailing Markdown blocks."""
     kept: list[str] = []
     fenced = False
     for line in text.splitlines():
@@ -44,7 +49,20 @@ def _last_paragraph(text: str) -> str:
             continue
         kept.append(line)
     for block in reversed("\n".join(kept).split("\n\n")):
-        paragraph = " ".join(block.split())
+        prose = " ".join(line for line in block.splitlines() if _is_prose(line))
+        paragraph = " ".join(prose.split())
         if paragraph:
             return paragraph
     return ""
+
+
+def _is_prose(line: str) -> bool:
+    """False for a line that is Markdown structure only: a rule, a footnote definition, a table or a heading."""
+    stripped = line.strip()
+    if not stripped or _RULE.match(stripped):
+        return False
+    if _FOOTNOTE.match(stripped):
+        return False
+    if stripped.startswith("|") and stripped.endswith("|"):
+        return False
+    return not stripped.startswith("#")

@@ -31,6 +31,7 @@ from celestia.modules.publishing.commands import COMMAND_HANDLERS as PUBLISHING_
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.commands import COMMAND_HANDLERS as SESSIONS_COMMAND_HANDLERS
 from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
+from celestia.modules.sessions.sessions_controller import SessionsController
 from celestia.modules.sessions.usecases.fakes import FakeProcess
 from celestia.modules.talk.commands import COMMAND_HANDLERS as TALK_COMMAND_HANDLERS
 from celestia.modules.talk.commands.ensure_lab_channel_command import EnsureLabChannelCommand
@@ -294,17 +295,26 @@ def _outside(git=None, run=None, tools=Path("/tools"), clock=None, power=None, p
 
 
 async def _call_while_serving(runner, home, method="control.status", params=None):
+    results, mode = await _calls_while_serving(runner, home, [(method, params)])
+    return results[0], mode
+
+
+async def _calls_while_serving(runner, home, calls):
+    """Serve once and make every call in order: the turn state of one call is what the next one reads."""
     stop = asyncio.Event()
     serving = asyncio.create_task(runner.serve(stop))
     deadline = asyncio.get_running_loop().time() + 5
     while not home.socket.exists() and asyncio.get_running_loop().time() < deadline:
         await asyncio.sleep(0.01)
     assert home.socket.exists(), "the runner did not open its socket within 5 s"
-    result = await asyncio.to_thread(RunnerRpcApi(home.socket).call, method, params or {})
+    results = [
+        await asyncio.to_thread(RunnerRpcApi(home.socket).call, method, params or {})
+        for method, params in calls
+    ]
     mode = stat.S_IMODE(home.socket.stat().st_mode)
     stop.set()
     await serving
-    return result, mode
+    return results, mode
 
 
 def test_should_answer_the_lab_commands_on_the_bus_it_builds_when_the_runner_is_built(tmp_path, monkeypatch):
@@ -2337,3 +2347,40 @@ def test_should_announce_a_ready_unit_from_the_readiness_worktree_when_the_relea
     assert SHA[:7] in item.fields["summary"]
     bell = home.doorbell("delivery-manager")
     assert (bell.read_text().splitlines() if bell.exists() else []) == [doorbell_line("w-1")]
+
+
+def test_should_allow_the_turn_when_turn_done_was_the_outcome(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    _register_this_process(home)
+    target = build_runner(home, REPO, tmp_path / "no-config", _outside())
+
+    # Act
+    [done, check], _ = asyncio.run(
+        _calls_while_serving(
+            target,
+            home,
+            [
+                (
+                    "agent.turn.done",
+                    {"request_id": "review-lead:turn:1", "reason": "The DM's message was a thank-you."},
+                ),
+                (
+                    "hook.turn-check",
+                    {"session_id": GUARD_SESSION, "stop_hook_active": False, "background_tasks": 0},
+                ),
+            ],
+        )
+    )
+    [entry] = JsonRegistryRepository(home.sessions_file).sessions()
+    target.executor.shutdown()
+
+    # Assert
+    assert done["status"] == "ok"
+    assert check["status"] == "ok"
+    assert entry.last_outcome_at is not None
+    assert entry.turn_blocks == 0
+    # The check allows only because the composed runner passed `note_outcome` to the RPC server: without
+    # that callback the turn has no outcome and the answer is a block.
+    assert check["data"] == {}
+    assert getattr(target.server._on_outcome, "__func__", None) is SessionsController.note_outcome

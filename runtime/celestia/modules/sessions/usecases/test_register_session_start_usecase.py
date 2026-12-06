@@ -124,8 +124,20 @@ def test_should_rebind_the_bound_entry_when_a_clear_reports_a_new_session():
 
 def test_should_clear_the_turn_blocks_when_a_clear_report_rebinds_the_session():
     # Arrange
+    started = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
     target, registry = _case(
-        sessions=[make_session("po", Role.PO, SESSION, 1001, marker="n-1", turn_blocks=5)]
+        sessions=[
+            make_session(
+                "po",
+                Role.PO,
+                SESSION,
+                1001,
+                marker="n-1",
+                turn_blocks=5,
+                last_stop_at=started,
+                last_outcome_at=started,
+            )
+        ]
     )
     params = {
         **PARAMS,
@@ -138,7 +150,52 @@ def test_should_clear_the_turn_blocks_when_a_clear_report_rebinds_the_session():
 
     # Assert
     [saved] = registry.saved
-    assert saved.turn_blocks == 0
+    assert (saved.turn_blocks, saved.last_stop_at, saved.last_outcome_at) == (0, None, None)
+
+
+def test_should_reset_the_turn_state_when_a_resumed_session_reports_its_start():
+    # Arrange
+    started = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+    target, registry = _case(
+        sessions=[
+            make_session(
+                "po",
+                Role.PO,
+                SESSION,
+                1001,
+                marker="n-1",
+                turn_blocks=7,
+                last_stop_at=started,
+                last_outcome_at=started,
+            )
+        ]
+    )
+    params = {**PARAMS, "source": "resume"}
+
+    # Act
+    target.execute(RegisterSessionStartRequest.from_params(params, CALLER))
+
+    # Assert
+    [saved] = registry.saved
+    assert (saved.turn_blocks, saved.last_stop_at, saved.last_outcome_at) == (0, None, None)
+
+
+def test_should_keep_the_turn_state_when_a_compaction_reports_the_session():
+    # Arrange
+    started = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+    target, registry = _case(
+        sessions=[
+            make_session("po", Role.PO, SESSION, 1001, marker="n-1", turn_blocks=7, last_stop_at=started)
+        ]
+    )
+    params = {**PARAMS, "source": "compact"}
+
+    # Act
+    target.execute(RegisterSessionStartRequest.from_params(params, CALLER))
+
+    # Assert
+    [saved] = registry.saved
+    assert (saved.turn_blocks, saved.last_stop_at) == (7, started)
 
 
 def test_should_refuse_with_cf207_when_a_clear_report_carries_another_marker():

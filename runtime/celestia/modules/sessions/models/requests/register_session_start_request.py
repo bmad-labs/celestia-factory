@@ -6,6 +6,8 @@ from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 SOURCES = ("startup", "resume", "clear", "compact")
+# A new or resumed process starts a new turn, so its registry entry holds no last-stop or outcome.
+RESET_SOURCES = ("startup", "resume")
 # A `/clear` starts a new session id inside the same `claude` process.
 SOURCE_CLEAR = "clear"
 # A compaction just finished: the session must restore its state (D23).

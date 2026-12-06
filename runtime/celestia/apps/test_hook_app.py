@@ -495,6 +495,30 @@ def test_should_ask_the_runner_to_read_the_build_result_when_the_dev_agent_pane_
     assert calls[1]["params"] == {"session_id": SESSION}
 
 
+def test_should_check_the_turn_with_the_four_fields_when_a_shared_agents_pane_stops(home):
+    # Arrange
+    hook_input = {
+        "session_id": SESSION,
+        "hook_event_name": "Stop",
+        "stop_hook_active": False,
+        "last_assistant_message": "I moved the run on.",
+        "background_tasks": [{"id": "task-1"}],
+    }
+
+    # Act
+    exit_code, stdout, calls = _main("stop", hook_input, home, environment=ENVIRONMENT)
+
+    # Assert
+    assert (exit_code, stdout) == (0, "")
+    assert [call["method"] for call in calls] == ["hook.turn-check"]
+    assert calls[0]["params"] == {
+        "session_id": SESSION,
+        "stop_hook_active": False,
+        "last_assistant_message": "I moved the run on.",
+        "background_tasks": 1,
+    }
+
+
 def test_should_stay_silent_and_report_nothing_when_a_shared_agents_pane_stops(home):
     # Arrange
     hook_input = {"session_id": SESSION, "hook_event_name": "Stop"}
