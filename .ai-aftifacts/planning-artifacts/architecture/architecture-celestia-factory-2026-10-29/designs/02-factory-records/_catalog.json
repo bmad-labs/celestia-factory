@@ -538,6 +538,66 @@
     ]
   },
   {
+    "kind": "turn.ended",
+    "name": "Turn Ended",
+    "path": "<agent-dir>/turns.jsonl",
+    "class": "log",
+    "schema": "P_TURN_ENDED",
+    "writer": "runner, for the owner's `celestia turn done`, or for the Stop contract when it lets an unsettled turn go",
+    "module": "sessions",
+    "when": "An Agent turn ended with no other outcome: the Agent said nothing comes next, or the Stop contract blocked it 8 times (AD-26, RD-14, RD-15).",
+    "readers": "The obligation sweep, which treats `unsettled` as overdue at once; the Operations Director.",
+    "requirements": "AD-26, FR-27, FR-34",
+    "examples": [
+      {
+        "title": "Agent says nothing comes next",
+        "message": {
+          "id": "0199a6f0-0101-7000-8000-000000000101",
+          "time": "2026-12-07T09:00:00Z",
+          "agent": "review-lead",
+          "kind": "turn.ended",
+          "request_id": "review-lead:turn:6f1c2d3e:1",
+          "agent_id": "review-lead",
+          "session_id": "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5",
+          "next": "none",
+          "reason": "The DM's message was a thank-you; no PR waits for my review."
+        }
+      },
+      {
+        "title": "Stop contract lets an unsettled turn go",
+        "message": {
+          "id": "0199a6f0-0102-7000-8000-000000000102",
+          "time": "2026-12-07T09:05:00Z",
+          "agent": "runner",
+          "kind": "turn.ended",
+          "request_id": "runner:turn:unsettled:delivery-manager:7a2b3c4d:3",
+          "agent_id": "delivery-manager",
+          "session_id": "7a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+          "next": "unsettled",
+          "reason": "No outcome after 8 blocks; open: item 0199a6f0-0042 (validation pass for todo-cli.1)",
+          "blocks": 8
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "\u2014"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "\u2014"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
     "kind": "channel.created",
     "name": "Channel Created",
     "path": "channels/<name>.jsonl; a Lab channel: labs/<lab-id>/channels/<name without lab-<n>->.jsonl (D24)",
@@ -2076,6 +2136,54 @@
               "detail": "claimed 50 minutes ago; no building move"
             }
           ]
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "\u2014"
+      ],
+      [
+        "Writer repeats a `request_id` with the same fields",
+        "Return the first record; write nothing",
+        "\u2014"
+      ],
+      [
+        "Writer repeats a `request_id` with different fields",
+        "Refuse",
+        "`CF104`"
+      ]
+    ]
+  },
+  {
+    "kind": "obligation.overdue",
+    "name": "Obligation Overdue",
+    "path": "obligations.jsonl",
+    "class": "log",
+    "schema": "P_OBLIGATION_OVERDUE",
+    "writer": "runner (the obligation sweep, every loop)",
+    "module": "clocks",
+    "when": "An obligation passed its deadline and the runner rang its owner again, raised a health problem, or opened an Escalation (AD-26).",
+    "readers": "The owner (through the ring); the Operations Director (health); the User (Escalation).",
+    "requirements": "AD-26, FR-27, FR-17",
+    "examples": [
+      {
+        "title": "DM did not decide after a validation pass",
+        "message": {
+          "id": "0199a6f0-0103-7000-8000-000000000103",
+          "time": "2026-12-07T09:15:00Z",
+          "agent": "runner",
+          "kind": "obligation.overdue",
+          "request_id": "runner:obligation:run:todo-cli.1:validating:0199a6f0-0042:1",
+          "obligation": "run:todo-cli.1:validating:0199a6f0-0042",
+          "owner": "delivery-manager",
+          "opened_by": "0199a6f0-0042-7000-8000-000000000042",
+          "deadline": "2026-12-07T09:10:00Z",
+          "action": "rering",
+          "attempt": 1,
+          "story_id": "todo-cli.1"
         }
       }
     ],

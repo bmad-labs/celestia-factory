@@ -301,6 +301,8 @@ FR-8, FR-12, FR-27: Epic 9, Story 9.15 - every handoff has an owner the runner c
 FR-1, FR-13, AD-7: Epic 9, Story 9.16 - a setup Story ends when the User merges it
 FR-6, FR-17, FR-20, FR-33: Epic 9, Story 9.17 - every User answer is heard once
 FR-9, FR-12, NFR-5, AD-16: Epic 9, Story 9.18 - gates and reviews stay stable
+FR-17, FR-20, FR-34, AD-26: Epic 9, Story 9.19 - every turn ends with an outcome
+FR-17, FR-27, AD-26: Epic 9, Story 9.20 - every obligation has an owner and a deadline
 
 ## Epic List
 
@@ -2547,14 +2549,11 @@ So that Agents can write prose and read CI without false refusals (AD-9, AD-10, 
 ### Story 9.15: Every handoff has an owner the runner checks
 
 As the User,
-I want each next step after a validation or a fix to be started by the runner, not remembered by a model,
-So that no Story waits on a step nobody takes (FR-8, FR-12, FR-27, RD-10).
+I want the runner to record a fix-loop head and to tell me when a Setup PR is ready,
+So that no Story waits on a fact nobody recorded (FR-8, FR-12, FR-27). Who acts next stays the Agents' choice
+(AD-26); Story 9.20 makes sure someone does.
 
 **Acceptance Criteria:**
-
-**Given** every Holdout Scenario or criterion result at a feature or fix Story PR's head passes
-**Then** the runner sends the Review Lead one `review-request` inbox item that names the PR and the SHA, once
-per head, and the Delivery Manager skill names the same step
 
 **Given** a re-dispatched Story in `claimed` whose Dev session pushed a new head and opened no `building` move
 **Then** the runner writes the `building` move, the build-result reader reads that head, writes the result, and
@@ -2563,10 +2562,6 @@ rings the Delivery Manager
 **Given** a setup Story passes validation
 **Then** the runner assigns its Setup PR to the User and posts one comment that the PR is validated at its
 SHA and ready for the User to merge
-
-**Given** a Story validated with no review for 10 minutes, a dispatch refused 3 loops running, or a pushed
-head with no build result for 10 minutes
-**Then** the health digest names each as one problem with the Story id
 
 ### Story 9.16: A setup Story ends when the User merges it
 
@@ -2652,3 +2647,56 @@ So that a Story is never sent round for a file it did not write (FR-9, FR-12, NF
 
 **Given** a start with no spec and the Plan PR body
 **Then** the start warning reads as one correct sentence and the Plan PR has no empty heading
+
+### Story 9.19: Every turn ends with an outcome
+
+As the User,
+I want every Agent turn to end with a step the Agent chose, or a visible "nothing comes next",
+So that the court never stops silently and never waits for me in a pane (FR-17, FR-20, FR-34, AD-26, RD-14,
+RD-15).
+
+**Acceptance Criteria:**
+
+**Given** a turn of any Role that recorded no outcome since the session's last `Stop` and has no background task
+**Then** the `Stop` hook blocks it with a reason that names the session's open obligations, the Role's outcome
+commands and `celestia turn done`, and the Agent chooses its own next step
+
+**Given** a turn whose `last_assistant_message` asks the User a question and that opened no Escalation
+**Then** the `Stop` hook blocks it with "ask the Agent that owns the answer, or open an Escalation"
+
+**Given** a turn blocked 8 times, counted by the runner
+**Then** the stop is allowed and the runner writes `turn.ended` `next: unsettled`
+
+**Given** an Agent that judges nothing comes next
+**Then** `celestia turn done --reason` writes `turn.ended` `next: none` with that reason and the stop is allowed
+
+**Given** any Agent launch
+**Then** its command line holds `--disallowedTools AskUserQuestion`, and the `CF208` deny stays
+
+### Story 9.20: Every obligation has an owner and a deadline
+
+As the User,
+I want every open piece of work to have an owner and a deadline the runner watches,
+So that a skipped step is rung again and then shown to me, whatever the Agent or the hook did (FR-17, FR-27,
+AD-26).
+
+**Acceptance Criteria:**
+
+**Given** the records of a court
+**Then** each runner loop derives the open obligations of `designs/09-story-pipeline/obligations.md` (inbox
+items and live run states), each with an owner, a deadline and its settling records, and a restart rebuilds the
+same rows
+
+**Given** an overdue obligation
+**Then** the runner rings its owner again up to `rering_cap`, then raises one `obligation-overdue` health problem
+(its item to the Delivery Manager, or to the Operations Director when the DM owns the obligation), then opens one Escalation `escalate_after_min` after the deadline, writing
+`obligation.overdue` for each action
+
+**Given** a settling record that arrives after the deadline
+**Then** the obligation closes and the runner writes no further ring, problem or Escalation for it
+
+**Given** `turn.ended` `next: unsettled`
+**Then** every obligation the session owns is overdue at once
+
+**Given** the R10 evidence of 2026-12-06 (a validation pass and no next step from the Delivery Manager)
+**Then** the Delivery Manager is rung again within `review_wait_min` with no operator step

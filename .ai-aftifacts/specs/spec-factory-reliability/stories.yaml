@@ -154,9 +154,9 @@
 - id: "15"
   title: Every handoff has an owner the runner checks
   description: >-
-    Send the Review Lead a review-request item when every result at a Story PR's head passes,
-    read a fix-loop build result in claimed or building, tell the User a Setup PR is ready, and
-    name stalled Stories in the health digest. Covers CAP-15.
+    Read a fix-loop build result in claimed or building (the runner writes the building move), and
+    tell the User a Setup PR is ready. Who acts next stays the Agents' choice (AD-26); stalls are
+    found by Story 20. Covers CAP-15.
   invoke_dev_with: >-
     Reproduce first from tests/uat/run/2026-12-06-03: todo-cli.1 stayed claimed after head
     2fde47a was pushed (read_build_result_usecase.py:195,217), and no item reached the Review
@@ -194,3 +194,27 @@
   invoke_dev_with: >-
     Verify the Claude Code 2.1.308 setting that removes the commit trailer with Context7 before
     changing the Role settings.
+
+- id: "19"
+  title: Every turn ends with an outcome
+  description: >-
+    Run the turn-end contract at the Stop hook of every Role through hook.turn-check: block a
+    turn with no outcome or with a question to the User and no Escalation, allow background
+    work, let go after 8 runner-counted blocks with turn.ended unsettled; add celestia turn done;
+    launch every Agent with --disallowedTools AskUserQuestion. Covers CAP-19.
+  invoke_dev_with: >-
+    First run the three VM probes on Claude Code 2.1.308 (Stop block and reason, the 8 cap,
+    --disallowedTools AskUserQuestion in tmux). Reproduce first: the DM turn of 2026-12-06 02:41:02
+    ("waiting on the Review Lead's verdict") must be blocked.
+
+- id: "20"
+  title: Every obligation has an owner and a deadline
+  description: >-
+    Derive the open obligations from the records each loop (designs/09-story-pipeline/
+    obligations.md), ring an overdue owner again up to rering_cap, then raise one
+    obligation-overdue problem, then one Escalation; write obligation.overdue for each action.
+    Covers CAP-20.
+  done_checkpoint: true
+  invoke_dev_with: >-
+    Build before Story 19: it makes every miss visible. Reproduce first from
+    tests/uat/run/2026-12-06-03: todo-cli.1 validating at 02:40:45 with no DM outcome.

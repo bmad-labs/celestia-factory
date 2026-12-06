@@ -1,0 +1,16 @@
+[
+  {
+    "request": {
+      "request_id": "review-lead:turn:0001",
+      "reason": "The DM's message was a thank-you; no PR waits for my review."
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "record_id": "0199a6f0-0101-7000-8000-000000000101"
+      }
+    }
+  }
+]

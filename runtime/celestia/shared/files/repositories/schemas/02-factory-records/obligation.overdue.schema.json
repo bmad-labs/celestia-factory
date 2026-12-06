@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "obligation.overdue.schema.json",
+  "title": "obligation.overdue \u2014 Obligation Overdue",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_OBLIGATION_OVERDUE.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "obligation.overdue"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

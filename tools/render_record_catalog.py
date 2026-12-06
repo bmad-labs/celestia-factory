@@ -55,6 +55,8 @@ NAME_KINDS = {
     "health": ("health.digest",),
     "alerts": ("guard.alert",),
     "sleeps": ("runner.sleep",),
+    "turns": ("turn.ended",),
+    "obligations": ("obligation.overdue",),
 }
 HEADER = '''"""Generated from `designs/02-factory-records/_catalog.json` and `designs/03-ingress-api/_api.json`
 by `tools/render_record_catalog.py`.

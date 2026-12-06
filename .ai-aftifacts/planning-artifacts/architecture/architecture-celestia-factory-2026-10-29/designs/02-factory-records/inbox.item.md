@@ -24,7 +24,7 @@
 | `request_id` | string (requestId) | Yes | Idempotency key. A second write with the same key and the same fields returns the first record |
 | **P_INBOX_ITEM** |  |  | Work or a notice waiting for one Agent (D10). Points to the record; never copies it |
 | `to` | string (agentId) | Yes | Fixed Agent id (AD-2). Never a display name |
-| `item` | string | Yes | What waits. Values: `message`, `help`, `help-reply`, `escalation-answer`, `request-outcome`, `build-result`, `story-dispatch`, `verdict`, `notice`, `daily-review`, `health`, `interview`, `user-reply`, `user-review`, `review-reply`, `user-issue`, `review-request` |
+| `item` | string | Yes | What waits. Values: `message`, `help`, `help-reply`, `escalation-answer`, `request-outcome`, `build-result`, `story-dispatch`, `verdict`, `notice`, `daily-review`, `health`, `interview`, `user-reply`, `user-review`, `review-reply`, `user-issue` |
 | `ref` | string | Yes | Record id or path the item points to |
 | `summary` | string | Yes | One line for the Agent |
 | `session_id` | string | No | The session a notice was written for. Required when the notice text is a shutdown; a resumed session ignores a notice whose session_id is not its own (AD-1, RD-4) |
