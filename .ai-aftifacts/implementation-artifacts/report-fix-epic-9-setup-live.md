@@ -51,6 +51,23 @@ and Escalation #65 accepted it.
 - `test_should_open_a_setup_pr_on_main_when_the_dev_agent_asks` still passes.
 - `test_sync_staging_handler.py`: 71 passed, including the four setup `done` cases.
 
+### 1b. The setup worktree receives the plan spec (verifier follow-up)
+
+**Symptom.** A setup worktree branches from `main`, but the Story spec is a Ticket Tree file that lives on
+the plan tree (`staging`). The Dev could not read it, and it must not enter the setup PR.
+
+**Fix.** `dispatch_story_usecase.py:330` `_copy_setup_spec` copies the one spec the plan tree holds for the
+Story into the setup worktree as a plain **untracked** file, after the worktree exists and before
+`LaunchSessionCommand`. It never stages or commits the file, so `_spec_path` names it in the Dev prompt and
+the setup PR still carries product files only. A feature Story never enters this path.
+
+**Tests** (`test_dispatch_story_usecase.py`, real git):
+
+- `test_should_copy_the_plan_spec_untracked_when_a_setup_story_is_dispatched` — red before:
+  `FileNotFoundError` on the spec read; green: the file holds the plan text, `git ls-files --others` lists
+  it, and `git ls-tree HEAD` does not.
+- `test_should_not_copy_the_plan_spec_when_the_story_is_a_feature` — green: no spec in the feature worktree.
+
 ## 2. DM to a Lab Term Set title
 
 **Symptom.** The DM messaged `Domain 1 App Validator`; no record; health problem `dm-recipient`.
@@ -142,7 +159,7 @@ designed rule, not an early stop. No code change. Existing tests cover 89.99 / 9
 | --- | --- |
 | `ruff format --check` | 1151 files already formatted |
 | `ruff check` | All checks passed |
-| `pytest` | **6756 passed**, 0 failed, 396 s |
+| `pytest` | **6758 passed**, 0 failed, 394 s |
 | `node --test "installer/**/test_*.mjs"` | 37 tests, 37 pass, 0 fail |
 
 ## Deferred and proposed doc corrections
@@ -152,8 +169,9 @@ designed rule, not an early stop. No code change. Existing tests cover 89.99 / 9
   needs that nuance. Not edited here (no design edits).
 - **Setup status source.** AD-6 says the result reads the commit `HEAD` names; the leader decision makes a
   setup Story read its worktree. The spine/design row needs the exception. Not edited here.
-- **Skill wording.** `factory-dev` still says "commit that text on its own first". A setup Story must leave
-  the spec uncommitted, or the grade refuses the PR. A skill sentence is proposed, not changed.
+- **Skill wording.** `factory-dev` now names the setup exception (`bcf157b5`, `598aa3bd`). Its sentence sits
+  before the build step, so the `## Before you code` section still ends with the `bmad-build-auto` handoff the
+  skill test reads.
 - **Live UAT.** TC-9.4-01 and the help-handoff case were not rerun. This report is the code fix; the court
   run is the User's next step.
 - Not touched: the standing findings (Wiki `CF412`, board item, PO compaction/worktree).
