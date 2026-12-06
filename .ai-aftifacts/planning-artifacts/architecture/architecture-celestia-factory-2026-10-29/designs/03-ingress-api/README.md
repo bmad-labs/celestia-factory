@@ -36,6 +36,7 @@ Socket rules for every caller: [`runner-socket.md`](runner-socket.md).
 | `celestia memory retire` | `agent.memory.retire` | memory | every Role | `RetireMemoryUseCase` | [doc](rpc/agent.memory.retire.md) |
 | `celestia handover write` | `agent.handover.write` | memory | every Role | `WriteHandoverUseCase` | [doc](rpc/agent.handover.write.md) |
 | `celestia final-save` | `agent.final-save` | memory | every Role | `ConfirmFinalSaveUseCase` | [doc](rpc/agent.final-save.md) |
+| `celestia turn done` | `agent.turn.done` | memory | every Role | `EndTurnUseCase` | [doc](rpc/agent.turn.done.md) |
 | `celestia wiki propose` | `agent.wiki.propose` | wiki | every Role | `ProposeWikiChangeUseCase` | [doc](rpc/agent.wiki.propose.md) |
 | `celestia wiki write` | `agent.wiki.write` | wiki | `operations-director`, `delivery-manager`, `dev`, `validator` | `WriteWikiPageUseCase` | [doc](rpc/agent.wiki.write.md) |
 | `celestia wiki decline` | `agent.wiki.decline` | wiki | `operations-director` | `DeclineWikiProposalUseCase` | [doc](rpc/agent.wiki.decline.md) |
@@ -85,6 +86,7 @@ Socket rules for every caller: [`runner-socket.md`](runner-socket.md).
 | `hook.message-sent` | hook | `RecordSentMessageUseCase` | [doc](rpc/hook.message-sent.md) |
 | `hook.alert` | hook | `RecordAlertUseCase` | [doc](rpc/hook.alert.md) |
 | `hook.stop` | hook | `ReadBuildResultUseCase` | [doc](rpc/hook.stop.md) |
+| `hook.turn-check` | hook | `CheckTurnOutcomeUseCase` | [doc](rpc/hook.turn-check.md) |
 | `hook.pre-compact` | hook | `RecordCompactionUseCase` | [doc](rpc/hook.pre-compact.md) |
 | `hook.stop-failure` | hook | `HandleRateLimitUseCase` | [doc](rpc/hook.stop-failure.md) |
 <!-- index:end -->

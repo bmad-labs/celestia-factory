@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "hook.turn-check.schema.json",
+  "title": "hook.turn-check — request and result",
+  "type": "object",
+  "required": [
+    "request",
+    "response"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "response": {
+        "properties": {
+          "status": {
+            "const": "invalid"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "request": {
+        "type": "object"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "request": {
+        "type": "object",
+        "properties": {
+          "session_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/sessionId",
+            "description": "Claude Code session id from the hook input"
+          },
+          "stop_hook_active": {
+            "type": "boolean",
+            "description": "True when Claude is already continuing because of a stop hook"
+          },
+          "last_assistant_message": {
+            "type": "string",
+            "maxLength": 20000,
+            "description": "The turn's last assistant text, cut at 20000 characters"
+          },
+          "background_tasks": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Count of the hook input's background_tasks entries"
+          }
+        },
+        "required": [
+          "session_id",
+          "stop_hook_active",
+          "background_tasks"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "properties": {
+    "request": {
+      "type": "object",
+      "description": "Checked strictly unless the result is invalid (an example of bad input)"
+    },
+    "response": {
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/success"
+            },
+            {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "decision": {
+                      "enum": [
+                        "block"
+                      ],
+                      "description": "Present only when the turn must go on"
+                    },
+                    "reason": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000,
+                      "description": "What is missing: the open obligations, the Role's outcome commands and `celestia turn done`, or the rule that the User is asked only through an Escalation"
+                    }
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/failure"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "CF101",
+                    "CF207"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

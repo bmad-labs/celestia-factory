@@ -150,3 +150,71 @@
   invoke_dev_with: >-
     Reproduce first: is_gh_write("celestia wiki write <<'MD'\nThe User's board\nMD") is True
     today (gh_write_command.py:42-46).
+
+- id: "15"
+  title: Every handoff has an owner the runner checks
+  description: >-
+    Read a fix-loop build result in claimed or building (the runner writes the building move), and
+    tell the User a Setup PR is ready. Who acts next stays the Agents' choice (AD-26); stalls are
+    found by Story 20. Covers CAP-15.
+  invoke_dev_with: >-
+    Reproduce first from tests/uat/run/2026-12-06-03: todo-cli.1 stayed claimed after head
+    2fde47a was pushed (read_build_result_usecase.py:195,217), and no item reached the Review
+    Lead after the 02:40:45 pass.
+
+- id: "16"
+  title: A setup Story ends when the User merges it
+  description: >-
+    Write the merged run state in the main to staging sync, accept a recorded setup branch in a
+    merge request, leave nothing behind after a refused dispatch, copy the unit SPEC.md into a
+    setup worktree, and send the Release report when every feature and fix Story is merged.
+    Covers CAP-16.
+  done_checkpoint: true
+  invoke_dev_with: >-
+    Proven lines: dispatch_story_usecase.py:134-143 and 186-195 (leftover branch),
+    execute_request_usecase.py:1197-1208 (setup branch refused), release_report.py:14 (every
+    Story done).
+
+- id: "17"
+  title: Every User answer is heard, and each question is asked once
+  description: >-
+    Watch an Escalation until its issue closes, keep one Silver Escalation per PR, name new
+    packages in it, have the PO list planned packages, read a PR before escalating about it,
+    build board_owner and board_project_number = 0. Covers CAP-17.
+  invoke_dev_with: >-
+    Reproduce first: watch_github_usecase.py:147 skips an answered Escalation, so the User's
+    second reply on #86 (comment 7450537903) reached no inbox.
+
+- id: "18"
+  title: Gates and reviews stay stable
+  description: >-
+    Fix the python preset duplication check, keep a grade over Ticket Tree commits, give the
+    reviewer the plan entry, read no result between the override's two commits, allow the session scratchpad,
+    drop the Co-Authored-By trailer, and fix two texts. Covers CAP-18.
+  invoke_dev_with: >-
+    Verify the Claude Code 2.1.308 setting that removes the commit trailer with Context7 before
+    changing the Role settings.
+
+- id: "19"
+  title: Every turn ends with an outcome
+  description: >-
+    Run the turn-end contract at the Stop hook of every Role through hook.turn-check: block a
+    turn with no outcome or with a question to the User and no Escalation, allow background
+    work, let go after 8 runner-counted blocks with turn.ended unsettled; add celestia turn done;
+    launch every Agent with --disallowedTools AskUserQuestion. Covers CAP-19.
+  invoke_dev_with: >-
+    First run the three VM probes on Claude Code 2.1.308 (Stop block and reason, the 8 cap,
+    --disallowedTools AskUserQuestion in tmux). Reproduce first: the DM turn of 2026-12-06 02:41:02
+    ("waiting on the Review Lead's verdict") must be blocked.
+
+- id: "20"
+  title: Every obligation has an owner and a deadline
+  description: >-
+    Derive the open obligations from the records each loop (designs/09-story-pipeline/
+    obligations.md), ring an overdue owner again up to rering_cap, then raise one
+    obligation-overdue problem, then one Escalation; write obligation.overdue for each action.
+    Covers CAP-20.
+  done_checkpoint: true
+  invoke_dev_with: >-
+    Build before Story 19: it makes every miss visible. Reproduce first from
+    tests/uat/run/2026-12-06-03: todo-cli.1 validating at 02:40:45 with no DM outcome.

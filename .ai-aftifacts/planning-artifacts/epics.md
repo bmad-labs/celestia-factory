@@ -297,6 +297,12 @@ FR-1, FR-42: Epic 9, Story 9.6 - a missing named skill refuses the start
 FR-45, NFR-3: Epic 9, Story 9.7 - the Labs tab and the budget total
 FR-43, NFR-7: Epic 9, Story 9.8 - every command ends with a sentence
 FR-27: Epic 9, Story 9.9 - health rows speak once
+FR-8, FR-12, FR-27: Epic 9, Story 9.15 - every handoff has an owner the runner checks
+FR-1, FR-13, AD-7: Epic 9, Story 9.16 - a setup Story ends when the User merges it
+FR-6, FR-17, FR-20, FR-33: Epic 9, Story 9.17 - every User answer is heard once
+FR-9, FR-12, NFR-5, AD-16: Epic 9, Story 9.18 - gates and reviews stay stable
+FR-17, FR-20, FR-34, AD-26: Epic 9, Story 9.19 - every turn ends with an outcome
+FR-17, FR-27, AD-26: Epic 9, Story 9.20 - every obligation has an owner and a deadline
 
 ## Epic List
 
@@ -353,9 +359,10 @@ A live end-to-end run on the VM found seven defects that unit tests and headless
 A second live end-to-end run, on 2026-12-03, stalled three times and finished no Story. A stale shutdown
 notice froze resumed Agents, a shell that never exited pinned the Delivery Manager for 15 minutes, a
 build-result was accepted with no PR, the runner never woke the App Validator, a wait never named a
-request, the Labs tab showed a placeholder instead of the run, and the budget total doubled.
-**FRs covered:** FR-1, FR-8, FR-27, FR-30, FR-34, FR-36, FR-42, FR-43, FR-45. **NFRs:** NFR-3, NFR-4,
-NFR-7.
+request, the Labs tab showed a placeholder instead of the run, and the budget total doubled. The 2026-12-06
+journey re-run merged the Todo CLI with 3 operator workarounds; Stories 9.15-9.18 close its six blockers.
+**FRs covered:** FR-1, FR-6, FR-8, FR-9, FR-12, FR-13, FR-17, FR-20, FR-27, FR-30, FR-33, FR-34, FR-36,
+FR-42, FR-43, FR-45. **NFRs:** NFR-3, NFR-4, NFR-5, NFR-7.
 **Notes:** Source `demo-issues-2026-12-03.md`; contract `spec-factory-reliability`; design changes
 `bmad-correct-course` 2026-12-03. Every Story ships a failing test first and a VM check after, because
 every one of these defects passed the unit suite.
@@ -2538,3 +2545,158 @@ So that Agents can write prose and read CI without false refusals (AD-9, AD-10, 
 
 **Given** a `Write` outside the session's worktree
 **Then** the refusal says the path is outside the worktree
+
+### Story 9.15: Every handoff has an owner the runner checks
+
+As the User,
+I want the runner to record a fix-loop head and to tell me when a Setup PR is ready,
+So that no Story waits on a fact nobody recorded (FR-8, FR-12, FR-27). Who acts next stays the Agents' choice
+(AD-26); Story 9.20 makes sure someone does.
+
+**Acceptance Criteria:**
+
+**Given** a re-dispatched Story in `claimed` whose Dev session pushed a new head and opened no `building` move
+**Then** the runner writes the `building` move, the build-result reader reads that head, writes the result, and
+rings the Delivery Manager
+
+**Given** a setup Story passes validation
+**Then** the runner assigns its Setup PR to the User and posts one comment that the PR is validated at its
+SHA and ready for the User to merge
+
+### Story 9.16: A setup Story ends when the User merges it
+
+As the User,
+I want a setup Story I merged to be finished in every record,
+So that it never holds a Lab, a parked slot or a Release (FR-1, FR-13, AD-7, AD-23, RD-11).
+
+**Acceptance Criteria:**
+
+**Given** the `main` → `staging` sync after the User merged a Setup PR
+**Then** it writes the Story's status-only `done` and its run state `merged`, and the Story no longer counts
+toward the Lab's parked cap
+
+**Given** a Delivery Manager merge request for a merged Setup PR
+**Then** the runner accepts the Story's recorded `setup/` branch instead of refusing `CF101`
+
+**Given** a dispatch while the Lab's Dev session is live
+**Then** it creates no branch and no worktree; a launch that fails after creating them removes both, and the
+next dispatch of that setup Story starts
+
+**Given** a setup worktree
+**Then** it holds the unit's `SPEC.md` untracked, beside the Story spec
+
+**Given** every feature and fix Story of a work unit is merged while a setup Story is still open
+**Then** the Release report fires, since a setup Story never holds it, and lists the open setup Story and
+its PR
+
+### Story 9.17: Every User answer is heard, and each question is asked once
+
+As the User,
+I want each of my answers to reach an Agent and each question to come once,
+So that I never answer twice or into a void (FR-6, FR-17, FR-20, FR-33, RD-7, RD-8, RD-13).
+
+**Acceptance Criteria:**
+
+**Given** an Escalation the User answered once, on which an Agent then asks a follow-up
+**When** the User comments again
+**Then** the runner writes a `user-reply` item; it watches the issue until the issue is closed
+
+**Given** a Silver PR graded again at a new SHA
+**Then** the runner comments on the PR's open Silver Escalation instead of opening another, and closes that
+issue when the PR merges or closes
+
+**Given** an `unplanned-dependency` flag
+**Then** the Silver Escalation names each new package, and its licence when the lock file holds it, and gives a real recommendation, and
+the PO skill lists each Story's planned packages in `factory-plan.yaml` `dependencies`
+
+**Given** an Agent about to open an Escalation about a PR
+**Then** its skill reads the PR's state first, and it does not ask the User to act on a merged PR
+
+**Given** `board_owner` set to an org
+**Then** the board sync reads the org's Projects v2 board; **and given** `board_project_number = 0`, no board
+sync runs and no board health problem is raised
+
+### Story 9.18: Gates and reviews stay stable
+
+As the User,
+I want the same code to get the same gate and review answer,
+So that a Story is never sent round for a file it did not write (FR-9, FR-12, NFR-5, RD-12).
+
+**Acceptance Criteria:**
+
+**Given** the python preset
+**Then** its duplication check ignores `.venv`, `.claude`, `.factory-runtime`, `_bmad`, `.ai-aftifacts` and
+`report/`, and a product with no duplicate code reads 0
+
+**Given** a graded Story PR and a `staging` that moved only by status-only `done` lines or by Ticket Tree commits
+(`factory-plan.yaml`, Story specs, retro files)
+**Then** the merge goes on at the graded SHA; a commit that brings a product file still needs the rebase
+
+**Given** a Story PR review
+**Then** the Review Lead gives the reviewer subagent the Story's plan entry (`touches`, `dependencies`,
+`blueprint_refs`) with the packet
+
+**Given** the spec at `HEAD` reads `done` while the Dev session is live (the override's commit before its flip)
+**Then** the build-result reader writes nothing, and reads the `in-review` flip that follows
+
+**Given** a session writes under its own Claude Code scratchpad folder
+**Then** the guard allows it
+
+**Given** a product commit by a Factory session
+**Then** it carries no `Co-Authored-By` trailer
+
+**Given** a start with no spec and the Plan PR body
+**Then** the start warning reads as one correct sentence and the Plan PR has no empty heading
+
+### Story 9.19: Every turn ends with an outcome
+
+As the User,
+I want every Agent turn to end with a step the Agent chose, or a visible "nothing comes next",
+So that the court never stops silently and never waits for me in a pane (FR-17, FR-20, FR-34, AD-26, RD-14,
+RD-15).
+
+**Acceptance Criteria:**
+
+**Given** a turn of any Role that recorded no outcome since the session's last `Stop` and has no background task
+**Then** the `Stop` hook blocks it with a reason that names the session's open obligations, the Role's outcome
+commands and `celestia turn done`, and the Agent chooses its own next step
+
+**Given** a turn whose `last_assistant_message` asks the User a question and that opened no Escalation
+**Then** the `Stop` hook blocks it with "ask the Agent that owns the answer, or open an Escalation"
+
+**Given** a turn blocked 8 times, counted by the runner
+**Then** the stop is allowed and the runner writes `turn.ended` `next: unsettled`
+
+**Given** an Agent that judges nothing comes next
+**Then** `celestia turn done --reason` writes `turn.ended` `next: none` with that reason and the stop is allowed
+
+**Given** any Agent launch
+**Then** its command line holds `--disallowedTools AskUserQuestion`, and the `CF208` deny stays
+
+### Story 9.20: Every obligation has an owner and a deadline
+
+As the User,
+I want every open piece of work to have an owner and a deadline the runner watches,
+So that a skipped step is rung again and then shown to me, whatever the Agent or the hook did (FR-17, FR-27,
+AD-26).
+
+**Acceptance Criteria:**
+
+**Given** the records of a court
+**Then** each runner loop derives the open obligations of `designs/09-story-pipeline/obligations.md` (inbox
+items and live run states), each with an owner, a deadline and its settling records, and a restart rebuilds the
+same rows
+
+**Given** an overdue obligation
+**Then** the runner rings its owner again up to `rering_cap`, then raises one `obligation-overdue` health problem
+(its item to the Delivery Manager, or to the Operations Director when the DM owns the obligation), then opens one Escalation `escalate_after_min` after the deadline, writing
+`obligation.overdue` for each action
+
+**Given** a settling record that arrives after the deadline
+**Then** the obligation closes and the runner writes no further ring, problem or Escalation for it
+
+**Given** `turn.ended` `next: unsettled`
+**Then** every obligation the session owns is overdue at once
+
+**Given** the R10 evidence of 2026-12-06 (a validation pass and no next step from the Delivery Manager)
+**Then** the Delivery Manager is rung again within `review_wait_min` with no operator step

@@ -14,6 +14,9 @@ Each dashed box under a step is an exit. Every exit ends somewhere visible: back
 Cycle, counted), a re-dispatch by the runner, a parked Story waiting for the User, or a fix Story first in the order.
 After 3 failed Lab loops (one replan) or 5 Review Cycles, the DM raises a rescue Escalation (FR-8, FR-11).
 
+Every step's owner and deadline are in [`obligations.md`](obligations.md): the runner rings a late owner again, then
+raises a health problem, then opens an Escalation, so no step ends silently (AD-26).
+
 ## Colour code
 
 | Fill and stroke | Meaning |

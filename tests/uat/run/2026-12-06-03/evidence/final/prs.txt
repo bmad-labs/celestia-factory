@@ -1,0 +1,25 @@
+96	todo-cli.fix-94: README examples match what the app prints (#94)	story/todo-cli.fix-94-fix-readme-examples-do-not-match-what-the-app-prints-94	MERGED	2026-12-06T04:51:30Z
+95	Plan: fix Story for issue #94 — README examples do not match the app	plan/fix-94-readme-examples	MERGED	2026-12-06T04:46:49Z
+93	retro: spec-todo-cli retrospective	retro/spec-todo-cli	MERGED	2026-12-06T04:26:41Z
+92	todo-cli.3: Complete a task with todo done <n>	story/todo-cli.3-complete-a-task-with-todo-done-n	MERGED	2026-12-06T04:14:48Z
+91	todo-cli.2: List tasks with todo list	story/todo-cli.2-list-tasks-with-todo-list	MERGED	2026-12-06T04:06:23Z
+88	Plan: add .jscpd.json to the touches of todo-cli.1	plan/todo-cli-1-jscpd	MERGED	2026-12-06T03:26:59Z
+87	Plan: drop the merged setup Stories todo-cli.setup-readme and todo-cli.setup-gitignore	plan/drop-merged-setup	MERGED	2026-12-06T03:20:09Z
+82	todo-cli.setup-gitignore: add a Python .gitignore	setup/add-a-python-gitignore	MERGED	2026-12-06T02:43:45Z
+81	todo-cli.1: Add a task with todo add, on the package scaffold and the JSON store	story/todo-cli.1-add-a-task-with-todo-add-on-the-package-scaffold-and-the-json-store	MERGED	2026-12-06T02:39:20Z
+80	todo-cli.setup-readme: Add README.md with what the Todo CLI does and how to run it	setup/add-readme-md-with-what-the-todo-cli-does-and-how-to-run-it	MERGED	2026-12-06T02:33:40Z
+78	Plan: Todo CLI — three setup Stories, then add, list, done	plan/todo-cli	MERGED	2026-12-06T02:27:50Z
+77	wiki: publish 2026-12-06	wiki/2026-12-06	MERGED	2026-12-06T02:24:49Z
+76	todo-cli.setup-pr-template: Add .github/pull_request_template.md	setup/add-github-pull-request-template-md	CLOSED	2026-12-06T01:24:26Z
+75	wiki: publish 2026-12-06	wiki/2026-12-06	CLOSED	2026-12-06T01:23:54Z
+74	wiki: publish 2026-12-06	wiki/2026-12-06	MERGED	2026-12-06T01:17:17Z
+73	wiki: publish 2026-12-06	wiki/2026-12-06	MERGED	2026-12-06T00:53:25Z
+71	plan: add .gitignore to the touches of todo-cli.2	plan/todo-cli-2-gitignore-touches	MERGED	2026-12-05T19:25:27Z
+70	todo-cli.2: Add a task with todo add <text>	story/todo-cli.2-add-a-task-with-todo-add-text	CLOSED	2026-12-05T19:17:28Z
+69	todo-cli.1: Store tasks in one local JSON file	story/todo-cli.1-store-tasks-in-one-local-json-file	MERGED	2026-12-05T19:09:22Z
+68	Measure duplication over product code only	proposal/duplication-product-code	CLOSED	2026-12-05T19:07:47Z
+67	Let coverage-changed-lines pass a diff with no coverable line	proposal/coverage-no-coverable-lines	CLOSED	2026-12-05T19:07:17Z
+66	plan: mark todo-cli.setup done (hand merge f03a37f accepted)	plan/todo-cli-setup-done	MERGED	2026-12-05T19:05:31Z
+63	todo-cli.setup: add the toolchain (pyproject.toml, uv.lock, .gitignore)	setup/add-the-toolchain-pyproject-toml-uv-lock-gitignore	MERGED	2026-12-05T18:48:32Z
+62	plan: allow a docstring-only todo/store.py in todo-cli.setup	plan/todo-cli-setup-store	MERGED	2026-12-05T18:43:12Z
+61	plan: Todo CLI as one quick-flow unit (spec-todo-cli), five Stories	plan/todo-cli-1205	MERGED	2026-12-05T18:00:14Z

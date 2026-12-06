@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "turn.ended.schema.json",
+  "title": "turn.ended \u2014 Turn Ended",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_TURN_ENDED.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "turn.ended"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

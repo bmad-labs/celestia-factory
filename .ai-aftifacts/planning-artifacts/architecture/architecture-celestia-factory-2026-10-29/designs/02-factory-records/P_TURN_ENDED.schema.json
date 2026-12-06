@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_TURN_ENDED.schema.json",
+  "title": "P_TURN_ENDED",
+  "description": "An Agent turn ended with no Factory outcome to show: the Agent said nothing comes next, or the Stop contract let an unsettled turn go (AD-26)",
+  "type": "object",
+  "required": [
+    "agent_id",
+    "session_id",
+    "next"
+  ],
+  "properties": {
+    "agent_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/agentId"
+    },
+    "session_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sessionId"
+    },
+    "next": {
+      "enum": [
+        "none",
+        "unsettled"
+      ],
+      "description": "`none`: the Agent judged that nothing comes next (`celestia turn done`); `unsettled`: the Stop contract blocked the turn 8 times and let it go, so the obligation ledger takes over"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600,
+      "description": "The Agent's own words for `none`; the runner's summary of what was missing for `unsettled`"
+    },
+    "blocks": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8,
+      "description": "Stop-contract blocks in this turn, counted by the runner (RD-15)"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "next": {
+            "const": "none"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  ],
+  "additionalProperties": false
+}

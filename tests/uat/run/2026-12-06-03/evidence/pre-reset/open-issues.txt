@@ -1,0 +1,3 @@
+56	OPEN	PR #55 (a one-file .gitignore) cannot pass the Factory's checks on main. Do you review and merge it yourself?	factory:escalation	2026-12-04T19:08:16Z
+46	OPEN	todo add accepts an empty task		2026-12-03T16:44:55Z
+44	OPEN	Approve merging PR 40? It is Silver.	factory:escalation	2026-12-03T16:40:55Z

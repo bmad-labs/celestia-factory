@@ -14,8 +14,11 @@ was its stdin read, which CAP-2 removes; the socket call already ends at `RUNNER
 | `busy_no_progress_min` | `5` | A `busy` Agent with unacked inbox items whose transcript has not grown for this long is one health problem naming the Agent, the oldest item and its oldest child command. Matches the 5-minute ladder of `FR-34`. |
 | `build_pr_wait_min` | `15` | After a Dev spec reaches `in-review`, how long the runner waits for the remote branch to hold `HEAD` and an open Story PR to have it, before it writes a `blocked` result with the reason `no PR at <head>`. |
 | `metric_reading_stale_min` | `5` | A meter reading older than this is ignored for the plan windows only, as `AD-13` says. |
+| `review_wait_min` | `10` | A Story PR whose head passed validation with no `reviewing` move for this long is one health problem naming the Story (R10, R12). |
+| `build_result_wait_min` | `10` | A Story whose Dev pushed a head with no build result for this long is one health problem naming the Story (R21, R12). |
+| `dispatch_refusal_loops` | `3` | A dispatch refused this many runner loops in a row is one health problem naming the Story and the refusal (R11, R12). |
 
-All three live in `factory.toml` under a `[timeouts]` table and in `configuration.md`; no module
+All six live in `factory.toml` under a `[timeouts]` table and in `configuration.md`; no module
 hard-codes them.
 
 ### RD-2 Draft clearing
@@ -85,6 +88,44 @@ A pane stays after its session ends, with one line that says what happened.
 
 - `AD-1` stands: one Lab per work unit. Two Labs in v1 means two work units at once (look-ahead). The
   Delivery Manager skill changes (J9).
+
+### RD-10 The Delivery Manager decides after a pass; the ledger makes sure it does
+
+- Replaced on 2026-12-06 (sprint-change-proposal-2026-12-06-no-silent-stop.md). When every Holdout Scenario
+  or criterion result at a Story PR's head passes, the Delivery Manager decides the next step: ask the Review
+  Lead, send the Story back, park it, or escalate. The runner sends no review request. The `validating` state
+  is a DM obligation with the deadline `review_wait_min` (AD-26), so a skipped decision is rung again, then
+  made visible (R10).
+
+### RD-14 What counts as a turn outcome
+
+- Since the session's last `Stop`: a successful `celestia` write call, a `channel.message` from its
+  `SendMessage`, or `turn.ended` `next: none` from `celestia turn done --reason`. The runner marks each in the
+  session's registry entry, because `push`, `pr open`, `comment` and `issue open` leave no `.factory` record.
+  The Agent chooses which; the runner judges only that one exists (AD-26).
+
+### RD-15 Eight blocks per turn, counted by the runner
+
+- The turn-end contract blocks a turn at most 8 times, Claude Code's default cap. The runner counts its own
+  blocks per turn, because Claude Code's count restarts at every tool call. On the eighth, it lets the turn
+  end and writes `turn.ended` `next: unsettled`; the obligation sweep then takes over (AD-26).
+
+### RD-11 The Release report waits for features, not setup
+
+- The Release report fires when every feature and fix Story of a work unit is merged; a setup Story does
+  not hold it. It lists any setup Story still open, with its PR. The retro notice keeps its own trigger. Setup work reaches `main` on its own path
+  (`AD-7`), so it never holds a Feature back (R24).
+
+### RD-12 Ticket Tree commits keep a grade
+
+- A graded Story PR stays mergeable when `staging` moved only by status-only `done` lines or by commits
+  that change only Ticket Tree files: `factory-plan.yaml`, Story specs and retro files. A commit that brings a
+  product file, such as a `main` → `staging` setup sync, still needs the rebase (R17).
+
+### RD-13 No board is a setting
+
+- `board_project_number = 0` in `factory.toml` means the product has no Progress Board: no board sync and no
+  health problem. The Operations Director's board Escalation names this setting and `board_owner` (R13).
 
 ## Awaiting a decision
 

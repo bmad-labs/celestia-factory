@@ -1,0 +1,64 @@
+staging 272fa30
+ls: todo.json: No such file or directory
+$ todo list
+[exit 0]
+$ todo add "buy milk"
+Added 1. buy milk
+[exit 0]
+$ todo add "call mom"
+Added 2. call mom
+[exit 0]
+$ todo list
+1. [ ] buy milk
+2. [ ] call mom
+[exit 0]
+$ todo done 1
+Done 1. buy milk
+[exit 0]
+$ todo list
+1. [x] buy milk
+2. [ ] call mom
+[exit 0]
+$ todo done 9
+error: no task 9
+[exit 1]
+$ todo done abc
+error: not a task number: 'abc'
+[exit 1]
+$ todo add
+usage: todo add "<text>" | todo list | todo done <n>
+[exit 1]
+$ todo add ""
+usage: todo add "<text>" | todo list | todo done <n>
+[exit 1]
+$ todo add "   "
+usage: todo add "<text>" | todo list | todo done <n>
+[exit 1]
+$ todo done 0
+error: no task 0
+[exit 1]
+$ todo done -1
+error: not a task number: '-1'
+[exit 1]
+$ todo done 1
+Done 1. buy milk
+[exit 0]
+$ todo bogus
+usage: todo add "<text>" | todo list | todo done <n>
+[exit 1]
+$ corrupt file
+_bmad
+docs
+main.py
+pyproject.toml
+README.md
+todo
+todo.json
+uv.lock
+file=todo.json
+[exit 0]
+$ console entry
+[exit 0]
+$ tests
+................................................                         [100%]
+48 passed in 0.06s

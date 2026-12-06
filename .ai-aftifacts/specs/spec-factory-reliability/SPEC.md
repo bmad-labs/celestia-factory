@@ -180,6 +180,63 @@ that closes the gap, so the User can restart a run and trust what the screen and
     its own code and message, not as a GitHub write. `gh run list` and `gh run view` are reads. A write
     outside the worktree is refused with a message that says so, not "Protected".
 
+- **CAP-15 Every handoff has an owner the runner checks** (R10, R21, R8, R12)
+  - **intent:** No Story waits on a step that only a model remembers to take.
+  - **success:** After a pass the Delivery Manager decides the next step (RD-10, as replaced); CAP-20 makes
+    sure it does. The build-result reader reads a run in `claimed` or
+    `building` while a Dev session holds it, so a fix-loop head pushed without the `building` move is read
+    and the Delivery Manager is rung. When a setup Story passes validation, the runner assigns its Setup
+    PR to the User and posts one "ready for you to merge" comment. Stalled Stories are found by CAP-20.
+
+- **CAP-16 A setup Story ends when the User merges it** (R14, R11, R24, R6, R7)
+  - **intent:** A setup Story the User merged never holds a Lab, a parked slot or a Release.
+  - **success:** The `main` → `staging` sync that writes a setup Story's `done` also writes its run state
+    `merged` (`AD-7`), so it leaves the Lab's parked count; a DM merge request for a merged Setup PR
+    accepts the Story's recorded `setup/` branch. A dispatch checks that the Lab's Dev session is free
+    before it makes a worktree, and a launch that still fails removes the branch and worktree it made; a
+    test refuses a launch and the next dispatch of that setup Story starts. A setup worktree holds the
+    unit's `SPEC.md`, untracked. The Release report fires when every feature and fix Story of the unit is
+    merged, whatever state a setup Story is in, and lists any open setup Story with its PR (RD-11).
+
+- **CAP-17 Every User answer is heard, and each question is asked once** (R18, R22, R16, R14b, R1, R13)
+  - **intent:** The User answers a question once, in one place, and that answer always reaches an Agent.
+  - **success:** The runner watches an Escalation until its issue closes, so a User comment after the first
+    answer still becomes a `user-reply` item. A Silver PR keeps one Escalation: a new SHA comments on the
+    open issue, and the runner closes it when the PR merges or closes. The Silver Escalation names every
+    new package, and its licence when the lock file holds it; the PO lists each Story's planned packages in `dependencies` (RD-8). An
+    Agent reads a PR's state before it escalates about that PR. `board_owner` (RD-7) is built, and
+    `board_project_number = 0` means no board: no sync and no health problem (RD-13).
+
+- **CAP-18 Gates and reviews stay stable** (R15, R17, R19, R23, R4, R9, R2, R5)
+  - **intent:** The same code gets the same gate and review answer, and no gate fails on files the Story
+    never wrote.
+  - **success:** The python preset's duplication check ignores `.venv`, `.claude`, `.factory-runtime`,
+    `_bmad`, `.ai-aftifacts` and `report/`. A graded Story PR stays mergeable when `staging` moved only by
+    Ticket Tree files (RD-12); Plan, Epic and Retro PRs keep today's rule. The Review Lead gives each reviewer subagent the Story's plan entry. A spec at `done`
+    while the Dev session is live writes no build result: it is the override's commit before its flip. The guard lets a session write under its own
+    Claude Code scratchpad folder. Product commits carry no `Co-Authored-By` trailer. The start message
+    and the Plan PR template read correctly.
+
+- **CAP-19 Every turn ends with an outcome** (R10, R21, J6, J8; AD-26, RD-14, RD-15)
+  - **intent:** No Agent turn ends silently, and no Agent asks the User outside GitHub.
+  - **success:** The `Stop` hook of every Role calls `hook.turn-check`. A turn with no outcome is blocked
+    with a reason that names the session's open obligations, the Role's outcome commands and
+    `celestia turn done`; a turn whose last message asks the User a question with no Escalation opened is
+    blocked with "ask the owning Agent, or open an Escalation"; a turn with background tasks passes. After
+    8 blocks in a turn, counted by the runner, the stop is allowed and `turn.ended` `next: unsettled` is
+    written. `celestia turn done --reason` writes `turn.ended` `next: none`. Every launch passes
+    `--disallowedTools AskUserQuestion`. A test replays the R10 DM turn and it is blocked once, then settled.
+
+- **CAP-20 Every obligation has an owner and a deadline** (R10, R12, R21; AD-26)
+  - **intent:** A missed step is always found, rung, and made visible, whatever the model or the hook did.
+  - **success:** Each loop the runner derives the open obligations from the records
+    (`designs/09-story-pipeline/obligations.md`): inbox items and live run states, each with an owner, a
+    deadline and its settling records. An overdue row is rung again up to `rering_cap`, then becomes one
+    `obligation-overdue` health problem, then one Escalation after `escalate_after_min`; each action writes
+    `obligation.overdue`, and a late settling record stops the sweep with no duplicate. A restart rebuilds
+    the same rows. A test replays the R10 evidence and the DM is rung within `review_wait_min` with no
+    operator step.
+
 ## Constraints
 
 - A fix that needs a spine decision stops and goes through `bmad-correct-course` before any code.
@@ -209,7 +266,9 @@ that closes the gap, so the User can restart a run and trust what the screen and
 
 A fresh court runs the documented demo end to end on `factory-lab` with no manual state edit: plan,
 claim, build, validate, review, merge. A `stop` and `start` in the middle of that run resumes it. The
-Labs tab, the Story state, and the budget total each match the records for the whole run.
+Labs tab, the Story state, and the budget total each match the records for the whole run. The User journey
+(`tests/uat/run/2026-12-03-journey/journey-map.md`) runs from the same reset with no operator workaround
+and ends with a Release report.
 
 ## Assumptions
 

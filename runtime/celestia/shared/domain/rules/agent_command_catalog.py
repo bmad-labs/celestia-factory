@@ -204,6 +204,36 @@ COMMANDS: tuple[dict[str, object], ...] = (
         ),
     },
     {
+        "command": "celestia turn done",
+        "method": "agent.turn.done",
+        "description": "Say that nothing comes next after this turn, and why. Use it only when no handoff, move, request, Help Request or Escalation is right; the Stop contract then lets the turn end.",
+        "roles": (
+            "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
+        ),
+        "schema": (
+            {'type': 'object',
+             'properties': {'request_id': {'type': 'string',
+                                           'minLength': 8,
+                                           'maxLength': 128,
+                                           'pattern': '^[A-Za-z0-9:._/-]+$',
+                                           'description': 'Idempotency key you choose, unique per '
+                                                          'call. Retry with the same key after a '
+                                                          'cut call'},
+                            'reason': {'type': 'string',
+                                       'minLength': 1,
+                                       'maxLength': 600,
+                                       'description': 'Why nothing comes next, in your own words'}},
+             'required': ['request_id', 'reason'],
+             'additionalProperties': False}
+        ),
+        "errors": (
+            ("CF207", "The caller is not inside a session the runner started"),
+            ("CF101", "Input does not match the schema"),
+            ("CF104", "Request id reused with other input"),
+            ("CF301", "The record file stayed locked"),
+        ),
+    },
+    {
         "command": "celestia wiki propose",
         "method": "agent.wiki.propose",
         "description": "File a Wiki Proposal for the Librarian: new knowledge for the Factory Wiki, with evidence for a lesson.",
@@ -1492,6 +1522,7 @@ CONTRACT_METHODS: frozenset[str] = frozenset({
     "agent.memory.retire",
     "agent.handover.write",
     "agent.final-save",
+    "agent.turn.done",
     "agent.wiki.propose",
     "agent.wiki.write",
     "agent.wiki.decline",
@@ -1531,6 +1562,7 @@ CONTRACT_METHODS: frozenset[str] = frozenset({
     "hook.message-sent",
     "hook.alert",
     "hook.stop",
+    "hook.turn-check",
     "hook.pre-compact",
     "hook.stop-failure",
 })

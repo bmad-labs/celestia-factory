@@ -1,0 +1,528 @@
+{
+  "day": "2026-12-06",
+  "sessions": {
+    "0328c9c9-e688-492c-a390-14c76cd00711": {
+      "cost_usd": 0.32796620000000004,
+      "baseline_usd": 0.32796620000000004,
+      "day": "2026-12-06",
+      "role": "review-lead"
+    },
+    "06bf2b21-e15d-4481-a173-f7ba279e3160": {
+      "cost_usd": 1.0742552000000003,
+      "baseline_usd": 1.0742552000000003,
+      "day": "2026-12-06"
+    },
+    "0d4226f3-7c6a-4e5d-a41b-fbe70754cc69": {
+      "cost_usd": 0.3321194000000001,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "delivery-manager"
+    },
+    "0eb8c1a4-829f-413f-bf8a-cb7b4f674dcb": {
+      "cost_usd": 0.4444305,
+      "baseline_usd": 0.4444305,
+      "day": "2026-12-06",
+      "role": "delivery-manager"
+    },
+    "0fbdd3de-a7fb-4670-a0e7-024d09764a11": {
+      "cost_usd": 0.22552710000000004,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "validator"
+    },
+    "11cde73f-3f8e-4ff3-9d66-c6090101cce4": {
+      "cost_usd": 0.7699113999999999,
+      "baseline_usd": 0.7699113999999999,
+      "day": "2026-12-06"
+    },
+    "1237d934-8ec7-4449-90b0-418b50188197": {
+      "cost_usd": 2.0477578,
+      "baseline_usd": 2.0477578,
+      "day": "2026-12-06"
+    },
+    "14aa3e6e-a4b3-4464-8c2f-4d43d5c6bab9": {
+      "cost_usd": 2.8336545000000006,
+      "baseline_usd": 2.8336545000000006,
+      "day": "2026-12-06"
+    },
+    "17b239ab-4469-467e-ae00-c507f2360d39": {
+      "cost_usd": 1.4897921000000007,
+      "baseline_usd": 1.4897921000000007,
+      "day": "2026-12-06"
+    },
+    "18e45ddc-bb52-4b7b-98c7-a2fad6fcc4f3": {
+      "cost_usd": 0.5159167000000001,
+      "baseline_usd": 0.5159167000000001,
+      "day": "2026-12-06",
+      "role": "validator"
+    },
+    "19aaa5ef-e0c0-4b68-9931-e3c57c62d58d": {
+      "cost_usd": 0.33447140000000003,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "architect"
+    },
+    "1a1c8857-3534-45f7-879d-73a4ac13aa35": {
+      "cost_usd": 0.3844928,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "review-lead"
+    },
+    "1b30f453-e2c4-46f2-bc14-08ea833fe5ae": {
+      "cost_usd": 0.48578229999999994,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "dev"
+    },
+    "1b41ea78-2ce6-4f96-9928-670bb536288b": {
+      "cost_usd": 0.5374496,
+      "baseline_usd": 0.5374496,
+      "day": "2026-12-06"
+    },
+    "1b804fe7-69d2-43a2-995a-0e2f71143d6a": {
+      "cost_usd": 0.5827942,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "po"
+    },
+    "1cad92e9-2f58-417d-b19a-f7e0c03a122d": {
+      "cost_usd": 4.168464199999999,
+      "baseline_usd": 4.168464199999999,
+      "day": "2026-12-06"
+    },
+    "22f0c2e6-c583-4fc6-8e7e-ed387ffaaf50": {
+      "cost_usd": 0.5001944,
+      "baseline_usd": 0.5001944,
+      "day": "2026-12-06"
+    },
+    "27068e01-7954-4cc6-af06-248c0b1d75fb": {
+      "cost_usd": 4.9269994000000015,
+      "baseline_usd": 4.9269994000000015,
+      "day": "2026-12-06",
+      "role": "review-lead"
+    },
+    "2eecfddb-0a6a-4809-bde0-3ef3539b71ee": {
+      "cost_usd": 0.42359750000000007,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "delivery-manager"
+    },
+    "31cd254a-189d-4e52-a74a-bffb1f39a76e": {
+      "cost_usd": 2.0385961,
+      "baseline_usd": 2.0385961,
+      "day": "2026-12-06"
+    },
+    "31de6dbd-5112-4d9e-b229-387d8836a2b4": {
+      "cost_usd": 0.38532439999999996,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "operations-director"
+    },
+    "32959652-e430-42fc-acbc-76e2189bbdd8": {
+      "cost_usd": 1.9227412000000004,
+      "baseline_usd": 1.9227412000000004,
+      "day": "2026-12-06",
+      "role": "review-lead"
+    },
+    "33e4d865-4631-49b7-a0b9-ed54e56c695e": {
+      "cost_usd": 0.4308777,
+      "baseline_usd": 0.4308777,
+      "day": "2026-12-06"
+    },
+    "3637e8ea-a3b8-439b-a12d-bdade591f521": {
+      "cost_usd": 1.1590136,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "operations-director"
+    },
+    "37e4c7bd-c4d9-4838-840c-b43fa6dedc9c": {
+      "cost_usd": 0.148559,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "validator"
+    },
+    "3afb572d-d858-4fbe-b512-7fdf5f293796": {
+      "cost_usd": 0.36422099999999996,
+      "baseline_usd": 0.36422099999999996,
+      "day": "2026-12-06"
+    },
+    "3ecadb0a-a09b-4460-b6bd-d8b309a9838d": {
+      "cost_usd": 2.0935410000000005,
+      "baseline_usd": 2.0935410000000005,
+      "day": "2026-12-06"
+    },
+    "3f73de28-cef0-43c6-8a14-b5cb344c1c81": {
+      "cost_usd": 0.6557929,
+      "baseline_usd": 0.6557929,
+      "day": "2026-12-06"
+    },
+    "401ac519-6ff5-4fd7-9ef7-8ce9f15ec1ef": {
+      "cost_usd": 0.8600406000000002,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "operations-director"
+    },
+    "424f0d6c-3bd8-49aa-a518-26ae845ddae0": {
+      "cost_usd": 0.484024,
+      "baseline_usd": 0.484024,
+      "day": "2026-12-06"
+    },
+    "425731da-efef-4ee6-90fc-68f07711056d": {
+      "cost_usd": 0.9630088000000001,
+      "baseline_usd": 0.9630088000000001,
+      "day": "2026-12-06"
+    },
+    "4d33668f-e484-422c-85e7-68b8c0c82e5a": {
+      "cost_usd": 0.3723816000000001,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "review-lead"
+    },
+    "4e0d2152-075a-4652-997e-e1e34f5be47f": {
+      "cost_usd": 0.7745452,
+      "baseline_usd": 0.7745452,
+      "day": "2026-12-06"
+    },
+    "52ebe6c7-421f-4c04-84cd-a3cc9a7c36ed": {
+      "cost_usd": 0.37154480000000006,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "review-lead"
+    },
+    "55a18445-da28-4710-870a-ca39fe7065a9": {
+      "cost_usd": 0.49191359999999995,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "po"
+    },
+    "55a6e043-c6a1-44f4-b504-c8f87d68bbdf": {
+      "cost_usd": 0.39430519999999997,
+      "baseline_usd": 0.39430519999999997,
+      "day": "2026-12-06"
+    },
+    "5725844c-6b37-47da-8b07-a398f28641fa": {
+      "cost_usd": 9.404798399999997,
+      "baseline_usd": 9.404798399999997,
+      "day": "2026-12-06",
+      "role": "operations-director"
+    },
+    "58c91e14-9616-4384-9d4f-620af6cc1907": {
+      "cost_usd": 0.9272293999999999,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "operations-director"
+    },
+    "5ab06e63-3d93-4f88-ba68-a643cb640788": {
+      "cost_usd": 0.3194797999999999,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "dev"
+    },
+    "5bf19e83-9ce9-48aa-9574-939c167c6ce3": {
+      "cost_usd": 0.31174640000000003,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "architect"
+    },
+    "666d0a2c-6d59-44d8-9fd5-648bd8bfa756": {
+      "cost_usd": 1.2974474999999999,
+      "baseline_usd": 1.2974474999999999,
+      "day": "2026-12-06",
+      "role": "validator"
+    },
+    "66e9be08-d76d-455b-a4aa-67d2470933e2": {
+      "cost_usd": 0.6628344,
+      "baseline_usd": 0.6628344,
+      "day": "2026-12-06",
+      "role": "operations-director"
+    },
+    "675da0d7-f132-4d6c-8da5-d1bf4ee86d1c": {
+      "cost_usd": 6.652551199999999,
+      "baseline_usd": 6.652551199999999,
+      "day": "2026-12-06",
+      "role": "po"
+    },
+    "67d96811-97d3-4ec6-9e3b-06bdaba67b57": {
+      "cost_usd": 0.7781054,
+      "baseline_usd": 0.7781054,
+      "day": "2026-12-06"
+    },
+    "67faa33c-6a99-4a4e-8a21-47d85040ed50": {
+      "cost_usd": 0.31657060000000004,
+      "baseline_usd": 0.31657060000000004,
+      "day": "2026-12-06"
+    },
+    "73393a42-03f5-4158-a1de-863383924e20": {
+      "cost_usd": 0.7262263999999999,
+      "baseline_usd": 0.7262263999999999,
+      "day": "2026-12-06",
+      "role": "operations-director"
+    },
+    "74eae966-95c6-4d12-9d79-61ced707c0d7": {
+      "cost_usd": 0.672579,
+      "baseline_usd": 0.672579,
+      "day": "2026-12-06",
+      "role": "delivery-manager"
+    },
+    "76caef54-c063-4a8c-b7af-93e4de93c162": {
+      "cost_usd": 2.5888909999999994,
+      "baseline_usd": 2.5888909999999994,
+      "day": "2026-12-06",
+      "role": "po"
+    },
+    "796cdf41-acc5-44fd-8c7c-b0df4048551e": {
+      "cost_usd": 0.8733664000000001,
+      "baseline_usd": 0.8733664000000001,
+      "day": "2026-12-06"
+    },
+    "840cc0c7-6896-479a-9401-3eb85c5f3ad9": {
+      "cost_usd": 1.0388683999999997,
+      "baseline_usd": 1.0388683999999997,
+      "day": "2026-12-06",
+      "role": "dev"
+    },
+    "84de04e5-8dc6-42da-be11-fcd9dc11c8e8": {
+      "cost_usd": 3.1409104,
+      "baseline_usd": 3.1409104,
+      "day": "2026-12-06"
+    },
+    "8553fccf-594c-4e4a-944a-29c1adacbfbc": {
+      "cost_usd": 1.4429781999999998,
+      "baseline_usd": 1.4429781999999998,
+      "day": "2026-12-06",
+      "role": "architect"
+    },
+    "8893f81b-d74a-49ea-a302-a6207cb28036": {
+      "cost_usd": 0.3913954,
+      "baseline_usd": 0.3913954,
+      "day": "2026-12-06"
+    },
+    "897bd2d3-b6c2-4b9f-957c-0f5ff1417657": {
+      "cost_usd": 0.335443,
+      "baseline_usd": 0.335443,
+      "day": "2026-12-06",
+      "role": "architect"
+    },
+    "92344faf-2daa-4ad8-8cd7-b6f579c80456": {
+      "cost_usd": 0.4306652000000001,
+      "baseline_usd": 0.4306652000000001,
+      "day": "2026-12-06",
+      "role": "architect"
+    },
+    "a1271492-7c20-49eb-a503-93e2f13ce166": {
+      "cost_usd": 0.3593038,
+      "baseline_usd": 0.3593038,
+      "day": "2026-12-06"
+    },
+    "a93c0e09-8602-4db2-84b3-af0f8c109480": {
+      "cost_usd": 1.3159188999999998,
+      "baseline_usd": 1.3159188999999998,
+      "day": "2026-12-06"
+    },
+    "a943f867-a830-4d9b-b203-745a6a08d9d8": {
+      "cost_usd": 0.5134632000000001,
+      "baseline_usd": 0.5134632000000001,
+      "day": "2026-12-06"
+    },
+    "a9f06404-b021-457b-a924-0f805f772419": {
+      "cost_usd": 0.7075792000000001,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "po"
+    },
+    "aa55a82e-2f01-433d-9edc-6304ac92139c": {
+      "cost_usd": 0.2338992,
+      "baseline_usd": 0.2338992,
+      "day": "2026-12-06"
+    },
+    "aa918cb5-a823-4971-85f9-d947ba072b51": {
+      "cost_usd": 1.4929358000000001,
+      "baseline_usd": 1.4929358000000001,
+      "day": "2026-12-06",
+      "role": "dev"
+    },
+    "aaa5e43e-c4ae-4582-a295-f97afc686efb": {
+      "cost_usd": 0.8379493999999998,
+      "baseline_usd": 0.8379493999999998,
+      "day": "2026-12-06"
+    },
+    "aaf9c4ac-b594-4950-99cc-5ea9948ef386": {
+      "cost_usd": 0.4530000999999999,
+      "baseline_usd": 0.4530000999999999,
+      "day": "2026-12-06"
+    },
+    "aeb4e898-0022-4e67-ad13-283523a75421": {
+      "cost_usd": 0.4757127,
+      "baseline_usd": 0.4757127,
+      "day": "2026-12-06"
+    },
+    "b1aaf9bf-13e9-4ba9-b7d3-40b1946113ae": {
+      "cost_usd": 4.561007400000001,
+      "baseline_usd": 4.561007400000001,
+      "day": "2026-12-06"
+    },
+    "b670c98b-e5a8-4912-b354-1980f16913db": {
+      "cost_usd": 1.4550923000000002,
+      "baseline_usd": 1.4550923000000002,
+      "day": "2026-12-06",
+      "role": "dev"
+    },
+    "b8915668-edd2-476f-9e01-a3a75636f745": {
+      "cost_usd": 1.2191191000000003,
+      "baseline_usd": 1.2191191000000003,
+      "day": "2026-12-06",
+      "role": "dev"
+    },
+    "b935474c-85d9-4bde-83d3-dd1da3cdaf23": {
+      "cost_usd": 0.38549569999999994,
+      "baseline_usd": 0.38549569999999994,
+      "day": "2026-12-06"
+    },
+    "b9c33702-f625-4eb4-a7b3-19035cec0170": {
+      "cost_usd": 0.30952730000000006,
+      "baseline_usd": 0.30952730000000006,
+      "day": "2026-12-06"
+    },
+    "c0ca45e9-89b7-4db6-b730-669639cab5b5": {
+      "cost_usd": 0.5072738999999999,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "validator"
+    },
+    "c7d889df-b32a-41a2-a54e-eeb8d3bee0ed": {
+      "cost_usd": 0.3977072,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "architect"
+    },
+    "cc5dd793-fcbe-4c47-a436-b06b1585144a": {
+      "cost_usd": 0.5476719999999998,
+      "baseline_usd": 0.5476719999999998,
+      "day": "2026-12-06",
+      "role": "architect"
+    },
+    "ce4aa429-87fb-41f4-8c17-0fd399a0d1fd": {
+      "cost_usd": 0.3278496,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "architect"
+    },
+    "ce6fcdf2-9c33-47c6-9663-fb09d1c6a0cc": {
+      "cost_usd": 0.5902829999999998,
+      "baseline_usd": 0.5902829999999998,
+      "day": "2026-12-06"
+    },
+    "d1777c4a-348c-462d-a8a4-350ce526a6b9": {
+      "cost_usd": 1.0020131,
+      "baseline_usd": 1.0020131,
+      "day": "2026-12-06"
+    },
+    "d51beb08-585c-4874-b595-e199e6ad427d": {
+      "cost_usd": 0.5850780999999999,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "delivery-manager"
+    },
+    "d65ca271-9881-4064-b9ca-c56b8aeb9c98": {
+      "cost_usd": 1.2059504,
+      "baseline_usd": 1.2059504,
+      "day": "2026-12-06"
+    },
+    "d85a5e20-e940-43ad-b604-975fd4ce4625": {
+      "cost_usd": 0.5583062,
+      "baseline_usd": 0.5583062,
+      "day": "2026-12-06",
+      "role": "review-lead"
+    },
+    "d9d59bd6-a648-4ed5-b6a7-861482590500": {
+      "cost_usd": 1.4646565999999996,
+      "baseline_usd": 1.4646565999999996,
+      "day": "2026-12-06",
+      "role": "dev"
+    },
+    "dac17c56-ca90-402d-b9df-51864a08da94": {
+      "cost_usd": 0.3761968,
+      "baseline_usd": 0.3761968,
+      "day": "2026-12-06"
+    },
+    "dd1446b4-0451-4475-8881-c36ba11dd7e0": {
+      "cost_usd": 0.3921911999999999,
+      "baseline_usd": 0.3921911999999999,
+      "day": "2026-12-06"
+    },
+    "dd88a238-57c3-4010-b121-5864311429e7": {
+      "cost_usd": 0.3689220000000001,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "review-lead"
+    },
+    "de8baa10-190a-4fdf-900e-a59059f010ed": {
+      "cost_usd": 1.0410814000000004,
+      "baseline_usd": 1.0410814000000004,
+      "day": "2026-12-06",
+      "role": "po"
+    },
+    "e1758a85-d985-46f2-8bc9-804d10ae3fde": {
+      "cost_usd": 0.9116334999999999,
+      "baseline_usd": 0.9116334999999999,
+      "day": "2026-12-06"
+    },
+    "e59a9662-373c-4911-97a8-a72c45b5e89c": {
+      "cost_usd": 3.605732800000002,
+      "baseline_usd": 3.605732800000002,
+      "day": "2026-12-06",
+      "role": "delivery-manager"
+    },
+    "e77c824b-6331-4e47-a2f0-4cec6013d39c": {
+      "cost_usd": 0.2993288,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "delivery-manager"
+    },
+    "eb73cf0d-bbc8-4f73-a536-47aba4a55d27": {
+      "cost_usd": 0.7071283999999999,
+      "baseline_usd": 0.7071283999999999,
+      "day": "2026-12-06"
+    },
+    "eba6fa15-849e-4527-a438-daecc28be939": {
+      "cost_usd": 0.8466102000000001,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "dev"
+    },
+    "f0afac62-9fcc-458c-8081-1c9510f91f67": {
+      "cost_usd": 1.4003796000000002,
+      "baseline_usd": 1.4003796000000002,
+      "day": "2026-12-06",
+      "role": "operations-director"
+    },
+    "f50baea0-7aaa-47be-9fc5-a811952022dc": {
+      "cost_usd": 0.7776350000000003,
+      "baseline_usd": 0.7776350000000003,
+      "day": "2026-12-06"
+    },
+    "f5afea6a-650a-44d2-944f-6b31cfca984f": {
+      "cost_usd": 1.0375006,
+      "baseline_usd": 1.0375006,
+      "day": "2026-12-06",
+      "role": "po"
+    },
+    "f7cd0490-10f0-4dc1-86ff-b71e9ad8512a": {
+      "cost_usd": 0.4883374,
+      "baseline_usd": 0.0,
+      "day": "2026-12-06",
+      "role": "po"
+    },
+    "f98b8105-c7c3-4a0f-b7f8-502ab2be1faa": {
+      "cost_usd": 0.5968952000000001,
+      "baseline_usd": 0.5968952000000001,
+      "day": "2026-12-06",
+      "role": "delivery-manager"
+    },
+    "fd15b570-7de4-44cb-b27d-43a95ece6144": {
+      "cost_usd": 1.8646988999999994,
+      "baseline_usd": 1.8646988999999994,
+      "day": "2026-12-06"
+    }
+  }
+}

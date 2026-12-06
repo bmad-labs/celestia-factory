@@ -21,6 +21,7 @@ call returns (AD-5). A reader ignores kinds and fields it does not know.
 | `inbox.item` | Inbox Item | `<agent-dir>/inbox.jsonl` | runner (for the sender's command, or its own notice) | `P_INBOX_ITEM` | [inbox.item](inbox.item.md) |
 | `inbox.acked` | Inbox Acked | `<agent-dir>/inbox.jsonl` | owner Agent (`celestia inbox`) | `P_INBOX_ACKED` | [inbox.acked](inbox.acked.md) |
 | `hold.draft-cleared` | Hold Draft Cleared | `<agent-dir>/inbox.jsonl` | runner (`celestia hold <agent> --clear-draft`) | `P_HOLD_DRAFT_CLEARED` | [hold.draft-cleared](hold.draft-cleared.md) |
+| `turn.ended` | Turn Ended | `<agent-dir>/turns.jsonl` | runner, for the owner's `celestia turn done`, or for the Stop contract when it lets an unsettled turn go | `P_TURN_ENDED` | [turn.ended](turn.ended.md) |
 | `channel.created` | Channel Created | `channels/<name>.jsonl;` | runner, for the creator's command (`celestia channel create`) | `P_CHANNEL_CREATED` | [channel.created](channel.created.md) |
 | `channel.member-added` | Channel Member Added | `channels/<name>.jsonl;` | runner, for the owner's or joiner's command (`celestia channel add-member`) | `P_CHANNEL_MEMBER` | [channel.member-added](channel.member-added.md) |
 | `channel.message` | Channel Message | `channels/<name>.jsonl;` | runner, for `celestia channel post`; for `dm-*`, from the `PostToolUse` hook | `P_CHANNEL_MESSAGE` | [channel.message](channel.message.md) |
@@ -49,6 +50,7 @@ call returns (AD-5). A reader ignores kinds and fields it does not know.
 | `wiki.proposed` | Wiki Proposed | `wiki-proposals/index.jsonl` | any Agent (`celestia wiki propose`) | `P_WIKI_PROPOSED` | [wiki.proposed](wiki.proposed.md) |
 | `wiki.proposal-closed` | Wiki Proposal Closed | `wiki-proposals/index.jsonl` | Librarian (`celestia wiki write`, `celestia wiki decline`) | `P_WIKI_CLOSED` | [wiki.proposal-closed](wiki.proposal-closed.md) |
 | `health.digest` | Health Digest | `health.jsonl` | runner | `P_HEALTH` | [health.digest](health.digest.md) |
+| `obligation.overdue` | Obligation Overdue | `obligations.jsonl` | runner (the obligation sweep, every loop) | `P_OBLIGATION_OVERDUE` | [obligation.overdue](obligation.overdue.md) |
 | `guard.alert` | Guard Alert | `alerts.jsonl` | runner, from a hook report | `P_ALERT` | [guard.alert](guard.alert.md) |
 | `runner.sleep` | Runner Sleep | `runner/sleeps.jsonl` | runner | `P_SLEEP` | [runner.sleep](runner.sleep.md) |
 <!-- index:end -->

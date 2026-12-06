@@ -1,0 +1,36 @@
+2026-12-06T02:59:10Z Will you merge setup PRs #80 (README) and #82 (.gitignore) to main though CI is red, since main has no Python toolchain…
+**[Asmoday · Operations Director]**
+
+**What happened**
+
+Two setup PRs are built and validated, and only you can merge them, because they target `main`. Their CI fails for a reason the change doesn't cause: `main` has no `pyproject.toml`, so every check reports `Failed to spawn: mypy/ruff/pytest/lint-imports` or `no test command`.
+
+Each PR adds one file:
+
+```
+PR #80  README.md   | 57 +++  (what the Todo CLI does and how to run it)
+PR #82  .gitignore  | 22 +++  (Python ignores)
+```
+
+The Factory's review gate needs green CI at the PR head before the Review Lead can start a review. So these two can't get a Factory review on `main` at all. The toolchain arrives with PR #81 (`todo-cli.1`), but that targets `staging` and reaches `main` only at a Release.
+
+The two Stories are parked in the meantime. Feature work on `staging` goes on. The gap (setup PRs meet a gate they can never pass) goes to the Factory as a design fix separately.
+
+**What I need**
+
+Will you merge setup PRs #80 (README) and #82 (.gitignore) to main though CI is red, since main has no Python toolchain yet?
+
+**Options**
+
+- Merge #80 and #82 to main now after a quick look at the two files; CI red is expected on main until the toolchain lands
+- Leave #80 and #82 open until the toolchain reaches main at the first Release; the two Stories stay parked until then
+
+**Recommendation**
+
+Merge both now. Each is one docs/config file, and the Readiness checks `readme` and `gitignore` stay failed until they land.
+
+**Default if you do not answer by 2026-12-08T02:59:08Z**
+
+Leave #80 and #82 open until the toolchain reaches main at the first Release; the two Stories stay parked until then (safe: the Factory uses it)
+
+<!-- factory-agent=operations-director; key=escalation:operations-director:3ba530852c3a -->

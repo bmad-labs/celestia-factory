@@ -1,0 +1,61 @@
+["thuantan2060"]
+**[runner · Delivery Manager]**
+
+**What happened**
+
+PR 81 at `3f5ea07052ac` is Silver. Every risk flag, its changed lines and the next step:
+
+1. `unplanned-dependency` at `pyproject.toml`
+```diff
+@@ -0,0 +1,57 @@
++[project]
++name = "todo"
++version = "0.1.0"
++description = "A tiny todo list CLI backed by one JSON file."
++requires-python = ">=3.14"
++dependencies = []
++
++[project.scripts]
++todo = "todo.cli:main"
++
++[dependency-groups]
+…
+```
+Confirm the package and its licence: the plan does not name it.
+
+2. `unplanned-dependency` at `uv.lock`
+```diff
+@@ -0,0 +1,662 @@
++version = 1
++revision = 5
++requires-python = ">=3.14"
++resolution-markers = [
++    "python_full_version >= '3.15'",
++    "python_full_version < '3.15'",
++]
++
++[[package]]
++name = "ast-serialize"
++version = "0.13.1"
+…
+```
+Confirm the package and its licence: the plan does not name it.
+
+**What I need**
+
+Approve merging PR 81? It is Silver.
+
+**Options**
+
+- Approve the merge
+- Send it back to the Lab
+
+**Recommendation**
+
+Read each flag's code and its next step; approve only when every answer is acceptable.
+
+**Default if you do not answer by 2026-12-07T03:02:52Z**
+
+The PR waits; no merge runs. (safe: the Factory uses it)
+
+<!-- factory-agent=runner; key=escalation:runner:6054e701aaae -->

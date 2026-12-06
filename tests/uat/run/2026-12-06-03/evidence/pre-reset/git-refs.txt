@@ -1,0 +1,24 @@
+b054629b chore: clear the delivered PR template for the setup-leg UAT
+47fe5e6a chore: deploy the Epic 9 setup-leg fix runtime
+8e09b72e chore: UAT runner marker for TC-9.13-01
+9e11b2d8 chore: deploy the Epic 9 court-sweep fix runtime
+16dba97e chore: UAT runtime marker for TC-9.13-01 scenario 2
+  origin/HEAD -> origin/main
+  origin/blueprint/entry-point-main
+  origin/blueprint/python-toolchain
+  origin/factory/state
+  origin/main
+  origin/plan/todo-cli
+  origin/plan/todo-cli-2-gitignore-touches
+  origin/plan/todo-cli-from-blueprint
+  origin/plan/todo-cli-gitignore-negations
+  origin/plan/todo-cli-one-story
+  origin/plan/todo-cli-toolchain
+  origin/proposal/quality-value-from-stdout
+  origin/proposal/retro-quick-flow-no-sprint-status
+  origin/setup/add-github-pull-request-template-md
+  origin/staging
+  origin/wiki/2026-12-03
+  origin/wiki/2026-12-04
+  origin/wiki/2026-12-05
+  origin/wiki/2026-12-06
