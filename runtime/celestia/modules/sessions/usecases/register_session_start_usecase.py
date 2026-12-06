@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 from celestia.modules.sessions.models.presenters.session_start_presenter import SessionStartPresenter
 from celestia.modules.sessions.models.requests.register_session_start_request import (
+    RESET_SOURCES,
     SOURCE_CLEAR,
     SOURCE_COMPACT,
     RegisterSessionStartRequest,
@@ -50,7 +51,12 @@ class RegisterSessionStartUseCase:
         if request.caller_session_id == request.session_id:
             if not marker_allows(request.marker, entry):
                 raise FactoryError(ErrorCode.SESSION_NOT_FACTORY)
-            self._save(entry, request.messaging_socket, request.messaging_token)
+            self._save(
+                entry,
+                request.messaging_socket,
+                request.messaging_token,
+                reset_turn=request.source in RESET_SOURCES,
+            )
             self._restore_step(request, entry)
             return SessionStartPresenter.allow()
         bound = self._entry(request.caller_session_id) if request.caller_session_id else None
@@ -62,6 +68,8 @@ class RegisterSessionStartUseCase:
                     session_id=request.session_id,
                     messaging_socket=request.messaging_socket or bound.messaging_socket,
                     messaging_token=request.messaging_token or bound.messaging_token,
+                    last_stop_at=None,
+                    last_outcome_at=None,
                     turn_blocks=0,
                 )
             )
@@ -74,14 +82,24 @@ class RegisterSessionStartUseCase:
             None,
         )
 
-    def _save(self, entry: Session | None, messaging_socket: str | None, messaging_token: str | None) -> None:
-        if entry is None or messaging_socket is None:
+    def _save(
+        self,
+        entry: Session | None,
+        messaging_socket: str | None,
+        messaging_token: str | None,
+        reset_turn: bool = False,
+    ) -> None:
+        if entry is None:
             return
-        if entry.messaging_socket == messaging_socket and entry.messaging_token == messaging_token:
-            return
-        self._registry.save(
-            replace(entry, messaging_socket=messaging_socket, messaging_token=messaging_token)
-        )
+        changes: dict[str, object] = {}
+        if messaging_socket is not None and (
+            entry.messaging_socket != messaging_socket or entry.messaging_token != messaging_token
+        ):
+            changes = {"messaging_socket": messaging_socket, "messaging_token": messaging_token}
+        if reset_turn and (entry.turn_blocks or entry.last_stop_at or entry.last_outcome_at):
+            changes |= {"last_stop_at": None, "last_outcome_at": None, "turn_blocks": 0}
+        if changes:
+            self._registry.save(replace(entry, **changes))
 
     def _restore_step(self, request: RegisterSessionStartRequest, entry: Session | None) -> None:
         """Step 4: a compaction happened, planned or not, so the session must restore its state.

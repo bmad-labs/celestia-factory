@@ -1,4 +1,5 @@
 import json
+import logging
 import stat
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -286,8 +287,8 @@ def test_should_write_and_read_the_turn_state_when_the_entry_holds_it(tmp_path):
     # Arrange
     sessions_file = tmp_path / "registry" / "sessions.json"
     target = JsonRegistryRepository(sessions_file, lambda: NOW)
-    stopped = datetime(2026, 11, 2, 9, 5, tzinfo=UTC)
-    answered = datetime(2026, 11, 2, 9, 6, tzinfo=UTC)
+    stopped = datetime(2026, 11, 2, 9, 5, 0, 123000, tzinfo=UTC)
+    answered = datetime(2026, 11, 2, 9, 5, 0, 987000, tzinfo=UTC)
     with_turn = replace(SESSION, last_stop_at=stopped, last_outcome_at=answered, turn_blocks=3)
 
     # Act
@@ -296,11 +297,26 @@ def test_should_write_and_read_the_turn_state_when_the_entry_holds_it(tmp_path):
     # Assert
     [entry] = json.loads(sessions_file.read_text())["sessions"]
     assert (entry["last_stop_at"], entry["last_outcome_at"], entry["turn_blocks"]) == (
-        "2026-11-02T09:05:00Z",
-        "2026-11-02T09:06:00Z",
+        "2026-11-02T09:05:00.123Z",
+        "2026-11-02T09:05:00.987Z",
         3,
     )
     assert target.sessions() == [with_turn]
+
+
+def test_should_warn_and_fall_back_when_a_turn_moment_does_not_parse(tmp_path, caplog):
+    # Arrange
+    sessions_file = tmp_path / "sessions.json"
+    sessions_file.write_text(json.dumps({"sessions": [{**ENTRY, "last_stop_at": "yesterday"}]}))
+    target = JsonRegistryRepository(sessions_file)
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        [entry] = target.sessions()
+
+    # Assert
+    assert entry.last_stop_at is None
+    assert "did not parse" in caplog.text
 
 
 def test_should_keep_the_turn_keys_absent_when_the_session_has_no_turn_state(tmp_path):

@@ -603,8 +603,9 @@ Every commit you make in your worktree ends with two trailers:
 ## End every turn with an outcome
 
 Every turn ends with a step you chose: a `SendMessage` to the Agent who should act, a `celestia` write
-(a run move, a request, a Help Request, an Escalation, a decision, a handover, a PR, a comment), or
-`celestia turn done --reason "<why>"` when nothing comes next.
+(a run move, a push, a request, a Help Request, an Escalation, a decision, a handover, a PR, a comment,
+an issue, a holdout result, a review verdict, a wiki write), or `celestia turn done --reason "<why>"` when
+nothing comes next.
 
 Never ask the User in your pane; the User reads only GitHub.
 

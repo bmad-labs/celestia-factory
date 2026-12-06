@@ -10,6 +10,7 @@ from celestia.shared.domain.rules.turn_outcome import (
     REASON_LIMIT,
     UNSETTLED_REASON_LIMIT,
     escalation_opened_since,
+    may_escalate,
     no_outcome_reason,
     outcome_commands,
     question_reason,
@@ -18,14 +19,49 @@ from celestia.shared.domain.rules.turn_outcome import (
 
 NOW = datetime(2026, 12, 6, 2, 41, tzinfo=UTC)
 WRITES = {"agent.push", "agent.pr.open", "agent.comment", "agent.issue.open"}
-NOT_OUTCOMES = {
-    "agent.diary.add",
-    "agent.memory.add",
-    "agent.inbox",
-    "agent.session-log",
-    "agent.final-save",
-    "agent.channel.create",
-}
+EXPECTED_OUTCOMES = frozenset(
+    {
+        "agent.handover.write",
+        "agent.turn.done",
+        "agent.wiki.propose",
+        "agent.wiki.write",
+        "agent.wiki.decline",
+        "agent.channel.post",
+        "agent.help-request.open",
+        "agent.help-request.reply",
+        "agent.help-request.move-up",
+        "agent.escalation.open",
+        "agent.decision.record",
+        "agent.run.set",
+        "agent.holdout.result",
+        "agent.review.verdict",
+        "agent.request",
+        "agent.board.status",
+        "agent.push",
+        "agent.pr.open",
+        "agent.comment",
+        "agent.issue.open",
+        "hook.message-sent",
+    }
+)
+NOT_OUTCOMES = frozenset(
+    {
+        "agent.diary.add",
+        "agent.memory.add",
+        "agent.memory.list",
+        "agent.memory.retire",
+        "agent.inbox",
+        "agent.records.tail",
+        "agent.records.search",
+        "agent.records.show",
+        "agent.session-log",
+        "agent.final-save",
+        "agent.contacts.set",
+        "agent.channel.create",
+        "agent.channel.add-member",
+        "agent.worktree.list",
+    }
+)
 
 
 def _row(key: str, summary: str = "", settled_by: tuple[str, ...] = ()) -> Obligation:
@@ -51,8 +87,7 @@ def test_should_hold_every_github_write_when_the_outcome_set_is_read():
     # Assert
     assert found == WRITES
     assert absent == set()
-    assert "agent.turn.done" in outcomes
-    assert "hook.message-sent" in outcomes
+    assert outcomes == EXPECTED_OUTCOMES
 
 
 def test_should_list_the_role_commands_in_catalog_order_when_the_role_is_read():
@@ -99,6 +134,62 @@ def test_should_stay_within_the_schema_limit_when_many_rows_and_commands_are_nam
 
     # Assert
     assert len(result) <= REASON_LIMIT
+    assert "celestia turn done" in result
+    assert "--reason" in result
+    assert "Decide the next step" in result
+
+
+def test_should_keep_every_row_key_when_the_summaries_are_cut():
+    # Arrange
+    rows = [_row(f"run:todo-cli.{number}:validating:{number}", summary="x" * 300) for number in range(5)]
+
+    # Act
+    result = no_outcome_reason(Role.DELIVERY_MANAGER, rows)
+
+    # Assert
+    assert all(f"run:todo-cli.{number}:validating:{number}" in result for number in range(5))
+    assert "x" * 300 not in result
+
+
+def test_should_name_the_escalation_for_a_role_that_may_open_one():
+    # Arrange
+    target = question_reason
+
+    # Act
+    result = target(Role.DELIVERY_MANAGER)
+
+    # Assert
+    assert result == (
+        "This turn asks the User a question. The User reads only GitHub. Ask the Agent that owns the answer "
+        "with SendMessage, or open an Escalation with celestia escalation open."
+    )
+
+
+def test_should_leave_the_escalation_out_for_a_role_that_may_not_open_one():
+    # Arrange
+    target = question_reason
+
+    # Act
+    result = target(Role.PO)
+
+    # Assert
+    assert result == (
+        "This turn asks the User a question. The User reads only GitHub. Ask the Agent that owns the answer "
+        "with SendMessage."
+    )
+
+
+def test_should_hold_the_escalation_for_the_three_roles_that_may_open_one():
+    # Arrange
+    target = may_escalate
+
+    # Act
+    allowed = {role for role in Role if target(role)}
+    refused = {role for role in Role if not target(role)}
+
+    # Assert
+    assert allowed == {Role.DELIVERY_MANAGER, Role.REVIEW_LEAD, Role.OPERATIONS_DIRECTOR}
+    assert refused == {Role.PO, Role.ARCHITECT, Role.DEV, Role.VALIDATOR}
 
 
 def test_should_read_one_line_when_the_eighth_block_writes_the_unsettled_reason():
@@ -165,13 +256,11 @@ def test_should_answer_the_question_rule_when_the_question_reason_is_read():
     target = question_reason
 
     # Act
-    result = target()
+    result = target(Role.REVIEW_LEAD)
 
     # Assert
-    assert result == (
-        "This turn asks the User a question. The User reads only GitHub. Ask the Agent that owns the answer "
-        "with SendMessage, or open an Escalation with celestia escalation open."
-    )
+    assert result.startswith("This turn asks the User a question.")
+    assert "open an Escalation with celestia escalation open" in result
 
 
 def _record(kind: str, at: datetime, agent: str = "delivery-manager"):

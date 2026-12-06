@@ -2,7 +2,19 @@
 
 import pytest
 
-from celestia.shared.domain.rules.user_question import QUESTION_PHRASES, asks_the_user
+from celestia.shared.domain.rules.user_question import asks_the_user
+
+PHRASES = (
+    "should i",
+    "shall i",
+    "do you want",
+    "would you like",
+    "let me know",
+    "please confirm",
+    "can you confirm",
+    "your call",
+    "which do you prefer",
+)
 
 
 def test_should_find_a_question_when_the_last_paragraph_ends_with_a_question_mark():
@@ -62,12 +74,45 @@ def test_should_find_nothing_when_the_text_is_a_report():
 
 @pytest.mark.parametrize(
     "phrase",
-    QUESTION_PHRASES,
-    ids=[phrase.replace(" ", "-") for phrase in QUESTION_PHRASES],
+    PHRASES,
+    ids=[phrase.replace(" ", "-") for phrase in PHRASES],
 )
 def test_should_find_a_question_when_the_paragraph_holds_a_handoff_phrase(phrase):
     # Arrange
     text = f"The build is green. {phrase.capitalize()} this one with the Release Lead."
+
+    # Act
+    result = asks_the_user(text)
+
+    # Assert
+    assert result is True
+
+
+def test_should_find_a_question_when_a_horizontal_rule_follows_it():
+    # Arrange
+    text = "Should I wait for the verdict?\n\n---"
+
+    # Act
+    result = asks_the_user(text)
+
+    # Assert
+    assert result is True
+
+
+def test_should_find_a_question_when_a_footnote_definition_follows_it():
+    # Arrange
+    text = "Should I wait for the verdict?\n\n[^1]: the run log at 02:41."
+
+    # Act
+    result = asks_the_user(text)
+
+    # Assert
+    assert result is True
+
+
+def test_should_find_a_question_when_a_table_follows_it():
+    # Arrange
+    text = "Should I wait for the verdict?\n\n| Story | State |\n| --- | --- |\n| todo-cli.1 | reviewing |"
 
     # Act
     result = asks_the_user(text)

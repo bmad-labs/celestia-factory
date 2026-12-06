@@ -1,7 +1,8 @@
 """FR-34, FR-17, AD-26: the Stop contract, checked once per turn end.
 
 The runner counts its own blocks, because Claude Code's cap of 8 restarts at every tool call (RD-15). The
-guarding module never reads a record; the hook only calls this use case through the socket.
+guarding module never reads a record; the hook only calls this use case through the socket. The allow path
+reads no log: only a question reads the Escalation log, and only a block builds the obligation rows.
 """
 
 import logging
@@ -37,7 +38,7 @@ from celestia.utils.factory_error import FactoryError
 
 # The runner's own cap: a turn that reached it is let go and its open rows turn overdue (RD-15).
 TURN_BLOCK_LIMIT = 8
-ESCALATIONS = "escalations.jsonl"
+ESCALATIONS = "escalations"
 TURN_ENDED = "turn.ended"
 TURNS = "turns"
 RUNNER = "runner"
@@ -67,33 +68,37 @@ class CheckTurnOutcomeUseCase:
         self._now = now
 
     def execute(self, request: CheckTurnOutcomeRequest) -> TurnCheckResponse:
-        entry = self._entry(request)
+        sessions = tuple(self._registry.sessions())
+        entry = self._entry(request, sessions)
         if request.background_tasks > 0:
             return TurnCheckResponse.allow()
         since = entry.last_stop_at or entry.started_at
         has_outcome = entry.last_outcome_at is not None and entry.last_outcome_at > since
         question = asks_the_user(request.last_assistant_message)
-        logs = read_obligation_logs(self._records)
-        escalated = escalation_opened_since(logs.get(ESCALATIONS, ()), entry.agent_id, since)
-        rows = self._rows(entry, logs)
-        if has_outcome and (not question or escalated):
-            self._registry.save(replace(entry, last_stop_at=self._now(), turn_blocks=0))
+        if has_outcome and not question:
+            self._allow(entry)
             return TurnCheckResponse.allow()
         if has_outcome:
-            headline, reason = QUESTION_HEADLINE, question_reason()
+            if self._escalated(entry, since):
+                self._allow(entry)
+                return TurnCheckResponse.allow()
+            headline, reason, rows = QUESTION_HEADLINE, question_reason(entry.role), ()
         else:
+            rows = self._rows(entry, sessions)
             headline, reason = NO_OUTCOME_HEADLINE, no_outcome_reason(entry.role, rows)
         blocks = entry.turn_blocks + 1
         if blocks < TURN_BLOCK_LIMIT:
             self._registry.save(replace(entry, turn_blocks=blocks))
             return TurnCheckResponse.blocked(reason)
-        self._registry.save(replace(entry, last_stop_at=self._now(), turn_blocks=0))
+        if not rows:
+            rows = self._rows(entry, sessions)
+        self._allow(entry)
         self._write_unsettled(entry, headline, rows)
         return TurnCheckResponse.allow()
 
-    def _entry(self, request: CheckTurnOutcomeRequest) -> Session:
+    def _entry(self, request: CheckTurnOutcomeRequest, sessions: Sequence[Session]) -> Session:
         entry = next(
-            (session for session in self._registry.sessions() if session.session_id == request.session_id),
+            (session for session in sessions if session.session_id == request.session_id),
             None,
         )
         if (
@@ -104,15 +109,26 @@ class CheckTurnOutcomeUseCase:
             raise FactoryError(ErrorCode.SESSION_NOT_FACTORY, "Unknown session")
         return entry
 
-    def _rows(self, entry: Session, logs) -> tuple[Obligation, ...]:
+    def _allow(self, entry: Session) -> None:
+        self._registry.save(replace(entry, last_stop_at=self._now(), turn_blocks=0))
+
+    def _escalated(self, entry: Session, since: datetime) -> bool:
+        """Read the Escalation log, and only when the message asks a question."""
+        path = record_source(ESCALATIONS)
+        if path is None:
+            return False
+        return escalation_opened_since(self._records.records(path), entry.agent_id, since)
+
+    def _rows(self, entry: Session, sessions: Sequence[Session]) -> tuple[Obligation, ...]:
         """The open rows this Agent owns, in the projection's order; a config or log fault reads none."""
         try:
             settings = self._config.load().factory.timeouts
         except (FactoryError, OSError, KeyError, ValueError) as error:
             logger.warning("factory.toml did not read; the turn reason names no row: %s", error)
             settings = TimeoutSettings()
+        logs = read_obligation_logs(self._records)
         try:
-            rows = open_obligations(logs, self._registry.sessions(), settings, self._now())
+            rows = open_obligations(logs, sessions, settings, self._now())
         except (FactoryError, OSError, KeyError, ValueError) as error:
             logger.warning("the obligation projection did not read; the reason names no row: %s", error)
             return ()
