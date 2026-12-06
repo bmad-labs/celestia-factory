@@ -97,7 +97,7 @@ stories:
     unit: spec-todo-cli
     title: Remove every task with `todo clear`
     kind: feature
-    depends_on: ["todo-cli.4"]
+    depends_on: []
     touches: ["todo/**"]
     blueprint_refs:
       - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
@@ -110,7 +110,7 @@ stories:
     unit: spec-todo-cli
     title: Print total and done counts with `todo stats`
     kind: feature
-    depends_on: ["todo-cli.5"]
+    depends_on: []
     touches: ["todo/**"]
     blueprint_refs:
       - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
