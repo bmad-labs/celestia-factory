@@ -55,12 +55,14 @@ class RegisterSessionStartUseCase:
             return SessionStartPresenter.allow()
         bound = self._entry(request.caller_session_id) if request.caller_session_id else None
         if request.source == SOURCE_CLEAR and bound is not None and marker_allows(request.marker, bound):
+            # A `/clear` starts a new turn; a `compact` stays in the turn it left, so only this report resets.
             self._registry.save(
                 replace(
                     bound,
                     session_id=request.session_id,
                     messaging_socket=request.messaging_socket or bound.messaging_socket,
                     messaging_token=request.messaging_token or bound.messaging_token,
+                    turn_blocks=0,
                 )
             )
             return SessionStartPresenter.allow()

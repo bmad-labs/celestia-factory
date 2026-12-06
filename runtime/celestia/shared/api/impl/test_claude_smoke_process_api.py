@@ -58,6 +58,8 @@ def test_should_start_the_session_as_a_tmux_windows_command_with_the_launch_argv
         "--setting-sources",
         "project",
         "--strict-mcp-config",
+        "--disallowedTools",
+        "AskUserQuestion",
         "--permission-mode",
         "acceptEdits",
         "--model",

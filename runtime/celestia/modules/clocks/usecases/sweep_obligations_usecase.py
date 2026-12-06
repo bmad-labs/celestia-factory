@@ -29,19 +29,13 @@ from celestia.shared.domain.rules.health_digest import (
     OBLIGATION_KEY,
     request_key,
 )
-from celestia.shared.domain.rules.inbox import ACKED, ITEM, NOTICE, inbox_log, notice, summary
+from celestia.shared.domain.rules.inbox import NOTICE, inbox_log, notice, summary
 from celestia.shared.domain.rules.obligations import open_obligations, overdue_actions
+from celestia.shared.files.repositories.obligation_logs import read_obligation_logs
 from celestia.utils.factory_error import FactoryError
 
 logger = logging.getLogger(__name__)
 
-AGENT_INBOXES = ("agents/*/inbox.jsonl", "labs/lab-*/agents/*/inbox.jsonl")
-AGENT_TURNS = ("agents/*/turns.jsonl", "labs/lab-*/agents/*/turns.jsonl")
-RUN_STATES = "runs/*/state.jsonl"
-HOLDOUTS = "runs/*/holdouts.jsonl"
-CHANNELS = ("channels/*.jsonl", "labs/lab-*/channels/*.jsonl")
-OUTCOMES = ("requests.jsonl", "help/requests.jsonl", "decisions.jsonl")
-PUSHES = "pushes.jsonl"
 ESCALATIONS = "escalations.jsonl"
 OBLIGATIONS = "obligations.jsonl"
 SETTLES = {
@@ -92,7 +86,7 @@ class SweepObligationsUseCase:
         except (FactoryError, OSError, KeyError, ValueError) as error:
             logger.warning("factory.toml did not read; the sweep waits: %s", error)
             return ClockResponse(())
-        logs = self._read_logs()
+        logs = read_obligation_logs(self._records)
         try:
             sessions = tuple(self._registry.sessions())
         except (FactoryError, OSError, KeyError, ValueError) as error:
@@ -224,35 +218,6 @@ class SweepObligationsUseCase:
             logger.warning("registry/health.json did not read: %s", error)
             return ()
 
-    def _read_logs(self) -> dict[str, list[Record]]:
-        logs: dict[str, list[Record]] = {}
-        for pattern in (*AGENT_INBOXES, *AGENT_TURNS, RUN_STATES, HOLDOUTS):
-            for path in self._paths(pattern):
-                logs[path] = self._read(path)
-        for path in (PUSHES, ESCALATIONS, OBLIGATIONS):
-            logs[path] = self._read(path)
-        if _needs_outcomes(logs):
-            for path in OUTCOMES:
-                logs[path] = self._read(path)
-            for pattern in CHANNELS:
-                for path in self._paths(pattern):
-                    logs[path] = self._read(path)
-        return logs
-
-    def _paths(self, pattern: str) -> tuple[str, ...]:
-        try:
-            return self._records.log_paths(pattern)
-        except (FactoryError, OSError, KeyError, ValueError) as error:
-            logger.warning("%s did not list: %s", pattern, error)
-            return ()
-
-    def _read(self, path: str) -> list[Record]:
-        try:
-            return self._records.records(path)
-        except (FactoryError, OSError, KeyError, ValueError) as error:
-            logger.warning("%s did not read: %s", path, error)
-            return []
-
     def _ring_summary(self, row: Obligation, names: Mapping[str, str]) -> str:
         """The ring names the owner and the ask, and the Story when the row is about one."""
         owner = self._display_name(names, row.owner)
@@ -304,23 +269,3 @@ def _stories(logs: Mapping[str, Sequence[Record]]) -> set[str]:
         for path in logs
         if PurePosixPath(path).name == "state.jsonl" and PurePosixPath(path).parent.parent.name == "runs"
     }
-
-
-def _needs_outcomes(logs: Mapping[str, Sequence[Record]]) -> bool:
-    """True when some item has an ack and may still need an outcome, so the outcome logs are read."""
-    for path, records in logs.items():
-        if PurePosixPath(path).name != "inbox.jsonl":
-            continue
-        acked = {
-            item_id
-            for record in records
-            if record.kind == ACKED
-            for item_id in record.fields.get("items", ())
-            if isinstance(item_id, str)
-        }
-        for record in records:
-            if record.kind != ITEM or record.id not in acked:
-                continue
-            if record.fields.get("item") not in (NOTICE, HEALTH_ITEM):
-                return True
-    return False

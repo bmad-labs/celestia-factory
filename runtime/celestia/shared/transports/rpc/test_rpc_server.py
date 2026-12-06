@@ -34,6 +34,13 @@ CHANNEL_POST = {
     "topic": "Holdout",
     "text": "Read .ai-aftifacts/planning-artifacts/holdouts/HS-07.md",
 }
+CHANNEL_MESSAGE = {
+    "request_id": "po:channel:0002",
+    "channel": "general",
+    "to": ["architect"],
+    "topic": "Review",
+    "text": "PR 42 is ready for the verdict",
+}
 
 
 def _echo(caller, params):
@@ -65,12 +72,19 @@ METHODS = {
 
 
 @contextmanager
-def serving(bind_caller, methods=METHODS, executor=None):
+def serving(bind_caller, methods=METHODS, executor=None, on_outcome=None):
     """Runs the server on its own event loop thread, as the runner does."""
     loop = asyncio.new_event_loop()
     executor = executor or ThreadPoolExecutor(max_workers=1)
     target = RpcServer(
-        SOCKET, methods, bind_caller, executor, LOCK, JsonschemaValidator(), frozenset({"control.status"})
+        SOCKET,
+        methods,
+        bind_caller,
+        executor,
+        LOCK,
+        JsonschemaValidator(),
+        frozenset({"control.status"}),
+        on_outcome=on_outcome,
     )
     thread = threading.Thread(target=loop.run_forever, daemon=True)
     thread.start()
@@ -502,3 +516,45 @@ def test_should_refuse_with_cf201_when_a_lab_agent_declines_a_wiki_proposal():
 
     # Assert
     assert result == {"status": "refused", "code": "CF201", "message": "Your Role cannot use this command"}
+
+
+def test_should_mark_an_outcome_when_an_outcome_method_answers_ok():
+    # Arrange
+    marked = []
+    with serving(_agent, on_outcome=lambda caller, method: marked.append((caller.agent_id, method))):
+        target = RunnerRpcApi(SOCKET)
+
+        # Act
+        result = target.call("agent.channel.post", CHANNEL_MESSAGE)
+
+    # Assert
+    assert result["status"] == "ok"
+    assert marked == [("lab-1-dev", "agent.channel.post")]
+
+
+def test_should_mark_nothing_when_a_read_method_answers():
+    # Arrange
+    marked = []
+    with serving(_agent, on_outcome=lambda caller, method: marked.append(method)):
+        target = RunnerRpcApi(SOCKET)
+
+        # Act
+        result = target.call("agent.inbox", {})
+
+    # Assert
+    assert result["status"] == "ok"
+    assert marked == []
+
+
+def test_should_mark_nothing_when_the_method_is_refused():
+    # Arrange
+    marked = []
+    with serving(_agent, on_outcome=lambda caller, method: marked.append(method)):
+        target = RunnerRpcApi(SOCKET)
+
+        # Act
+        result = target.call("agent.worktree.list", {"lab_id": "lab-1"})
+
+    # Assert
+    assert result["code"] == "CF201"
+    assert marked == []

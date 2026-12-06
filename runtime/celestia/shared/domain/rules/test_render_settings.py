@@ -366,7 +366,7 @@ def test_should_register_the_guards_and_the_doorbell_with_their_timeouts_when_a_
                     {
                         "type": "command",
                         "command": f"{HOME}/bin/celestia-hook stop",
-                        "timeout": 5,
+                        "timeout": 10,
                     }
                 ]
             }

@@ -12,7 +12,9 @@ def rpc_methods(
     return {
         "hook.session-start": controller.hook_session_start,
         "hook.pre-compact": controller.hook_pre_compact,
+        "hook.turn-check": controller.hook_turn_check,
         "agent.final-save": controller.final_save,
+        "agent.turn.done": controller.turn_done,
     }
 
 

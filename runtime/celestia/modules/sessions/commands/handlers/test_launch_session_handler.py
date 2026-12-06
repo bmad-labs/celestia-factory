@@ -218,6 +218,8 @@ def test_should_open_the_factory_tab_register_the_pane_pid_and_record_the_start_
         "--setting-sources",
         "project",
         "--strict-mcp-config",
+        "--disallowedTools",
+        "AskUserQuestion",
         "--permission-mode",
         "acceptEdits",
         "--model",

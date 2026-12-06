@@ -34,3 +34,9 @@ class Session:
     # Set from a `holdout-read` guard alert: this transcript holds holdout text, so no Role but the App
     # Validator resumes it (AD-10).
     holdout_read: bool = False
+    # The last allowed `Stop`; None reads as `started_at` (AD-26).
+    last_stop_at: datetime | None = None
+    # The newest outcome the transport marked for this session (RD-14).
+    last_outcome_at: datetime | None = None
+    # Blocks of the current turn, counted by the runner (RD-15); `/clear` restarts them, `compact` does not.
+    turn_blocks: int = 0

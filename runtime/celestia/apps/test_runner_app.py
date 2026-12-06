@@ -650,7 +650,7 @@ def test_should_launch_the_five_shared_agents_in_tmux_and_bind_each_pane_pid_whe
             "--",
         ]
         assert command[1] == "--session-id"
-        assert command[3:13] == [
+        assert command[3:15] == [
             "--name",
             display_name,
             "--settings",
@@ -658,6 +658,8 @@ def test_should_launch_the_five_shared_agents_in_tmux_and_bind_each_pane_pid_whe
             "--setting-sources",
             "project",
             "--strict-mcp-config",
+            "--disallowedTools",
+            "AskUserQuestion",
             "--permission-mode",
             "acceptEdits",
             "--model",

@@ -79,6 +79,9 @@ def _session(entry: dict) -> Session:
         profile=Profile.from_document(entry.get("profile")),
         story_id=_text_or_none(entry.get("story_id")),
         holdout_read=entry.get("holdout_read") is True,
+        last_stop_at=_moment_or_none(entry.get("last_stop_at")),
+        last_outcome_at=_moment_or_none(entry.get("last_outcome_at")),
+        turn_blocks=_integer_or_zero(entry.get("turn_blocks")),
     )
 
 
@@ -107,6 +110,12 @@ def _entry(session: Session) -> dict[str, Any]:
         entry["story_id"] = session.story_id
     if session.holdout_read:
         entry["holdout_read"] = True
+    if session.last_stop_at is not None:
+        entry["last_stop_at"] = _date(session.last_stop_at)
+    if session.last_outcome_at is not None:
+        entry["last_outcome_at"] = _date(session.last_outcome_at)
+    if session.turn_blocks != 0:
+        entry["turn_blocks"] = session.turn_blocks
     return entry
 
 
@@ -123,6 +132,22 @@ def _integer(value: Any) -> int:
     if not isinstance(value, int) or isinstance(value, bool):
         raise TypeError(f"{value!r} is not an integer")
     return value
+
+
+def _integer_or_zero(value: Any) -> int:
+    """A turn-state count that a file from before Story 9.19 does not hold."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
+
+
+def _moment_or_none(value: Any) -> datetime | None:
+    """A turn-state moment that a file from before Story 9.19 does not hold."""
+    if not isinstance(value, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
 
 
 def _date(moment: datetime) -> str:

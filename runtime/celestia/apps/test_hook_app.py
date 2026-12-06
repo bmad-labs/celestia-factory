@@ -47,31 +47,41 @@ OK = {"status": "ok", "code": "CF000", "message": "Done", "data": {"recorded": 1
 
 
 @contextmanager
-def stub_runner(socket_path: Path, answer=None):
-    """Accepts one call on the home's socket and answers with `result`; records every call."""
+def stub_runner(socket_path: Path, answer=None, answers=None):
+    """Accepts calls on the home's socket and answers by method; records every call."""
     listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     listener.bind(str(socket_path))
     listener.listen(1)
+    listener.settimeout(0.1)
     calls: list[dict] = []
+    done = threading.Event()
 
     def serve():
-        connection, _ = listener.accept()
-        with connection:
-            data = b""
-            while b"\n" not in data:
-                chunk = connection.recv(65536)
-                if not chunk:
-                    return
-                data += chunk
-            calls.append(json.loads(data.split(b"\n")[0]))
-            reply = answer if answer is not None else OK
-            connection.sendall((json.dumps({"jsonrpc": "2.0", "id": 1, "result": reply}) + "\n").encode())
+        while not done.is_set():
+            try:
+                connection, _ = listener.accept()
+            except TimeoutError:
+                continue
+            with connection:
+                data = b""
+                while b"\n" not in data:
+                    chunk = connection.recv(65536)
+                    if not chunk:
+                        break
+                    data += chunk
+                if not data:
+                    continue
+                request = json.loads(data.split(b"\n")[0])
+                calls.append(request)
+                reply = (answers or {}).get(request["method"], answer if answer is not None else OK)
+                connection.sendall((json.dumps({"jsonrpc": "2.0", "id": 1, "result": reply}) + "\n").encode())
 
     thread = threading.Thread(target=serve, daemon=True)
     thread.start()
     try:
         yield calls
     finally:
+        done.set()
         thread.join(5)
         listener.close()
 
@@ -479,9 +489,10 @@ def test_should_ask_the_runner_to_read_the_build_result_when_the_dev_agent_pane_
     exit_code, stdout, calls = _main("stop", hook_input, home, environment)
 
     # Assert
-    [(method, params)] = [(call["method"], call["params"]) for call in calls]
+    methods = [call["method"] for call in calls]
     assert (exit_code, stdout) == (0, "")
-    assert (method, params) == ("hook.stop", {"session_id": SESSION})
+    assert methods == ["hook.turn-check", "hook.stop"]
+    assert calls[1]["params"] == {"session_id": SESSION}
 
 
 def test_should_stay_silent_and_report_nothing_when_a_shared_agents_pane_stops(home):
