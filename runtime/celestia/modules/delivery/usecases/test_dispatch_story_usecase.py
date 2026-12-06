@@ -10,7 +10,7 @@ from celestia.modules.delivery.usecases.dispatch_story_usecase import TRASH, Dis
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeRegistry
 from celestia.shared.api.impl.git_cli_api import GitCliApi
-from celestia.shared.api.impl.git_test_repos import make_origin, run_git
+from celestia.shared.api.impl.git_test_repos import make_origin, push_change, run_git
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
@@ -226,6 +226,46 @@ def test_should_create_a_setup_worktree_from_main_and_record_kind_setup_when_the
     assert ("worktree_add", world.home.work, world.worktree, branch, main) in world.git.calls
     [entry] = _worktrees(world)["worktrees"]
     assert (entry["kind"], entry["branch"]) == ("setup", branch)
+
+
+def test_should_copy_the_plan_spec_untracked_when_a_setup_story_is_dispatched(tmp_path):
+    # Arrange: the plan tree holds the Story spec; the setup branch starts from `main`, which does not.
+    origin = make_origin(tmp_path)
+    main = run_git("rev-parse", "main", cwd=origin).strip()
+    text = "---\nstatus: 'ready-for-dev'\n---\n\n# Set the toolchain\n"
+    push_change(origin, "staging", SPEC, text, tmp_path / "staging-change", start="main")
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=GitCliApi(), claim=main)
+    world.git.clone(str(origin), world.home.work, "token")
+
+    # Act
+    world.target.execute(_claim())
+
+    # Assert
+    assert (world.worktree / SPEC).read_text() == text
+    assert SPEC in run_git("ls-files", "--others", "--exclude-standard", cwd=world.worktree).splitlines()
+    assert SPEC not in run_git("ls-tree", "-r", "--name-only", "HEAD", cwd=world.worktree).splitlines()
+
+
+def test_should_not_copy_the_plan_spec_when_the_story_is_a_feature(tmp_path):
+    # Arrange: the same plan tree; a feature Story is dispatched unchanged.
+    origin = make_origin(tmp_path)
+    main = run_git("rev-parse", "main", cwd=origin).strip()
+    push_change(
+        origin,
+        "staging",
+        SPEC,
+        "---\nstatus: 'ready-for-dev'\n---\n",
+        tmp_path / "staging-change",
+        start="main",
+    )
+    world = _world(tmp_path, git=GitCliApi(), claim=main)
+    world.git.clone(str(origin), world.home.work, "token")
+
+    # Act
+    world.target.execute(_claim())
+
+    # Assert
+    assert not (world.worktree / SPEC).exists()
 
 
 def test_should_reuse_the_setup_worktree_when_a_second_dispatch_finds_its_branch(tmp_path):
