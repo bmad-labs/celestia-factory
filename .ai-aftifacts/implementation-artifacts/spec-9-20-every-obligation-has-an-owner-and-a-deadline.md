@@ -237,12 +237,12 @@ waits" today; correct it.
 
 ## Verification
 
-Built. Fix round 1 is commit `1ad96b30fcd38276a1fa47cf60d65ac88c88d082`. The four gates pass:
-ruff format `1159 files already formatted`; ruff check `All checks passed!`; pytest `6823 passed`;
+Built. Fix round 2 is commit `7eba93697ce603c9d370b952f19111e65b0e4d28`. The four gates pass:
+ruff format `1159 files already formatted`; ruff check `All checks passed!`; pytest `6831 passed`;
 `node --test "installer/**/test_*.mjs"` `37 passed`. The design renders pass: 44 records, 25 catalog
 names and 49 API methods. `check_records_negative.py` reports `492` cases and `0` wrongly accepted.
 `validate_json.py` keeps the same six pre-existing `obligation.overdue` and `turn.ended` example
-failures as base `42232b30`; they are recorded in `deferred-work.md`. The R1-2, R1-4, R1-23 and R1-24
-mutants turn their named tests red. The fix report is `report-builder-9-20-fix1.md`.
+failures as base `42232b30`; they are recorded in `deferred-work.md`. The R2-1, R2-2, R2-4 and R2-11
+mutants turn their named tests red. The fix report is `report-builder-9-20-fix2.md`.
 
 UAT: not run. The verifier owns `TC-9.20-01`.
