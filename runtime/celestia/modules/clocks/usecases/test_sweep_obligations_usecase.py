@@ -15,7 +15,7 @@ from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.escalation_kind import EscalationKind
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
-from celestia.shared.domain.rules.health_digest import OBLIGATION_KEY, OBLIGATION_OVERDUE
+from celestia.shared.domain.rules.health_digest import OBLIGATION_KEY, OBLIGATION_OVERDUE, request_key
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.types.awake_duration import AwakeDuration
 from celestia.shared.domain.types.health_problem import HealthProblem
@@ -87,6 +87,14 @@ class FakeRecords:
     def find_by_request_id(self, path, request_id):
         return self._first.get((path, request_id))
 
+    def remove(self, path, request_id):
+        """Drop one record, as a crash between its item and its marker leaves the store."""
+        record = self._first.pop((path, request_id), None)
+        if record is None:
+            return
+        self.paths[path] = [entry for entry in self.paths.get(path, ()) if entry is not record]
+        self.appended = [(saved, entry) for saved, entry in self.appended if entry is not record]
+
 
 class FakeHealth:
     def __init__(self, problems=()) -> None:
@@ -105,9 +113,12 @@ class FakeHealth:
 class FakeBus:
     def __init__(self) -> None:
         self.commands = []
+        self.failures: list[Exception] = []
 
     def execute(self, command):
         self.commands.append(command)
+        if self.failures:
+            raise self.failures.pop(0)
 
 
 class FakeConfig:
@@ -155,7 +166,11 @@ def _heldout(at: datetime) -> Record:
 
 
 def _r10_seed() -> dict[str, list[Record]]:
-    """The R10 evidence: the validation pass, the Validator's message, and the DM's answer."""
+    """The R10 evidence: the validation pass, the Validator's message, and the DM's answer.
+
+    Source: `tests/uat/run/2026-12-06-03/evidence/final/runs/todo-cli.1.state.jsonl` lines 1-4. The
+    holdout pass at `02:40:45` is `tests/uat/run/2026-12-06-03/log.md:28`.
+    """
     return {
         f"runs/{STORY}/state.jsonl": [
             _move("claimed", datetime(2026, 12, 6, 2, 31, 1, 593000, tzinfo=UTC), _record_id("c0d9", 1)),
@@ -378,11 +393,14 @@ def test_should_write_nothing_twice_when_the_loop_replays():
 
     # Act
     target.execute(SweepObligationsRequest())
-    after_first = len(records.appended), len(_overdue_records(records))
+    [first] = _overdue_records(records)
+    records.remove("obligations.jsonl", first.request_id)
+    clock.advance(60)
     target.execute(SweepObligationsRequest())
 
     # Assert
-    assert (len(records.appended), len(_overdue_records(records))) == after_first == (2, 1)
+    assert len(_inbox(records, "delivery-manager")) == 1
+    assert len(_overdue_records(records)) == 1
 
 
 def test_should_go_on_with_other_rows_when_one_ring_fails():
@@ -424,6 +442,22 @@ def test_should_go_on_with_other_rows_when_one_ring_fails():
 def test_should_write_no_ring_after_a_late_outcome():
     # Arrange
     state = _validating_logs()
+    ring = Record.create(
+        "runner",
+        OBLIGATION_OVERDUE,
+        request_key(VALIDATING_KEY, "1"),
+        {
+            "obligation": VALIDATING_KEY,
+            "owner": "delivery-manager",
+            "opened_by": VALIDATING_ID,
+            "deadline": (NOW - timedelta(minutes=10)).isoformat(timespec="seconds").replace("+00:00", "Z"),
+            "action": "rering",
+            "attempt": 1,
+            "story_id": STORY,
+        },
+        NOW - timedelta(minutes=5),
+    )
+    state["obligations.jsonl"] = [ring]
     state[f"runs/{STORY}/state.jsonl"].append(
         _move("reviewing", NOW - timedelta(minutes=2), _record_id("49bd", 9), SHA)
     )
@@ -438,8 +472,15 @@ def test_should_write_no_ring_after_a_late_outcome():
 
     # Assert
     assert [
-        record for record in _overdue_records(records) if VALIDATING_KEY == record.fields["obligation"]
-    ] == []
+        record
+        for record in records.records("obligations.jsonl")
+        if VALIDATING_KEY == record.fields["obligation"]
+    ] == [ring]
+    assert [
+        record.fields["action"]
+        for record in records.records("obligations.jsonl")
+        if VALIDATING_KEY == record.fields["obligation"]
+    ] == ["rering"]
 
 
 def test_should_not_ring_a_claimed_row_when_a_restart_cleared_its_refusal_count():
@@ -451,13 +492,216 @@ def test_should_not_ring_a_claimed_row_when_a_restart_cleared_its_refusal_count(
     refusals = DispatchRefusals()
     refusals.refused(STORY)
     refusals.refused(STORY)
-    refusals.dispatched(STORY)
+    refusals.refused(STORY)
     target = _target(records, clock, refusals=refusals)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+    before = [record for record in _overdue_records(records) if ":claimed:" in record.fields["obligation"]]
+    refusals.dispatched(STORY)
+    clock.advance(60)
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert [record.fields["action"] for record in before] == ["rering"]
+    assert [
+        record for record in _overdue_records(records) if ":claimed:" in record.fields["obligation"]
+    ] == before
+
+
+def _unacked_item(at: datetime, item_id: str = "unacked", summary_text: str = "Work waits") -> Record:
+    return Record.create(
+        "runner",
+        "inbox.item",
+        f"item:{item_id}",
+        {"to": "delivery-manager", "item": "message", "ref": "r", "summary": summary_text},
+        at,
+    )
+
+
+def test_should_ring_an_unacked_item_only_rering_cap_times():
+    # Arrange
+    opened_at = NOW - timedelta(minutes=10)
+    item = _unacked_item(opened_at)
+    records = FakeRecords({inbox_log("delivery-manager"): [item]})
+    clock = FakeClock(NOW, {opened_at: timedelta(minutes=10)})
+    target = _target(records, clock, settings=TimeoutSettings(escalate_after_min=1))
+
+    # Act
+    target.execute(SweepObligationsRequest())
+    clock.advance(60)
+    target.execute(SweepObligationsRequest())
+    clock.advance(60)
+    target.execute(SweepObligationsRequest())
+    clock.advance(60)
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert [record.fields["action"] for record in _overdue_records(records)] == [
+        "rering",
+        "rering",
+        "health",
+        "escalation",
+    ]
+    assert len(_inbox(records, "delivery-manager")) == 2
+    assert {record.fields["obligation"] for record in _overdue_records(records)} == {f"item:{item.id}"}
+
+
+def test_should_retry_the_escalation_when_the_first_open_fails():
+    # Arrange
+    opened_at = NOW - timedelta(minutes=30)
+    item = _unacked_item(opened_at)
+    deadline = opened_at + timedelta(minutes=10)
+    done = [
+        Record.create(
+            "runner",
+            OBLIGATION_OVERDUE,
+            request_key(f"item:{item.id}", f"{attempt}"),
+            {
+                "obligation": f"item:{item.id}",
+                "owner": "delivery-manager",
+                "opened_by": item.id,
+                "deadline": deadline.isoformat(timespec="seconds").replace("+00:00", "Z"),
+                "action": "rering",
+                "attempt": attempt,
+            },
+            NOW - timedelta(minutes=2),
+        )
+        for attempt in (1, 2)
+    ]
+    done.append(
+        Record.create(
+            "runner",
+            OBLIGATION_OVERDUE,
+            request_key(f"item:{item.id}", "health"),
+            {
+                "obligation": f"item:{item.id}",
+                "owner": "delivery-manager",
+                "opened_by": item.id,
+                "deadline": deadline.isoformat(timespec="seconds").replace("+00:00", "Z"),
+                "action": "health",
+                "attempt": 2,
+            },
+            NOW - timedelta(minutes=1),
+        )
+    )
+    records = FakeRecords(
+        {
+            inbox_log("delivery-manager"): [item],
+            "obligations.jsonl": done,
+        }
+    )
+    clock = FakeClock(NOW, {opened_at: timedelta(minutes=30), deadline: timedelta(minutes=20)})
+    bus = FakeBus()
+    bus.failures = [FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "GitHub is down")]
+    target = _target(records, clock, bus=bus, settings=TimeoutSettings(escalate_after_min=1))
+
+    # Act
+    target.execute(SweepObligationsRequest())
+    after_failure = [
+        record for record in _overdue_records(records) if record.fields["action"] == "escalation"
+    ]
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert after_failure == []
+    assert [record.fields["action"] for record in _overdue_records(records)].count("escalation") == 1
+    assert len(bus.commands) == 2
+
+
+def test_should_name_the_owner_display_name_in_the_ring_and_the_escalation():
+    # Arrange
+    opened_at = NOW - timedelta(minutes=10)
+    item = _unacked_item(opened_at)
+    records = FakeRecords({inbox_log("delivery-manager"): [item]})
+    clock = FakeClock(NOW, {opened_at: timedelta(minutes=10)})
+    sessions = (
+        make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid", 1, display_name="Domain Keeper"),
+    )
+    bus = FakeBus()
+    target = _target(
+        records, clock, sessions=sessions, bus=bus, settings=TimeoutSettings(escalate_after_min=1)
+    )
+
+    # Act
+    target.execute(SweepObligationsRequest())
+    first_summary = _inbox(records, "delivery-manager")[0].fields["summary"]
+    clock.advance(60)
+    target.execute(SweepObligationsRequest())
+    clock.advance(60)
+    target.execute(SweepObligationsRequest())
+    clock.advance(60)
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert "Domain Keeper" in first_summary
+    escalation = next(
+        command for command in bus.commands if command.__class__.__name__ == "OpenEscalationCommand"
+    )
+    assert "Domain Keeper" in escalation.question
+
+
+def test_should_name_the_item_summary_in_the_ring():
+    # Arrange
+    opened_at = NOW - timedelta(minutes=10)
+    item = _unacked_item(opened_at, summary_text="Review the plan")
+    records = FakeRecords({inbox_log("delivery-manager"): [item]})
+    clock = FakeClock(NOW, {opened_at: timedelta(minutes=10)})
+    target = _target(records, clock)
 
     # Act
     target.execute(SweepObligationsRequest())
 
     # Assert
-    assert [
-        record for record in _overdue_records(records) if ":claimed:" in record.fields["obligation"]
-    ] == []
+    [ring] = _inbox(records, "delivery-manager")
+    assert "Review the plan" in ring.fields["summary"]
+
+
+def test_should_sweep_a_good_row_when_another_row_has_a_naive_time():
+    # Arrange
+    good_at = NOW - timedelta(minutes=20)
+    good = _unacked_item(good_at, item_id="good")
+    naive = Record(
+        id="01a24930-0000-7000-8000-000000000099",
+        time="2026-12-06T02:00:00",
+        agent="runner",
+        kind="inbox.item",
+        request_id="item:naive",
+        fields={"to": "delivery-manager", "item": "message", "ref": "r", "summary": "Naive"},
+    )
+    records = FakeRecords({inbox_log("delivery-manager"): [good, naive]})
+    clock = FakeClock(NOW, {good_at: timedelta(minutes=20)})
+    target = _target(records, clock)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert f"item:{good.id}" in [record.fields["obligation"] for record in _overdue_records(records)]
+
+
+def test_should_reuse_the_claimed_rows_first_deadline_when_it_escalates():
+    # Arrange
+    records = FakeRecords(
+        {f"runs/{STORY}/state.jsonl": [_move("claimed", NOW - timedelta(minutes=30), _record_id("c0d9", 1))]}
+    )
+    clock = FakeClock(NOW, {NOW - timedelta(minutes=30): timedelta(minutes=30)})
+    refusals = DispatchRefusals()
+    refusals.refused(STORY)
+    refusals.refused(STORY)
+    refusals.refused(STORY)
+    target = _target(records, clock, refusals=refusals, settings=TimeoutSettings(escalate_after_min=1))
+
+    # Act
+    target.execute(SweepObligationsRequest())
+    clock.advance(60)
+    target.execute(SweepObligationsRequest())
+    clock.advance(60)
+    target.execute(SweepObligationsRequest())
+    clock.advance(60)
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    claimed = [record for record in _overdue_records(records) if ":claimed:" in record.fields["obligation"]]
+    assert [record.fields["action"] for record in claimed] == ["rering", "rering", "health", "escalation"]
+    assert len({record.fields["deadline"] for record in claimed}) == 1

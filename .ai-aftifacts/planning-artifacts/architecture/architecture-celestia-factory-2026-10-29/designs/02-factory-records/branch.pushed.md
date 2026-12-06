@@ -5,7 +5,7 @@
 | Kind | `branch.pushed` |
 | File | `.factory/pushes.jsonl` |
 | Class | log |
-| Writer | runner, for the caller's `celestia push` (`agent.push`) |
+| Writer | the caller's bound id, appended by the runner for its `celestia push` |
 | Module | `github_writes` |
 | Schema | [`P_BRANCH_PUSHED`](P_BRANCH_PUSHED.schema.json); record schema [`branch.pushed.schema.json`](branch.pushed.schema.json) |
 | Written when | An Agent pushed its own branch to GitHub and the runner has the head SHA (AD-8, AD-26). |

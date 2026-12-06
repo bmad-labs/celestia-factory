@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -18,6 +19,8 @@ from celestia.utils.factory_error import FactoryError
 
 PUSHES = "pushes"
 BRANCH_PUSHED = "branch.pushed"
+
+logger = logging.getLogger(__name__)
 
 
 class PushOwnBranchUseCase:
@@ -50,12 +53,30 @@ class PushOwnBranchUseCase:
             self._git, self._work, request.agent_id, request.role, request.branch, self._snapshots
         )
         with_token(self._app_token, lambda token: self._git.push(worktree, request.branch, token))
-        sha = self._git.ref_sha(worktree, "HEAD")
+        sha = self._git.ref_sha(worktree, f"refs/heads/{request.branch}")
         if sha is None:
             raise FactoryError(
                 ErrorCode.GITHUB_UNAVAILABLE, "The worktree has no commit to push; commit your work first"
             )
-        self._write_push(request, worktree, sha)
+        try:
+            self._write_push(request, worktree, sha)
+        except (FactoryError, OSError) as error:
+            if isinstance(error, FactoryError) and error.error_code is ErrorCode.REQUEST_ID_REUSED:
+                logger.warning(
+                    "%s: the push of %s succeeded at %s; use a new request_id for a second push: %s",
+                    request.agent_id,
+                    request.branch,
+                    sha,
+                    error.message,
+                )
+            else:
+                logger.warning(
+                    "%s: the push of %s succeeded at %s but its record did not write: %s",
+                    request.agent_id,
+                    request.branch,
+                    sha,
+                    error,
+                )
         return PushPresenter(request.branch, sha)
 
     def _write_push(self, request: PushBranchRequest, worktree: Path, sha: str) -> None:

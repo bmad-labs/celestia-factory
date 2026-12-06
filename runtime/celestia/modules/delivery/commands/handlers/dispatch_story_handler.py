@@ -38,5 +38,8 @@ class DispatchStoryHandler:
                 getattr(error, "message", error),
             )
             return None
+        if answer is None or not answer.dispatched:
+            self._refusals.refused(command.story_id)
+            return answer
         self._refusals.dispatched(command.story_id)
         return answer

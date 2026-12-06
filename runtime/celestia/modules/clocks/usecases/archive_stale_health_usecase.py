@@ -12,6 +12,7 @@ from celestia.shared.domain.constants.limits import HEALTH_PROBLEM_TTL_HOURS
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.rules.health_age import health_archive_file, stale
+from celestia.shared.domain.rules.health_digest import OBLIGATION_KEY
 from celestia.shared.domain.types.health_problem import HealthProblem
 
 TTL = timedelta(hours=HEALTH_PROBLEM_TTL_HOURS)
@@ -37,6 +38,9 @@ class ArchiveStaleHealthUseCase:
         path = health_archive_file(now)
         archived = 0
         for problem in self._health.problems():
+            if problem.key.startswith(OBLIGATION_KEY):
+                # The sweep owns the lifetime of an obligation problem; it closes when the row settles.
+                continue
             if not stale(problem, now, TTL):
                 continue
             self._records.append_history(path, _fields(problem, now))

@@ -374,10 +374,12 @@ class RunHealthDigestUseCase:
             try:
                 items.extend(unacked(self._records.records(inbox_log(agent_id))))
             except (FactoryError, OSError, KeyError, ValueError) as error:
-                logger.warning(
-                    "the %s inbox did not read, a named problem counts as held: %s", agent_id, error
-                )
-                return None
+                if agent_id == DELIVERY_MANAGER:
+                    logger.warning(
+                        "the %s inbox did not read, a named problem counts as held: %s", agent_id, error
+                    )
+                    return None
+                logger.warning("the %s inbox did not read; its held items are skipped: %s", agent_id, error)
         by_id = {record.id: record for record in digests}
         held: list[Record] = []
         for item in items:

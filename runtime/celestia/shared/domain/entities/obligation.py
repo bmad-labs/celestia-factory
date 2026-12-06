@@ -24,6 +24,8 @@ class Obligation:
     story_id: str | None = None
     refusals: int = 0
     settled_by: tuple[str, ...] = ()
+    ref: str = ""
+    summary: str = ""
 
 
 @dataclass(frozen=True)

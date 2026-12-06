@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -330,3 +331,64 @@ def test_should_omit_story_id_when_a_shared_agent_pushes_its_own_branch(tmp_path
     # Assert
     [record] = records.records("pushes.jsonl")
     assert "story_id" not in record.fields
+
+
+def test_should_record_the_pushed_branch_head_when_head_is_another_ref(tmp_path):
+    # Arrange
+    worktree = tmp_path / "lab-1" / "story-1-2"
+    worktree.mkdir(parents=True)
+    git = FakePushGit(
+        repositories={worktree},
+        refs={"HEAD": "other", "refs/heads/story/1-2-login": "c9"},
+    )
+    records = FakeRecords()
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, records, now=lambda: NOW)
+
+    # Act
+    result = target.execute(_request(DEV, "story/1-2-login"))
+
+    # Assert
+    [record] = records.records("pushes.jsonl")
+    assert (result.sha, record.fields["sha"]) == ("c9", "c9")
+
+
+def test_should_report_the_push_as_done_when_the_record_write_fails(tmp_path, caplog):
+    # Arrange
+    worktree = tmp_path / "lab-1" / "story-1-2"
+    worktree.mkdir(parents=True)
+    git = FakePushGit(
+        repositories={worktree},
+        refs={"HEAD": "c9", "refs/heads/story/1-2-login": "c9"},
+    )
+    records = FakeRecords()
+    records.failures["pushes.jsonl"] = [OSError("the disk is full")]
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, records, now=lambda: NOW)
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        result = target.execute(_request(DEV, "story/1-2-login"))
+
+    # Assert
+    assert result.sha == "c9"
+    assert "succeeded" in caplog.text and "c9" in caplog.text
+
+
+def test_should_say_the_push_succeeded_when_the_store_refuses_the_record(tmp_path, caplog):
+    # Arrange
+    worktree = tmp_path / "lab-1" / "story-1-2"
+    worktree.mkdir(parents=True)
+    git = FakePushGit(
+        repositories={worktree},
+        refs={"HEAD": "c9", "refs/heads/story/1-2-login": "c9"},
+    )
+    records = FakeRecords()
+    records.failures["pushes.jsonl"] = [FactoryError(ErrorCode.REQUEST_ID_REUSED, "request id reused")]
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, records, now=lambda: NOW)
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        result = target.execute(_request(DEV, "story/1-2-login"))
+
+    # Assert
+    assert result.sha == "c9"
+    assert "succeeded" in caplog.text and "new request_id" in caplog.text

@@ -119,3 +119,17 @@ def test_should_archive_each_stale_problem_once_when_the_loop_runs_twice(tmp_pat
     # Assert
     assert [line["key"] for line in _archived(tmp_path)] == ["dm-recipient", "sync:main-staging"]
     assert health.problems() == []
+
+
+def test_should_keep_an_obligation_problem_when_it_is_older_than_the_ttl(tmp_path):
+    # Arrange
+    since = NOW - TTL - timedelta(hours=1)
+    key = "runner:obligation:run:1-2:validating:rec-1"
+    target, health, _ = _use_case(tmp_path, [(key, "the row is overdue", since)])
+
+    # Act
+    target.execute(ArchiveStaleHealthRequest())
+
+    # Assert
+    assert [problem.key for problem in health.problems()] == [key]
+    assert _archived(tmp_path) == []
