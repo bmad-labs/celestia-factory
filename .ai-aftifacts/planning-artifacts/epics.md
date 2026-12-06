@@ -2552,13 +2552,13 @@ So that no Story waits on a step nobody takes (FR-8, FR-12, FR-27, RD-10).
 
 **Acceptance Criteria:**
 
-**Given** every Holdout Scenario or criterion result at a Story PR's head passes
+**Given** every Holdout Scenario or criterion result at a feature or fix Story PR's head passes
 **Then** the runner sends the Review Lead one `review-request` inbox item that names the PR and the SHA, once
 per head, and the Delivery Manager skill names the same step
 
 **Given** a re-dispatched Story in `claimed` whose Dev session pushed a new head and opened no `building` move
-**Then** the build-result reader reads that head as for `building`, writes the result, and rings the Delivery
-Manager
+**Then** the runner writes the `building` move, the build-result reader reads that head, writes the result, and
+rings the Delivery Manager
 
 **Given** a setup Story passes validation
 **Then** the runner assigns its Setup PR to the User and posts one comment that the PR is validated at its
@@ -2591,8 +2591,8 @@ next dispatch of that setup Story starts
 **Then** it holds the unit's `SPEC.md` untracked, beside the Story spec
 
 **Given** every feature and fix Story of a work unit is merged while a setup Story is still open
-**Then** the Release report fires, on the same check as the retro notice, and lists the open setup Story
-and its PR
+**Then** the Release report fires, since a setup Story never holds it, and lists the open setup Story and
+its PR
 
 ### Story 9.17: Every User answer is heard, and each question is asked once
 
@@ -2611,7 +2611,7 @@ So that I never answer twice or into a void (FR-6, FR-17, FR-20, FR-33, RD-7, RD
 issue when the PR merges or closes
 
 **Given** an `unplanned-dependency` flag
-**Then** the Silver Escalation names each new package and its licence and gives a real recommendation, and
+**Then** the Silver Escalation names each new package, and its licence when the lock file holds it, and gives a real recommendation, and
 the PO skill lists each Story's planned packages in `factory-plan.yaml` `dependencies`
 
 **Given** an Agent about to open an Escalation about a PR
@@ -2633,7 +2633,7 @@ So that a Story is never sent round for a file it did not write (FR-9, FR-12, NF
 **Then** its duplication check ignores `.venv`, `.claude`, `.factory-runtime`, `_bmad`, `.ai-aftifacts` and
 `report/`, and a product with no duplicate code reads 0
 
-**Given** a graded PR and a `staging` that moved only by status-only `done` lines or by Ticket Tree commits
+**Given** a graded Story PR and a `staging` that moved only by status-only `done` lines or by Ticket Tree commits
 (`factory-plan.yaml`, Story specs, retro files)
 **Then** the merge goes on at the graded SHA; a commit that brings a product file still needs the rebase
 

@@ -163,7 +163,7 @@ in each row writes the target state (AD-11). Every row writes one `run.state-cha
 | From | To | Trigger | Writer |
 | --- | --- | --- | --- |
 | — | `claimed` | DM picks the next ready Story, after `can_claim` answers yes in this order: the Story is in `factory-plan.yaml` (`CF411`); its work unit has `approved_by`, every `depends_on` Story is `done`, no running Story has overlapping `touches`, and no other Lab holds it (each `CF413`); the Story has spent fewer than 3 Lab loops, its Review Cycle count is under 5 or a `rescue` Escalation the User answered covers it, and the Lab holds fewer than 2 other parked Stories (each `CF413`); no Epic restart ask is pending for another work unit (`CF413`); the Factory is not paused (`CF410`); budget and plan limits are under 90 % (`CF408`, `CF409`) | DM |
-| `claimed` | `building` | The new Dev Agent session boots on the Story | Dev Agent |
+| `claimed` | `building` | The new Dev Agent session boots on the Story; or the runner, when a live Dev session pushed a new head without the move (R21) | Dev Agent, runner |
 | `building` | `validating` | The runner's `run.build-result` says `in-review`; the App Validator starts on that SHA | App Validator |
 | `building` | `parked` | `run.build-result` says `blocked` and the gap needs the User, or the Story is paused | DM |
 | `building` | `claimed` | `run.build-result` says `blocked`; the DM replanned and re-dispatches (counts as a Lab loop) | DM |
@@ -177,6 +177,7 @@ in each row writes the target state (AD-11). Every row writes one `run.state-cha
 | `parked` | `claimed` | The User answered, or the gap closed; the DM re-dispatches | DM |
 | `parked` | `merging` | Silver PR with a Decision Record at the graded SHA; the DM's `merge` request runs | runner |
 | `merging` | `merged` | Squash merge to `staging` succeeded | runner |
+| `claimed`, `building`, `validating`, `reviewing`, `grading`, `parked` | `merged` | A `kind: setup` Story only: the User merged its Setup PR to `main`, and the `main` → `staging` sync wrote its status-only `done` (AD-7, R14) | runner |
 | `merging` | `claimed` | Merge refused `stale-base`; the Lab rebases (no Review Cycle) | DM |
 | `merging` | `claimed` | Merge refused for any other reason (`CF401`); the runner writes the move as the refused request's last step, so the Story never sits at `merging` | runner |
 | `claimed`, `building`, `validating`, `reviewing` | `parked` | An Escalation on this Story is open | DM |
