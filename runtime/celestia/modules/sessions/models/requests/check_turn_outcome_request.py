@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
+from celestia.shared.domain.rules.user_question import cut_for_turn
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -36,7 +37,7 @@ class CheckTurnOutcomeRequest:
         return cls(
             session_id=session_id,
             stop_hook_active=params.get("stop_hook_active") is True,
-            last_assistant_message=message[-MESSAGE_LIMIT:] if isinstance(message, str) else "",
+            last_assistant_message=cut_for_turn(message, MESSAGE_LIMIT) if isinstance(message, str) else "",
             background_tasks=_background_count(params.get("background_tasks")),
             agent_id=caller.agent_id,
             caller_session_id=caller.session_id,

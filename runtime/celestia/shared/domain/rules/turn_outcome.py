@@ -11,6 +11,7 @@ from celestia.shared.domain.entities.obligation import Obligation
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.agent_command_catalog import COMMANDS
+from celestia.shared.domain.rules.escalation import may_escalate as role_may_escalate
 
 # Every write that moves work, plus a `SendMessage` another Agent receives (RD-14). Reads, self-notes and
 # channel housekeeping are left out on purpose: they change nothing another Agent waits on.
@@ -48,7 +49,6 @@ OPEN_ROWS = 5
 MIN_ROW_WIDTH = 24
 NO_OUTCOME_HEADLINE = "This turn recorded no outcome."
 QUESTION_HEADLINE = "This turn asks the User a question."
-ESCALATION_OPEN = "agent.escalation.open"
 
 
 def outcome_commands(role: Role | None) -> tuple[str, ...]:
@@ -59,12 +59,6 @@ def outcome_commands(role: Role | None) -> tuple[str, ...]:
         for entry in COMMANDS
         if entry["method"] in OUTCOME_METHODS and entry["method"] != TURN_DONE and name in entry["roles"]
     )
-
-
-def may_escalate(role: Role | None) -> bool:
-    """True when the Role may call `celestia escalation open`; the other four would get `CF201`."""
-    name = str(role) if role is not None else ""
-    return any(entry["method"] == ESCALATION_OPEN and name in entry["roles"] for entry in COMMANDS)
 
 
 def escalation_opened_since(records: Iterable[Record], agent_id: str, since: datetime) -> bool:
@@ -122,7 +116,7 @@ def question_reason(role: Role | None) -> str:
     head = (
         f"{QUESTION_HEADLINE} The User reads only GitHub. Ask the Agent that owns the answer with SendMessage"
     )
-    if may_escalate(role):
+    if role is not None and role_may_escalate(role):
         return f"{head}, or open an Escalation with celestia escalation open."
     return f"{head}."
 

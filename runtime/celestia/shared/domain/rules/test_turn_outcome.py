@@ -10,7 +10,6 @@ from celestia.shared.domain.rules.turn_outcome import (
     REASON_LIMIT,
     UNSETTLED_REASON_LIMIT,
     escalation_opened_since,
-    may_escalate,
     no_outcome_reason,
     outcome_commands,
     question_reason,
@@ -179,17 +178,17 @@ def test_should_leave_the_escalation_out_for_a_role_that_may_not_open_one():
     )
 
 
-def test_should_hold_the_escalation_for_the_three_roles_that_may_open_one():
+def test_should_name_the_escalation_only_for_a_role_that_may_open_one():
     # Arrange
-    target = may_escalate
+    target = question_reason
 
     # Act
-    allowed = {role for role in Role if target(role)}
-    refused = {role for role in Role if not target(role)}
+    named = {role for role in Role if "escalation open" in target(role)}
+    unnamed = {role for role in Role if "escalation open" not in target(role)}
 
     # Assert
-    assert allowed == {Role.DELIVERY_MANAGER, Role.REVIEW_LEAD, Role.OPERATIONS_DIRECTOR}
-    assert refused == {Role.PO, Role.ARCHITECT, Role.DEV, Role.VALIDATOR}
+    assert named == {Role.DELIVERY_MANAGER, Role.REVIEW_LEAD, Role.OPERATIONS_DIRECTOR}
+    assert unnamed == {Role.PO, Role.ARCHITECT, Role.DEV, Role.VALIDATOR}
 
 
 def test_should_read_one_line_when_the_eighth_block_writes_the_unsettled_reason():

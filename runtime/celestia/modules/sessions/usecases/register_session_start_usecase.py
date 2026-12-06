@@ -68,7 +68,7 @@ class RegisterSessionStartUseCase:
                     session_id=request.session_id,
                     messaging_socket=request.messaging_socket or bound.messaging_socket,
                     messaging_token=request.messaging_token or bound.messaging_token,
-                    last_stop_at=None,
+                    last_stop_at=self._now(),
                     last_outcome_at=None,
                     turn_blocks=0,
                 )
@@ -97,7 +97,7 @@ class RegisterSessionStartUseCase:
         ):
             changes = {"messaging_socket": messaging_socket, "messaging_token": messaging_token}
         if reset_turn and (entry.turn_blocks or entry.last_stop_at or entry.last_outcome_at):
-            changes |= {"last_stop_at": None, "last_outcome_at": None, "turn_blocks": 0}
+            changes |= {"last_stop_at": self._now(), "last_outcome_at": None, "turn_blocks": 0}
         if changes:
             self._registry.save(replace(entry, **changes))
 
