@@ -1,0 +1,1 @@
+{"id":"01a24ceb-6986-77b1-a3ac-3dca56f5d48c","time":"2026-12-06T19:53:46.118Z","agent":"runner","kind":"grade.readiness","request_id":"runner:readiness:start:102ff614d5ce","sha":"102ff614d5cedbc6aecd6f8130b11dbd0cfe38f4","grade":"bronze","trigger":"start","failed_checks":["pr-template","ci-green","holdouts-on-staging"]}

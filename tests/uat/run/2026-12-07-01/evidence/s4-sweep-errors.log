@@ -1,0 +1,3 @@
+2026-12-06 20:29:53,703 WARNING celestia.modules.clocks.usecases.sweep_obligations_usecase: item:0584738f-4795-497d-9c30-e3a1a8ef4d39: the obligation action failed: FactoryError('obligation-overdue is not a known record kind')
+2026-12-06 20:31:01,117 WARNING celestia.modules.clocks.usecases.sweep_obligations_usecase: item:0584738f-4795-497d-9c30-e3a1a8ef4d39: the obligation action failed: FactoryError('obligation-overdue is not a known record kind')
+2026-12-06 20:32:09,435 WARNING celestia.modules.clocks.usecases.sweep_obligations_usecase: item:0584738f-4795-497d-9c30-e3a1a8ef4d39: the obligation action failed: FactoryError('obligation-overdue is not a known record kind')

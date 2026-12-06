@@ -1,0 +1,1 @@
+Scenario 2 BLOCKED: the restart failed on grade.readiness request-id reuse; after recovery STORY2=todo-cli.5 never dispatched (runs/ holds only todo-cli.4) and the first rering cannot be written because obligation-overdue is not a known record kind.
