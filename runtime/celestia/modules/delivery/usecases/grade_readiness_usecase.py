@@ -1,8 +1,10 @@
+import hashlib
+import json
 import logging
 import shutil
 import threading
 import tomllib
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -102,9 +104,7 @@ class GradeReadinessUseCase:
                 ErrorCode.CONFIG_MISSING, "the readiness worktree cannot be created; see the log"
             )
         staging_sha = self._staging_sha()
-        earlier = self._records.find_by_request_id(
-            READINESS_LOG, self._request_id(MERGE_TRIGGER, staging_sha)
-        )
+        earlier = self._earlier(MERGE_TRIGGER, staging_sha)
         if earlier is not None:
             return self._presenter(earlier)
         if self._github is None:
@@ -142,12 +142,9 @@ class GradeReadinessUseCase:
             return None
         staging_sha = self._staging_sha()
         self._retry_drop_notice(staging_sha)
-        if (
-            self._records.find_by_request_id(READINESS_LOG, self._request_id(MERGE_TRIGGER, staging_sha))
-            is not None
-        ):
+        if self._earlier(MERGE_TRIGGER, staging_sha) is not None:
             return None
-        if self._records.find_by_request_id(READINESS_LOG, self._forced_request_id(staging_sha)) is not None:
+        if self._forced(MERGE_TRIGGER, staging_sha):
             expected = expected_scenarios(self._blueprint_files())
             results = staging_results(self._records.records(STAGING_HOLDOUTS), staging_sha)
             if not all_results_present(expected, results):
@@ -200,11 +197,7 @@ class GradeReadinessUseCase:
                 READINESS_SETTLE_WINDOW.total_seconds() // 60,
                 reason,
             )
-        if (
-            reason is not None
-            and self._records.find_by_request_id(READINESS_LOG, self._forced_request_id(staging_sha))
-            is not None
-        ):
+        if reason is not None and self._forced(MERGE_TRIGGER, staging_sha):
             return None
         request = GradeReadinessRequest(MERGE_TRIGGER, previous=previous, merge_pr=pull)
         return self._write(request, staging_sha, expected, results, checks, settled=reason is None)
@@ -399,7 +392,7 @@ class GradeReadinessUseCase:
             fix_story_id = self._fix_story(request.merge_pr) if request.merge_pr is not None else None
             if fix_story_id is not None:
                 fields["fix_story_id"] = fix_story_id
-        request_id = self._request_id(request.trigger, staging_sha)
+        request_id = self._request_id(request.trigger, staging_sha, fields)
         if not settled:
             request_id = f"{request_id}:forced"
         record = Record.create(RUNNER, READINESS_KIND, request_id, fields, self._now())
@@ -506,14 +499,40 @@ class GradeReadinessUseCase:
         return isinstance(command, str) and bool(command.strip())
 
     @staticmethod
-    def _request_id(trigger: str, staging_sha: str) -> str:
-        """One id per trigger and SHA; the record store dedupes a repeat of the same content."""
+    def _latch_id(trigger: str, staging_sha: str) -> str:
+        """The id prefix the latch reads: one per trigger and SHA, whatever content the grade hashed."""
         return f"{RUNNER}:readiness:{trigger}:{staging_sha[:12]}"
 
     @classmethod
-    def _forced_request_id(cls, staging_sha: str) -> str:
-        """A window-forced grade is its own id, so a later settled read appends once (K1)."""
-        return f"{cls._request_id(MERGE_TRIGGER, staging_sha)}:forced"
+    def _request_id(cls, trigger: str, staging_sha: str, fields: Mapping[str, object]) -> str:
+        """One id per trigger, SHA and content, so a check flip writes a new grade and a repeat does not."""
+        digest = hashlib.sha256(json.dumps(fields, sort_keys=True, default=str).encode("utf-8")).hexdigest()[
+            :12
+        ]
+        return f"{cls._latch_id(trigger, staging_sha)}:{digest}"
+
+    def _graded(self, trigger: str, staging_sha: str) -> list[Record]:
+        """The grades of this trigger and SHA, the pre-digest exact id included."""
+        latch = self._latch_id(trigger, staging_sha)
+        prefix = f"{latch}:"
+        return [
+            record
+            for record in self._records.records(READINESS_LOG)
+            if record.request_id == latch or record.request_id.startswith(prefix)
+        ]
+
+    def _earlier(self, trigger: str, staging_sha: str) -> Record | None:
+        """The newest settled grade of this trigger and SHA, whatever content its id hashed."""
+        settled = [
+            record
+            for record in self._graded(trigger, staging_sha)
+            if not record.request_id.endswith(":forced")
+        ]
+        return settled[-1] if settled else None
+
+    def _forced(self, trigger: str, staging_sha: str) -> bool:
+        """True when a window-forced grade already exists for this trigger and SHA (K1)."""
+        return any(record.request_id.endswith(":forced") for record in self._graded(trigger, staging_sha))
 
     @staticmethod
     def _fields(request: GradeReadinessRequest, staging_sha: str, grade: ReadinessGrade) -> dict[str, object]:

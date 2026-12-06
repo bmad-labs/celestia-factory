@@ -8,14 +8,16 @@ from celestia.modules.clocks.models.requests.sweep_obligations_request import (
     SweepObligationsRequest,
 )
 from celestia.modules.clocks.usecases.sweep_obligations_usecase import SweepObligationsUseCase
+from celestia.modules.help.usecases.fakes import repository as record_repository
 from celestia.shared.common.utils.dispatch_refusals import DispatchRefusals
 from celestia.shared.domain.entities.config import TimeoutSettings
 from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.obligation import OBLIGATION_RECORD
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.escalation_kind import EscalationKind
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
-from celestia.shared.domain.rules.health_digest import OBLIGATION_KEY, OBLIGATION_OVERDUE, request_key
+from celestia.shared.domain.rules.health_digest import OBLIGATION_KEY, request_key
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.types.awake_duration import AwakeDuration
 from celestia.shared.domain.types.health_problem import HealthProblem
@@ -182,8 +184,8 @@ def _record_id(prefix: str, number: int) -> str:
     return f"01a24930-{prefix}-7000-8000-{number:012d}"
 
 
-def _move(to: str, at: datetime, record_id: str, sha: str | None = None) -> Record:
-    fields: dict[str, object] = {"story_id": STORY, "to": to, "lab_id": LAB}
+def _move(to: str, at: datetime, record_id: str, sha: str | None = None, story: str = STORY) -> Record:
+    fields: dict[str, object] = {"story_id": story, "to": to, "lab_id": LAB}
     if sha is not None:
         fields["sha"] = sha
     return Record(
@@ -207,12 +209,12 @@ def _push(story: str, sha: str, at: datetime, record_id: str) -> Record:
     )
 
 
-def _heldout(at: datetime) -> Record:
+def _heldout(at: datetime, story: str = STORY) -> Record:
     return Record.create(
         VALIDATOR,
         "holdout.result",
         f"holdout:{at.isoformat()}",
-        {"story_id": STORY, "target": "story", "scenario_id": "HS-1", "sha": SHA, "result": "pass"},
+        {"story_id": story, "target": "story", "scenario_id": "HS-1", "sha": SHA, "result": "pass"},
         at,
     )
 
@@ -378,7 +380,7 @@ def test_should_open_a_rescue_escalation_as_the_runner():
     done = [
         Record.create(
             "runner",
-            OBLIGATION_OVERDUE,
+            OBLIGATION_RECORD,
             f"{OBLIGATION_KEY}{VALIDATING_KEY}:{attempt}",
             {
                 "obligation": VALIDATING_KEY,
@@ -396,7 +398,7 @@ def test_should_open_a_rescue_escalation_as_the_runner():
     done.append(
         Record.create(
             "runner",
-            OBLIGATION_OVERDUE,
+            OBLIGATION_RECORD,
             f"{OBLIGATION_KEY}{VALIDATING_KEY}:health",
             {
                 "obligation": VALIDATING_KEY,
@@ -528,7 +530,7 @@ def test_should_write_no_ring_after_a_late_outcome():
     state = _validating_logs()
     ring = Record.create(
         "runner",
-        OBLIGATION_OVERDUE,
+        OBLIGATION_RECORD,
         request_key(VALIDATING_KEY, "1"),
         {
             "obligation": VALIDATING_KEY,
@@ -639,7 +641,7 @@ def test_should_retry_the_escalation_when_the_first_open_fails():
     done = [
         Record.create(
             "runner",
-            OBLIGATION_OVERDUE,
+            OBLIGATION_RECORD,
             request_key(f"item:{item.id}", f"{attempt}"),
             {
                 "obligation": f"item:{item.id}",
@@ -656,7 +658,7 @@ def test_should_retry_the_escalation_when_the_first_open_fails():
     done.append(
         Record.create(
             "runner",
-            OBLIGATION_OVERDUE,
+            OBLIGATION_RECORD,
             request_key(f"item:{item.id}", "health"),
             {
                 "obligation": f"item:{item.id}",
@@ -799,7 +801,7 @@ def _done_trio(key: str, opened_by: str, deadline: datetime) -> list[Record]:
     records = [
         Record.create(
             "runner",
-            OBLIGATION_OVERDUE,
+            OBLIGATION_RECORD,
             request_key(key, str(attempt)),
             {
                 "obligation": key,
@@ -816,7 +818,7 @@ def _done_trio(key: str, opened_by: str, deadline: datetime) -> list[Record]:
     records.append(
         Record.create(
             "runner",
-            OBLIGATION_OVERDUE,
+            OBLIGATION_RECORD,
             request_key(key, "health"),
             {
                 "obligation": key,
@@ -1089,3 +1091,51 @@ def test_should_read_the_registry_once_when_actions_use_display_names():
 
     # Assert
     assert target._registry.calls == 1
+
+
+def test_should_write_one_obligation_overdue_record_when_the_real_store_checks_the_kind(tmp_path):
+    # Arrange
+    records = record_repository(tmp_path, NOW)
+    opened_at = NOW - timedelta(minutes=10)
+    records.append(inbox_log("delivery-manager"), _unacked_item(opened_at))
+    clock = FakeClock(NOW, {opened_at: timedelta(minutes=10)})
+    target = _target(records, clock)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [written] = records.records("obligations.jsonl")
+    assert written.kind == "obligation.overdue"
+    assert (written.fields["action"], written.fields["attempt"]) == ("rering", 1)
+
+
+def test_should_name_todo_cli_4_once_in_the_dm_ring_when_the_validating_row_has_no_summary():
+    # Arrange
+    story = "todo-cli.4"
+    record_id = "01a24cec-7abb-74fa-a7e2-beb486e7afd2"
+    state = {
+        f"runs/{story}/state.jsonl": [
+            _move("building", NOW - timedelta(minutes=60), _record_id("34f7", 2), story=story),
+            _move("validating", NOW - timedelta(minutes=30), record_id, SHA, story=story),
+        ],
+        f"runs/{story}/holdouts.jsonl": [_heldout(NOW - timedelta(minutes=11), story=story)],
+    }
+    records = FakeRecords(state)
+    opened_at = datetime.fromisoformat(state[f"runs/{story}/state.jsonl"][1].time)
+    clock = FakeClock(NOW, {opened_at: timedelta(minutes=30)})
+    sessions = (
+        make_session(VALIDATOR, Role.VALIDATOR, "sid", 1, status=SessionStatus.IDLE, display_name="Kaveh"),
+        make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid-2", 2, display_name="Domain Keeper"),
+    )
+    target = _target(records, clock, sessions=sessions)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [ring] = _inbox(records, "delivery-manager")
+    assert ring.fields["summary"] == (
+        "Overdue for Domain Keeper: decide the next step after the holdout results for todo-cli.4"
+    )
+    assert ring.fields["summary"].count("todo-cli.4") == 1

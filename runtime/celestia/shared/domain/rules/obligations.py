@@ -13,7 +13,14 @@ from pathlib import PurePosixPath
 
 from celestia.shared.domain.constants.timings import RUNNER_LOOP_INTERVAL
 from celestia.shared.domain.entities.config import TimeoutSettings
-from celestia.shared.domain.entities.obligation import ESCALATION, HEALTH, RERING, Action, Obligation
+from celestia.shared.domain.entities.obligation import (
+    ESCALATION,
+    HEALTH,
+    OBLIGATION_RECORD,
+    RERING,
+    Action,
+    Obligation,
+)
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.entities.session import Session
@@ -122,7 +129,7 @@ def obligation_problems(
     raised = {
         record.fields.get("obligation")
         for record in obligation_records
-        if record.kind == OBLIGATION_OVERDUE and record.fields.get("action") == HEALTH
+        if record.kind == OBLIGATION_RECORD and record.fields.get("action") == HEALTH
     }
     return tuple(
         Problem(OBLIGATION_OVERDUE, key, problem.message)
@@ -140,7 +147,7 @@ def addressed_to_operations(obligation_records: Iterable[Record]) -> frozenset[s
     """
     owners: dict[str, str] = {}
     for record in obligation_records:
-        if record.kind != OBLIGATION_OVERDUE:
+        if record.kind != OBLIGATION_RECORD:
             continue
         key = record.fields.get("obligation")
         owner = record.fields.get("owner")
