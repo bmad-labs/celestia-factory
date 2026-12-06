@@ -24,12 +24,21 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.rules.escalation import RUNNER, deadline_text
 from celestia.shared.domain.rules.health_digest import (
+    DELIVERY_MANAGER,
     HEALTH_ITEM,
     OBLIGATION_KEY,
     OBLIGATION_OVERDUE,
     request_key,
 )
-from celestia.shared.domain.rules.inbox import ACKED, ITEM, NOTICE, inbox_log, notice, summary
+from celestia.shared.domain.rules.inbox import (
+    ACKED,
+    ITEM,
+    NOTICE,
+    SUMMARY_LIMIT,
+    inbox_log,
+    notice,
+    summary,
+)
 from celestia.shared.domain.rules.obligations import open_obligations, overdue_actions
 from celestia.utils.factory_error import FactoryError
 
@@ -45,10 +54,8 @@ PUSHES = "pushes.jsonl"
 ESCALATIONS = "escalations.jsonl"
 OBLIGATIONS = "obligations.jsonl"
 SETTLES = {
-    "item": "record an outcome for the item",
     "claimed": "move the run on",
     "building": "get a build result at the pushed sha",
-    "validating": "record the holdout result and move the run on",
     "reviewing": "record a review verdict",
     "grading": "move the run on",
     "parked": "move the run on",
@@ -256,11 +263,24 @@ class SweepObligationsUseCase:
             return []
 
     def _ring_summary(self, row: Obligation, names: Mapping[str, str]) -> str:
+        """The ring names the owner and the ask; a long row summary is cut so the ask still fits."""
         owner = self._display_name(names, row.owner)
-        return summary(f"Overdue for {owner}: decide the next step. {row.summary or self._settles(row)}")
+        head = f"Overdue for {owner}: "
+        tail = "; decide the next step"
+        text = row.summary or self._settles(row)
+        return summary(f"{head}{text[: max(SUMMARY_LIMIT - len(head) - len(tail), 0)]}{tail}")
 
     def _settles(self, row: Obligation) -> str:
-        return SETTLES.get(_row_state(row.key), "record an outcome")
+        state = _row_state(row.key)
+        if state == "item":
+            if row.item_kind in (NOTICE, HEALTH_ITEM):
+                return "read and ack the notice"
+            return "record an outcome for the item"
+        if state == "validating":
+            if row.owner == DELIVERY_MANAGER:
+                return "decide the next step after the holdout results"
+            return "record the holdout result"
+        return SETTLES.get(state, "record an outcome")
 
     def _health_detail(self, row: Obligation, names: Mapping[str, str]) -> str:
         return f"{row.key}: {self._settles(row)}; {self._display_name(names, row.owner)} has not acted"

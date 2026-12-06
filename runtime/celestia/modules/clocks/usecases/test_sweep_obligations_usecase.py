@@ -104,6 +104,37 @@ class FakeRecords:
         return self._first.get((path, request_id))
 
 
+class OverlappingRecords(FakeRecords):
+    """A store two sweeps share when both read the ledger before either writes, and it folds no repeat.
+
+    Two loops that start in the same tick read one `obligations.jsonl` view, so both compute the same
+    action; `find_by_request_id` still sees every write, and only the sweep's own guards stop a second
+    one. `append` folds no repeat, so a removed guard leaves two records.
+    """
+
+    def __init__(self, seeded=None) -> None:
+        super().__init__(seeded)
+        self.held: tuple[str, list[Record]] | None = None
+
+    def hold(self, path: str) -> None:
+        """Serve the records read now to every later `records` call for `path`, as two loops share one read."""
+        self.held = (path, list(self.paths.get(path, ())))
+
+    def records(self, path):
+        if self.held is not None and self.held[0] == path:
+            return list(self.held[1])
+        return super().records(path)
+
+    def append(self, path, record):
+        self.append_calls[path] = self.append_calls.get(path, 0) + 1
+        if path in self.append_errors:
+            raise self.append_errors[path]
+        self._first[(path, record.request_id)] = record
+        self.paths.setdefault(path, []).append(record)
+        self.appended.append((path, record))
+        return record
+
+
 class FakeHealth:
     def __init__(self, problems=()) -> None:
         self.open = {problem.key: problem for problem in problems}
@@ -434,6 +465,26 @@ def test_should_write_nothing_twice_when_the_loop_replays():
     assert records.append_calls.get(inbox_log("delivery-manager"), 0) == 0
     assert records.append_calls.get("obligations.jsonl", 0) == 1
     assert [command.agent_id for command in bus.commands] == ["delivery-manager"]
+
+
+def test_should_write_one_overdue_record_when_two_loops_read_the_same_ledger():
+    # Arrange
+    state = _validating_logs()
+    records = OverlappingRecords(state)
+    opened_at = datetime.fromisoformat(state[f"runs/{STORY}/state.jsonl"][1].time)
+    clock = FakeClock(NOW, {opened_at: timedelta(minutes=30)})
+    sessions = (make_session(VALIDATOR, Role.VALIDATOR, "sid", 1, status=SessionStatus.IDLE),)
+    target = _target(records, clock, sessions=sessions)
+    records.hold("obligations.jsonl")
+
+    # Act
+    target.execute(SweepObligationsRequest())
+    clock.advance(60)
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert records.append_calls.get(inbox_log("delivery-manager"), 0) == 1
+    assert records.append_calls.get("obligations.jsonl", 0) == 1
 
 
 def test_should_go_on_with_other_rows_when_one_ring_fails():
@@ -849,6 +900,92 @@ def test_should_ask_the_escalation_question_in_plain_english_for_an_item_row():
     )
 
 
+def test_should_ask_the_dm_to_decide_the_next_step_when_a_validating_row_waits_after_its_results():
+    # Arrange
+    state = _validating_logs(deadline_minutes_ago=80)
+    opened_at = NOW - timedelta(minutes=30)
+    deadline = NOW - timedelta(minutes=80)
+    records = FakeRecords({**state, "obligations.jsonl": _done_trio(VALIDATING_KEY, VALIDATING_ID, deadline)})
+    clock = FakeClock(NOW, {opened_at: timedelta(minutes=30), deadline: timedelta(minutes=80)})
+    sessions = (
+        make_session(VALIDATOR, Role.VALIDATOR, "sid", 1, status=SessionStatus.IDLE, display_name="Kaveh"),
+        make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid-2", 2, display_name="Domain Keeper"),
+    )
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [command] = bus.commands
+    assert command.question == (
+        f"{STORY} has waited 80 min for Domain Keeper to decide the next step after the holdout "
+        "results. How should the Factory go on?"
+    )
+
+
+def test_should_ask_the_validator_to_record_the_result_when_a_validating_row_has_none():
+    # Arrange
+    state = _validating_logs()
+    state.pop(f"runs/{STORY}/holdouts.jsonl")
+    opened_at = datetime.fromisoformat(state[f"runs/{STORY}/state.jsonl"][1].time)
+    deadline = opened_at + timedelta(minutes=5)
+    records = FakeRecords({**state, "obligations.jsonl": _done_trio(VALIDATING_KEY, VALIDATING_ID, deadline)})
+    clock = FakeClock(NOW, {opened_at: timedelta(minutes=30), deadline: timedelta(minutes=30)})
+    sessions = (
+        make_session(VALIDATOR, Role.VALIDATOR, "sid", 1, status=SessionStatus.IDLE, display_name="Kaveh"),
+    )
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [command] = bus.commands
+    assert command.question == (
+        f"{STORY} has waited 30 min for Kaveh to record the holdout result. How should the Factory go on?"
+    )
+
+
+def test_should_ask_the_owner_to_read_and_ack_a_notice_when_a_notice_item_is_overdue():
+    # Arrange
+    item = Record.create(
+        "runner",
+        "inbox.item",
+        "runner:help-escalation:lab-1-dev:1",
+        {"to": "delivery-manager", "item": "notice", "ref": "r", "summary": "A help escalation waits"},
+        NOW - timedelta(minutes=40),
+    )
+    key = f"item:{item.id}"
+    deadline = NOW - timedelta(minutes=30)
+    records = FakeRecords(
+        {
+            inbox_log("delivery-manager"): [item],
+            "obligations.jsonl": _done_trio(key, item.id, deadline),
+        }
+    )
+    clock = FakeClock(
+        NOW,
+        {NOW - timedelta(minutes=40): timedelta(minutes=40), deadline: timedelta(minutes=30)},
+    )
+    sessions = (
+        make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid", 1, display_name="Domain Keeper"),
+    )
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [command] = bus.commands
+    assert command.question == (
+        f"{key} has waited 30 min for Domain Keeper to read and ack the notice. How should the Factory go on?"
+    )
+
+
 def test_should_keep_the_owner_and_the_action_in_a_ring_with_a_long_summary():
     # Arrange
     opened_at = NOW - timedelta(minutes=10)
@@ -867,6 +1004,50 @@ def test_should_keep_the_owner_and_the_action_in_a_ring_with_a_long_summary():
     [ring] = _inbox(records, "delivery-manager")
     assert "Domain Keeper" in ring.fields["summary"]
     assert "decide the next step" in ring.fields["summary"]
+
+
+def test_should_word_the_ring_for_a_run_row_when_it_has_no_summary():
+    # Arrange
+    push = _push(STORY, SHA, NOW - timedelta(minutes=40), _record_id("b001", 50))
+    records = FakeRecords(
+        {
+            f"runs/{STORY}/state.jsonl": [
+                _move("claimed", NOW - timedelta(minutes=50), _record_id("c0d9", 51))
+            ],
+            "pushes.jsonl": [push],
+        }
+    )
+    clock = FakeClock(NOW, {datetime.fromisoformat(push.time): timedelta(minutes=40)})
+    sessions = (make_session(DEV, Role.DEV, "sid", 1, display_name="Albedo"),)
+    target = _target(records, clock, sessions=sessions)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [ring] = _inbox(records, DEV)
+    assert ring.fields["summary"] == (
+        "Overdue for Albedo: get a build result at the pushed sha; decide the next step"
+    )
+
+
+def test_should_word_the_ring_for_an_item_row_when_it_has_a_summary():
+    # Arrange
+    opened_at = NOW - timedelta(minutes=10)
+    item = _unacked_item(opened_at, summary_text="Work waits")
+    records = FakeRecords({inbox_log("delivery-manager"): [item]})
+    clock = FakeClock(NOW, {opened_at: timedelta(minutes=10)})
+    sessions = (
+        make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid", 1, display_name="Domain Keeper"),
+    )
+    target = _target(records, clock, sessions=sessions)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [ring] = _inbox(records, "delivery-manager")
+    assert ring.fields["summary"] == "Overdue for Domain Keeper: Work waits; decide the next step"
 
 
 def test_should_read_the_registry_once_when_actions_use_display_names():

@@ -1452,6 +1452,50 @@ def test_should_write_the_dm_item_when_the_operations_director_inbox_is_unreadab
     assert WakeAgentCommand(DELIVERY_MANAGER, "health") in bus.commands
 
 
+def test_should_write_the_operations_director_item_when_the_delivery_manager_inbox_is_unreadable():
+    # Arrange
+    key = "run:1-2:validating:rec-1"
+    overdue = Record.create(
+        "runner",
+        OBLIGATION_OVERDUE,
+        f"{OBLIGATION_KEY}{key}:health",
+        {
+            "obligation": key,
+            "owner": DELIVERY_MANAGER,
+            "opened_by": "rec-1",
+            "deadline": (NOW - timedelta(minutes=1)).isoformat(timespec="seconds").replace("+00:00", "Z"),
+            "action": "health",
+            "attempt": 2,
+            "story_id": "1-2",
+        },
+        NOW - timedelta(minutes=1),
+    )
+    health = FakeHealthProblems([HealthProblem(f"{OBLIGATION_KEY}{key}", "the row is overdue", NOW)])
+    records, _, bus, target = _case(
+        seeded={"health.jsonl": [_digest(minutes_ago=20)], "obligations.jsonl": [overdue]},
+        awake=timedelta(minutes=20),
+        health=health,
+        errors={inbox_log(DELIVERY_MANAGER): OSError("the file is broken")},
+        append_errors={inbox_log(DELIVERY_MANAGER): OSError("the file is broken")},
+    )
+
+    # Act
+    answer = target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [item] = records.records(inbox_log("operations-director"))
+    [digest] = [record for path, record in records.appended if path == "health.jsonl"]
+    assert (item.fields["to"], item.fields["item"], item.fields["ref"]) == (
+        "operations-director",
+        "health",
+        digest.id,
+    )
+    assert key in item.fields["summary"]
+    assert [record for path, record in records.appended if path == inbox_log(DELIVERY_MANAGER)] == []
+    assert WakeAgentCommand("operations-director", "health") in bus.commands
+    assert "operations-director" in answer.to_data()["woken"]
+
+
 def test_should_skip_the_operations_director_item_on_a_read_fault_and_resume_it():
     # Arrange
     key = "run:1-2:validating:rec-1"

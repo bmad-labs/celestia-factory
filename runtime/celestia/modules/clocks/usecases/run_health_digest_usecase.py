@@ -176,13 +176,19 @@ class RunHealthDigestUseCase:
             to_operations = (
                 addressed_to_operations(obligation_records) if operations_reachable else frozenset()
             )
-            for item in digest_items(new, digest, now, to_operations):
+            items = digest_items(new, digest, now, to_operations)
+            wrote = False
+            for item in items:
                 written = self._write_item(item)
                 if written is None:
-                    return ClockResponse(())
+                    # One refused inbox must not hold the other items or the digest: the next pass retries.
+                    continue
+                wrote = True
                 recipient = str(item.fields["to"])
                 if written.id == item.id and self._wake(recipient):
                     woken.append(recipient)
+            if items and not wrote:
+                return ClockResponse(())
         self._records.append(HEALTH, digest)
         if new:
             self._consume(new)
@@ -379,8 +385,9 @@ class RunHealthDigestUseCase:
         A problem the previous digest named is new again only once its item is acked: until then the tick
         rings it, so a second item each 15 minutes would only duplicate it. The Delivery Manager's inbox is
         read first, as before; the Operations Director's inbox holds the items for DM-owned obligations. A
-        DM fault keeps the old "all held" answer; an OD fault writes the DM item and skips the OD items for
-        this pass, so the fault cannot add one OD item per digest.
+        DM fault keeps the old "all held" answer but not the routing: the OD items still build, because
+        the DM is the owner such a problem goes around. An OD fault writes the DM item and skips the OD
+        items for this pass, so the fault cannot add one OD item per digest.
         """
         items: list[Record] = []
         operations_reachable = True
@@ -392,7 +399,7 @@ class RunHealthDigestUseCase:
                     logger.warning(
                         "the %s inbox did not read, a named problem counts as held: %s", agent_id, error
                     )
-                    return None, False
+                    return None, operations_reachable
                 logger.warning(
                     "the %s inbox did not read; its items are skipped this pass: %s", agent_id, error
                 )
