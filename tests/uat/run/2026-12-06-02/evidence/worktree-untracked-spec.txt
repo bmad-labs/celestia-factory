@@ -1,0 +1,11 @@
+== branch
+setup/add-github-pull-request-template-md
+47fe5e6a40b27a1076234cde0c8dc2cb9eceb577
+== status short
+?? .ai-aftifacts/specs/
+== ls-files --others (spec)
+.ai-aftifacts/specs/spec-todo-cli/stories/setup-pr-template-add-pr-template.md
+== ls-tree HEAD (spec)
+NONE
+== spec status
+status: 'draft'

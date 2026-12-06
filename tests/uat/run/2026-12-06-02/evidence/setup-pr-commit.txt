@@ -1,0 +1,5 @@
+fatal: Interaction with the Security Server is not allowed. [0xffff9d24]
+fatal: Interaction with the Security Server is not allowed. [0xffff9d24]
+dc6598fd fix: wrap template placeholders in code so GitHub renders them
+ .github/pull_request_template.md | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)

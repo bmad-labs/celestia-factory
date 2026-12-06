@@ -18,13 +18,34 @@ recovered only via the 30-minute health digest and User decisions: a Help Reques
 | --- | --- |
 | Journey: Plan → User answer → Lab → Dev PR → Validator → Review Lead → grade → merge | **PASS** (feature pipeline); setup leg **FAIL** |
 | 9.1 stop notice / resumed Role / open-Lab Validator | PASS |
-| 9.4 setup Story reaches `main` | **FAIL** — PR #63 base `staging`; setup run never reached `in-review`; hand merge accepted |
+| 9.4 setup Story reaches `main` | **PASS up to the reviewable PR** in the focused re-run `2026-12-06-02`; the User's merge of `main` is BLOCKED. The original sweep was **FAIL** |
 | 9.5 silent wait becomes one health row | PASS (silent-wait shape); busy-child shape NOT RUN |
 | 9.6 missing named skill refuses `install-check` | PASS (s1, s3); s2 NOT RUN |
 | 9.7 Labs tab / budget / status line | PARTIAL — s1 PASS, s2 PASS, s3 NOT RUN, s4 PARTIAL |
 | 9.8 every command ends with a sentence | PASS (s1, s2); s3 stale leg NOT RUN; s4 NOT RUN |
 | 9.13 the runner runs its deployed code | PASS |
 | 9.14 guards judge the command | PASS |
+
+## Setup-leg re-run (run `2026-12-06-02`)
+
+The fixes in `3ef805c7` were deployed as service tree `f4d50dd5` from product `main` `47fe5e6a`.
+One court ran `todo-cli.setup-pr-template` from `main`. Result:
+
+| Clause | Verdict | Observation |
+| --- | --- | --- |
+| Worktree records `kind: setup`, branch `setup/<slug>`, base `main` | **PASS** | `worktrees.json`: `kind: setup`, branch `setup/add-github-pull-request-template-md`, head `47fe5e6a` (main) |
+| The plan spec is in the worktree, untracked | **PASS** | `git ls-files --others` lists `.../setup-pr-template-add-pr-template.md`; `git ls-tree HEAD` prints nothing |
+| The build result reads the worktree flip | **PASS** | `run.build-result` `in-review`, head `dc6598f`, `dirty: true`, spec path names the untracked file |
+| The PR targets `main` with product files only | **PASS** | PR #76 base `main`; one file `.github/pull_request_template.md`; no `.ai-aftifacts/` path |
+| The User's squash merge and the `main` → `staging` `done` sync | **BLOCKED (User action)** | PR #76 left open at `dc6598f`; the Factory never merges `main` |
+| DM to `validator_name` and to the Lab Term Set title | **PASS** | Both names wrote `dm-delivery-manager-lab-1-validator` and one inbox item to `lab-1-validator`; no `dm-recipient` |
+| One Help Request, two helpers answer | **PARTIAL** | The DM's answer was accepted with no `CF302`; the Dev session had ended, so the second helper's answer was NOT RUN |
+
+Run evidence: `tests/uat/run/2026-12-06-02/`. Fixture notes: a `done` Story still in the plan is
+claimed by the DM and blocks the queue (dispatch has no worktree); a Story whose file is already on
+`main` is parked as delivered; `todo-cli.1` was co-claimed and its dispatch was refused while the
+one Dev was live on the setup Story. The fixture reset removed the delivered PR template from product
+`main` so the setup Story could build.
 
 ## The four fixes
 
@@ -68,17 +89,19 @@ recovered only via the 30-minute health digest and User decisions: a Help Reques
 
 ## Findings
 
-1. **A setup Story can never reach `in-review`.** The write guard forbids the Dev on `setup/*` to
-   flip its spec `status`; the build-result reader needs `in-review`. The run stayed `building`
-   until the User's Escalation answer.
+1. **A setup Story can never reach `in-review`.** The write guard forbade the Dev on `setup/*` to
+   flip its spec `status`; the build-result reader needed `in-review`. **Fixed and verified** in run
+   `2026-12-06-02`: `in-review` at `dc6598f` from the worktree flip.
 2. **The setup Story's PR opened on `staging`.** #63 base was `staging` though the plan and
-   `PR_BASES["setup"]` say `main`. 9.4 cannot pass on this flow.
-3. **Help Request handoff deadlocks.** The Validator's answer defers to the DM, but the DM's reply
-   is refused `CF302`. Only the 30-minute digest and the direct-message fix recovered the Dev.
-4. **`bmad-build-auto` cannot write its own Story spec on a Lab branch.** Every spec write is
-   refused `CF202`; the Dev built by hand.
-5. **A Lab title is not a display name.** The DM messaged `Domain 1 App Validator`; no Agent has
-   that name, the message was not recorded (`dm-recipient`). 9.10 class; a lost message.
+   `PR_BASES["setup"]` say `main`. **Fixed and verified**: PR #76 base `main`.
+3. **Help Request handoff deadlocks.** The Validator's answer deferred to the DM, and the DM's reply
+   was refused `CF302`. **Second helper not verified live**: the DM's answer was accepted with no
+   `CF302`, but the Dev session had ended before the second helper could answer.
+4. **`bmad-build-auto` cannot write its own Story spec on a Lab branch.** Every spec write was
+   refused `CF202`. **Fixed**: the Dev wrote the flip on the setup branch in run `2026-12-06-02`.
+5. **A Lab title is not a display name.** The DM messaged `Domain 1 App Validator`; no Agent had
+   that name, the message was not recorded (`dm-recipient`). **Fixed and verified**: the title
+   reached `lab-1-validator` in run `2026-12-06-02`.
 6. **Standing:** the Wiki publish loop fails every loop with `CF412` (`factory-plan.yaml` outside
    `docs/wiki/`); the board cache could not find the Story item; the PO missed its compaction
    window; the PO worktree held a commit `origin/staging` lacks.

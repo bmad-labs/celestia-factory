@@ -1,0 +1,40 @@
+2026-12-06 01:28:29,712 INFO celestia.modules.publishing.commands.handlers.publish_wiki_handler: publishing the Factory Wiki (pending)
+2026-12-06 01:28:33,496 ERROR celestia.shared.transports.timers.timers: timer entry publishing.loop failed
+Traceback (most recent call last):
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/f4d50dd523f10e54289602462974c1d254bc8560/celestia/modules/publishing/commands/handlers/publish_wiki_handler.py", line 172, in _merge
+    self._github.merge_pr(pr, head, TITLE.format(day=pending.day))
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/f4d50dd523f10e54289602462974c1d254bc8560/celestia/shared/api/impl/github_gh_api.py", line 329, in merge_pr
+    self._call(arguments, None, write=True)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/f4d50dd523f10e54289602462974c1d254bc8560/celestia/shared/api/impl/github_gh_api.py", line 590, in _call
+    raise _answer_failure(arguments, completed.returncode, error)
+celestia.utils.factory_error.FactoryError: gh pr: X Pull request bmad-labs/celestia-factory-test#75 is not mergeable: the merge commit cannot be cleanly created.
+To have the pull request merged after all the requirements have been met, add the `--auto` flag.
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/f4d50dd523f10e54289602462974c1d254bc8560/celestia/shared/transports/timers/timers.py", line 63, in _fire_entry
+    entry.run()
+    ~~~~~~~~~^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/f4d50dd523f10e54289602462974c1d254bc8560/celestia/modules/publishing/publishing_controller.py", line 30, in loop
+    self._publish_wiki.execute()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/f4d50dd523f10e54289602462974c1d254bc8560/celestia/modules/publishing/usecases/publish_wiki_usecase.py", line 36, in execute
+    self._bus.execute(PublishWikiCommand("pending"))
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/f4d50dd523f10e54289602462974c1d254bc8560/celestia/shared/bus/command_bus.py", line 23, in execute
+    return handler(command)
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/f4d50dd523f10e54289602462974c1d254bc8560/celestia/modules/publishing/commands/handlers/publish_wiki_handler.py", line 89, in execute
+    self._finish(state.pending, state, prefix)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/f4d50dd523f10e54289602462974c1d254bc8560/celestia/modules/publishing/commands/handlers/publish_wiki_handler.py", line 131, in _finish
+    self._merge(found.number, pr.head_sha, pending, prefix)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/f4d50dd523f10e54289602462974c1d254bc8560/celestia/modules/publishing/commands/handlers/publish_wiki_handler.py", line 177, in _merge
+    raise FactoryError(
+    ...<2 lines>...
+    ) from error
+celestia.utils.factory_error.FactoryError: GitHub did not merge Wiki publish PR 75: gh pr: X Pull request bmad-labs/celestia-factory-test#75 is not mergeable: the merge commit cannot be cleanly created.
+To have the pull request merged after all the requirements have been met, add the `--auto` flag.
