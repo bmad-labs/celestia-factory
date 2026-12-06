@@ -1,0 +1,36 @@
+{
+  "day": "2026-12-06",
+  "budget_usd": 250.0,
+  "spent_usd": 101.1694,
+  "by_role": {
+    "architect": 5.245,
+    "delivery-manager": 17.6114,
+    "dev": 13.034,
+    "operations-director": 22.568,
+    "po": 16.7523,
+    "review-lead": 20.3997,
+    "validator": 5.559
+  },
+  "guard": "normal",
+  "guard_reason": null,
+  "updated_at": "2026-12-06T22:08:22Z",
+  "history": {
+    "2026-12-06": {
+      "architect": 5.245,
+      "delivery-manager": 17.6114,
+      "dev": 13.034,
+      "operations-director": 22.568,
+      "po": 16.7523,
+      "review-lead": 20.3997,
+      "validator": 5.559
+    }
+  },
+  "five_hour": {
+    "used_pct": 16.0,
+    "resets_at": "2026-12-07T00:30:00Z"
+  },
+  "seven_day": {
+    "used_pct": 53.0,
+    "resets_at": "2026-12-09T11:00:00Z"
+  }
+}

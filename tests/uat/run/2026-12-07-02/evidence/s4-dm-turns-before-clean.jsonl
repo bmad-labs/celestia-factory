@@ -1,0 +1,1 @@
+{"id": "786d4ed1-6f07-4e41-8c51-8d3cac1e8abb", "time": "2026-12-06T21:49:59.292496Z", "agent": "runner", "kind": "turn.ended", "request_id": "uat:9-20:s4:turn:b9fc0261", "agent_id": "delivery-manager", "session_id": "b9fc0261-60fe-459d-bceb-949db11f7cf0", "next": "unsettled", "reason": "TC-9.20-01 scenario 4", "blocks": 8}
