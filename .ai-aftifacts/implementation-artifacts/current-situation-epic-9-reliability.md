@@ -3,10 +3,11 @@
 Goal: close the six blockers of the 2026-12-06 journey re-run under AD-26, then prove a full journey with no
 operator workaround (RETRO-9-05).
 
-Done: none merged. `9.20` built, verified PASS, four review rounds closed, UAT running on `factory-lab`
-(run `2026-12-07-01`).
-In progress: `9.20` UAT; `9.19` plan approved for code.
-Remaining, in build order: `9.19`, `9.16`, `9.15`, `9.17`, `9.18`.
+Done: `9.20` built and verified PASS on `feat/epic-9-reliability` (head `7dee0be9`); four review
+rounds and two UAT runs. UAT `2026-12-07-02`: scenario 4 PASS (full ring/health/Escalation), scenarios
+1–3 NOT RUN (fixture Stories out of Blueprint scope); the final journey covers them.
+In progress: `9.19` builder, code only; its G1/G2 design edits await the User.
+Remaining, in build order: `9.16`, `9.15`, `9.17`, `9.18`, then the journey.
 Open for the User: approve the 9.19 design edits in
 `sprint-change-proposal-2026-12-07-9-19-registry-turn-fields.md` (G1 registry schema, G2 sequence diagram).
 The code does not depend on them; the build proceeds and the design drift is recorded. Also confirm the
