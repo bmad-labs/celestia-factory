@@ -1,0 +1,50 @@
+- id: "fix-94"
+  title: "fix: README examples do not match what the app prints (#94)"
+  description: >-
+    The User's issue #94: the README's `add` and `done` examples and its Tests section no longer
+    match the app on staging. Make README.md match the output CAP-1 and CAP-3 define.
+- id: "setup-readme"
+  title: Add README.md with what the Todo CLI does and how to run it
+  description: >-
+    Readiness check `readme` failed at the start grade. Add a root README.md that states the
+    SPEC.md Why and Success signal and how to run the app and its checks.
+- id: "setup-gitignore"
+  title: Add a Python .gitignore
+  description: >-
+    Readiness check `gitignore` failed at the start grade. Add a root .gitignore for Python 3.14
+    with uv and the Quality Contract tools' caches and reports.
+- id: "setup-pr-template"
+  title: Add .github/pull_request_template.md
+  description: >-
+    Readiness check `pr-template` failed at the start grade. Add one PR template that asks for
+    the Story id, what changed, and how to verify it.
+- id: "1"
+  title: Add a task with `todo add`, on the package scaffold and the JSON store
+  description: >-
+    CAP-1 and CAP-4: the `todo/` package, `store.py` with its tests, `cli.py` with the `add`
+    branch, and the pyproject.toml that lets every Quality Contract check run.
+  invoke_dev_with: >-
+    Standard library only at runtime; ruff, mypy, pytest, pytest-cov, diff-cover and
+    import-linter go in dev dependencies only.
+- id: "2"
+  title: List tasks with `todo list`
+  description: >-
+    CAP-2: the `list` branch of `cli.main` prints every task in insertion order with its
+    `[ ]` or `[x]` mark.
+- id: "3"
+  title: Complete a task with `todo done <n>`
+  description: >-
+    CAP-3: the `done` branch marks task n complete and prints it; an unknown n exits 1 with a
+    one-line message on stderr.
+- id: "4"
+  title: Print the task count with `todo count`
+  description: >-
+    The `count` branch prints the number of tasks as one line; an empty store prints `0`.
+- id: "5"
+  title: Remove every task with `todo clear`
+  description: >-
+    The `clear` branch saves an empty list and prints `Cleared.`; it creates no file when none exists.
+- id: "6"
+  title: Print total and done counts with `todo stats`
+  description: >-
+    The `stats` branch prints `total: N, done: M`; an empty store prints `total: 0, done: 0`.
