@@ -69,13 +69,17 @@ fallback, for the build.
 
 ## Open the Story PR
 
-When the build ends `in-review`, your work reaches the User as one Story PR on `staging`:
+When the build ends `in-review`, your work reaches the User as one Story PR on `staging` (on `main` for a
+`kind: setup` Story):
 
-1. Push your branch: `celestia push` with `branch` set to `story/<id>-<slug>`.
-2. Open the PR: `celestia pr open` with `kind: story`, the Story id, a `title` that starts with that id, a
-   plain `summary` the User reads in 30 seconds, and a `body` with two sections: `## Built` says what the
-   Story changed, `## Decided` says what you chose and why.
-3. Commit no run evidence. The runner moves `bmad-build-auto-result-*.md` and the saved patches to
+1. Push your branch: `celestia push` with `branch` set to `story/<id>-<slug>` (`setup/<slug>` for a
+   `kind: setup` Story).
+2. Open the PR: `celestia pr open` with `kind: story` (`kind: setup` for a setup Story), the Story id, a
+   `title` that starts with that id, a plain `summary` the User reads in 30 seconds, and a `body` with two
+   sections: `## Built` says what the Story changed, `## Decided` says what you chose and why.
+3. For a `kind: setup` Story, leave the spec's `in-review` flip **uncommitted**: the runner reads the status
+   from the worktree, and the PR carries product files only, never a Ticket Tree file (AD-23).
+4. Commit no run evidence. The runner moves `bmad-build-auto-result-*.md` and the saved patches to
    `.factory/runs/<story-id>/` before the PR exists, and they never enter it (AD-6). A commit that
    carries one makes the result `blocked`.
 
