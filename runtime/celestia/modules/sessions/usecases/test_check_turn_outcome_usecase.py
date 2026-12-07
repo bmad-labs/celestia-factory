@@ -54,12 +54,28 @@ class FakeConfig:
 
 
 class BrokenEscalations(FakeRecords):
-    """The Escalation log raises, as a line without its envelope does."""
+    """The Escalation log raises `error`, as the real reader does on a broken line."""
+
+    def __init__(self, error: Exception) -> None:
+        super().__init__()
+        self.error = error
 
     def records(self, path):
         if path == ESCALATIONS:
-            raise ValueError("a line without its envelope")
+            raise self.error
         return super().records(path)
+
+
+class CountingConfig(FakeConfig):
+    """Counts every load, so the eighth block's single projection is assertable."""
+
+    def __init__(self, settings: TimeoutSettings | None = None) -> None:
+        super().__init__(settings)
+        self.loads = 0
+
+    def load(self):
+        self.loads += 1
+        return super().load()
 
 
 class CountingRegistry(FakeRegistry):
@@ -311,7 +327,8 @@ def test_should_write_turn_ended_unsettled_and_allow_when_the_eighth_block_comes
     # Arrange
     records = FakeRecords()
     registry = FakeRegistry([_dm_session(turn_blocks=7)])
-    target = CheckTurnOutcomeUseCase(records, registry, FakeConfig(), now=lambda: NOW)
+    config = CountingConfig()
+    target = CheckTurnOutcomeUseCase(records, registry, config, now=lambda: NOW)
 
     # Act
     result = target.execute(_request())
@@ -325,8 +342,27 @@ def test_should_write_turn_ended_unsettled_and_allow_when_the_eighth_block_comes
     assert record.fields["next"] == "unsettled"
     assert record.fields["blocks"] == 8
     assert record.fields["reason"].startswith("This turn recorded no outcome")
+    assert config.loads == 1
     [saved] = registry.saved
     assert (saved.last_stop_at, saved.turn_blocks) == (NOW, 0)
+
+
+def test_should_write_one_unsettled_record_when_the_question_is_the_eighth_block():
+    # Arrange
+    records = FakeRecords()
+    registry = FakeRegistry([_dm_session(turn_blocks=7, last_outcome_at=NEWER_OUTCOME)])
+    config = CountingConfig()
+    target = CheckTurnOutcomeUseCase(records, registry, config, now=lambda: NOW)
+
+    # Act
+    result = target.execute(_request(QUESTION))
+
+    # Assert
+    assert result.to_data() == {}
+    [(path, record)] = records.appended
+    assert (path, record.fields["next"]) == (TURNS, "unsettled")
+    assert record.fields["reason"].startswith("This turn asks the User a question")
+    assert config.loads == 1
 
 
 def test_should_count_the_next_unsettled_number_when_an_earlier_row_exists():
@@ -464,9 +500,19 @@ def test_should_allow_a_post_clear_question_when_the_escalation_follows_the_clea
     assert result.to_data() == {}
 
 
-def test_should_block_a_question_when_the_escalation_log_does_not_read(caplog):
+@pytest.mark.parametrize(
+    "error",
+    [
+        KeyError("agent"),
+        TypeError("a line that is not an object"),
+        ValueError("a line that is not JSON"),
+        OSError("the log did not read"),
+    ],
+    ids=["missing-envelope", "non-object", "not-json", "unreadable"],
+)
+def test_should_block_a_question_when_the_escalation_log_does_not_read(error, caplog):
     # Arrange
-    records = BrokenEscalations()
+    records = BrokenEscalations(error)
     registry = FakeRegistry([_dm_session(last_outcome_at=NEWER_OUTCOME)])
     target = CheckTurnOutcomeUseCase(records, registry, FakeConfig(), now=lambda: NOW)
 

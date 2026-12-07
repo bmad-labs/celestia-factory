@@ -52,7 +52,7 @@ def test_should_find_nothing_when_the_question_mark_is_inside_a_code_fence():
 
 def test_should_find_nothing_when_the_question_is_in_a_quoted_message():
     # Arrange
-    text = "The DM sent this earlier:\n\n> Should I park todo-cli.1?\n\nI answered it."
+    text = "The DM sent this earlier:\n\n> Should I park todo-cli.1?"
 
     # Act
     result = asks_the_user(text)
@@ -70,6 +70,61 @@ def test_should_find_nothing_when_the_text_is_a_report():
 
     # Assert
     assert result is False
+
+
+def test_should_find_a_question_when_a_prose_line_holds_a_pipe():
+    # Arrange
+    text = "I can run `gh pr list | jq .` for you. Should I do that?"
+
+    # Act
+    result = asks_the_user(text)
+
+    # Assert
+    assert result is True
+
+
+def test_should_find_a_question_when_a_nested_list_item_holds_it():
+    # Arrange
+    text = "- Decide next:\n    - Should I park it?"
+
+    # Act
+    result = asks_the_user(text)
+
+    # Assert
+    assert result is True
+
+
+def test_should_find_a_question_when_a_heading_closes_with_hashes():
+    # Arrange
+    text = "The verdict is in.\n\n## Ready to merge? ##"
+
+    # Act
+    result = asks_the_user(text)
+
+    # Assert
+    assert result is True
+
+
+def test_should_find_a_question_when_a_footnote_continuation_is_lazy():
+    # Arrange
+    text = "Should I wait for the verdict?\n\n[^1]: the run log at 02:41\ncontinued here"
+
+    # Act
+    result = asks_the_user(text)
+
+    # Assert
+    assert result is True
+
+
+def test_should_find_a_question_when_the_question_mark_closes_an_inline_quote():
+    # Arrange
+    text = 'May I tag it "v1.2.3?"'
+
+    # Act
+    result = asks_the_user(text)
+
+    # Assert
+    assert result is True
 
 
 @pytest.mark.parametrize(

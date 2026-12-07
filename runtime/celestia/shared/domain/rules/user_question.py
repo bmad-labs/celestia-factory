@@ -1,9 +1,8 @@
 """FR-17: does the turn's last assistant text ask the User a question?
 
 A question reaches the User only through a GitHub issue or an Escalation. The text the Agent writes in its
-pane is judged here by shape alone: no model call. Code blocks (``` and ~~~, or four-space indented), block
-quotes, tables and footnote definitions are removed, and an inline quoted span does not count, so only the
-turn's own prose is read.
+pane is judged here by shape alone: no model call. Code blocks (fenced or four-space indented), block
+quotes, tables and footnote definitions are removed, so only the turn's own prose is read.
 """
 
 import re
@@ -25,12 +24,18 @@ _TRAILING = "*_~`\"')]} \t"
 _FENCE = re.compile(r"^(```|~~~)")
 _QUOTE = re.compile(r"^>\s?")
 _HEADING = re.compile(r"^#{1,6}\s*")
+# GFM allows a closing sequence on an ATX heading, but only after whitespace: `## Ready? ##`.
+_HEADING_CLOSE = re.compile(r"\s+#+\s*$")
+# A list item is prose at any indent; only an indented line that is not one is code.
+_LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d{1,9}[.)])\s+")
 _INDENTED = re.compile(r"^(?: {4,}|\t)")
 # A thematic break, with optional spaces between its three marks.
 _RULE = re.compile(r"^([-*_])(\s*\1){2,}$")
 _FOOTNOTE = re.compile(r"^\[\^[^\]]+\]:")
 # A span the Agent quotes from someone else, not a question of its own.
 _QUOTED_SPAN = re.compile(r"\"[^\"]*\"|“[^”]*”")
+# A table cell that only delimits columns: `---`, `:--:`, `--`.
+_TABLE_CELL = re.compile(r"^:?-+:?$")
 
 
 def asks_the_user(text: str) -> bool:
@@ -48,50 +53,114 @@ def cut_for_turn(text: str, limit: int) -> str:
     """The last `limit` characters, moved past a fence the cut would split.
 
     The hook sends a tail, so a cut inside a fenced block would make the next closing fence read as an
-    opening one and hide everything after it. The dropped prefix names the fence state: an odd count of
-    markers means the cut is inside a fence, and the tail then starts after the next marker.
+    opening one and hide everything after it. The dropped prefix names the fence type and state, and the
+    tail then starts after the next marker of that type. An unterminated fence at the cut cannot be
+    repaired, because no marker follows; the parser then reads the tail from outside it.
     """
     if len(text) <= limit:
         return text
     start = len(text) - limit
-    if _inside_fence(text[:start]):
-        start = _after_next_fence(text, start)
+    fence = _open_fence(text[:start])
+    if fence is not None:
+        start = _after_next_fence(text, start, fence)
     return text[start:]
 
 
-def _inside_fence(prefix: str) -> bool:
-    """True when the dropped prefix leaves an unclosed fence, read from its complete lines only."""
-    complete = prefix[: prefix.rfind("\n")] if "\n" in prefix else ""
-    return sum(1 for line in complete.splitlines() if _FENCE.match(line.strip())) % 2 == 1
+def _open_fence(text: str) -> str | None:
+    """The fence marker left open at the end of `text`, read the way `_last_paragraph` reads it."""
+    fence: str | None = None
+    for line in text.splitlines():
+        marker = _FENCE.match(line.strip())
+        if marker is None:
+            continue
+        if fence is None:
+            fence = marker.group(1)
+        elif marker.group(1) == fence:
+            fence = None
+    return fence
 
 
-def _after_next_fence(text: str, start: int) -> int:
-    for match in re.finditer(r"(?m)^[ \t]*(?:```|~~~).*$", text[start:]):
+def _after_next_fence(text: str, start: int, fence: str) -> int:
+    pattern = re.compile(rf"(?m)^[ \t]*{re.escape(fence)}.*$")
+    for match in pattern.finditer(text[start:]):
         return min(start + match.end() + 1, len(text))
     return start
 
 
 def _last_paragraph(text: str) -> str:
-    """The last non-empty paragraph of prose after quotes, code, tables and trailing Markdown are removed."""
-    kept: list[str] = []
+    """The last non-empty paragraph of prose after quotes, code, tables and footnotes are removed."""
+    for lines in reversed(_blocks(text)):
+        prose = _prose(lines)
+        paragraph = " ".join(" ".join(prose).split())
+        if paragraph:
+            return _unquoted(paragraph)
+    return ""
+
+
+def _blocks(text: str) -> list[list[str]]:
+    """The text as blocks of lines; a blank line, a fence, a quote or a rule ends a block."""
+    blocks: list[list[str]] = []
+    current: list[str] = []
     fence: str | None = None
+
+    def flush() -> None:
+        if current:
+            blocks.append(list(current))
+            current.clear()
+
     for raw in text.splitlines():
         stripped = raw.strip()
         if fence is not None:
-            if stripped.startswith(fence):
+            marker = _FENCE.match(stripped)
+            if marker is not None and marker.group(1) == fence:
                 fence = None
             continue
         marker = _FENCE.match(stripped)
         if marker is not None:
+            flush()
             fence = marker.group(1)
             continue
-        if _QUOTE.match(stripped) or _INDENTED.match(raw):
+        if _QUOTE.match(stripped) or _RULE.match(stripped):
+            flush()
             continue
-        if _RULE.match(stripped) or _FOOTNOTE.match(stripped) or "|" in stripped:
+        if not stripped:
+            flush()
             continue
-        kept.append(_HEADING.sub("", stripped).strip())
-    for block in reversed("\n".join(kept).split("\n\n")):
-        paragraph = " ".join(block.split())
-        if paragraph:
-            return " ".join(_QUOTED_SPAN.sub("", paragraph).split())
-    return ""
+        current.append(raw)
+    flush()
+    return blocks
+
+
+def _prose(lines: list[str]) -> list[str]:
+    """The prose lines of one block; a footnote block without a question and a table are dropped."""
+    if any(_FOOTNOTE.match(line.strip()) for line in lines):
+        return lines if "?" in "\n".join(lines) else []
+    if any(_is_table_separator(line) for line in lines):
+        lines = [line for line in lines if "|" not in line.strip()]
+    kept: list[str] = []
+    for raw in lines:
+        stripped = raw.strip()
+        if _INDENTED.match(raw) and not _LIST_ITEM.match(raw):
+            continue
+        if _HEADING.match(stripped):
+            stripped = _HEADING_CLOSE.sub("", _HEADING.sub("", stripped)).strip()
+        kept.append(stripped)
+    return kept
+
+
+def _is_table_separator(line: str) -> bool:
+    """True for a GFM delimiter row: `| --- | :--: |`, or the same without outer pipes."""
+    if "|" not in line:
+        return False
+    cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+    return bool(cells) and all(_TABLE_CELL.match(cell) for cell in cells)
+
+
+def _unquoted(paragraph: str) -> str:
+    """Remove a span the Agent quotes; a `?` at the end of the span ends the sentence too."""
+
+    def replace(match: re.Match[str]) -> str:
+        span = match.group(0).rstrip('”"')
+        return "?" if span.endswith("?") else ""
+
+    return " ".join(_QUOTED_SPAN.sub(replace, paragraph).split())

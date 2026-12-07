@@ -2,6 +2,7 @@ import pytest
 
 from celestia.modules.guarding.models.requests.report_stop_request import ReportStopRequest
 from celestia.modules.guarding.usecases.report_stop_usecase import ReportStopUseCase
+from celestia.shared.domain.rules.user_question import asks_the_user
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -164,3 +165,17 @@ def test_should_refuse_cf101_when_the_input_has_no_session_id():
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.INPUT_INVALID
+
+
+def test_should_keep_the_question_when_the_tail_cut_splits_a_fence():
+    # Arrange
+    message = "x" * 1000 + "\n```\n" + "y" * 25000 + "\n```\n\nShould I park todo-cli.1?"
+    target = ReportStopRequest
+
+    # Act
+    request = target.from_hook_input({"session_id": "s", "last_assistant_message": message}, {})
+
+    # Assert
+    sent = request.turn_check_params()["last_assistant_message"]
+    assert len(sent) <= 20000
+    assert asks_the_user(sent) is True

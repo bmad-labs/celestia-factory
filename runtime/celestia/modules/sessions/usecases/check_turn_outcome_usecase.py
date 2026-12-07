@@ -120,7 +120,7 @@ class CheckTurnOutcomeUseCase:
             return False
         try:
             return escalation_opened_since(self._records.records(path), entry.agent_id, since)
-        except (FactoryError, OSError, KeyError, ValueError) as error:
+        except (FactoryError, OSError, KeyError, TypeError, ValueError) as error:
             logger.warning("escalations did not read; the question counts as unanswered: %s", error)
             return False
 
