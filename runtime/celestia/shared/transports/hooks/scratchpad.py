@@ -1,14 +1,17 @@
-"""The Claude Code scratchpad root: `<tempdir>/claude-<uid>`.
+"""The Claude Code scratchpad root: `<CLAUDE_CODE_TMPDIR or /tmp>/claude-<uid>`.
 
-The hook is Claude Code's own child, so both read the same `TMPDIR`; when it is unset, macOS answers
-`/private/tmp`, the root the 2026-12-06 run observed.
+Claude Code 2.1.308 reads `CLAUDE_CODE_TMPDIR` and falls back to `/tmp`; it never reads `TMPDIR`
+(BH F1, measured on the pinned binary). Both sides are resolved, so macOS `/var` and `/private/var`
+compare equal.
 """
 
 import os
-import tempfile
 from pathlib import Path
+
+CLAUDE_TMPDIR = "CLAUDE_CODE_TMPDIR"
+DEFAULT_TMPDIR = "/tmp"
 
 
 def root() -> Path:
     """The folder Claude Code keeps its session folders under, resolved for the guard's prefix test."""
-    return Path(tempfile.gettempdir()).resolve() / f"claude-{os.getuid()}"
+    return Path(os.environ.get(CLAUDE_TMPDIR) or DEFAULT_TMPDIR).resolve() / f"claude-{os.getuid()}"

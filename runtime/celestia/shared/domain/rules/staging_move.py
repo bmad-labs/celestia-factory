@@ -6,7 +6,6 @@ merge stale. A Story PR also takes the Ticket Tree commits of RD-12. Anything el
 back to its author (AD-6).
 """
 
-import fnmatch
 import re
 
 from celestia.shared.domain.rules.build_result import PLAN_FILE
@@ -17,14 +16,24 @@ _SPRINT_LINE = re.compile(r"^\s*(?P<key>[A-Za-z0-9_.-]+):\s*[a-z-]+\s*$")
 # A Story spec's frontmatter status line, the other half of a `done` commit.
 _SPEC_LINE = re.compile(r"^\s*status:\s*[a-z-]+\s*$")
 _SPEC_FILE = re.compile(r"/spec-[^/]+\.md$")
-# A quick-flow Story spec: `.ai-aftifacts/specs/<unit>/stories/<id>-<slug>.md`.
-_QUICK_SPEC = re.compile(r"^\.ai-aftifacts/specs/.+/stories/[^/]+\.md$")
-_RETRO_FILE = "epic-*-retro-*.md"
+# RD-12's harmless paths, matched exactly: a product file whose base name looks like one is not harmless.
+_IMPLEMENTATION = ".ai-aftifacts/implementation-artifacts"
+_QUICK = ".ai-aftifacts/specs"
+_PLAN_PATH = f"{_IMPLEMENTATION}/{PLAN_FILE}"
+_PROJECT_SPEC = re.compile(rf"^{re.escape(_IMPLEMENTATION)}/spec-[^/]+\.md$")
+_QUICK_SPEC = re.compile(rf"^{re.escape(_QUICK)}/[^/]+/stories/[^/]+\.md$")
+_QUICK_UNIT_FILE = re.compile(rf"^{re.escape(_QUICK)}/[^/]+/(stories\.yaml|SPEC\.md)$")
+_PROJECT_RETRO = re.compile(rf"^{re.escape(_IMPLEMENTATION)}/epic-[^/]+-retro-[^/]+\.md$")
+_QUICK_RETRO = re.compile(rf"^{re.escape(_QUICK)}/[^/]+/RETROSPECTIVE\.md$")
 DONE = "done"
 
 
 def staging_move_harmless(diff_text: str, wiki_path: str, ticket_tree: bool = False) -> bool:
-    """True when every changed path is harmless, as `_harmless` reads it for this PR kind."""
+    """The boolean face of `staging_move_offender`: True when that rule names no offender.
+
+    Production reads the offender, to name the path in `CF402`; the boolean answer stays the rule's other
+    entry point, and the tests read it.
+    """
     return staging_move_offender(diff_text, wiki_path, ticket_tree) is None
 
 
@@ -54,15 +63,19 @@ def _harmless(path: str, lines: list[str], wiki: str, ticket_tree: bool) -> bool
 
 
 def _ticket_tree_file(path: str) -> bool:
-    """True for RD-12's three harmless kinds: the plan file, a Story spec of either flow, a retro file."""
-    name = path.rsplit("/", 1)[-1]
-    if name == PLAN_FILE:
-        return True
-    if path.startswith(".ai-aftifacts/implementation-artifacts/") and _SPEC_FILE.search(path):
-        return True
-    if _QUICK_SPEC.search(path):
-        return True
-    return name == "RETROSPECTIVE.md" or fnmatch.fnmatch(name, _RETRO_FILE)
+    """True for RD-12's harmless paths: the plan file, a Story spec of either flow, a retro file.
+
+    The path is matched whole, so a product file that happens to be named `factory-plan.yaml` or
+    `RETROSPECTIVE.md` is not harmless (BH F6).
+    """
+    return bool(
+        path == _PLAN_PATH
+        or _PROJECT_SPEC.match(path)
+        or _QUICK_SPEC.match(path)
+        or _QUICK_UNIT_FILE.match(path)
+        or _PROJECT_RETRO.match(path)
+        or _QUICK_RETRO.match(path)
+    )
 
 
 def _only_done(lines: list[str], pattern: re.Pattern[str]) -> bool:

@@ -12,6 +12,7 @@ refused (fail closed).
 """
 
 import posixpath
+import re
 from pathlib import Path, PurePosixPath
 
 from celestia.shared.domain.enums.role import Role
@@ -106,6 +107,15 @@ BLUEPRINT_WRITABLE: dict[Role, tuple[str, ...]] = {
 # AD-9: the two Roles that run in a Lab. They hold no AD-23 Ticket Tree row, so the guard reads their own
 # Story spec instead; the PO and the Delivery Manager keep theirs.
 LAB_ROLES = (Role.DEV, Role.VALIDATOR)
+# Claude Code's scratchpad folder slug: every non-alphanumeric becomes `-`, and a slug past this length
+# is cut and suffixed with `-<hash>` (BH F2, measured on the 2.1.308 bundle).
+SCRATCHPAD_SLUG_LIMIT = 200
+_NOT_ALPHANUMERIC = re.compile(r"[^A-Za-z0-9]")
+
+
+def _scratchpad_slug(cwd: str) -> str:
+    """The folder Claude Code derives from a session's working directory."""
+    return _NOT_ALPHANUMERIC.sub("-", cwd)
 
 
 def inside_worktree(worktree: Path, path: Path) -> bool:
@@ -116,14 +126,23 @@ def inside_worktree(worktree: Path, path: Path) -> bool:
 def is_own_scratchpad(path: Path, cwd: Path, session_id: str, root: Path) -> bool:
     """True when `path` sits under the session's own Claude Code scratchpad folder (R4).
 
-    Claude Code names that folder `<root>/<slug of cwd>/<session_id>/scratchpad`, where the slug replaces
-    `/` and `.` with `-`. The strings decide: no filesystem call, and a lookalike such as `scratchpadoops`
-    or a path above `scratchpad/` is not the folder.
+    Claude Code names that folder `<root>/<slug of cwd>/<session_id>/scratchpad`, where the slug turns
+    every character outside `[A-Za-z0-9]` into `-` and cuts a slug longer than 200 characters with a
+    hash suffix (BH F2/F4). Both the path and the root are resolved, so a `/var` ↔ `/private/var`
+    difference and a symlink out of the folder compare as the filesystem does (BH F3).
     """
-    slug = str(cwd).replace("/", "-").replace(".", "-")
-    prefix = posixpath.normpath(f"{root}/{slug}/{session_id}/scratchpad")
-    candidate = posixpath.normpath(str(path))
-    return candidate.startswith(f"{prefix}/") and len(candidate) > len(prefix) + 1
+    base = root.resolve(strict=False)
+    candidate = Path(path).resolve(strict=False)
+    parent = candidate.parent
+    if parent.name != "scratchpad" or parent.parent.name != session_id:
+        return False
+    slug_folder = parent.parent.parent
+    if slug_folder.parent != base:
+        return False
+    slug = _scratchpad_slug(str(cwd))
+    if len(slug) <= SCRATCHPAD_SLUG_LIMIT:
+        return slug_folder.name == slug
+    return slug_folder.name.startswith(f"{slug[:SCRATCHPAD_SLUG_LIMIT]}-")
 
 
 def may_write(

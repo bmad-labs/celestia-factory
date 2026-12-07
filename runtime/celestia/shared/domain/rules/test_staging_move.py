@@ -153,3 +153,71 @@ def test_should_keep_todays_answer_when_the_plan_path_reads_a_plan_file_move():
 
     # Assert
     assert result is False
+
+
+QUICK_UNIT = ".ai-aftifacts/specs/spec-factory-reliability"
+
+
+def test_should_keep_the_grade_when_staging_moved_only_by_a_project_flow_story_spec():
+    # Arrange
+    diff = _diff(SPEC, "- A paragraph", "+ Another paragraph")
+
+    # Act
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True)
+
+    # Assert
+    assert result is True
+
+
+def test_should_keep_the_grade_when_staging_moved_only_by_a_quick_units_plan_file():
+    # Arrange
+    diff = _diff(f"{QUICK_UNIT}/stories.yaml", "- status: in-progress", "+ status: done")
+
+    # Act
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True)
+
+    # Assert
+    assert result is True
+
+
+def test_should_keep_the_grade_when_staging_moved_only_by_a_quick_units_spec():
+    # Arrange
+    diff = _diff(f"{QUICK_UNIT}/SPEC.md", "- One requirement", "+ Two requirements")
+
+    # Act
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True)
+
+    # Assert
+    assert result is True
+
+
+def test_should_keep_the_grade_when_staging_moved_only_by_a_quick_units_retro():
+    # Arrange
+    diff = _diff(f"{QUICK_UNIT}/RETROSPECTIVE.md", "- two findings", "+ three findings")
+
+    # Act
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True)
+
+    # Assert
+    assert result is True
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "deploy/factory-plan.yaml",
+        "src/RETROSPECTIVE.md",
+        "src/epic-1-retro-notes.md",
+        "docs/spec-3-5-read-back.md",
+        "vendor/spec-x/stories/9-18-gates.md",
+    ],
+)
+def test_should_refuse_a_product_file_named_like_a_ticket_tree_file(path):
+    # Arrange
+    diff = _diff(path, "- old", "+ new")
+
+    # Act
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True)
+
+    # Assert
+    assert result is False

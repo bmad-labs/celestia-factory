@@ -225,13 +225,13 @@ OS. No new error code, no new record field.
 
 | AC | Test |
 | --- | --- |
-| 1 | `runtime/config/test_default_config.py` — `test_should_ignore_tool_folders_when_the_python_preset_runs_jscpd`, `test_should_ignore_tool_folders_when_the_go_preset_runs_jscpd`, `test_should_scan_src_only_when_the_node_preset_runs_jscpd`; the existing `test_should_end_every_measured_command_in_its_number_producer_when_a_preset_ships` stays green |
-| 2 | `shared/domain/rules/test_staging_move.py` — `test_should_keep_the_grade_when_staging_moved_only_by_the_plan_file`, `test_should_keep_the_grade_when_staging_moved_only_by_a_quick_flow_story_spec`, `test_should_keep_the_grade_when_staging_moved_only_by_a_retro_file`, `test_should_refuse_when_a_setup_sync_brought_a_product_file`, `test_should_keep_todays_answer_when_the_plan_path_reads_a_plan_file_move`; `modules/delivery/usecases/test_execute_request_usecase.py` — `test_should_merge_a_story_pr_when_staging_moved_only_by_a_plan_pr`, `test_should_refuse_cf402_naming_the_path_when_staging_moved_by_a_product_file`, `test_should_refuse_a_plan_pr_when_staging_moved_by_another_plan_pr` |
+| 1 | `runtime/config/test_default_config.py` — `test_should_ignore_tool_folders_when_the_python_preset_runs_jscpd`, `test_should_ignore_tool_folders_when_the_go_preset_runs_jscpd`, `test_should_scan_src_only_when_the_node_preset_runs_jscpd`, `test_should_ignore_only_the_root_report_folder_when_a_preset_ships`, `test_should_read_zero_when_the_report_is_missing_when_a_preset_runs_jscpd`; the existing `test_should_end_every_measured_command_in_its_number_producer_when_a_preset_ships` stays green |
+| 2 | `shared/domain/rules/test_staging_move.py` — `test_should_keep_the_grade_when_staging_moved_only_by_the_plan_file`, `test_should_keep_the_grade_when_staging_moved_only_by_a_quick_flow_story_spec`, `test_should_keep_the_grade_when_staging_moved_only_by_a_retro_file`, `test_should_refuse_when_a_setup_sync_brought_a_product_file`, `test_should_keep_todays_answer_when_the_plan_path_reads_a_plan_file_move`, `test_should_keep_the_grade_when_staging_moved_only_by_a_project_flow_story_spec`, `test_should_keep_the_grade_when_staging_moved_only_by_a_quick_units_plan_file`, `test_should_keep_the_grade_when_staging_moved_only_by_a_quick_units_spec`, `test_should_keep_the_grade_when_staging_moved_only_by_a_quick_units_retro`, `test_should_refuse_a_product_file_named_like_a_ticket_tree_file`; `modules/delivery/usecases/test_execute_request_usecase.py` — `test_should_merge_a_story_pr_when_staging_moved_only_by_a_plan_pr`, `test_should_refuse_cf402_naming_the_path_when_staging_moved_by_a_product_file`, `test_should_refuse_a_plan_pr_when_staging_moved_by_another_plan_pr` |
 | 3 | `shared/files/repositories/test_review_lead_skill_review.py` — `test_should_give_the_reviewer_the_plan_entry_when_a_story_pr_is_reviewed`, `test_should_name_a_path_outside_touches_as_a_finding_when_the_skill_briefs_the_reviewer` |
-| 4 | `shared/domain/rules/test_build_result.py` — `test_should_write_no_result_when_the_spec_reads_done_and_the_dev_is_live`, `test_should_write_blocked_when_the_spec_reads_done_and_no_dev_is_live`; `modules/delivery/usecases/test_read_build_result_usecase.py` — `test_should_write_one_in_review_result_when_done_is_followed_by_the_flip_commit` |
-| 5 | `shared/domain/rules/test_protected_path.py` — `test_should_allow_a_write_when_the_path_is_the_sessions_own_scratchpad`, `test_should_refuse_a_write_when_the_scratchpad_belongs_to_another_session`; `modules/guarding/usecases/test_check_tool_use_usecase.py` — `test_should_raise_no_alert_when_a_session_writes_its_scratchpad`, `test_should_refuse_cf210_when_a_path_only_looks_like_a_scratchpad` |
-| 6 | `shared/domain/rules/test_render_settings.py` — `test_should_hide_the_commit_trailer_when_any_role_settings_file_renders`; design check `check_settings.py` passes |
-| 7 | `modules/control/usecases/test_start_factory_usecase.py` — `test_should_say_without_it_when_one_optional_part_is_missing`, `test_should_say_without_them_when_two_optional_parts_are_missing`; `shared/files/repositories/test_po_skill_plan_approval.py` — `test_should_put_no_gaps_heading_above_the_question_when_a_plan_pr_body_is_built` |
+| 4 | `shared/domain/rules/test_build_result.py` — `test_should_write_no_result_when_the_spec_reads_done_and_the_dev_is_live`, `test_should_write_blocked_when_the_spec_reads_done_and_no_dev_is_live`; `modules/delivery/usecases/test_read_build_result_usecase.py` — `test_should_write_one_in_review_result_when_done_is_followed_by_the_flip_commit`, `test_should_write_blocked_when_the_spec_reads_done_and_the_dev_is_gone` |
+| 5 | `shared/domain/rules/test_protected_path.py` — `test_should_allow_a_write_when_the_path_is_the_sessions_own_scratchpad`, `test_should_refuse_a_write_when_the_scratchpad_belongs_to_another_session`, `test_should_allow_a_write_when_the_cwd_holds_an_underscore`, `test_should_allow_a_write_when_the_cwd_slug_passes_the_length_limit`, `test_should_refuse_a_write_when_the_scratchpad_root_names_another_uid`, `test_should_refuse_a_write_when_a_scratchpad_symlink_points_outside`; `shared/transports/hooks/test_scratchpad.py` — `test_should_read_claude_code_tmpdir_when_the_scratchpad_root_is_read`, `test_should_ignore_tmpdir_when_claude_code_tmpdir_is_unset`, `test_should_allow_the_sessions_scratchpad_when_tmpdir_names_another_folder`; `modules/guarding/usecases/test_check_tool_use_usecase.py` — `test_should_raise_no_alert_when_a_session_writes_its_scratchpad`, `test_should_refuse_cf210_when_a_path_only_looks_like_a_scratchpad` |
+| 6 | `shared/domain/rules/test_render_settings.py` — `test_should_hide_the_commit_trailer_when_any_role_settings_file_renders`, `test_should_hide_the_commit_trailer_when_a_design_settings_file_is_read`; design check `check_settings.py` passes |
+| 7 | `modules/control/usecases/test_start_factory_usecase.py` — `test_should_say_without_it_when_one_optional_part_is_missing`, `test_should_say_without_them_when_two_optional_parts_are_missing`, `test_should_say_without_them_when_only_the_holdouts_are_missing`; `shared/files/repositories/test_po_skill_plan_approval.py` — `test_should_put_no_gaps_heading_above_the_question_when_a_plan_pr_body_is_built` |
 
 ## UAT
 
@@ -242,9 +242,9 @@ commands of AGENTS.md section 9 pass.
 
 Built on `feat/epic-9-reliability`. Four gates, in order:
 
-- `ruff format --check`: `1181 files already formatted`.
+- `ruff format --check`: `1182 files already formatted`.
 - `ruff check`: `All checks passed!`.
-- `pytest`: `7099 passed`.
+- `pytest`: `7158 passed`.
 - `node --test "installer/**/test_*.mjs"`: `37` pass.
 
 Design: the approved detail corrections C1–C3
@@ -252,10 +252,19 @@ Design: the approved detail corrections C1–C3
 re-rendered by `plantuml -tsvg -failfast2` (`activate 17 deactivate 17`); `check_states.py` reports the
 same edge sets (`25/25`, `4/4`, `5/5`); `check_settings.py` reports `files 2, problems 0`.
 
+Round-1 fixes (`triage-9-18-r1.md`): the scratchpad root reads `CLAUDE_CODE_TMPDIR` or `/tmp` and
+resolves both sides; the slug turns every non-alphanumeric into `-` and cuts past 200; a symlink under
+the scratchpad resolves out and is refused. Ticket Tree files match exact repo-relative paths, with the
+quick unit's `stories.yaml`, `SPEC.md` and `RETROSPECTIVE.md`; a product file named like one is refused.
+The duplication check ignores only the root `report/` and adds `venv`, `node_modules`, `vendor`,
+`__pycache__`, `dist` and `build`; an all-ignored tree reads `0`. The start warning follows each part's
+pronoun, and the Review Lead names the no-plan-entry case.
+
 Mutants in an exported copy, each red, then the copy removed: the python preset without `--ignore`; a
 `_ticket_tree_file` that matches project specs only; `build_outcome` without the `done` + `dev_live`
 branch; a scratchpad prefix that accepts any session under the cwd slug; `dev.json` without
-`attribution`.
+`attribution`; the `TMPDIR` scratchpad root; a base-name Ticket Tree match; a nested `**/report/**` glob;
+a `/`-and-`.` slug.
 
 AC 1 falsifier: the 6.77 % PR head is not in this repo, so the mechanism was measured on a tree whose
 only duplicate sits in `_bmad/`: `45.83` without the flags, `0` with the preset's seven globs.
@@ -264,8 +273,11 @@ Open:
 
 - **AC 1 reaches new installs only.** `installer/install.mjs` keeps a product's own `quality.toml` (D28);
   an existing product gets the fix through a Proposal.
-- **T5's probe on `factory-lab` was not re-run** (no VM in this build). The root and slug are taken from
-  R4's recorded alert path, `/private/tmp/claude-501/-Users-admin--…/scratchpad/report-2026-12-06.md`.
+- **T5's probe on `factory-lab` was not re-run.** The root now follows the pinned binary
+  (`CLAUDE_CODE_TMPDIR` or `/tmp`), and the slug rule is measured from the bundle; scenario 4 is the live
+  observation.
+- **The hook's current `cwd` still supplies the slug.** A session that changes directory keeps Claude
+  Code's original folder; the request carries no `originalCwd`, so that case is recorded, not fixed.
 - **UAT `TC-9.18-01` is NOT RUN.** The leader runs it; scenario 5 is the only proof of AC 6.
 - The `npx jscpd` output-path entry in `deferred-work.md:314-316` stays open; no deferred entry was
   added.

@@ -525,6 +525,18 @@ def test_should_say_without_it_when_one_optional_part_is_missing(config):
     assert "has no spec; the Factory goes on without it." in result.summary
 
 
+def test_should_say_without_them_when_only_the_holdouts_are_missing(config):
+    # Arrange
+    files = [file for file in FULL_BLUEPRINT if not file.startswith("holdouts/")]
+    target = _target(config, blueprint=files)
+
+    # Act
+    result = target.execute(_request())
+
+    # Assert
+    assert "has no Holdout Scenarios; the Factory goes on without them." in result.summary
+
+
 def test_should_refuse_with_cf101_when_the_blueprint_is_not_a_folder(config):
     # Arrange
     target = _target(config)

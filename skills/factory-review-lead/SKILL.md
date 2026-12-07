@@ -109,9 +109,10 @@ second reviewer, who had it, rejected (R19).
 
 Start one fresh reviewer subagent for each PR SHA. Give it the packet, the Story, its plan entry, its
 `blueprint_refs` sections and the diff, and nothing else. A changed path outside `touches` is a finding.
-A package that the plan entry names in `dependencies` is planned, so an import of it is not an unplanned
-one. Never reuse a subagent from another SHA or from an earlier Review Cycle: a clean context each time is
-the point of this review (AD-21).
+If the Story has no plan entry, or its entry names no `touches`, the plan does not constrain the review:
+an empty `touches` is not a finding. A package that the plan entry names in `dependencies` is planned, so
+an import of it is not an unplanned one. Never reuse a subagent from another SHA or from an earlier Review
+Cycle: a clean context each time is the point of this review (AD-21).
 
 Tell the reviewer to read every changed file and every changed line, and to judge two things:
 
