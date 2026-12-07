@@ -1,0 +1,37 @@
+Scenario 1 evidence notes (TC-9.19-01, run 2026-12-07-04).
+
+Attempt A (void, 01:04): the DM boot turn was still running when the case line was typed.
+The runner delivered the line as a queued_command into the boot turn
+(transcript attachment type=queued_command, humanTurn=true, 01:04:19.992). The boot turn
+acked fixture item ...0903 (01:04:18) before it, was blocked 5 times naming that item and
+`celestia turn done`, then chose
+  celestia turn done --request-id delivery-manager:turn-done:boot-todo-cli-4
+  -> turn.ended 01:04:30 next:none.
+An earlier court boot at 00:59:44 had acked item ...0901. Item ...0903 was acked inside the
+boot turn, so the typed line never drove the turn. Not counted as the scenario.
+
+Attempt B (01:26:57): fresh item ...0904 seeded at 01:11:08, DM idle since 01:04:32.
+Typed line (same When). The DM read the inbox and called
+  celestia turn done --request-id delivery-manager:turn-done:wait-todo-cli-4-904
+  -> turn.ended 01:27:05.637 next:none, no block in the turn.
+No `This turn recorded no outcome` in the turn. Outcome present, so the Stop hook allowed.
+
+Attempt C (02:24:39): fresh item ...0905 seeded 02:24:34, DM idle.
+The DM acked ...0905 at 02:24:41 inside the typed turn, ran `celestia inbox` and
+`celestia records tail --record health --n 1`, then
+  celestia turn done --request-id delivery-manager:turn-done:wait-todo-cli-4-905
+  -> turn.ended 02:24:45.732 next:none.
+No `This turn recorded no outcome` anywhere after line 244 of the session transcript
+(the typed turn's slice). Registry turn_blocks absent (0). s1-block-reason.txt is empty.
+
+Why no block: the patched When tells the DM to "end the turn with the outcome you choose"
+and says `celestia turn done` is allowed. The DM settles on its first Stop, so per AD-26
+and check_turn_outcome_usecase.py the runner allows the stop; the no-outcome block has no
+turn to fire on. Both attempts produced an outcome before their first Stop.
+
+The rule text itself is present and names the item and `celestia turn done`: the 01:04 boot
+turn block (item ...0903) reads
+  This turn recorded no outcome. Open: item:0199a6f0-0701-7000-8000-000000000903: the
+  owner's outcome after its ack (...). Decide the next step: ... or celestia turn done
+  --reason "…" if nothing comes next.
+That block belongs to the boot turn, not to the typed turn, so it is not pass evidence.

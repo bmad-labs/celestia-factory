@@ -1,0 +1,30 @@
+{
+  "agent_id": "delivery-manager",
+  "role": "delivery-manager",
+  "session_id": "7215078a-1f9c-48a7-81c9-9cd5b83c621c",
+  "display_name": "Domain Keeper",
+  "pid": 4383,
+  "window_id": "%2",
+  "marker": "n-e82598c3eba42ee9",
+  "runtime_sha": "56b614f51a3511fd61a38cbd4f31dcc07cc17b4f",
+  "started_at": "2026-12-07T01:03:57Z",
+  "status": "idle",
+  "compactions": 0,
+  "compactions_unplanned": 0,
+  "messaging_socket": "/tmp/cc-socks/4383.sock",
+  "messaging_token": "2f8adcab0144e9fbbb3be6bd41954467",
+  "profile": {
+    "model": "claude-sonnet-5-5",
+    "effort": "medium",
+    "autocompact_window": 500000,
+    "active_compact_at": 0.75,
+    "active_compact_idle_min": 40,
+    "active_compact_idle_min_tokens": 100000,
+    "late_checkpoint_at": 0.9,
+    "checkpoint_wait_min": 10,
+    "max_compactions": 3,
+    "max_rss_mb": 6144
+  },
+  "last_stop_at": "2026-12-07T02:24:47.148Z",
+  "last_outcome_at": "2026-12-07T02:24:45.733Z"
+}
