@@ -141,6 +141,7 @@ class FakeGitHub:
     issue_error: FactoryError | None = None
     head_error: FactoryError | None = None
     failing: frozenset[int] = frozenset()
+    issue_states: dict[int, str] = field(default_factory=dict)
     pr_states: dict[int, PullRequestState] = field(default_factory=dict)
     pr_error: FactoryError | None = None
     pr_reads: list[int] = field(default_factory=list)
@@ -158,6 +159,11 @@ class FakeGitHub:
         if number in self.failing:
             raise FactoryError(ErrorCode.GITHUB_REJECTED, "HTTP 404: Not Found")
         return self.comments.get(number, ())
+
+    def issue_state(self, number: int) -> str:
+        if self.error is not None:
+            raise self.error
+        return self.issue_states.get(number, "OPEN")
 
     def pull_comments(self, number: int) -> tuple[IssueComment, ...]:
         return self.issue_comments(number)

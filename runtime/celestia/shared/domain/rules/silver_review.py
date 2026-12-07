@@ -38,7 +38,6 @@ ACTION = (
 # One next step per flag: FR-17's recommendation, tied to the code the User is looking at (J24).
 RECOMMENDATIONS = {
     ALWAYS_REVIEW: "Read the area's logic before you approve: this path is one you always review.",
-    UNPLANNED_DEPENDENCY: "Confirm the package and its licence: the plan does not name it.",
     MAJOR_UPGRADE: "Run the product's checks against the new major before you approve.",
     BREAKING_SCHEMA: "Check the migration and every caller of the changed schema.",
     BREAKING_API: "Check every caller of the changed API.",
@@ -52,14 +51,15 @@ def recommendation(flag: RiskFlag) -> str:
     """The next step for one flag; a flag with no entry keeps a sentence that still asks for a read.
 
     An unplanned dependency names its package and the licence the lock file holds: the User decides on
-    a package, never on "a package" (AC 3). No manifest here holds a licence for a `pyproject.toml` or
-    a `go.mod`, so that flag says `not in the lock file` rather than guessing.
+    a package, never on "a package" (AC 3). It may be a runtime or a dev package, so the sentence does not
+    call it a dev tool. No manifest here holds a licence for a `pyproject.toml`, a `uv.lock` or a
+    `go.mod`, so that flag says the lock file names none rather than guessing.
     """
     if flag.flag == UNPLANNED_DEPENDENCY and flag.subject:
-        licence = flag.licence or "not in the lock file"
+        licence = flag.licence or "the lock file names no licence"
         return (
-            f"Approve if {flag.subject} is the dev tool you agreed (licence: {licence}); otherwise send "
-            "it back and say which to drop."
+            f"Approve if {flag.subject} is a package you want in this product (licence: {licence}); "
+            "otherwise send it back and say which to drop."
         )
     return RECOMMENDATIONS.get(flag.flag, "Read this flag's changed lines before you approve.")
 

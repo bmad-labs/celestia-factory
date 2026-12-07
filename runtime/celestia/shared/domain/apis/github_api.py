@@ -65,6 +65,10 @@ class GitHubApi(Protocol):
         """`gh issue view <n> --json comments`: every comment of the issue, oldest first (D21)."""
         ...
 
+    def issue_state(self, number: int) -> str:
+        """`gh issue view <n> --json state`: `OPEN` or `CLOSED`, so a closed issue ends the watch."""
+        ...
+
     def user_issues(self, login: str) -> tuple[UserIssue, ...]:
         """`gh issue list --author <login>`: the issues the User filed, newest first (D21, FR-14)."""
         ...

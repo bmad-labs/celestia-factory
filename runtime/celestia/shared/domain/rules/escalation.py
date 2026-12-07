@@ -112,15 +112,23 @@ def escalations_from(records: Sequence[Record]) -> tuple[Escalation, ...]:
     return tuple(found)
 
 
-def open_silver_escalations(records: Sequence[Record], pr: int) -> tuple[Escalation, ...]:
-    """The `silver-review` Escalations of this PR that no close record ended, oldest first."""
+def silver_escalations(records: Sequence[Record], pr: int) -> tuple[Escalation, ...]:
+    """Every `silver-review` Escalation the runner opened for this PR, closed or not, oldest first.
+
+    The runner closes what it opened: an Agent's Silver Escalation stays with its opener (`answered_by`).
+    """
     return tuple(
         escalation
         for escalation in escalations_from(records)
         if escalation.escalation_kind == EscalationKind.SILVER_REVIEW
         and escalation.pr == pr
-        and escalation.is_watched
+        and escalation.opener == RUNNER
     )
+
+
+def open_silver_escalations(records: Sequence[Record], pr: int) -> tuple[Escalation, ...]:
+    """The `silver-review` Escalations of this PR that no close record ended, oldest first."""
+    return tuple(escalation for escalation in silver_escalations(records, pr) if escalation.is_watched)
 
 
 def deadline_text(moment: datetime) -> str:

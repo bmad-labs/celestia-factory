@@ -218,7 +218,7 @@ def test_should_quote_each_flags_code_and_recommend_a_next_step_when_a_silver_es
     assert "+ LOCKED = True" in context
     assert "Read the area's logic" in context
     assert "2. `unplanned-dependency` at `package.json`" in context
-    assert "Confirm the package and its licence" in context
+    assert "Read this flag's changed lines before you approve." in context
     assert "3. `breaking-api` at `src/api/routes.py`" in context
     assert "Check every caller" in context
     assert "Read every flag; approve only when its risk is acceptable" not in context
@@ -333,8 +333,8 @@ def test_should_name_the_packages_in_the_recommendation_when_dependencies_are_un
     context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, quotes)
 
     # Assert
-    assert "Approve if ruff 0.17.3 is the dev tool you agreed" in context
-    assert "Approve if mypy 1.19.0 is the dev tool you agreed" in context
+    assert "Approve if ruff 0.17.3 is a package you want in this product" in context
+    assert "Approve if mypy 1.19.0 is a package you want in this product" in context
 
 
 def test_should_say_the_licence_is_not_in_the_lock_file_when_the_lock_has_none():
@@ -346,7 +346,7 @@ def test_should_say_the_licence_is_not_in_the_lock_file_when_the_lock_has_none()
     context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", (flag,), {})
 
     # Assert
-    assert "(licence: not in the lock file)" in context
+    assert "(licence: the lock file names no licence)" in context
     assert "otherwise send it back and say which to drop" in context
 
 
