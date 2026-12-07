@@ -267,7 +267,7 @@ branch; a scratchpad prefix that accepts any session under the cwd slug; `dev.js
 a `/`-and-`.` slug.
 
 AC 1 falsifier: the 6.77 % PR head is not in this repo, so the mechanism was measured on a tree whose
-only duplicate sits in `_bmad/`: `45.83` without the flags, `0` with the preset's seven globs.
+only duplicate sits in `_bmad/`: `45.83` without the flags, `0` with the preset's 13 globs.
 
 Open:
 
