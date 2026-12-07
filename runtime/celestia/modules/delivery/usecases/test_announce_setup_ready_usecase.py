@@ -282,9 +282,10 @@ def test_should_do_nothing_when_the_setup_pr_targets_another_base():
     assert (github.calls, github.bodies) == ([], [])
 
 
-def test_should_stop_polling_when_the_setup_pr_is_merged():
-    # Arrange: the User merged the PR; the run still holds its validated SHA until the sync moves it.
-    github = FakeSetupGitHub(pull=None, state="MERGED")
+@pytest.mark.parametrize("state", ["MERGED", "CLOSED"])
+def test_should_stop_polling_when_the_setup_pr_is_merged_or_closed(state):
+    # Arrange: the User merged or closed the PR; the run still holds its validated SHA until the sync.
+    github = FakeSetupGitHub(pull=None, state=state)
     target = _target(runs=_validated_run(extra=[_move("validating", SHA, pr=PULL)]), github=github)
 
     # Act
@@ -293,6 +294,55 @@ def test_should_stop_polling_when_the_setup_pr_is_merged():
 
     # Assert
     assert (github.find_pr_calls, github.calls) == (1, [])
+
+
+def test_should_stop_polling_when_the_pr_is_gone_after_it_was_seen_open():
+    # Arrange: the run carries no `pr`; the loop saw the PR open and the next tick finds it gone (R2-15-3).
+    github = FakeSetupGitHub()
+    target = _target(github=github)
+
+    # Act
+    target.execute_loop()
+    github.pull = None
+    target.execute_loop()
+
+    # Assert
+    assert (github.find_pr_calls, github.calls) == (2, ["assign", "comment"])
+
+
+def test_should_settle_on_the_marker_when_a_restart_finds_the_pr_still_open():
+    # Arrange: another process announced it; a fresh instance sees the marker and must not poll later.
+    github = FakeSetupGitHub()
+    github.post_marker(f"setup-ready:{STORY}:{SHA}")
+    target = _target(github=github)
+
+    # Act
+    target.execute_loop()
+    github.pull = None
+    target.execute_loop()
+
+    # Assert
+    assert (github.find_pr_calls, github.calls) == (1, [])
+
+
+def test_should_not_announce_again_when_a_settled_pr_reopens():
+    # Arrange: the PR was announced, went away (settled), and came back (R2-15-6).
+    github = FakeSetupGitHub()
+    target = _target(github=github)
+
+    # Act
+    target.execute_loop()
+    github.pull = None
+    target.execute_loop()
+    github.pull = PULL
+    target.execute_loop()
+
+    # Assert
+    assert (github.calls, len(github.bodies), github.find_pr_calls) == (
+        ["assign", "comment"],
+        1,
+        2,
+    )
 
 
 def test_should_do_nothing_when_the_newest_push_names_another_sha():

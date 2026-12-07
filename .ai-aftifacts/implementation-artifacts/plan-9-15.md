@@ -115,16 +115,18 @@ logs, so it needs a separate `pushes` store that `records("pushes.jsonl")` answe
 2. `test_run.py`: `CANON_MOVES` rows carry the writer tuple, the canon equality builds
    `{(before, to): frozenset(writers)}`, and the comment at `:92` names both writers for `building`.
 3. `_pass`, once `live` is known: when `run.state is CLAIMED and live` and `_claimed_head(...)` is not
-   `None`, write the move **before** the read. `_write_building(run, head)`:
+   `None`, write the move **before** the read. `_write_building(run, head, claim)`:
    `moved = run.move(RunState.BUILDING, RUNNER, lab_id=run.lab_id)` (the canon table decides; a
    `RunMoveRefused` is logged and the read continues), then
-   `Record.create(RUNNER, "run.state-changed", f"runner:building:{run.story_id}:{head}", fields, now)`
+   `Record.create(RUNNER, "run.state-changed", f"runner:building:{run.story_id}:{head}:{claim.id}", fields, now)`
    with `story_id`, `from: "claimed"`, `to: "building"`, `lab_id`, `sha: head`, `lab_loop`, `review_cycle`
    — the shape `SetRunStateUseCase._fields` writes (`set_run_state_usecase.py:430-455`). Then re-read the
    log and continue; a failed append logs and the read still runs, because a missing move must not hide a
    result.
-4. Key `runner:building:<story_id>:<head>` makes a replayed loop write once: `append` answers the first
-   record when the content matches, and the second pass sees state `BUILDING`.
+4. Key `runner:building:<story_id>:<head>:<claim id>` makes a replayed loop write once: `append` answers
+   the first record when the content matches, and the second pass sees state `BUILDING`. The claim id, not
+   the counters, separates two attempts at one head (`parked → claimed` and `merging → claimed` raise no
+   counter).
 5. The `Stop` hook does not write the move. It fires inside the 2 s budget (`hooks.md:14`), and the loop
    owns the record. A hook-only read leaves the run `claimed` with a result; the next loop writes the move
    and the Validator's `building → validating` edge stays legal.

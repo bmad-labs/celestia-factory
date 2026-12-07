@@ -40,8 +40,11 @@ class AnnounceSetupReadyUseCase:
     (`validation_passed`); the run's current state does not matter, because the Delivery Manager may have
     parked or sent the Story on before the next tick (R1-15-1). Only an open, non-draft PR whose base is
     `main` and whose head is still the validated SHA is announced, so the comment never calls an
-    unvalidated head ready. A PR this loop saw open and then gone, or one the run's `pr` field reports
-    merged or closed, is settled and never polled again. Assign runs before the comment: a failed assign
+    unvalidated head ready. A PR this loop saw open and then gone, one the run's `pr` field reports
+    merged or closed, and one that already carries the announce marker are settled and never polled
+    again; a restart re-reads a PR that is still open and settles it on its marker in one tick. A
+    closed PR with no `pr` field and no open sighting in this process cannot be settled: the loop keeps
+    its one lookup per tick until a record names the PR. Assign runs before the comment: a failed assign
     logs and returns, and the next loop retries both.
     """
 
@@ -58,8 +61,8 @@ class AnnounceSetupReadyUseCase:
         self._plan = plan
         self._config = config
         self._github = github
-        # The PRs this process saw open and the ones no announce can come back for; both keyed by the
-        # Story and the validated SHA, so a restart re-reads and settles again in one tick.
+        # The PRs this process saw open at the validated head and the ones no announce can come back for,
+        # both keyed by the Story and the SHA. The marker on the PR is the restart-safe half.
         self._seen_open: set[tuple[str, str]] = set()
         self._settled: set[tuple[str, str]] = set()
 
@@ -131,28 +134,37 @@ class AnnounceSetupReadyUseCase:
             )
             return
         self._seen_open.add(key)
-        if self._github.find_comment(pull.number, f"setup-ready:{run.story_id}:{sha}", review_thread=False):
+        marker = f"setup-ready:{run.story_id}:{sha}"
+        if self._github.find_comment(pull.number, marker, review_thread=False):
+            # The comment proves the announce happened, so a later disappearance is settled at once;
+            # that keeps the settle true across a restart that starts while the PR is still open.
+            self._settled.add(key)
             return
         self._github.assign(pull.number, self._config.load().factory.user_github_login)
         body = (
             f"Validated at {sha[:SHORT_SHA]} by the App Validator. Ready for you to merge into main."
-            f"\n\n{agent_marker(RUNNER, f'setup-ready:{run.story_id}:{sha}')}"
+            f"\n\n{agent_marker(RUNNER, marker)}"
         )
         self._github.comment(pull.number, body)
 
     def _settled_pr(self, run: Run, key: tuple[str, str]) -> bool:
-        """True when the Setup PR is merged or closed, so no announce can come back for it.
+        """True when the Setup PR is merged or closed, or carries the announce marker, so it is settled.
 
         `find_pr` lists open PRs only, so a None is either "not opened yet" or "gone". The run's `pr`
-        field answers the second case when a move named it; otherwise the PR this process saw open at
-        that head and no longer sees is gone. Both settle the row, so the loop stops polling (R1-15-4).
+        field answers the second case when a move named it, and the marker proves the announce already
+        happened even when `read_pr` cannot tell a merge. Otherwise a PR this process saw open at that
+        head and no longer sees is gone. A restart that finds no `pr` and never saw the PR open cannot
+        settle: that is the recorded limit of a memory and marker settle with no persisted PR number.
         """
+        marker = f"setup-ready:{run.story_id}:{key[1]}"
         if run.pr is not None:
             state = self._github.read_pr(run.pr)
-            if state.state in (MERGED, CLOSED):
+            if state.state in (MERGED, CLOSED) or self._github.find_comment(
+                run.pr, marker, review_thread=False
+            ):
                 self._settled.add(key)
                 return True
-        elif key in self._seen_open:
+        if key in self._seen_open:
             self._settled.add(key)
             return True
         return False

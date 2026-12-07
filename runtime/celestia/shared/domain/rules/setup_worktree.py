@@ -71,6 +71,22 @@ def recorded_setup_branch(document: Mapping | None, worktree: Path) -> str | Non
     return None
 
 
+def recorded_worktree_branch(document: Mapping | None, worktree: Path) -> str | None:
+    """The branch this worktree's entry records, whatever its kind, or None.
+
+    `dispatch_story_usecase` writes the entry's branch before the Dev starts, and the refresh never
+    changes it. That makes it the branch the Story was given, where the live checkout is only where the
+    Dev happens to be: a Dev that switches to a side branch still has the recorded branch as its PR
+    branch (R2-15-1).
+    """
+    for entry in worktree_entries(document):
+        if entry.get("path") != str(worktree):
+            continue
+        branch = entry.get("branch")
+        return branch if isinstance(branch, str) and branch else None
+    return None
+
+
 def mentions_story(subject: str, story_id: str) -> bool:
     """True when a commit subject starts with this Story id and a canonical separator.
 
