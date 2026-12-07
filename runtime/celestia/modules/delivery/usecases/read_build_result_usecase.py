@@ -211,6 +211,7 @@ class ReadBuildResultUseCase:
         live = live_story_dev(sessions, run.story_id, agent_id, self._locks, self._process) is not None
         claim = self._claim(records)
         head = None
+        branch = None
         if run.state is RunState.CLAIMED:
             # A fix-loop Dev may push without the `building` move (R21): the pushed head is the fact.
             # A run with no live Dev waits for the reconcile instead.
@@ -219,6 +220,7 @@ class ReadBuildResultUseCase:
                 self._forget_story(run.story_id)
                 return
             head = self._claimed_head(records, pushes, run)
+            branch = self._own_branch(run)
             if head is None:
                 self._forget_story(run.story_id)
                 return
@@ -236,7 +238,14 @@ class ReadBuildResultUseCase:
         if head is None:
             head = self._head(run)
         outcome = self._read(
-            run.story_id, records, prove=True, live=live, pushes=pushes, head=head, claim=claim
+            run.story_id,
+            records,
+            prove=True,
+            live=live,
+            pushes=pushes,
+            head=head,
+            claim=claim,
+            branch=branch,
         )
         if outcome is not None:
             self._bus.execute(StopSessionCommand(agent_id, STORY_END))
@@ -283,7 +292,7 @@ class ReadBuildResultUseCase:
                 # The Dev's push was seen and cannot be this Story's PR: say so once, or it looks lost.
                 self._warn_once(
                     ("branch", run.story_id, sha, str(branch)),
-                    "%s: the push of %s at %s is not the Story's branch %s; no build result is read",
+                    "%s: the push of %s at %s is not the Story's branch %s; this push is not read",
                     run.story_id,
                     branch,
                     sha[:12],
@@ -295,16 +304,25 @@ class ReadBuildResultUseCase:
         return None if newest is None else str(newest.fields["sha"])
 
     def _own_branch(self, run: Run) -> str | None:
-        """The branch `worktrees.json` recorded for this Story's worktree, or None.
+        """The branch `worktrees.json` recorded for this Story's worktree, or the live one when none does.
 
         The record is written at dispatch, before the Dev starts, and the refresh never changes it. The
         live checkout is only where the Dev happens to be: a Dev that switched to `story/<id>-alt` still
-        has the recorded branch as its PR branch (R2-15-1). A feature Story owns `story/<id>-…`; a setup
-        Story owns only the `setup/<slug>` branch its entry records.
+        has the recorded branch as its PR branch (R2-15-1). An absent or entry-less record is a stall
+        nobody can explain, so it warns once and falls back to the live checkout (R3). A feature Story
+        owns `story/<id>-…`; a setup Story owns only the `setup/<slug>` branch its entry records.
         """
         worktree = story_worktree(self._home.work, run.lab_id, run.story_id)
         document, _ = self._worktrees_document()
         branch = recorded_worktree_branch(document, worktree)
+        if branch is None:
+            self._warn_once(
+                ("branch-record", run.story_id, str(worktree)),
+                "%s: worktrees.json names no branch for %s; the live checkout answers this pass",
+                run.story_id,
+                worktree,
+            )
+            branch = self._git.current_branch(worktree)
         if branch is None:
             return None
         setup = recorded_setup_branch(document, worktree)
@@ -401,6 +419,7 @@ class ReadBuildResultUseCase:
         pushes: Sequence[Record] = (),
         head: str | None = None,
         claim: Record | None = None,
+        branch: str | None = None,
     ) -> BuildOutcome | None:
         """One run's result, written and reported; None when this attempt is read already, not building,
         waiting for its PR, or a turn that ended before a build verdict.
@@ -417,9 +436,11 @@ class ReadBuildResultUseCase:
         if run.state is not RunState.BUILDING and not (run.state is RunState.CLAIMED and live):
             return None
         if head is None:
-            head = (
-                self._claimed_head(records, pushes, run) if run.state is RunState.CLAIMED else self._head(run)
-            )
+            if run.state is RunState.CLAIMED:
+                head = self._claimed_head(records, pushes, run)
+                branch = self._own_branch(run)
+            else:
+                head = self._head(run)
         if run.state is RunState.CLAIMED and head is None:
             # No push after the claim names a head: the reconcile re-dispatches the run.
             self._forget_story(story_id)
@@ -463,7 +484,7 @@ class ReadBuildResultUseCase:
             return None
         if outcome.status == IN_REVIEW and not prove:
             return None
-        outcome = self._await_pr(story_id, worktree, head, outcome, attempt)
+        outcome = self._await_pr(story_id, worktree, head, outcome, attempt, branch)
         if outcome is None:
             return None
         # A worktree this read cannot inspect counts as uncommitted work: no HEAD means no commit to read.
@@ -501,6 +522,7 @@ class ReadBuildResultUseCase:
         head: str | None,
         outcome: BuildOutcome,
         attempt: str,
+        branch: str | None = None,
     ) -> BuildOutcome | None:
         """The outcome once its PR proof holds, or None while the wait runs.
 
@@ -517,7 +539,7 @@ class ReadBuildResultUseCase:
             return outcome
         key = (story_id, attempt)
         first_seen = self._first_seen.setdefault(key, self._now())
-        proof = self._pr_at_head(worktree, story_id, head)
+        proof = self._pr_at_head(worktree, story_id, head, branch)
         if proof is None:
             # A read fault is not "no PR": nothing is written and the clock keeps its first sighting.
             return None
@@ -547,16 +569,22 @@ class ReadBuildResultUseCase:
         for key in [key for key in self._evidence if key[0] == story_id and key[1] != keep]:
             self._evidence.pop(key, None)
 
-    def _pr_at_head(self, worktree: Path, story_id: str, head: str) -> bool | None:
+    def _pr_at_head(self, worktree: Path, story_id: str, head: str, branch: str | None = None) -> bool | None:
         """True when the remote Story branch and an open PR both name `head`; False when absent; None on
         a failed read.
 
-        A fetch and two `gh` reads are the honest cost of proving it. A failure answers None so the caller
-        waits instead of writing a false `no PR` (T7). Only an explicitly open PR at `head` proves the
-        build (T6, T12).
+        `branch` is the branch the claimed read used, from the record; a `building` read names none and
+        proves against the live checkout, whose `HEAD` it read. A fetch and two `gh` reads are the honest
+        cost of proving it. A failure answers None so the caller waits instead of writing a false `no PR`
+        (T7). Only an explicitly open PR at `head` proves the build (T6, T12).
         """
-        branch = self._git.current_branch(worktree)
-        if branch is not None and branch.startswith(SETUP_PREFIX):
+        live = self._git.current_branch(worktree)
+        # A detached checkout names no branch to prove; the record's branch still does.
+        if live is None and branch is None:
+            return False
+        branch = branch or live
+        assert branch is not None
+        if branch.startswith(SETUP_PREFIX):
             document, transient = self._worktrees_document()
             recorded = recorded_setup_branch(document, worktree)
             # An IO fault is unknown: the read waits. A readable file with no record is "never", and a
@@ -630,17 +658,21 @@ class ReadBuildResultUseCase:
         return tuple(found)
 
     def _setup_worktree(self, worktree: Path) -> bool:
-        """True when `worktree` is the recorded `setup/<slug>` worktree of a `kind: setup` Story.
+        """True when the record says this worktree is a `kind: setup` Story's, else the live prefix.
 
         A setup Story branches from `main`, where its spec does not exist, so the Dev writes the spec in
-        the worktree and leaves the flip uncommitted; the PR carries product files only (AD-23, J13).
+        the worktree and leaves the flip uncommitted; the PR carries product files only (AD-23, J13). The
+        record decides, so a setup worktree on a side branch still reads its worktree spec.
         """
-        branch = self._git.current_branch(worktree)
-        if branch is None or not branch.startswith(SETUP_PREFIX):
-            return False
         document, transient = self._worktrees_document()
-        # An IO fault is unknown: the branch prefix still answers, and the PR proof decides the result.
-        return True if transient else recorded_setup_branch(document, worktree) == branch
+        if not transient:
+            if recorded_setup_branch(document, worktree) is not None:
+                return True
+            if recorded_worktree_branch(document, worktree) is not None:
+                return False
+        branch = self._git.current_branch(worktree)
+        # An IO fault or an entry-less record is unknown: the branch prefix still answers.
+        return branch is not None and branch.startswith(SETUP_PREFIX)
 
     def _worktree_specs(self, worktree: Path, story_id: str) -> tuple[tuple[str, str], ...]:
         """This Story's specs in the worktree, including an uncommitted flip, with their text.

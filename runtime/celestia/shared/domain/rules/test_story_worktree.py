@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from celestia.shared.domain.rules.setup_worktree import recorded_worktree_branch
 from celestia.shared.domain.rules.story_worktree import (
     branch_is_ours,
     slug_of,
@@ -140,3 +141,41 @@ def test_should_accept_only_the_recorded_setup_branch_when_a_setup_branch_is_ask
 
     # Assert
     assert answers == (True, False, False)
+
+
+@pytest.mark.parametrize(
+    ("entry", "branch"),
+    [
+        (
+            {"path": f"{WORK}/lab-1/story-4-3", "kind": "story", "branch": "story/4-3-build"},
+            "story/4-3-build",
+        ),
+        ({"path": f"{WORK}/lab-1/story-4-3", "kind": "setup", "branch": "setup/ci"}, "setup/ci"),
+        ({"path": f"{WORK}/lab-1/story-4-3", "kind": "story", "branch": ""}, None),
+        ({"path": f"{WORK}/lab-1/story-4-3", "kind": "story", "branch": 7}, None),
+        ({"path": f"{WORK}/lab-1/story-4-3", "kind": "story"}, None),
+        ({"path": f"{WORK}/lab-2/story-4-3", "kind": "story", "branch": "story/4-3-build"}, None),
+    ],
+)
+def test_should_answer_the_recorded_branch_when_the_worktrees_entry_names_one(entry, branch):
+    # Arrange
+    target = recorded_worktree_branch
+    document = {"worktrees": [entry]}
+    worktree = Path(f"{WORK}/lab-1/story-4-3")
+
+    # Act
+    answer = target(document, worktree)
+
+    # Assert
+    assert answer == branch
+
+
+def test_should_answer_no_branch_when_the_worktrees_record_is_not_a_document():
+    # Arrange
+    target = recorded_worktree_branch
+
+    # Act
+    answer = target(None, Path(f"{WORK}/lab-1/story-4-3"))
+
+    # Assert
+    assert answer is None

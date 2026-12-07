@@ -305,9 +305,24 @@ def test_should_stop_polling_when_the_pr_is_gone_after_it_was_seen_open():
     target.execute_loop()
     github.pull = None
     target.execute_loop()
+    target.execute_loop()
+
+    # Assert: the settle is the only barrier; a third tick adds no lookup.
+    assert (github.find_pr_calls, github.calls) == (2, ["assign", "comment"])
+
+
+def test_should_settle_on_the_marker_of_the_runs_pr_when_find_pr_answers_none():
+    # Arrange: `read_pr` says OPEN but `find_pr` lists nothing; the marker on `run.pr` settles it (R3).
+    github = FakeSetupGitHub(pull=None, state="OPEN")
+    github.post_marker(f"setup-ready:{STORY}:{SHA}")
+    target = _target(runs=_validated_run(extra=[_move("validating", SHA, pr=PULL)]), github=github)
+
+    # Act
+    target.execute_loop()
+    target.execute_loop()
 
     # Assert
-    assert (github.find_pr_calls, github.calls) == (2, ["assign", "comment"])
+    assert (github.find_pr_calls, github.calls) == (1, [])
 
 
 def test_should_settle_on_the_marker_when_a_restart_finds_the_pr_still_open():

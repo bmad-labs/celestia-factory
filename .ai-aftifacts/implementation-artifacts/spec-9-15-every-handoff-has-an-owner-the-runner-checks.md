@@ -171,7 +171,7 @@ Built on `feat/epic-9-reliability`. Gates, in order:
 
 - `ruff format --check`: `1181 files already formatted`.
 - `ruff check`: `All checks passed!`.
-- `pytest`: `7107 passed` (`rc=0`).
+- `pytest`: `7131 passed` (`rc=0`).
 - `node --test "installer/**/test_*.mjs"`: `37` pass.
 
 Design checks from `designs/`: `check_gh.py` reports `commands 34, subcommands 18, problems 0`;
@@ -180,8 +180,8 @@ in `04-egress-api/github.md`, `01-project-structure/shared-domain.md`, `01-proje
 and this spec.
 
 Round 1 fixes (`triage-9-15-r1.md`): the announce fires on `validated_sha` whatever the run state is now;
-the building-move and result keys carry both counters; the claimed head must be the Story's own branch
-push; only the Story's own Dev counts as live; an open, non-draft PR into `main` is required and a
+the building-move and result keys carry the claim record id; the claimed head must be the Story's own
+branch push; only the Story's own Dev counts as live; an open, non-draft PR into `main` is required and a
 merged/closed one is settled; the Stop hook reads the push log only for a `claimed` run; the runner's
 move takes a `cost.reading`. Mutants for R1-15-1..4 (and the push-read scope) each turned a named test
 red; details in `report-builder-9-15-fix1.md`.
@@ -193,6 +193,15 @@ a PR seen open and gone; a push of another branch and a no-Story Dev entry each 
 limits: a closed PR with no `pr` field and no open sighting is polled once per tick; a no-Story Dev entry
 holds its claimed run until the session ends; a partial validation reads as passed. Mutants for
 R2-15-1, R2-15-2 and R2-15-6 each turned a named test red; details in `report-builder-9-15-fix2.md`.
+
+Round 3 fixes (r3 reports): the claimed read's PR proof uses the same recorded branch as its head, so a
+worktree on a side branch still finds the Story PR, and `_setup_worktree` reads the recorded kind. A
+missing `worktrees.json` entry warns once and falls back to the live checkout instead of stalling. The
+R2-15-3 test now runs a third tick, the `_settled_pr` marker clause has its own test, and
+`recorded_worktree_branch` has rule tests. The skipped-push line no longer claims no result was read, and
+`validation_passed`'s docstring states the partial-validation limit. Mutants for items 1 and 3 each turned
+a named test red; details in `report-builder-9-15-fix3.md`. The `modules.md:182` announce row stays
+stale until the correct-course edit lands.
 
 Mutants in an exported copy (claimed read, building-move key, announce once) each turned a named test red;
 the copy was removed. Details in `report-builder-9-15.md`.
