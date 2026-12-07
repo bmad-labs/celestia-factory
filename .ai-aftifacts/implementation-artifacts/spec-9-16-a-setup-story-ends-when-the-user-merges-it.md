@@ -243,4 +243,11 @@ AC 2 deviation: a merged PR from the Story's recorded `setup/` branch writes the
 The canon has the six `… → merged` rows and no setup `… → merging` row, so no `merging` record is
 invented.
 
-UAT `TC-9.16-01` is not run by the builder; the leader's UAT runner owns the `factory-lab` run.
+Verifier: **PASS** at `44ed3f86` on a pristine archive. Four gates pass (ruff format 1176; ruff check;
+pytest `6989 passed`; node `37 pass`); the keep-branch, notice-count and lost-`merged` mutants are red.
+Design is C1–C4 only; `check_states.py` 25/25, 4/4, 5/5.
+
+UAT `TC-9.16-01`: **NOT RUN as a standalone**. Its live proofs — two setup PRs merged to `main`, no
+parked Story, no leftover branch, the unit `SPEC.md`, and the `factory:release` issue naming an open
+setup Story — are covered by the final journey's setup leg (RETRO-9-05) and recorded in its summary.
+AC 4's unit-spec copy is proven by the unit test; AC 2's single-`merged` deviation is above.
