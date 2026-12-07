@@ -220,7 +220,7 @@ class StartFactoryUseCase:
             return ""
         warning = (
             f" Warning: the Blueprint has no {' and no '.join(check.optional_missing)}; "
-            "the Factory goes on without them."
+            f"the Factory goes on without {'it' if len(check.optional_missing) == 1 else 'them'}."
         )
         logger.warning("start on %s:%s", blueprint, warning)
         return warning

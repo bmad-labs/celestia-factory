@@ -74,7 +74,7 @@ ER -> REPO : append run.state-changed grading→merging
 activate REPO $DB
 REPO --> ER : ok
 deactivate REPO
-ER -> RULES : Gold, or Silver + Decision Record at the graded SHA?\nstaging moved since the grade only by done lines or the wiki path?
+ER -> RULES : Gold, or Silver + Decision Record at the graded SHA?\nstaging moved since the grade only by done lines, the wiki path, or Ticket Tree files (a Story PR)?
 activate RULES $SVC
 RULES --> ER : yes
 deactivate RULES

@@ -1,7 +1,7 @@
 ---
 id: '9.18'
 title: 'Gates and reviews stay stable'
-status: 'ready-for-dev'
+status: 'in-progress'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '8f6a00d2'
@@ -240,4 +240,32 @@ commands of AGENTS.md section 9 pass.
 
 ## Verification
 
-Not built.
+Built on `feat/epic-9-reliability`. Four gates, in order:
+
+- `ruff format --check`: `1181 files already formatted`.
+- `ruff check`: `All checks passed!`.
+- `pytest`: `7099 passed`.
+- `node --test "installer/**/test_*.mjs"`: `37` pass.
+
+Design: the approved detail corrections C1–C3
+(`sprint-change-proposal-2026-12-07-9-18-stable-gates-docs.md`) are applied. `03-grade-and-merge.svg` was
+re-rendered by `plantuml -tsvg -failfast2` (`activate 17 deactivate 17`); `check_states.py` reports the
+same edge sets (`25/25`, `4/4`, `5/5`); `check_settings.py` reports `files 2, problems 0`.
+
+Mutants in an exported copy, each red, then the copy removed: the python preset without `--ignore`; a
+`_ticket_tree_file` that matches project specs only; `build_outcome` without the `done` + `dev_live`
+branch; a scratchpad prefix that accepts any session under the cwd slug; `dev.json` without
+`attribution`.
+
+AC 1 falsifier: the 6.77 % PR head is not in this repo, so the mechanism was measured on a tree whose
+only duplicate sits in `_bmad/`: `45.83` without the flags, `0` with the preset's seven globs.
+
+Open:
+
+- **AC 1 reaches new installs only.** `installer/install.mjs` keeps a product's own `quality.toml` (D28);
+  an existing product gets the fix through a Proposal.
+- **T5's probe on `factory-lab` was not re-run** (no VM in this build). The root and slug are taken from
+  R4's recorded alert path, `/private/tmp/claude-501/-Users-admin--…/scratchpad/report-2026-12-06.md`.
+- **UAT `TC-9.18-01` is NOT RUN.** The leader runs it; scenario 5 is the only proof of AC 6.
+- The `npx jscpd` output-path entry in `deferred-work.md:314-316` stays open; no deferred entry was
+  added.

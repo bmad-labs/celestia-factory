@@ -17,10 +17,12 @@ BUILD_RESULT = "run.build-result"
 CLAIMED = "claimed"
 IN_REVIEW = "in-review"
 BLOCKED = "blocked"
+DONE = "done"
 # A turn that ends here is a background subagent still building: it has no build result to report (AC4).
 PRE_BUILD_STATUSES = ("draft", "ready-for-dev", "in-progress")
 # AD-6 `:228`: a Story PR carries only that Story's own spec, and never one of these four paths.
-TICKET_TREE = ("sprint-status.yaml", "epics.md", "epic-*-context.md", "factory-plan.yaml")
+PLAN_FILE = "factory-plan.yaml"
+TICKET_TREE = ("sprint-status.yaml", "epics.md", "epic-*-context.md", PLAN_FILE)
 # AD-6 `:237`: the evidence a Lab run leaves behind, which never enters a Story PR.
 EVIDENCE = ("bmad-build-auto-result-*.md", "*.patch")
 # The schema requires a full commit SHA, and a run can end with none: `git`'s null object id says
@@ -120,6 +122,7 @@ def build_outcome(
     changed: tuple[str, ...],
     spec_paths: tuple[str, ...],
     story_id: str,
+    dev_live: bool,
 ) -> BuildOutcome | None:
     """The result these facts give, or None when the turn did nothing a build result describes.
 
@@ -130,8 +133,10 @@ def build_outcome(
 
     A `Stop` lands at every turn end, so a turn that leaves the spec at `draft`, `ready-for-dev` or
     `in-progress` writes no result: a background subagent is still building, the Dev session stays alive,
-    no Lab loop is spent, and the run waits for the reconcile or health path (Story 4.8). A spec that says
-    `blocked`, or one this read cannot parse, still writes its reason.
+    no Lab loop is spent, and the run waits for the reconcile or health path (Story 4.8). A spec at `done`
+    while its Dev session is live is the override's first commit, before its flip to `in-review`: it
+    writes nothing too (R23). A spec that says `blocked`, or one this read cannot parse, still writes its
+    reason.
     """
     if head is None:
         return BuildOutcome(BLOCKED, "the worktree has no HEAD: no commit to read")
@@ -142,6 +147,8 @@ def build_outcome(
     if baseline is None:
         return BuildOutcome(BLOCKED, "the claim recorded no revision: no commit to compare")
     if spec_status in PRE_BUILD_STATUSES:
+        return None
+    if spec_status == DONE and dev_live:
         return None
     if spec_status != IN_REVIEW:
         return BuildOutcome(BLOCKED, f"status stayed {spec_status or 'unreadable'}: no flip to in-review")

@@ -3,6 +3,7 @@
   "disableAllHooks": false,
   "crossSessionInbound": "accept",
   "cleanupPeriodDays": 30,
+  "attribution": { "commit": "", "pr": "", "sessionUrl": false },
   "permissions": {
     "defaultMode": "acceptEdits",
     "allow": [

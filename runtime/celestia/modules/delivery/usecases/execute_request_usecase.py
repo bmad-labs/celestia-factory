@@ -141,7 +141,7 @@ from celestia.shared.domain.rules.silver_review import (
     quoted_paths,
     review_comment,
 )
-from celestia.shared.domain.rules.staging_move import staging_move_harmless
+from celestia.shared.domain.rules.staging_move import staging_move_offender
 from celestia.shared.domain.rules.story_spec import spec_paths, spec_status
 from celestia.shared.domain.rules.story_worktree import branch_is_ours, story_worktree
 from celestia.shared.domain.types.factory_home import FactoryHome
@@ -2099,22 +2099,34 @@ class ExecuteRequestUseCase:
             )
         return base
 
-    def _check_harmless(self, base: str, remedy: Remedy) -> None:
-        """`staging` may move past the branch point by `done` status lines and the Wiki, and no more."""
+    def _check_harmless(self, base: str, remedy: Remedy, ticket_tree: bool = False) -> None:
+        """`staging` may move past the branch point by harmless commits only, and no more.
+
+        `ticket_tree` is the Story path's wider rule (RD-12); Plan, Epic and Retro PRs keep the `done`-line
+        and Wiki rule.
+        """
         wiki = self._config.load().factory.factory_wiki_path
         moved = self._git.diff(self._gate, base, REMOTE_STAGING_BRANCH)
-        if not staging_move_harmless(moved, wiki):
-            raise FactoryError(
-                ErrorCode.STALE_BASE,
-                f"`{STAGING_BRANCH}` moved since {remedy.since} {base[:7]}, with more than `done` status "
-                f"lines; {remedy.moved}",
+        offender = staging_move_offender(moved, wiki, ticket_tree)
+        if offender is None:
+            return
+        if ticket_tree:
+            message = (
+                f"`{STAGING_BRANCH}` moved since {remedy.since} {base[:7]} by {offender}, which is not a "
+                f"`done` line or a Ticket Tree file; {remedy.moved}"
             )
+        else:
+            message = (
+                f"`{STAGING_BRANCH}` moved since {remedy.since} {base[:7]}, with more than `done` status "
+                f"lines; {remedy.moved}"
+            )
+        raise FactoryError(ErrorCode.STALE_BASE, message)
 
     def _moved_base(self, sha: str, remedy: Remedy) -> str:
         """The Story path's base: the PR's merge base on `staging`, refused when `staging` moved."""
         self._git.fetch(self._gate, self._app_token.current())
         base = self._merge_base(sha, remedy)
-        self._check_harmless(base, remedy)
+        self._check_harmless(base, remedy, ticket_tree=True)
         return base
 
     def _check_paths(self, pr: int, base: str, sha: str) -> tuple[str, ...]:

@@ -385,6 +385,18 @@ def test_should_register_the_guards_and_the_doorbell_with_their_timeouts_when_a_
     }
 
 
+@pytest.mark.parametrize("template", sorted(TEMPLATES.glob("*.json")), ids=lambda path: path.stem)
+def test_should_hide_the_commit_trailer_when_any_role_settings_file_renders(template):
+    # Arrange
+    text = template.read_text()
+
+    # Act
+    result = render_settings(text, HOME, "n-1", template.stem, template.stem)
+
+    # Assert
+    assert result["attribution"] == {"commit": "", "pr": "", "sessionUrl": False}
+
+
 @pytest.mark.parametrize("role", (*SHARED_ROLES, Role.VALIDATOR))
 def test_should_name_the_status_line_and_its_refresh_when_a_shipped_template_is_rendered(role):
     # Arrange

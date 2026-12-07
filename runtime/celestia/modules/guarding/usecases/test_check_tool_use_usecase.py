@@ -21,6 +21,9 @@ ENVIRONMENT = {
 }
 PATHS = GuardPaths("docs/priorities.md", "docs/wiki/")
 WIKI = WORKTREE + "/docs/wiki/index.md"
+SCRATCHPAD_ROOT = Path("/private/tmp/claude-501")
+SCRATCHPAD_SLUG = "-Users-u--celestia-acme-shop-work-review-lead"
+SCRATCHPAD = SCRATCHPAD_ROOT / SCRATCHPAD_SLUG / SESSION / "scratchpad" / "report.md"
 
 
 def _input(tool_name, tool_input, cwd=WORKTREE):
@@ -33,13 +36,14 @@ def _input(tool_name, tool_input, cwd=WORKTREE):
     }
 
 
-def _use_case(runner=None, spool=None, paths=PATHS, branch=""):
+def _use_case(runner=None, spool=None, paths=PATHS, branch="", scratchpad_root=SCRATCHPAD_ROOT):
     return CheckToolUseUseCase(
         runner or FakeRunner(),
         spool or FakeSpool(),
         paths,
         new_request_id=lambda: "a" * 32,
         branch_of=lambda _worktree: branch,
+        scratchpad_root=scratchpad_root,
     )
 
 
@@ -762,6 +766,39 @@ def test_should_allow_a_relative_path_when_it_stays_inside_the_worktree():
 
     # Assert
     assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
+
+
+def test_should_raise_no_alert_when_a_session_writes_its_scratchpad():
+    # Arrange
+    runner = FakeRunner()
+    target = _use_case(runner, scratchpad_root=SCRATCHPAD_ROOT)
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Write", {"file_path": str(SCRATCHPAD)}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
+
+
+def test_should_refuse_cf210_when_a_path_only_looks_like_a_scratchpad():
+    # Arrange
+    runner = FakeRunner()
+    target = _use_case(runner, scratchpad_root=SCRATCHPAD_ROOT)
+    lookalike = str(SCRATCHPAD).replace("/scratchpad/", "/scratchpadoops/")
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(_input("Write", {"file_path": lookalike}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert decision.stdout["hookSpecificOutput"]["permissionDecisionReason"] == (
+        f"CF210 {ErrorCode.OUTSIDE_WORKTREE.message}"
+    )
+    [(method, params)] = runner.calls
+    assert (method, params["rule"], params["target"]) == ("hook.alert", "protected-path", lookalike)
 
 
 def test_should_keep_the_deny_and_spool_the_alert_when_a_holdout_read_meets_a_down_runner():

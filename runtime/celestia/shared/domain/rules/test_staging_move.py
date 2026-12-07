@@ -93,3 +93,63 @@ def test_should_name_each_path_and_its_lines_when_the_diff_holds_two_blocks():
         (SPEC, ["-status: in-review", "+status: done"]),
         (WIKI + "login.md", ["-old", "+new"]),
     ]
+
+
+PLAN = ".ai-aftifacts/implementation-artifacts/factory-plan.yaml"
+QUICK_SPEC = ".ai-aftifacts/specs/spec-factory-reliability/stories/9-18-gates.md"
+RETRO = ".ai-aftifacts/implementation-artifacts/epic-9-retro-2026-12-06.md"
+
+
+def test_should_keep_the_grade_when_staging_moved_only_by_the_plan_file():
+    # Arrange
+    diff = _diff(PLAN, "-  - id: 9-17", "+  - id: 9-18")
+
+    # Act
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True)
+
+    # Assert
+    assert result is True
+
+
+def test_should_keep_the_grade_when_staging_moved_only_by_a_quick_flow_story_spec():
+    # Arrange
+    diff = _diff(QUICK_SPEC, "-status: in-progress", "+status: in-review")
+
+    # Act
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True)
+
+    # Assert
+    assert result is True
+
+
+def test_should_keep_the_grade_when_staging_moved_only_by_a_retro_file():
+    # Arrange
+    diff = _diff(RETRO, "- two findings", "+ three findings")
+
+    # Act
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True)
+
+    # Assert
+    assert result is True
+
+
+def test_should_refuse_when_a_setup_sync_brought_a_product_file():
+    # Arrange
+    diff = _diff("README.md", "- old", "+ new")
+
+    # Act
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True)
+
+    # Assert
+    assert result is False
+
+
+def test_should_keep_todays_answer_when_the_plan_path_reads_a_plan_file_move():
+    # Arrange
+    diff = _diff(PLAN, "-  - id: 9-17", "+  - id: 9-18")
+
+    # Act
+    result = staging_move_harmless(diff, WIKI)
+
+    # Assert
+    assert result is False

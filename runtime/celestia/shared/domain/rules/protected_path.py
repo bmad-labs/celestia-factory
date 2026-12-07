@@ -113,6 +113,19 @@ def inside_worktree(worktree: Path, path: Path) -> bool:
     return _relative(worktree, path) is not None
 
 
+def is_own_scratchpad(path: Path, cwd: Path, session_id: str, root: Path) -> bool:
+    """True when `path` sits under the session's own Claude Code scratchpad folder (R4).
+
+    Claude Code names that folder `<root>/<slug of cwd>/<session_id>/scratchpad`, where the slug replaces
+    `/` and `.` with `-`. The strings decide: no filesystem call, and a lookalike such as `scratchpadoops`
+    or a path above `scratchpad/` is not the folder.
+    """
+    slug = str(cwd).replace("/", "-").replace(".", "-")
+    prefix = posixpath.normpath(f"{root}/{slug}/{session_id}/scratchpad")
+    candidate = posixpath.normpath(str(path))
+    return candidate.startswith(f"{prefix}/") and len(candidate) > len(prefix) + 1
+
+
 def may_write(
     role: Role,
     worktree: Path,

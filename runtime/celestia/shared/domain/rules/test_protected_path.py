@@ -3,7 +3,12 @@ from pathlib import Path
 import pytest
 
 from celestia.shared.domain.enums.role import Role
-from celestia.shared.domain.rules.protected_path import inside_worktree, may_write, story_pr_offenders
+from celestia.shared.domain.rules.protected_path import (
+    inside_worktree,
+    is_own_scratchpad,
+    may_write,
+    story_pr_offenders,
+)
 from celestia.shared.domain.rules.story_spec import spec_folder, spec_pattern
 from celestia.shared.domain.rules.story_worktree import story_branch, story_worktree
 
@@ -130,6 +135,34 @@ def test_should_answer_whether_the_path_is_inside_the_worktree_when_it_is_checke
 
     # Assert
     assert result is expected
+
+
+SCRATCHPAD_ROOT = Path("/private/tmp/claude-501")
+SCRATCHPAD_CWD = Path("/Users/admin/.celestia/bmad-labs/work/operations-director")
+SESSION = "b44ce126-d1a5-4465-898a-43a8c562a7ea"
+SCRATCHPAD_SLUG = "-Users-admin--celestia-bmad-labs-work-operations-director"
+
+
+def test_should_allow_a_write_when_the_path_is_the_sessions_own_scratchpad():
+    # Arrange
+    path = SCRATCHPAD_ROOT / SCRATCHPAD_SLUG / SESSION / "scratchpad" / "report-2026-12-06.md"
+
+    # Act
+    result = is_own_scratchpad(path, SCRATCHPAD_CWD, SESSION, SCRATCHPAD_ROOT)
+
+    # Assert
+    assert result is True
+
+
+def test_should_refuse_a_write_when_the_scratchpad_belongs_to_another_session():
+    # Arrange
+    path = SCRATCHPAD_ROOT / SCRATCHPAD_SLUG / ("0" * 8) / "scratchpad" / "report-2026-12-06.md"
+
+    # Act
+    result = is_own_scratchpad(path, SCRATCHPAD_CWD, SESSION, SCRATCHPAD_ROOT)
+
+    # Assert
+    assert result is False
 
 
 @pytest.mark.parametrize(

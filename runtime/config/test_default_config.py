@@ -241,6 +241,60 @@ def test_should_end_every_measured_command_in_its_number_producer_when_a_preset_
     assert tails == {name: tail for (stack, name), tail in MEASURED_TAILS.items() if stack == preset}
 
 
+# A `npx jscpd .` run scans every folder, so tool folders and their duplicates count against the product
+# (R15: a clean product read 6.77 %). The preset passes the ignore list instead, so a product needs no file.
+JSCPD_IGNORED_FOLDERS = {
+    "**/.venv/**",
+    "**/.claude/**",
+    "**/.factory-runtime/**",
+    "**/_bmad/**",
+    "**/.ai-aftifacts/**",
+    "**/report/**",
+    "**/.git/**",
+}
+
+
+def _jscpd_ignore_globs(command: str) -> set[str]:
+    """The globs after `--ignore` in a preset's jscpd command."""
+    scanner = command.split(";")[0]
+    value = scanner.split("--ignore", 1)[1].split()[0]
+    return set(value.strip('"').split(","))
+
+
+def test_should_ignore_tool_folders_when_the_python_preset_runs_jscpd():
+    # Arrange
+    command = _load(PRESETS / "python" / "quality.toml")["checks"]["duplication"]["command"]
+
+    # Act
+    globs = _jscpd_ignore_globs(command)
+
+    # Assert
+    assert globs == JSCPD_IGNORED_FOLDERS
+
+
+def test_should_ignore_tool_folders_when_the_go_preset_runs_jscpd():
+    # Arrange
+    command = _load(PRESETS / "go" / "quality.toml")["checks"]["duplication"]["command"]
+
+    # Act
+    globs = _jscpd_ignore_globs(command)
+
+    # Assert
+    assert globs == JSCPD_IGNORED_FOLDERS
+
+
+def test_should_scan_src_only_when_the_node_preset_runs_jscpd():
+    # Arrange
+    command = _load(PRESETS / "node" / "quality.toml")["checks"]["duplication"]["command"]
+
+    # Act
+    scanner = command.split(";")[0]
+
+    # Assert
+    assert scanner.split()[:3] == ["npx", "jscpd", "src"]
+    assert "--ignore" not in scanner
+
+
 def test_should_set_app_start_command_for_each_stack_when_stacks_json_ships():
     # Arrange
     path = PRESETS / "stacks.json"

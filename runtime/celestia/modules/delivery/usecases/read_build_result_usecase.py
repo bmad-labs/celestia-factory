@@ -395,6 +395,7 @@ class ReadBuildResultUseCase:
             else (),
             paths,
             story_id,
+            live,
         )
         if outcome is None:
             # A turn that ended before a verdict leaves no wait behind (G3).
