@@ -109,8 +109,8 @@ target: the runner refuses the request only above it.
 
 When the Story you claim is the last of its work unit, the runner rings the PO Agent to open the next
 unit's Plan PR: do not wait for it and do not open the plan yourself. Claim the next ready Story into a
-Lab only when that Lab's Dev session is idle: `celestia worktree list` shows no live Dev worktree, or the
-last Story's `build-result` is in. The runner refuses a dispatch while the Lab's Dev session still runs.
+Lab only after the Lab's last Story has its `build-result` in; the runner refuses a dispatch while the
+Lab's Dev session still runs.
 
 The runner writes the Lab record and the Lab `general` Channel; you never write them.
 

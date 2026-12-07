@@ -135,9 +135,12 @@ class DispatchStoryUseCase:
             slug = spec_slug(specs[0], unit.flow, story.id)
         created = None
         new_branch = False
+        owned = False
         if not reuse:
             candidate = recorded or (setup_branch(slug) if setup else story_branch(command.story_id, slug))
             new_branch = self._branch_missing(candidate)
+            owned = candidate == recorded if setup else branch_is_ours(command.story_id, candidate)
+        keep_record = reuse or (owned and not new_branch)
         try:
             if not reuse:
                 branch = self._worktree(command, story, worktree, slug, intended)
@@ -148,9 +151,10 @@ class DispatchStoryUseCase:
             self._launch(command, story, unit, worktree)
         except FactoryError, OSError:
             # Any entry from an earlier attempt may name a path this dispatch has just trashed.
-            if created is not None and new_branch:
-                self._remove_created(worktree, created)
-            self._forget_worktree(command, worktree, _worktree_kind(story.kind), document)
+            if created is not None:
+                self._remove_created(worktree, created, delete_branch=new_branch or not owned)
+            if not keep_record:
+                self._forget_worktree(command, worktree, _worktree_kind(story.kind), document)
             raise
         self._record_worktree(command, story, worktree, branch, document, readable, replaceable)
         return DispatchPresenter(command.story_id, True, str(worktree), branch)
@@ -320,22 +324,36 @@ class DispatchStoryUseCase:
         start = None
         if self._branch_missing(branch):
             start = self._main_start() if setup else self._start(command.story_id)
-        self._git.worktree_add(self._home.work, worktree, branch, start)
+        try:
+            self._git.worktree_add(self._home.work, worktree, branch, start)
+        except FactoryError, OSError:
+            # `worktree add -b` may create the ref and then fail. The outer cleanup never saw a branch
+            # it could name, so drop the one this call made before the error reaches the loop.
+            if start is not None:
+                try:
+                    self._git.branch_delete(self._home.work, branch)
+                except (FactoryError, OSError) as error:
+                    logger.warning("%s: the partial branch was not deleted: %r", branch, error)
+            raise
         return branch
 
     def _branch_missing(self, branch: str) -> bool:
         return self._git.ref_sha(self._home.work, f"refs/heads/{branch}") is None
 
-    def _remove_created(self, worktree: Path, branch: str) -> None:
-        """Drop the worktree and branch this dispatch made before its launch refused them (R11).
+    def _remove_created(self, worktree: Path, branch: str, delete_branch: bool) -> None:
+        """Drop the worktree this attempt made, and its branch unless a record already owned it (R11).
 
         Best effort: a failed removal is logged and never hides the launch error. The branch delete waits
-        on the worktree removal, because a branch checked out in a worktree cannot be deleted.
+        on the worktree removal, because a branch checked out in a worktree cannot be deleted. A branch
+        that existed before and whose record gives it to this Story keeps its commits and its record, so
+        the next dispatch reuses it instead of answering `CF610`.
         """
         try:
             self._git.worktree_remove(worktree)
         except (FactoryError, OSError) as error:
             logger.warning("%s: the refused worktree was not removed: %r", worktree, error)
+        if not delete_branch:
+            return
         try:
             self._git.branch_delete(self._home.work, branch)
         except (FactoryError, OSError) as error:
@@ -370,10 +388,9 @@ class DispatchStoryUseCase:
         project-flow unit names) is copied the same way, so the Dev never starts without its design.
         """
         found = spec_paths(self._git.ls_tree(self._home.work, REMOTE_STAGING_BRANCH), story.id)
-        if len(found) != 1:
-            return
-        self._copy_staging_file(worktree, found[0])
         self._copy_staging_file(worktree, unit.path)
+        if len(found) == 1:
+            self._copy_staging_file(worktree, found[0])
 
     def _copy_staging_file(self, worktree: Path, path: str) -> None:
         """Write one `staging` file into the worktree untracked; an existing file keeps the Dev's edit."""

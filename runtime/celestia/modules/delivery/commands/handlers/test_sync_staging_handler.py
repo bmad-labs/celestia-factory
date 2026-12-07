@@ -1517,6 +1517,7 @@ def test_should_write_the_setup_done_on_the_retry_after_a_refused_sync(tmp_path)
     push_change(origin, "staging", SETUP_SPEC, _setup_spec(), tmp_path / "spec")
     push_change(origin, "staging", SETUP_SPRINT, _sprint(), tmp_path / "sprint")
     push_change(origin, "staging", "config/stack.toml", "staging\n", tmp_path / "conflict")
+    start = run_git("rev-parse", "main", cwd=origin).strip()
     _merge_setup_to_main(origin, tmp_path)
     main_now = run_git("rev-parse", "main", cwd=origin).strip()
     gate = tmp_path / "gate"
@@ -1537,14 +1538,18 @@ def test_should_write_the_setup_done_on_the_retry_after_a_refused_sync(tmp_path)
     run_git("push", "--quiet", "origin", "staging", cwd=hand)
     gate2 = tmp_path / "gate2"
     git = RecordingGit()
+    records = FakeRecords()
+    _seed_setup_run(records, start)
     retry = _target(
         git,
+        records=records,
         origin_url=str(origin),
         gate=gate2,
         snapshots=FakeSnapshots(
             {"github-watch.json": {"main_sha": main_now}, "worktrees.json": _setup_record()}
         ),
         plan=YamlPlanRepository(gate2 / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=FakeMergedPull(),
     )
 
     # Act
@@ -1700,8 +1705,12 @@ def test_should_write_the_merged_run_state_when_the_sync_writes_a_setup_done(tmp
     target.execute(SyncStagingCommand())
 
     # Assert
-    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    records_written = records.records("runs/4-2/state.jsonl")
+    run = Run.from_records(records_written)
     assert run.state is RunState.MERGED
+    [moved] = [record for record in records_written if record.fields.get("to") == "merged"]
+    assert moved.agent == "runner"
+    assert moved.fields["sha"] == run_git("rev-parse", "staging", cwd=origin).strip()
 
 
 def test_should_write_no_second_merged_record_when_the_same_sync_runs_again(tmp_path):
@@ -1767,6 +1776,74 @@ def test_should_move_a_parked_setup_story_to_merged_when_its_pr_merged_to_main(t
     assert run.state is RunState.MERGED
 
 
+def test_should_write_nothing_when_an_untouched_setup_branch_stays_at_main(tmp_path):
+    # Arrange: the setup branch has no commit of its own, and `main` then moves for another reason.
+    origin = make_origin(tmp_path)
+    first = run_git("rev-parse", "main", cwd=origin).strip()
+    push_change(origin, "staging", PLAN_PATH, SETUP_PLAN, tmp_path / "plan")
+    push_change(origin, "staging", SETUP_SPEC, _setup_spec(), tmp_path / "spec")
+    scratch = tmp_path / "untouched"
+    run_git("clone", "--quiet", str(origin), str(scratch))
+    run_git("checkout", "--quiet", "-b", "setup/stack", "origin/main", cwd=scratch)
+    run_git("push", "--quiet", "origin", "setup/stack", cwd=scratch)
+    push_change(origin, "main", "other.txt", "another Story\n", tmp_path / "unrelated")
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    gate = tmp_path / "gate"
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots(
+            {"github-watch.json": {"main_sha": first}, "worktrees.json": _setup_record()}
+        ),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: ready-for-dev" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.VALIDATING
+
+
+def test_should_write_the_merged_run_state_when_the_setup_spec_already_says_done(tmp_path):
+    # Arrange: R14's pair — an earlier sync wrote `done`, the run stayed at `validating`.
+    origin, first = _setup_origin(tmp_path, spec_status="done", sprint_text=_sprint("done"))
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    target = _sync_with_records(tmp_path, origin, first, records)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.MERGED
+
+
+def test_should_keep_the_sync_when_the_merged_state_cannot_write(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(tmp_path, sprint_text=_sprint())
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    records.failures["runs/4-2/state.jsonl"] = [
+        FactoryError(ErrorCode.LOCK_TIMEOUT, "the state log did not open")
+    ]
+    target = _sync_with_records(tmp_path, origin, first, records)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.VALIDATING
+
+
 def test_should_write_the_setup_done_when_the_squash_subject_has_no_colon(tmp_path):
     # Arrange
     origin, first = _setup_origin(tmp_path, subject="4-2 Set the stack commands (#7)", sprint_text=_sprint())
@@ -1795,14 +1872,18 @@ def test_should_write_the_setup_done_when_the_plan_title_changed_after_the_pr(tm
         tmp_path, subject="Set the stack commands (#7)", plan=edited, sprint_text=_sprint()
     )
     gate = tmp_path / "gate"
+    records = FakeRecords()
+    _seed_setup_run(records, first)
     target = _target(
         RecordingGit(),
+        records=records,
         origin_url=str(origin),
         gate=gate,
         snapshots=FakeSnapshots(
             {"github-watch.json": {"main_sha": first}, "worktrees.json": _setup_record()}
         ),
         plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=FakeMergedPull(),
     )
 
     # Act
@@ -1927,3 +2008,7 @@ def test_should_write_the_setup_done_when_the_merged_branch_was_deleted(tmp_path
 
     # Assert
     assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    [moved] = [
+        record for record in records.records("runs/4-2/state.jsonl") if record.fields.get("to") == "merged"
+    ]
+    assert moved.fields["pr"] == 7
