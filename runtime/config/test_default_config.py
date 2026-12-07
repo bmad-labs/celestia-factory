@@ -317,16 +317,17 @@ def test_should_read_zero_when_the_report_is_missing_when_a_preset_runs_jscpd(pr
     assert tail.endswith("2>/dev/null || echo 0")
 
 
-def test_should_ignore_only_the_root_report_folder_when_a_preset_ships():
+@pytest.mark.parametrize("preset", ["python", "go"])
+def test_should_ignore_only_the_root_report_folder_when_a_preset_ships(preset):
     # Arrange
-    ignored = JSCPD_IGNORED_FOLDERS
+    command = _load(PRESETS / preset / "quality.toml")["checks"]["duplication"]["command"]
 
     # Act
-    nested = [glob for glob in ignored if glob.endswith("/report/**")]
+    globs = _jscpd_ignore_globs(command)
 
     # Assert
-    assert nested == []
-    assert "report/**" in ignored
+    assert "report/**" in globs
+    assert [glob for glob in globs if glob.endswith("/report/**")] == []
 
 
 def test_should_set_app_start_command_for_each_stack_when_stacks_json_ships():

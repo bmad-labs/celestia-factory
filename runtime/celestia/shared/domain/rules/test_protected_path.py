@@ -154,6 +154,28 @@ def test_should_allow_a_write_when_the_path_is_the_sessions_own_scratchpad():
     assert result is True
 
 
+def test_should_allow_a_nested_write_when_it_stays_under_the_sessions_scratchpad():
+    # Arrange
+    path = SCRATCHPAD_ROOT / SCRATCHPAD_SLUG / SESSION / "scratchpad" / "sub" / "deep.md"
+
+    # Act
+    result = is_own_scratchpad(path, SCRATCHPAD_CWD, SESSION, SCRATCHPAD_ROOT)
+
+    # Assert
+    assert result is True
+
+
+def test_should_refuse_a_nested_write_when_the_scratchpad_belongs_to_another_session():
+    # Arrange
+    path = SCRATCHPAD_ROOT / SCRATCHPAD_SLUG / ("0" * 8) / "scratchpad" / "sub" / "deep.md"
+
+    # Act
+    result = is_own_scratchpad(path, SCRATCHPAD_CWD, SESSION, SCRATCHPAD_ROOT)
+
+    # Assert
+    assert result is False
+
+
 def test_should_refuse_a_write_when_the_scratchpad_belongs_to_another_session():
     # Arrange
     path = SCRATCHPAD_ROOT / SCRATCHPAD_SLUG / ("0" * 8) / "scratchpad" / "report-2026-12-06.md"

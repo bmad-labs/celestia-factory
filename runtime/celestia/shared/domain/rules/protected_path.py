@@ -128,21 +128,22 @@ def is_own_scratchpad(path: Path, cwd: Path, session_id: str, root: Path) -> boo
 
     Claude Code names that folder `<root>/<slug of cwd>/<session_id>/scratchpad`, where the slug turns
     every character outside `[A-Za-z0-9]` into `-` and cuts a slug longer than 200 characters with a
-    hash suffix (BH F2/F4). Both the path and the root are resolved, so a `/var` ↔ `/private/var`
-    difference and a symlink out of the folder compare as the filesystem does (BH F3).
+    hash suffix (BH F2/F4). Anything below the folder belongs to the session. Both the path and the root
+    are resolved, so a `/var` ↔ `/private/var` difference and a symlink out of the folder compare as the
+    filesystem does (BH F3).
     """
     base = root.resolve(strict=False)
     candidate = Path(path).resolve(strict=False)
-    parent = candidate.parent
-    if parent.name != "scratchpad" or parent.parent.name != session_id:
+    if not candidate.is_relative_to(base):
         return False
-    slug_folder = parent.parent.parent
-    if slug_folder.parent != base:
+    parts = candidate.relative_to(base).parts
+    # `<slug>/<session_id>/scratchpad/<at least one file>`: anything below the scratchpad is the session's.
+    if len(parts) < 4 or parts[1] != session_id or parts[2] != "scratchpad":
         return False
     slug = _scratchpad_slug(str(cwd))
     if len(slug) <= SCRATCHPAD_SLUG_LIMIT:
-        return slug_folder.name == slug
-    return slug_folder.name.startswith(f"{slug[:SCRATCHPAD_SLUG_LIMIT]}-")
+        return parts[0] == slug
+    return parts[0].startswith(f"{slug[:SCRATCHPAD_SLUG_LIMIT]}-")
 
 
 def may_write(
