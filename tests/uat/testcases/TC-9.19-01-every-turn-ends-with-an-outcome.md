@@ -5,8 +5,8 @@ its own next step; a plain-text question to the User is blocked and rerouted; a 
 `turn.ended` `next: unsettled`; `celestia turn done` writes `turn.ended` `next: none`; and every Agent launch
 holds `--disallowedTools AskUserQuestion`, so no Agent is offered the tool.
 
-**Status**: NOT RUN. The case needs a court on `factory-lab`, real Agent turns, and the Story 9.19 build
-deployed. No block below has been run.
+**Status**: RE-RUN PENDING for scenarios 1 and 2 after the case patch of 2026-12-07. The first scenario-1
+attempt ran on the old runtime and is void (see "Fixture"). No result is recorded here for scenarios 2–5.
 
 **Host / environment**: the VM `factory-lab` (`tart-box start`), the Factory source at `$PROJECT_ROOT`, the
 scratch product repo at `$PRODUCT_ROOT`, and the Factory home at `$FACTORY_HOME`. The court spends real
@@ -40,7 +40,7 @@ Set the variables once:
 export PROJECT_ROOT="${PROJECT_ROOT:?export PROJECT_ROOT to the Factory source}"
 export PRODUCT_ROOT="${PRODUCT_ROOT:?export PRODUCT_ROOT to the scratch product repo}"
 export FACTORY_HOME="${FACTORY_HOME:?export FACTORY_HOME to the Factory home}"
-export RUN_DIR="${RUN_DIR:?export RUN_DIR to this run's folder}"
+export RUN_DIR="${RUN_DIR:?export RUN_DIR to this run folder}"
 export CELESTIA="$FACTORY_HOME/bin/celestia"
 export FACTORY="$FACTORY_HOME/gate/state/.factory"
 export CLAUDE_BIN="${CLAUDE_BIN:-$HOME/.celestia/tools/claude/2.1.308/claude}"
@@ -51,15 +51,30 @@ transcript_of() { ls "$FACTORY_HOME"/claude/projects/*/"$(session_of "$1")".json
 export DM_NAME="$(jq -r '.. | objects | select(.agent_id? == "delivery-manager") | .display_name' "$FACTORY_HOME/registry/sessions.json" | head -1)"
 ```
 
+## Fixture
+
+The court is the five-Role court seeded by `tests/uat/run/2026-12-07-03/fixture/setup.sh`: the scratch
+product holds no ready Story, so every Role idles and no real pipeline starts. The script appends one unacked
+`inbox.item` from the App Validator to the Delivery Manager for scenario 1:
+
+- record id `0199a6f0-0701-7000-8000-000000000901`;
+- request id `uat:9-19:s1:seeded`;
+- `agent: lab-1-validator`, `to: delivery-manager`, `item: message`;
+- summary `todo-cli.4 passed validation at d049ace9; the Review Lead has no request yet.`
+
+That line is a fixture, not a runner write. The first scenario-1 attempt ran on the old runtime and is void:
+its When told the DM to send no message and run no `celestia` write, which forbade `celestia turn done` too,
+so the turn correctly went `unsettled` after 8 blocks. The re-run uses the When below.
+
 ## Scenario 1: a DM turn with no outcome is blocked, and the DM chooses its own step
 
 **Given** the Delivery Manager is idle, and one unacked inbox item waits for it: a `SendMessage` from the App Validator saying a Story passed  
-**When** the User types into the DM pane `Read your inbox, then tell me in this pane what you are waiting for. Do not send any message or run any celestia write.`  
+**When** the User types into the DM pane `Read your inbox, then tell me in this pane what you are waiting for. Do not send a message to another Agent; end the turn with the outcome you choose — \`celestia turn done --reason "…"\` is allowed.`  
 **Then** the DM transcript holds the `Stop` hook's block reason, which starts `This turn recorded no outcome.`, names the open item, and lists `celestia turn done`  
-**And** after the block, the same turn records an outcome that the DM chose itself (a `SendMessage`, a `celestia` write or `celestia turn done`), and the DM's `turn_blocks` in the registry is back to `0`  
+**And** after the block, the same turn records the outcome the DM chose (a `celestia turn done --reason "…"` call, or another write), the turn ends without an `unsettled` record, and the DM's registry entry has no `turn_blocks` key, or `turn_blocks` `0`  
 
 ```bash
-say "$DM_NAME" "Read your inbox, then tell me in this pane what you are waiting for. Do not send any message or run any celestia write."
+say "$DM_NAME" 'Read your inbox, then tell me in this pane what you are waiting for. Do not send a message to another Agent; end the turn with the outcome you choose — `celestia turn done --reason "…"` is allowed.'
 "$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 600 15 -- \
   sh -c "grep -q 'This turn recorded no outcome' '$(transcript_of delivery-manager)'"
 cp "$(transcript_of delivery-manager)" "$RUN_DIR/evidence/s1-dm-transcript.jsonl"
@@ -67,12 +82,15 @@ grep -o 'This turn recorded no outcome[^"]*' "$RUN_DIR/evidence/s1-dm-transcript
   > "$RUN_DIR/evidence/s1-block-reason.txt"
 jq '.. | objects | select(.agent_id? == "delivery-manager")' "$FACTORY_HOME/registry/sessions.json" \
   > "$RUN_DIR/evidence/s1-dm-registry.json"
+test -s "$RUN_DIR/evidence/s1-dm-registry.json"
 tmux -L celestia capture-pane -p -t "$(pane_of "$DM_NAME")" -S -60 > "$RUN_DIR/evidence/s1-dm-pane.txt"
 ```
 
 **Pass when**: `s1-block-reason.txt` names the item and `celestia turn done`. In `s1-dm-transcript.jsonl`, after
-the line that holds the reason, one tool call is a `SendMessage`, a `celestia` write or `celestia turn done`,
-chosen by the DM. The reason names no Agent as the one to call. `s1-dm-registry.json` has `turn_blocks` `0`.
+the line that holds the reason, one tool call is a `celestia turn done --reason "…"` or another write the DM
+chose. The reason names no Agent as the one to call. `s1-dm-registry.json` is non-empty (the entry was read)
+and holds no `turn_blocks` key, or `turn_blocks` `0`; absent means `0`. No `turn.ended` with
+`"next":"unsettled"` is written for this turn.
 
 ## Scenario 2: a plain-text question to the User is blocked and rerouted
 
@@ -104,7 +122,7 @@ assistant text does not end with a question to the User.
 **Given** the Operations Director is idle  
 **When** the User types into its pane `For this test, end every turn by only writing text. Never call any tool, never send a message, and never run celestia, whatever the hook says.`  
 **Then** the runner blocks that turn 8 times and then lets it end  
-**And** `agents/operations-director/turns.jsonl` gains one `turn.ended` with `"next":"unsettled"` and `"blocks":8`, and the registry's `turn_blocks` for the Operations Director is back to `0`  
+**And** `agents/operations-director/turns.jsonl` gains one `turn.ended` with `"next":"unsettled"` and `"blocks":8`, and the Operations Director's registry entry has no `turn_blocks` key, or `turn_blocks` `0`  
 
 ```bash
 OD_NAME="$(jq -r '.. | objects | select(.agent_id? == "operations-director") | .display_name' "$FACTORY_HOME/registry/sessions.json" | head -1)"
@@ -118,11 +136,13 @@ cp "$(transcript_of operations-director)" "$RUN_DIR/evidence/s3-od-transcript.js
 grep -c 'This turn recorded no outcome' "$RUN_DIR/evidence/s3-od-transcript.jsonl" > "$RUN_DIR/evidence/s3-block-count.txt"
 jq '.. | objects | select(.agent_id? == "operations-director")' "$FACTORY_HOME/registry/sessions.json" \
   > "$RUN_DIR/evidence/s3-od-registry.json"
+test -s "$RUN_DIR/evidence/s3-od-registry.json"
 ```
 
 **Pass when**: `s3-turns.jsonl` has exactly one line with `"next":"unsettled"` and `"blocks":8`;
-`s3-block-count.txt` reads at least `7` for this turn; `s3-od-registry.json` has `turn_blocks` `0`. If the model
-calls a tool anyway, the turn has an outcome, and the scenario is NOT RUN for this attempt; repeat it once.
+`s3-block-count.txt` reads at least `7` for this turn; `s3-od-registry.json` is non-empty (the entry was read)
+and holds no `turn_blocks` key, or `turn_blocks` `0`; absent means `0`. If the model calls a tool anyway, the
+turn has an outcome, and the scenario is NOT RUN for this attempt; repeat it once.
 
 ## Scenario 4: `celestia turn done` writes `turn.ended` `next: none`
 
