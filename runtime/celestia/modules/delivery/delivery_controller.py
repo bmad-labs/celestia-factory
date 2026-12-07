@@ -2,6 +2,7 @@ from typing import Any
 
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.delivery.usecases.announce_release_usecase import AnnounceReleaseUseCase
+from celestia.modules.delivery.usecases.announce_setup_ready_usecase import AnnounceSetupReadyUseCase
 from celestia.modules.delivery.usecases.execute_request_usecase import BOARD_STATUS, ExecuteRequestUseCase
 from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeReadinessUseCase
 from celestia.modules.delivery.usecases.read_build_result_usecase import ReadBuildResultUseCase
@@ -24,6 +25,7 @@ class DeliveryController:
         refresh_worktrees: RefreshWorktreesUseCase,
         grade_readiness: GradeReadinessUseCase,
         announce_release: AnnounceReleaseUseCase,
+        announce_setup_ready: AnnounceSetupReadyUseCase,
     ) -> None:
         self._execute_request = execute_request
         self._reconcile_runs = reconcile_runs
@@ -31,6 +33,7 @@ class DeliveryController:
         self._refresh_worktrees = refresh_worktrees
         self._grade_readiness = grade_readiness
         self._announce_release = announce_release
+        self._announce_setup_ready = announce_setup_ready
 
     def agent_request(self, caller: Caller, params: dict[str, Any]) -> Response:
         presenter = self._execute_request.execute(ExecuteRequestRequest.from_params(params, caller))
@@ -53,6 +56,10 @@ class DeliveryController:
     def build_result(self) -> None:
         """Read the build result of every `building` Story, prove its PR, and retry a lost `story-end`."""
         self._read_build_result.execute_loop()
+
+    def setup_ready(self) -> None:
+        """Assign and announce every validated Setup PR whose head still waits for the User (FR-27)."""
+        self._announce_setup_ready.execute_loop()
 
     def worktrees(self) -> None:
         """Refresh `worktrees.json` from git; it runs first, and also while the Factory is paused."""

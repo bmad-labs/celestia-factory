@@ -1084,6 +1084,19 @@ def test_should_mark_a_draft_pull_request_ready_when_the_merge_asks():
     assert mock_run.argvs[0] == ["gh", "pr", "ready", "42", "--repo", "acme/shop"]
 
 
+def test_should_call_gh_pr_edit_add_assignee_when_assign_is_called():
+    # Arrange
+    mock_run = FakeRun((0, "", ""))
+    target = _target(mock_run)
+
+    # Act
+    target.assign(42, "tannt")
+
+    # Assert
+    assert mock_run.argvs[0] == ["gh", "pr", "edit", "42", "--add-assignee", "tannt", "--repo", "acme/shop"]
+    assert mock_run.calls[0][1].get("env", {}).get("GH_PROMPT_DISABLED") == "1"
+
+
 def test_should_post_the_graded_check_on_the_sha_when_the_merge_gate_marks_it():
     # Arrange
     mock_run = FakeRun((0, json.dumps({"id": 9001}), ""))

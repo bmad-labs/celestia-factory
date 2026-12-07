@@ -24,6 +24,7 @@ def timer_entries(controller: DeliveryController) -> dict[str, dict[str, Callabl
         "loop": {
             "delivery.worktrees": controller.worktrees,
             "delivery.build-result": controller.build_result,
+            "delivery.setup-ready": controller.setup_ready,
             "delivery.reconcile": controller.loop,
             "delivery.readiness": controller.readiness,
             "delivery.release": controller.release,

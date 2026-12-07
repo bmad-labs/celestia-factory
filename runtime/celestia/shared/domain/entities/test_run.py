@@ -28,39 +28,40 @@ def _state_record(record_id, fields):
 DM_ROLE = "delivery-manager"
 
 # Every row of the canon Status transitions table (`designs/README.md:161-179`), copied by hand: a row
-# deleted from `RUN_STATE_MOVES` must fail this test, so the table cannot shrink unnoticed.
+# deleted from `RUN_STATE_MOVES` must fail this test, so the table cannot shrink unnoticed. A tuple names
+# every writer the row allows; `claimed → building` names the Dev Agent and the runner (AD-6 `:236`).
 CANON_MOVES = [
-    (None, RunState.CLAIMED, DM_ROLE),
-    (RunState.CLAIMED, RunState.BUILDING, "dev"),
-    (RunState.BUILDING, RunState.VALIDATING, "validator"),
-    (RunState.BUILDING, RunState.PARKED, DM_ROLE),
-    (RunState.BUILDING, RunState.CLAIMED, DM_ROLE),
-    (RunState.VALIDATING, RunState.REVIEWING, "review-lead"),
-    (RunState.VALIDATING, RunState.CLAIMED, DM_ROLE),
-    (RunState.REVIEWING, RunState.GRADING, "runner"),
-    (RunState.REVIEWING, RunState.CLAIMED, DM_ROLE),
-    (RunState.GRADING, RunState.MERGING, "runner"),
-    (RunState.GRADING, RunState.CLAIMED, DM_ROLE),
-    (RunState.GRADING, RunState.PARKED, DM_ROLE),
-    (RunState.PARKED, RunState.CLAIMED, DM_ROLE),
-    (RunState.PARKED, RunState.MERGING, "runner"),
-    (RunState.MERGING, RunState.MERGED, "runner"),
-    (RunState.CLAIMED, RunState.MERGED, "runner"),
-    (RunState.BUILDING, RunState.MERGED, "runner"),
-    (RunState.VALIDATING, RunState.MERGED, "runner"),
-    (RunState.REVIEWING, RunState.MERGED, "runner"),
-    (RunState.GRADING, RunState.MERGED, "runner"),
-    (RunState.PARKED, RunState.MERGED, "runner"),
-    (RunState.MERGING, RunState.CLAIMED, DM_ROLE),
-    (RunState.CLAIMED, RunState.PARKED, DM_ROLE),
-    (RunState.VALIDATING, RunState.PARKED, DM_ROLE),
-    (RunState.REVIEWING, RunState.PARKED, DM_ROLE),
+    (None, RunState.CLAIMED, (DM_ROLE,)),
+    (RunState.CLAIMED, RunState.BUILDING, ("dev", "runner")),
+    (RunState.BUILDING, RunState.VALIDATING, ("validator",)),
+    (RunState.BUILDING, RunState.PARKED, (DM_ROLE,)),
+    (RunState.BUILDING, RunState.CLAIMED, (DM_ROLE,)),
+    (RunState.VALIDATING, RunState.REVIEWING, ("review-lead",)),
+    (RunState.VALIDATING, RunState.CLAIMED, (DM_ROLE,)),
+    (RunState.REVIEWING, RunState.GRADING, ("runner",)),
+    (RunState.REVIEWING, RunState.CLAIMED, (DM_ROLE,)),
+    (RunState.GRADING, RunState.MERGING, ("runner",)),
+    (RunState.GRADING, RunState.CLAIMED, (DM_ROLE,)),
+    (RunState.GRADING, RunState.PARKED, (DM_ROLE,)),
+    (RunState.PARKED, RunState.CLAIMED, (DM_ROLE,)),
+    (RunState.PARKED, RunState.MERGING, ("runner",)),
+    (RunState.MERGING, RunState.MERGED, ("runner",)),
+    (RunState.CLAIMED, RunState.MERGED, ("runner",)),
+    (RunState.BUILDING, RunState.MERGED, ("runner",)),
+    (RunState.VALIDATING, RunState.MERGED, ("runner",)),
+    (RunState.REVIEWING, RunState.MERGED, ("runner",)),
+    (RunState.GRADING, RunState.MERGED, ("runner",)),
+    (RunState.PARKED, RunState.MERGED, ("runner",)),
+    (RunState.MERGING, RunState.CLAIMED, (DM_ROLE,)),
+    (RunState.CLAIMED, RunState.PARKED, (DM_ROLE,)),
+    (RunState.VALIDATING, RunState.PARKED, (DM_ROLE,)),
+    (RunState.REVIEWING, RunState.PARKED, (DM_ROLE,)),
 ]
 
 
 def test_should_hold_every_canon_move_when_the_table_is_read():
     # Arrange
-    canon = {(before, to): writer for before, to, writer in CANON_MOVES}
+    canon = {(before, to): frozenset(writers) for before, to, writers in CANON_MOVES}
 
     # Act
     answer = dict(RUN_STATE_MOVES)
@@ -69,7 +70,10 @@ def test_should_hold_every_canon_move_when_the_table_is_read():
     assert answer == canon
 
 
-@pytest.mark.parametrize(("before", "to", "writer"), CANON_MOVES)
+@pytest.mark.parametrize(
+    ("before", "to", "writer"),
+    [(before, to, writer) for before, to, writers in CANON_MOVES for writer in writers],
+)
 def test_should_take_the_move_when_the_canon_table_names_it_and_the_writer_owns_it(before, to, writer):
     # Arrange
     target = Run(STORY, before, LAB)
@@ -89,7 +93,8 @@ def test_should_take_the_move_when_the_canon_table_names_it_and_the_writer_owns_
         (RunState.PARKED, RunState.BUILDING, "dev", STATE_MOVE_INVALID),
         (RunState.MERGED, RunState.BUILDING, "dev", STATE_MOVE_INVALID),
         (None, RunState.BUILDING, DM, STATE_MOVE_INVALID),
-        # AD-11: only the DM writes `claimed`, only the Dev Agent writes `building`, and the runner grades.
+        # AD-11: only the DM writes `claimed`, only the Dev Agent and the runner write `building`, and the
+        # runner grades.
         (None, RunState.CLAIMED, "dev", NOT_OWNER),
         (RunState.CLAIMED, RunState.BUILDING, DM, NOT_OWNER),
         (RunState.REVIEWING, RunState.GRADING, "review-lead", NOT_OWNER),
@@ -161,6 +166,17 @@ def test_should_refuse_a_dev_move_to_merged():
     with pytest.raises(RunMoveRefused) as refused:
         act()
     assert refused.value.code == NOT_OWNER
+
+
+def test_should_allow_the_runner_to_move_a_claimed_run_to_building():
+    # Arrange
+    target = Run(STORY, RunState.CLAIMED, LAB)
+
+    # Act
+    moved = target.move(RunState.BUILDING, "runner")
+
+    # Assert
+    assert (moved.state, moved.lab_loop) == (RunState.BUILDING, 0)
 
 
 def test_should_read_the_last_state_the_lab_and_both_counters_when_the_log_is_read():

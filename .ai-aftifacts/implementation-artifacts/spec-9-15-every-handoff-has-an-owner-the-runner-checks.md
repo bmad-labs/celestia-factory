@@ -1,7 +1,7 @@
 ---
 id: '9.15'
 title: 'Every handoff has an owner the runner checks'
-status: 'ready-for-dev'
+status: 'in-progress'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '8f6a00d2'
@@ -114,8 +114,10 @@ imports the standard library and domain types only (D18).
   a fact; it routes no Agent (AD-26).
 - The use case's row is in `designs/01-project-structure/modules.md` (delivery table, added in the correct-course): entry
   timer `loop`; reads runs, holdouts, registry, the plan; writes the PR assignee and one PR comment.
-- Find the PR with `pull_for_commit(sha)`. Assign it to `user_github_login`
-  (`shared/domain/entities/config.py:47`) with a new `GitHubApi.assign(number: int, login: str) -> None`
+- Find the PR from the Story's newest `branch.pushed` record whose `sha` is the run's `validated_sha`:
+  `find_pr(branch)` (`github_api.py:36`), then `read_pr(number)` must answer `OPEN` at that head. Assign it
+  to `user_github_login`
+  (`shared/domain/entities/config.py:56`) with a new `GitHubApi.assign(number: int, login: str) -> None`
   (`shared/domain/apis/github_api.py`) and its `gh` implementation in
   `shared/api/impl/github_gh_api.py` (`gh pr edit <n> --add-assignee <login>`, a write through the same
   `_call(..., write=True)` the file uses at `comment`).
@@ -161,4 +163,20 @@ imports the standard library and domain types only (D18).
 
 ## Verification
 
-Not built.
+Built on `feat/epic-9-reliability`. Gates, in order:
+
+- `ruff format --check`: `1180 files already formatted`.
+- `ruff check`: `All checks passed!`.
+- `pytest`: `7014 passed` (`rc=0`).
+- `node --test "installer/**/test_*.mjs"`: `37` pass.
+
+Design checks from `designs/`: `check_gh.py` reports `commands 34, subcommands 18, problems 0`;
+`check_states.py` reports the same edge counts (`25`/`4`/`5`). The seven approved detail corrections landed
+in `04-egress-api/github.md`, `01-project-structure/shared-domain.md`, `01-project-structure/modules.md`,
+and this spec.
+
+Mutants in an exported copy (claimed read, building-move key, announce once) each turned a named test red;
+the copy was removed. Details in `report-builder-9-15.md`.
+
+UAT `TC-9.15-01` NOT RUN by the builder; the leader runs it on `factory-lab`.
+

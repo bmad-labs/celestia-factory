@@ -63,6 +63,7 @@ from celestia.modules.delivery.commands.handlers.sync_staging_handler import Syn
 from celestia.modules.delivery.delivery_controller import DeliveryController
 from celestia.modules.delivery.usecases.announce_release_usecase import AnnounceReleaseUseCase
 from celestia.modules.delivery.usecases.announce_retro_usecase import AnnounceRetroUseCase
+from celestia.modules.delivery.usecases.announce_setup_ready_usecase import AnnounceSetupReadyUseCase
 from celestia.modules.delivery.usecases.dispatch_story_usecase import DispatchStoryUseCase
 from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRequestUseCase
 from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeReadinessUseCase
@@ -800,6 +801,7 @@ def build_runner(
         refresh_worktrees,
         grade_readiness,
         announce_release,
+        AnnounceSetupReadyUseCase(records, sessions.registry, merge_plan, config_repository, github),
     )
     for timer, named in delivery_module.timer_entries(delivery).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]

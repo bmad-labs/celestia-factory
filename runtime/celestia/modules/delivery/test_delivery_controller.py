@@ -80,6 +80,16 @@ class StubRelease:
         self.loops += 1
 
 
+class StubSetupReady:
+    """The Setup-ready announce as the controller sees it: one loop call."""
+
+    def __init__(self) -> None:
+        self.loops = 0
+
+    def execute_loop(self) -> None:
+        self.loops += 1
+
+
 class StubRequest:
     """The use case as the controller sees it: one call in, the presenter it was built with out."""
 
@@ -92,7 +102,15 @@ class StubRequest:
         return self.presenter
 
 
-def _target(request=None, reconcile=None, build_result=None, worktrees=None, readiness=None, release=None):
+def _target(
+    request=None,
+    reconcile=None,
+    build_result=None,
+    worktrees=None,
+    readiness=None,
+    release=None,
+    setup_ready=None,
+):
     return DeliveryController(
         request or StubRequest(),
         reconcile or StubReconcile(),
@@ -100,6 +118,7 @@ def _target(request=None, reconcile=None, build_result=None, worktrees=None, rea
         worktrees or StubWorktrees(),
         readiness or StubReadiness(),
         release or StubRelease(),
+        setup_ready or StubSetupReady(),
     )
 
 
