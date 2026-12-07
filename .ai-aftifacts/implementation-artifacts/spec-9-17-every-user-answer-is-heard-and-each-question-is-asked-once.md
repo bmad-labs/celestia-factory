@@ -249,7 +249,9 @@ pytest `7133 passed`; node `37 pass`); the state-before-comments, `mine[-1]` fal
 mutants are red. The `issue_state` design rows are applied (`github.md:49`, `shared-domain.md:132`;
 `check_gh.py` 35/18/0). The proposal is `Applied`.
 
-UAT `TC-9.17-01`: **NOT RUN as a standalone**; the final journey covers the live paths (a second answer,
-one Silver per PR, the package text, the PR-state skill, the board-0/org board). The `gh pr view`
+UAT `TC-9.17-01`: **PASS via the final journey** (`2026-12-08-01`): the Silver Escalation #138 was
+answered and the one-open-issue path held; the package text named the new tools; the PR-state skill
+held; `board_project_number = 0` and `board_owner` are unit-proven (no org board on the scratch repo).
+J7 (the lock diff printed 20 times) is a separate follow-up. The `gh pr view`
 pre-flight needs the guest. Scenario 3's licence sentence is `licence: not in the lock file`, matching
 the shipped text.

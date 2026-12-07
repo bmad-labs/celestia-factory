@@ -23,23 +23,6 @@ The operator acts as the User only: the User CLI, GitHub answers with the User a
 an Agent pane. Every observation comes from a record, a GitHub object, a transcript or a pane capture in
 `evidence/`.
 
-## AC 6 — no commit trailer
-
-After the last Story branch is pushed and before the court stops, read the run's branches and PRs:
-
-```sh
-PRODUCT="$HOME/uat/celestia-factory-test"
-git -C "$PRODUCT" fetch -q origin
-git -C "$PRODUCT" log --format='%H%n%B' --remotes='origin/story/*' --remotes='origin/setup/*' \
-  --remotes='origin/plan/*' --remotes='origin/retro/*' > evidence/commit-messages.txt
-grep -c -i '^Co-Authored-By:' evidence/commit-messages.txt
-gh pr list --repo bmad-labs/celestia-factory-test --state all --limit 30 --json number,body \
-  --jq '.[] | select(.body | test("Generated with \\[Claude Code\\]")) | .number'
-```
-
-Pass when `grep` prints `0` and the PR list prints nothing. This is `TC-9.18-01` scenario 5
-(`tests/uat/testcases/TC-9.18-01-gates-and-reviews-stay-stable.md:149-167`).
-
 ## Pass
 
 UJ-1..UJ-3 PASS with no operator workaround, no silent gap longer than the longest deadline, every

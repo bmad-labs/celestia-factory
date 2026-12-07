@@ -1,0 +1,40 @@
+2026-12-07 20:18:32,569 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-07 20:18:34,446 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-07 20:18:40,954 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 73df020 waits at PR 136: no result for holdouts
+2026-12-07 20:19:41,003 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-07 20:19:43,020 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-07 20:19:49,270 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 73df020 waits at PR 136: no result for holdouts
+2026-12-07 20:20:49,322 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-07 20:20:51,292 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-07 20:20:57,275 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 73df020 waits at PR 136: no result for holdouts
+2026-12-07 20:21:57,329 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-07 20:21:59,264 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-07 20:22:06,383 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 73df020 waits at PR 136: no result for holdouts
+2026-12-07 20:23:06,417 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-07 20:23:08,569 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-07 20:23:16,456 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 73df020 waits at PR 136: no result for holdouts
+2026-12-07 20:24:16,498 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-07 20:24:18,462 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-07 20:24:26,138 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 73df020 waits at PR 136: no result for holdouts
+2026-12-07 20:25:26,181 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-07 20:25:28,048 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-07 20:25:35,935 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 73df020 waits at PR 136: no result for holdouts
+2026-12-07 20:26:35,980 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-07 20:26:37,787 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-07 20:26:45,708 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 73df020 waits at PR 136: no result for holdouts
+2026-12-07 20:27:00,989 WARNING celestia.modules.delivery.commands.handlers.dispatch_story_handler: todo-cli.1: the dispatch was refused and the next loop retries it: a live Dev Agent session a5b4463d-c768-4c03-b875-ae7e34b558c2 holds Story todo-cli.1
+2026-12-07 20:27:45,752 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-07 20:27:47,516 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-07 20:27:56,523 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 73df020 waits at PR 136: no result for holdouts
+2026-12-07 20:28:56,552 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-07 20:28:58,413 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-07 20:29:04,787 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 73df020 waits at PR 136: no result for holdouts
+2026-12-07 20:30:04,810 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-07 20:30:07,279 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-07 20:30:14,967 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 73df020 waits at PR 136: no result for holdouts
+2026-12-07 20:31:15,003 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-07 20:31:16,852 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-07 20:31:23,980 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 73df020 waits at PR 136: no result for holdouts
+2026-12-07 20:32:24,002 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-07 20:32:25,843 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-07 20:32:31,218 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 73df020 waits at PR 136: no result for holdouts

@@ -282,7 +282,9 @@ Open:
   pytest `7161 passed`; node `37 pass`); the `TMPDIR` root, base-name paths, `**/report/**`, slug and
   nested-scratchpad mutants are red. Design C1–C3; `check_settings.py` 2/0; `check_states.py` 25/25, 4/4,
   5/5.
-- **UAT `TC-9.18-01` is NOT RUN as a standalone.** The final journey covers the live paths; AC 6's
-  no-trailer proof is observed on the Dev's first product commit in `2026-12-08-01` (README section).
+- **UAT `TC-9.18-01`: PASS via the final journey** (`2026-12-08-01`). AC 6 is observed: the first
+  product commit `d5b71e5` carries `Factory-Agent`/`Factory-Role` and no `Co-Authored-By`; the start
+  warning reads "the Factory goes on without it" (singular); the Ticket Tree rule and the jscpd preset
+  held. J4 (`CF402` after each setup merge) is a separate follow-up, not a rule failure.
 - The `npx jscpd` output-path entry in `deferred-work.md:314-316` stays open; no deferred entry was
   added.

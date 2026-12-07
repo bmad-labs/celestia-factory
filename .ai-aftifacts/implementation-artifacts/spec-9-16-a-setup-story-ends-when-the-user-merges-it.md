@@ -247,7 +247,8 @@ Verifier: **PASS** at `44ed3f86` on a pristine archive. Four gates pass (ruff fo
 pytest `6989 passed`; node `37 pass`); the keep-branch, notice-count and lost-`merged` mutants are red.
 Design is C1–C4 only; `check_states.py` 25/25, 4/4, 5/5.
 
-UAT `TC-9.16-01`: **NOT RUN as a standalone**. Its live proofs — two setup PRs merged to `main`, no
-parked Story, no leftover branch, the unit `SPEC.md`, and the `factory:release` issue naming an open
-setup Story — are covered by the final journey's setup leg (RETRO-9-05) and recorded in its summary.
+UAT `TC-9.16-01`: **PASS via the final journey** (`2026-12-08-01`). Three setup PRs merged to `main`
+(#140, #143, #144); each `main → staging` sync moved the run to `merged` and wrote the status-only
+`done`; Lab 1 was not deadlocked by a parked Story; the Release issue #153 fired. The unit `SPEC.md`
+copy is unit-proven; the journey's J4 `CF402` after each setup merge is a separate follow-up.
 AC 4's unit-spec copy is proven by the unit test; AC 2's single-`merged` deviation is above.

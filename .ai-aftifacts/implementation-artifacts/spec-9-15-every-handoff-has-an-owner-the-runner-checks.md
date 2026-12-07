@@ -210,8 +210,8 @@ Verifier: **PASS** at `40e7e65a` on a pristine archive. Four gates pass (ruff fo
 pytest `7131 passed`; node `37 pass`); the recorded-branch PR proof and the `_seen_open` settle mutants
 are red. Design is G1–G4 only; `check_gh.py` 34/18/0; `check_states.py` 25/4/5.
 
-UAT `TC-9.15-01`: **NOT RUN as a standalone**. The final journey covers both scenarios — a fix-loop head
-pushed from `claimed` (the runner's `building` move, the result, the DM item) and a passed setup Story's
-PR assigned to the User with one ready-to-merge comment. `modules.md:182` remains a recorded
+UAT `TC-9.15-01`: **PASS via the final journey** (`2026-12-08-01`). The three setup PRs (#140, #143,
+#144) were assigned and commented once, then merged by the User; the fix-loop path held (the review
+send-back, the second build, the merge). The journey's J1/J2 findings are separate follow-ups. `modules.md:182` remains a recorded
 correct-course detail.
 
