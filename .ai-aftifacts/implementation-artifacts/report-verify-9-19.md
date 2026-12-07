@@ -1,86 +1,77 @@
-# Verifier report — Story 9.19: Every turn ends with an outcome (final, round 3)
+# Verifier report — Story 9.19: Every turn ends with an outcome (UAT question-rule fix)
 
-Branch `feat/epic-9-reliability`. Base `216de3ea`; round-2 code `ea4ca7e0`; fix code `57ad1983`; docs heads
-`01b5ac3b` and the leader docs `f74e5571`. Gates and checks run on a pristine `git archive` of `f74e5571`.
-Verdict: **PASS**. The live UAT is the remaining proof, not the code.
+Branch `feat/epic-9-reliability`. UAT-fix code `a858e728`; docs `16ba7f26`; leader head `4ee21aff` (case
+patch and this report). Gates run on a pristine `git archive` of `4ee21aff`. Verdict: **PASS** for the code;
+the re-run of UAT scenarios 1 and 2 is the remaining proof.
 
-No product code, design file or test case was edited. The mutant copies were removed.
+No product code was edited by this pass. The mutant copy was removed.
 
-## Gates (pristine `f74e5571`, repo root, in order)
+## Gates (pristine `4ee21aff`, repo root, in order)
 
 | # | Command | Result |
 | --- | --- | --- |
 | 1 | `uv run --no-project --with ruff==0.17.3 ruff format --check` | `1176 files already formatted` |
 | 2 | `uv run --no-project --with ruff==0.17.3 ruff check` | `All checks passed!` |
-| 3 | `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` | `6948 passed in 442.07s` (round-2 6938, +10) |
+| 3 | `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` | `6950 passed in 450.73s` (round-3 6948, +2) |
 | 4 | `node --test "installer/**/test_*.mjs"` | tests 37, pass 37, fail 0, cancelled 0 |
 
-Story 9.20's clocks tests, the sweep that shares `read_obligation_logs`: `119 passed`.
+Focused: `runtime/celestia/shared/domain/rules/test_user_question.py` — `34 passed`.
 
-## Round-3 rows R3-19-1 … R3-19-7
+## The fix
 
-| Row | Fix | Test that asserts it |
+- `user_question.asks_the_user` scans **every** prose paragraph (`_paragraphs`) and answers true if any asks
+  the User a question. `_blocks`/`_prose` are unchanged, so fenced blocks, four-space code, block quotes,
+  tables and footnotes never count.
+- Spec AC 2 now says "any prose paragraph" and names the run evidence
+  (`tests/uat/run/2026-12-07-03` scenario 2: the Review Lead put its question in one paragraph and a closing
+  sentence after it, so the old last-paragraph rule allowed the turn and wrote `next: none`).
+
+## Question-rule tests
+
+- The five named AC 2 tests are kept and pass: `…last_paragraph_ends_with_a_question_mark`,
+  `…it_says_should_i`, `…nothing_when_the_question_mark_is_inside_a_code_fence`,
+  `…nothing_when_the_question_is_in_a_quoted_message`, `…nothing_when_the_text_is_a_report`.
+- New: `test_should_find_a_question_when_the_question_paragraph_is_followed_by_a_closing_sentence` — the UAT
+  text; asserts `True`.
+- New: `test_should_find_nothing_when_every_question_is_in_a_quote_or_fence` — a quoted question and a fenced
+  question with a closing sentence; asserts `False`.
+
+## Mutant (exported copy at `a858e728`, then removed)
+
+| Mutant | Named test | Result |
 | --- | --- | --- |
-| 1 | A table is a block that holds a delimiter row (`_is_table_separator`); only that block's pipe lines drop. A lone pipe in prose stays. | `test_should_find_a_question_when_a_prose_line_holds_a_pipe` (`gh pr list | jq . … Should I do that?` blocks); the pipe-cell table tests still pass. |
-| 2 | An indented line is code only when it is not a list item (`_LIST_ITEM`). | `test_should_find_a_question_when_a_nested_list_item_holds_it` (`    - Should I park it?` blocks). |
-| 3 | One block scanner tracks the fence marker type (``` vs `~~~`), strips a heading's closing ` #+` only after whitespace, and drops a footnote block whole unless it holds a `?`. | `test_should_find_a_question_when_a_heading_closes_with_hashes`, `…when_a_footnote_continuation_is_lazy`, plus the existing tilde/indented/table shapes. |
-| 4 | `_unquoted` keeps a `?` that closes the quoted span; `_escalated` catches `FactoryError`, `OSError`, `KeyError`, `TypeError`, `ValueError`. | `test_should_find_a_question_when_the_question_mark_closes_an_inline_quote` (`May I tag it "v1.2.3?"`); `test_should_block_a_question_when_the_escalation_log_does_not_read` is parametrized over missing-envelope, non-object, not-JSON and unreadable. |
-| 5 | The guarding model's fence-aware cut is pinned through the request model. | `test_should_keep_the_question_when_the_tail_cut_splits_a_fence` reads `turn_check_params()` and asserts `asks_the_user(...)`. |
-| 6 | The guard covers the fault the real reader raises. | Same parametrized test includes `KeyError("agent")` and `TypeError("a line that is not an object")`. |
-| 7 | The eighth-block branch reuses the rows already built; both eighth paths run one projection; the quote test's last block is the quote itself. | `CountingConfig` asserts `config.loads == 1` in `test_should_write_turn_ended_unsettled…` and `test_should_write_one_unsettled_record_when_the_question_is_the_eighth_block`; `test_should_find_nothing_when_the_question_is_in_a_quoted_message` now ends with `> Should I park todo-cli.1?`. |
+| `_paragraphs` returns only the last paragraph | `test_should_find_a_question_when_the_question_paragraph_is_followed_by_a_closing_sentence` | RED, 1 failed |
 
-EC3-5 (an unterminated fence at the cut) is recorded in `cut_for_turn`'s docstring as a known limit; no repair
-mechanism was added. Accepted/deferred unchanged: BH F9, BH F13, EC F4, EC F7.
+## Design and case
 
-## Mutants (exported copy at `57ad1983`, then removed)
+- **Design drift:** none beyond G1/G2. `git diff 216de3ea 4ee21aff -- designs
+  .ai-aftifacts/planning-artifacts/architecture` is empty. G1 (registry schema) and G2 (sequence diagram) are
+  still unapplied and recorded in `sprint-change-proposal-2026-12-07-9-19-registry-turn-fields.md`.
+- **UAT case:** `tests/uat/testcases/TC-9.19-01-every-turn-ends-with-an-outcome.md` parses at `4ee21aff`:
+  all 6 bash blocks pass both `bash -n` and `zsh -n`; every Given/When/Then/And line keeps its two trailing
+  spaces. Scenario 1 now permits `celestia turn done`, the registry pass is "no `turn_blocks` key or 0" with
+  a `test -s` read check, and the Fixture section names the setup seed.
 
-| Row | Mutant | Named test | Result |
-| --- | --- | --- | --- |
-| 1 | drop every line with a pipe, as before | `test_should_find_a_question_when_a_prose_line_holds_a_pipe` | RED, 1 failed |
-| 2 | treat every 4-space line as code | `test_should_find_a_question_when_a_nested_list_item_holds_it` | RED, 1 failed |
-| 3 | strip only the heading's opening markers | `test_should_find_a_question_when_a_heading_closes_with_hashes` | RED, 1 failed |
-| 4 | drop the `?` a quoted span ends with | `test_should_find_a_question_when_the_question_mark_closes_an_inline_quote` | RED, 1 failed |
+## UAT readiness — re-run scenarios 1 and 2
 
-## Design drift (still only G1/G2, unapplied)
+Run `tests/uat/run/2026-12-07-03/log.md` records: S3 PASS (`unsettled`, blocks 8), S4 PASS (`next: none`,
+reason exact), S5 PASS (all 5 argv hold the flag, 0 `AskUserQuestion` calls). S2 failed pre-fix (no block after
+602 s, `next: none`). S1 is void: attempt 1 matched a boot-turn block and its seeded item `…0901` had been
+acked by the old court; attempt 2 used the contradictory When, so the DM refused every listed outcome and the
+turn went `unsettled` after 8 blocks.
 
-`git diff 216de3ea f74e5571 -- designs .ai-aftifacts/planning-artifacts/architecture` is empty (0 paths).
-At `f74e5571`:
+Ready for a fresh re-run:
 
-- **G1** — `registry-sessions.schema.json` closes the entry (`"additionalProperties": false`) and names no
-  `last_stop_at`, `last_outcome_at`, `turn_blocks`; `registry-sessions.jsonc:18` stops at `holdout_read`.
-- **G2** — `01-claim-and-build.puml:96` still shows `hook.stop`; `:100` still says the "2 s budget".
-- Recorded in `sprint-change-proposal-2026-12-07-9-19-registry-turn-fields.md` (status "Proposed — not
-  applied") and the three builder reports.
-
-## Store and shared reader
-
-- A throwaway `JsonlRecordRepository` with the shipped `02-factory-records` schemas appended and read back
-  both `turn.ended` shapes: `(turn.ended, none, None)` and `(turn.ended, unsettled, 8)`.
-- `obligation_logs.py` is unchanged in round 3; the 9.20 clocks suite stays green.
-
-## UAT readiness — `TC-9.19-01`
-
-Case `tests/uat/testcases/TC-9.19-01-every-turn-ends-with-an-outcome.md`; plan row `tests/uat/test-plan.md:647`
-(NOT RUN). The fixture is now scripted:
-
-- `tests/uat/run/2026-12-07-03/fixture/setup.sh` runs in the guest GUI session. It stops the court, clears the
-  state worktree and registry, deploys `runtime/celestia/` and `VERSION`, raises the budget to 250, resets
-  `main`, and on `staging` copies the `2026-12-07-01` plan and seeds `todo-cli.4/.5/.6` as **done** (no ready
-  Story).
-- It then starts the five-Role court and appends one unacked `inbox.item` from `agent: lab-1-validator` to
-  `delivery-manager` (`to`, `item: message`, `ref`, a 78-char summary) to the state worktree. The line matches
-  the shipped envelope and `P_INBOX_ITEM` schema; it is a fixture, not a runner write.
-- The referenced fixture files exist (`factory-plan.yaml`, `stories.yaml`, `stories/4-count.md`, `5-clear.md`,
-  `6-stats.md`).
-
-Ready: yes, for dispatch. The Runner must start the VM, sync with the §15 excludes (never host→guest
-`--delete` over `tests/uat/run/`), run `setup.sh` in the GUI session, run the five scenarios, copy `evidence/`
-to the host before any sync, and record PASS/FAIL/BLOCKED. Scenario 3 still needs the model to obey "never
-call a tool"; the case allows one retry. A `tests/uat/run/2026-12-07-03/evidence-setup.txt` is untracked,
-which suggests the run has started.
+- Run `fixture/setup.sh` again; it stops the court, clears `.factory` and the registry, reseeds the plan with
+  no ready Story, deploys the runtime, starts the five-Role court and seeds the DM item `…0901` /
+  `uat:9-19:s1:seeded` unacked. The old run's second seed used `…0902` / `seeded2`; a fresh setup returns to
+  `…0901`, so the case's Fixture note matches.
+- Then run scenario 1 (patched When, expect a block, then `celestia turn done` or another write, no
+  `unsettled`) and scenario 2 (expect the question block, then a reroute). Copy `evidence/` to the host before
+  any sync and record the result in the spec's `## Verification` and the test-plan row.
+- Scenario 2's Escalation cleanup is still open in the old run (Operations Director PR #98); the re-run should
+  leave it alone and close only what scenario 2 opens.
 
 ## Unverified by this pass
 
-- The live court: the 10 s Stop budget, the DM block at the socket, and the 8-continuation cap. These belong
-  to `TC-9.19-01`.
-- No VM was started.
+- The live re-run of scenarios 1 and 2 on the patched case and fixed rule. No VM was started.
