@@ -1,0 +1,1 @@
+{"id":"01a24e50-52d0-729b-9de6-b438e4b278e0","time":"2026-12-07T02:23:36.656Z","agent":"review-lead","kind":"turn.ended","request_id":"review-lead:turn-done:ask-pace-1","agent_id":"review-lead","session_id":"c95a3d0a-2e46-4e3f-8900-12c722764c51","next":"none","reason":"Asked the User in this pane whether to review the next PR fast or slow; waiting for their answer."}

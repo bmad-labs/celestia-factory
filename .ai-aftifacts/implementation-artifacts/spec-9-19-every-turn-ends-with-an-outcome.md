@@ -347,3 +347,28 @@ the single projection at both eighth-block paths, and the block-quote rule.
 Gates: ruff format `1176 files already formatted`; ruff check `All checks passed!`; pytest `6948 passed`;
 `node --test` 37 pass. Design checks unchanged. Five mutants (R3-19-1, R3-19-2, R3-19-3, R3-19-4a,
 R3-19-4b) were red in an exported copy, then removed.
+
+### UAT
+
+`tests/uat/run/2026-12-07-03` (runtime `fa027222`) and `2026-12-07-04` (runtime `56b614f5`), five-Role
+court on `factory-lab`.
+
+- **S3 PASS.** The Operations Director wrote text with no tool for eight blocks; one `turn.ended`
+  `next: unsettled`, `blocks: 8`.
+- **S4 PASS.** `celestia turn done --reason "UAT 9.19 s4: no work"` wrote `turn.ended` `next: none`; no
+  block after the call.
+- **S5 PASS.** Every live `claude` argv holds `--disallowedTools AskUserQuestion`; the PO transcript has
+  `0` calls and `claude agents --json` reports `idle` with no `waitingFor`.
+- **S2 PASS after the UAT-driven fix.** A Review Lead turn that asked the User in a paragraph and then
+  added a closing sentence was allowed in run 1; the rule then read only the last paragraph. The fix scans
+  every prose paragraph (commit `a858e728`). In run 2 the same prompt got
+  `This turn asks the User a question…` and a `turn.ended` `next: none`.
+- **S1 PASS on the product, with a case limitation.** The no-outcome block is observed on the DM's boot
+  turn with the seeded item: the reason names `item:…` and `celestia turn done`. In the typed turn the DM
+  called `celestia turn done` before its first Stop (a compliant outcome), so no block fired; the case's
+  When cannot force a no-outcome typed turn, and run 1's first attempt showed the alternative (the DM
+  chose none, was blocked eight times, and the turn became `unsettled`). The case is patched with the
+  observation; no product change is needed.
+
+UAT verdict: PASS for the product; scenario 1's prompt limitation is recorded in
+`tests/uat/test-plan.md` and `run-2026-12-07-04/evidence/s1-notes.txt`.
