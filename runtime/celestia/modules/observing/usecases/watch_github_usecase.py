@@ -12,12 +12,19 @@ from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run
+from celestia.shared.domain.enums.escalation_kind import EscalationKind
 from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
-from celestia.shared.domain.rules.escalation import ESCALATION_LOG, answered_by, escalations_from
+from celestia.shared.domain.rules.escalation import (
+    ESCALATION_LOG,
+    answered_by,
+    closed_record,
+    escalations_from,
+    open_silver_escalations,
+)
 from celestia.shared.domain.rules.github_watch import (
     DM,
     PO,
@@ -46,7 +53,7 @@ from celestia.shared.domain.rules.github_watch import (
     watch_document,
     watch_snapshot,
 )
-from celestia.shared.domain.rules.inbox import inbox_log
+from celestia.shared.domain.rules.inbox import RUNNER, inbox_log
 from celestia.shared.domain.rules.pr_grade import SILVER
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.types.github_objects import IssueComment, OpenPull, PullReview
@@ -60,6 +67,7 @@ GRADE_PR = "grade.pr"
 RUN_STATES = "runs/*/state.jsonl"
 # A permanent inline read fault is retried this many times before one health row and a process-wide skip.
 INLINE_RETRY_CAP = 3
+SHA_CHARS = 12
 
 
 class WatchGitHubUseCase:
@@ -107,6 +115,8 @@ class WatchGitHubUseCase:
         plans: dict[int, datetime] = {}
         items: list[Record] = []
         openers: dict[str, str] = {}
+        # Before the read: a Silver Escalation whose PR merged or closed is answered already.
+        self._close_merged_silver(now)
         read, failure = self._watch_escalations(stored, login, now, moved, items, openers)
         silver_read = self._watch_silver(stored, login, now, silver, items, openers)
         plan_read, plan_failure = self._watch_plans(stored, login, now, plans, items, openers)
@@ -139,12 +149,16 @@ class WatchGitHubUseCase:
         items: list[Record],
         openers: dict[str, str],
     ) -> tuple[int, FactoryError | None]:
-        """Every open Escalation's new User comments; the count of issues actually read."""
+        """Every watched Escalation's new User comments; the count of issues actually read.
+
+        An Escalation is read until it is closed: the User may answer again after the first answer, so
+        the follow-up question and its answer stay on the same issue (AC 1).
+        """
         seen = cursor(stored)
         read = 0
         failure: FactoryError | None = None
         for escalation in escalations_from(self._records.records(ESCALATION_LOG)):
-            if not escalation.is_open:
+            if not escalation.is_watched:
                 continue
             since = seen.get(escalation.issue)
             try:
@@ -167,6 +181,49 @@ class WatchGitHubUseCase:
                 openers[reader] = USER_REPLY
             moved[escalation.issue] = last_seen(fresh, since or escalation.opened_at)
         return read, failure
+
+    def _close_merged_silver(self, now: datetime) -> None:
+        """Close the Silver Escalations of a PR that merged or closed since the last loop (AC 2).
+
+        The merge path closes them itself; this pass is the backstop for a crash between the merge and
+        that write. A read that fails logs and leaves the record open, so one unreadable PR stops nothing.
+        """
+        prs = {
+            escalation.pr
+            for escalation in escalations_from(self._records.records(ESCALATION_LOG))
+            if escalation.escalation_kind == EscalationKind.SILVER_REVIEW
+            and escalation.is_watched
+            and escalation.pr is not None
+        }
+        for pr in sorted(prs):
+            try:
+                state = self._github.read_pr(pr)
+            except FactoryError as error:
+                logger.warning("the state of PR %d did not read: %s", pr, error.message)
+                continue
+            if state.merged_at is not None:
+                outcome = f"PR {pr} merged at {state.head_sha[:SHA_CHARS]}"
+                token = state.head_sha[:SHA_CHARS]
+            elif state.state.upper() == "CLOSED":
+                outcome, token = f"PR {pr} closed", "closed"
+            else:
+                continue
+            for escalation in open_silver_escalations(self._records.records(ESCALATION_LOG), pr):
+                try:
+                    self._github.close_issue(escalation.issue)
+                except FactoryError as error:
+                    logger.warning("issue %d of PR %d did not close: %s", escalation.issue, pr, error.message)
+                    continue
+                self._records.append(
+                    ESCALATION_LOG,
+                    closed_record(
+                        escalation,
+                        RUNNER,
+                        outcome,
+                        f"runner:silver-closed:{escalation.id}:{token}",
+                        now,
+                    ),
+                )
 
     def _watch_silver(
         self,

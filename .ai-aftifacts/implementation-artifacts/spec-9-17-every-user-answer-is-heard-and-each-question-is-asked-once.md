@@ -1,7 +1,7 @@
 ---
 id: '9.17'
 title: 'Every User answer is heard, and each question is asked once'
-status: 'ready-for-dev'
+status: 'in-progress'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '8f6a00d2'
@@ -190,4 +190,34 @@ four commands pass.
 
 ## Verification
 
-Not built.
+Built on `feat/epic-9-reliability`. Gates, in order:
+
+- `ruff format --check`: `1180 files already formatted`.
+- `ruff check`: `All checks passed!`.
+- `pytest`: `7048 passed`.
+- `node --test "installer/**/test_*.mjs"`: `37` pass.
+
+Design: the approved detail corrections C1–C3
+(`sprint-change-proposal-2026-12-07-9-17-board-escalation-docs.md`) are applied.
+`tools/render_records.py` rendered 44; `check_gh.py` reports 34 commands, 18 subcommands, 0 problems;
+`check_records_negative.py` reports 492 cases, 0 wrongly accepted. The runtime schema copy under
+`shared/files/repositories/schemas/02-factory-records/` carries the same `escalation.opened` file.
+
+Mutants in an exported copy, each red, then the copy removed:
+
+- `is_watched` → `is_open` → the second-answer test records 0 items.
+- Drop `issue=latest.issue` → the new-SHA grade test records two `("issue", …)` events.
+- Drop the `board_project_number == 0` return in `_board_status` → the no-board test answers
+  `Story 1-2 is In review on the board`.
+
+Limit, as AC 3 accepts: only `package-lock.json` names a licence. A `pyproject.toml`, `uv.lock`,
+`go.mod` or `poetry.lock` flag says `licence: not in the lock file`. No registry call is made.
+
+Deviation: at the first Silver grade the question is the issue body, so the escalation test expects no
+comment on the issue; the comment path starts when a second SHA grades the same PR. The record keeps
+`{flag, path}` and writes one row per distinct pair, so two packages on one path are one row; the Silver
+text names both.
+
+UAT: `TC-9.17-01` is **NOT RUN**; the leader runs it on `factory-lab`. The T13 `gh pr view` pre-flight
+on the court is part of that run; `gh_write_command.READ_SUBCOMMANDS["pr"]` already allows `view`.
+Details: `report-builder-9-17.md`.

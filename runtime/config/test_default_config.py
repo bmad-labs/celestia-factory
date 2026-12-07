@@ -26,6 +26,7 @@ OPTIONAL_DEFAULTS = {
     "max_labs": 5,
     "active_term_set": "teyvat",
     "always_review": [],
+    "board_owner": "",
     "app_env_keys": [],
     "claude_code_version": "2.1.308",
     "factory_wiki_path": "docs/wiki/",

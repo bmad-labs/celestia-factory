@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-30-2026 23:38
-last_updated: 12-06-2026 23:00
+last_updated: 12-07-2026 22:55
 project: celestia-factory
 project_key: NOKEY
 tracking_system: file-system
@@ -157,7 +157,7 @@ development_status:
   9-14-guards-judge-the-command-not-its-text: done  # merged 9-14
   9-15-every-handoff-has-an-owner-the-runner-checks: ready-for-dev
   9-16-a-setup-story-ends-when-the-user-merges-it: ready-for-dev
-  9-17-every-user-answer-is-heard-and-each-question-is-asked-once: ready-for-dev
+  9-17-every-user-answer-is-heard-and-each-question-is-asked-once: in-progress
   9-18-gates-and-reviews-stay-stable: ready-for-dev
   9-19-every-turn-ends-with-an-outcome: ready-for-dev
   9-20-every-obligation-has-an-owner-and-a-deadline: in-progress

@@ -22,7 +22,7 @@
 | `agent` | string (writerId) | Yes | The writer: the caller's fixed id, bound by its process tree (AD-2), or runner. Never taken from command input |
 | `kind` | string | Yes | Record kind; the code in the canon Record catalog |
 | `request_id` | string (requestId) | Yes | Idempotency key. A second write with the same key and the same fields returns the first record |
-| **P_ESCALATION_OPENED** |  |  | A structured question to the User, as a GitHub issue assigned to the User (FR-17) |
+| **P_ESCALATION_OPENED** |  |  | A structured question to the User, as a GitHub issue assigned to the User (FR-17). Two `escalation.opened` records may share one `issue`: when a Silver PR is graded again at a new SHA, the runner posts the new question on the same issue and closes the earlier record with `escalation.closed` outcome `superseded by <sha12>`. The issue stays open until the PR merges or closes |
 | `issue` | integer (issueNumber) | Yes | GitHub issue number |
 | `question` | string | Yes | Plain-words question |
 | `context` | string (text) | Yes | Short context; code quoted inline (FR-20) |

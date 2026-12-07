@@ -12,6 +12,7 @@ from typing import Any
 from celestia.shared.domain.constants.timings import ESCALATION_DEFAULT_DEADLINE
 from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.enums.escalation_kind import EscalationKind
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.github_repo import GitHubRepo
 
@@ -109,6 +110,17 @@ def escalations_from(records: Sequence[Record]) -> tuple[Escalation, ...]:
         except KeyError, TypeError, ValueError:
             continue
     return tuple(found)
+
+
+def open_silver_escalations(records: Sequence[Record], pr: int) -> tuple[Escalation, ...]:
+    """The `silver-review` Escalations of this PR that no close record ended, oldest first."""
+    return tuple(
+        escalation
+        for escalation in escalations_from(records)
+        if escalation.escalation_kind == EscalationKind.SILVER_REVIEW
+        and escalation.pr == pr
+        and escalation.is_watched
+    )
 
 
 def deadline_text(moment: datetime) -> str:

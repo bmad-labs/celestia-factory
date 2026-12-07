@@ -56,7 +56,7 @@ def pr_grade(
     failed = _failed(checks, holdouts, sha, verdict, protected_paths, changed_paths, drifted)
     if failed:
         return Grade(BRONZE, tuple(sorted(failed)))
-    ranked = tuple(sorted(set(flags), key=lambda flag: (flag.flag, flag.path)))
+    ranked = tuple(sorted(set(flags), key=lambda flag: (flag.flag, flag.path, flag.subject)))
     if ranked:
         return Grade(SILVER, risk_flags=ranked)
     return Grade(GOLD)

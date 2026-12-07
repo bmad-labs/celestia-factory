@@ -49,7 +49,18 @@ ESCALATION_HEADING = "PR {pr} at `{sha}` is Silver. Every risk flag, its changed
 
 
 def recommendation(flag: RiskFlag) -> str:
-    """The next step for one flag; a flag with no entry keeps a sentence that still asks for a read."""
+    """The next step for one flag; a flag with no entry keeps a sentence that still asks for a read.
+
+    An unplanned dependency names its package and the licence the lock file holds: the User decides on
+    a package, never on "a package" (AC 3). No manifest here holds a licence for a `pyproject.toml` or
+    a `go.mod`, so that flag says `not in the lock file` rather than guessing.
+    """
+    if flag.flag == UNPLANNED_DEPENDENCY and flag.subject:
+        licence = flag.licence or "not in the lock file"
+        return (
+            f"Approve if {flag.subject} is the dev tool you agreed (licence: {licence}); otherwise send "
+            "it back and say which to drop."
+        )
     return RECOMMENDATIONS.get(flag.flag, "Read this flag's changed lines before you approve.")
 
 
@@ -142,5 +153,6 @@ def _kept(line: str) -> bool:
 
 
 def _flag_line(number: int, flag: RiskFlag) -> str:
-    """One numbered flag; a flag that names no path keeps its name alone."""
-    return f"{number}. `{flag.flag}` at `{flag.path}`" if flag.path else f"{number}. `{flag.flag}`"
+    """One numbered flag; a flag that names no path keeps its name alone, and a subject follows it."""
+    line = f"{number}. `{flag.flag}` at `{flag.path}`" if flag.path else f"{number}. `{flag.flag}`"
+    return f"{line}: {flag.subject}" if flag.subject else line

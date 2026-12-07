@@ -80,6 +80,11 @@ class Escalation:
         """True while the deadline clock runs: no answer, no default and no close came."""
         return self.status is EscalationStatus.OPEN
 
+    @property
+    def is_watched(self) -> bool:
+        """True while the watch reads the issue: every Escalation the User can still answer."""
+        return self.status is not EscalationStatus.CLOSED
+
     def deadline_expired(self, awake: AwakeDuration) -> bool:
         """True when the deadline passed in awake time: a sleep of the Mac moves no deadline."""
         if self.deadline is None:

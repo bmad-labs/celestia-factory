@@ -2,7 +2,7 @@ import hashlib
 import logging
 import shutil
 import tomllib
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -76,7 +76,7 @@ from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepo
 from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules import done_commit
 from celestia.shared.domain.rules.approved_by import done_diff_only, with_approved_by
-from celestia.shared.domain.rules.board import BOARD, BOARD_PROBLEM, belongs_to_board
+from celestia.shared.domain.rules.board import BOARD, BOARD_PROBLEM, belongs_to_board, board_owner_of
 from celestia.shared.domain.rules.contacts_seed import lab_lists
 from celestia.shared.domain.rules.decision import (
     DECISION,
@@ -85,6 +85,11 @@ from celestia.shared.domain.rules.decision import (
     SILVER_SUBJECT,
     approves_plan,
     approves_silver,
+)
+from celestia.shared.domain.rules.escalation import (
+    ESCALATION_LOG,
+    closed_record,
+    open_silver_escalations,
 )
 from celestia.shared.domain.rules.first_prompt import first_prompt
 from celestia.shared.domain.rules.github_writes import comment_once, display_name_of
@@ -122,6 +127,7 @@ from celestia.shared.domain.rules.review_packet import COMPLETED
 from celestia.shared.domain.rules.review_verdict import APPROVE, verdict_path
 from celestia.shared.domain.rules.risk_flags import (
     MANIFEST_NAMES,
+    RiskFlag,
     always_review_flags,
     dependency_flags,
     finding_flags,
@@ -497,7 +503,7 @@ class ExecuteRequestUseCase:
                 for path in quoted_paths(grade.risk_flags, changed)
             }
             self._ask_silver(request, grade, quotes)
-            self._escalate_silver(request, grade, quotes)
+            self._escalate_silver(request, grade, quotes, now)
         fields = {
             "story_id": story_id,
             "pr": pr,
@@ -505,7 +511,7 @@ class ExecuteRequestUseCase:
             "base_sha": base,
             "grade": grade.grade,
             "failed_checks": list(grade.failed_checks),
-            "risk_flags": [{"flag": flag.flag, "path": flag.path} for flag in grade.risk_flags],
+            "risk_flags": _flag_records(grade.risk_flags),
         }
         self._records.append(
             record_source(GRADES, story_id=story_id),
@@ -601,14 +607,35 @@ class ExecuteRequestUseCase:
         )
 
     def _escalate_silver(
-        self, request: ExecuteRequestRequest, grade: Grade, quotes: Mapping[str, str]
+        self, request: ExecuteRequestRequest, grade: Grade, quotes: Mapping[str, str], now: datetime
     ) -> None:
-        """One `silver-review` Escalation that quotes each flag's code and gives its next step (J24)."""
+        """One `silver-review` Escalation per PR, on one issue (AC 2).
+
+        A PR graded again at a new SHA comments the new context on the open Escalation's issue and
+        closes the earlier record as `superseded by <sha12>`, so one PR asks one question. A record
+        already at this SHA stays open: the retry writes no second comment and no second record.
+        """
+        earlier = open_silver_escalations(self._records.records(ESCALATION_LOG), request.pr)
+        short = request.sha[:GRADE_SHORT_SHA]
+        for escalation in earlier:
+            if escalation.sha == request.sha:
+                continue
+            self._records.append(
+                ESCALATION_LOG,
+                closed_record(
+                    escalation,
+                    RUNNER,
+                    f"superseded by {short}",
+                    f"runner:escalation-superseded:{escalation.id}:{short}",
+                    now,
+                ),
+            )
+        latest = earlier[-1] if earlier else None
         self._bus.execute(
             OpenEscalationCommand(
                 agent_id=RUNNER,
                 role=Role.DELIVERY_MANAGER,
-                request_id=f"runner:grade-escalation:{request.pr}:{request.sha[:GRADE_SHORT_SHA]}",
+                request_id=f"runner:grade-escalation:{request.pr}:{short}",
                 escalation_kind=EscalationKind.SILVER_REVIEW,
                 question=f"Approve merging PR {request.pr}? It is Silver.",
                 context=escalation_context(request.pr, request.sha, grade.risk_flags, quotes),
@@ -621,6 +648,7 @@ class ExecuteRequestUseCase:
                 story_id=request.story_id,
                 pr=request.pr,
                 sha=request.sha,
+                issue=latest.issue if latest is not None else None,
             )
         )
 
@@ -1127,6 +1155,9 @@ class ExecuteRequestUseCase:
         self._merge_story_pr(pr, head, grade, state, story_id, merging, sha, now)
         if self._merged(merging, story_id, pr, sha, now):
             self._board_merged(story_id)
+            self._close_silver_escalations(
+                pr, f"PR {pr} merged at {sha[:GRADE_SHORT_SHA]}", sha[:GRADE_SHORT_SHA], now
+            )
             self._retro(story_id, "merged")
         self._summarize(story_id)
         self._remove_story_worktree(story_id, merging)
@@ -1389,6 +1420,30 @@ class ExecuteRequestUseCase:
         except COST_EDGE_FAILURES as error:
             logger.warning("%s: the cost summary after the merge was not written: %s", story_id, error)
 
+    def _close_silver_escalations(self, pr: int, outcome: str, token: str, now: datetime) -> None:
+        """Close every open `silver-review` Escalation of the PR, and its issue (AC 2).
+
+        The runner opened these questions, so the runner closes them: `close_escalation_usecase` refuses
+        an Agent that is not the opener. A close that fails leaves the record open, and the watch closes
+        it on the next loop, so a crash between the merge and this write heals.
+        """
+        for escalation in open_silver_escalations(self._records.records(ESCALATION_LOG), pr):
+            try:
+                self._github.close_issue(escalation.issue)
+            except FactoryError as error:
+                logger.warning("issue %d of PR %d did not close: %s", escalation.issue, pr, error.message)
+                continue
+            self._records.append(
+                ESCALATION_LOG,
+                closed_record(
+                    escalation,
+                    RUNNER,
+                    outcome,
+                    f"runner:silver-closed:{escalation.id}:{token}",
+                    now,
+                ),
+            )
+
     def _board_merged(self, story_id: str) -> None:
         """AC 1's board move: the Story's column becomes `Merged` once, and never fails the merge."""
         try:
@@ -1396,7 +1451,7 @@ class ExecuteRequestUseCase:
             board = _cached_board(
                 self._snapshots.read(BOARD),
                 story_id,
-                settings.user_github_login,
+                board_owner_of(settings.board_owner, settings.user_github_login),
                 settings.board_project_number,
             )
             if board is None or board.item_id is None:
@@ -1835,10 +1890,14 @@ class ExecuteRequestUseCase:
                 ErrorCode.INPUT_INVALID, "board_status: a board status names the column to set"
             )
         settings = self._config.load().factory
+        if settings.board_project_number == 0:
+            return self._done(
+                request, submitted, now, "no board is set", f"board-status:{request.story_id}:off"
+            )
         board = _cached_board(
             self._snapshots.read(BOARD),
             request.story_id,
-            settings.user_github_login,
+            board_owner_of(settings.board_owner, settings.user_github_login),
             settings.board_project_number,
         )
         if board is None:
@@ -2265,6 +2324,23 @@ def _state_fields(story_id: str, run: Run, moved: Run, sha: str, pr: int) -> dic
     if moved.lab_id is not None:
         fields["lab_id"] = moved.lab_id
     return fields
+
+
+def _flag_records(flags: Iterable[RiskFlag]) -> list[dict[str, str]]:
+    """`grade.pr`'s `{flag, path}` rows, one per distinct pair.
+
+    The Silver text names every package; the record keeps the shape its schema allows and cannot tell
+    two packages on one path apart, so two such flags write one row rather than the same row twice.
+    """
+    seen: set[tuple[str, str]] = set()
+    rows: list[dict[str, str]] = []
+    for flag in flags:
+        key = (flag.flag, flag.path)
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append({"flag": flag.flag, "path": flag.path})
+    return rows
 
 
 def _cached_board(document: Any, story_id: str, owner: str, project_number: int) -> CachedBoard | None:

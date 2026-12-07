@@ -159,6 +159,7 @@ class FakeConfig:
         return SimpleNamespace(
             factory=SimpleNamespace(
                 user_github_login=self.login,
+                board_owner=None,
                 always_review=self.always_review,
                 board_project_number=self.project_number,
             )

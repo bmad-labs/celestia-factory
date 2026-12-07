@@ -225,6 +225,39 @@ def test_should_refuse_with_cf604_naming_the_key_when_a_required_key_is_missing(
     assert "user_github_login" in error.message
 
 
+def test_should_default_board_owner_to_the_user_login_when_the_key_is_absent(node_config):
+    # Arrange
+    set_key(node_config, "board_owner", None)
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    assert config.factory.board_owner is None
+
+
+def test_should_load_board_owner_when_the_key_names_an_org(node_config):
+    # Arrange
+    set_key(node_config, "board_owner", '"bmad-labs"')
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    assert config.factory.board_owner == "bmad-labs"
+
+
+def test_should_load_board_project_number_zero_when_no_board_is_set(node_config):
+    # Arrange
+    set_key(node_config, "board_project_number", "0")
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    assert config.factory.board_project_number == 0
+
+
 def test_should_check_empty_keys_before_the_schema_when_a_key_is_empty_and_another_has_a_wrong_type(
     node_config,
 ):

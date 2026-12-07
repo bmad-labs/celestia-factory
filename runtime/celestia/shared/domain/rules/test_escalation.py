@@ -16,6 +16,7 @@ from celestia.shared.domain.rules.escalation import (
     escalations_from,
     issue_url,
     may_escalate,
+    open_silver_escalations,
     opened_record,
     same_ask,
 )
@@ -321,3 +322,63 @@ def test_should_compose_the_issue_page_when_the_record_holds_the_number():
 
     # Assert
     assert url == "https://github.com/acme/shop/issues/57"
+
+
+def _silver(issue: int, pr: int, sha: str, closed: bool = False) -> list[Record]:
+    """One runner-opened `silver-review` Escalation of that PR, closed when the test ends it."""
+    opened = Record.create(
+        "runner",
+        "escalation.opened",
+        f"runner:grade-escalation:{pr}:{sha[:12]}",
+        {
+            "issue": issue,
+            "escalation_kind": "silver-review",
+            "question": f"Approve merging PR {pr}? It is Silver.",
+            "context": "One flag.",
+            "options": ["Approve the merge", "Send it back to the Lab"],
+            "recommendation": "Read every flag.",
+            "default": "The PR waits; no merge runs.",
+            "default_safe": True,
+            "deadline": "2026-11-03T09:00:00Z",
+            "pr": pr,
+            "sha": sha,
+        },
+        NOW,
+    )
+    if not closed:
+        return [opened]
+    return [
+        opened,
+        Record.create(
+            "runner",
+            "escalation.closed",
+            f"runner:silver-closed:{opened.id}:closed",
+            {"escalation_id": opened.id, "outcome": "PR closed"},
+            NOW,
+        ),
+    ]
+
+
+def test_should_answer_only_the_open_silver_escalations_of_the_pr():
+    # Arrange
+    sha = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+    records = [*_silver(61, 51, sha), *_silver(61, 52, "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d")]
+
+    # Act
+    found = open_silver_escalations(records, 51)
+
+    # Assert
+    assert [escalation.pr for escalation in found] == [51]
+    assert [escalation.issue for escalation in found] == [61]
+
+
+def test_should_ignore_a_closed_silver_escalation_of_the_pr():
+    # Arrange
+    sha = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+    records = _silver(61, 51, sha, closed=True)
+
+    # Act
+    found = open_silver_escalations(records, 51)
+
+    # Assert
+    assert found == ()

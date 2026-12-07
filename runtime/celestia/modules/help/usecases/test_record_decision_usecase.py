@@ -89,6 +89,34 @@ def test_should_write_escalation_answered_when_the_decision_links_one(tmp_path):
     assert escalation.status.value == "answered"
 
 
+def test_should_record_a_second_answer_when_the_escalation_was_answered_once(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    escalation_id = _seed(records)
+    target = _target(records)
+    first = target.execute(RecordDecisionRequest.from_params({**PARAMS, "escalation_id": escalation_id}, DM))
+    second = {
+        **PARAMS,
+        "request_id": "delivery-manager:decision:57:second",
+        "user_words": "2",
+        "where": "https://github.com/acme/shop/issues/57#issuecomment-2002",
+        "escalation_id": escalation_id,
+    }
+
+    # Act
+    result = target.execute(RecordDecisionRequest.from_params(second, DM))
+
+    # Assert
+    answered = [record for record in records.records(ESCALATION_LOG) if record.kind == "escalation.answered"]
+    assert len(answered) == 2
+    assert {record.fields["decision_id"] for record in answered} == {
+        first.decision_id,
+        result.decision_id,
+    }
+    [escalation] = escalations_from(records.records(ESCALATION_LOG))
+    assert escalation.status.value == "answered"
+
+
 def test_should_return_the_first_copy_when_the_same_request_id_runs_again(tmp_path):
     # Arrange
     records = repository(tmp_path, NOW)

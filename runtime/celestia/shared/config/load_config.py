@@ -238,5 +238,6 @@ def _factory_settings(factory: dict[str, Any]) -> FactorySettings:
         if key in settings:
             settings[key] = tuple(settings[key])
     settings["app_start_command"] = _stack_setting(settings.get("app_start_command", ""))
+    settings["board_owner"] = _stack_setting(settings.get("board_owner", ""))
     settings["timeouts"] = TimeoutSettings(**settings.get("timeouts", {}))
     return FactorySettings(**settings)

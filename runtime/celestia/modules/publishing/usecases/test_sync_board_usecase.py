@@ -37,11 +37,30 @@ class FakeRecords:
 class FakeConfig:
     owner: str = OWNER
     project: int = PROJECT
+    board_owner: str | None = None
 
     def load(self):
         return SimpleNamespace(
-            factory=SimpleNamespace(user_github_login=self.owner, board_project_number=self.project)
+            factory=SimpleNamespace(
+                user_github_login=self.owner, board_owner=self.board_owner, board_project_number=self.project
+            )
         )
+
+
+@dataclass
+class FakeHealth:
+    """The open problems by key, as the runner's health file holds them."""
+
+    open: dict = field(default_factory=dict)
+
+    def add(self, key, message, now):
+        self.open[key] = message
+
+    def remove(self, key):
+        self.open.pop(key, None)
+
+    def problems(self):
+        return list(self.open)
 
 
 def _cache(**changes) -> dict:
@@ -54,10 +73,12 @@ def _merged_record(when: datetime = MERGED, action: str = "merge") -> Record:
     return Record.create("runner", "request.done", "runner:request-done:1", {"action": action}, when)
 
 
-def _target(snapshots, entries, sent, config=None) -> SyncBoardUseCase:
+def _target(snapshots, entries, sent, config=None, health=None) -> SyncBoardUseCase:
     bus = CommandBus()
     bus.register(SyncBoardCommand, lambda command: sent.append(command))
-    return SyncBoardUseCase(FakeRecords(entries), snapshots, config or FakeConfig(), bus)
+    return SyncBoardUseCase(
+        FakeRecords(entries), snapshots, config or FakeConfig(), health or FakeHealth(), bus
+    )
 
 
 def test_should_send_one_sync_when_the_cache_is_older_than_the_last_plan_merge():
@@ -71,6 +92,22 @@ def test_should_send_one_sync_when_the_cache_is_older_than_the_last_plan_merge()
 
     # Assert
     assert sent == [SyncBoardCommand()]
+
+
+def test_should_run_no_sync_and_clear_the_problem_when_board_project_number_is_zero():
+    # Arrange
+    snapshots = FakeSnapshots(_cache(synced_at=STALE))
+    sent = []
+    health = FakeHealth({"board:sync": "an earlier refusal"})
+    target = _target(snapshots, [_merged_record()], sent, config=FakeConfig(project=0), health=health)
+
+    # Act
+    result = target.execute()
+
+    # Assert
+    assert sent == []
+    assert result.action == "board-off"
+    assert health.problems() == []
 
 
 def test_should_send_no_sync_when_the_board_is_fresh():
