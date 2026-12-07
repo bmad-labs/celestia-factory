@@ -54,7 +54,8 @@ class DeliveryController:
         return Response.ok("Done", presenter.to_data())
 
     def build_result(self) -> None:
-        """Read the build result of every `building` Story, prove its PR, and retry a lost `story-end`."""
+        """Read every `building` Story and every `claimed` Story whose Dev is live; prove its PR and
+        retry a lost `story-end`."""
         self._read_build_result.execute_loop()
 
     def setup_ready(self) -> None:

@@ -1,6 +1,5 @@
 import logging
-from collections.abc import Callable, Sequence
-from datetime import UTC, datetime
+from collections.abc import Sequence
 
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.entities.record import Record
@@ -17,13 +16,15 @@ from celestia.shared.domain.rules.validation_passed import validation_passed
 from celestia.utils.factory_error import FactoryError
 
 RUN_STATES = "runs/*/state.jsonl"
-RUN_STATE = "run-state"
 HOLDOUTS = "holdouts"
 PUSHES = "pushes"
 BRANCH_PUSHED = "branch.pushed"
 RUNNER = "runner"
 VALIDATOR = "validator"
 OPEN = "OPEN"
+MERGED = "MERGED"
+CLOSED = "CLOSED"
+MAIN = "main"
 SHORT_SHA = 12
 
 logger = logging.getLogger(__name__)
@@ -36,10 +37,12 @@ class AnnounceSetupReadyUseCase:
     has no other signal that the validation ended and passed. This use case assigns the PR to the User
     and posts one comment keyed `setup-ready:<story>:<sha>`: a fact, not routing (AD-26). A validation has
     ended when every result at the run's validated SHA passes and the Lab's App Validator is idle
-    (`validation_passed`); a run that does not satisfy it waits for the next loop. A PR whose head moved
-    past the validated SHA waits for its own validation, so the comment never calls an unvalidated head
-    ready. Assign runs before the comment: a failed assign logs and returns, and the next loop retries
-    both.
+    (`validation_passed`); the run's current state does not matter, because the Delivery Manager may have
+    parked or sent the Story on before the next tick (R1-15-1). Only an open, non-draft PR whose base is
+    `main` and whose head is still the validated SHA is announced, so the comment never calls an
+    unvalidated head ready. A PR this loop saw open and then gone, or one the run's `pr` field reports
+    merged or closed, is settled and never polled again. Assign runs before the comment: a failed assign
+    logs and returns, and the next loop retries both.
     """
 
     def __init__(
@@ -49,14 +52,16 @@ class AnnounceSetupReadyUseCase:
         plan: PlanRepository,
         config: ConfigRepository,
         github: GitHubApi,
-        now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._records = records
         self._registry = registry
         self._plan = plan
         self._config = config
         self._github = github
-        self._now = now
+        # The PRs this process saw open and the ones no announce can come back for; both keyed by the
+        # Story and the validated SHA, so a restart re-reads and settles again in one tick.
+        self._seen_open: set[tuple[str, str]] = set()
+        self._settled: set[tuple[str, str]] = set()
 
     def execute_loop(self) -> None:
         """Announce every validated Setup PR; a registry or plan it cannot read writes nothing."""
@@ -87,11 +92,16 @@ class AnnounceSetupReadyUseCase:
         run = Run.from_records(self._records.records(path))
         if kinds.get(run.story_id) != SETUP or run.lab_id is None:
             return
+        sha = run.validated_sha
+        if sha is None:
+            return
+        key = (run.story_id, sha)
+        if key in self._settled:
+            return
         validator = next((entry for entry in sessions if entry.agent_id == f"{run.lab_id}-{VALIDATOR}"), None)
         holdouts = self._records.records(record_source(HOLDOUTS, story_id=run.story_id))
         if not validation_passed(run, holdouts, validator):
             return
-        sha = run.validated_sha
         push = self._push_at(run.story_id, sha, pushes)
         if push is None:
             logger.info(
@@ -104,36 +114,56 @@ class AnnounceSetupReadyUseCase:
             return
         pull = self._github.find_pr(branch)
         if pull is None:
+            if self._settled_pr(run, key):
+                return
             logger.info("%s: no open PR names %s; the next loop reads again", run.story_id, branch)
             return
         state = self._github.read_pr(pull.number)
-        if state.state != OPEN or state.head_sha != sha:
+        if state.state != OPEN or state.head_sha != sha or state.is_draft or state.base_branch != MAIN:
             logger.info(
-                "%s: PR #%d is %s at %s, not open at the validated %s; the next loop reads again",
+                "%s: PR #%d is %s at %s into %s, not open at the validated %s; the next loop reads again",
                 run.story_id,
                 pull.number,
                 state.state,
                 state.head_sha,
+                state.base_branch,
                 sha,
             )
             return
-        key = f"setup-ready:{run.story_id}:{sha}"
-        if self._github.find_comment(pull.number, key, review_thread=False) is not None:
+        self._seen_open.add(key)
+        if self._github.find_comment(pull.number, f"setup-ready:{run.story_id}:{sha}", review_thread=False):
             return
         self._github.assign(pull.number, self._config.load().factory.user_github_login)
         body = (
             f"Validated at {sha[:SHORT_SHA]} by the App Validator. Ready for you to merge into main."
-            f"\n\n{agent_marker(RUNNER, key)}"
+            f"\n\n{agent_marker(RUNNER, f'setup-ready:{run.story_id}:{sha}')}"
         )
         self._github.comment(pull.number, body)
 
-    def _push_at(self, story_id: str, sha: str | None, pushes: Sequence[Record]) -> Record | None:
+    def _settled_pr(self, run: Run, key: tuple[str, str]) -> bool:
+        """True when the Setup PR is merged or closed, so no announce can come back for it.
+
+        `find_pr` lists open PRs only, so a None is either "not opened yet" or "gone". The run's `pr`
+        field answers the second case when a move named it; otherwise the PR this process saw open at
+        that head and no longer sees is gone. Both settle the row, so the loop stops polling (R1-15-4).
+        """
+        if run.pr is not None:
+            state = self._github.read_pr(run.pr)
+            if state.state in (MERGED, CLOSED):
+                self._settled.add(key)
+                return True
+        elif key in self._seen_open:
+            self._settled.add(key)
+            return True
+        return False
+
+    def _push_at(self, story_id: str, sha: str, pushes: Sequence[Record]) -> Record | None:
         """The newest `branch.pushed` of this Story that names the validated SHA, or None."""
         found = None
         for record in pushes:
             if record.kind != BRANCH_PUSHED or record.fields.get("story_id") != story_id:
                 continue
-            if sha is None or record.fields.get("sha") != sha:
+            if record.fields.get("sha") != sha:
                 continue
             if found is None or record.time > found.time:
                 found = record

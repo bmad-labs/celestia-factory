@@ -66,7 +66,9 @@ Nothing records that a validation ended. The App Validator writes one `holdout.r
 criterion (`record_holdout_result_usecase.py:47-61`), so "all results at the head pass" is true after the
 first pass and may turn false with the next one. Use this test, all from records and the registry:
 
-1. The run is in `validating` and `Run.validated_sha` is set (`shared/domain/entities/run.py:67`).
+1. The run holds `Run.validated_sha`, which only a `validating` move records (`shared/domain/entities/run.py:67`);
+   a later move that names no SHA keeps it. The run's current state does not matter: the Delivery Manager
+   may have parked or sent the Story on before the next tick, and the announce must still fire (R1-15-1).
 2. `runs/<story>/holdouts.jsonl` holds at least one `holdout.result` at `validated_sha`, and none of them
    has `result` other than `pass`. Reuse the keyed reader the review gate uses
    (`shared/domain/rules/review_packet.py`, `HoldoutOutcome`, from Story 9.12), so a Scenario and a
@@ -167,13 +169,20 @@ Built on `feat/epic-9-reliability`. Gates, in order:
 
 - `ruff format --check`: `1180 files already formatted`.
 - `ruff check`: `All checks passed!`.
-- `pytest`: `7014 passed` (`rc=0`).
+- `pytest`: `7070 passed` (`rc=0`).
 - `node --test "installer/**/test_*.mjs"`: `37` pass.
 
 Design checks from `designs/`: `check_gh.py` reports `commands 34, subcommands 18, problems 0`;
 `check_states.py` reports the same edge counts (`25`/`4`/`5`). The seven approved detail corrections landed
 in `04-egress-api/github.md`, `01-project-structure/shared-domain.md`, `01-project-structure/modules.md`,
 and this spec.
+
+Round 1 fixes (`triage-9-15-r1.md`): the announce fires on `validated_sha` whatever the run state is now;
+the building-move and result keys carry both counters; the claimed head must be the Story's own branch
+push; only the Story's own Dev counts as live; an open, non-draft PR into `main` is required and a
+merged/closed one is settled; the Stop hook reads the push log only for a `claimed` run; the runner's
+move takes a `cost.reading`. Mutants for R1-15-1..4 (and the push-read scope) each turned a named test
+red; details in `report-builder-9-15-fix1.md`.
 
 Mutants in an exported copy (claimed read, building-move key, announce once) each turned a named test red;
 the copy was removed. Details in `report-builder-9-15.md`.

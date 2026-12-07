@@ -1,6 +1,8 @@
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
+import pytest
+
 from celestia.modules.delivery.usecases.announce_setup_ready_usecase import AnnounceSetupReadyUseCase
 from celestia.modules.delivery.usecases.fakes import FakeRecords
 from celestia.modules.sessions.usecases.fakes import FakeRegistry
@@ -10,16 +12,19 @@ from celestia.shared.domain.entities.story import Story
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.types.github_objects import PullRequest, PullRequestState
+from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
 
 NOW = datetime(2026, 12, 6, 2, 35, tzinfo=UTC)
 STORY = "todo-cli.setup-readme"
-OTHER = "todo-cli.1"
 LAB = "lab-1"
 BASELINE = "0496f85a1b2c3d4e5f60718293a4b5c6d7e8f901"
 SHA = "42452415a1b2c3d4e5f60718293a4b5c6d7e8f90"
+OTHER_SHA = "0f1e2d3c4b5a69788796a5b4c3d2e1f009182736"
 BRANCH = "setup/add-readme"
 LOGIN = "tannt"
 PULL = 80
+PULL_URL = f"https://github.com/acme/shop/pull/{PULL}"
 RUN_LOG = f"runs/{STORY}/state.jsonl"
 HOLDOUT_LOG = f"runs/{STORY}/holdouts.jsonl"
 PUSHES_LOG = "pushes.jsonl"
@@ -49,34 +54,54 @@ class FakeConfig:
 
 
 class FakeSetupGitHub:
-    """The PR writes as the loop makes them, recording the call order and the posted bodies."""
+    """The PR writes as the loop makes them, recording the branch, the call order and the bodies."""
 
-    def __init__(self, state: str = "OPEN", head: str = SHA):
+    def __init__(
+        self,
+        pull: int | None = PULL,
+        state: str = "OPEN",
+        head: str = SHA,
+        is_draft: bool = False,
+        base: str = "main",
+    ):
+        self.pull = pull
         self.state = state
         self.head = head
+        self.is_draft = is_draft
+        self.base = base
         self.calls: list[str] = []
         self.bodies: list[str] = []
         self.assigned: list[tuple[int, str]] = []
+        self.looked_up: list[str] = []
+        self.read: list[int] = []
+        self.find_pr_calls = 0
+        self.assign_failure: Exception | None = None
 
     def find_pr(self, branch: str) -> PullRequest | None:
-        return PullRequest(PULL, f"https://github.com/acme/shop/pull/{PULL}")
+        self.find_pr_calls += 1
+        self.looked_up.append(branch)
+        return None if self.pull is None else PullRequest(self.pull, PULL_URL)
 
     def read_pr(self, number: int) -> PullRequestState:
+        self.read.append(number)
         return PullRequestState(
             number,
-            f"https://github.com/acme/shop/pull/{PULL}",
+            PULL_URL,
             self.head,
             BRANCH,
-            "main",
+            self.base,
             self.state,
             None,
             "The setup",
+            self.is_draft,
         )
 
     def find_comment(self, number: int, key: str, review_thread: bool):
         return object() if any(key in body for body in self.bodies) else None
 
     def assign(self, number: int, login: str) -> None:
+        if self.assign_failure is not None:
+            raise self.assign_failure
         self.calls.append("assign")
         self.assigned.append((number, login))
 
@@ -102,10 +127,12 @@ def _story(story_id=STORY, kind="setup") -> Story:
     )
 
 
-def _move(state, sha=None):
+def _move(state, sha=None, pr=None):
     fields = {"story_id": STORY, "from": None, "to": state, "lab_id": LAB}
     if sha is not None:
         fields["sha"] = sha
+    if pr is not None:
+        fields["pr"] = pr
     return Record.create("delivery-manager", "run.state-changed", f"seed:{state}", fields, NOW)
 
 
@@ -129,8 +156,8 @@ def _push(sha=SHA, branch=BRANCH, story_id=STORY):
     )
 
 
-def _validated_run():
-    return [_move("claimed", BASELINE), _move("validating", SHA)]
+def _validated_run(extra=()):
+    return [_move("claimed", BASELINE), _move("validating", SHA), *extra]
 
 
 def _target(
@@ -152,15 +179,13 @@ def _target(
         48211,
         status=SessionStatus.IDLE,
     )
-    target = AnnounceSetupReadyUseCase(
+    return AnnounceSetupReadyUseCase(
         records,
         FakeRegistry([validator] if sessions is None else sessions),
         StubPlan([_story()] if stories is None else stories),
         FakeConfig(),
         github or FakeSetupGitHub(),
-        lambda: NOW,
     )
-    return target
 
 
 def test_should_assign_the_user_and_comment_once_when_setup_readme_passed_at_42452415():
@@ -174,10 +199,26 @@ def test_should_assign_the_user_and_comment_once_when_setup_readme_passed_at_424
 
     # Assert
     assert github.assigned == [(PULL, LOGIN)]
+    assert set(github.looked_up) == {BRANCH}
     [body] = github.bodies
     assert "Validated at 42452415a1b2" in body
+    assert "Ready for you to merge into main." in body
     assert f"key=setup-ready:{STORY}:{SHA}" in body
     assert github.calls == ["assign", "comment"]
+
+
+@pytest.mark.parametrize("state", ["parked", "reviewing", "claimed"])
+def test_should_announce_when_the_dm_moved_the_run_after_the_validation_passed(state):
+    # Arrange: the Delivery Manager moves a validated setup Story before the next tick (R1-15-1).
+    github = FakeSetupGitHub()
+    target = _target(runs=_validated_run(extra=[_move(state)]), github=github)
+
+    # Act
+    target.execute_loop()
+
+    # Assert
+    assert github.assigned == [(PULL, LOGIN)]
+    assert len(github.bodies) == 1
 
 
 def test_should_do_nothing_when_the_story_is_not_setup():
@@ -207,7 +248,7 @@ def test_should_post_no_second_comment_when_the_marker_is_on_the_pr():
 
 def test_should_do_nothing_when_the_pr_head_moved_after_the_validated_sha():
     # Arrange: a newer push needs its own validation, so the comment must not call that head ready.
-    github = FakeSetupGitHub(head="7e6d5c4b3a29182736455463728190a0b1c2d3e4")
+    github = FakeSetupGitHub(head=OTHER_SHA)
     target = _target(github=github)
 
     # Act
@@ -215,6 +256,55 @@ def test_should_do_nothing_when_the_pr_head_moved_after_the_validated_sha():
 
     # Assert
     assert (github.calls, github.bodies) == ([], [])
+
+
+def test_should_do_nothing_when_the_setup_pr_is_a_draft():
+    # Arrange: GitHub refuses to merge a draft, so "ready to merge" would be false (R1-15-4).
+    github = FakeSetupGitHub(is_draft=True)
+    target = _target(github=github)
+
+    # Act
+    target.execute_loop()
+
+    # Assert
+    assert (github.calls, github.bodies) == ([], [])
+
+
+def test_should_do_nothing_when_the_setup_pr_targets_another_base():
+    # Arrange: only a PR into `main` is the Setup PR the User merges (R1-15-4).
+    github = FakeSetupGitHub(base="staging")
+    target = _target(github=github)
+
+    # Act
+    target.execute_loop()
+
+    # Assert
+    assert (github.calls, github.bodies) == ([], [])
+
+
+def test_should_stop_polling_when_the_setup_pr_is_merged():
+    # Arrange: the User merged the PR; the run still holds its validated SHA until the sync moves it.
+    github = FakeSetupGitHub(pull=None, state="MERGED")
+    target = _target(runs=_validated_run(extra=[_move("validating", SHA, pr=PULL)]), github=github)
+
+    # Act
+    target.execute_loop()
+    target.execute_loop()
+
+    # Assert
+    assert (github.find_pr_calls, github.calls) == (1, [])
+
+
+def test_should_do_nothing_when_the_newest_push_names_another_sha():
+    # Arrange: only the push at the validated SHA names the PR head (R1-15-7).
+    github = FakeSetupGitHub()
+    target = _target(pushes=[_push(OTHER_SHA)], github=github)
+
+    # Act
+    target.execute_loop()
+
+    # Assert
+    assert (github.looked_up, github.calls) == ([], [])
 
 
 def test_should_assign_before_the_comment_when_the_pr_is_ready():
@@ -227,6 +317,22 @@ def test_should_assign_before_the_comment_when_the_pr_is_ready():
 
     # Assert
     assert github.calls == ["assign", "comment"]
+
+
+def test_should_retry_both_writes_when_the_assign_failed():
+    # Arrange: nothing is commented after a failed assign, and the next loop posts once.
+    github = FakeSetupGitHub()
+    github.assign_failure = FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "the assign timed out")
+    target = _target(github=github)
+
+    # Act
+    target.execute_loop()
+    github.assign_failure = None
+    target.execute_loop()
+
+    # Assert
+    assert github.calls == ["assign", "comment"]
+    assert len(github.bodies) == 1
 
 
 def test_should_skip_the_story_when_the_lab_holds_no_validator():

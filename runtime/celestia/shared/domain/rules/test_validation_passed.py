@@ -71,6 +71,41 @@ def test_should_not_pass_when_the_validator_is_busy():
     assert answer is False
 
 
+def test_should_pass_when_the_dm_moved_the_run_after_the_validation_passed():
+    # Arrange: the announce must not need the run to stay `validating` (R1-15-1).
+    target = validation_passed
+
+    # Act
+    answer = target(_run(state=RunState.PARKED), [_result()], _validator())
+
+    # Assert
+    assert answer is True
+
+
+def test_should_not_pass_when_the_run_never_recorded_a_validated_sha():
+    # Arrange
+    target = validation_passed
+
+    # Act
+    answer = target(_run(validated_sha=None), [_result()], _validator())
+
+    # Assert
+    assert answer is False
+
+
+def test_should_pass_on_the_recorded_results_when_no_record_names_how_many_a_validation_owes():
+    # Arrange: the accepted limit: a Validator that stopped after two of five checks is `idle` and the
+    # runner cannot know the expected count (spec 9.15, Implementation Note 5).
+    target = validation_passed
+    holdouts = [_result(), _result(scenario="HS-02")]
+
+    # Act
+    answer = target(_run(), holdouts, _validator())
+
+    # Assert
+    assert answer is True
+
+
 def test_should_not_pass_when_no_result_names_the_validated_sha():
     # Arrange
     target = validation_passed

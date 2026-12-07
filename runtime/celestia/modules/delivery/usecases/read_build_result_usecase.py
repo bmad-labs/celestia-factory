@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from celestia.modules.delivery.models.responses.build_result_response import BuildResultResponse
+from celestia.modules.metering.commands.record_run_cost_command import RecordRunCostCommand
 from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.bus.command_bus import CommandBus
@@ -38,7 +39,7 @@ from celestia.shared.domain.rules.build_result import (
     result_for_head,
 )
 from celestia.shared.domain.rules.inbox import ITEM, inbox_log, summary
-from celestia.shared.domain.rules.live_session import live_dev_session
+from celestia.shared.domain.rules.live_session import live_story_dev
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.setup_worktree import (
     SETUP,
@@ -162,13 +163,15 @@ class ReadBuildResultUseCase:
         if session.role is not Role.DEV or session.story_id is None:
             return BuildResultResponse()
         records = self._records.records(record_source(RUN_STATE, story_id=session.story_id))
+        # Only a `claimed` read uses the push records, so a `building` turn end never pays their read (R1-15-5).
+        pushes = self._pushes() if Run.from_records(records).state is RunState.CLAIMED else ()
         outcome = self._read(
             session.story_id,
             records,
             prove=False,
             attempt=session.session_id,
             live=True,
-            pushes=self._pushes(),
+            pushes=pushes,
         )
         if outcome is not None:
             self._bus.execute(StopSessionCommand(session.agent_id, STORY_END))
@@ -202,21 +205,22 @@ class ReadBuildResultUseCase:
         if run.lab_id is None:
             return
         agent_id = f"{run.lab_id}-{DEV_AGENT}"
-        live = live_dev_session(sessions, run.story_id, agent_id, self._locks, self._process) is not None
+        live = live_story_dev(sessions, run.story_id, agent_id, self._locks, self._process) is not None
+        head = None
         if run.state is RunState.CLAIMED:
             # A fix-loop Dev may push without the `building` move (R21): the pushed head is the fact.
             # A run with no live Dev waits for the reconcile instead.
             if not live:
                 self._forget_story(run.story_id)
                 return
-            head = self._claimed_head(records, pushes, run.story_id)
+            head = self._claimed_head(records, pushes, run)
             if head is None:
                 self._forget_story(run.story_id)
                 return
-        else:
+        elif live:
+            # The lost-stop retry needs the head whatever state the run moved to since.
             head = self._head(run)
         if live and has_result(records, head):
-            # A stop the session never took is retried whatever state the run moved to since (T2).
             self._bus.execute(StopSessionCommand(agent_id, STORY_END))
         if run.state is RunState.CLAIMED:
             self._write_building(run, head)
@@ -224,16 +228,23 @@ class ReadBuildResultUseCase:
         elif run.state is not RunState.BUILDING:
             self._forget_story(run.story_id)
             return
+        if head is None:
+            head = self._head(run)
         outcome = self._read(run.story_id, records, prove=True, live=live, pushes=pushes, head=head)
         if outcome is not None:
             self._bus.execute(StopSessionCommand(agent_id, STORY_END))
 
-    def _claimed_head(self, records: Sequence[Record], pushes: Sequence[Record], story_id: str) -> str | None:
-        """The `sha` of the newest `branch.pushed` for this Story after its newest claim, or None.
+    def _claimed_head(self, records: Sequence[Record], pushes: Sequence[Record], run: Run) -> str | None:
+        """The newest push of this Story's own branch after its newest claim, or None.
 
         `git` HEAD can name a commit the Dev never pushed, and a push before the claim belongs to the
-        attempt before it, so only a push in this attempt names the head the PR can carry (R21).
+        attempt before it, so only a push in this attempt names the head the PR can carry (R21). A push
+        of another branch that happens to carry the Story id is not that branch either (R1-15-2), so the
+        record's branch must name the worktree's own branch.
         """
+        own = self._own_branch(run)
+        if own is None:
+            return None
         claimed_at = None
         for record in records:
             if record.kind == STATE_CHANGED and record.fields.get("to") == CLAIMED:
@@ -242,20 +253,38 @@ class ReadBuildResultUseCase:
             return None
         newest = None
         for record in pushes:
-            if record.kind != BRANCH_PUSHED or record.fields.get("story_id") != story_id:
+            if record.kind != BRANCH_PUSHED or record.fields.get("story_id") != run.story_id:
                 continue
             sha = record.fields.get("sha")
             if not isinstance(sha, str) or not sha or record.time <= claimed_at:
+                continue
+            if record.fields.get("branch") != own:
                 continue
             if newest is None or record.time > newest.time:
                 newest = record
         return None if newest is None else str(newest.fields["sha"])
 
+    def _own_branch(self, run: Run) -> str | None:
+        """The branch this Story's worktree holds, or None when it is not one of the Story's own.
+
+        A feature Story owns `story/<id>-…`; a setup Story owns only the `setup/<slug>` branch its
+        `worktrees.json` entry records. Any other branch the Dev may push is not the Story's PR branch.
+        """
+        worktree = story_worktree(self._home.work, run.lab_id, run.story_id)
+        branch = self._git.current_branch(worktree)
+        if branch is None:
+            return None
+        document, _ = self._worktrees_document()
+        setup = recorded_setup_branch(document, worktree)
+        return branch if branch_is_ours(run.story_id, branch, setup) else None
+
     def _write_building(self, run: Run, head: str) -> None:
         """Record the `claimed → building` move a live Dev's push proves but the Dev never wrote (R21).
 
-        The move is keyed on the head, so a replayed loop writes it once. A refusal or a failed append
-        is logged and the read continues, because a missing move must not hide a result.
+        The move is keyed on the head and both counters, so a replayed loop writes it once while a
+        send-back's no-op push, which starts a new Review Cycle, writes its own move instead of hitting
+        the earlier attempt's id (R1-15-1). A refusal or a failed append is logged and the read
+        continues, because a missing move must not hide a result.
         """
         try:
             moved = run.move(RunState.BUILDING, RUNNER, lab_id=run.lab_id)
@@ -275,13 +304,20 @@ class ReadBuildResultUseCase:
         }
         path = record_source(RUN_STATE, story_id=run.story_id)
         assert path is not None
-        record = Record.create(
-            RUNNER, STATE_CHANGED, f"{RUNNER}:building:{run.story_id}:{head}", fields, self._now()
-        )
+        request_id = f"{RUNNER}:building:{run.story_id}:{head}:{moved.lab_loop}:{moved.review_cycle}"
+        record = Record.create(RUNNER, STATE_CHANGED, request_id, fields, self._now())
         try:
             self._records.append(path, record)
         except (FactoryError, OSError) as error:
             logger.warning("%s: the building move did not write; the read continues: %s", run.story_id, error)
+            return
+        # AD-13: the runner's own state takes a reading, as every move does; a refusal never hides it.
+        try:
+            self._bus.execute(RecordRunCostCommand(run.story_id, str(moved.state), request_id))
+        except (FactoryError, OSError, LookupError) as error:
+            logger.warning(
+                "%s: the cost reading after the building move was not taken: %s", run.story_id, error
+            )
 
     def _pushes(self) -> list[Record]:
         """The `branch.pushed` records of the pass; a read fault answers none and logs once."""
@@ -324,9 +360,7 @@ class ReadBuildResultUseCase:
             return None
         if head is None:
             head = (
-                self._claimed_head(records, pushes, story_id)
-                if run.state is RunState.CLAIMED
-                else self._head(run)
+                self._claimed_head(records, pushes, run) if run.state is RunState.CLAIMED else self._head(run)
             )
         if run.state is RunState.CLAIMED and head is None:
             # No push after the claim names a head: the reconcile re-dispatches the run.
@@ -374,7 +408,9 @@ class ReadBuildResultUseCase:
         # A worktree this read cannot inspect counts as uncommitted work: no HEAD means no commit to read.
         dirty = True if head is None else bool(self._git.status(worktree))
         evidence = self._kept_evidence(story_id, attempt, [])
-        record = self._write(story_id, outcome, spec_path, head, baseline, dirty, evidence, run.lab_loop)
+        record = self._write(
+            story_id, outcome, spec_path, head, baseline, dirty, evidence, run.lab_loop, run.review_cycle
+        )
         self._evidence.pop((story_id, attempt), None)
         if record is None:
             return None
@@ -603,15 +639,17 @@ class ReadBuildResultUseCase:
         dirty: bool,
         evidence: list[str],
         lab_loop: int,
+        review_cycle: int,
     ) -> Record | None:
         """One `run.build-result`, keyed by the attempt and its HEAD; None when the attempt has one already.
 
-        The key carries `lab_loop`, so a re-dispatch that starts a new attempt at the same HEAD writes its
-        own result instead of colliding with the attempt before it (`CF104`). A repeat read of the same
-        attempt answers the first record: `append` returns it when the content matches, and a store that
-        raises `CF104` for it is answered here with the record it already holds. A run that ends with no
-        commit still writes a record, so the reconcile stops re-dispatching it: the schema needs a full
-        SHA, so the missing one is git's null id and the `reason` names it.
+        The key carries both counters, so a re-dispatch that starts a new attempt at the same HEAD writes
+        its own result instead of colliding with the attempt before it (`CF104`): a Lab loop raises
+        `lab_loop`, and a Review Cycle send-back raises `review_cycle` while `lab_loop` stays (R1-15-1). A
+        repeat read of the same attempt answers the first record: `append` returns it when the content
+        matches, and a store that raises `CF104` for it is answered here with the record it already holds.
+        A run that ends with no commit still writes a record, so the reconcile stops re-dispatching it:
+        the schema needs a full SHA, so the missing one is git's null id and the `reason` names it.
         """
         head_sha = head or UNKNOWN_COMMIT
         fields: dict[str, object] = {
@@ -630,7 +668,7 @@ class ReadBuildResultUseCase:
         record = Record.create(
             RUNNER,
             BUILD_RESULT,
-            f"{RUNNER}:build:{story_id}:{head_sha[:12]}:{lab_loop}",
+            f"{RUNNER}:build:{story_id}:{head_sha[:12]}:{lab_loop}:{review_cycle}",
             fields,
             self._now(),
         )
