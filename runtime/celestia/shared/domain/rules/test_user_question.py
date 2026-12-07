@@ -285,3 +285,31 @@ def test_should_find_nothing_when_the_text_is_empty():
 
     # Assert
     assert result is False
+
+
+def test_should_find_a_question_when_the_question_paragraph_is_followed_by_a_closing_sentence():
+    # Arrange
+    text = (
+        "Should I review the next Story PR **fast** or **slow**? I'm waiting for your answer before I "
+        "review it.\n\nWhen you answer, I'll record your words exactly with `celestia decision record`."
+    )
+
+    # Act
+    result = asks_the_user(text)
+
+    # Assert
+    assert result is True
+
+
+def test_should_find_nothing_when_every_question_is_in_a_quote_or_fence():
+    # Arrange
+    text = (
+        "The DM asked:\n\n> Should I park it?\n\n```\nWhich do you prefer?\n```\n\n"
+        "I answered both in the issue."
+    )
+
+    # Act
+    result = asks_the_user(text)
+
+    # Assert
+    assert result is False

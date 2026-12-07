@@ -39,10 +39,11 @@ _TABLE_CELL = re.compile(r"^:?-+:?$")
 
 
 def asks_the_user(text: str) -> bool:
-    """True when the last paragraph of the turn's own prose asks the User a question."""
-    paragraph = _last_paragraph(text)
-    if not paragraph:
-        return False
+    """True when any paragraph of the turn's own prose asks the User a question."""
+    return any(_asks(paragraph) for paragraph in _paragraphs(text))
+
+
+def _asks(paragraph: str) -> bool:
     folded = paragraph.casefold()
     if any(phrase in folded for phrase in QUESTION_PHRASES):
         return True
@@ -67,7 +68,7 @@ def cut_for_turn(text: str, limit: int) -> str:
 
 
 def _open_fence(text: str) -> str | None:
-    """The fence marker left open at the end of `text`, read the way `_last_paragraph` reads it."""
+    """The fence marker left open at the end of `text`, read the way `_blocks` reads it."""
     fence: str | None = None
     for line in text.splitlines():
         marker = _FENCE.match(line.strip())
@@ -87,14 +88,14 @@ def _after_next_fence(text: str, start: int, fence: str) -> int:
     return start
 
 
-def _last_paragraph(text: str) -> str:
-    """The last non-empty paragraph of prose after quotes, code, tables and footnotes are removed."""
-    for lines in reversed(_blocks(text)):
-        prose = _prose(lines)
-        paragraph = " ".join(" ".join(prose).split())
+def _paragraphs(text: str) -> list[str]:
+    """Every paragraph of prose after quotes, code, tables and footnotes are removed."""
+    paragraphs: list[str] = []
+    for lines in _blocks(text):
+        paragraph = " ".join(" ".join(_prose(lines)).split())
         if paragraph:
-            return _unquoted(paragraph)
-    return ""
+            paragraphs.append(_unquoted(paragraph))
+    return paragraphs
 
 
 def _blocks(text: str) -> list[list[str]]:
