@@ -206,5 +206,12 @@ stale until the correct-course edit lands.
 Mutants in an exported copy (claimed read, building-move key, announce once) each turned a named test red;
 the copy was removed. Details in `report-builder-9-15.md`.
 
-UAT `TC-9.15-01` NOT RUN by the builder; the leader runs it on `factory-lab`.
+Verifier: **PASS** at `40e7e65a` on a pristine archive. Four gates pass (ruff format 1181; ruff check;
+pytest `7131 passed`; node `37 pass`); the recorded-branch PR proof and the `_seen_open` settle mutants
+are red. Design is G1–G4 only; `check_gh.py` 34/18/0; `check_states.py` 25/4/5.
+
+UAT `TC-9.15-01`: **NOT RUN as a standalone**. The final journey covers both scenarios — a fix-loop head
+pushed from `claimed` (the runner's `building` move, the result, the DM item) and a passed setup Story's
+PR assigned to the User with one ready-to-merge comment. `modules.md:182` remains a recorded
+correct-course detail.
 
