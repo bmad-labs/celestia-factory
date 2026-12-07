@@ -1,0 +1,527 @@
+<!doctype html>
+<!--
+  Review pack — Story 9.15 Setup-ready documentation gaps, 2026-12-07.
+  All seven edits are detail; no clause changes a contract, so there is no
+  "your decision" badge and no review select. The proposal as a whole still needs
+  the User's approval before an edit lands (AGENTS.md Policy).
+  Diagrams are ASCII inside <pre>.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Story 9.15 Setup-ready docs — review pack</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1160px; padding: 40px 24px 90px;
+         font: 15.5px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+         color: #1c1c1c; background: #fcfcfb; }
+  header { border-bottom: 2px solid #1c1c1c; padding-bottom: 16px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.015em; }
+  h2 { font-size: 20px; margin: 54px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #ddd; }
+  h3 { font-size: 16.5px; margin: 28px 0 6px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 6px 0 16px; padding-left: 24px; }
+  li { margin-bottom: 6px; }
+  .meta { color: #5d5d5d; font-size: 13.5px; }
+  .badge { display: inline-block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+           padding: 2px 8px; border-radius: 999px; border: 1px solid; margin-left: 8px; vertical-align: 3px; }
+  .badge.open { color: #8a6a00; border-color: #8a6a00; background: #faf5e6; }
+  .v-ok { color: #0a7d32; font-weight: 600; }
+  .v-watch { color: #8a2b00; font-weight: 600; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+         font-size: 12.5px; background: #f1f1ee; padding: 1px 4px; border-radius: 4px; }
+  pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px; line-height: 1.45; background: #fff; border: 1px solid #e3e3e0;
+        border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 8px 0 14px; }
+  .del { color: #b3122b; }
+  .add { color: #0a7d32; }
+  .chg { color: #7a5800; }
+  .note { color: #6b6b6b; }
+  strong.hl { background: #fbf3cf; padding: 0 2px; }
+  .nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; margin: 18px 0 0; }
+  .nav a { color: #1a4f8a; text-decoration: none; }
+  .nav a:hover { text-decoration: underline; }
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; margin: 14px 0 0; font-size: 13px;
+            background: #fff; border: 1px solid #e3e3e0; border-radius: 8px; padding: 10px 14px; }
+  .card { background: #fff; border: 1px solid #e3e3e0; border-radius: 10px; padding: 18px 20px;
+          margin: 16px 0; }
+  .card h3 { margin-top: 0; }
+  .card dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; margin: 10px 0 0; }
+  .card dt { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #6f6f6f;
+             padding-top: 2px; }
+  .card dd { margin: 0 0 6px; }
+  .card .diagram { margin: 14px 0 0; }
+  .card .pair pre { font-size: 11.5px; padding: 10px 12px; }
+  .review { display: flex; gap: 22px; align-items: center; flex-wrap: wrap;
+            border-top: 1px solid #ececea; margin-top: 14px; padding-top: 11px; font-size: 13px; }
+  .review label { display: flex; gap: 7px; align-items: center; }
+  .review input[type="checkbox"] { width: 15px; height: 15px; accent-color: #0a7d32; }
+  .progress { font-size: 13.5px; color: #4a4a4a; margin: 2px 0 0; }
+  .scroll { overflow-x: auto; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 11px; border-bottom: 1px solid #ececea; }
+  th { background: #f4f4f1; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: #4a4a4a; }
+  tbody tr:last-child td { border-bottom: none; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0 20px; }
+  .pair pre { margin: 0; min-width: 0; }
+  .label { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #6f6f6f;
+           margin: 0 0 5px; }
+  .term { border-bottom: 1px dotted #8a8a8a; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tip); position: absolute; left: 0; top: 1.55em; z-index: 20;
+    width: max-content; max-width: 330px; white-space: normal;
+    background: #23231f; color: #f6f6f2; font-size: 12.5px; line-height: 1.45;
+    padding: 8px 10px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .term:hover::before, .term:focus::before {
+    content: ""; position: absolute; left: 10px; top: 1.05em; z-index: 21;
+    border: 6px solid transparent; border-bottom-color: #23231f; }
+  table .term:hover::after { left: auto; right: 0; }
+  details { margin: 18px 0; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; padding: 0 16px; }
+  summary { cursor: pointer; padding: 13px 0; font-weight: 600; font-size: 14px; }
+  details[open] summary { border-bottom: 1px solid #ececea; margin-bottom: 14px; }
+  footer { margin-top: 50px; padding-top: 14px; border-top: 1px solid #ddd; font-size: 12px; color: #777; }
+  @media print { body { background: #fff; } .nav { display: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Story 9.15 Setup-ready documentation gaps</h1>
+  <p class="meta">Celestia Factory · 2026-12-07 · 7 edits in 1 batch · source tree <code>12774a06</code></p>
+  <nav class="nav">
+    <a href="#overview">Overview</a>
+    <a href="#purpose">Purpose</a>
+    <a href="#behaviour">Clauses</a>
+    <a href="#documents">Document-only changes</a>
+    <a href="#impact">Impact</a>
+    <a href="#process">Process before and after</a>
+    <a href="#enables">What it enables</a>
+    <a href="#decisions">Decisions</a>
+    <a href="#appendix">Full clause list</a>
+  </nav>
+  <div class="legend">
+    <span><b class="del">red</b> — before only, removed</span>
+    <span><b class="add">green</b> — after only, added</span>
+    <span><b class="chg">amber</b> — changed in place</span>
+    <span><strong class="hl">highlighted</strong> — the deciding fact</span>
+    <span><span class="badge open">detail</span> — no clause needs your answer</span>
+    <span><b class="v-ok">green word</b> / <b class="v-watch">amber word</b> — no effect / effect, in the Impact table</span>
+  </div>
+</header>
+
+<h2 id="overview">1. Overview</h2>
+<table>
+  <tbody>
+    <tr><td style="width:170px"><b>Scope</b></td><td><b>7 edits</b>: 0 approval, 7 detail. <b>0 applied</b>, <b>7 proposed</b>.</td></tr>
+    <tr><td><b>Reason</b></td><td>Story 9.15 adds one outside write (<code>gh pr edit --add-assignee</code>) and one loop use case. Planning it found the egress table, the <code>GitHubApi</code> list, three delivery-table cells and one Story-spec sentence that do not match the code.</td></tr>
+    <tr><td><b>Effect on the user's work</b></td><td><b class="v-ok">No change.</b> Same court, same commands, same GitHub surface. The announce only runs for a setup Story that passed validation.</td></tr>
+    <tr><td><b>Status</b></td><td>G1–G4 <span class="badge open">detail — no decision needed</span></td></tr>
+  </tbody>
+</table>
+
+<h2 id="purpose">2. Purpose</h2>
+
+<p>The design documents are read as <span class="term" data-tip="The design package is the build contract. Agents follow it as their task description.">instructions</span> by three readers: the builder Agent, the planner Agent, and the tests. A wrong sentence causes one of two faults.</p>
+
+<table>
+  <thead><tr><th style="width:220px">Fault</th><th>Consequence</th><th style="width:300px">Example in this batch</th></tr></thead>
+  <tbody>
+    <tr><td><b>A sentence omits work the code does</b></td>
+        <td>The builder reads <b>a closed list</b> and either skips the work or invents a different call.</td>
+        <td>G1: no <code>--add-assignee</code> row, while AC 2 needs an assign. G2: no <code>assign</code> on the interface. G3.2 and G3.3: the runner's <code>building</code> write and the live-claimed read are missing.</td></tr>
+    <tr><td><b>A sentence names work the code cannot do</b></td>
+        <td>The builder writes a call that <b>answers nothing</b>, and the Story's own AC never fires.</td>
+        <td>G4: <code>pull_for_commit</code> answers only a PR merged into <code>staging</code>; an open Setup PR targets <code>main</code>. G3.1: no module may import the clocks model the row names.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="behaviour">3. Clauses</h2>
+
+<p class="progress">Reviewed <span id="reviewed">0</span> of 4</p>
+
+<div class="card" id="item-g1">
+  <h3>3.1 The egress tables record the assign write <span class="badge open">clauses G1.1–G1.2 · detail</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>04-egress-api/github.md:28-53</code> holds 33 commands. None assigns an existing PR: the Open PR row sets <code>--assignee</code> at create time, and no other row touches the assignee. The Field sources table has no row for the flag either.</dd>
+    <dt>After</dt><dd>One Commands row after Comment: <span class="add"><code>gh pr edit &lt;n&gt; --repo &lt;r&gt; --add-assignee &lt;login&gt;</code></span>, identity <code>bot</code>, called by <code>AnnounceSetupReadyUseCase</code>, reads the exit code, no lookup (a repeat is harmless). One Field sources row: <span class="add"><code>--add-assignee</code> from <code>user_github_login</code>, always the User, written by the runner</span>.</dd>
+    <dt>Reason</dt><dd>AC 2 needs the write, and <strong class="hl"><code>check_gh.py</code> checks every <code>gh …</code> span in this table against the installed <code>gh</code></strong>. An unwritten command is an unchecked command, and the flag's source is what the table records for every other computed value.</dd>
+    <dt>Observed by</dt><dd><b>The builder</b>, who reads the table as the complete outside-call list, and <b>the design check</b>, which runs each command's <code>--help</code>.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>Commands
+| Comment on an issue or PR |
+|   gh issue comment …
+|   bot · PostCommentUseCase
+<span class="del">| (no assign row)</span>
+
+Field sources
+| Open issue | --assignee |
+|   user_github_login
+<span class="del">| (no PR assign row)</span>
+
+assign a Setup PR
+   <span class="del">→ no command in the table</span>
+   <span class="del">→ check_gh never sees it</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>Commands
+| Comment on an issue or PR |
+|   gh issue comment …
+|   bot · PostCommentUseCase
+<span class="add">| Assign a PR              |</span>
+<span class="add">|   gh pr edit &lt;n&gt; --repo &lt;r&gt;</span>
+<span class="add">|      --add-assignee &lt;login&gt;</span>
+<span class="add">|   bot · AnnounceSetupReady</span>
+
+Field sources
+<span class="add">| Assign a PR | --add-assignee |</span>
+<span class="add">|   user_github_login</span>
+
+assign a Setup PR
+   <span class="add">→ two rows, one use case</span>
+   <span class="add">→ check_gh: 34 commands, 0 problems</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="g1-done"> Reviewed</label>
+    <span>Decision <span class="badge open">detail — no answer needed</span></span>
+  </div>
+</div>
+
+<div class="card" id="item-g2">
+  <h3>3.2 <code>GitHubApi</code> lists <code>assign</code> <span class="badge open">clause G2 · detail</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>shared-domain.md:132</code> lists every <code>GitHubApi</code> method. <code>assign</code> is not one.</dd>
+    <dt>After</dt><dd><span class="add"><code>assign(n, login)</code></span> sits between <code>comment(n, body, in_reply_to)</code> and <code>issue_comments(n)</code>. The protocol signature is <code>assign(self, number: int, login: str) -&gt; None</code>.</dd>
+    <dt>Reason</dt><dd>This row is the interface the code implements. <strong class="hl">A use case cannot call a method the interface does not declare</strong>, and the egress row added by G1 is its outside-call counterpart.</dd>
+    <dt>Observed by</dt><dd><b>The builder</b>, who writes the protocol and the <code>gh</code> implementation.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>GitHubApi
+  find_pr(branch)
+  open_pr(...)
+  read_pr(n)
+  …
+  comment(n, body, in_reply_to)
+  <span class="del">issue_comments(n)</span>
+  …
+  assign?  <span class="del">not listed</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>GitHubApi
+  find_pr(branch)
+  open_pr(...)
+  read_pr(n)
+  …
+  comment(n, body, in_reply_to)
+  <span class="add">assign(n, login)</span>
+  issue_comments(n)
+  …</pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="g2-done"> Reviewed</label>
+    <span>Decision <span class="badge open">detail — no answer needed</span></span>
+  </div>
+</div>
+
+<div class="card" id="item-g3">
+  <h3>3.3 The delivery table matches the canon and the loop pattern <span class="badge open">clauses G3.1–G3.3 · detail</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>modules.md:182</code> says the announce returns <span class="chg"><code>ClockResponse</code></span>; <code>:169</code> names the runner's state writes <span class="chg"><code>grading, merging, merged</code></span>; <code>:181</code> names one read shape, <span class="chg">the <code>building</code> run</span>.</dd>
+    <dt>After</dt><dd>Returns <span class="add"><code>—</code></span> for the loop; the Write list gains <span class="add"><code>building</code></span>; the read covers <span class="add">every <code>building</code> run, and a <code>claimed</code> run whose Dev session is live, whose head is the newest <code>branch.pushed</code> after the claim</span>.</dd>
+    <dt>Reason</dt><dd><strong class="hl">The canon (<code>README.md:169</code>) and AD-6 <code>:236</code> already name the runner as the <code>building</code> writer and the live-claimed read</strong>, so the code may follow them; the table must agree. <code>ClockResponse</code> is a clocks model, <code>timer_entries</code> takes <code>Callable[[], None]</code>, and D18 forbids the cross-module import.</dd>
+    <dt>Observed by</dt><dd><b>The builder</b>, who registers the use case and widens the reader, and <b>the planner</b>, who reads the table to slice later Stories.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>delivery table
+
+Writes
+  run.state-changed
+    <span class="del">(grading, merging, merged)</span>
+
+ReadBuildResultUseCase
+  reads <span class="del">building</span> runs only
+
+AnnounceSetupReadyUseCase
+  returns <span class="del">ClockResponse</span>
+     ↑ clocks model
+     ↑ <span class="del">delivery must not import</span>
+     ↑ <span class="del">entry wants () -&gt; None</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>delivery table
+
+Writes
+  run.state-changed
+    <span class="add">(building, grading, merging, merged)</span>
+
+ReadBuildResultUseCase
+  reads <span class="add">building, plus claimed
+  while that Dev session is live;
+  head = newest push after claim</span>
+
+AnnounceSetupReadyUseCase
+  returns <span class="add">—  (execute_loop() -&gt; None)</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="g3-done"> Reviewed</label>
+    <span>Decision <span class="badge open">detail — no answer needed</span></span>
+  </div>
+</div>
+
+<div class="card" id="item-g4">
+  <h3>3.4 The Story spec names the lookup that can answer <span class="badge open">clause G4 · detail</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>spec-9-15:117</code> says <span class="chg">"Find the PR with <code>pull_for_commit(sha)</code>"</span>.</dd>
+    <dt>After</dt><dd><span class="add">Find the PR from the newest <code>branch.pushed</code> record whose <code>sha</code> is the run's <code>validated_sha</code>: <code>find_pr(branch)</code>, then <code>read_pr(number)</code> must answer open at that head</span>.</dd>
+    <dt>Reason</dt><dd><strong class="hl"><code>pull_for_commit</code> keeps only a PR merged into <code>staging</code></strong>; the Setup PR is open and targets <code>main</code>, so it answers <code>None</code> and AC 2 would never fire. The plan's T5 and the UAT already use the branch.</dd>
+    <dt>Observed by</dt><dd><b>The builder</b>, who implements T5, and <b>the UAT</b>, which finds the PR by head SHA.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>validated sha
+   │
+   ▼
+pull_for_commit(sha)
+   │  keeps a PR whose
+   │  merged_at is set AND
+   │  base == staging
+   ▼
+open Setup PR → main
+   <span class="del">→ None</span>
+   <span class="del">→ use case skips</span>
+   <span class="del">→ AC 2 never fires</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>validated sha
+   │
+   ▼
+newest branch.pushed
+with sha == validated
+   │ names branch
+   ▼
+find_pr(branch)
+   │ open PR at that head
+   ▼
+read_pr(number)
+   │ state OPEN, head == sha
+   ▼
+<span class="add">assign, then comment</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="g4-done"> Reviewed</label>
+    <span>Decision <span class="badge open">detail — no answer needed</span></span>
+  </div>
+</div>
+
+<h2 id="documents">4. Document-only changes</h2>
+
+<p>Seven edits, four files. No code, no schema, no record shape.</p>
+
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Stated before</th><th>Actual</th><th>Effect if unchanged</th></tr></thead>
+  <tbody>
+    <tr><td>G1</td><td><code>04-egress-api/github.md:34,75</code><br>Commands and Field sources tables</td>
+        <td><span class="del">33 commands, no assign; no <code>--add-assignee</code> source</span></td>
+        <td><span class="add">34, with <code>gh pr edit --add-assignee</code> from <code>AnnounceSetupReadyUseCase</code>, and its flag source</span></td>
+        <td><b>The egress contract omits a write the Story makes, and no check covers it.</b></td></tr>
+    <tr><td>G2</td><td><code>01-project-structure/shared-domain.md:132</code><br>the <code>GitHubApi</code> method list</td>
+        <td><span class="del">no <code>assign</code></span></td>
+        <td><span class="add"><code>assign(n, login)</code></span></td>
+        <td><b>The interface the code implements is not written down.</b></td></tr>
+    <tr><td>G3.1</td><td><code>01-project-structure/modules.md:182</code><br>the announce Returns cell</td>
+        <td><span class="del"><code>ClockResponse</code></span></td>
+        <td><span class="add"><code>—</code> (<code>execute_loop() -&gt; None</code>)</span></td>
+        <td><b>A planner reads a return type that the timer entry and D18 both refuse.</b></td></tr>
+    <tr><td>G3.2</td><td><code>01-project-structure/modules.md:169</code><br>the delivery Writes list</td>
+        <td><span class="del"><code>grading, merging, merged</code></span></td>
+        <td><span class="add"><code>building, grading, merging, merged</code></span></td>
+        <td><b>The module that writes the move does not name it.</b></td></tr>
+    <tr><td>G3.3</td><td><code>01-project-structure/modules.md:181</code><br>the reader's Does cell</td>
+        <td><span class="del"><code>building</code> runs only</span></td>
+        <td><span class="add"><code>building</code>, plus a <code>claimed</code> run whose Dev session is live</span></td>
+        <td><b>AC 1's read has no row, though AD-6 <code>:236</code> states it.</b></td></tr>
+    <tr><td>G4</td><td><code>spec-9-15-…md:117</code><br>the AC 2 lookup sentence</td>
+        <td><span class="del"><code>pull_for_commit(sha)</code></span></td>
+        <td><span class="add"><code>find_pr(branch)</code> from the <code>branch.pushed</code> record, then <code>read_pr</code></span></td>
+        <td><b>The Story's second AC cannot fire on the shipped API.</b></td></tr>
+    <tr><td>—</td><td><code>04-egress-api/github.md</code> Open PR row</td>
+        <td><code>gh pr create … --assignee &lt;login&gt;</code></td>
+        <td><span class="add">no edit</span></td>
+        <td><b class="v-ok">None.</b> Create-time assignee and an assign on an open PR are different calls.</td></tr>
+    <tr><td>—</td><td><code>designs/README.md</code>, spine, PRD, <code>epics.md</code></td>
+        <td>canon row, AD-6 <code>:236</code>, AD-23 <code>:571</code></td>
+        <td><span class="add">no edit: all three already state the behaviour</span></td>
+        <td><b class="v-ok">None.</b> The seven edits align the rest with them.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="impact">5. Impact</h2>
+
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:200px">Area</th><th>Impact</th></tr></thead>
+  <tbody>
+    <tr><td>User's work</td><td><b class="v-ok">No change.</b> Same commands, same court. The announce writes one assignment and one comment per validated Setup PR.</td></tr>
+    <tr><td>Intent and PRD</td><td><b class="v-ok">No clause.</b> FR-8, FR-12 and FR-27 already state the behaviour.</td></tr>
+    <tr><td>Architecture</td><td><span class="v-watch">7 edits.</span> Two egress rows, one interface method, three table cells, one spec sentence. AD-6 and AD-23 are the source and are unchanged.</td></tr>
+    <tr><td>GitHub surface</td><td><span class="v-watch">One write.</span> <code>gh pr edit --add-assignee</code>, by the runner, once per validated Setup PR. A repeat is harmless.</td></tr>
+    <tr><td>Stored data</td><td><b class="v-ok">None.</b> No record kind, schema field or registry key.</td></tr>
+    <tr><td>Checks</td><td><span class="v-watch"><code>check_gh.py</code></span> goes from 33 to 34 commands, 0 problems. No other design check reads the edited bytes.</td></tr>
+    <tr><td>Rollback</td><td><b class="v-ok">One commit.</b> Revert the four files; no generated output changes.</td></tr>
+    <tr><td>If not applied</td><td><span class="v-watch">The design and the 9.15 code disagree.</span> The egress table omits a write, the interface omits a method, and the spec's AC 2 keeps a lookup that answers <code>None</code>.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="process">6. Process before and after</h2>
+
+<h3>6.1 The AC 2 path</h3>
+<div class="pair">
+  <div><p class="label">Before</p><pre>setup run at validating
+   │
+   ▼
+pull_for_commit(validated_sha)
+   │
+   ▼
+<span class="del">None (PR is open, base main)</span>
+   │
+   ▼
+<span class="del">skip every Story, every loop</span>
+   │
+   ▼
+<span class="del">no assignment, no comment</span>
+   │
+   ▼
+<span class="del">User learns nothing</span></pre></div>
+  <div><p class="label">After</p><pre>setup run at validating
+   │
+   ▼
+newest branch.pushed at the sha
+   │
+   ▼
+find_pr(branch) → read_pr(n)
+   │
+   ▼
+<span class="add">open at validated_sha?</span>
+   │
+   ▼
+<span class="add">assign(user) → comment(keyed)</span>
+   │
+   ▼
+<span class="add">User merges into main</span></pre></div>
+</div>
+
+<h3>6.2 How the batch is applied</h3>
+<pre>PROPOSAL        USER APPROVAL      EDIT SOURCES         VERIFY              COMMIT
+4 detail  ────▶ proposal as a  ───▶ github.md        ───▶ check_gh.py    ───▶ 1 commit,
+clauses         whole (Policy)      shared-domain.md      check_states.py     then 9.15 build
+                                    modules.md ×3 cells   four repo gates
+                                    spec-9-15 sentence</pre>
+
+<h2 id="enables">7. What it enables</h2>
+<div class="scroll">
+<table>
+  <thead><tr><th>Story</th><th>Requires</th><th>Without the clause</th></tr></thead>
+  <tbody>
+    <tr><td><b>9.15</b> Every handoff has an owner the runner checks</td><td>Clauses G1–G4</td><td><b>The design and the code diverge.</b> AC 1's read and the runner's move have no row (G3.2, G3.3); AC 2's write has no egress row and no interface method (G1, G2); the spec's lookup answers <code>None</code> (G4). The build itself can proceed from the plan.</td></tr>
+    <tr><td><b>9.16</b> A setup Story ends when the User merges it</td><td>—</td><td>Nothing. It reads the merge, not the assignment.</td></tr>
+    <tr><td><b>9.20</b> The obligation ledger</td><td>—</td><td>Nothing. It reads records, not the PR assignee.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="decisions">8. Decisions</h2>
+<p>No clause needs a separate answer. Each clause is a detail edit inside a boundary that already decides the outcome:</p>
+<ul>
+  <li>G1, G2 — the <code>github.md</code> Commands table and the <code>shared-domain.md</code> interface list; AC 2 names the assignment and fixes no command or method.</li>
+  <li>G3.1–G3.3 — the <code>modules.md</code> delivery table; <code>README.md:169</code>, AD-6 <code>:236</code> and <code>timer_entries</code> already decide.</li>
+  <li>G4 — AC 2 (<code>epics.md:2562-2564</code>); it names no lookup method.</li>
+</ul>
+<p class="note">The proposal as a whole goes to you for approval before any file is edited, as AGENTS.md Policy requires for planning artifacts.</p>
+
+<h2 id="appendix">Appendix — full clause list</h2>
+<details>
+<summary>7 edits with path, line, before, after, change and reason</summary>
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
+  <tbody>
+    <tr><td>G1.1</td><td><code>designs/04-egress-api/github.md:34</code> — after the Comment row</td>
+        <td><span class="del">33 command rows, no assign</span></td>
+        <td><span class="add"><code>| Assign a PR | gh pr edit &lt;n&gt; --repo &lt;r&gt; --add-assignee &lt;login&gt; | bot | AnnounceSetupReadyUseCase | exit code | — (harmless) |</code></span></td>
+        <td>Add 1 row</td><td><strong class="hl"><code>check_gh.py</code> checks this table only.</strong> AC 2 needs the write.</td></tr>
+    <tr><td>G1.2</td><td><code>designs/04-egress-api/github.md:75</code> — last row of Field sources</td>
+        <td><span class="del">no <code>--add-assignee</code> row</span></td>
+        <td><span class="add"><code>| Assign a PR | --add-assignee | user_github_login (config.py:56) | always the User; runner write, not the Agent gate |</code></span></td>
+        <td>Add 1 row</td><td>The table gives the source of every computed flag value; the assign is the same field as the issue <code>--assignee</code>.</td></tr>
+    <tr><td>G2</td><td><code>designs/01-project-structure/shared-domain.md:132</code> — the <code>GitHubApi</code> list</td>
+        <td><span class="del"><code>comment(n, body, in_reply_to)</code>, <code>issue_comments(n)</code></span></td>
+        <td><span class="add"><code>comment(n, body, in_reply_to)</code>, <code>assign(n, login)</code>, <code>issue_comments(n)</code></span></td>
+        <td>Add 1 method</td><td>The interface must declare the call G1 records.</td></tr>
+    <tr><td>G3.1</td><td><code>designs/01-project-structure/modules.md:182</code> — Returns</td>
+        <td><span class="del"><code>ClockResponse</code></span></td>
+        <td><span class="add"><code>—</code></span></td>
+        <td>Replace 1 cell</td><td><strong class="hl"><code>ClockResponse</code> is a clocks model; D18 forbids the import; the entry takes <code>() -&gt; None</code>.</strong></td></tr>
+    <tr><td>G3.2</td><td><code>designs/01-project-structure/modules.md:169</code> — Writes</td>
+        <td><span class="del"><code>(grading, merging, merged)</code></span></td>
+        <td><span class="add"><code>(building, grading, merging, merged)</code></span></td>
+        <td>Add 1 word</td><td><code>README.md:169</code> and AD-6 <code>:236</code> name the runner as a <code>building</code> writer.</td></tr>
+    <tr><td>G3.3</td><td><code>designs/01-project-structure/modules.md:181</code> — Does</td>
+        <td><span class="del">reads <code>building</code> runs</span></td>
+        <td><span class="add">reads <code>building</code> runs and a <code>claimed</code> run whose Dev session is live; its head is the newest push after the claim; the move is written first</span></td>
+        <td>Widen 1 sentence</td><td>AD-6 <code>:236</code> states the same rule; plan T1–T2 implements it.</td></tr>
+    <tr><td>G4</td><td><code>.ai-aftifacts/implementation-artifacts/spec-9-15-every-handoff-has-an-owner-the-runner-checks.md:117</code></td>
+        <td><span class="del">"Find the PR with <code>pull_for_commit(sha)</code>."</span></td>
+        <td><span class="add"><code>find_pr(branch)</code> from the <code>branch.pushed</code> record at <code>validated_sha</code>, then <code>read_pr</code> open at that head</span></td>
+        <td>Replace 1 sentence</td><td><strong class="hl"><code>pull_for_commit</code> answers only a PR merged into <code>staging</code>; the Setup PR is open into <code>main</code>.</strong></td></tr>
+  </tbody>
+</table>
+</div>
+</details>
+
+<footer>Sources: <code>spec-9-15-every-handoff-has-an-owner-the-runner-checks.md</code>, <code>plan-9-15.md</code> §7.1–§7.4, <code>epics.md:2549-2564</code>, <code>ARCHITECTURE-SPINE.md</code> AD-6 <code>:236</code>, AD-23 <code>:571</code>, <code>designs/README.md:169</code>, <code>04-egress-api/github.md</code>, <code>01-project-structure/shared-domain.md</code>, <code>01-project-structure/modules.md</code>, <code>github_gh_api.py</code>, <code>github_api.py</code>, <code>run.py</code>, <code>delivery_module.py</code>, <code>clock_response.py</code>, <code>check_gh.py</code>, <code>TC-9.15-01</code>. Colour marks the difference; layout is unchanged.</footer>
+
+<script>
+(function () {
+  var KEY = 'review-pack-celestia-factory-2026-12-07-915';
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { state = {}; }
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.review input[type="checkbox"]'));
+  var counter = document.getElementById('reviewed');
+  function refresh() { if (counter) counter.textContent = boxes.filter(function (b) { return b.checked; }).length; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} refresh(); }
+  boxes.forEach(function (b) {
+    b.checked = !!state[b.dataset.key];
+    b.addEventListener('change', function () { state[b.dataset.key] = b.checked; save(); });
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>

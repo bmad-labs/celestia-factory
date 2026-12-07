@@ -1,0 +1,489 @@
+<!doctype html>
+<!--
+  Review pack — Story 9.18 leaves three design rows on the old rule, 2026-12-07.
+  Built from .agents/skills/bmad-leader/assets/review-pack.template.html.
+  Diagrams are ASCII inside <pre>: the running model is DeepSeek V4.1, not Opus 5.5
+  (references/review-pack.md, "Diagram rules").
+  All three clauses are detail edits under AC 2, AC 5, RD-12 and AD-6, so no card carries the
+  "your decision" badge and no review row has a select.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Story 9.18 stable gates docs — review pack</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1160px; padding: 40px 24px 90px;
+         font: 15.5px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+         color: #1c1c1c; background: #fcfcfb; }
+  header { border-bottom: 2px solid #1c1c1c; padding-bottom: 16px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.015em; }
+  h2 { font-size: 20px; margin: 54px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #ddd; }
+  h3 { font-size: 16.5px; margin: 28px 0 6px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 6px 0 16px; padding-left: 24px; }
+  li { margin-bottom: 6px; }
+  .meta { color: #5d5d5d; font-size: 13.5px; }
+  .badge { display: inline-block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+           padding: 2px 8px; border-radius: 999px; border: 1px solid; margin-left: 8px; vertical-align: 3px; }
+  .badge.done { color: #0a7d32; border-color: #0a7d32; background: #eef7f0; }
+  .badge.open { color: #8a6a00; border-color: #8a6a00; background: #faf5e6; }
+  .badge.need { color: #8a2b00; border-color: #8a2b00; background: #fdf0e8; }
+  .v-ok { color: #0a7d32; font-weight: 600; }
+  .v-watch { color: #8a2b00; font-weight: 600; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+         font-size: 12.5px; background: #f1f1ee; padding: 1px 4px; border-radius: 4px; }
+  pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px; line-height: 1.45; background: #fff; border: 1px solid #e3e3e0;
+        border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 8px 0 14px; }
+  .del { color: #b3122b; }
+  .add { color: #0a7d32; }
+  .chg { color: #7a5800; }
+  .note { color: #6b6b6b; }
+  strong.hl { background: #fbf3cf; padding: 0 2px; }
+  .nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; margin: 18px 0 0; }
+  .nav a { color: #1a4f8a; text-decoration: none; }
+  .nav a:hover { text-decoration: underline; }
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; margin: 14px 0 0; font-size: 13px;
+            background: #fff; border: 1px solid #e3e3e0; border-radius: 8px; padding: 10px 14px; }
+  .card { background: #fff; border: 1px solid #e3e3e0; border-radius: 10px; padding: 18px 20px;
+          margin: 16px 0; }
+  .card h3 { margin-top: 0; }
+  .card dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; margin: 10px 0 0; }
+  .card dt { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #6f6f6f;
+             padding-top: 2px; }
+  .card dd { margin: 0 0 6px; }
+  .card .diagram { margin: 14px 0 0; }
+  .card .pair pre { font-size: 11.5px; padding: 10px 12px; }
+  .review { display: flex; gap: 22px; align-items: center; flex-wrap: wrap;
+            border-top: 1px solid #ececea; margin-top: 14px; padding-top: 11px; font-size: 13px; }
+  .review label { display: flex; gap: 7px; align-items: center; }
+  .review input[type="checkbox"] { width: 15px; height: 15px; accent-color: #0a7d32; }
+  .progress { font-size: 13.5px; color: #4a4a4a; margin: 2px 0 0; }
+  .scroll { overflow-x: auto; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 11px; border-bottom: 1px solid #ececea; }
+  th { background: #f4f4f1; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: #4a4a4a; }
+  tbody tr:last-child td { border-bottom: none; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0 20px; }
+  .pair pre { margin: 0; min-width: 0; }
+  .label { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #6f6f6f;
+           margin: 0 0 5px; }
+  .term { border-bottom: 1px dotted #8a8a8a; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tip); position: absolute; left: 0; top: 1.55em; z-index: 20;
+    width: max-content; max-width: 330px; white-space: normal;
+    background: #23231f; color: #f6f6f2; font-size: 12.5px; line-height: 1.45;
+    padding: 8px 10px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .term:hover::before, .term:focus::before {
+    content: ""; position: absolute; left: 10px; top: 1.05em; z-index: 21;
+    border: 6px solid transparent; border-bottom-color: #23231f; }
+  table .term:hover::after { left: auto; right: 0; }
+  details { margin: 18px 0; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; padding: 0 16px; }
+  summary { cursor: pointer; padding: 13px 0; font-weight: 600; font-size: 14px; }
+  details[open] summary { border-bottom: 1px solid #ececea; margin-bottom: 14px; }
+  footer { margin-top: 50px; padding-top: 14px; border-top: 1px solid #ddd; font-size: 12px; color: #777; }
+  @media print { body { background: #fff; } .nav { display: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Story 9.18 gates and reviews stay stable — three stale design rows</h1>
+  <p class="meta">Celestia Factory · 2026-12-07 · 3 clauses · source tree <code>01d4dc64</code></p>
+  <nav class="nav">
+    <a href="#overview">Overview</a>
+    <a href="#purpose">Purpose</a>
+    <a href="#behaviour">The three rows</a>
+    <a href="#documents">Document-only changes</a>
+    <a href="#impact">Impact</a>
+    <a href="#process">Process before and after</a>
+    <a href="#enables">What it enables</a>
+    <a href="#decisions">Decisions</a>
+    <a href="#appendix">Full clause list</a>
+  </nav>
+  <div class="legend">
+    <span><b class="del">red</b> — before only, removed</span>
+    <span><b class="add">green</b> — after only, added</span>
+    <span><b class="chg">amber</b> — changed in place</span>
+    <span><strong class="hl">highlighted</strong> — the deciding fact</span>
+    <span><span class="badge open">detail</span> — an edit already decided; no answer needed</span>
+    <span><b class="v-ok">green word</b> / <b class="v-watch">amber word</b> — no effect / effect, in the Impact table</span>
+  </div>
+</header>
+
+<h2 id="overview">1. Overview</h2>
+<table>
+  <tbody>
+    <tr><td style="width:170px"><b>Scope</b></td><td><b>3 clauses</b>: 0 approval, 3 detail. <b>0 applied</b>, <b>3 proposed</b>.</td></tr>
+    <tr><td><b>Reason</b></td><td>Story 9.18 changes two behaviors that three design lines do not describe: the <span class="term" data-tip="A move of staging since the grade that the merge tolerates, so a graded PR does not need a rebase (AD-16, RD-12).">harmless <code>staging</code> move</span>, and the session's <span class="term" data-tip="The folder Claude Code gives a session for temporary files, outside the session's worktree.">own scratchpad</span>.</td></tr>
+    <tr><td><b>Effect on the user's work</b></td><td><b class="v-ok">No change.</b> Same commands, same court, same GitHub surface. The behavior is decided in AC 2, AC 5, RD-12 and AD-6.</td></tr>
+    <tr><td><b>Status</b></td><td>C1–C3 <span class="badge open">detail, no answer needed</span></td></tr>
+  </tbody>
+</table>
+
+<h2 id="purpose">2. Purpose</h2>
+
+<p>The design documents are read as <span class="term" data-tip="The design package is the build contract. Agents follow it as their task description.">instructions</span> by three readers:</p>
+<ul>
+  <li>the <b><span class="term" data-tip="The Agent that writes the product's code from these documents.">builder Agent</span></b>, which decides what to implement and what to leave alone;</li>
+  <li>the <b><span class="term" data-tip="The Agent that picks the next Story to build and tracks each Epic's progress.">planner Agent</span></b>, which plans the next Story;</li>
+  <li>the <b>tests</b>, which check what a sentence promises.</li>
+</ul>
+
+<p>A stale sentence causes one fault: the reader follows a rule the code no longer keeps. Two readers then
+disagree about the same merge.</p>
+
+<table>
+  <thead><tr><th style="width:220px">Fault</th><th>Consequence</th><th style="width:320px">Example in this batch</th></tr></thead>
+  <tbody>
+    <tr><td><b>A rule row states an older harmless set</b></td>
+        <td>A later builder <b>re-narrows the merge</b> or cannot explain why it merged.</td>
+        <td>C1: the row says <code>done</code> lines and the wiki only; RD-12 adds three Ticket Tree kinds.</td></tr>
+    <tr><td><b>A diagram asks an older question</b></td>
+        <td>The reader sees <b>two harmless moves</b> and misses the third.</td>
+        <td>C2: "only by done lines or the wiki path?" after a Plan PR merged the same runner's PR.</td></tr>
+    <tr><td><b>A guard row omits an allowed path</b></td>
+        <td>The reader treats a <b>normal Claude Code folder</b> as a Protected write.</td>
+        <td>C3: the row denies the own scratchpad; the run raised a <code>protected-path</code> alert for it.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="behaviour">3. The three rows</h2>
+
+<p class="progress">Reviewed <span id="reviewed">0</span> of 3</p>
+
+<div class="card" id="item-c1">
+  <h3>3.1 The rule row states the Ticket Tree harmless set <span class="badge open">clause C1</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>01-project-structure/shared-domain.md:58</code> reads "only <span class="del">done status lines, or only factory_wiki_path</span>". It names no PR kind and no offending path.</dd>
+    <dt>After</dt><dd>The row takes the PR kind and <span class="add">answers the first path that is not harmless, or none (bool), which the CF402 text names</span>. A Story PR also accepts <span class="add">the plan file, a Story spec of either flow, and retro files, whatever their lines</span>. Plan, Epic and Retro keep the narrower rule.</dd>
+    <dt>Reason</dt><dd><strong class="hl">RD-12 already states this behavior</strong> (<code>reliability-decisions.md:119-123</code>), and AD-16 <code>:476</code> repeats it. The run refused the merge twice for Ticket Tree commits (<code>spec:33-36</code>).</dd>
+    <dt>Observed by</dt><dd><b>The builder</b>, who reads the rule table before changing the merge, and <b>the planner</b>, who checks a rule's contract.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>shared-domain.md:58
+
+staging_move_harmless
+  input:  staging diff
+  output: bool
+
+harmless:
+  - done status lines
+  - factory_wiki_path
+<span class="del">(story path, plan file,
+ story spec, retro: none)</span>
+<span class="del">(CF402 names no path)</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>shared-domain.md:58
+
+staging_move_harmless
+  input:  staging diff,
+          PR kind, wiki path
+  output: bool, or the
+          first bad path
+
+harmless:
+  - done status lines
+  - factory_wiki_path
+  <span class="add">- factory-plan.yaml</span>
+  <span class="add">- Story spec, either flow</span>
+  <span class="add">- retro file</span>
+  <span class="add">(Story PR only)</span>
+  <span class="add">CF402 names the first</span>
+  <span class="add">product path</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c1-done"> Reviewed</label>
+    <span>Decision <span class="badge open">detail — no answer needed</span></span>
+  </div>
+</div>
+
+<div class="card" id="item-c2">
+  <h3>3.2 The merge question names the Ticket Tree rule <span class="badge open">clause C2</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>07-sequences/03-grade-and-merge.puml:77</code> asks "staging moved since the grade <span class="del">only by done lines or the wiki path</span>?"</dd>
+    <dt>After</dt><dd>The question adds <span class="add">"or Ticket Tree files (a Story PR)"</span>, and the SVG is rendered again.</dd>
+    <dt>Reason</dt><dd><strong class="hl">The arrow is the Story merge's question</strong>. RD-12 gives the Story path three more harmless kinds, and the diagram is the one picture of that merge.</dd>
+    <dt>Observed by</dt><dd><b>The builder</b>, who reads the sequence to place a check, and <b>the User</b>, who reads it to follow a merge.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>ER -> RULES
+  Gold, or Silver + Decision
+  Record at the graded SHA?
+  staging moved since the
+  grade only by <span class="del">done lines</span>
+  <span class="del">or the wiki path?</span>
+
+<span class="del">a Plan PR move is unread</span>
+<span class="del">→ reader sees two kinds</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>ER -> RULES
+  Gold, or Silver + Decision
+  Record at the graded SHA?
+  staging moved since the
+  grade only by done lines,
+  the wiki path,
+  <span class="add">or Ticket Tree files</span>
+  <span class="add">(a Story PR)?</span>
+
+<span class="add">three kinds match RD-12</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c2-done"> Reviewed</label>
+    <span>Decision <span class="badge open">detail — no answer needed</span></span>
+  </div>
+</div>
+
+<div class="card" id="item-c3">
+  <h3>3.3 The guard row allows the session's own scratchpad <span class="badge open">clause C3</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>05-claude-code-integration/hooks.md:33</code> denies "a write outside the session's worktree (<code>CF210</code>)". It <span class="del">names no scratchpad</span>.</dd>
+    <dt>After</dt><dd>The deny adds one exception: <span class="add">"unless it is the session's own Claude Code scratchpad"</span>. Another session's scratchpad and a lookalike path stay refused.</dd>
+    <dt>Reason</dt><dd><strong class="hl">AC 5 allows the write; the run raised the alert anyway</strong> (<code>spec:44-46</code>, 02:24:29). AD-6 <code>:276</code> bounds a session to its own worktree set, and AD-9 owns the guard.</dd>
+    <dt>Observed by</dt><dd><b>The builder</b>, who writes the scratchpad test in front of the worktree refusal, and <b>the planner</b>, who checks the guard contract.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>PreToolUse · Does
+  deny protected write
+  deny holdout read
+  deny gh write
+  deny unparsable cmd
+  deny <span class="del">outside worktree</span>
+       <span class="del">(CF210)</span>
+  deny AskUserQuestion
+
+<span class="del">own scratchpad → alert</span>
+<span class="del">02:24:29 R4</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>PreToolUse · Does
+  deny protected write
+  deny holdout read
+  deny gh write
+  deny unparsable cmd
+  deny outside worktree,
+    <span class="add">unless it is the</span>
+    <span class="add">session's own Claude Code</span>
+    <span class="add">scratchpad (CF210)</span>
+  deny AskUserQuestion
+
+<span class="add">own scratchpad → allowed</span>
+<span class="add">other session → CF210</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c3-done"> Reviewed</label>
+    <span>Decision <span class="badge open">detail — no answer needed</span></span>
+  </div>
+</div>
+
+<h2 id="documents">4. Document-only changes</h2>
+
+<p>Three clauses, three files (one is rendered). <b>No decision is needed from you in this batch</b>; the rows state what each edit does and what each check does.</p>
+
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Stated before</th><th>Actual</th><th>Effect if unchanged</th></tr></thead>
+  <tbody>
+    <tr><td>C1</td><td><code>01-project-structure/shared-domain.md:58</code><br>the pure-rule table</td>
+        <td><span class="del">done lines and wiki path only</span></td>
+        <td><span class="add">Story PR also accepts the plan file, either flow's Story spec and retro files; CF402 names the first bad path</span></td>
+        <td><b>The rule table contradicts RD-12 and the code the Story ships.</b></td></tr>
+    <tr><td>C2</td><td><code>07-sequences/03-grade-and-merge.puml:77</code> and <code>.svg</code><br>the one-picture merge</td>
+        <td><span class="del">"only by done lines or the wiki path?"</span></td>
+        <td><span class="add">"…or Ticket Tree files (a Story PR)?"</span></td>
+        <td><b>The diagram hides the move the same runner accepted.</b></td></tr>
+    <tr><td>C3</td><td><code>05-claude-code-integration/hooks.md:33</code><br>the PreToolUse deny list</td>
+        <td><span class="del">"a write outside the session's worktree (CF210)"</span></td>
+        <td><span class="add">"…, unless it is the session's own Claude Code scratchpad (CF210)"</span></td>
+        <td><b>The guard contract reads as "every scratchpad is denied".</b></td></tr>
+    <tr><td>—</td><td><code>01-project-structure/error-codes.md:27,33</code><br>CF210 and CF402</td>
+        <td>generic messages</td>
+        <td><span class="add">no edit</span></td>
+        <td><b class="v-ok">None.</b> The Story-path CF402 text is built by the use case, not this table.</td></tr>
+    <tr><td>—</td><td><code>01-project-structure/modules.md:177</code><br>the merge row</td>
+        <td>names <code>staging_move_harmless</code> for the Retro path</td>
+        <td><span class="add">no edit: the Retro path keeps the narrower rule</span></td>
+        <td><b class="v-ok">None.</b> C1 keeps that fact.</td></tr>
+    <tr><td>—</td><td><code>designs/README.md:233</code> D17<br>the wiki decision</td>
+        <td>the wiki path alone is harmless</td>
+        <td><span class="add">no edit: still true for every PR kind</span></td>
+        <td><b class="v-ok">None.</b> It is C1's and C2's boundary.</td></tr>
+    <tr><td>—</td><td><code>tools/check_states.py</code><br>the state check</td>
+        <td>compares the canon tables with <code>06-data-modeling/*-states.puml</code></td>
+        <td><span class="add">no edit: no state edge changes</span></td>
+        <td><b class="v-ok">None.</b> Same edge set before and after.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="impact">5. Impact</h2>
+
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:200px">Area</th><th>Impact</th></tr></thead>
+  <tbody>
+    <tr><td>User's work</td><td><b class="v-ok">No change.</b> Same commands, same court, same GitHub surface.</td></tr>
+    <tr><td>Intent and PRD</td><td><b class="v-ok">No clause.</b> FR-9, FR-12 and NFR-5 already state this behavior.</td></tr>
+    <tr><td>Architecture</td><td><span class="v-watch">3 clauses.</span> One table row, one diagram line and one row clause. AD-16, AD-6, AD-9 and RD-12 are unchanged and are the source of every clause.</td></tr>
+    <tr><td>Agent behaviour</td><td><b class="v-ok">No change.</b> The 9.18 code implements AC 2 and AC 5 as decided; the rows only follow it.</td></tr>
+    <tr><td>Stored data</td><td><b class="v-ok">No change.</b> No record kind or field. CF402 and CF210 keep their codes.</td></tr>
+    <tr><td>Rollback</td><td><b class="v-ok">One commit.</b> Revert two documents and one diagram line; render the SVG again.</td></tr>
+    <tr><td>If not applied</td><td><span class="v-watch">The design package stays behind the code.</span> A later reader re-narrows the merge, misses the third harmless move, or denies a normal scratchpad write.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="process">6. Process before and after</h2>
+
+<h3>6.1 A graded Story PR meets a moved <code>staging</code></h3>
+<p>Two complete flows. The left is what the documents say today. The right is what they say after the batch. Both use the same steps; colour marks the difference.</p>
+<div class="pair">
+  <div><p class="label">Before</p><pre>PR graded at SHA 3f5ea07
+   │
+   ▼
+staging moved?
+   │
+   ├── only done lines?  → merge
+   ├── only wiki path?   → merge
+   │
+   ├── plan file?        → <span class="del">CF402 refuse</span>
+   ├── Story spec?       → <span class="del">CF402 refuse</span>
+   └── retro file?       → <span class="del">CF402 refuse</span>
+   │
+   ▼
+<span class="del">rebase, validate, review,</span>
+<span class="del">grade again (R17, twice)</span>
+<span class="del">CF402 names no path</span></pre></div>
+  <div><p class="label">After</p><pre>PR graded at SHA 3f5ea07
+   │
+   ▼
+staging moved?
+   │
+   ├── only done lines?  → merge
+   ├── only wiki path?   → merge
+   ├── <span class="add">plan file?       → merge</span>
+   ├── <span class="add">Story spec?      → merge</span>
+   └── <span class="add">retro file?      → merge</span>
+   │
+   ├── <span class="add">product file?    → CF402</span>
+   │                    <span class="add">names the path</span>
+   ▼
+<span class="add">Plan, Epic, Retro PRs keep</span>
+<span class="add">the narrower rule</span></pre></div>
+</div>
+
+<h3>6.2 A session writes a temporary file</h3>
+<div class="pair">
+  <div><p class="label">Before</p><pre>session writes
+  .../scratchpad/report.md
+   │
+   ▼
+inside the worktree?
+   │
+   ├── yes → role row
+   └── no  → <span class="del">CF210 deny</span>
+   │
+   ▼
+<span class="del">protected-path alert</span>
+<span class="del">02:24:29, R4</span></pre></div>
+  <div><p class="label">After</p><pre>session writes
+  .../scratchpad/report.md
+   │
+   ▼
+<span class="add">own scratchpad?</span>
+   │
+   ├── <span class="add">yes → allowed, no alert</span>
+   └── no  → inside the worktree?
+   │
+   ▼
+<span class="add">other session, lookalike,</span>
+<span class="add">or above scratchpad/</span>
+<span class="add">→ CF210, as today</span></pre></div>
+</div>
+
+<h3>6.3 How the batch is applied</h3>
+<pre>PROPOSAL          EDIT SOURCES          REGENERATE        VERIFY               COMMIT
+3 clauses ──────▶ 2 docs + 1 puml  ───▶ plantuml    ───▶ check_states  ───▶ 1 commit,
+with before/                           03-grade-and-     4 repo gates         then 9.18 build
+after + reason                         merge.svg</pre>
+
+<h2 id="enables">7. What it enables</h2>
+<div class="scroll">
+<table>
+  <thead><tr><th>Story</th><th>Requires</th><th>Without the clause</th></tr></thead>
+  <tbody>
+    <tr><td><b>9.18</b> Gates and reviews stay stable</td><td>Clauses C1–C3</td><td>The build and its tests still pass: no test reads these three lines. The design package disagrees with the code the Story ships, and the next reader re-narrows the merge or denies a normal scratchpad write.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="decisions">8. Decisions</h2>
+<p><b>No decision is needed from you.</b> All three clauses are detail edits. AC 2 and RD-12 state the Ticket Tree rule; AC 5, AD-6 and AD-9 state the worktree and guard rule. The build leader records approval and applies the batch with the 9.18 build.</p>
+<p class="note">Two line numbers moved after the spec and plan were written: the puml note is at <code>:77</code> (the plan cites <code>:76</code>, before 9.16 added a section), and RD-12 is at <code>:119-123</code> (the plan header cites <code>:101</code>).</p>
+
+<h2 id="appendix">Appendix — full clause list</h2>
+<details>
+<summary>3 clauses with path, line, before, after, change and reason</summary>
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
+  <tbody>
+    <tr><td>C1</td><td><code>designs/01-project-structure/shared-domain.md:58</code> — the rule row</td>
+        <td><span class="del"><code>done</code> status lines and <code>factory_wiki_path</code> only; output bool; cites AD-16, D17</span></td>
+        <td><span class="add">PR kind input; first bad path or none; Story PR also accepts the plan file, either flow's Story spec and retro files; cites RD-12</span></td>
+        <td>Replace one row</td><td><strong class="hl">RD-12 and AC 2 decide it; the row lags.</strong> AD-16 <code>:476</code>.</td></tr>
+    <tr><td>C2</td><td><code>designs/07-sequences/03-grade-and-merge.puml:77</code> and its SVG</td>
+        <td><span class="del">"only by done lines or the wiki path?"</span></td>
+        <td><span class="add">"…, the wiki path, or Ticket Tree files (a Story PR)?"</span></td>
+        <td>Replace one line; render SVG</td><td><strong class="hl">The diagram is the one merge picture and hides the third kind.</strong> RD-12.</td></tr>
+    <tr><td>C3</td><td><code>designs/05-claude-code-integration/hooks.md:33</code> — the PreToolUse Does cell</td>
+        <td><span class="del">"a write outside the session's worktree (CF210)"</span></td>
+        <td><span class="add">"…, unless it is the session's own Claude Code scratchpad (CF210)"</span></td>
+        <td>Add one exception</td><td><strong class="hl">AC 5 allows it; the run raised an alert for it.</strong> AD-6 <code>:276</code>, AD-9.</td></tr>
+  </tbody>
+</table>
+</div>
+</details>
+
+<footer>Sources: <code>spec-9-18-gates-and-reviews-stay-stable.md</code>, <code>plan-9-18.md</code>, <code>epics.md:2636-2638,2647-2648</code>, <code>reliability-decisions.md:119-123</code> RD-12, <code>ARCHITECTURE-SPINE.md:276,291,476</code>, <code>shared-domain.md:58</code>, <code>03-grade-and-merge.puml:77</code>, <code>hooks.md:33</code>, <code>error-codes.md:27,33</code>, <code>staging_move.py</code>, <code>protected_path.py:111</code>, <code>check_tool_use_usecase.py:77-80</code>. Colour marks the difference; layout is unchanged.</footer>
+
+<script>
+(function () {
+  var KEY = 'review-pack-celestia-factory-2026-12-07-918-stable-gates-docs';
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { state = {}; }
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.review input[type="checkbox"]'));
+  var counter = document.getElementById('reviewed');
+  function refresh() { if (counter) counter.textContent = boxes.filter(function (b) { return b.checked; }).length; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} refresh(); }
+  boxes.forEach(function (b) {
+    b.checked = !!state[b.dataset.key];
+    b.addEventListener('change', function () { state[b.dataset.key] = b.checked; save(); });
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>
