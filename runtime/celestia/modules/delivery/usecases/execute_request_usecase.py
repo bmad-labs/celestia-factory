@@ -1156,7 +1156,7 @@ class ExecuteRequestUseCase:
 
         A Setup PR is the User's merge on `main`; the canon has its six `… → merged` rows and no `merging`
         one (AD-7, R14). It writes the single move, keeps the setup worktree the next dispatch or
-        `lab-destroy` owns, and never boards the Story as a runner merge.
+        `lab-destroy` owns, and boards the Story once when the move is new.
         """
         if setup_merged:
             if run.state is not None and self._merged(run, story_id, pr, sha, now):
@@ -1215,14 +1215,21 @@ class ExecuteRequestUseCase:
         Story is refused too.
         """
         recorded = setup_branches(load_worktrees(self._snapshots)[0]).get(story_id)
-        setup_merged = state.merged_at is not None and recorded is not None and state.head_branch == recorded
-        if not setup_merged and not branch_is_ours(story_id, state.head_branch):
+        if recorded is not None and state.head_branch == recorded:
+            if state.merged_at is not None:
+                return True
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"PR {state.number} comes from {recorded}, a setup branch; the runner never merges a "
+                "setup PR, because only the User merges to `main`",
+            )
+        if not branch_is_ours(story_id, state.head_branch):
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
                 f"PR {state.number} comes from {state.head_branch}, not from `story/{story_id}-…`; a "
                 "Story PR merges the Story it names",
             )
-        return setup_merged
+        return False
 
     def _merge_grade(self, story_id: str, pr: int, sha: str) -> Record:
         """`CF403` when this SHA has no grade, `CF401` when the grade it has does not allow a merge.

@@ -6239,6 +6239,8 @@ def test_should_answer_done_when_a_merged_setup_pr_comes_from_the_recorded_setup
     world.github.state = replace(world.github.state, state="MERGED", merged_at="2026-11-02T09:00:00Z")
     _seed_setup_branch(world)
     _seed_state(world.records, "validating", head)
+    worktree = world.home.work / "lab-1" / f"story-{GRADE_STORY}"
+    worktree.mkdir(parents=True)
 
     # Act
     result = world.target.execute(_merge_request(head))
@@ -6246,6 +6248,7 @@ def test_should_answer_done_when_a_merged_setup_pr_comes_from_the_recorded_setup
     # Assert
     assert result.to_data()["state"] == "accepted"
     assert [record.fields["to"] for record in _states(world)[1:]] == ["merged"]
+    assert worktree.exists() is True
 
 
 def test_should_refuse_cf101_when_an_open_setup_pr_is_asked_to_merge(tmp_path):
@@ -6260,6 +6263,9 @@ def test_should_refuse_cf101_when_an_open_setup_pr_is_asked_to_merge(tmp_path):
 
     # Assert
     assert result.to_data()["code"] == "CF101"
+    refused = _records_of(world.records, "request.refused")[0]
+    assert "setup branch" in refused.fields["message"]
+    assert "only the User merges to `main`" in refused.fields["message"]
 
 
 def test_should_refuse_cf101_when_a_setup_branch_is_not_the_story_s_recorded_branch(tmp_path):
@@ -6299,6 +6305,21 @@ stories:
 SETUP_REQUEST_SPEC = ".ai-aftifacts/implementation-artifacts/spec-4-2-set-the-stack-commands.md"
 
 
+class _MergedSetupPull:
+    """GitHub's answer for a squash merge whose head branch is the Story's setup branch."""
+
+    def __init__(self, state):
+        self.state = replace(
+            state, state="MERGED", merged_at="2026-11-02T09:00:00Z", head_branch="setup/stack"
+        )
+
+    def pull_for_commit(self, sha):
+        return 7
+
+    def read_pr(self, number):
+        return self.state
+
+
 def test_should_write_the_setup_done_when_the_delivery_manager_requests_sync_staging(tmp_path):
     # Arrange
     world = _world(
@@ -6309,6 +6330,17 @@ def test_should_write_the_setup_done_when_the_delivery_manager_requests_sync_sta
         ],
     )
     push_change(world.origin, "staging", "config/stack.toml", "staging\n", tmp_path / "conflict")
+    start = run_git("rev-parse", "main", cwd=world.origin).strip()
+    world.records.append(
+        "runs/4-2/state.jsonl",
+        Record.create(
+            "delivery-manager",
+            "run.state-changed",
+            "seed:4-2",
+            {"story_id": "4-2", "from": None, "to": "claimed", "lab_id": "lab-1", "sha": start},
+            NOW,
+        ),
+    )
     scratch = tmp_path / "setup-pr"
     run_git("clone", "--quiet", str(world.origin), str(scratch))
     run_git("checkout", "--quiet", "-b", "setup/stack", "origin/main", cwd=scratch)
@@ -6343,6 +6375,7 @@ def test_should_write_the_setup_done_when_the_delivery_manager_requests_sync_sta
         world.health,
         world.bus,
         YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=_MergedSetupPull(world.github.state),
     )
     world.bus.register(SyncStagingCommand, handler.execute)
 

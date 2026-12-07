@@ -253,6 +253,19 @@ def test_should_not_count_a_merged_setup_story_toward_the_parked_cap():
     assert refusal is None
 
 
+def test_should_count_only_parked_stories_when_a_merged_setup_story_fills_the_lab():
+    # Arrange
+    target = _claim
+    runs = (*_parked_stories(PARKED_STORIES_PER_LAB), Run("4-4", RunState.MERGED, LAB))
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal.code == STORY_NOT_READY
+    assert f"holds {PARKED_STORIES_PER_LAB} parked Stories" in refusal.detail
+
+
 def test_should_refuse_cf413_naming_the_lab_the_count_and_the_resume_when_two_other_stories_are_parked():
     # Arrange
     target = _claim

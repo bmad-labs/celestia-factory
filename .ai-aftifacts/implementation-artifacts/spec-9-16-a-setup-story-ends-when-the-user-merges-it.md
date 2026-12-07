@@ -211,8 +211,14 @@ Built on `feat/epic-9-reliability`. Gates, in order:
 
 - `ruff format --check`: `1176 files already formatted`.
 - `ruff check`: `All checks passed!`.
-- `pytest`: `6979 passed`.
+- `pytest`: `6987 passed`.
 - `node --test "installer/**/test_*.mjs"`: `37` pass.
+
+Round 1 fixes (`triage-9-16-r1.md`, `report-builder-9-16-fix1.md`): an untouched setup branch is no
+longer a merge; a failed launch removes its worktree and keeps only an owned branch and record; R14's
+`spec done` + run `validating` pair is tested; the notice names two open setup Stories and `and N more`;
+the unit spec copies even when the Story spec is missing; a post-push append fault keeps the sync; the
+cheap lows are fixed. R1-16-7's cost/board/retro difference is recorded in the fix report as accepted.
 
 Mutants in an exported copy, each red, then the copy removed:
 

@@ -305,7 +305,8 @@ class SyncStagingHandler:
 
         A squash merge keeps no branch commit in `main`'s history, so the content is the proof. A branch
         that is absent, or whose files differ, is not merged; a read fault answers False and the next
-        sync or the request retry reads again.
+        sync or the request retry reads again. A branch whose tip is already in `main`'s history answers
+        False too: that is also an untouched branch created at `main`, so the merged-PR proof decides.
         """
         try:
             tip = self._git.ref_sha(self._gate, f"refs/remotes/origin/{branch}")
@@ -315,8 +316,9 @@ class SyncStagingHandler:
             if base is None:
                 return False
             if base == tip:
-                # The branch tip is an ancestor of `main`: a normal merge, not only a squash.
-                return True
+                # True for a normal merge, but also for a branch created at `main` with no commit of its
+                # own. The content cannot tell those apart, so only the merged-PR proof may close it.
+                return False
             changed = self._git.changed_paths(self._gate, base, tip)
             if not changed:
                 return False
@@ -357,8 +359,8 @@ class SyncStagingHandler:
 
         The record is written after the push, so the log never claims a merge that `staging` does not
         hold. A Story with no run, or one already `merged`, writes nothing; a refused move is logged and
-        skipped, so one bad run never fails the sync. The key carries the pushed SHA, so a replay of the
-        same sync finds its record and writes no second one.
+        skipped, so one bad run never fails the sync. A replay finds the run already `merged` and writes
+        no second record; the key also names the pushed SHA for a reader.
         """
         for story_id, pr in merged:
             run = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id)))
@@ -381,16 +383,21 @@ class SyncStagingHandler:
                 fields["lab_id"] = moved.lab_id
             if pr is not None:
                 fields["pr"] = pr
-            self._records.append(
-                record_source(RUN_STATE, story_id=story_id),
-                Record.create(
-                    RUNNER,
-                    STATE_CHANGED,
-                    f"runner:setup-merged:{story_id}:{sha[:12]}",
-                    fields,
-                    self._now(),
-                ),
-            )
+            try:
+                self._records.append(
+                    record_source(RUN_STATE, story_id=story_id),
+                    Record.create(
+                        RUNNER,
+                        STATE_CHANGED,
+                        f"runner:setup-merged:{story_id}:{sha[:12]}",
+                        fields,
+                        self._now(),
+                    ),
+                )
+            except (FactoryError, OSError) as error:
+                # The push already landed; a lost record must not turn a successful sync into a refusal.
+                # The same key is retried by the next sync.
+                logger.warning("Story %s: the merged state did not write: %r", story_id, error)
 
     def _done_on(self, merge: Path, story_id: str) -> None:
         """One status-only `done` commit for one Story on the merge worktree; a spec that cannot be

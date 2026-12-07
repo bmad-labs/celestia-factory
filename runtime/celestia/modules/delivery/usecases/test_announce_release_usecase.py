@@ -135,6 +135,42 @@ def test_should_name_the_open_setup_story_and_its_pr_in_the_notice():
     assert "setup Story `6-2` (PR #80)" in item.fields["summary"]
 
 
+def test_should_represent_every_open_setup_story_when_three_are_open():
+    # Arrange
+    plan = StubPlan(
+        [EPIC],
+        [
+            _story("6-1", "epic-6", 1, "done"),
+            _story("todo-cli.setup-readme", "epic-6", 2, "in-review", kind="setup"),
+            _story("todo-cli.setup-gitignore", "epic-6", 3, "in-review", kind="setup"),
+            _story("todo-cli.setup-pr-template", "epic-6", 4, "draft", kind="setup"),
+        ],
+    )
+    target, records, _bus = _target(plan)
+    for story_id, pr in (("todo-cli.setup-readme", 80), ("todo-cli.setup-gitignore", 82)):
+        records.append(
+            f"runs/{story_id}/state.jsonl",
+            Record.create(
+                "delivery-manager",
+                "run.state-changed",
+                f"seed:{story_id}",
+                {"story_id": story_id, "from": None, "to": "parked", "lab_id": "lab-1", "pr": pr},
+                NOW,
+            ),
+        )
+
+    # Act
+    target.execute_loop()
+
+    # Assert
+    [item] = records.paths[inbox_log(DM)]
+    notice_text = item.fields["summary"]
+    assert "todo-cli.setup-readme" in notice_text
+    assert "todo-cli.setup-gitignore" in notice_text
+    assert "and 1 more" in notice_text
+    assert len(notice_text) <= 200
+
+
 def test_should_write_no_second_notice_when_the_setup_story_merges_later():
     # Arrange
     plan = StubPlan(
