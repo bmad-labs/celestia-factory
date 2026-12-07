@@ -24,6 +24,8 @@ CLOSED = "escalation.closed"
 ESCALATION_LABEL = "factory:escalation"
 RUNNER = "runner"
 DELIVERY_MANAGER = "delivery-manager"
+# The outcome the watch writes when the User closed the issue by hand: the question ended unanswered.
+ISSUE_CLOSED = "issue closed on GitHub"
 # A GitHub issue title is read in the list, so the question is cut to one line the User sees whole.
 QUESTION_TITLE_LIMIT = 120
 ELLIPSIS = "…"
@@ -124,11 +126,6 @@ def silver_escalations(records: Sequence[Record], pr: int) -> tuple[Escalation, 
         and escalation.pr == pr
         and escalation.opener == RUNNER
     )
-
-
-def open_silver_escalations(records: Sequence[Record], pr: int) -> tuple[Escalation, ...]:
-    """The `silver-review` Escalations of this PR that no close record ended, oldest first."""
-    return tuple(escalation for escalation in silver_escalations(records, pr) if escalation.is_watched)
 
 
 def deadline_text(moment: datetime) -> str:

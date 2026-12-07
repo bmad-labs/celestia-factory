@@ -2,7 +2,8 @@
 
 Date: 2026-12-07
 Source tree: `8f6a00d2` (Story 9.17 baseline, branch `feat/epic-9-reliability`)
-Status: **Applied.** Three detail edits, one clause checked and closed with no edit.
+Status: **Applied; final review open.** Three detail edits, one clause checked and closed with no
+edit. C1–C3 landed with Story 9.17; the build leader's approval record is still owed.
 Owner: the build leader. Writer: correct-course subagent.
 Trigger: planning Story 9.17 (`plan-9-17.md` §6 A–D; §8 risk 1 — the spec asks for design edits, the plan
 forbids them).
@@ -274,4 +275,4 @@ Success criteria:
 | 3. Artifact conflicts | Done — two docs and one record schema; PRD, spine, `epics.md` and `configuration.md` already state the behavior |
 | 4. Path forward | Done — direct adjustment, low effort, low risk |
 | 5. Proposal content | Done — this document and the review pack |
-| 6. Final review | Open — the build leader records approval; no User decision is required |
+| 6. Final review | Open — C1–C3 landed with Story 9.17; the build leader records approval; no User decision is required |

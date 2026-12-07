@@ -20,6 +20,7 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.escalation import (
     ESCALATION_LOG,
+    ISSUE_CLOSED,
     answered_by,
     closed_record,
     escalations_from,
@@ -149,10 +150,11 @@ class WatchGitHubUseCase:
         items: list[Record],
         openers: dict[str, str],
     ) -> tuple[int, FactoryError | None]:
-        """Every watched Escalation's new User comments; the count of issues actually read.
+        """Every watched Escalation's new User comments, then its state; the count of issues actually read.
 
-        An Escalation is read until it is closed: the User may answer again after the first answer, so
-        the follow-up question and its answer stay on the same issue (AC 1).
+        The comments are read before the state, so an answer the User posts and then closes the issue on
+        still reaches the inbox (AC 1). A closed issue then writes `escalation.closed` for its opener and
+        leaves the cursor, so the watch ends after the last answer.
         """
         seen = cursor(stored)
         read = 0
@@ -162,26 +164,6 @@ class WatchGitHubUseCase:
                 continue
             since = seen.get(escalation.issue)
             try:
-                state = self._github.issue_state(escalation.issue)
-            except FactoryError as error:
-                logger.warning("the state of issue %d did not read: %s", escalation.issue, error.message)
-                moved[escalation.issue] = since or escalation.opened_at
-                failure = failure or error
-                continue
-            if state.upper() == "CLOSED":
-                # The User may close the issue by hand: the question is answered nowhere, so the watch ends.
-                self._records.append(
-                    ESCALATION_LOG,
-                    closed_record(
-                        escalation,
-                        escalation.opener,
-                        "issue closed on GitHub",
-                        f"{escalation.opener}:escalation-closed:{escalation.id}:issue",
-                        now,
-                    ),
-                )
-                continue
-            try:
                 comments = self._github.issue_comments(escalation.issue)
             except FactoryError as error:
                 # One unreadable issue never hides the others; if every issue fails, the runner hears it.
@@ -189,7 +171,6 @@ class WatchGitHubUseCase:
                 moved[escalation.issue] = since or escalation.opened_at
                 failure = failure or error
                 continue
-            read += 1
             fresh = new_comments(comments, login, since)
             # A runner-opened Escalation's answer belongs to the DM, never to the id `runner`.
             reader = answered_by(escalation.opener)
@@ -200,6 +181,26 @@ class WatchGitHubUseCase:
                 items.append(item)
                 openers[reader] = USER_REPLY
             moved[escalation.issue] = last_seen(fresh, since or escalation.opened_at)
+            try:
+                state = self._github.issue_state(escalation.issue)
+            except FactoryError as error:
+                logger.warning("the state of issue %d did not read: %s", escalation.issue, error.message)
+                failure = failure or error
+                continue
+            read += 1
+            if state.upper() == "CLOSED":
+                # The User may close the issue by hand: the question is answered nowhere, so the watch ends.
+                self._records.append(
+                    ESCALATION_LOG,
+                    closed_record(
+                        escalation,
+                        escalation.opener,
+                        ISSUE_CLOSED,
+                        f"{escalation.opener}:escalation-closed:{escalation.id}:issue",
+                        now,
+                    ),
+                )
+                moved.pop(escalation.issue, None)
         return read, failure
 
     def _close_merged_silver(self, now: datetime) -> None:

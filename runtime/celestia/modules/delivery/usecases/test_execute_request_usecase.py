@@ -148,8 +148,9 @@ class FakeGitHub:
         return None
 
     def open_issue(self, request) -> Issue:
+        number = 77 + len([event for event in self.events if event[0] == "issue"])
         self.events.append(("issue", request.title, request.assignee))
-        return Issue(77, "https://github.com/acme/shop/issues/77")
+        return Issue(number, f"https://github.com/acme/shop/issues/{number}")
 
     def close_issue(self, number: int) -> None:
         self.closed.append(number)
@@ -3620,8 +3621,8 @@ def _rename(world, tmp_path, source, target, name, text=None):
     return _commit_and_push(world, scratch, f"rename {source}")
 
 
-def _gold_world(tmp_path, *, config=None, review_cycle=0, plan=None):
-    world = _world(tmp_path, config=config, plan=plan)
+def _gold_world(tmp_path, *, config=None, review_cycle=0, plan=None, records_wrapper=None):
+    world = _world(tmp_path, config=config, plan=plan, records_wrapper=records_wrapper)
     _story_head(world, tmp_path)
     _seed_reviewing(world.records, world.head, review_cycle=review_cycle)
     _seed_holdout(world.records, world.head)
@@ -4274,9 +4275,13 @@ def test_should_open_one_silver_review_escalation_when_the_grade_is_silver(tmp_p
     assert [number for number, _, _ in world.github.posted if number == 77] == []
 
 
-def _first_silver_grade(tmp_path):
+def _first_silver_grade(tmp_path, records_wrapper=None):
     """A Silver grade on one PR, then a second head and its evidence: the state a re-grade starts from."""
-    world = _gold_world(tmp_path, config=FakeConfig(always_review=("src/payments",)))
+    world = _gold_world(
+        tmp_path,
+        config=FakeConfig(always_review=("src/payments",)),
+        records_wrapper=records_wrapper,
+    )
     head = _push(world, tmp_path, "src/payments/refund.py", "REFUND = True\n", "payments")
     _seed_reviewing(world.records, head)
     _seed_holdout(world.records, head)
@@ -4422,6 +4427,38 @@ def test_should_leave_an_agents_silver_escalation_open_when_the_pr_merges(tmp_pa
     assert agents_silver.id not in [record.fields["escalation_id"] for record in _silver_closed(world)]
 
 
+def _close_silver(world, issue: int, outcome: str) -> None:
+    """Close the runner Silver record at `issue`, as the watch does when the User closes the issue."""
+    opened = _silver_opened_at(world, issue)
+    world.records.append(
+        "escalations.jsonl",
+        Record.create(
+            "runner",
+            "escalation.closed",
+            f"runner:silver-closed:{opened.id}:seed",
+            {"escalation_id": opened.id, "outcome": outcome},
+            NOW,
+        ),
+    )
+
+
+class FailFirstClose:
+    """The record store whose first `escalation.closed` append fails, as a full disk does."""
+
+    def __init__(self, records):
+        self._records = records
+        self.failed = False
+
+    def __getattr__(self, name):
+        return getattr(self._records, name)
+
+    def append(self, path, record):
+        if record.kind == "escalation.closed" and not self.failed:
+            self.failed = True
+            raise OSError("the record store is full")
+        return self._records.append(path, record)
+
+
 def _silver_opened_at(world, issue: int) -> Record:
     return next(
         record
@@ -4469,10 +4506,64 @@ def test_should_open_a_new_record_on_the_same_issue_when_a_superseded_sha_is_gra
     assert len(_events(world.github, "issue")) == issues_before
     newest = opened[-1]
     assert (newest.fields["issue"], newest.fields["sha"]) == (77, first)
+    ask = [body for number, body, _ in world.github.posted if number == 77]
+    assert len(ask) == 2
+    assert first[:12] in ask[-1]
     assert [record.fields["outcome"] for record in _silver_closed(world)] == [
         f"superseded by {second[:12]}",
         f"superseded by {first[:12]}",
     ]
+
+
+def test_should_open_a_new_issue_when_the_user_closed_the_silver_issue_before_the_next_sha(tmp_path):
+    # Arrange
+    world, second = _first_silver_grade(tmp_path)
+    _close_silver(world, 77, "issue closed on GitHub")
+
+    # Act
+    world.target.execute(_grade_request(second))
+
+    # Assert
+    assert len(_events(world.github, "issue")) == 2
+    [_, newest] = _silver_opened(world)
+    assert newest.fields["issue"] == 78
+    assert [body for number, body, _ in world.github.posted if number == 77] == []
+
+
+def test_should_close_the_superseded_record_when_the_close_failed_and_the_grade_is_retried(tmp_path):
+    # Arrange
+    world, second = _first_silver_grade(tmp_path, records_wrapper=FailFirstClose)
+    refused = world.target.execute(_grade_request(second))
+    assert refused.to_data()["code"] == ErrorCode.UNKNOWN.code
+
+    # Act
+    world.target.execute(
+        _grade_request(second, request_id=f"delivery-manager:request:grade:retry:{second[:12]}")
+    )
+
+    # Assert
+    assert [record.fields["outcome"] for record in _silver_closed(world)] == [f"superseded by {second[:12]}"]
+    assert len(_silver_opened(world)) == 2
+    assert len([body for number, body, _ in world.github.posted if number == 77]) == 1
+
+
+def test_should_not_reopen_a_silver_question_when_the_user_closed_its_issue(tmp_path):
+    # Arrange
+    world, _ = _first_silver_grade(tmp_path)
+    [first] = _silver_opened(world)
+    _close_silver(world, 77, "issue closed on GitHub")
+    _seed_reviewing(world.records, first.fields["sha"])
+
+    # Act
+    world.target.execute(
+        _grade_request(
+            first.fields["sha"], request_id=f"delivery-manager:request:grade:back:{first.fields['sha'][:12]}"
+        )
+    )
+
+    # Assert
+    assert len(_silver_opened(world)) == 1
+    assert [body for number, body, _ in world.github.posted if number == 77] == []
 
 
 def test_should_write_silver_naming_the_dependency_when_the_pr_adds_one(tmp_path):
