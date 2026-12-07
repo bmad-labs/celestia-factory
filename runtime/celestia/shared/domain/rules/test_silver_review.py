@@ -295,3 +295,68 @@ def test_should_leave_the_fence_out_when_the_flag_path_left_the_diff():
     # Assert
     assert "1. `always-review` at `src/payments/refund.py`" in body
     assert "```" not in body
+
+
+def test_should_print_the_package_in_the_flag_line_when_the_flag_has_a_subject():
+    # Arrange
+    target = review_comment
+    flag = RiskFlag("unplanned-dependency", "pyproject.toml", "ruff 0.17.3")
+
+    # Act
+    body = target(52, (flag,), {})
+
+    # Assert
+    assert "1. `unplanned-dependency` at `pyproject.toml`: ruff 0.17.3" in body
+
+
+def test_should_leave_the_flag_line_as_it_was_when_the_flag_has_no_subject():
+    # Arrange
+    target = review_comment
+
+    # Act
+    body = target(52, (DEPENDENCY,), {})
+
+    # Assert
+    assert "1. `unplanned-dependency` at `package.json`\n" in body
+
+
+def test_should_name_the_packages_in_the_recommendation_when_dependencies_are_unplanned():
+    # Arrange
+    target = escalation_context
+    flags = (
+        RiskFlag("unplanned-dependency", "pyproject.toml", "ruff 0.17.3"),
+        RiskFlag("unplanned-dependency", "pyproject.toml", "mypy 1.19.0"),
+    )
+    quotes = {"pyproject.toml": '+ ruff = "0.17.3"\n+ mypy = "1.19.0"'}
+
+    # Act
+    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, quotes)
+
+    # Assert
+    assert "Approve if ruff 0.17.3 is the dev tool you agreed" in context
+    assert "Approve if mypy 1.19.0 is the dev tool you agreed" in context
+
+
+def test_should_say_the_licence_is_not_in_the_lock_file_when_the_lock_has_none():
+    # Arrange
+    target = escalation_context
+    flag = RiskFlag("unplanned-dependency", "pyproject.toml", "ruff 0.17.3")
+
+    # Act
+    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", (flag,), {})
+
+    # Assert
+    assert "(licence: not in the lock file)" in context
+    assert "otherwise send it back and say which to drop" in context
+
+
+def test_should_name_the_licence_in_the_recommendation_when_the_flag_has_one():
+    # Arrange
+    target = escalation_context
+    flag = RiskFlag("unplanned-dependency", "package-lock.json", "is-even 1.0.0", "MIT")
+
+    # Act
+    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", (flag,), {})
+
+    # Assert
+    assert "(licence: MIT)" in context

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "P_ESCALATION_OPENED.schema.json",
   "title": "P_ESCALATION_OPENED",
-  "description": "A structured question to the User, as a GitHub issue assigned to the User (FR-17)",
+  "description": "A structured question to the User, as a GitHub issue assigned to the User (FR-17). Two `escalation.opened` records may share one `issue`: when a Silver PR is graded again at a new SHA, the runner posts the new question on the same issue and closes the earlier record with `escalation.closed` outcome `superseded by <sha12>`. The issue stays open until the PR merges or closes",
   "type": "object",
   "required": [
     "issue",

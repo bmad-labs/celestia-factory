@@ -251,6 +251,7 @@ from celestia.shared.domain.constants.timings import (
 from celestia.shared.domain.entities.config import Config
 from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
+from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.wiki_repository import WikiRepository
 from celestia.shared.domain.repositories.write_journal import WriteJournal
@@ -525,6 +526,7 @@ def build_runner(
             config_repository,
             github,
             wiki_files,
+            health,
             bus,
         )
         for timer, named in publishing_module.timer_entries(publishing).items():
@@ -1229,12 +1231,13 @@ def _publishing_controller(
     config: ConfigRepository,
     github: GitHubApi,
     wiki: WikiRepository,
+    health: HealthProblemRepository,
     bus: CommandBus,
 ) -> PublishingController:
     return PublishingController(
         PrepareStateUseCase(outside.git, app_token, repo, home.gate),
         PublishWikiUseCase(wiki, JsonWikiPublishRepository(home.wiki_publish_file), bus),
-        SyncBoardUseCase(records, snapshots, config, bus),
+        SyncBoardUseCase(records, snapshots, config, health, bus),
         CommitStateUseCase(
             outside.git,
             app_token,

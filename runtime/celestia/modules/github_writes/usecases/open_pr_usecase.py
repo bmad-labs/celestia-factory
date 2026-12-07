@@ -14,7 +14,7 @@ from celestia.shared.domain.repositories.config_repository import ConfigReposito
 from celestia.shared.domain.repositories.plan_repository import PlanRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
-from celestia.shared.domain.rules.board import BOARD, story_issue
+from celestia.shared.domain.rules.board import BOARD, board_owner_of, story_issue
 from celestia.shared.domain.rules.github_writes import (
     body_for,
     display_name_of,
@@ -227,7 +227,7 @@ class OpenPrUseCase:
         settings = self._config.load().factory
         return story_issue(
             self._snapshots.read(BOARD),
-            settings.user_github_login,
+            board_owner_of(settings.board_owner, settings.user_github_login),
             settings.board_project_number,
             request.story_id,
         )

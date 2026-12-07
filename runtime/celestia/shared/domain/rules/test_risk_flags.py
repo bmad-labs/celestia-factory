@@ -56,26 +56,29 @@ def test_should_raise_no_flag_when_no_path_matches_an_always_review_glob():
 
 
 @pytest.mark.parametrize(
-    ("path", "base", "head"),
+    ("path", "base", "head", "subject"),
     [
         (
             "package.json",
             '{"dependencies": {"left-pad": "^1.2.0"}}',
             '{"dependencies": {"left-pad": "^1.2.0", "is-even": "^1.0.0"}}',
+            "is-even ^1.0.0",
         ),
         (
             "pyproject.toml",
             '[project]\ndependencies = ["requests==2.31.0"]\n',
             '[project]\ndependencies = ["requests==2.31.0", "httpx==0.27.0"]\n',
+            "httpx 0.27.0",
         ),
         (
             "go.mod",
             "module example.com/app\n\nrequire example.com/foo v1.2.0\n",
             "module example.com/app\n\nrequire (\n\texample.com/foo v1.2.0\n\texample.com/bar v1.0.0\n)\n",
+            "example.com/bar 1.0.0",
         ),
     ],
 )
-def test_should_name_the_manifest_when_a_dependency_is_new_at_the_head(path, base, head):
+def test_should_name_the_manifest_when_a_dependency_is_new_at_the_head(path, base, head, subject):
     # Arrange
     manifests = {path: (base, head)}
 
@@ -83,7 +86,7 @@ def test_should_name_the_manifest_when_a_dependency_is_new_at_the_head(path, bas
     target = dependency_flags(manifests)
 
     # Assert
-    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, path),)
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, path, subject),)
 
 
 @pytest.mark.parametrize(
@@ -164,7 +167,7 @@ def test_should_raise_unplanned_dependency_when_the_blueprint_plans_the_dependen
     target = dependency_flags(manifests)
 
     # Assert
-    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "package.json"),)
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "package.json", "left-pad ^1.3.0"),)
 
 
 def test_should_name_breaking_schema_when_a_blocking_finding_names_a_migration():
@@ -315,26 +318,29 @@ def test_should_name_a_should_fix_finding_when_an_approve_verdict_still_holds_it
 
 
 @pytest.mark.parametrize(
-    ("path", "base", "head"),
+    ("path", "base", "head", "subject"),
     [
         (
             "uv.lock",
             '[[package]]\nname = "left-pad"\nversion = "1.2.0"\n',
             '[[package]]\nname = "left-pad"\nversion = "1.2.0"\n\n[[package]]\nname = "is-even"\nversion = "1.0.0"\n',
+            "is-even 1.0.0",
         ),
         (
             "go.sum",
             "example.com/foo v1.2.0 h1:aaa\nexample.com/foo v1.2.0/go.mod h1:bbb\n",
             "example.com/foo v1.2.0 h1:aaa\nexample.com/bar v1.0.0 h1:ccc\n",
+            "example.com/bar 1.0.0",
         ),
         (
             "package-lock.json",
             '{"packages": {"node_modules/left-pad": {"version": "1.2.0"}}}',
             '{"packages": {"node_modules/left-pad": {"version": "1.2.0"}, "node_modules/is-even": {"version": "1.0.0"}}}',
+            "is-even 1.0.0",
         ),
     ],
 )
-def test_should_name_the_lockfile_when_a_dependency_is_new_there(path, base, head):
+def test_should_name_the_lockfile_when_a_dependency_is_new_there(path, base, head, subject):
     # Arrange
     manifests = {path: (base, head)}
 
@@ -342,7 +348,7 @@ def test_should_name_the_lockfile_when_a_dependency_is_new_there(path, base, hea
     target = dependency_flags(manifests)
 
     # Assert
-    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, path),)
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, path, subject),)
 
 
 def test_should_raise_no_flag_when_a_lockfile_moves_a_dependency_compatibly():
@@ -402,7 +408,7 @@ def test_should_raise_one_when_the_package_is_not_listed():
     target = dependency_flags(manifests, ("requests",))
 
     # Assert
-    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "package.json"),)
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "package.json", "httpx ^0.27.0"),)
 
 
 def test_should_still_flag_a_major_upgrade_when_the_package_is_planned():
@@ -448,4 +454,68 @@ def test_should_keep_a_dot_distinct_when_the_plan_names_a_hyphen():
     target = dependency_flags(manifests, ("zope-interface",))
 
     # Assert
-    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "package.json"),)
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "package.json", "zope.interface ^7.0.0"),)
+
+
+def test_should_name_the_package_and_version_when_a_dependency_is_unplanned():
+    # Arrange
+    manifests = {
+        "pyproject.toml": (
+            "[project]\ndependencies = []\n",
+            '[project]\ndependencies = ["ruff==0.17.3"]\n',
+        )
+    }
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "pyproject.toml", "ruff 0.17.3"),)
+
+
+def test_should_raise_one_flag_per_package_when_a_manifest_adds_three():
+    # Arrange
+    manifests = {
+        "pyproject.toml": (
+            "[project]\ndependencies = []\n",
+            '[project]\ndependencies = ["ruff==0.17.3", "mypy==1.19.0", "pytest==9.2.0"]\n',
+        )
+    }
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert [flag.subject for flag in target] == ["ruff 0.17.3", "mypy 1.19.0", "pytest 9.2.0"]
+
+
+def test_should_name_the_licence_when_the_lock_file_holds_one():
+    # Arrange
+    manifests = {
+        "package-lock.json": (
+            '{"packages": {}}',
+            '{"packages": {"node_modules/is-even": {"version": "1.0.0", "license": "MIT"}}}',
+        )
+    }
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "package-lock.json", "is-even 1.0.0", "MIT"),)
+
+
+def test_should_hold_no_licence_when_the_manifest_names_none():
+    # Arrange
+    manifests = {
+        "pyproject.toml": (
+            "[project]\ndependencies = []\n",
+            '[project]\ndependencies = ["ruff==0.17.3"]\n',
+        )
+    }
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target[0].licence is None

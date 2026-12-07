@@ -115,6 +115,7 @@ class FakeGitHub:
     checked_shas: list[str] = field(default_factory=list)
     posted: list[tuple] = field(default_factory=list)
     written: dict[str, Comment] = field(default_factory=dict)
+    closed: list[int] = field(default_factory=list)
     ready_error: FactoryError | None = None
 
     def find_comment(self, number: int, key: str, review_thread: bool) -> Comment | None:
@@ -144,6 +145,9 @@ class FakeGitHub:
     def open_issue(self, request) -> Issue:
         self.events.append(("issue", request.title, request.assignee))
         return Issue(77, "https://github.com/acme/shop/issues/77")
+
+    def close_issue(self, number: int) -> None:
+        self.closed.append(number)
 
     def post_check_run(self, name, sha, external_id, title, summary) -> None:
         self.events.append(("check", name, sha, external_id, title, summary))
@@ -210,6 +214,7 @@ class FakeConfig:
                 max_labs=self.max_labs,
                 user_github_login=self.owner,
                 board_project_number=self.board_project,
+                board_owner=None,
                 always_review=self.always_review,
                 user_priorities_path=self.priorities,
             ),
@@ -3357,6 +3362,22 @@ def test_should_set_the_status_column_and_answer_done_when_the_board_has_the_sto
     ]
 
 
+def test_should_answer_done_with_no_gh_call_when_board_status_runs_with_no_board(tmp_path):
+    # Arrange
+    world = _world(tmp_path, plan=FakePlan((BOARD_STORY,)), config=FakeConfig(board_project=0))
+    world.snapshots.documents["board.json"] = {**BOARD_DOCUMENT, "project_number": 0}
+
+    # Act
+    result = world.target.execute(_board_request())
+
+    # Assert
+    [done] = _records_of(world.records, "request.done")
+    assert result.to_data()["outcome"] == "no board is set"
+    assert done.fields["outside_key"] == "board-status:1-2:off"
+    assert _events(world.github, "board_set_single_select") == []
+    assert list(world.health.open) == []
+
+
 def test_should_refuse_cf101_naming_the_columns_when_the_board_has_no_such_column(tmp_path):
     # Arrange
     world = _board_world(tmp_path)
@@ -4242,6 +4263,124 @@ def test_should_open_one_silver_review_escalation_when_the_grade_is_silver(tmp_p
         "Read every flag; approve only when its risk is acceptable" not in escalation.fields["recommendation"]
     )
     assert _events(world.github, "issue")[0][1].startswith(f"Approve merging PR {PR}?")
+    assert len(_events(world.github, "issue")) == 1
+    # The first question is the issue body; the comment path starts at the second grade (AC 2).
+    assert [number for number, _, _ in world.github.posted if number == 77] == []
+
+
+def _first_silver_grade(tmp_path):
+    """A Silver grade on one PR, then a second head and its evidence: the state a re-grade starts from."""
+    world = _gold_world(tmp_path, config=FakeConfig(always_review=("src/payments",)))
+    head = _push(world, tmp_path, "src/payments/refund.py", "REFUND = True\n", "payments")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+    world.target.execute(_grade_request(head))
+    second = _push(world, tmp_path, "src/payments/refund.py", "REFUND = False\n", "payments-again")
+    _seed_reviewing(world.records, second)
+    _seed_holdout(world.records, second)
+    _seed_verdict(world.snapshots, second)
+    return world, second
+
+
+def _silver_opened(world):
+    return [
+        record for record in world.records.records("escalations.jsonl") if record.kind == "escalation.opened"
+    ]
+
+
+def _silver_closed(world):
+    return [
+        record for record in world.records.records("escalations.jsonl") if record.kind == "escalation.closed"
+    ]
+
+
+def test_should_comment_on_the_open_silver_escalation_when_the_pr_is_graded_at_a_new_sha(tmp_path):
+    # Arrange
+    world, second = _first_silver_grade(tmp_path)
+
+    # Act
+    world.target.execute(_grade_request(second))
+
+    # Assert
+    assert len(_events(world.github, "issue")) == 1
+    assert len([number for number, _, _ in world.github.posted if number == 77]) == 1
+    last = [body for number, body, _ in world.github.posted if number == 77][-1]
+    assert second[:12] in last
+
+
+def test_should_close_the_earlier_escalation_as_superseded_when_a_new_sha_is_graded(tmp_path):
+    # Arrange
+    world, second = _first_silver_grade(tmp_path)
+    [first] = _silver_opened(world)
+
+    # Act
+    world.target.execute(_grade_request(second))
+
+    # Assert
+    [closed] = _silver_closed(world)
+    assert closed.fields["outcome"] == f"superseded by {second[:12]}"
+    assert closed.request_id == f"runner:escalation-superseded:{first.id}:{second[:12]}"
+    assert len(_silver_opened(world)) == 2
+
+
+def test_should_write_no_second_comment_or_close_when_the_same_sha_is_graded_twice(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path, config=FakeConfig(always_review=("src/payments",)))
+    head = _push(world, tmp_path, "src/payments/refund.py", "REFUND = True\n", "payments")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+    world.target.execute(_grade_request(head))
+    comments = len([body for number, body, _ in world.github.posted if number == 77])
+    opened = len(_silver_opened(world))
+
+    # Act
+    world.target.execute(_grade_request(head, request_id=f"delivery-manager:request:grade:again:{head[:12]}"))
+
+    # Assert
+    assert len([body for number, body, _ in world.github.posted if number == 77]) == comments
+    assert len(_silver_opened(world)) == opened
+    assert _silver_closed(world) == []
+
+
+def test_should_close_every_silver_escalation_of_the_pr_when_it_merges(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    for index in (1, 2):
+        world.records.append(
+            "escalations.jsonl",
+            Record.create(
+                "runner",
+                "escalation.opened",
+                f"runner:grade-escalation:{PR}:legacy-{index}",
+                {
+                    "issue": 77,
+                    "escalation_kind": "silver-review",
+                    "question": f"Approve merging PR {PR}? It is Silver.",
+                    "context": "One flag.",
+                    "options": ["Approve the merge", "Send it back to the Lab"],
+                    "recommendation": "Read every flag.",
+                    "default": "The PR waits; no merge runs.",
+                    "default_safe": True,
+                    "deadline": "2026-11-03T09:00:00Z",
+                    "pr": PR,
+                    "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+                },
+                NOW,
+            ),
+        )
+    sha = world.head
+
+    # Act
+    world.target.execute(_merge_request(sha))
+
+    # Assert
+    assert world.github.closed == [77, 77]
+    assert [record.fields["outcome"] for record in _silver_closed(world)] == [
+        f"PR {PR} merged at {sha[:12]}",
+        f"PR {PR} merged at {sha[:12]}",
+    ]
 
 
 def test_should_write_silver_naming_the_dependency_when_the_pr_adds_one(tmp_path):
@@ -4359,7 +4498,7 @@ def test_should_quote_two_flags_codes_and_two_recommendations_when_the_escalatio
     assert "2. `unplanned-dependency` at `uv.lock`" in context
     assert "httpx==0.27.0" in context
     assert '+name = "httpx"' in context
-    assert context.count("Confirm the package and its licence") == 2
+    assert context.count("Approve if httpx 0.27.0 is the dev tool you agreed") == 2
 
 
 def test_should_write_silver_naming_the_blocking_finding_when_the_verdict_holds_one(tmp_path):

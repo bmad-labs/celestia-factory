@@ -59,6 +59,7 @@ class FactorySettings:
     board_project_number: int
     claude_code_version: str
     max_labs: int = 5
+    board_owner: str | None = None
     active_term_set: str = "teyvat"
     always_review: tuple[str, ...] = ()
     open_iterm_on_start: bool = True

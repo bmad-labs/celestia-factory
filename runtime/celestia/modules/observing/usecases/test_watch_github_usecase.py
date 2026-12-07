@@ -23,7 +23,13 @@ from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.rules.escalation import ESCALATION_LOG
 from celestia.shared.domain.rules.inbox import inbox_log
-from celestia.shared.domain.types.github_objects import IssueComment, OpenPull, PullReview, UserIssue
+from celestia.shared.domain.types.github_objects import (
+    IssueComment,
+    OpenPull,
+    PullRequestState,
+    PullReview,
+    UserIssue,
+)
 from celestia.shared.files.repositories.json_snapshot_repository import JsonSnapshotRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.utils.error_codes import ErrorCode
@@ -32,6 +38,10 @@ from celestia.utils.factory_error import FactoryError
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 OPENED = datetime(2026, 11, 2, 8, 0, tzinfo=UTC)
 ANSWER = datetime(2026, 11, 2, 8, 30, tzinfo=UTC)
+FOLLOW_UP = datetime(2026, 11, 2, 8, 31, tzinfo=UTC)
+REPLY = datetime(2026, 11, 2, 8, 40, tzinfo=UTC)
+# One second past the answer: the answered comment is read, the follow-up is the only fresh one.
+ANSWERED_CURSOR = "2026-11-02T08:30:01Z"
 ISSUE = 57
 OPENER = "delivery-manager"
 DESIGNS = (
@@ -73,13 +83,27 @@ def _comment(
     author: str = "octocat",
     created_at: datetime = ANSWER,
     body: str = "",
+    issue: int = ISSUE,
 ) -> IssueComment:
     return IssueComment(
         number,
         author,
         created_at,
-        f"https://github.com/acme/shop/issues/{ISSUE}#issuecomment-{number}",
+        f"https://github.com/acme/shop/issues/{issue}#issuecomment-{number}",
         body,
+    )
+
+
+def _pr(number: int, state: str = "OPEN", merged_at: str | None = None) -> PullRequestState:
+    return PullRequestState(
+        number,
+        f"https://github.com/acme/shop/pull/{number}",
+        "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+        "story/5-8-x",
+        "staging",
+        state,
+        merged_at,
+        "a Story PR",
     )
 
 
@@ -208,13 +232,39 @@ def test_should_report_no_comment_when_the_factory_wrote_it(tmp_path):
     assert records.records(inbox_log(OPENER)) == []
 
 
-def test_should_report_nothing_when_the_escalation_was_answered(tmp_path):
+def test_should_write_a_user_reply_when_the_user_comments_again_on_an_answered_escalation(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_escalation(
+        records, issue=86, request_id="od:escalation:86", opener="operations-director", kind="rescue"
+    )
+    _answer(records, opener="operations-director")
+    follow_up = _comment(7450537902, author="celestia-factory[bot]", created_at=FOLLOW_UP, issue=86)
+    reply = _comment(7450537903, created_at=REPLY, body="2", issue=86)
+    github = FakeGitHub(comments={86: (follow_up, reply)})
+    snapshots = FakeSnapshots(_seen(86, ANSWERED_CURSOR))
+    woken = []
+    target = _target(records, github, snapshots=snapshots, woken=woken)
+
+    # Act
+    result = target.execute(WatchGitHubRequest())
+
+    # Assert
+    items = records.records(inbox_log("operations-director"))
+    assert [item.fields["item"] for item in items] == ["user-reply"]
+    assert items[0].fields["ref"] == reply.url
+    assert result.to_data()["ids"] == [items[0].id]
+    assert woken == [(WakeAgentCommand("operations-director", "user-reply"), 1)]
+
+
+def test_should_stop_reading_an_escalation_when_it_is_closed(tmp_path):
     # Arrange
     records = _records(tmp_path)
     _seed_escalation(records)
+    _closed(records)
     github = FakeGitHub(comments={ISSUE: (_comment(),)})
-    target = _target(records, github)
-    _answer(records)
+    snapshots = FakeSnapshots(_seen(ISSUE, ANSWERED_CURSOR))
+    target = _target(records, github, snapshots=snapshots)
 
     # Act
     target.execute(WatchGitHubRequest())
@@ -222,6 +272,99 @@ def test_should_report_nothing_when_the_escalation_was_answered(tmp_path):
     # Assert
     assert github.asked == []
     assert records.records(inbox_log(OPENER)) == []
+    assert snapshots.document["escalations"] == []
+
+
+def test_should_write_one_item_when_the_same_second_comment_is_read_twice(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_escalation(records)
+    _answer(records)
+    reply = _comment(1004, created_at=REPLY, body="2")
+    github = FakeGitHub(comments={ISSUE: (reply,)})
+    snapshots = FakeSnapshots()
+    woken = []
+    target = _target(records, github, snapshots=snapshots, woken=woken)
+    target.execute(WatchGitHubRequest())
+
+    # Act
+    _target(records, github, snapshots=snapshots, woken=woken).execute(WatchGitHubRequest())
+
+    # Assert
+    assert len(records.records(inbox_log(OPENER))) == 1
+    assert woken == [(WakeAgentCommand(OPENER, "user-reply"), 1)]
+
+
+def test_should_send_the_second_answer_to_the_dm_when_the_runner_opened_the_silver_escalation(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_escalation(
+        records,
+        issue=61,
+        request_id="runner:grade-escalation:51:3f9a1c2b7d4e",
+        opener="runner",
+        kind="silver-review",
+        links={"pr": 51, "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"},
+    )
+    _answer(records, opener="runner")
+    reply = _comment(5006, created_at=REPLY, body="2", issue=61)
+    github = FakeGitHub(comments={61: (reply,)})
+    snapshots = FakeSnapshots(_seen(61, ANSWERED_CURSOR))
+    woken = []
+    target = _target(records, github, snapshots=snapshots, woken=woken)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    [item] = records.records(inbox_log(OPENER))
+    assert (item.fields["to"], item.fields["ref"]) == ("delivery-manager", reply.url)
+    assert woken == [(WakeAgentCommand(OPENER, "user-reply"), 1)]
+
+
+def test_should_close_the_silver_escalation_when_its_pr_is_closed(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_silver(records)
+    github = FakeGitHub(pr_states={51: _pr(51, state="CLOSED")})
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert [record.fields["outcome"] for record in _closed_records(records)] == ["PR 51 closed"]
+    assert github.closed == [61]
+    assert github.asked == []
+    assert records.records(inbox_log(OPENER)) == []
+
+
+def test_should_close_the_silver_escalation_when_its_pr_merged(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_silver(records)
+    github = FakeGitHub(pr_states={51: _pr(51, state="MERGED", merged_at="2026-11-02T08:55:00Z")})
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    [closed] = _closed_records(records)
+    assert closed.fields["outcome"] == "PR 51 merged at 3f9a1c2b7d4e"
+
+
+def test_should_leave_the_silver_escalation_open_when_the_pr_read_fails(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_silver(records)
+    target = _target(records, FakeGitHub(pr_error=FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "cut")))
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert _closed_records(records) == []
 
 
 def test_should_report_nothing_when_the_config_does_not_load(tmp_path):
@@ -319,12 +462,49 @@ def test_should_read_the_other_issues_when_one_issue_does_not_read(tmp_path):
     assert [item.fields["ref"] for item in records.records(inbox_log(OPENER))] == [_comment().url]
 
 
-def _answer(records) -> None:
+def _answer(records, opener: str = OPENER) -> None:
     """The Escalation already answered, so its clock no longer runs."""
     fields = {"escalation_id": _opened_id(records), "decision_id": "0199a6f0-0300-7000-8000-000000000300"}
     records.append(
         ESCALATION_LOG,
-        Record.create(OPENER, "escalation.answered", "dm:escalation-answer:1", fields, ANSWER),
+        Record.create(opener, "escalation.answered", f"{opener}:escalation-answer:1", fields, ANSWER),
+    )
+
+
+def _closed(records) -> None:
+    """The Escalation closed, so the watch stops reading its issue."""
+    fields = {"escalation_id": _opened_id(records), "outcome": "Done"}
+    records.append(
+        ESCALATION_LOG,
+        Record.create(OPENER, "escalation.closed", f"{OPENER}:escalation-closed:1", fields, ANSWER),
+    )
+
+
+def _closed_records(records) -> list:
+    return [record for record in records.records(ESCALATION_LOG) if record.kind == "escalation.closed"]
+
+
+def _seen(issue: int, seen_until: str) -> dict:
+    """`github-watch.json` with one Escalation cursor at `seen_until`, as the last loop stored it."""
+    return {
+        "issues_since": "2026-11-02T08:00:00Z",
+        "main_sha": FakeGitHub().head,
+        "escalations": [{"issue": issue, "seen_until": seen_until}],
+        "silver_prs": [],
+        "plan_prs": [],
+        "updated_at": "2026-11-02T08:30:00Z",
+    }
+
+
+def _seed_silver(records, pr: int = 51, issue: int = 61) -> None:
+    """One runner-opened `silver-review` Escalation of that PR."""
+    _seed_escalation(
+        records,
+        issue=issue,
+        request_id=f"runner:grade-escalation:{pr}:3f9a1c2b7d4e",
+        opener="runner",
+        kind="silver-review",
+        links={"pr": pr, "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"},
     )
 
 
