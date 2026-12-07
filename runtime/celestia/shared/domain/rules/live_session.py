@@ -69,3 +69,28 @@ def live_dev_session(
         ),
         None,
     )
+
+
+def live_story_dev(
+    sessions: Iterable[Session],
+    story_id: str,
+    agent_id: str,
+    locks: SessionLockApi,
+    process: ProcessApi,
+) -> Session | None:
+    """The live Dev Agent whose entry names this Story, or None.
+
+    A read reasons about one Story, so an entry with no `story_id` is not its Dev: stopping that session
+    would take the Lab's Dev off another Story. The dispatch guard keeps `live_dev_session`'s wider
+    answer; only the read and its stop use this rule (R1-15-3).
+    """
+    return next(
+        (
+            session
+            for session in sessions
+            if session.agent_id == agent_id
+            and session.story_id == story_id
+            and is_live(session, locks, process)
+        ),
+        None,
+    )

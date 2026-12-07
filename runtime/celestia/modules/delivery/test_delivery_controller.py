@@ -278,3 +278,15 @@ def test_should_run_the_release_report_when_its_loop_entry_fires():
 
     # Assert
     assert release.loops == 1
+
+
+def test_should_run_the_setup_ready_announce_when_its_loop_entry_fires():
+    # Arrange
+    setup_ready = StubSetupReady()
+    target = _target(setup_ready=setup_ready)
+
+    # Act
+    target.setup_ready()
+
+    # Assert
+    assert setup_ready.loops == 1
