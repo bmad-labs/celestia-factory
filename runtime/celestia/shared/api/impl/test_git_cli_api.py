@@ -632,7 +632,7 @@ def test_should_remove_the_folder_and_the_admin_entry_when_worktree_remove_runs(
     assert str(story) not in run_git("worktree", "list", "--porcelain", cwd=gate)
 
 
-def test_should_refuse_a_dirty_worktree_when_worktree_remove_runs(tmp_path, origin):
+def test_should_remove_a_dirty_worktree_when_worktree_remove_runs(tmp_path, origin):
     # Arrange
     gate = tmp_path / "gate"
     target = GitCliApi()
@@ -642,13 +642,11 @@ def test_should_refuse_a_dirty_worktree_when_worktree_remove_runs(tmp_path, orig
     (story / "half-written.py").write_text("HALF = True\n")
 
     # Act
-    act = lambda: target.worktree_remove(story)
+    target.worktree_remove(story)
 
     # Assert
-    with pytest.raises(FactoryError) as raised:
-        act()
-    assert raised.value.error_code is ErrorCode.UNKNOWN
-    assert story.exists() is True
+    assert story.exists() is False
+    assert str(story) not in run_git("worktree", "list", "--porcelain", cwd=gate)
 
 
 def test_should_name_the_ignored_paths_when_worktree_ignored_runs(tmp_path, origin):

@@ -6195,6 +6195,88 @@ def test_should_grade_a_setup_pr_against_main_when_main_is_ahead_of_staging(tmp_
     assert grade.fields["failed_checks"] == []
 
 
+def _seed_setup_branch(world, branch="setup/stack"):
+    world.snapshots.documents["worktrees.json"] = {
+        "worktrees": [
+            {
+                "path": "/home/work/lab-1/story-5-6",
+                "kind": "setup",
+                "story_id": GRADE_STORY,
+                "branch": branch,
+                "head": "0" * 40,
+                "dirty": False,
+            }
+        ]
+    }
+
+
+def _seed_state(records, state, sha, story_id=GRADE_STORY):
+    records.append(
+        f"runs/{story_id}/state.jsonl",
+        Record.create(
+            "review-lead",
+            "run.state-changed",
+            f"seed:{story_id}:{state}",
+            {
+                "story_id": story_id,
+                "from": "building",
+                "to": state,
+                "lab_id": "lab-1",
+                "sha": sha,
+                "pr": PR,
+                "lab_loop": 0,
+                "review_cycle": 0,
+            },
+            NOW,
+        ),
+    )
+
+
+def test_should_answer_done_when_a_merged_setup_pr_comes_from_the_recorded_setup_branch(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    head = _story_head(world, tmp_path, branch="setup/stack")
+    world.github.state = replace(world.github.state, state="MERGED", merged_at="2026-11-02T09:00:00Z")
+    _seed_setup_branch(world)
+    _seed_state(world.records, "validating", head)
+
+    # Act
+    result = world.target.execute(_merge_request(head))
+
+    # Assert
+    assert result.to_data()["state"] == "accepted"
+    assert [record.fields["to"] for record in _states(world)[1:]] == ["merged"]
+
+
+def test_should_refuse_cf101_when_an_open_setup_pr_is_asked_to_merge(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    head = _story_head(world, tmp_path, branch="setup/stack")
+    _seed_setup_branch(world)
+    _seed_state(world.records, "validating", head)
+
+    # Act
+    result = world.target.execute(_merge_request(head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF101"
+
+
+def test_should_refuse_cf101_when_a_setup_branch_is_not_the_story_s_recorded_branch(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    head = _story_head(world, tmp_path, branch="setup/other")
+    world.github.state = replace(world.github.state, state="MERGED", merged_at="2026-11-02T09:00:00Z")
+    _seed_setup_branch(world, branch="setup/stack")
+    _seed_state(world.records, "validating", head)
+
+    # Act
+    result = world.target.execute(_merge_request(head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF101"
+
+
 SETUP_REQUEST_PLAN = f"""\
 version: 1
 work_units:

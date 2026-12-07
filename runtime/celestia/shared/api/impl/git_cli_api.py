@@ -103,14 +103,17 @@ class GitCliApi:
         self._local(path, ["worktree", "prune"])
 
     def worktree_remove(self, path: Path) -> None:
-        """Drop a Story worktree and its admin entry; git refuses when the tree is not clean (AD-8)."""
-        self._local(path, ["worktree", "remove", str(path)])
+        """Drop a Story worktree and its admin entry, with its uncommitted files (AD-8)."""
+        self._local(path, ["worktree", "remove", "--force", str(path)])
 
     def worktree_move(self, path: Path, worktree: Path, target: Path) -> None:
         self._local(path, ["worktree", "move", str(worktree), str(target)])
 
     def branch_create(self, path: Path, branch: str, start: str) -> None:
         self._local(path, ["branch", branch, start])
+
+    def branch_delete(self, path: Path, branch: str) -> None:
+        self._local(path, ["branch", "-D", branch])
 
     def worktree_detach(self, worktree: Path) -> None:
         self._local(worktree, ["checkout", "--quiet", "--detach"])

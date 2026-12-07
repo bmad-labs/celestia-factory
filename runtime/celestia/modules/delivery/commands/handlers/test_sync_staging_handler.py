@@ -28,7 +28,9 @@ from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.enums.escalation_kind import EscalationKind
+from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.rules.blueprint_section import section_hash
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.types.github_objects import PullRequestState
@@ -1659,6 +1661,110 @@ def test_should_merge_without_a_done_when_the_main_history_does_not_read(tmp_pat
     assert "status: ready-for-dev" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
     assert "config/stack.toml" in run_git("ls-tree", "-r", "--name-only", "staging", cwd=origin)
     assert git.pushes == ["staging"]
+
+
+def _seed_setup_run(records, sha, *, story_id="4-2", state="validating"):
+    """The setup Story's run at `state`, as the Lab left it before the User merged its PR."""
+    records.append(
+        f"runs/{story_id}/state.jsonl",
+        Record.create(
+            "delivery-manager",
+            "run.state-changed",
+            f"seed:{story_id}",
+            {"story_id": story_id, "from": None, "to": state, "lab_id": "lab-1", "sha": sha},
+            NOW,
+        ),
+    )
+
+
+def _sync_with_records(tmp_path, origin, first, records):
+    gate = tmp_path / "gate"
+    return _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+
+
+def test_should_write_the_merged_run_state_when_the_sync_writes_a_setup_done(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(tmp_path, sprint_text=_sprint())
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    target = _sync_with_records(tmp_path, origin, first, records)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.MERGED
+
+
+def test_should_write_no_second_merged_record_when_the_same_sync_runs_again(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(tmp_path, sprint_text=_sprint())
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    target = _sync_with_records(tmp_path, origin, first, records)
+
+    # Act
+    target.execute(SyncStagingCommand())
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    merged = [
+        record for record in records.records("runs/4-2/state.jsonl") if record.fields.get("to") == "merged"
+    ]
+    assert len(merged) == 1
+
+
+def test_should_write_no_merged_record_when_the_push_fails(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(tmp_path, sprint_text=_sprint())
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+
+    class RefusingPush(RecordingGit):
+        def push(self, worktree, branch, token):
+            raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "the remote is down")
+
+    gate = tmp_path / "gate"
+    target = _target(
+        RefusingPush(),
+        records=records,
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+
+    # Act
+    act = lambda: target.execute(SyncStagingCommand())
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.VALIDATING
+
+
+def test_should_move_a_parked_setup_story_to_merged_when_its_pr_merged_to_main(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(tmp_path, sprint_text=_sprint())
+    records = FakeRecords()
+    _seed_setup_run(records, first, state="parked")
+    target = _sync_with_records(tmp_path, origin, first, records)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.MERGED
 
 
 def test_should_write_the_setup_done_when_the_squash_subject_has_no_colon(tmp_path):

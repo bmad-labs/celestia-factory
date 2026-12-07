@@ -37,6 +37,12 @@ RUN_STATE_MOVES: dict[tuple[RunState | None, RunState], str] = {
     (RunState.PARKED, RunState.CLAIMED): "delivery-manager",
     (RunState.PARKED, RunState.MERGING): RUNNER,
     (RunState.MERGING, RunState.MERGED): RUNNER,
+    (RunState.CLAIMED, RunState.MERGED): RUNNER,
+    (RunState.BUILDING, RunState.MERGED): RUNNER,
+    (RunState.VALIDATING, RunState.MERGED): RUNNER,
+    (RunState.REVIEWING, RunState.MERGED): RUNNER,
+    (RunState.GRADING, RunState.MERGED): RUNNER,
+    (RunState.PARKED, RunState.MERGED): RUNNER,
     (RunState.MERGING, RunState.CLAIMED): "delivery-manager",
 }
 

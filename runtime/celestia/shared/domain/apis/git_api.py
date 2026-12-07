@@ -63,6 +63,10 @@ class GitApi(Protocol):
         """Create `branch` at `start` without checking it out, so the commit stays reachable."""
         ...
 
+    def branch_delete(self, path: Path, branch: str) -> None:
+        """`git branch -D <branch>`: drop a branch this dispatch made and then refused to use."""
+        ...
+
     def worktree_detach(self, worktree: Path) -> None:
         """Detach the worktree's HEAD, so the branch it held is free for another worktree."""
         ...

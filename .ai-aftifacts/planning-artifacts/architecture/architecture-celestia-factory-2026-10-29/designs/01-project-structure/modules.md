@@ -166,7 +166,7 @@ Story dispatch, privileged actions and grades (AD-6, AD-16, AD-20).
 | Item | Value |
 | --- | --- |
 | Controller | `DeliveryController`: JSON-RPC `agent.request`, `agent.board.status`, `hook.stop`; timer `loop` |
-| Writes | `run.build-result`, `run.state-changed` (`grading`, `merging`, `merged`), `grade.pr`, `grade.readiness`, `request.done`, `request.refused`, `lab.created`, `lab.destroyed`, `inbox.item` (PO and DM notices: `main` moved, Blueprint drift, retrospective due), `worktrees.json`; `done` commits, and the `approved_by` commit of a Plan PR |
+| Writes | `run.build-result`, `run.state-changed` (`grading`, `merging`, `merged`), `grade.pr`, `grade.readiness`, `request.done`, `request.refused`, `lab.created`, `lab.destroyed`, `inbox.item` (PO and DM notices: `main` moved, Blueprint drift, retrospective due, Release report), `worktrees.json`; `done` commits, and the `approved_by` commit of a Plan PR |
 
 ### Use cases
 
@@ -184,6 +184,7 @@ Story dispatch, privileged actions and grades (AD-6, AD-16, AD-20).
 | `DispatchStoryUseCase` | `DispatchStoryHandler` | Creates or reuses the Story worktree, touches epic context, sends `LaunchSessionCommand` for `lab-<n>-dev` with a first prompt of two lines: `Load the factory-dev skill and follow its boot read order.` (`first_prompt`), then AD-6's dispatch line — the flow form on a first run, the story spec path on a later run | `DispatchPresenter` |
 | `GradeReadinessUseCase` | `GradeReadinessHandler`; the `delivery` `loop` entry `readiness` on the fetched `origin/staging` tip | Grades `staging` (`readiness_grade`) after the check runs and the staging Holdout results settle, or after `READINESS_SETTLE_WINDOW`; writes `grade.readiness`; on a settled drop `WakeAgentCommand` to the DM | `GradePresenter` |
 | `AnnounceRetroUseCase` | `AnnounceRetroHandler` | FR-31: when the Story is its unit's last (`last_story_of_unit`), writes one `notice` to `delivery-manager` keyed `runner:retro:<unit>:<story-id>:<ending>`, naming `bmad-retrospective <target>` and the previous unit's retrospective that `origin/staging` holds; after commit one `WakeAgentCommand`, only when the item is new. A plan that does not read writes nothing | — |
+| `AnnounceReleaseUseCase` | timer `loop` (`delivery.release`) | FR-13: when every feature and fix Story of a work unit is `done` on `staging`, while a setup Story of that unit may still be open, writes one `notice` to `delivery-manager` keyed `runner:release:<unit>:<story_count>`, naming the tip's short SHA, the unit path and each open setup Story with its PR (from the Story's newest run record, omitted when none). A unit that holds only setup Stories is not ready. A repeat loop finds the key and writes no second notice, so a later setup merge writes nothing. A plan or tree that does not read writes nothing | — |
 
 ### Commands owned (handled here)
 
