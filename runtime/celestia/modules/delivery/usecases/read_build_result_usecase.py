@@ -39,12 +39,13 @@ from celestia.shared.domain.rules.build_result import (
     result_for_head,
 )
 from celestia.shared.domain.rules.inbox import ITEM, inbox_log, summary
-from celestia.shared.domain.rules.live_session import live_story_dev
+from celestia.shared.domain.rules.live_session import live_dev_session, live_story_dev
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.setup_worktree import (
     SETUP,
     load_worktrees,
     recorded_setup_branch,
+    recorded_worktree_branch,
 )
 from celestia.shared.domain.rules.story_spec import (
     PROJECT_SPECS,
@@ -142,6 +143,8 @@ class ReadBuildResultUseCase:
         # Evidence moved out of the worktree before the verdict, kept per Dev session's attempt for the
         # read that writes the result.
         self._evidence: dict[tuple[str, str], list[str]] = {}
+        # One warning per skipped fact, so a stalled run is explained without one line per tick.
+        self._warned: set[tuple[str, ...]] = set()
 
     def execute(self, session_id: str) -> BuildResultResponse:
         """`hook.stop`: a turn ended, so read the build of the Dev Agent session that ended.
@@ -206,11 +209,13 @@ class ReadBuildResultUseCase:
             return
         agent_id = f"{run.lab_id}-{DEV_AGENT}"
         live = live_story_dev(sessions, run.story_id, agent_id, self._locks, self._process) is not None
+        claim = self._claim(records)
         head = None
         if run.state is RunState.CLAIMED:
             # A fix-loop Dev may push without the `building` move (R21): the pushed head is the fact.
             # A run with no live Dev waits for the reconcile instead.
             if not live:
+                self._warn_unnamed_dev(run.story_id, agent_id, sessions)
                 self._forget_story(run.story_id)
                 return
             head = self._claimed_head(records, pushes, run)
@@ -223,16 +228,31 @@ class ReadBuildResultUseCase:
         if live and has_result(records, head):
             self._bus.execute(StopSessionCommand(agent_id, STORY_END))
         if run.state is RunState.CLAIMED:
-            self._write_building(run, head)
+            self._write_building(run, head, claim)
             records = self._records.records(path)
         elif run.state is not RunState.BUILDING:
             self._forget_story(run.story_id)
             return
         if head is None:
             head = self._head(run)
-        outcome = self._read(run.story_id, records, prove=True, live=live, pushes=pushes, head=head)
+        outcome = self._read(
+            run.story_id, records, prove=True, live=live, pushes=pushes, head=head, claim=claim
+        )
         if outcome is not None:
             self._bus.execute(StopSessionCommand(agent_id, STORY_END))
+
+    def _claim(self, records: Sequence[Record]) -> Record | None:
+        """The newest `claimed` move: one record per attempt, and its id keys the runner's own writes.
+
+        The pair `(head, claim id)` is what makes a re-claim at an unchanged head a new attempt: a
+        `parked → claimed` or `merging → claimed` move raises neither counter, so only the claim record
+        separates the attempt from the one before it (R2-15-2).
+        """
+        claim = None
+        for record in records:
+            if record.kind == STATE_CHANGED and record.fields.get("to") == CLAIMED:
+                claim = record
+        return claim
 
     def _claimed_head(self, records: Sequence[Record], pushes: Sequence[Record], run: Run) -> str | None:
         """The newest push of this Story's own branch after its newest claim, or None.
@@ -258,33 +278,69 @@ class ReadBuildResultUseCase:
             sha = record.fields.get("sha")
             if not isinstance(sha, str) or not sha or record.time <= claimed_at:
                 continue
-            if record.fields.get("branch") != own:
+            branch = record.fields.get("branch")
+            if branch != own:
+                # The Dev's push was seen and cannot be this Story's PR: say so once, or it looks lost.
+                self._warn_once(
+                    ("branch", run.story_id, sha, str(branch)),
+                    "%s: the push of %s at %s is not the Story's branch %s; no build result is read",
+                    run.story_id,
+                    branch,
+                    sha[:12],
+                    own,
+                )
                 continue
             if newest is None or record.time > newest.time:
                 newest = record
         return None if newest is None else str(newest.fields["sha"])
 
     def _own_branch(self, run: Run) -> str | None:
-        """The branch this Story's worktree holds, or None when it is not one of the Story's own.
+        """The branch `worktrees.json` recorded for this Story's worktree, or None.
 
-        A feature Story owns `story/<id>-…`; a setup Story owns only the `setup/<slug>` branch its
-        `worktrees.json` entry records. Any other branch the Dev may push is not the Story's PR branch.
+        The record is written at dispatch, before the Dev starts, and the refresh never changes it. The
+        live checkout is only where the Dev happens to be: a Dev that switched to `story/<id>-alt` still
+        has the recorded branch as its PR branch (R2-15-1). A feature Story owns `story/<id>-…`; a setup
+        Story owns only the `setup/<slug>` branch its entry records.
         """
         worktree = story_worktree(self._home.work, run.lab_id, run.story_id)
-        branch = self._git.current_branch(worktree)
+        document, _ = self._worktrees_document()
+        branch = recorded_worktree_branch(document, worktree)
         if branch is None:
             return None
-        document, _ = self._worktrees_document()
         setup = recorded_setup_branch(document, worktree)
         return branch if branch_is_ours(run.story_id, branch, setup) else None
 
-    def _write_building(self, run: Run, head: str) -> None:
+    def _warn_unnamed_dev(self, story_id: str, agent_id: str, sessions: list[Session]) -> None:
+        """Say once that the Lab's Dev entry names no Story, so a claimed run waits with a reason.
+
+        `live_story_dev` requires the entry to name this Story (R1-15-3); the wider rule still answers
+        the entry as live, so the reconcile will not re-dispatch while it runs. Naming that limit is the
+        only signal the run leaves until the session ends (R2-15-5).
+        """
+        entry = live_dev_session(sessions, story_id, agent_id, self._locks, self._process)
+        if entry is None or entry.story_id is not None:
+            return
+        self._warn_once(
+            ("dev", story_id, agent_id),
+            "%s: %s is live but names no Story; this claimed run waits for that session to end",
+            story_id,
+            agent_id,
+        )
+
+    def _warn_once(self, key: tuple[str, ...], text: str, *arguments: object) -> None:
+        """One warning per fact: a stalled run is explained without one line per tick."""
+        if key in self._warned:
+            return
+        self._warned.add(key)
+        logger.warning(text, *arguments)
+
+    def _write_building(self, run: Run, head: str, claim: Record | None) -> None:
         """Record the `claimed → building` move a live Dev's push proves but the Dev never wrote (R21).
 
-        The move is keyed on the head and both counters, so a replayed loop writes it once while a
-        send-back's no-op push, which starts a new Review Cycle, writes its own move instead of hitting
-        the earlier attempt's id (R1-15-1). A refusal or a failed append is logged and the read
-        continues, because a missing move must not hide a result.
+        The move is keyed on the head and the claim's own id, so a replayed loop writes it once while a
+        re-claim at the same head — even `parked → claimed` or `merging → claimed`, which raise neither
+        counter — writes its own move instead of hitting the earlier attempt's id (R2-15-2). A refusal or
+        a failed append is logged and the read continues, because a missing move must not hide a result.
         """
         try:
             moved = run.move(RunState.BUILDING, RUNNER, lab_id=run.lab_id)
@@ -304,7 +360,8 @@ class ReadBuildResultUseCase:
         }
         path = record_source(RUN_STATE, story_id=run.story_id)
         assert path is not None
-        request_id = f"{RUNNER}:building:{run.story_id}:{head}:{moved.lab_loop}:{moved.review_cycle}"
+        claim_id = claim.id if claim is not None else "claim"
+        request_id = f"{RUNNER}:building:{run.story_id}:{head}:{claim_id}"
         record = Record.create(RUNNER, STATE_CHANGED, request_id, fields, self._now())
         try:
             self._records.append(path, record)
@@ -343,6 +400,7 @@ class ReadBuildResultUseCase:
         live: bool = False,
         pushes: Sequence[Record] = (),
         head: str | None = None,
+        claim: Record | None = None,
     ) -> BuildOutcome | None:
         """One run's result, written and reported; None when this attempt is read already, not building,
         waiting for its PR, or a turn that ended before a build verdict.
@@ -370,6 +428,8 @@ class ReadBuildResultUseCase:
             attempt = self._attempt(story_id, run.lab_id, run.lab_loop)
             # A newer Dev session is the attempt now: every older key of this Story is stale (L1).
             self._forget_story(story_id, keep=attempt)
+        if claim is None:
+            claim = self._claim(records)
         baseline = baseline_revision(records)
         worktree = story_worktree(self._home.work, run.lab_id, story_id)
         if has_result(records, head):
@@ -409,9 +469,7 @@ class ReadBuildResultUseCase:
         # A worktree this read cannot inspect counts as uncommitted work: no HEAD means no commit to read.
         dirty = True if head is None else bool(self._git.status(worktree))
         evidence = self._kept_evidence(story_id, attempt, [])
-        record = self._write(
-            story_id, outcome, spec_path, head, baseline, dirty, evidence, run.lab_loop, run.review_cycle
-        )
+        record = self._write(story_id, outcome, spec_path, head, baseline, dirty, evidence, claim)
         self._evidence.pop((story_id, attempt), None)
         if record is None:
             return None
@@ -639,20 +697,20 @@ class ReadBuildResultUseCase:
         baseline: str | None,
         dirty: bool,
         evidence: list[str],
-        lab_loop: int,
-        review_cycle: int,
+        claim: Record | None,
     ) -> Record | None:
-        """One `run.build-result`, keyed by the attempt and its HEAD; None when the attempt has one already.
+        """One `run.build-result`, keyed by the attempt's HEAD and claim; None when it has one already.
 
-        The key carries both counters, so a re-dispatch that starts a new attempt at the same HEAD writes
-        its own result instead of colliding with the attempt before it (`CF104`): a Lab loop raises
-        `lab_loop`, and a Review Cycle send-back raises `review_cycle` while `lab_loop` stays (R1-15-1). A
-        repeat read of the same attempt answers the first record: `append` returns it when the content
-        matches, and a store that raises `CF104` for it is answered here with the record it already holds.
-        A run that ends with no commit still writes a record, so the reconcile stops re-dispatching it:
-        the schema needs a full SHA, so the missing one is git's null id and the `reason` names it.
+        The key carries the head and the claim record's id, so a re-claim at the same HEAD writes its own
+        result instead of colliding with the attempt before it (`CF104`): the counters alone miss
+        `parked → claimed` and `merging → claimed`, which raise neither (R2-15-2). A repeat read of the
+        same attempt answers the first record: `append` returns it when the content matches, and a store
+        that raises `CF104` for it is answered here with the record it already holds. A run that ends with
+        no commit still writes a record, so the reconcile stops re-dispatching it: the schema needs a full
+        SHA, so the missing one is git's null id and the `reason` names it.
         """
         head_sha = head or UNKNOWN_COMMIT
+        claim_id = claim.id if claim is not None else "claim"
         fields: dict[str, object] = {
             "story_id": story_id,
             "status": outcome.status,
@@ -669,7 +727,7 @@ class ReadBuildResultUseCase:
         record = Record.create(
             RUNNER,
             BUILD_RESULT,
-            f"{RUNNER}:build:{story_id}:{head_sha[:12]}:{lab_loop}:{review_cycle}",
+            f"{RUNNER}:build:{story_id}:{head_sha[:12]}:{claim_id}",
             fields,
             self._now(),
         )

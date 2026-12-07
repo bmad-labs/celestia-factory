@@ -88,9 +88,9 @@ imports the standard library and domain types only (D18).
   state.
 - `read_build_result_usecase.py:217` `_read`: same widening. A `claimed` run with no live Dev returns None,
   because `ReconcileRunsUseCase` re-dispatches it.
-- The guard that stops a double read already holds: `has_result(records, head)` (`:226`) returns early when
-  the head already has a result, so the re-dispatch's starting head (which carries the earlier
-  `in-review` result) writes nothing until the Dev commits.
+- The runner's own writes are keyed by the head and the claim record's id, so a re-dispatch at the same
+  head writes its own move and result, while a replay of one attempt answers the first records: the store
+  returns the first record of a repeated id whose content matches, and `has_result` resets at every claim.
 - `baseline_revision(records)` must name the re-dispatch's claim SHA, not the first claim. Check it in
   `shared/domain/rules/build_result.py` with a test; change it only if it reads the first claim.
 - The runner writes the `building` move itself for such a run, before the result: the canon row is now
@@ -99,7 +99,8 @@ imports the standard library and domain types only (D18).
   AD-11 reads `Dev Agent; the runner for a fix-loop head pushed without the move (R21)`. In code, allow the
   runner as a writer of `(RunState.CLAIMED, RunState.BUILDING)` in `RUN_STATE_MOVES`
   (`shared/domain/entities/run.py:22-36`); the writer column there may need a set of writers. Key the move
-  `runner:building:<story_id>:<head>`. The Validator's `building → validating` move then stays legal.
+  `runner:building:<story_id>:<head>:<claim id>`, so a re-claim at an unchanged head is its own attempt.
+  The Validator's `building → validating` move then stays legal.
 - The Stop-hook path `execute` (`:140-163`) calls `_read` with `prove=False`; it gains the same widening
   through `_read`, and the session lookup at `:157` already scopes it to the Dev's own Story.
 
@@ -136,7 +137,8 @@ imports the standard library and domain types only (D18).
 - The rule `validation_passed` lives in `shared/domain/rules/` and imports the standard library and domain
   types only (D18). Records, the registry, `git` and `gh` are read in the use cases.
 - Every write is keyed so a replayed loop writes nothing twice: the `building` move
-  `runner:building:<story_id>:<head>`, the PR comment marker `setup-ready:<story_id>:<sha>`.
+  `runner:building:<story_id>:<head>:<claim id>`, the `run.build-result`
+  `runner:build:<story_id>:<head12>:<claim id>`, the PR comment marker `setup-ready:<story_id>:<sha>`.
 
 ### Design decisions settled before the build
 
@@ -167,9 +169,9 @@ imports the standard library and domain types only (D18).
 
 Built on `feat/epic-9-reliability`. Gates, in order:
 
-- `ruff format --check`: `1180 files already formatted`.
+- `ruff format --check`: `1181 files already formatted`.
 - `ruff check`: `All checks passed!`.
-- `pytest`: `7070 passed` (`rc=0`).
+- `pytest`: `7107 passed` (`rc=0`).
 - `node --test "installer/**/test_*.mjs"`: `37` pass.
 
 Design checks from `designs/`: `check_gh.py` reports `commands 34, subcommands 18, problems 0`;
@@ -183,6 +185,14 @@ push; only the Story's own Dev counts as live; an open, non-draft PR into `main`
 merged/closed one is settled; the Stop hook reads the push log only for a `claimed` run; the runner's
 move takes a `cost.reading`. Mutants for R1-15-1..4 (and the push-read scope) each turned a named test
 red; details in `report-builder-9-15-fix1.md`.
+
+Round 2 fixes (`triage-9-15-r2.md`): the claimed head takes the branch `worktrees.json` recorded, not the
+live checkout; the move and result keys carry the claim record id, so `parked → claimed` and
+`merging → claimed` re-claims write their own result; the announce settles on the PR's comment marker and
+a PR seen open and gone; a push of another branch and a no-Story Dev entry each log one line. Recorded
+limits: a closed PR with no `pr` field and no open sighting is polled once per tick; a no-Story Dev entry
+holds its claimed run until the session ends; a partial validation reads as passed. Mutants for
+R2-15-1, R2-15-2 and R2-15-6 each turned a named test red; details in `report-builder-9-15-fix2.md`.
 
 Mutants in an exported copy (claimed read, building-move key, announce once) each turned a named test red;
 the copy was removed. Details in `report-builder-9-15.md`.
