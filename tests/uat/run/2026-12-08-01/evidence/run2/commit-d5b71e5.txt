@@ -1,0 +1,8 @@
+d5b71e5263767959cc479f956c0b211789a1d8fe
+---
+todo-cli.1: task store and the Python project the Quality Contract runs on
+
+Factory-Agent: lab-1-dev
+Factory-Role: dev
+---
+Co-Authored-By present: False

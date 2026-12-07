@@ -8,9 +8,12 @@ Done: all six Stories built and verified PASS on `feat/epic-9-reliability` — `
 9.20 UAT `2026-12-07-02` proved the full ring/health/Escalation on a seeded row; 9.19's live run proved
 the question block and the 8-block unsettled. The 9.19 G1/G2 registry-schema/sequence design edits still
 await the User (code does not depend on them).
-In progress: RETRO-9-05 journey run `2026-12-08-01` (run 1 void: the reset left 31 old issues; the
-fixture now closes issues/PRs; run 2 started from 0 open PRs/issues).
-Remaining: the journey result, the run summary/findings, the deferred sweep, and the branch report.
+Journey: **PASS** — RETRO-9-05 run `2026-12-08-01` (UJ-1, UJ-2 with defects, UJ-3; no operator
+workaround; max inter-record gap 9.7 min; 0 `turn.ended unsettled` in 235; `factory:release` #153).
+Findings J1–J7 are quality follow-ups; a `bmad-correct-course` proposal is being drafted.
+In progress: the findings proposal.
+Remaining: the deferred sweep and the branch report. The branch is local (`feat/epic-9-reliability`),
+not pushed or merged to `main`.
 Open for the User: approve the 9.19 design edits in
 `sprint-change-proposal-2026-12-07-9-19-registry-turn-fields.md` (G1 registry schema, G2 sequence diagram).
 The code does not depend on them; the build proceeds and the design drift is recorded. Also confirm the
