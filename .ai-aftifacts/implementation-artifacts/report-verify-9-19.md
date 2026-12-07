@@ -1,97 +1,82 @@
-# Verifier report — Story 9.19: Every turn ends with an outcome (fix round 1)
+# Verifier report — Story 9.19: Every turn ends with an outcome (fix round 2)
 
-Branch `feat/epic-9-reliability`. Base `216de3ea`; round-0 code `4bc27640`; fix code `74e0235e`; docs head
-`0e4234ad`. Gates and checks run at `0e4234ad`. Verdict: **PASS**.
+Branch `feat/epic-9-reliability`. Base `216de3ea`; round-1 code `74e0235e`; fix code `ea4ca7e0`; docs head
+`8cc25b25`. Gates and checks run on a pristine `git archive` of `8cc25b25`. Verdict: **PASS**.
 
 No product code, design file or test case was edited. One exported copy was made for the mutants and removed.
+A parallel round-3 patch appeared in the working tree during this pass, so the gates were re-run on the
+committed head, not the dirty tree.
 
-## Gates (repo root, in order)
+## Gates (pristine `8cc25b25`, repo root, in order)
 
 | # | Command | Result |
 | --- | --- | --- |
 | 1 | `uv run --no-project --with ruff==0.17.3 ruff format --check` | `1176 files already formatted` |
 | 2 | `uv run --no-project --with ruff==0.17.3 ruff check` | `All checks passed!` |
-| 3 | `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` | `6924 passed in 411.63s` (round-0 6906, +18) |
+| 3 | `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` | `6938 passed in 422.69s` (round-1 6924, +14) |
 | 4 | `node --test "installer/**/test_*.mjs"` | tests 37, pass 37, fail 0, cancelled 0 |
 
-Story 9.20's clocks tests, the sweep that shares `read_obligation_logs`: `119 passed`;
-`test_sweep_obligations_usecase.py` is unchanged in both rounds.
+Story 9.20's clocks tests, the sweep that shares `read_obligation_logs`: `119 passed`.
 
-## Round-1 rows R1-19-1 … R1-19-19
+## Round-2 rows R2-19-1 … R2-19-7
 
 | Row | Fix | Test that asserts it |
 | --- | --- | --- |
-| 1 | `no_outcome_reason` composes the closing clause first, then budgets the rows; `_rows_block` cuts a summary or drops a row with `and N more`, `MIN_ROW_WIDTH = 24`. | `test_should_stay_within_the_schema_limit…` (5 rows, 300-char summaries) asserts `celestia turn done`, `--reason`, `Decide the next step`, `len <= 2000`; `test_should_keep_every_row_key…` asserts every key stays and the 300-char summary is cut. Replay: `len 1852`, closing present, no summary survives whole. |
-| 2 | The 02:41:02 fixture holds the real `run.state-changed` claim at 02:40:48 and a synthetic 02:40:50 stop boundary (commented), `last_outcome_at = claim`; `STATE` names the real run log. | `test_should_block_the_dm_turn…` asserts the block, the item, `celestia turn done` and `turn_blocks == 1` at the boundary. |
-| 3 | Both request models keep `message[-MESSAGE_LIMIT:]` (last 20000). | `test_should_block_the_question_at_the_tail…` uses 26000 chars + tail question, asserts `len == 20000` and the question block; the stop model asserts `endswith(question)`. |
-| 4 | `question_reason(role)` and `may_escalate(role)`: `escalation open` only for DM, Review Lead, Operations Director; the other four get the SendMessage sentence. The use case passes `entry.role`. | `test_should_name_the_escalation_for_a_role_that_may_open_one`, `test_should_leave_the_escalation_out_for_a_role_that_may_not_open_one`, `test_should_hold_the_escalation_for_the_three_roles…`, and the use-case question test compares to `question_reason(Role.DELIVERY_MANAGER)`. |
-| 5 | The allow path returns before any record read; `_escalated` reads only `escalations.jsonl`; `_rows` runs only on a block (and again at the eighth block). | `test_should_read_no_log_when_the_outcome_allows_the_stop` (a `ReadingRecords` spy) asserts `reads == 0`. |
-| 6 | The transport marks `agent.turn.done`; the spec-named test now runs `EndTurnUseCase` + `NoteTurnOutcomeUseCase` before the check. | `test_should_allow_the_stop_when_turn_done_was_the_outcome`; socket-level `test_should_allow_the_turn_when_turn_done_was_the_outcome` in `test_runner_app.py`. |
-| 7 | `_moment` writes `last_stop_at`/`last_outcome_at` with `timespec="milliseconds"`; `_date` keeps seconds. | Registry test pins `…00.123Z` / `…00.987Z`; `test_should_allow_when_the_outcome_is_later_in_the_same_second` and `test_should_block_a_question_when_the_escalation_opened_before_the_stop` run a real `JsonRegistryRepository`. |
-| 8 | `_is_prose` drops thematic breaks, footnote definitions, pipe tables and headings before the last paragraph. | `test_should_find_a_question_when_a_horizontal_rule_follows_it`, `…footnote_definition_follows_it`, `…a_table_follows_it`. |
-| 9 | `runner_app.py` still passes `on_outcome`; the socket test pins the wiring. | `test_should_allow_the_turn_when_turn_done_was_the_outcome` asserts `target.server._on_outcome.__func__ is SessionsController.note_outcome` and `check["data"] == {}`. |
-| 10 | The set is pinned whole. | `test_should_hold_every_github_write…` asserts `outcomes == EXPECTED_OUTCOMES` (21) and `NOT_OUTCOMES` (14 reads, notes, housekeeping, `final-save`, `worktree.list`) is disjoint. |
-| 11 | The nine phrases are a literal test tuple. | `PHRASES` in `test_user_question.py` is literal; `test_should_find_a_question_when_the_paragraph_holds_a_handoff_phrase` is parametrized over all nine. |
-| 12 | `blocks: 8` and the one-record replay are asserted; a new test starts with an earlier row. | `test_should_write_turn_ended_unsettled…` asserts `blocks == 8`; `test_should_write_one_unsettled_record…`; `test_should_count_the_next_unsettled_number…` asserts `:2`. |
-| 13 | A foreign owned row must not reach the reason. | `test_should_name_the_open_items_and_turn_done…` adds a PO-owned inbox row and asserts its `item:<id>` is absent. |
-| 14 | `startup` and `resume` reset `turn_blocks`, `last_stop_at`, `last_outcome_at`; `/clear` rebind does the same; `compact` keeps them. | `test_should_clear_the_turn_blocks…` (`clear`), `test_should_reset_the_turn_state_when_a_resumed_session…` (`resume`; `startup` shares `RESET_SOURCES`), `test_should_keep_the_turn_state_when_a_compaction…`. |
-| 15 | The skill paragraph lists every outcome class. | `test_should_hold_the_turn_end_paragraph…` asserts all 13 classes, the `turn done` clause and the two warnings, in all 7 Roles. |
-| 16 | One registry snapshot: `sessions = tuple(self._registry.sessions())` feeds `_entry` and `_rows`. | Code inspection; the row asked for the fix, not a test. No second `sessions()` call remains. |
-| 17 | The hook app sends a shared-Role Stop to `hook.turn-check` with the four fields. | `test_should_check_the_turn_with_the_four_fields_when_a_shared_agents_pane_stops` asserts one call and the exact params (`background_tasks: 1`). |
-| 18 | `_moment_or_none` logs one warning for a non-string or unparseable value, then keeps the `started_at` fallback. | `test_should_warn_and_fall_back_when_a_turn_moment_does_not_parse` (`caplog`: "did not parse", `last_stop_at is None`). |
-| 19 | The spec's fail-open order is kept: a turn-check fault allows and the Dev read waits. | `test_should_allow_without_the_dev_read_when_the_turn_check_faults` asserts one call (`hook.turn-check`) and `(0, None)`; the docstring states the wait. |
+| 1 | The `/clear` rebind and the `startup`/`resume` reset write `last_stop_at = now`, `last_outcome_at = None`, `turn_blocks = 0`, so the escalation window starts at the new turn. | `test_should_clear_the_turn_blocks…` asserts `(0, NOW, None)`; `test_should_reset_the_turn_state_when_a_resumed…` the same; new check tests `test_should_block_a_post_clear_question_when_the_escalation_predates_the_clear` and `test_should_allow_a_post_clear_question_when_the_escalation_follows_the_clear`. |
+| 2 | Headings are prose: `_HEADING.sub("", stripped)` keeps the line without its `#` markers. | `test_should_find_a_question_when_the_last_block_is_a_heading` (`## Should I park it?` → blocks). |
+| 3 | One paragraph parser: ` ``` `/`~~~` fences toggled by type, four-space/tab indented code, `>` quotes, rules, footnote definitions and continuations, table lines with or without outer pipes, and inline quoted spans are removed; headings are prose. | `test_should_find_a_question_when_a_table_without_outer_pipes_follows_it`, `…footnote_with_a_continuation…`, `…tilde_fence…`, `…indented_code_block…`; negatives `…inside_a_tilde_fence`, `…inside_indented_code`, `…inside_an_inline_quote`. |
+| 4 | `_escalated` catches `FactoryError`, `OSError`, `KeyError`, `ValueError`, logs one warning and treats the log as no Escalation, so the question blocks. | `test_should_block_a_question_when_the_escalation_log_does_not_read` (`BrokenEscalations`, `caplog`: "counts as unanswered", question reason). |
+| 5 | The check takes one registry snapshot; `_entry` and `_rows` receive it. | `test_should_read_the_registry_once_when_the_turn_blocks` (`CountingRegistry`, `reads == 1`). |
+| 6 | `cut_for_turn(text, limit)`: when the dropped prefix leaves an open fence, the tail starts after the next marker of that type; both request models use it. | `test_should_move_the_tail_past_a_split_fence…` (26 kB, fence split) and `test_should_block_the_question_after_the_cut_when_it_splits_a_fence`. |
+| 7 | The eighth-block branch reuses the rows the no-outcome path built (`rows is None` sentinel); `turn_outcome.may_escalate` is gone, `question_reason` calls `escalation.may_escalate`, the same rule the runner refuses by. | `test_should_name_the_escalation_only_for_a_role_that_may_open_one` reads `question_reason` for the three Roles; `test_should_hold_every_github_write…` and the block tests stay green. No local helper remains. |
 
-Accepted/deferred: BH F9 and BH F13 are in `deferred-work.md` with blockers; EC F4 and EC F7 are accepted in
-`triage-9-19-r1.md`. No row is silently dropped.
+Accepted/deferred unchanged: BH F9 and BH F13 in `deferred-work.md`; EC F4 and EC F7 accepted in
+`triage-9-19-r2.md`. No row is silently dropped.
 
-## Mutants (exported copy at `74e0235e`, then removed)
+## Mutants (exported copy at `ea4ca7e0`, then removed)
 
 | Row | Mutant | Named test | Result |
 | --- | --- | --- | --- |
-| 1 | rebuild the reason as headline + full rows + closing, then cut at 2000 | `test_should_stay_within_the_schema_limit…` | RED, 1 failed |
-| 3 | `message[:MESSAGE_LIMIT]` in `check_turn_outcome_request.py` | `test_should_block_the_question_at_the_tail…` | RED, 1 failed |
-| 7 | `timespec="seconds"` in registry `_moment` | `test_should_allow_when_the_outcome_is_later_in_the_same_second`, `test_should_block_a_question_when_the_escalation_opened_before_the_stop` | RED, 2 failed |
-| 8 | stop dropping pipe-table lines in `_is_prose` | `test_should_find_a_question_when_a_table_follows_it` | RED, 1 failed |
+| 1 | `/clear` rebind writes `last_stop_at=None` | `test_should_clear_the_turn_blocks…` | RED, 1 failed |
+| 2 | drop heading lines instead of stripping the markers | `test_should_find_a_question_when_the_last_block_is_a_heading` | RED, 1 failed |
+| 3 | keep pipe lines as prose | `test_should_find_a_question_when_a_table_follows_it`, `…a_table_without_outer_pipes…` | RED, 2 failed |
 
 ## Design drift (still only G1/G2, unapplied)
 
-`git diff 216de3ea 0e4234ad -- designs .ai-aftifacts/planning-artifacts/architecture` is empty (0 paths); the
-working tree is clean there. At `0e4234ad`:
+`git diff 216de3ea 8cc25b25 -- designs .ai-aftifacts/planning-artifacts/architecture` is empty (0 paths).
+At `8cc25b25`:
 
 - **G1** — `registry-sessions.schema.json` still closes the entry (`"additionalProperties": false`) and names
   no `last_stop_at`, `last_outcome_at`, `turn_blocks`; `registry-sessions.jsonc:18` stops at `holdout_read`.
 - **G2** — `01-claim-and-build.puml:96` still shows `hook.stop` and `:100` still says the "2 s budget".
-- Recorded, not accidental: `sprint-change-proposal-2026-12-07-9-19-registry-turn-fields.md` (status
-  "Proposed — not applied"), `report-builder-9-19.md` and `report-builder-9-19-fix1.md`.
+- Recorded in `sprint-change-proposal-2026-12-07-9-19-registry-turn-fields.md` (status "Proposed — not
+  applied"), `report-builder-9-19.md` and `report-builder-9-19-fix2.md`.
 
 ## Store and shared reader
 
 - A throwaway `JsonlRecordRepository` with the shipped `02-factory-records` schemas appended and read back
   both `turn.ended` shapes: `(turn.ended, none, None)` and `(turn.ended, unsettled, 8)`.
-- `obligation_logs.py` is unchanged in round 1; the sweep's 9.20 tests stay green (119 passed).
+- `obligation_logs.py` is unchanged in round 2; the 9.20 clocks suite stays green.
 
 ## UAT readiness — `TC-9.19-01`
 
-Case `tests/uat/testcases/TC-9.19-01-every-turn-ends-with-an-outcome.md`; plan row `tests/uat/test-plan.md:647`
-(NOT RUN). Not run here.
+Case `tests/uat/testcases/TC-9.19-01-every-turn-ends-with-an-outcome.md` (unchanged in rounds 1 and 2); plan row
+`tests/uat/test-plan.md:647` (NOT RUN). Not run here.
 
 **Exact fixture needed:**
 
 - `factory-lab` up (`tart-box start`) and the court started from the GUI session (App key and keychain).
-- A five-Role court (`celestia status` names Architect, Delivery Manager, Dev, Operations Director, PO,
-  Review Lead, Validator as applicable) on the scratch product `$PRODUCT_ROOT`.
-- The scratch product holds **no ready Stories**, so no real pipeline starts during the case and the seeded
-  turn is the only work.
+- A five-Role court on the scratch product `$PRODUCT_ROOT` (`celestia status` names the shared Roles).
+- The scratch product holds **no ready Stories**, so no real pipeline starts and the seeded turn is the only
+  work.
 - **One seeded DM inbox item**: an unacked `SendMessage` from the App Validator to the Delivery Manager saying
-  a Story passed. No fixture script creates it; the Runner must write it through a session or seed the inbox
-  before scenario 1.
+  a Story passed. No fixture script creates it; the Runner must write it through a session or seed the inbox.
 - A deployed runtime that holds 9.19 (`hook.turn-check` in `sessions_module.py`), a run folder with
   `evidence/`, and the Claude Code 2.1.308 pin whose probes passed.
 
-Readiness: case, plan row, harness gate YES, transcript/records/argv observation, and `wait_until.sh` are in
-place. The only gap is the DM seed, which the case states as a Given but does not script. Session 3 needs the
-model to obey "never call a tool"; the case allows one retry. Start it after the three-lens round, not from
-this pass.
+Readiness: case, plan row, harness gate YES, transcript/records/argv observation and `wait_until.sh` are in
+place; the only gap is the DM seed, stated as a Given but not scripted. Scenario 3 needs the model to obey
+"never call a tool"; the case allows one retry. Start it after the round-3 review, not from this pass.
 
 ## Unverified by this pass
 
