@@ -149,11 +149,14 @@ answer `stopBlock` (`designs/05-claude-code-integration/hook-io.schema.json`), t
 
 ### AC 2: block a question to the User
 
-- Pure rule `shared/domain/rules/user_question.py`: `asks_the_user(text: str) -> bool`. True when the last
-  non-empty paragraph, with code fences, block quotes and trailing Markdown removed, either ends with `?` or
-  holds one of these, matched without regard to case: `should i`, `shall i`, `do you want`, `would you like`,
+- Pure rule `shared/domain/rules/user_question.py`: `asks_the_user(text: str) -> bool`. True when any prose
+  paragraph, with code fences, block quotes and trailing Markdown removed, either ends with `?` or holds one
+  of these, matched without regard to case: `should i`, `shall i`, `do you want`, `would you like`,
   `let me know`, `please confirm`, `can you confirm`, `your call`, `which do you prefer`. A question inside a
-  quoted message or a fenced block does not count. A model-judged prompt hook is out of scope.
+  quoted message or a fenced block does not count. Every prose paragraph is read, not the last one: in UAT
+  run `tests/uat/run/2026-12-07-03` scenario 2 the Review Lead asked its question in one paragraph and added
+  a closing sentence after it, so a last-paragraph rule allowed the turn. A model-judged prompt hook is out
+  of scope.
 - In `CheckTurnOutcomeUseCase`, apply it to `last_assistant_message` even when the turn has an outcome. It
   passes only if the session opened an Escalation in the turn: an `escalation.opened` record in
   `escalations.jsonl` with `agent == agent_id` and `time > last_stop_at`. Otherwise block with:
