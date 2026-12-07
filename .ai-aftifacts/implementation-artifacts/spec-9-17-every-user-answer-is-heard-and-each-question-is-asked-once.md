@@ -244,6 +244,12 @@ UAT: `TC-9.17-01` is **NOT RUN**; the leader runs it on `factory-lab`. The T13 `
 on the court is part of that run; `gh_write_command.READ_SUBCOMMANDS["pr"]` already allows `view`.
 Details: `report-builder-9-17.md`, `report-builder-9-17-fix1.md`, `report-builder-9-17-fix2.md`.
 
-Still open: the `04-egress-api/github.md:48` and `shared-domain.md` API-list detail for
-`issue_state`; `TC-9.17-01` scenario 3 still expects the old licence sentence (`not in the lock file`);
-the proposal's final-review approval record.
+Verifier: **PASS** at `7e470e15` on a pristine archive. Four gates pass (ruff format 1181; ruff check;
+pytest `7133 passed`; node `37 pass`); the state-before-comments, `mine[-1]` fallback and no-close-retry
+mutants are red. The `issue_state` design rows are applied (`github.md:49`, `shared-domain.md:132`;
+`check_gh.py` 35/18/0). The proposal is `Applied`.
+
+UAT `TC-9.17-01`: **NOT RUN as a standalone**; the final journey covers the live paths (a second answer,
+one Silver per PR, the package text, the PR-state skill, the board-0/org board). The `gh pr view`
+pre-flight needs the guest. Scenario 3's licence sentence is `licence: not in the lock file`, matching
+the shipped text.
