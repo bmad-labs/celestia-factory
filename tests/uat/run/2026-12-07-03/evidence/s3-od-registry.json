@@ -1,0 +1,31 @@
+{
+  "agent_id": "operations-director",
+  "role": "operations-director",
+  "session_id": "fd9ac8da-2db5-4007-89dc-64803edc7a11",
+  "display_name": "Asmoday",
+  "pid": 16599,
+  "window_id": "%4",
+  "marker": "n-3a3385a662350a57",
+  "runtime_sha": "fa027222be02f4fd1805423e1256721b0fb257e1",
+  "started_at": "2026-12-07T00:28:41Z",
+  "status": "idle",
+  "compactions": 0,
+  "compactions_unplanned": 0,
+  "messaging_socket": "/tmp/cc-socks/16599.sock",
+  "messaging_token": "a041f3dbf08f706380f422869e8819db",
+  "profile": {
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "autocompact_window": 1000000,
+    "active_compact_at": 0.7,
+    "active_compact_idle_min": 40,
+    "active_compact_idle_min_tokens": 100000,
+    "late_checkpoint_at": 0.9,
+    "checkpoint_wait_min": 10,
+    "max_compactions": 2,
+    "max_rss_mb": 6144,
+    "max_age_hours": 168
+  },
+  "last_stop_at": "2026-12-07T00:41:50.279Z",
+  "last_outcome_at": "2026-12-07T00:41:09.195Z"
+}

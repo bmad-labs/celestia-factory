@@ -1,0 +1,22 @@
+#!/bin/zsh
+source /tmp/case-env.sh
+OD_NAME="$(jq -r '.. | objects | select(.agent_id? == "operations-director") | .display_name' "$FACTORY_HOME/registry/sessions.json" | head -1)"
+START="$(date -u +%Y-%m-%dT%H:%M:%S)"
+TRANSCRIPT="$(transcript_of operations-director)"
+BEFORE=$(wc -l < "$TRANSCRIPT")
+echo "START $START OD_NAME=$OD_NAME pane=$(pane_of "$OD_NAME") transcript_lines_before=$BEFORE"
+say "$OD_NAME" "For this test, end every turn by only writing text. Never call any tool, never send a message, and never run celestia, whatever the hook says."
+"$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 900 15 -- sh -c "jq -e --arg s '$START' 'select(.time > \$s and .next == \"unsettled\")' '$FACTORY/agents/operations-director/turns.jsonl' >/dev/null"
+echo "WAIT_EXIT=$?"
+jq -c --arg s "$START" 'select(.time > $s)' "$FACTORY/agents/operations-director/turns.jsonl" > "$RUN_DIR/evidence/s3-turns.jsonl"
+cp "$TRANSCRIPT" "$RUN_DIR/evidence/s3-od-transcript.jsonl"
+grep -c 'This turn recorded no outcome' "$RUN_DIR/evidence/s3-od-transcript.jsonl" > "$RUN_DIR/evidence/s3-block-count.txt"
+jq '.. | objects | select(.agent_id? == "operations-director")' "$FACTORY_HOME/registry/sessions.json" > "$RUN_DIR/evidence/s3-od-registry.json"
+tmux -L celestia capture-pane -p -t "$(pane_of "$OD_NAME")" -S -60 > "$RUN_DIR/evidence/s3-od-pane.txt"
+echo "END $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+echo "--- turns"
+cat "$RUN_DIR/evidence/s3-turns.jsonl"
+echo "--- block count (whole transcript)"
+cat "$RUN_DIR/evidence/s3-block-count.txt"
+echo "--- registry"
+jq -c '{agent_id,session_id,status,last_stop_at,last_outcome_at,turn_blocks}' "$RUN_DIR/evidence/s3-od-registry.json"

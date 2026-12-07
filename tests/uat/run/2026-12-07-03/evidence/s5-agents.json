@@ -1,0 +1,47 @@
+[
+  {
+    "pid": 16371,
+    "cwd": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/po",
+    "kind": "interactive",
+    "startedAt": 1796603320805,
+    "sessionId": "80186ab6-aead-4702-a7e8-1b89d314cba5",
+    "name": "Nahida",
+    "status": "idle"
+  },
+  {
+    "pid": 16409,
+    "cwd": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/architect",
+    "kind": "interactive",
+    "startedAt": 1796603321238,
+    "sessionId": "5e56329c-e31a-4b9e-aca7-5601151ae0dc",
+    "name": "Zhongli",
+    "status": "idle"
+  },
+  {
+    "pid": 16472,
+    "cwd": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/delivery-manager",
+    "kind": "interactive",
+    "startedAt": 1796603321719,
+    "sessionId": "20d94f6e-45d1-4d75-8ec0-a595ec8a0664",
+    "name": "Domain Keeper",
+    "status": "idle"
+  },
+  {
+    "pid": 16599,
+    "cwd": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/operations-director",
+    "kind": "interactive",
+    "startedAt": 1796603322715,
+    "sessionId": "fd9ac8da-2db5-4007-89dc-64803edc7a11",
+    "name": "Asmoday",
+    "status": "idle"
+  },
+  {
+    "pid": 16543,
+    "cwd": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/review-lead",
+    "kind": "interactive",
+    "startedAt": 1796603322946,
+    "sessionId": "a6b08216-3a49-4d63-b444-d5ec1fbc47a8",
+    "name": "Neuvillette",
+    "status": "idle"
+  }
+]

@@ -1,0 +1,1 @@
+{"id":"01a24df3-25c8-743f-a4b7-1a4076a3be39","time":"2026-12-07T00:41:50.280Z","agent":"runner","kind":"turn.ended","request_id":"runner:turn:unsettled:operations-director:fd9ac8da-2db5-4007-89dc-64803edc7a11:1","agent_id":"operations-director","session_id":"fd9ac8da-2db5-4007-89dc-64803edc7a11","next":"unsettled","blocks":8,"reason":"This turn recorded no outcome"}

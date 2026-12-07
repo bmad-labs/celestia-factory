@@ -1,0 +1,9 @@
+== 0. stop the court and clear its worktrees ==
+The Factory runner is not running; run the command again in a minute
+== 1. main: deploy the runtime under test ==
+== 2. staging: seed the plan with no ready Story ==
+== 3. start the court on the deployed runtime ==
+Started on /Users/admin/uat/celestia-factory-test/.ai-aftifacts/planning-artifacts. Agents running: Nahida, Zhongli, Domain Keeper, Neuvillette, Asmoday. Skills: factory-architect: bmad-architecture ok; factory-architect: bmad-correct-course ok; factory-delivery-manager: bmad-retrospective ok; factory-dev: bmad-build-auto ok; factory-operations-director: bmad-deep-recon ok; factory-po: bmad-spec ok; factory-po: bmad-build ok; factory-po: bmad-correct-course ok; factory-po: bmad-create-epics-and-stories ok; factory-po: bmad-sprint-planning ok. Warning: the Blueprint has no spec; the Factory goes on without them. No health problem. Opened the Factory view in iTerm2 (Factory and Labs tabs).
+== 4. seed the DM's unacked App Validator item ==
+seeded /Users/admin/.celestia/bmad-labs-celestia-factory-test/gate/state/.factory/agents/delivery-manager/inbox.jsonl at 2026-12-07T00:08:12.000Z
+== setup done ==
