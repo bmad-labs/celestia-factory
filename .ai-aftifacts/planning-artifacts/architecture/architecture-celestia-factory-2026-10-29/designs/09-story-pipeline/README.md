@@ -10,6 +10,11 @@ generated). It follows the canon's run-state table and the sequences in [`../07-
 
 A Gold PR skips "User review" and goes from Grade straight to Merge.
 
+The Release report waits for the unit's feature and fix Stories only. The runner rings the DM when every one
+of them is `done` on `staging`, even while a setup Story of that unit is still open, and the notice names each
+open setup Story and its PR. A unit that holds only setup Stories is not ready. The retro notice keeps its own
+trigger: the unit's last Story in plan order (FR-13, RD-11).
+
 Each dashed box under a step is an exit. Every exit ends somewhere visible: back to Claim (a Lab loop or a Review
 Cycle, counted), a re-dispatch by the runner, a parked Story waiting for the User, or a fix Story first in the order.
 After 3 failed Lab loops (one replan) or 5 Review Cycles, the DM raises a rescue Escalation (FR-8, FR-11).

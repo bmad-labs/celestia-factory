@@ -128,6 +128,7 @@ from celestia.shared.domain.rules.risk_flags import (
     quality_flags,
     risk_flags,
 )
+from celestia.shared.domain.rules.setup_worktree import load_worktrees, setup_branches
 from celestia.shared.domain.rules.silver_review import (
     escalation_context,
     quoted,
@@ -1100,11 +1101,11 @@ class ExecuteRequestUseCase:
         run = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id)))
         # The branch proves the PR is this Story's before the merged short-circuit, so another Story's
         # merged PR answers `CF101` and writes no retrospective item.
-        self._story_branch(state, story_id)
+        setup_merged = self._story_branch(state, story_id)
         # AD-16's lookup: a PR that already merged answers done, and the last two steps a crash took with it
         # are written first, so the run never sits at `merging` with its worktree still on disk.
         if state.merged_at is not None:
-            return self._answer_merged(request, submitted, now, run, story_id, pr, sha)
+            return self._answer_merged(request, submitted, now, run, story_id, pr, sha, setup_merged)
         self._story_pr(state, story_id)
         grade = self._merge_grade(story_id, pr, sha)
         if state.head_sha != sha and not self._own_done_commit(state, story_id, sha):
@@ -1146,12 +1147,23 @@ class ExecuteRequestUseCase:
         story_id: str,
         pr: int,
         sha: str,
+        setup_merged: bool = False,
     ) -> Record:
         """A merged PR answers done, after the `merged` record and the worktree removal a crash may have lost.
 
         The retrospective command is sent whenever the answer is `merged`: a run already at `MERGED` wrote
         its record on the first call, and the item key makes this call write no second notice.
+
+        A Setup PR is the User's merge on `main`; the canon has its six `… → merged` rows and no `merging`
+        one (AD-7, R14). It writes the single move, keeps the setup worktree the next dispatch or
+        `lab-destroy` owns, and never boards the Story as a runner merge.
         """
+        if setup_merged:
+            if run.state is not None and self._merged(run, story_id, pr, sha, now):
+                self._board_merged(story_id)
+            self._retro(story_id, "merged")
+            self._summarize(story_id)
+            return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
         if run.state is RunState.MERGING:
             merging = run
         elif run.state is RunState.MERGED:
@@ -1194,18 +1206,23 @@ class ExecuteRequestUseCase:
                 f"`{STAGING_BRANCH}`",
             )
 
-    def _story_branch(self, state: PullRequestState, story_id: str) -> None:
-        """The head branch is this Story's own `story/<id>-` branch, or `CF101`.
+    def _story_branch(self, state: PullRequestState, story_id: str) -> bool:
+        """True when a merged PR comes from this Story's recorded `setup/` branch; a Story branch is False.
 
         A merged PR skips the rest of the shape check, so this runs first: a PR merged for another Story
-        must not ring that Story's retrospective.
+        must not ring that Story's retrospective. An open Setup PR still answers `CF101`, because only the
+        User merges to `main` (AD-24); a `setup/` branch the `worktrees.json` record does not give this
+        Story is refused too.
         """
-        if not branch_is_ours(story_id, state.head_branch):
+        recorded = setup_branches(load_worktrees(self._snapshots)[0]).get(story_id)
+        setup_merged = state.merged_at is not None and recorded is not None and state.head_branch == recorded
+        if not setup_merged and not branch_is_ours(story_id, state.head_branch):
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
                 f"PR {state.number} comes from {state.head_branch}, not from `story/{story_id}-…`; a "
                 "Story PR merges the Story it names",
             )
+        return setup_merged
 
     def _merge_grade(self, story_id: str, pr: int, sha: str) -> Record:
         """`CF403` when this SHA has no grade, `CF401` when the grade it has does not allow a merge.

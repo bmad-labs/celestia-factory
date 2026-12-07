@@ -45,6 +45,12 @@ CANON_MOVES = [
     (RunState.PARKED, RunState.CLAIMED, DM_ROLE),
     (RunState.PARKED, RunState.MERGING, "runner"),
     (RunState.MERGING, RunState.MERGED, "runner"),
+    (RunState.CLAIMED, RunState.MERGED, "runner"),
+    (RunState.BUILDING, RunState.MERGED, "runner"),
+    (RunState.VALIDATING, RunState.MERGED, "runner"),
+    (RunState.REVIEWING, RunState.MERGED, "runner"),
+    (RunState.GRADING, RunState.MERGED, "runner"),
+    (RunState.PARKED, RunState.MERGED, "runner"),
     (RunState.MERGING, RunState.CLAIMED, DM_ROLE),
     (RunState.CLAIMED, RunState.PARKED, DM_ROLE),
     (RunState.VALIDATING, RunState.PARKED, DM_ROLE),
@@ -131,6 +137,30 @@ def test_should_count_the_loop_when_the_move_is_one_lab_loop_or_one_review_cycle
     assert moved.cycles() == (lab_loop, review_cycle)
     assert (before, to) in LAB_LOOP_MOVES or moved.lab_loop == loops
     assert (before, to) in REVIEW_CYCLE_MOVES or moved.review_cycle == reviews
+
+
+def test_should_allow_the_runner_to_move_a_validating_run_to_merged():
+    # Arrange
+    target = Run(STORY, RunState.VALIDATING, LAB)
+
+    # Act
+    moved = target.move(RunState.MERGED, "runner")
+
+    # Assert
+    assert moved.state is RunState.MERGED
+
+
+def test_should_refuse_a_dev_move_to_merged():
+    # Arrange
+    target = Run(STORY, RunState.VALIDATING, LAB)
+
+    # Act
+    act = lambda: target.move(RunState.MERGED, "dev")
+
+    # Assert
+    with pytest.raises(RunMoveRefused) as refused:
+        act()
+    assert refused.value.code == NOT_OWNER
 
 
 def test_should_read_the_last_state_the_lab_and_both_counters_when_the_log_is_read():

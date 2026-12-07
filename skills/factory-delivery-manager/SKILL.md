@@ -108,7 +108,9 @@ Run one or two Labs until the User has tested the first Feature (v1). `max_labs`
 target: the runner refuses the request only above it.
 
 When the Story you claim is the last of its work unit, the runner rings the PO Agent to open the next
-unit's Plan PR: do not wait for it and do not open the plan yourself. Claim the next ready Story.
+unit's Plan PR: do not wait for it and do not open the plan yourself. Claim the next ready Story into a
+Lab only when that Lab's Dev session is idle: `celestia worktree list` shows no live Dev worktree, or the
+last Story's `build-result` is in. The runner refuses a dispatch while the Lab's Dev session still runs.
 
 The runner writes the Lab record and the Lab `general` Channel; you never write them.
 
@@ -400,8 +402,9 @@ Release report, not as a question.
 
 ## Release report
 
-A `notice` inbox item whose summary says every Story of a work unit is done means that unit is ready to
-try on `staging`. The runner found it; you write the report.
+A `notice` inbox item whose summary says every feature and fix Story of a work unit is done means that
+unit is ready to try on `staging`. The runner found it; you write the report. A setup Story never holds
+the report: the item names each setup Story still open and its PR.
 
 1. Read the unit at the item's `ref`, its summary (which names the tip's short SHA), its Story specs,
    and `app_start_command` in `.factory-runtime/config/factory.toml`. The specs say what the unit does;
@@ -426,7 +429,8 @@ The login screen and its sign-up flow now work on staging at `abc1234`.
 ```
 
 `## How to try it on staging` gives the `app_start_command`, the branch, and the shortest path to the
-new Feature. `## What to check` lists the behaviour the User should see, one line each.
+new Feature. `## What to check` lists the behaviour the User should see, one line each. It also lists
+each setup Story the item names as still open, with its PR, as "not yet on `main`".
 
 Use the User's words, not the Factory's. Never write a run state, a Lab name, a record id, a Story id
 in a record, or a `celestia` command. Quote code only when the User needs it to try the Feature.

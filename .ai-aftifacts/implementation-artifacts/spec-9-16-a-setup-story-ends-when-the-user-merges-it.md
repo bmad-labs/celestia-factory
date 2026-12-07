@@ -1,7 +1,7 @@
 ---
 id: '9.16'
 title: 'A setup Story ends when the User merges it'
-status: 'ready-for-dev'
+status: 'in-progress'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '8f6a00d2'
@@ -207,4 +207,27 @@ outside call goes through a fake of its `shared/domain/apis/` interface.
 
 ## Verification
 
-Not built.
+Built on `feat/epic-9-reliability`. Gates, in order:
+
+- `ruff format --check`: `1176 files already formatted`.
+- `ruff check`: `All checks passed!`.
+- `pytest`: `6979 passed`.
+- `node --test "installer/**/test_*.mjs"`: `37` pass.
+
+Mutants in an exported copy, each red, then the copy removed:
+
+- Drop `branch_delete` in the refused dispatch → the leftover-branch test finds
+  `refs/heads/setup/…` still in the fake.
+- Move `_write_merged_states` before the push → the push-failure test finds the run `merged`.
+- Count every Story in `ready_units` → the setup-open test answers `[]`.
+
+Design: the approved detail corrections C1–C4
+(`sprint-change-proposal-2026-12-07-9-16-release-docs.md`) are applied;
+`03-grade-and-merge.svg` is re-rendered (17 activate / 17 deactivate), and `check_states.py` reports
+25 / 4 / 5 edges. No design gap remains.
+
+AC 2 deviation: a merged PR from the Story's recorded `setup/` branch writes the single `merged` move.
+The canon has the six `… → merged` rows and no setup `… → merging` row, so no `merging` record is
+invented.
+
+UAT `TC-9.16-01` is not run by the builder; the leader's UAT runner owns the `factory-lab` run.

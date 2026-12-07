@@ -241,6 +241,18 @@ def _parked_stories(count, lab=LAB):
     return tuple(Run(f"4-{index + 3}", RunState.PARKED, lab) for index in range(count))
 
 
+def test_should_not_count_a_merged_setup_story_toward_the_parked_cap():
+    # Arrange
+    target = _claim
+    runs = (*_parked_stories(PARKED_STORIES_PER_LAB - 1), Run("4-4", RunState.MERGED, LAB))
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal is None
+
+
 def test_should_refuse_cf413_naming_the_lab_the_count_and_the_resume_when_two_other_stories_are_parked():
     # Arrange
     target = _claim
