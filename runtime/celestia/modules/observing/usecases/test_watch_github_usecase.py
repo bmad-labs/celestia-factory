@@ -368,8 +368,30 @@ def test_should_stop_watching_when_the_user_closes_the_issue(tmp_path):
     # Assert
     [closed] = _closed_records(records)
     assert (closed.agent, closed.fields["outcome"]) == (OPENER, "issue closed on GitHub")
-    assert github.asked == []
+    assert github.asked == [ISSUE]
     assert records.records(inbox_log(OPENER)) == []
+    assert snapshots.document["escalations"] == []
+
+
+def test_should_write_the_answer_then_close_when_the_user_comments_and_closes_the_issue(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_escalation(records)
+    reply = _comment(1004, created_at=REPLY, body="2")
+    github = FakeGitHub(comments={ISSUE: (reply,)}, issue_states={ISSUE: "CLOSED"})
+    snapshots = FakeSnapshots(_seen(ISSUE, ANSWERED_CURSOR))
+    woken = []
+    target = _target(records, github, snapshots=snapshots, woken=woken)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    [item] = records.records(inbox_log(OPENER))
+    assert (item.fields["item"], item.fields["ref"]) == ("user-reply", reply.url)
+    [closed] = _closed_records(records)
+    assert closed.fields["outcome"] == "issue closed on GitHub"
+    assert woken == [(WakeAgentCommand(OPENER, "user-reply"), 1)]
     assert snapshots.document["escalations"] == []
 
 

@@ -383,6 +383,28 @@ def test_should_read_each_comment_with_its_author_time_and_url_when_the_issue_is
     ]
 
 
+def test_should_read_the_issue_state_in_upper_case_when_the_watch_checks_it():
+    # Arrange
+    mock_run = FakeRun((0, json.dumps({"state": "closed"}), ""))
+    target = _target(mock_run)
+
+    # Act
+    state = target.issue_state(60)
+
+    # Assert
+    assert state == "CLOSED"
+    assert mock_run.argvs[0] == [
+        "gh",
+        "issue",
+        "view",
+        "60",
+        "--json",
+        "state",
+        "--repo",
+        "acme/shop",
+    ]
+
+
 def test_should_read_a_pull_request_with_its_branches_and_merge_time_when_the_merge_needs_them():
     # Arrange
     answer = json.dumps(

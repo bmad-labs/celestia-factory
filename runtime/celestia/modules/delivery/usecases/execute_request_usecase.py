@@ -89,6 +89,7 @@ from celestia.shared.domain.rules.decision import (
 )
 from celestia.shared.domain.rules.escalation import (
     ESCALATION_LOG,
+    ISSUE_CLOSED,
     closed_record,
     silver_escalations,
 )
@@ -622,10 +623,14 @@ class ExecuteRequestUseCase:
         records = self._records.records(ESCALATION_LOG)
         mine = silver_escalations(records, request.pr)
         earlier = tuple(escalation for escalation in mine if escalation.is_watched)
-        if any(escalation.sha == request.sha for escalation in earlier):
-            return
         short = request.sha[:GRADE_SHORT_SHA]
-        latest = earlier[-1] if earlier else (mine[-1] if mine else None)
+        if any(escalation.sha == request.sha for escalation in earlier):
+            # The ask landed on an earlier attempt and its close did not: retry the close alone.
+            self._close_superseded(
+                tuple(escalation for escalation in earlier if escalation.sha != request.sha), short, now
+            )
+            return
+        latest = earlier[-1] if earlier else None
         generation = len([escalation for escalation in mine if escalation.sha == request.sha])
         self._bus.execute(
             OpenEscalationCommand(
@@ -655,16 +660,29 @@ class ExecuteRequestUseCase:
         """Ask again at a SHA whose Silver question was superseded, on the same issue (AC 2).
 
         A grade record is immutable, so a re-grade at the same SHA answers the first grade; the question
-        it asked may already be closed as superseded. The ask repeats on the issue the first one named, and
-        the record that stayed open at another SHA closes, so one PR still has one open question.
+        it asked may already be closed as superseded. The ask repeats on the issue the first one named,
+        and the record that stayed open at another SHA closes, so one PR still has one open question. A
+        record the User or a merge ended is not reopened, and an issue the User closed gets a new one.
         """
         records = self._records.records(ESCALATION_LOG)
         mine = silver_escalations(records, pr)
         at_sha = tuple(escalation for escalation in mine if escalation.sha == sha)
-        if not at_sha or any(escalation.is_watched for escalation in at_sha):
+        if not at_sha:
             return
         previous = at_sha[-1]
         short = sha[:GRADE_SHORT_SHA]
+        if previous.is_watched:
+            self._close_superseded(
+                tuple(escalation for escalation in mine if escalation.is_watched and escalation.sha != sha),
+                short,
+                now,
+            )
+            return
+        if previous.closed is None or not str(previous.closed.fields.get("outcome", "")).startswith(
+            "superseded by"
+        ):
+            return
+        issue = None if _user_closed(mine, previous.issue) else previous.issue
         self._bus.execute(
             OpenEscalationCommand(
                 agent_id=RUNNER,
@@ -680,7 +698,7 @@ class ExecuteRequestUseCase:
                 story_id=previous.story_id,
                 pr=pr,
                 sha=sha,
-                issue=previous.issue,
+                issue=issue,
             )
         )
         self._close_superseded(
@@ -2341,6 +2359,16 @@ class ExecuteRequestUseCase:
             self._bus.execute(WakeAgentCommand(agent_id, OUTCOME))
         except Exception as error:  # noqa: BLE001 -- the item is written; the tick rings again (D16)
             logger.warning("%s: the request-outcome wake failed: %r", agent_id, error)
+
+
+def _user_closed(escalations: Sequence[Escalation], issue: int) -> bool:
+    """True when a record at `issue` was closed because the User closed the issue by hand."""
+    return any(
+        escalation.issue == issue
+        and escalation.closed is not None
+        and escalation.closed.fields.get("outcome") == ISSUE_CLOSED
+        for escalation in escalations
+    )
 
 
 def _instant(text: str) -> datetime | None:
