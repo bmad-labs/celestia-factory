@@ -39,11 +39,12 @@ def controller(
     home: FactoryHome,
     doorbell: DoorbellApi,
     branch_of: Callable[[Path], str],
+    scratchpad_root: Path,
 ) -> GuardingController:
     """The controller of one hook process, with the stores the Role hooks read and write."""
     return GuardingController(
         CheckSessionStartUseCase(registry, runner, home),
-        CheckToolUseUseCase(runner, spool, paths, branch_of=branch_of),
+        CheckToolUseUseCase(runner, spool, paths, branch_of=branch_of, scratchpad_root=scratchpad_root),
         WatchDoorbellUseCase(registry, home),
         RingDoorbellUseCase(registry, doorbell),
         ReportStopFailureUseCase(runner),

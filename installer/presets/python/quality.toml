@@ -15,7 +15,7 @@ rule = "min"
 threshold = 80                                # percent of changed lines covered
 
 [checks.duplication]
-command = "npx jscpd . --reporters json; jq -r '.statistics.total.percentage' report/jscpd-report.json"
+command = "npx jscpd . --ignore \"**/.venv/**,**/.claude/**,**/.factory-runtime/**,**/_bmad/**,**/.ai-aftifacts/**,**/report/**,**/.git/**\" --reporters json; jq -r '.statistics.total.percentage' report/jscpd-report.json"
 rule = "no-new"
 
 [checks.architecture]

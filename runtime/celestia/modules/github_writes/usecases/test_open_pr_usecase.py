@@ -398,9 +398,9 @@ def test_should_name_the_gaps_and_the_always_review_areas_when_the_po_opens_a_pl
 
     # Assert
     body = github.pulled[0].body
-    assert "**Gaps**\n\n## Decided\nFour Stories." in body
+    assert "## Decided\nFour Stories." in body
     assert "**Always review**\n\n- `src/auth/**`\n- `db/migrations/**`" in body
-    assert body.index("**What I understood**") < body.index("**Gaps**") < body.index("**Always review**")
+    assert body.index("**What I understood**") < body.index("## Decided") < body.index("**Always review**")
 
 
 def test_should_say_that_no_area_is_named_when_the_config_sets_none(tmp_path):

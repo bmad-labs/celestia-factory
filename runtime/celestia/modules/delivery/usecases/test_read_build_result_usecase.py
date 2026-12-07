@@ -40,6 +40,7 @@ VALIDATOR_ID = "lab-1-validator"
 SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
 BASELINE = "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567"
 HEAD = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+FLIP = "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d"
 NOW = datetime(2026, 11, 3, 8, 0, tzinfo=UTC)
 BRANCH = f"story/{STORY}-build"
 ARTIFACTS = ".ai-aftifacts/implementation-artifacts"
@@ -350,6 +351,32 @@ def test_should_write_one_in_review_result_when_the_dev_agent_stops(tmp_path):
     assert result.fields["dirty"] is False
     assert "reason" not in result.fields
     assert answer.to_data() == {}
+
+
+def test_should_write_one_in_review_result_when_done_is_followed_by_the_flip_commit(tmp_path):
+    # Arrange: the override's first commit reads `done` while its Dev session is still live (R23).
+    session = make_session(DEV_ID, Role.DEV, SESSION, 48211, story_id=STORY)
+    git = _read_git(head=HEAD, files=_files(head=HEAD, status="done"))
+    case = _case(
+        tmp_path,
+        {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building")]},
+        sessions=[session],
+        locks=FakeLocks(held=(SESSION,)),
+        git=git,
+        github=FakeBuildGitHub(head=FLIP),
+    )
+
+    # Act: the hook reads the `done` commit, the flip lands, and the loop reads it.
+    case.target.execute(SESSION)
+    git.refs["HEAD"] = FLIP
+    git.refs[f"origin/{BRANCH}"] = FLIP
+    git.files.update(_files(head=FLIP, status="in-review"))
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["head"]) == ("in-review", FLIP)
+    assert all("no flip to in-review" not in record.fields.get("reason", "") for record in case.results())
 
 
 def test_should_read_the_setup_spec_from_the_worktree_when_the_flip_is_uncommitted(tmp_path):

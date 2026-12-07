@@ -15,7 +15,7 @@ from celestia.shared.domain.constants.alerts import (
 )
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.gh_write_command import GhCommand, gh_command
-from celestia.shared.domain.rules.protected_path import inside_worktree, may_write
+from celestia.shared.domain.rules.protected_path import inside_worktree, is_own_scratchpad, may_write
 from celestia.shared.domain.types.guard_paths import GuardPaths
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -45,12 +45,15 @@ class CheckToolUseUseCase:
         paths: GuardPaths,
         new_request_id: Callable[[], str] = lambda: str(uuid.uuid4()),
         branch_of: Callable[[Path], str] = lambda _: "",
+        *,
+        scratchpad_root: Path,
     ) -> None:
         self._runner = runner
         self._spool = spool
         self._paths = paths
         self._new_request_id = new_request_id
         self._branch_of = branch_of
+        self._scratchpad_root = scratchpad_root
 
     def execute(self, request: CheckToolUseRequest) -> HookDecisionResponse:
         if request.tool_name == PANE_QUESTION_TOOL:
@@ -75,6 +78,9 @@ class CheckToolUseUseCase:
     def _check_write(self, request: CheckToolUseRequest) -> HookDecisionResponse:
         branch = self._branch_of(request.worktree)
         for path in request.paths():
+            # Claude Code tells every session to keep temporary files in its own scratchpad (R4).
+            if is_own_scratchpad(Path(path), request.worktree, request.session_id, self._scratchpad_root):
+                continue
             if not inside_worktree(request.worktree, Path(path)):
                 self._report(request, RULE_PROTECTED_PATH, path)
                 return HookDecisionResponse.denied(ErrorCode.OUTSIDE_WORKTREE)

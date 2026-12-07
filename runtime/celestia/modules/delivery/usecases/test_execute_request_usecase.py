@@ -5070,6 +5070,51 @@ def test_should_refuse_cf402_and_stop_at_merging_when_staging_moved_by_a_product
     assert _story_merge_events(world) == ([], [])
 
 
+def test_should_merge_a_story_pr_when_staging_moved_only_by_a_plan_pr(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    push_change(world.origin, "staging", PLAN_INDEX, STAGING_PLAN + "# a later Plan PR\n", tmp_path / "moved")
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["outcome"].startswith(f"PR {PR} squash-merged")
+    assert len(_events(world.github, "merge")) == 1
+
+
+def test_should_refuse_cf402_naming_the_path_when_staging_moved_by_a_product_file(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    push_change(world.origin, "staging", "src/late.py", "LATE = True\n", tmp_path / "late")
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF402"
+    assert "src/late.py" in refused.fields["message"]
+    assert "which is not a `done` line or a Ticket Tree file" in refused.fields["message"]
+    assert _story_merge_events(world) == ([], [])
+
+
+def test_should_refuse_a_plan_pr_when_staging_moved_by_another_plan_pr(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_decision(world.records, sha=world.head)
+    push_change(world.origin, "staging", PLAN_INDEX, STAGING_PLAN + "# another Plan PR\n", tmp_path / "moved")
+
+    # Act
+    result = world.target.execute(_request(sha=world.head))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF402"
+    assert "with more than `done` status lines" in refused.fields["message"]
+    assert world.github.events == []
+
+
 def test_should_merge_when_staging_moved_only_by_another_storys_done_line_and_a_wiki_path(tmp_path):
     # Arrange
     sprint_base = (

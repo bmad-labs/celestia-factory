@@ -100,12 +100,18 @@ so a refusal means the PR is not ready for you; tell the Delivery Manager what t
 
 A move the runner accepts answers `data.review_packet`. It holds two sections: every CI check of that SHA
 with its conclusion, and every Holdout Scenario id with `pass` or `fail` at that SHA. The packet, the
-Blueprint sections the Story names in `blueprint_refs`, the Story itself, and the diff are the whole
-input of the review. Read the diff against the PR's base: `git diff origin/staging...<sha>`.
+Story's plan entry on `origin/staging`, the Blueprint sections the Story names in `blueprint_refs`, the
+Story itself, and the diff are the whole input of the review. Read the plan entry with
+`git show origin/staging:.ai-aftifacts/implementation-artifacts/factory-plan.yaml`, and take the Story's
+entry: its `touches`, `dependencies` and `blueprint_refs`. Read the diff against the PR's base:
+`git diff origin/staging...<sha>`. The first reviewer of PR #81 had no plan entry, and approved a diff the
+second reviewer, who had it, rejected (R19).
 
-Start one fresh reviewer subagent for each PR SHA. Give it the packet, the Story and its `blueprint_refs`
-sections, and the diff, and nothing else. Never reuse a subagent from another SHA or from an earlier
-Review Cycle: a clean context each time is the point of this review (AD-21).
+Start one fresh reviewer subagent for each PR SHA. Give it the packet, the Story, its plan entry, its
+`blueprint_refs` sections and the diff, and nothing else. A changed path outside `touches` is a finding.
+A package that the plan entry names in `dependencies` is planned, so an import of it is not an unplanned
+one. Never reuse a subagent from another SHA or from an earlier Review Cycle: a clean context each time is
+the point of this review (AD-21).
 
 Tell the reviewer to read every changed file and every changed line, and to judge two things:
 

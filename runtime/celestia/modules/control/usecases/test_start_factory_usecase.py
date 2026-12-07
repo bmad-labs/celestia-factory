@@ -496,7 +496,7 @@ def test_should_refuse_with_cf604_naming_the_parts_and_touch_nothing_when_a_part
     assert mock_bus.commands == []
 
 
-def test_should_start_with_one_warning_when_spec_and_holdouts_are_missing(config):
+def test_should_say_without_them_when_two_optional_parts_are_missing(config):
     # Arrange
     files = [file for file in FULL_BLUEPRINT if not file.startswith(("specs/", "holdouts/"))]
     target = _target(config, blueprint=files)
@@ -511,6 +511,18 @@ def test_should_start_with_one_warning_when_spec_and_holdouts_are_missing(config
         "operations-director. Skills: factory-po: bmad-spec ok. Warning: the Blueprint has no spec and "
         "no Holdout Scenarios; the Factory goes on without them. No health problem."
     )
+
+
+def test_should_say_without_it_when_one_optional_part_is_missing(config):
+    # Arrange
+    files = [file for file in FULL_BLUEPRINT if not file.startswith("specs/")]
+    target = _target(config, blueprint=files)
+
+    # Act
+    result = target.execute(_request())
+
+    # Assert
+    assert "has no spec; the Factory goes on without it." in result.summary
 
 
 def test_should_refuse_with_cf101_when_the_blueprint_is_not_a_folder(config):

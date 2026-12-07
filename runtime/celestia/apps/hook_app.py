@@ -27,7 +27,13 @@ from celestia.shared.domain.constants.timings import HOOK_ANSWER_TIMEOUT
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.files.repositories.file_doorbell import FileDoorbell
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
-from celestia.shared.transports.hooks import config_paths, hook_io, project_guard, worktree_branch
+from celestia.shared.transports.hooks import (
+    config_paths,
+    hook_io,
+    project_guard,
+    scratchpad,
+    worktree_branch,
+)
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -115,6 +121,7 @@ def _controller(environment: Mapping[str, str], config_directory: Path) -> Guard
         home,
         FileDoorbell(home.doorbells),
         worktree_branch.read,
+        scratchpad.root(),
     )
 
 
