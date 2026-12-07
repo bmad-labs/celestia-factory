@@ -354,16 +354,56 @@ def test_should_close_the_silver_escalation_when_its_pr_merged(tmp_path):
     assert closed.fields["outcome"] == "PR 51 merged at 3f9a1c2b7d4e"
 
 
-def test_should_leave_the_silver_escalation_open_when_the_pr_read_fails(tmp_path):
+def test_should_stop_watching_when_the_user_closes_the_issue(tmp_path):
     # Arrange
     records = _records(tmp_path)
-    _seed_silver(records)
-    target = _target(records, FakeGitHub(pr_error=FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "cut")))
+    _seed_escalation(records)
+    github = FakeGitHub(comments={ISSUE: (_comment(),)}, issue_states={ISSUE: "CLOSED"})
+    snapshots = FakeSnapshots(_seen(ISSUE, ANSWERED_CURSOR))
+    target = _target(records, github, snapshots=snapshots)
 
     # Act
     target.execute(WatchGitHubRequest())
 
     # Assert
+    [closed] = _closed_records(records)
+    assert (closed.agent, closed.fields["outcome"]) == (OPENER, "issue closed on GitHub")
+    assert github.asked == []
+    assert records.records(inbox_log(OPENER)) == []
+    assert snapshots.document["escalations"] == []
+
+
+def test_should_close_every_silver_issue_when_the_pr_merged_including_a_superseded_one(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_closed_silver(records, issue=62)
+    _seed_silver(records, issue=61)
+    github = FakeGitHub(pr_states={51: _pr(51, state="MERGED", merged_at="2026-11-02T08:55:00Z")})
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.closed == [62, 61]
+    assert [record.fields["outcome"] for record in _closed_records(records)] == [
+        "superseded by ea3d02b",
+        "PR 51 merged at 3f9a1c2b7d4e",
+    ]
+
+
+def test_should_leave_the_silver_escalation_open_when_the_pr_read_fails(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_silver(records)
+    github = FakeGitHub(pr_error=FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "cut"))
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.pr_reads == [51]
     assert _closed_records(records) == []
 
 
@@ -501,10 +541,30 @@ def _seed_silver(records, pr: int = 51, issue: int = 61) -> None:
     _seed_escalation(
         records,
         issue=issue,
-        request_id=f"runner:grade-escalation:{pr}:3f9a1c2b7d4e",
+        request_id=f"runner:grade-escalation:{pr}:3f9a1c2b7d4e:{issue}",
         opener="runner",
         kind="silver-review",
         links={"pr": pr, "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"},
+    )
+
+
+def _seed_closed_silver(records, pr: int = 51, issue: int = 62) -> None:
+    """One earlier runner Silver record the next grade superseded: its issue is still open (R22)."""
+    _seed_silver(records, pr, issue)
+    opened = next(
+        record
+        for record in records.records(ESCALATION_LOG)
+        if record.kind == "escalation.opened" and record.fields["issue"] == issue
+    )
+    records.append(
+        ESCALATION_LOG,
+        Record.create(
+            "runner",
+            "escalation.closed",
+            f"runner:escalation-superseded:{opened.id}:legacy",
+            {"escalation_id": opened.id, "outcome": "superseded by ea3d02b"},
+            ANSWER,
+        ),
     )
 
 

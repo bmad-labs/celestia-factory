@@ -60,6 +60,7 @@ from celestia.shared.domain.constants.requests import (
 )
 from celestia.shared.domain.entities.config import THEY_THEM, name_of, pronouns_are_valid, pronouns_of
 from celestia.shared.domain.entities.control import ControlState
+from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run, RunMoveRefused
 from celestia.shared.domain.entities.shutdown import ShutdownMode
@@ -89,7 +90,7 @@ from celestia.shared.domain.rules.decision import (
 from celestia.shared.domain.rules.escalation import (
     ESCALATION_LOG,
     closed_record,
-    open_silver_escalations,
+    silver_escalations,
 )
 from celestia.shared.domain.rules.first_prompt import first_prompt
 from celestia.shared.domain.rules.github_writes import comment_once, display_name_of
@@ -449,6 +450,8 @@ class ExecuteRequestUseCase:
             )
         existing = self._existing_grade(story_id, pr, sha)
         if existing is not None:
+            if existing.fields.get("grade") == SILVER:
+                self._reopen_silver(pr, sha, now)
             self._converge(story_id, pr, sha, now)
             self._ensure_reading(
                 story_id, RunState.GRADING, f"runner:grade-state:{pr}:{sha[:GRADE_SHORT_SHA]}"
@@ -611,31 +614,26 @@ class ExecuteRequestUseCase:
     ) -> None:
         """One `silver-review` Escalation per PR, on one issue (AC 2).
 
-        A PR graded again at a new SHA comments the new context on the open Escalation's issue and
-        closes the earlier record as `superseded by <sha12>`, so one PR asks one question. A record
-        already at this SHA stays open: the retry writes no second comment and no second record.
+        A PR graded again at a new SHA asks on the open Escalation's issue first, then closes the earlier
+        record as `superseded by <sha12>`: a refused ask closes nothing, so the retry asks on the same
+        issue again. A record already open at this SHA stays: a retry writes no second comment and no
+        second record. A SHA whose record was superseded earlier gets a fresh record on the same issue.
         """
-        earlier = open_silver_escalations(self._records.records(ESCALATION_LOG), request.pr)
+        records = self._records.records(ESCALATION_LOG)
+        mine = silver_escalations(records, request.pr)
+        earlier = tuple(escalation for escalation in mine if escalation.is_watched)
+        if any(escalation.sha == request.sha for escalation in earlier):
+            return
         short = request.sha[:GRADE_SHORT_SHA]
-        for escalation in earlier:
-            if escalation.sha == request.sha:
-                continue
-            self._records.append(
-                ESCALATION_LOG,
-                closed_record(
-                    escalation,
-                    RUNNER,
-                    f"superseded by {short}",
-                    f"runner:escalation-superseded:{escalation.id}:{short}",
-                    now,
-                ),
-            )
-        latest = earlier[-1] if earlier else None
+        latest = earlier[-1] if earlier else (mine[-1] if mine else None)
+        generation = len([escalation for escalation in mine if escalation.sha == request.sha])
         self._bus.execute(
             OpenEscalationCommand(
                 agent_id=RUNNER,
                 role=Role.DELIVERY_MANAGER,
-                request_id=f"runner:grade-escalation:{request.pr}:{short}",
+                request_id=(
+                    f"runner:grade-escalation:{request.pr}:{short}" + (f":{generation}" if generation else "")
+                ),
                 escalation_kind=EscalationKind.SILVER_REVIEW,
                 question=f"Approve merging PR {request.pr}? It is Silver.",
                 context=escalation_context(request.pr, request.sha, grade.risk_flags, quotes),
@@ -651,6 +649,59 @@ class ExecuteRequestUseCase:
                 issue=latest.issue if latest is not None else None,
             )
         )
+        self._close_superseded(earlier, short, now)
+
+    def _reopen_silver(self, pr: int, sha: str, now: datetime) -> None:
+        """Ask again at a SHA whose Silver question was superseded, on the same issue (AC 2).
+
+        A grade record is immutable, so a re-grade at the same SHA answers the first grade; the question
+        it asked may already be closed as superseded. The ask repeats on the issue the first one named, and
+        the record that stayed open at another SHA closes, so one PR still has one open question.
+        """
+        records = self._records.records(ESCALATION_LOG)
+        mine = silver_escalations(records, pr)
+        at_sha = tuple(escalation for escalation in mine if escalation.sha == sha)
+        if not at_sha or any(escalation.is_watched for escalation in at_sha):
+            return
+        previous = at_sha[-1]
+        short = sha[:GRADE_SHORT_SHA]
+        self._bus.execute(
+            OpenEscalationCommand(
+                agent_id=RUNNER,
+                role=Role.DELIVERY_MANAGER,
+                request_id=f"runner:grade-escalation:{pr}:{short}:{len(at_sha)}",
+                escalation_kind=previous.escalation_kind,
+                question=previous.question,
+                context=previous.context,
+                options=previous.options,
+                recommendation=previous.recommendation,
+                default=previous.default,
+                default_safe=previous.default_safe,
+                story_id=previous.story_id,
+                pr=pr,
+                sha=sha,
+                issue=previous.issue,
+            )
+        )
+        self._close_superseded(
+            tuple(escalation for escalation in mine if escalation.is_watched and escalation.sha != sha),
+            short,
+            now,
+        )
+
+    def _close_superseded(self, earlier: Sequence[Escalation], short: str, now: datetime) -> None:
+        """Close each earlier Silver record as `superseded by <sha12>` after the new ask landed."""
+        for escalation in earlier:
+            self._records.append(
+                ESCALATION_LOG,
+                closed_record(
+                    escalation,
+                    RUNNER,
+                    f"superseded by {short}",
+                    f"runner:escalation-superseded:{escalation.id}:{short}",
+                    now,
+                ),
+            )
 
     def _verdict(self, pr: int, sha: str, then: str = "it grades") -> Mapping[str, object]:
         """The `approve` verdict at `sha`, or `CF304` when it is absent or does not approve.
@@ -1421,17 +1472,24 @@ class ExecuteRequestUseCase:
             logger.warning("%s: the cost summary after the merge was not written: %s", story_id, error)
 
     def _close_silver_escalations(self, pr: int, outcome: str, token: str, now: datetime) -> None:
-        """Close every open `silver-review` Escalation of the PR, and its issue (AC 2).
+        """Close every Silver issue of the PR, and the runner's watched record (AC 2).
 
         The runner opened these questions, so the runner closes them: `close_escalation_usecase` refuses
-        an Agent that is not the opener. A close that fails leaves the record open, and the watch closes
-        it on the next loop, so a crash between the merge and this write heals.
+        an Agent that is not the opener. An earlier record already closed as superseded keeps its own
+        record, but its issue closes too, so the legacy #84/#89 shape leaves no open issue. A close that
+        fails leaves the record open, and the watch closes it on the next loop, so a crash between the
+        merge and this write heals.
         """
-        for escalation in open_silver_escalations(self._records.records(ESCALATION_LOG), pr):
-            try:
-                self._github.close_issue(escalation.issue)
-            except FactoryError as error:
-                logger.warning("issue %d of PR %d did not close: %s", escalation.issue, pr, error.message)
+        closed_issues: set[int] = set()
+        for escalation in silver_escalations(self._records.records(ESCALATION_LOG), pr):
+            if escalation.issue not in closed_issues:
+                try:
+                    self._github.close_issue(escalation.issue)
+                except FactoryError as error:
+                    logger.warning("issue %d of PR %d did not close: %s", escalation.issue, pr, error.message)
+                    continue
+                closed_issues.add(escalation.issue)
+            if not escalation.is_watched:
                 continue
             self._records.append(
                 ESCALATION_LOG,
@@ -1448,6 +1506,8 @@ class ExecuteRequestUseCase:
         """AC 1's board move: the Story's column becomes `Merged` once, and never fails the merge."""
         try:
             settings = self._config.load().factory
+            if settings.board_project_number == 0:
+                return
             board = _cached_board(
                 self._snapshots.read(BOARD),
                 story_id,
@@ -1879,10 +1939,11 @@ class ExecuteRequestUseCase:
     def _board_status(self, request: ExecuteRequestRequest, submitted: Record, now: datetime) -> Record:
         """D15: one column write on the Story's own board item, from the sync's `board.json` cache.
 
-        The column is checked before the Story, so a name the board lacks answers `CF101` naming the
-        columns it has. A cache for another board, a cache the sync has not caught up with, and a cache
-        with no item for the Story each answer `CF411` and open the `board:sync` problem, so
-        `celestia status` says why nothing moved.
+        A product with no board answers done `no board is set` before any cache read, and clears the
+        `board:sync` problem, as the sync use case does. The column is checked before the Story, so a name
+        the board lacks answers `CF101` naming the columns it has. A cache for another board, a cache the
+        sync has not caught up with, and a cache with no item for the Story each answer `CF411` and open
+        the `board:sync` problem, so `celestia status` says why nothing moved.
         """
         column = request.board_status
         if column is None:
@@ -1891,6 +1952,7 @@ class ExecuteRequestUseCase:
             )
         settings = self._config.load().factory
         if settings.board_project_number == 0:
+            self._health.remove(BOARD_PROBLEM)
             return self._done(
                 request, submitted, now, "no board is set", f"board-status:{request.story_id}:off"
             )

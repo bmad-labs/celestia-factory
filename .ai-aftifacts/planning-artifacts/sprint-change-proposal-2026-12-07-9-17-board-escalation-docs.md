@@ -2,7 +2,7 @@
 
 Date: 2026-12-07
 Source tree: `8f6a00d2` (Story 9.17 baseline, branch `feat/epic-9-reliability`)
-Status: **Proposed — not applied.** Three detail edits, one clause checked and closed with no edit.
+Status: **Applied.** Three detail edits, one clause checked and closed with no edit.
 Owner: the build leader. Writer: correct-course subagent.
 Trigger: planning Story 9.17 (`plan-9-17.md` §6 A–D; §8 risk 1 — the spec asks for design edits, the plan
 forbids them).

@@ -181,7 +181,7 @@ in the module use cases. Every new write is keyed by a request id, so a replayed
 | 2 | `modules/delivery/usecases/test_execute_request_usecase.py` — `test_should_comment_on_the_open_silver_escalation_when_the_pr_is_graded_at_a_new_sha`, `test_should_close_the_earlier_escalation_as_superseded_when_a_new_sha_is_graded`, `test_should_close_every_silver_escalation_of_the_pr_when_it_merges`. `modules/help/usecases/test_open_escalation_usecase.py` — `test_should_open_no_new_issue_when_the_command_names_an_issue`. `modules/observing/usecases/test_watch_github_usecase.py` — `test_should_close_the_silver_escalation_when_its_pr_is_closed` |
 | 3 | `shared/domain/rules/test_risk_flags.py` — `test_should_name_the_package_and_version_when_a_dependency_is_unplanned`, `test_should_raise_one_flag_per_package_when_a_manifest_adds_three`. `shared/domain/rules/test_silver_review.py` — `test_should_print_the_package_in_the_flag_line_when_the_flag_has_a_subject`, `test_should_name_the_packages_in_the_recommendation_when_dependencies_are_unplanned`, `test_should_say_the_licence_is_not_in_the_lock_file_when_the_lock_has_none` |
 | 4 | Skill text; checked by the UAT (TC-9.17-01 scenario 4) |
-| 5 | `shared/config/test_load_config.py` — `test_should_load_board_project_number_zero_when_no_board_is_set`, `test_should_default_board_owner_to_the_user_login_when_the_key_is_absent`. `modules/publishing/commands/handlers/test_sync_board_handler.py` — `test_should_read_the_board_of_board_owner_when_it_is_set`. `modules/publishing/usecases/test_sync_board_usecase.py` — `test_should_run_no_sync_and_clear_the_problem_when_board_project_number_is_zero`. `modules/delivery/usecases/test_execute_request_usecase.py` — `test_should_answer_done_with_no_gh_call_when_board_status_runs_with_no_board` |
+| 5 | `shared/config/test_load_config.py` — `test_should_load_board_project_number_zero_when_no_board_is_set`, `test_should_leave_board_owner_unset_when_the_key_is_absent`. `modules/publishing/commands/handlers/test_sync_board_handler.py` — `test_should_read_the_board_of_board_owner_when_it_is_set`. `modules/publishing/usecases/test_sync_board_usecase.py` — `test_should_run_no_sync_and_clear_the_problem_when_board_project_number_is_zero`. `modules/delivery/usecases/test_execute_request_usecase.py` — `test_should_answer_done_with_no_gh_call_when_board_status_runs_with_no_board` |
 
 ## UAT
 
@@ -190,18 +190,18 @@ four commands pass.
 
 ## Verification
 
-Built on `feat/epic-9-reliability`. Gates, in order:
+Built on `feat/epic-9-reliability`. Gates after the round-1 fix (`triage-9-17-r1.md`), in order:
 
-- `ruff format --check`: `1180 files already formatted`.
+- `ruff format --check`: `1181 files already formatted`.
 - `ruff check`: `All checks passed!`.
-- `pytest`: `7048 passed`.
+- `pytest`: `7121 passed`.
 - `node --test "installer/**/test_*.mjs"`: `37` pass.
 
 Design: the approved detail corrections C1–C3
-(`sprint-change-proposal-2026-12-07-9-17-board-escalation-docs.md`) are applied.
-`tools/render_records.py` rendered 44; `check_gh.py` reports 34 commands, 18 subcommands, 0 problems;
-`check_records_negative.py` reports 492 cases, 0 wrongly accepted. The runtime schema copy under
-`shared/files/repositories/schemas/02-factory-records/` carries the same `escalation.opened` file.
+(`sprint-change-proposal-2026-12-07-9-17-board-escalation-docs.md`) are applied; the proposal reads
+`Applied`. `tools/render_records.py` rendered 44; `check_gh.py` reports 34 commands, 18 subcommands,
+0 problems; `check_records_negative.py` reports 492 cases, 0 wrongly accepted. The runtime schema copy
+under `shared/files/repositories/schemas/02-factory-records/` carries the same `escalation.opened` file.
 
 Mutants in an exported copy, each red, then the copy removed:
 
@@ -209,15 +209,27 @@ Mutants in an exported copy, each red, then the copy removed:
 - Drop `issue=latest.issue` → the new-SHA grade test records two `("issue", …)` events.
 - Drop the `board_project_number == 0` return in `_board_status` → the no-board test answers
   `Story 1-2 is In review on the board`.
+- Close the earlier Silver record before the ask → the refused-and-retried ask records a close it must
+  not write.
+- Skip a superseded Silver record in the merge close → the legacy #84 issue stays open.
+- `_package_name` without the version strip → a plan entry `ruff==0.17.3` raises Silver.
+- Drop `_reopen_silver` from a replayed Silver grade → a superseded SHA gets no record.
 
-Limit, as AC 3 accepts: only `package-lock.json` names a licence. A `pyproject.toml`, `uv.lock`,
-`go.mod` or `poetry.lock` flag says `licence: not in the lock file`. No registry call is made.
+Round-1 fixes, all through `triage-9-17-r1.md`: the ask lands before the record close; a refused ask
+retries on one issue; the merge and the watch close every Silver issue of the PR, an Agent's record
+excepted; the watch ends when the issue is closed by anyone; a planned package matches with a version;
+a re-grade at a superseded SHA opens a new record on the same issue; the five unpinned contracts have
+tests; the recommendation and the PO skill match the code.
 
-Deviation: at the first Silver grade the question is the issue body, so the escalation test expects no
-comment on the issue; the comment path starts when a second SHA grades the same PR. The record keeps
-`{flag, path}` and writes one row per distinct pair, so two packages on one path are one row; the Silver
-text names both.
+Limits, as AC 3 accepts: only `package-lock.json` names a licence, nested packages included. A
+`pyproject.toml`, `uv.lock`, `go.mod` or `poetry.lock` flag says `licence: the lock file names no
+licence`. No registry call is made.
+
+Accepted, recorded in `report-builder-9-17-fix1.md`: two manifests that add one package still name it
+twice in the text; an edited User comment is not re-read; `grade.pr` keeps one `risk_flags` row per
+`(flag, path)`. Design drift: `GitHubApi.issue_state` reads `gh issue view --json state`; the
+`04-egress-api/github.md:48` row names `--json comments` only.
 
 UAT: `TC-9.17-01` is **NOT RUN**; the leader runs it on `factory-lab`. The T13 `gh pr view` pre-flight
 on the court is part of that run; `gh_write_command.READ_SUBCOMMANDS["pr"]` already allows `view`.
-Details: `report-builder-9-17.md`.
+Details: `report-builder-9-17.md`, `report-builder-9-17-fix1.md`.

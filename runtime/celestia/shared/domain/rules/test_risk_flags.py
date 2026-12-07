@@ -446,6 +446,54 @@ def test_should_match_a_planned_package_across_an_underscore_and_a_hyphen():
     assert target == ()
 
 
+def test_should_silence_a_planned_package_when_the_plan_names_its_version():
+    # Arrange
+    manifests = {
+        "pyproject.toml": (
+            "[project]\ndependencies = []\n",
+            '[project]\ndependencies = ["ruff==0.17.3"]\n',
+        )
+    }
+
+    # Act
+    target = dependency_flags(manifests, ("ruff==0.17.3",))
+
+    # Assert
+    assert target == ()
+
+
+def test_should_silence_a_planned_package_when_the_plan_names_a_space_and_a_version():
+    # Arrange
+    manifests = {
+        "pyproject.toml": (
+            "[project]\ndependencies = []\n",
+            '[project]\ndependencies = ["ruff==0.17.3"]\n',
+        )
+    }
+
+    # Act
+    target = dependency_flags(manifests, ("ruff 0.17.3",))
+
+    # Assert
+    assert target == ()
+
+
+def test_should_keep_both_subjects_when_one_manifest_adds_two_packages():
+    # Arrange
+    groups = (
+        (
+            RiskFlag(UNPLANNED_DEPENDENCY, "pyproject.toml", "ruff 0.17.3"),
+            RiskFlag(UNPLANNED_DEPENDENCY, "pyproject.toml", "mypy 1.19.0"),
+        ),
+    )
+
+    # Act
+    target = risk_flags(*groups)
+
+    # Assert
+    assert [flag.subject for flag in target] == ["mypy 1.19.0", "ruff 0.17.3"]
+
+
 def test_should_keep_a_dot_distinct_when_the_plan_names_a_hyphen():
     # Arrange
     manifests = {"package.json": ('{"dependencies": {}}', '{"dependencies": {"zope.interface": "^7.0.0"}}')}
@@ -495,6 +543,22 @@ def test_should_name_the_licence_when_the_lock_file_holds_one():
         "package-lock.json": (
             '{"packages": {}}',
             '{"packages": {"node_modules/is-even": {"version": "1.0.0", "license": "MIT"}}}',
+        )
+    }
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "package-lock.json", "is-even 1.0.0", "MIT"),)
+
+
+def test_should_name_the_licence_when_the_lock_file_holds_it_for_a_nested_package():
+    # Arrange
+    manifests = {
+        "package-lock.json": (
+            '{"packages": {}}',
+            '{"packages": {"node_modules/a/node_modules/is-even": {"version": "1.0.0", "license": "MIT"}}}',
         )
     }
 

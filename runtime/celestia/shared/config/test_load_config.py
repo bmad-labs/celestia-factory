@@ -225,7 +225,7 @@ def test_should_refuse_with_cf604_naming_the_key_when_a_required_key_is_missing(
     assert "user_github_login" in error.message
 
 
-def test_should_default_board_owner_to_the_user_login_when_the_key_is_absent(node_config):
+def test_should_leave_board_owner_unset_when_the_key_is_absent(node_config):
     # Arrange
     set_key(node_config, "board_owner", None)
 

@@ -23,7 +23,7 @@ from celestia.shared.domain.rules.escalation import (
     answered_by,
     closed_record,
     escalations_from,
-    open_silver_escalations,
+    silver_escalations,
 )
 from celestia.shared.domain.rules.github_watch import (
     DM,
@@ -162,6 +162,26 @@ class WatchGitHubUseCase:
                 continue
             since = seen.get(escalation.issue)
             try:
+                state = self._github.issue_state(escalation.issue)
+            except FactoryError as error:
+                logger.warning("the state of issue %d did not read: %s", escalation.issue, error.message)
+                moved[escalation.issue] = since or escalation.opened_at
+                failure = failure or error
+                continue
+            if state.upper() == "CLOSED":
+                # The User may close the issue by hand: the question is answered nowhere, so the watch ends.
+                self._records.append(
+                    ESCALATION_LOG,
+                    closed_record(
+                        escalation,
+                        escalation.opener,
+                        "issue closed on GitHub",
+                        f"{escalation.opener}:escalation-closed:{escalation.id}:issue",
+                        now,
+                    ),
+                )
+                continue
+            try:
                 comments = self._github.issue_comments(escalation.issue)
             except FactoryError as error:
                 # One unreadable issue never hides the others; if every issue fails, the runner hears it.
@@ -186,12 +206,15 @@ class WatchGitHubUseCase:
         """Close the Silver Escalations of a PR that merged or closed since the last loop (AC 2).
 
         The merge path closes them itself; this pass is the backstop for a crash between the merge and
-        that write. A read that fails logs and leaves the record open, so one unreadable PR stops nothing.
+        that write. Every issue of the PR's Silver records closes, an earlier superseded one included, so
+        the legacy #84/#89 shape leaves no open issue. A read that fails logs and leaves the record open,
+        so one unreadable PR stops nothing.
         """
         prs = {
             escalation.pr
             for escalation in escalations_from(self._records.records(ESCALATION_LOG))
             if escalation.escalation_kind == EscalationKind.SILVER_REVIEW
+            and escalation.opener == RUNNER
             and escalation.is_watched
             and escalation.pr is not None
         }
@@ -208,11 +231,18 @@ class WatchGitHubUseCase:
                 outcome, token = f"PR {pr} closed", "closed"
             else:
                 continue
-            for escalation in open_silver_escalations(self._records.records(ESCALATION_LOG), pr):
-                try:
-                    self._github.close_issue(escalation.issue)
-                except FactoryError as error:
-                    logger.warning("issue %d of PR %d did not close: %s", escalation.issue, pr, error.message)
+            closed_issues: set[int] = set()
+            for escalation in silver_escalations(self._records.records(ESCALATION_LOG), pr):
+                if escalation.issue not in closed_issues:
+                    try:
+                        self._github.close_issue(escalation.issue)
+                    except FactoryError as error:
+                        logger.warning(
+                            "issue %d of PR %d did not close: %s", escalation.issue, pr, error.message
+                        )
+                        continue
+                    closed_issues.add(escalation.issue)
+                if not escalation.is_watched:
                     continue
                 self._records.append(
                     ESCALATION_LOG,

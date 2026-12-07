@@ -150,14 +150,14 @@ Story entry carries these fields:
 | `kind` | yes | `feature`, `fix` or `setup` |
 | `depends_on` | yes | the Factory Story ids it needs; `[]` for none |
 | `touches` | yes | repo-relative path globs |
-| `dependencies` | no | packages the Story adds, runtime and dev, as each manifest names them |
+| `dependencies` | no | packages the Story adds, runtime and dev, by package name alone (no version) |
 | `blueprint_refs` | yes | at least one `{doc, anchor, sha256}` entry |
 
 `dependencies` is the one optional field of a Story entry; no other field is allowed. `approved_by` is
 the one optional field of a work unit: leave it out until the User approves the unit.
 
-List every package the Story adds, runtime and dev, as its manifest names it. A tool you name in the
-Plan PR's gaps belongs here.
+List every package the Story adds, runtime and dev, by its package name alone, without a version. A
+tool you name in the Plan PR's gaps belongs here.
 
 These rules make the plan read on the first try:
 

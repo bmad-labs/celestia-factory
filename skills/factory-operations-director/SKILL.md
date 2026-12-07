@@ -116,12 +116,12 @@ Answer a Help Request within 5 minutes: `celestia help-request reply` with `--re
 ## Ask the User
 
 Only the Delivery Manager, the Review Lead and the Operations Director ask the User; you are one of them.
+Before an Escalation about a PR, read its state: `gh pr view <n> --json state,mergedAt`. Do not ask the
+User to act on a PR that is merged or closed.
+
 Run `celestia escalation open` with `escalation_kind` `decision` for a choice, or `rescue` when the work is
 stuck. The runner opens one GitHub issue assigned to the User, label `factory:escalation`, with a default
 and a deadline (24 h unless you give `deadline_hours`).
-
-Before an Escalation about a PR, read its state: `gh pr view <n> --json state,mergedAt`. Do not ask the
-User to act on a PR that is merged or closed..
 
 Give at least two options, your recommendation, and the default. Mark the default `default_safe: true`
 only when the Factory can go on without the User. At the deadline the runner uses a safe default and

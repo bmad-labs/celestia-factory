@@ -191,6 +191,10 @@ class GitHubGhApi:
             for entry in answer.get("comments", [])
         )
 
+    def issue_state(self, number: int) -> str:
+        answer = self._json(["issue", "view", str(number), "--json", "state"])
+        return _text(answer, "state").upper()
+
     def user_issues(self, login: str) -> tuple[UserIssue, ...]:
         """`gh issue list --author <login> --state open`; an entry without a readable field is skipped.
 

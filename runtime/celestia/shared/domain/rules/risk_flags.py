@@ -138,9 +138,14 @@ def _licence(path: str, text: str, name: str) -> str | None:
         return None
     packages = document.get("packages")
     if isinstance(packages, Mapping):
-        entry = packages.get(f"node_modules/{name}")
-        if isinstance(entry, Mapping) and isinstance(entry.get("license"), str):
-            return str(entry["license"])
+        for key, entry in packages.items():
+            if not isinstance(key, str) or not isinstance(entry, Mapping):
+                continue
+            # A nested dependency sits at `node_modules/a/node_modules/<name>`.
+            if key != f"node_modules/{name}" and not key.endswith(f"/node_modules/{name}"):
+                continue
+            if isinstance(entry.get("license"), str):
+                return str(entry["license"])
     dependencies = document.get("dependencies")
     if isinstance(dependencies, Mapping):
         entry = dependencies.get(name)
@@ -150,11 +155,20 @@ def _licence(path: str, text: str, name: str) -> str | None:
 
 
 def _package_name(name: str) -> str:
-    """A package name as npm and Go compare it: case-folded, with runs of `-` and `_` as one `-`.
+    """A package name as npm, PyPI and Go compare it, without a version: case-folded, `_` as `-`.
 
-    A dot stays distinct: `a.b` is not the package `a-b`.
+    A plan entry may be written as the manifest names it (`ruff==0.17.3`, `ruff 0.17.3`,
+    `left-pad@^1.2.0`), so the version and a pip extra are dropped before the comparison. A dot stays
+    distinct: `a.b` is not the package `a-b`.
     """
-    return re.sub(r"[-_]+", "-", name).casefold()
+    bare = name.strip().split("[", 1)[0]
+    bare = re.split(r"==|>=|<=|~=|!=|>|<|=|\s", bare, maxsplit=1)[0]
+    if bare.startswith("@"):
+        scope, _, rest = bare.partition("/")
+        bare = f"{scope}/{rest.split('@', 1)[0]}"
+    else:
+        bare = bare.split("@", 1)[0]
+    return re.sub(r"[-_]+", "-", bare).casefold()
 
 
 def finding_flags(
