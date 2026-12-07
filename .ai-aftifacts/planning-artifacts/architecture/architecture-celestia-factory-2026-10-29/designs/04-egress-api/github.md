@@ -32,6 +32,7 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Review with inline comments | `gh api repos/<r>/pulls/<n>/reviews --method POST --input -` | bot | `SubmitVerdictUseCase` | `id`, `html_url` | `gh api repos/<r>/pulls/<n>/reviews --paginate` (a body holding the key) |
 | Reply in a review thread | `gh api repos/<r>/pulls/<n>/comments/<id>/replies --method POST --input -` | bot | `PostCommentUseCase` (`in_reply_to`) | `id`, `html_url` | `gh api repos/<r>/pulls/<n>/comments --paginate` |
 | Comment on an issue or PR | `gh issue comment <n> --repo <r> --body-file -` | bot | `PostCommentUseCase`, `RecordDecisionUseCase` (copy) | comment URL on stdout | `gh issue view <n> --repo <r> --json comments` |
+| Assign a PR | `gh pr edit <n> --repo <r> --add-assignee <login>` | bot | `AnnounceSetupReadyUseCase` | exit code | — (adding the same assignee twice is harmless) |
 | Open issue | `gh issue create --repo <r> --title <title> --body-file - --label <label> --assignee <login>` | bot | `OpenIssueUseCase`, `OpenEscalationUseCase` | issue URL on stdout | `gh issue list --repo <r> --app <app-slug> --state all --limit 50 --json number,url,body` |
 | Close issue | `gh issue close <n> --repo <r> --reason completed` | bot | `CloseEscalationUseCase` | exit code | — (closing twice is harmless) |
 | CI results by SHA | `gh api repos/<r>/commits/<sha>/check-runs --paginate` | gate | `ExecuteRequestUseCase` (`grade`), `SubmitVerdictUseCase` (`CF304`), `SetRunStateUseCase` (`reviewing`, `CF304`), `GradeReadinessUseCase` (`ci-green`) | `check_runs[].name`, `status`, `conclusion`, `app.slug`, `id`, `external_id`, `output.title`, `output.summary`, `started_at` | — |
@@ -73,6 +74,7 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Merge | `--match-head-commit` | the head after the `done` commit (AD-16) | GitHub refuses if the head moved |
 | Merge | `--subject` | `<Factory Story id>: <PR title> (#<n>)`, built from `read_pr`'s `title` | the retrospective matches commits by Story id; a Setup PR is merged by the User, so its title starts with that id and becomes the squash subject |
 | Merge gate check | JSON | `name: factory/graded` (DQ-1), `head_sha`, `status: completed`, `conclusion: success`, `external_id: merge:<pr>:<sha>`, `output.title` = grade, `output.summary` = checks passed | |
+| Assign a PR | `--add-assignee` | `user_github_login` (config `factory.user_github_login`, `config.py:56`) | always the User; the runner writes it, so the Agent gate `may_assign_user` does not apply (`github_writes.py:125-127`) |
 
 ## Answer handling
 

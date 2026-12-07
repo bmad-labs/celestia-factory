@@ -47,6 +47,10 @@ class GitHubApi(Protocol):
         """Comment on the PR or issue `number`, or reply in the review thread of `in_reply_to`."""
         ...
 
+    def assign(self, number: int, login: str) -> None:
+        """`gh pr edit <n> --add-assignee <login>`: adding the same assignee twice is harmless."""
+        ...
+
     def find_issue(self, key: str) -> Issue | None:
         """The issue the Factory App opened whose body carries `key`, so a retried open returns it."""
         ...

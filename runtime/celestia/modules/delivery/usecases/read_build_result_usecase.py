@@ -1,6 +1,6 @@
 import logging
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -16,7 +16,7 @@ from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import IMPLEMENTATION_ARTIFACTS
 from celestia.shared.domain.entities.record import Record
-from celestia.shared.domain.entities.run import Run
+from celestia.shared.domain.entities.run import Run, RunMoveRefused
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.run_state import RunState
@@ -26,6 +26,7 @@ from celestia.shared.domain.repositories.registry_repository import RegistryRepo
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.build_result import (
     BUILD_RESULT,
+    CLAIMED,
     EVIDENCE,
     IN_REVIEW,
     UNKNOWN_COMMIT,
@@ -60,6 +61,9 @@ logger = logging.getLogger(__name__)
 
 RUN_STATES = "runs/*/state.jsonl"
 RUN_STATE = "run-state"
+PUSHES = "pushes"
+STATE_CHANGED = "run.state-changed"
+BRANCH_PUSHED = "branch.pushed"
 RUNNER = "runner"
 HEAD = "HEAD"
 RUNS = "runs"
@@ -87,9 +91,10 @@ class ReadBuildResultUseCase:
     turn one build into two records, and a commit made after the read is read again.
 
     Run evidence moves to `runs/<story-id>/` before `git status` is read, so `dirty` means "work the Story
-    PR would miss" and not "the files the runner is about to take away" (AD-6 `:237`, D3). Nothing here
-    moves a run state and nothing here writes `done`: `validating` is the App Validator's and `reviewing`
-    is the Review Lead's (AD-11 `:341-342`).
+    PR would miss" and not "the files the runner is about to take away" (AD-6 `:237`, D3). The one move
+    here is a fix-loop head's `claimed → building`, written because the Dev pushed without it (AD-6
+    `:236`); nothing here writes `done`, and `validating` is the App Validator's and `reviewing` is the
+    Review Lead's (AD-11 `:341-342`).
 
     An `in-review` result waits for its PR: the remote branch must hold `HEAD` and an open Story PR must
     have that head before the result is written and the session ends. The wait belongs to the Dev session
@@ -157,13 +162,21 @@ class ReadBuildResultUseCase:
         if session.role is not Role.DEV or session.story_id is None:
             return BuildResultResponse()
         records = self._records.records(record_source(RUN_STATE, story_id=session.story_id))
-        outcome = self._read(session.story_id, records, prove=False, attempt=session.session_id)
+        outcome = self._read(
+            session.story_id,
+            records,
+            prove=False,
+            attempt=session.session_id,
+            live=True,
+            pushes=self._pushes(),
+        )
         if outcome is not None:
             self._bus.execute(StopSessionCommand(session.agent_id, STORY_END))
         return BuildResultResponse()
 
     def execute_loop(self) -> BuildResultResponse:
-        """`loop`: read every `building` run, and retry a lost `story-end` stop.
+        """`loop`: read every `building` run, and a `claimed` run whose Dev is live, and retry a lost
+        `story-end` stop.
 
         This runs before the reconcile pass, so the record a killed Dev Agent never wrote is in the log
         the reconcile reads in the same loop. A run whose Dev lives is read too: only the loop calls `gh`,
@@ -174,47 +187,150 @@ class ReadBuildResultUseCase:
         sessions = self._sessions()
         if sessions is None:
             return BuildResultResponse()
+        pushes = self._pushes()
         for path in self._records.log_paths(RUN_STATES):
             try:
-                self._pass(path, sessions)
+                self._pass(path, sessions, pushes)
             except (FactoryError, OSError) as error:
                 # One Story never stops the pass; the next loop reads the same run again.
                 logger.warning("%s: the build result was not read: %s", path, error)
         return BuildResultResponse()
 
-    def _pass(self, path: str, sessions: list[Session]) -> None:
+    def _pass(self, path: str, sessions: list[Session], pushes: Sequence[Record]) -> None:
         records = self._records.records(path)
         run = Run.from_records(records)
         if run.lab_id is None:
             return
         agent_id = f"{run.lab_id}-{DEV_AGENT}"
         live = live_dev_session(sessions, run.story_id, agent_id, self._locks, self._process) is not None
-        if live and has_result(records, self._head(run)):
+        if run.state is RunState.CLAIMED:
+            # A fix-loop Dev may push without the `building` move (R21): the pushed head is the fact.
+            # A run with no live Dev waits for the reconcile instead.
+            if not live:
+                self._forget_story(run.story_id)
+                return
+            head = self._claimed_head(records, pushes, run.story_id)
+            if head is None:
+                self._forget_story(run.story_id)
+                return
+        else:
+            head = self._head(run)
+        if live and has_result(records, head):
             # A stop the session never took is retried whatever state the run moved to since (T2).
             self._bus.execute(StopSessionCommand(agent_id, STORY_END))
-        if run.state is not RunState.BUILDING:
+        if run.state is RunState.CLAIMED:
+            self._write_building(run, head)
+            records = self._records.records(path)
+        elif run.state is not RunState.BUILDING:
             self._forget_story(run.story_id)
             return
-        outcome = self._read(run.story_id, records, prove=True)
+        outcome = self._read(run.story_id, records, prove=True, live=live, pushes=pushes, head=head)
         if outcome is not None:
             self._bus.execute(StopSessionCommand(agent_id, STORY_END))
+
+    def _claimed_head(self, records: Sequence[Record], pushes: Sequence[Record], story_id: str) -> str | None:
+        """The `sha` of the newest `branch.pushed` for this Story after its newest claim, or None.
+
+        `git` HEAD can name a commit the Dev never pushed, and a push before the claim belongs to the
+        attempt before it, so only a push in this attempt names the head the PR can carry (R21).
+        """
+        claimed_at = None
+        for record in records:
+            if record.kind == STATE_CHANGED and record.fields.get("to") == CLAIMED:
+                claimed_at = record.time
+        if claimed_at is None:
+            return None
+        newest = None
+        for record in pushes:
+            if record.kind != BRANCH_PUSHED or record.fields.get("story_id") != story_id:
+                continue
+            sha = record.fields.get("sha")
+            if not isinstance(sha, str) or not sha or record.time <= claimed_at:
+                continue
+            if newest is None or record.time > newest.time:
+                newest = record
+        return None if newest is None else str(newest.fields["sha"])
+
+    def _write_building(self, run: Run, head: str) -> None:
+        """Record the `claimed → building` move a live Dev's push proves but the Dev never wrote (R21).
+
+        The move is keyed on the head, so a replayed loop writes it once. A refusal or a failed append
+        is logged and the read continues, because a missing move must not hide a result.
+        """
+        try:
+            moved = run.move(RunState.BUILDING, RUNNER, lab_id=run.lab_id)
+        except RunMoveRefused as error:
+            logger.warning(
+                "%s: the building move was refused (%s); the read continues", run.story_id, error.code
+            )
+            return
+        fields: dict[str, object] = {
+            "story_id": run.story_id,
+            "from": str(run.state),
+            "to": str(moved.state),
+            "lab_id": moved.lab_id,
+            "sha": head,
+            "lab_loop": moved.lab_loop,
+            "review_cycle": moved.review_cycle,
+        }
+        path = record_source(RUN_STATE, story_id=run.story_id)
+        assert path is not None
+        record = Record.create(
+            RUNNER, STATE_CHANGED, f"{RUNNER}:building:{run.story_id}:{head}", fields, self._now()
+        )
+        try:
+            self._records.append(path, record)
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the building move did not write; the read continues: %s", run.story_id, error)
+
+    def _pushes(self) -> list[Record]:
+        """The `branch.pushed` records of the pass; a read fault answers none and logs once."""
+        path = record_source(PUSHES)
+        if path is None:
+            return []
+        try:
+            return list(self._records.records(path))
+        except (FactoryError, OSError) as error:
+            logger.warning("pushes.jsonl did not read; no claimed head is read: %s", error)
+            return []
 
     def _head(self, run: Run) -> str | None:
         """The HEAD of this Story's worktree, or None when the pass cannot read one."""
         return self._git.ref_sha(story_worktree(self._home.work, run.lab_id, run.story_id), HEAD)
 
     def _read(
-        self, story_id: str, records: list[Record], prove: bool, attempt: str | None = None
+        self,
+        story_id: str,
+        records: list[Record],
+        prove: bool,
+        attempt: str | None = None,
+        live: bool = False,
+        pushes: Sequence[Record] = (),
+        head: str | None = None,
     ) -> BuildOutcome | None:
         """One run's result, written and reported; None when this attempt is read already, not building,
         waiting for its PR, or a turn that ended before a build verdict.
 
         `prove` is True only on the loop path: the hook answers in 2 s and never fetches or calls `gh`
         (`hooks.md:14`). `attempt` is the hook's own `session_id`; the loop names this Story's newest Dev
-        launch when the caller leaves it out (G1, H2).
+        launch when the caller leaves it out (G1, H2). A `claimed` run is read only while its Dev is live,
+        and its head comes from the push records, not from `git`: HEAD can name a commit the Dev never
+        pushed, which would then wait for a PR that cannot exist (R21).
         """
         run = Run.from_records(records)
-        if run.state is not RunState.BUILDING or run.lab_id is None:
+        if run.lab_id is None:
+            return None
+        if run.state is not RunState.BUILDING and not (run.state is RunState.CLAIMED and live):
+            return None
+        if head is None:
+            head = (
+                self._claimed_head(records, pushes, story_id)
+                if run.state is RunState.CLAIMED
+                else self._head(run)
+            )
+        if run.state is RunState.CLAIMED and head is None:
+            # No push after the claim names a head: the reconcile re-dispatches the run.
+            self._forget_story(story_id)
             return None
         if attempt is None:
             attempt = self._attempt(story_id, run.lab_id, run.lab_loop)
@@ -222,7 +338,6 @@ class ReadBuildResultUseCase:
             self._forget_story(story_id, keep=attempt)
         baseline = baseline_revision(records)
         worktree = story_worktree(self._home.work, run.lab_id, story_id)
-        head = self._head(run)
         if has_result(records, head):
             # The head's result is written: only a PR that arrived late is news.
             if prove:
