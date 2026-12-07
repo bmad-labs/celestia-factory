@@ -278,6 +278,11 @@ Open:
   observation.
 - **The hook's current `cwd` still supplies the slug.** A session that changes directory keeps Claude
   Code's original folder; the request carries no `originalCwd`, so that case is recorded, not fixed.
-- **UAT `TC-9.18-01` is NOT RUN.** The leader runs it; scenario 5 is the only proof of AC 6.
+- **Verifier: PASS at `664efb17`** on a pristine archive. Four gates pass (ruff format 1182; ruff check;
+  pytest `7161 passed`; node `37 pass`); the `TMPDIR` root, base-name paths, `**/report/**`, slug and
+  nested-scratchpad mutants are red. Design C1–C3; `check_settings.py` 2/0; `check_states.py` 25/25, 4/4,
+  5/5.
+- **UAT `TC-9.18-01` is NOT RUN as a standalone.** The final journey covers the live paths; AC 6's
+  no-trailer proof is observed on the Dev's first product commit in `2026-12-08-01` (README section).
 - The `npx jscpd` output-path entry in `deferred-work.md:314-316` stays open; no deferred entry was
   added.
