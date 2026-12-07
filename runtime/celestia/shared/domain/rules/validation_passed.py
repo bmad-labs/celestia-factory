@@ -7,6 +7,10 @@ and the Validator's registry entry is `idle`: its turn ended, so it wrote its la
 current state is not part of the test: the Delivery Manager may have parked or sent the Story on before
 the next loop tick, and the fact the announce needs stays true after that move (R1-15-1). The announce
 loop reads this rule; the rule reads records and domain types only (D18).
+
+Accepted limit: no record names how many results a validation owes, so a Validator that wrote some of its
+results and then went idle reads as passed. Closing that needs an expected count or a validation-end
+record, not a local patch.
 """
 
 from collections.abc import Sequence

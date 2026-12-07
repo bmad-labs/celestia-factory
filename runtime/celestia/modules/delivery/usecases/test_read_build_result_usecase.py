@@ -1615,6 +1615,41 @@ def test_should_read_the_recorded_setup_branch_when_a_claimed_setup_run_pushed(t
     assert result.fields["head"] == PUSHED
 
 
+def test_should_prove_the_recorded_branch_when_the_worktree_sits_on_a_side_branch(tmp_path):
+    # Arrange: the Dev pushed the Story branch and then checked out a side branch (R3).
+    alt = f"story/{STORY}-alt"
+    git = ReadGit(
+        branch=alt,
+        refs={"HEAD": PUSHED, f"origin/{BRANCH}": PUSHED, f"origin/{alt}": "0" * 40},
+        changed=(SPEC,),
+        files=_files(head=PUSHED),
+    )
+    github = FakeBuildGitHub(head=PUSHED)
+    case = _claimed(tmp_path, git=git, github=github)
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert: the proof asks for the Story PR, not the side branch, so the result is `in-review`.
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["head"]) == ("in-review", PUSHED)
+    assert github.looked_up == [BRANCH]
+
+
+def test_should_warn_and_read_the_live_branch_when_the_worktrees_record_has_no_entry(tmp_path, caplog):
+    # Arrange: the record lost the Story's entry; the read must not stall in silence (R3).
+    case = _claimed(tmp_path, snapshots=FakeSnapshots({}))
+
+    # Act
+    with caplog.at_level("WARNING"):
+        case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert result.fields["head"] == PUSHED
+    assert any("names no branch" in record.message for record in caplog.records)
+
+
 def test_should_read_the_pushed_head_when_the_worktree_head_is_ahead_of_it(tmp_path):
     # Arrange: an unpushed commit is not a head a PR can carry; the push record names the read (R1-15-10).
     case = _claimed(
