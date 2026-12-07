@@ -137,10 +137,10 @@ class DispatchStoryUseCase:
         new_branch = False
         owned = False
         if not reuse:
-            candidate = recorded or (setup_branch(slug) if setup else story_branch(command.story_id, slug))
+            candidate = intended if setup else story_branch(command.story_id, slug)
             new_branch = self._branch_missing(candidate)
             owned = candidate == recorded if setup else branch_is_ours(command.story_id, candidate)
-        keep_record = reuse or (owned and not new_branch)
+        keep_record = reuse or (not setup and owned and not new_branch)
         try:
             if not reuse:
                 branch = self._worktree(command, story, worktree, slug, intended)
@@ -152,7 +152,13 @@ class DispatchStoryUseCase:
         except FactoryError, OSError:
             # Any entry from an earlier attempt may name a path this dispatch has just trashed.
             if created is not None:
-                self._remove_created(worktree, created, delete_branch=new_branch or not owned)
+                delete_branch = (
+                    not self._other_story_owns(story.id, created, document)
+                    if setup
+                    else new_branch or not owned
+                )
+                if not self._remove_created(worktree, created, delete_branch):
+                    keep_record = True
             if not keep_record:
                 self._forget_worktree(command, worktree, _worktree_kind(story.kind), document)
             raise
@@ -328,36 +334,48 @@ class DispatchStoryUseCase:
             self._git.worktree_add(self._home.work, worktree, branch, start)
         except FactoryError, OSError:
             # `worktree add -b` may create the ref and then fail. The outer cleanup never saw a branch
-            # it could name, so drop the one this call made before the error reaches the loop.
+            # it could name, so remove any worktree git registered, then drop the branch this call made.
             if start is not None:
                 try:
-                    self._git.branch_delete(self._home.work, branch)
+                    self._git.worktree_remove(worktree)
                 except (FactoryError, OSError) as error:
-                    logger.warning("%s: the partial branch was not deleted: %r", branch, error)
+                    logger.warning("%s: the partial worktree was not removed: %r", worktree, error)
+                else:
+                    try:
+                        self._git.branch_delete(self._home.work, branch)
+                    except (FactoryError, OSError) as error:
+                        logger.warning("%s: the partial branch was not deleted: %r", branch, error)
             raise
         return branch
 
     def _branch_missing(self, branch: str) -> bool:
         return self._git.ref_sha(self._home.work, f"refs/heads/{branch}") is None
 
-    def _remove_created(self, worktree: Path, branch: str, delete_branch: bool) -> None:
-        """Drop the worktree this attempt made, and its branch unless a record already owned it (R11).
+    def _remove_created(self, worktree: Path, branch: str, delete_branch: bool) -> bool:
+        """Drop the worktree this attempt made, then its branch when no other Story owns it (R11).
 
-        Best effort: a failed removal is logged and never hides the launch error. The branch delete waits
-        on the worktree removal, because a branch checked out in a worktree cannot be deleted. A branch
-        that existed before and whose record gives it to this Story keeps its commits and its record, so
-        the next dispatch reuses it instead of answering `CF610`.
+        True when the worktree is gone. A removal that fails keeps the branch and its record: git cannot
+        delete a branch a worktree still holds, and an unrecorded branch would answer `CF610` forever.
+        The call is best effort; a failure is logged and never hides the launch error.
         """
         try:
             self._git.worktree_remove(worktree)
         except (FactoryError, OSError) as error:
             logger.warning("%s: the refused worktree was not removed: %r", worktree, error)
-        if not delete_branch:
-            return
-        try:
-            self._git.branch_delete(self._home.work, branch)
-        except (FactoryError, OSError) as error:
-            logger.warning("%s: the refused branch was not deleted: %r", branch, error)
+            return False
+        if delete_branch:
+            try:
+                self._git.branch_delete(self._home.work, branch)
+            except (FactoryError, OSError) as error:
+                logger.warning("%s: the refused branch was not deleted: %r", branch, error)
+        return True
+
+    def _other_story_owns(self, story_id: str, branch: str, document: dict | None) -> bool:
+        """True when another Story's `worktrees.json` entry records this exact setup branch."""
+        return any(
+            other_id != story_id and other_branch == branch
+            for other_id, other_branch in setup_branches(document).items()
+        )
 
     def _start(self, story_id: str) -> str:
         """The claim's start commit; a Story with no claim record has nothing to branch from."""

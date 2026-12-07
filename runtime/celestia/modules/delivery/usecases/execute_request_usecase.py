@@ -1218,10 +1218,16 @@ class ExecuteRequestUseCase:
         if recorded is not None and state.head_branch == recorded:
             if state.merged_at is not None:
                 return True
+            if state.state == "OPEN":
+                raise FactoryError(
+                    ErrorCode.INPUT_INVALID,
+                    f"PR {state.number} comes from {recorded}, an open setup branch; the runner never "
+                    "merges a setup PR, because only the User merges to `main`",
+                )
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
-                f"PR {state.number} comes from {recorded}, a setup branch; the runner never merges a "
-                "setup PR, because only the User merges to `main`",
+                f"PR {state.number} is {state.state.lower()} from {recorded}, a setup branch, and it did "
+                "not merge; a Setup PR merges only on `main`, by the User",
             )
         if not branch_is_ours(story_id, state.head_branch):
             raise FactoryError(

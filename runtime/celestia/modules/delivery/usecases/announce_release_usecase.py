@@ -99,18 +99,18 @@ class AnnounceReleaseUseCase:
             logger.warning("delivery-manager: the release wake failed: %r", error)
 
     def _text(self, unit: WorkUnit, short_sha: str, open_setup: tuple[Story, ...]) -> str:
-        """The notice, with the open setup Stories before the unit path the inbox summary may cut.
+        """The notice, with the open-setup count before the names the inbox summary may cut.
 
-        The summary is capped at 200 characters, so three or more setup Stories are named two by two and
-        the rest counted; the count still represents every Story the DM has to report as not on `main`.
+        The summary is capped at 200 characters. The count and `and N more` sit in the first clause, so
+        three or more setup Stories are still represented even when the long ids and PRs reach the cut.
         """
         first = f"Every feature and fix Story of {unit.id} is done on staging at {short_sha}"
         if not open_setup:
             return f"{first}; read {unit.path} and open the Release report."
+        count = len(open_setup)
         named = ", ".join(self._setup_name(story) for story in open_setup[:2])
-        if len(open_setup) > 2:
-            named += f" and {len(open_setup) - 2} more"
-        return f"{first}. Still open: {named}. Read {unit.path} and open the Release report."
+        more = f" (and {count - 2} more)" if count > 2 else ""
+        return f"{first}. Still open: {count} setup Stories{more}: {named}. Read {unit.path} and open the Release report."
 
     def _setup_name(self, story: Story) -> str:
         """One open setup Story, with the PR its newest run record names when there is one."""

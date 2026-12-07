@@ -1682,15 +1682,16 @@ def _seed_setup_run(records, sha, *, story_id="4-2", state="validating"):
     )
 
 
-def _sync_with_records(tmp_path, origin, first, records):
+def _sync_with_records(tmp_path, origin, first, records, *, snapshots=None, github=None):
     gate = tmp_path / "gate"
     return _target(
         RecordingGit(),
         records=records,
         origin_url=str(origin),
         gate=gate,
-        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
+        snapshots=snapshots or FakeSnapshots({"github-watch.json": {"main_sha": first}}),
         plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=github,
     )
 
 
@@ -1806,6 +1807,7 @@ def test_should_write_nothing_when_an_untouched_setup_branch_stays_at_main(tmp_p
 
     # Assert
     assert "status: ready-for-dev" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    assert "other.txt" in run_git("ls-tree", "-r", "--name-only", "staging", cwd=origin)
     run = Run.from_records(records.records("runs/4-2/state.jsonl"))
     assert run.state is RunState.VALIDATING
 
@@ -1825,23 +1827,32 @@ def test_should_write_the_merged_run_state_when_the_setup_spec_already_says_done
     assert run.state is RunState.MERGED
 
 
-def test_should_keep_the_sync_when_the_merged_state_cannot_write(tmp_path):
-    # Arrange
+def test_should_write_the_lost_merged_state_on_the_next_sync(tmp_path):
+    # Arrange: the first sync writes `done` and pushes, then its merged append fails.
     origin, first = _setup_origin(tmp_path, sprint_text=_sprint())
     records = FakeRecords()
     _seed_setup_run(records, first)
     records.failures["runs/4-2/state.jsonl"] = [
         FactoryError(ErrorCode.LOCK_TIMEOUT, "the state log did not open")
     ]
-    target = _sync_with_records(tmp_path, origin, first, records)
+    snapshots = FakeSnapshots({"github-watch.json": {"main_sha": first}})
+    target = _sync_with_records(tmp_path, origin, first, records, snapshots=snapshots)
 
     # Act
+    target.execute(SyncStagingCommand())
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.VALIDATING
+    target.execute(SyncStagingCommand())
     target.execute(SyncStagingCommand())
 
     # Assert
     assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
     run = Run.from_records(records.records("runs/4-2/state.jsonl"))
-    assert run.state is RunState.VALIDATING
+    assert run.state is RunState.MERGED
+    merged = [
+        record for record in records.records("runs/4-2/state.jsonl") if record.fields.get("to") == "merged"
+    ]
+    assert len(merged) == 1
 
 
 def test_should_write_the_setup_done_when_the_squash_subject_has_no_colon(tmp_path):
