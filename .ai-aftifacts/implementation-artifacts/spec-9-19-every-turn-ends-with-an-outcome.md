@@ -328,3 +328,19 @@ the rows already built, and one `escalation.may_escalate` decides the Escalation
 Gates: ruff format `1176 files already formatted`; ruff check `All checks passed!`; pytest `6938 passed`;
 `node --test` 37 pass. Design checks unchanged. Three mutants (R2-19-1, R2-19-2, R2-19-3) were red in an
 exported copy, then removed.
+
+### Fix round 3 (final parser pass)
+
+Triage `triage-9-19-r3.md`: R3-19-1 … R3-19-7 fixed; accepted/deferred unchanged. Report:
+`report-builder-9-19-fix3.md`.
+
+A table now needs a delimiter row (a lone pipe in prose stays); a four-space list item is prose and only a
+non-list indented line is code; fence state is tracked by marker type in one scanner used by both the parser
+and the tail cut; a heading's closing ` #+` is stripped only after whitespace; a footnote block leaves with
+its continuations unless it holds a `?`; a quoted span keeps a trailing `?`; the escalation read treats every
+read fault as unanswered. Tests pin the guarding model's fence-aware cut, all four escalation read faults,
+the single projection at both eighth-block paths, and the block-quote rule.
+
+Gates: ruff format `1176 files already formatted`; ruff check `All checks passed!`; pytest `6948 passed`;
+`node --test` 37 pass. Design checks unchanged. Five mutants (R3-19-1, R3-19-2, R3-19-3, R3-19-4a,
+R3-19-4b) were red in an exported copy, then removed.
