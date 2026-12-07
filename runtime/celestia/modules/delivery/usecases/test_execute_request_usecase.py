@@ -6268,6 +6268,24 @@ def test_should_refuse_cf101_when_an_open_setup_pr_is_asked_to_merge(tmp_path):
     assert "only the User merges to `main`" in refused.fields["message"]
 
 
+def test_should_name_the_closed_setup_pr_when_it_is_asked_to_merge(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    head = _story_head(world, tmp_path, branch="setup/stack")
+    world.github.state = replace(world.github.state, state="CLOSED")
+    _seed_setup_branch(world)
+    _seed_state(world.records, "validating", head)
+
+    # Act
+    result = world.target.execute(_merge_request(head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF101"
+    refused = _records_of(world.records, "request.refused")[0]
+    assert "closed" in refused.fields["message"]
+    assert "only the User merges to `main`" not in refused.fields["message"]
+
+
 def test_should_refuse_cf101_when_a_setup_branch_is_not_the_story_s_recorded_branch(tmp_path):
     # Arrange
     world = _world(tmp_path)

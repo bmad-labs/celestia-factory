@@ -211,8 +211,15 @@ Built on `feat/epic-9-reliability`. Gates, in order:
 
 - `ruff format --check`: `1176 files already formatted`.
 - `ruff check`: `All checks passed!`.
-- `pytest`: `6987 passed`.
+- `pytest`: `6989 passed`.
 - `node --test "installer/**/test_*.mjs"`: `37` pass.
+
+Round 2 fixes (`triage-9-16-r2.md`, `report-builder-9-16-fix2.md`): the cleanup deletes a branch whose
+worktree it removed unless another Story records it, with the real refresh between dispatches; the
+notice keeps `N setup Stories (and N more)` before long ids; a lost `merged` append is retried on a
+later sync from the status-only `done`; a failed worktree removal keeps the record; the partial
+`worktree_add`, slug, docstring and closed-PR message lows are fixed; the untouched-branch test proves
+the moved `main` landed.
 
 Round 1 fixes (`triage-9-16-r1.md`, `report-builder-9-16-fix1.md`): an untouched setup branch is no
 longer a merge; a failed launch removes its worktree and keeps only an owned branch and record; R14's

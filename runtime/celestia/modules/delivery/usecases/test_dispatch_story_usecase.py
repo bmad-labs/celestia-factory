@@ -7,6 +7,7 @@ import pytest
 from celestia.modules.control.usecases.fakes import FakeBus, FakeLocks
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.delivery.usecases.dispatch_story_usecase import TRASH, DispatchStoryUseCase
+from celestia.modules.delivery.usecases.refresh_worktrees_usecase import RefreshWorktreesUseCase
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeRegistry
 from celestia.shared.api.impl.git_cli_api import GitCliApi
@@ -850,8 +851,8 @@ def test_should_dispatch_the_setup_story_when_the_lab_dev_has_ended(tmp_path):
     assert presented.to_data()["dispatched"] is True
 
 
-def test_should_remove_the_new_worktree_and_keep_a_recorded_branch_when_the_launch_fails(tmp_path):
-    # Arrange: the branch and its record predate this attempt; only the folder is new.
+def test_should_delete_a_recorded_branch_when_its_worktree_was_absent_and_the_launch_fails(tmp_path):
+    # Arrange: the branch and its record predate this attempt, but the folder is gone.
     branch = f"setup/{TITLE.casefold().replace(' ', '-')}"
     git = CheckingOutGit(
         files=(CONTEXT,),
@@ -872,12 +873,33 @@ def test_should_remove_the_new_worktree_and_keep_a_recorded_branch_when_the_laun
         act()
     assert raised.value.error_code is ErrorCode.NAME_TAKEN
     assert ("worktree_remove", world.worktree) in world.git.calls
-    assert ("branch_delete", world.home.work, branch) not in world.git.calls
-    assert world.git.refs[f"refs/heads/{branch}"] == OTHER_SHA
-    [entry] = _worktrees(world)["worktrees"]
-    assert entry["branch"] == branch
+    assert f"refs/heads/{branch}" not in world.git.refs
+    RefreshWorktreesUseCase(world.git, world.snapshots, world.records).execute()
     presented = world.target.execute(_claim())
     assert presented.to_data()["dispatched"] is True
+
+
+def test_should_keep_the_record_when_the_worktree_removal_fails(tmp_path):
+    # Arrange: a new branch whose Story record already exists; the removal refuses.
+    branch = f"setup/{TITLE.casefold().replace(' ', '-')}"
+    git = CheckingOutGit(files=(CONTEXT,), refs={"HEAD": SHA, "refs/remotes/origin/main": SHA})
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git)
+    world.snapshots.replace(
+        "worktrees.json",
+        {"worktrees": [{"path": str(world.worktree), "kind": "setup", "story_id": STORY, "branch": branch}]},
+    )
+    git.failures["worktree_remove"] = [FactoryError(ErrorCode.UNKNOWN, "the worktree is locked")]
+    world.bus.failures = [FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Xiangling")]
+
+    # Act
+    act = lambda: world.target.execute(_claim())
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    assert f"refs/heads/{branch}" in world.git.refs
+    [entry] = _worktrees(world)["worktrees"]
+    assert entry["branch"] == branch
 
 
 def test_should_dispatch_the_setup_story_again_when_a_reused_launch_fails_once(tmp_path):
@@ -926,6 +948,7 @@ def test_should_delete_the_branch_when_worktree_add_fails_after_creating_it(tmp_
     with pytest.raises(FactoryError):
         act()
     assert f"refs/heads/{branch}" not in world.git.refs
+    assert ("worktree_remove", world.worktree) in world.git.calls
     assert ("branch_delete", world.home.work, branch) in world.git.calls
 
 

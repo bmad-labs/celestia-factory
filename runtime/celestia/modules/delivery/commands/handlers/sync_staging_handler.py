@@ -267,9 +267,11 @@ class SyncStagingHandler:
         (`staging_sha..head`) that starts with the Story id and a canonical separator names the Story,
         whether the title used a colon or a space (`github.md:74`). And the branch `worktrees.json`
         records for the Story must hold, in `main`, exactly the content it changed: that survives a
-        retry after a refused sync and a hand-merge, where this sync's commit range is empty. A Story
-        whose spec is already `done`, or that has no readable spec, writes no `done` commit but still
-        answers its merge, so the run can leave `validating` or `parked` for `merged`.
+        retry after a refused sync and a squash merge, where this sync's commit range is empty. It does
+        not prove a normal or hand merge, whose branch tip is already in `main`; the merged-PR proof
+        decides there. A Story whose spec is already `done`, or that has no readable spec, writes no
+        `done` commit but still answers its merge, so the run can leave `validating` or `parked` for
+        `merged`.
 
         Each answer is `(story_id, pr)`: the PR number when the merged-PR probe found one, else None.
         """
@@ -358,11 +360,15 @@ class SyncStagingHandler:
         """Move each merged Setup Story's run to `merged`, after the push that carries the `done` (AD-7).
 
         The record is written after the push, so the log never claims a merge that `staging` does not
-        hold. A Story with no run, or one already `merged`, writes nothing; a refused move is logged and
-        skipped, so one bad run never fails the sync. A replay finds the run already `merged` and writes
-        no second record; the key also names the pushed SHA for a reader.
+        hold. Besides this sync's own proof, a Story whose status-only `done` is already on `staging`
+        retries the write: an append that failed after an earlier push leaves the spec `done` and the run
+        open, and the next sync closes it. A Story with no run, or one already `merged`, writes nothing;
+        a refused move is logged and skipped, so one bad run never fails the sync. A replay finds the run
+        already `merged` and writes no second record; the key also names the pushed SHA for a reader.
         """
-        for story_id, pr in merged:
+        candidates = dict(merged)
+        self._add_done_setup_stories(candidates)
+        for story_id, pr in candidates.items():
             run = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id)))
             if run.state is None or run.state is RunState.MERGED:
                 continue
@@ -396,8 +402,41 @@ class SyncStagingHandler:
                 )
             except (FactoryError, OSError) as error:
                 # The push already landed; a lost record must not turn a successful sync into a refusal.
-                # The same key is retried by the next sync.
+                # The next sync finds the spec `done` and writes the same key again.
                 logger.warning("Story %s: the merged state did not write: %r", story_id, error)
+
+    def _add_done_setup_stories(self, candidates: dict[str, int | None]) -> None:
+        """Add a setup Story whose `done` is on this sync's tree while its run is not `merged`.
+
+        `done` is the status-only commit the sync writes after the User merged the Setup PR, so it is the
+        merge fact a lost `merged` append leaves behind (R14). The scan reads the merged worktree, so it
+        runs only after a successful sync; a Story with no single readable spec is skipped.
+        """
+        try:
+            stories = [story for story in self._plan.stories() if story.kind == SETUP]
+            if not stories:
+                return
+            merge = self._gate / MERGE_WORKTREE
+            tree = self._git.ls_tree(merge, HEAD)
+        except (FactoryError, OSError) as error:
+            logger.warning("the merged setup states did not read: %r", error)
+            return
+        for story in stories:
+            if story.id in candidates:
+                continue
+            paths = spec_paths(tree, story.id)
+            if len(paths) != 1:
+                continue
+            try:
+                if spec_status(self._git.file_at(merge, HEAD, paths[0])) != DONE:
+                    continue
+            except (FactoryError, OSError) as error:
+                logger.warning("Story %s: its spec did not read: %r", story.id, error)
+                continue
+            run = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story.id)))
+            if run.state is None or run.state is RunState.MERGED:
+                continue
+            candidates[story.id] = run.pr
 
     def _done_on(self, merge: Path, story_id: str) -> None:
         """One status-only `done` commit for one Story on the merge worktree; a spec that cannot be
