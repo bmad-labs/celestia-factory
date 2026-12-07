@@ -411,3 +411,27 @@ def test_should_name_the_status_line_and_its_refresh_when_a_shipped_template_is_
         "command": f"{HOME}/bin/celestia-statusline",
         "refreshInterval": 30,
     }
+
+
+DESIGN_SETTINGS = (
+    Path(__file__).resolve().parents[5]
+    / ".ai-aftifacts"
+    / "planning-artifacts"
+    / "architecture"
+    / "architecture-celestia-factory-2026-10-29"
+    / "designs"
+    / "05-claude-code-integration"
+    / "settings"
+)
+
+
+@pytest.mark.parametrize("name", ["dev.settings.json", "project.settings.json"])
+def test_should_hide_the_commit_trailer_when_a_design_settings_file_is_read(name):
+    # Arrange
+    path = DESIGN_SETTINGS / name
+
+    # Act
+    settings = json.loads(path.read_text(encoding="utf-8"))
+
+    # Assert
+    assert settings["attribution"] == {"commit": "", "pr": "", "sessionUrl": False}

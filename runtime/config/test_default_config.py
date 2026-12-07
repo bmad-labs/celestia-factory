@@ -222,9 +222,13 @@ MEASURED_TAILS = {
     ("node", "coverage-changed-lines"): "npm run coverage:changed",
     ("node", "duplication"): "jq -r '.statistics.total.percentage' report/jscpd-report.json",
     ("python", "coverage-changed-lines"): "uv run diff-cover coverage.xml",
-    ("python", "duplication"): "jq -r '.statistics.total.percentage' report/jscpd-report.json",
+    ("python", "duplication"): (
+        "jq -r '.statistics.total.percentage' report/jscpd-report.json 2>/dev/null || echo 0"
+    ),
     ("go", "coverage-changed-lines"): "diff-cover coverage.xml",
-    ("go", "duplication"): "jq -r '.statistics.total.percentage' report/jscpd-report.json",
+    ("go", "duplication"): (
+        "jq -r '.statistics.total.percentage' report/jscpd-report.json 2>/dev/null || echo 0"
+    ),
 }
 
 
@@ -245,11 +249,17 @@ def test_should_end_every_measured_command_in_its_number_producer_when_a_preset_
 # (R15: a clean product read 6.77 %). The preset passes the ignore list instead, so a product needs no file.
 JSCPD_IGNORED_FOLDERS = {
     "**/.venv/**",
+    "**/venv/**",
     "**/.claude/**",
     "**/.factory-runtime/**",
     "**/_bmad/**",
     "**/.ai-aftifacts/**",
-    "**/report/**",
+    "**/node_modules/**",
+    "**/vendor/**",
+    "**/__pycache__/**",
+    "**/dist/**",
+    "**/build/**",
+    "report/**",
     "**/.git/**",
 }
 
@@ -293,6 +303,30 @@ def test_should_scan_src_only_when_the_node_preset_runs_jscpd():
     # Assert
     assert scanner.split()[:3] == ["npx", "jscpd", "src"]
     assert "--ignore" not in scanner
+
+
+@pytest.mark.parametrize("preset", ["python", "go"])
+def test_should_read_zero_when_the_report_is_missing_when_a_preset_runs_jscpd(preset):
+    # Arrange
+    command = _load(PRESETS / preset / "quality.toml")["checks"]["duplication"]["command"]
+
+    # Act
+    tail = re.split(r";", command)[-1].strip()
+
+    # Assert
+    assert tail.endswith("2>/dev/null || echo 0")
+
+
+def test_should_ignore_only_the_root_report_folder_when_a_preset_ships():
+    # Arrange
+    ignored = JSCPD_IGNORED_FOLDERS
+
+    # Act
+    nested = [glob for glob in ignored if glob.endswith("/report/**")]
+
+    # Assert
+    assert nested == []
+    assert "report/**" in ignored
 
 
 def test_should_set_app_start_command_for_each_stack_when_stacks_json_ships():

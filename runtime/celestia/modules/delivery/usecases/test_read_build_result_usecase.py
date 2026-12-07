@@ -392,6 +392,21 @@ def test_should_write_one_in_review_result_when_the_dev_agent_stops(tmp_path):
     assert answer.to_data() == {}
 
 
+def test_should_write_blocked_when_the_spec_reads_done_and_the_dev_is_gone(tmp_path):
+    # Arrange: a run that really ended at `done`, whose Dev session no longer holds the lock.
+    case = _dev(tmp_path, status="done")
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], "no flip to in-review" in result.fields["reason"]) == (
+        "blocked",
+        True,
+    )
+
+
 def test_should_write_one_in_review_result_when_done_is_followed_by_the_flip_commit(tmp_path):
     # Arrange: the override's first commit reads `done` while its Dev session is still live (R23).
     session = make_session(DEV_ID, Role.DEV, SESSION, 48211, story_id=STORY)

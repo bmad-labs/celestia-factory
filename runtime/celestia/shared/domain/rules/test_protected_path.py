@@ -730,3 +730,87 @@ def test_should_refuse_the_storys_own_spec_when_a_setup_pr_carries_it():
 
     # Assert
     assert offenders == (spec,)
+
+
+def _slug(cwd: Path) -> str:
+    return "".join(character if character.isalnum() else "-" for character in str(cwd))
+
+
+def test_should_allow_a_write_when_the_cwd_holds_an_underscore():
+    # Arrange
+    cwd = Path("/Users/admin/acme_shop/work/review-lead")
+    path = SCRATCHPAD_ROOT / "-Users-admin-acme-shop-work-review-lead" / SESSION / "scratchpad" / "report.md"
+
+    # Act
+    result = is_own_scratchpad(path, cwd, SESSION, SCRATCHPAD_ROOT)
+
+    # Assert
+    assert result is True
+
+
+def test_should_allow_a_write_when_the_cwd_slug_passes_the_length_limit():
+    # Arrange
+    cwd = Path("/" + "a" * 250)
+    folder = ("-" + "a" * 249)[:200] + "-k3j5h2"
+    path = SCRATCHPAD_ROOT / folder / SESSION / "scratchpad" / "report.md"
+
+    # Act
+    result = is_own_scratchpad(path, cwd, SESSION, SCRATCHPAD_ROOT)
+
+    # Assert
+    assert result is True
+
+
+def test_should_refuse_a_write_when_a_long_cwd_slug_differs_before_the_cut():
+    # Arrange
+    cwd = Path("/" + "b" * 250)
+    folder = ("-" + "a" * 199) + "-k3j5h2"
+    path = SCRATCHPAD_ROOT / folder / SESSION / "scratchpad" / "report.md"
+
+    # Act
+    result = is_own_scratchpad(path, cwd, SESSION, SCRATCHPAD_ROOT)
+
+    # Assert
+    assert result is False
+
+
+def test_should_refuse_a_write_when_the_scratchpad_root_names_another_uid(tmp_path):
+    # Arrange
+    path = tmp_path / "claude-0" / SCRATCHPAD_SLUG / SESSION / "scratchpad" / "report.md"
+
+    # Act
+    result = is_own_scratchpad(path, SCRATCHPAD_CWD, SESSION, tmp_path / "claude-501")
+
+    # Assert
+    assert result is False
+
+
+def test_should_refuse_a_write_when_the_scratchpad_folder_is_the_target(tmp_path):
+    # Arrange
+    root = tmp_path / "claude-501"
+    cwd = tmp_path / "work" / "lab"
+    scratch = root / _slug(cwd) / SESSION / "scratchpad"
+
+    # Act
+    result = is_own_scratchpad(scratch, cwd, SESSION, root)
+
+    # Assert
+    assert result is False
+
+
+def test_should_refuse_a_write_when_a_scratchpad_symlink_points_outside(tmp_path):
+    # Arrange
+    root = tmp_path / "claude-501"
+    cwd = tmp_path / "work" / "lab"
+    scratch = root / _slug(cwd) / SESSION / "scratchpad"
+    scratch.mkdir(parents=True)
+    outside = tmp_path / "outside.txt"
+    outside.write_text("x\n", encoding="utf-8")
+    link = scratch / "report.md"
+    link.symlink_to(outside)
+
+    # Act
+    result = is_own_scratchpad(link, cwd, SESSION, root)
+
+    # Assert
+    assert result is False

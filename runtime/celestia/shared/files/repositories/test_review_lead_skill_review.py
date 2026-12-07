@@ -82,6 +82,7 @@ def test_should_name_a_path_outside_touches_as_a_finding_when_the_skill_briefs_t
     # Act
     sentences = (
         "A changed path outside `touches` is a finding.",
+        "an empty `touches` is not a finding",
         "A package that the plan entry names in `dependencies` is planned",
     )
 
