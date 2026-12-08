@@ -107,13 +107,16 @@ def test_should_hand_off_at_in_review_when_the_completion_step_is_read(wording):
 @pytest.mark.parametrize(
     "wording",
     [
-        "`git ls-files --error-unmatch {spec_file}` fails",
+        "`git rev-parse --abbrev-ref HEAD`",
+        "`setup/` branch is the exception",
         "commit nothing under `.ai-aftifacts/`",
         "leave `## Implementation Notes` and the `in-review` flip in the worktree",
         "Story Handover Note",
         "`celestia handover write --scope story --story-id <story id> --request-id <new id> --text",
         "do not treat that dirty tree as `blocked`",
         "carries product files only (AD-23)",
+        "the tree may be dirty for any reason: the spec, the unit path copies, the notes",
+        "capped at 20000 characters",
     ],
 )
 def test_should_leave_a_setup_spec_uncommitted_when_the_completion_step_is_read(wording):
@@ -125,6 +128,18 @@ def test_should_leave_a_setup_spec_uncommitted_when_the_completion_step_is_read(
 
     # Assert
     assert missing is False
+
+
+def test_should_key_the_setup_exception_on_the_branch_when_the_hand_off_is_read():
+    # Arrange
+    on_complete = _workflow()["on_complete"]
+
+    # Act
+    keyed_on_tracked_state = "git ls-files" in on_complete
+
+    # Assert
+    assert keyed_on_tracked_state is False
+    assert "3. Commit only `{spec_file}`, " in on_complete
 
 
 def test_should_commit_the_spec_alone_and_never_push_when_the_hand_off_commit_is_read():

@@ -99,8 +99,8 @@ class PushOwnBranchUseCase:
         raise FactoryError(
             ErrorCode.PROTECTED_PATH,
             f"{', '.join(offenders)} is a Ticket Tree file; a setup branch carries product files only. "
-            "Drop that commit (`git reset --soft origin/main` then re-commit the product files), keep the "
-            "spec uncommitted, and push again.",
+            "Drop the commit that adds it: `git reset --soft HEAD~1` when it is the branch tip, else "
+            "`git rebase -i origin/main`. Keep the spec uncommitted and push again.",
         )
 
     def _write_push(self, request: PushBranchRequest, worktree: Path, sha: str) -> None:
