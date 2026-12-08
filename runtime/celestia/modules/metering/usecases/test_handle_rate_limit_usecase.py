@@ -307,6 +307,24 @@ def test_should_take_the_outage_start_from_the_pause_when_no_problem_is_open():
     assert health.open["claude-login"].since == datetime(2026, 11, 2, 9, 5, tzinfo=UTC)
 
 
+def test_should_relabel_a_plan_pause_to_the_login_when_the_login_is_lost():
+    # Arrange
+    bus = FakeBus()
+    snapshots = FakeSnapshots({"control.json": _paused_document(reason=REASON)})
+    target = _target(bus=bus, snapshots=snapshots, auth=FakeAuth(logged_in=False), health=FakeHealth())
+
+    # Act
+    target.execute(_request(error="authentication_failed"))
+
+    # Assert
+    [pause] = [command for command in bus.commands if isinstance(command, PauseFactoryCommand)]
+    assert (pause.scope, pause.reason, pause.replace_existing) == (
+        SCOPE_LOGIN,
+        REASON_LOGIN,
+        True,
+    )
+
+
 def test_should_write_one_claude_login_health_problem_when_the_login_is_lost():
     # Arrange
     health = FakeHealth()

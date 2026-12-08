@@ -19,6 +19,9 @@ from celestia.modules.metering.usecases.handle_rate_limit_usecase import (
     REASON_LOGIN,
     SCOPE_LOGIN,
 )
+from celestia.modules.metering.usecases.handle_rate_limit_usecase import (
+    SCOPE as RATE_LIMIT_SCOPE,
+)
 from celestia.modules.metering.usecases.sum_meters_usecase import (
     BUDGET,
     CONTROL,
@@ -999,11 +1002,45 @@ def test_should_keep_the_login_pause_when_the_budget_guard_still_holds():
     result = target.execute(SumMetersRequest())
 
     # Assert
-    assert _control_commands(bus) == []
+    [relabel] = [command for command in bus.commands if isinstance(command, PauseFactoryCommand)]
+    assert (relabel.scope, relabel.reason, relabel.replace_existing) == (
+        RATE_LIMIT_SCOPE,
+        RATE_LIMIT_REASON,
+        True,
+    )
+    assert not any(isinstance(command, ResumeFactoryCommand) for command in bus.commands)
     assert result.resumed is False
     assert health.removed == ["claude-login"]
     [closed] = [record for record in records.records(ESCALATION_LOG) if record.kind == "escalation.closed"]
     assert closed.fields["outcome"] == LOGIN_STAYS_PAUSED_PLAN
+
+
+def test_should_say_the_factory_resumed_when_an_earlier_release_resumed_this_tick():
+    # Arrange
+    snapshots = FakeSnapshots(
+        {
+            **_login_control(reason=RATE_LIMIT_REASON),
+            BUDGET: _budget_document(guard="rate-limited", rate_limited_until="2026-11-02T09:00:00Z"),
+        }
+    )
+    records = FakeRecords()
+    _open_login_escalation(records)
+    health = _login_health()
+    target = _target(
+        snapshots=snapshots,
+        records=records,
+        auth=FakeAuth(logged_in=True),
+        health=health,
+        close_escalation=CloseEscalationUseCase(FakeGitHub(), records, REPO, lambda: NOW),
+    )
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.resumed is True
+    [closed] = [record for record in records.records(ESCALATION_LOG) if record.kind == "escalation.closed"]
+    assert closed.fields["outcome"] == LOGIN_RESUMED
 
 
 def test_should_resume_anyway_when_the_escalation_does_not_close():

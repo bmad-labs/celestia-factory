@@ -370,7 +370,7 @@ def test_should_write_a_user_pause_when_the_user_chose_to_keep_the_factory_pause
     assert (pause.scope, pause.reason) == ("pause", "User asked")
 
 
-def test_should_write_a_user_pause_when_the_answer_wraps_the_keep_option(tmp_path):
+def test_should_write_no_user_pause_when_the_answer_wraps_the_keep_option(tmp_path):
     # Arrange
     records = repository(tmp_path, NOW)
     escalation_id = _seed_login_escalation(records)
@@ -389,11 +389,10 @@ def test_should_write_a_user_pause_when_the_answer_wraps_the_keep_option(tmp_pat
     target.execute(request)
 
     # Assert
-    [pause] = [command for command in bus.commands if isinstance(command, PauseFactoryCommand)]
-    assert (pause.scope, pause.reason) == ("pause", "User asked")
+    assert [command for command in bus.commands if isinstance(command, PauseFactoryCommand)] == []
 
 
-def test_should_write_a_user_pause_when_the_answer_paraphrases_the_keep_option(tmp_path):
+def test_should_write_no_user_pause_when_the_answer_paraphrases_the_keep_option(tmp_path):
     # Arrange
     records = repository(tmp_path, NOW)
     escalation_id = _seed_login_escalation(records)
@@ -403,6 +402,50 @@ def test_should_write_a_user_pause_when_the_answer_paraphrases_the_keep_option(t
         {
             **PARAMS,
             "user_words": "keep it paused for now",
+            "escalation_id": escalation_id,
+        },
+        DM,
+    )
+
+    # Act
+    target.execute(request)
+
+    # Assert
+    assert [command for command in bus.commands if isinstance(command, PauseFactoryCommand)] == []
+
+
+def test_should_write_no_user_pause_when_the_answer_negates_the_keep_option(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    escalation_id = _seed_login_escalation(records)
+    bus = FakeBus()
+    target = _target(records, bus=bus)
+    request = RecordDecisionRequest.from_params(
+        {
+            **PARAMS,
+            "user_words": f"do not {KEEP_PAUSED_OPTION.lower()}",
+            "escalation_id": escalation_id,
+        },
+        DM,
+    )
+
+    # Act
+    target.execute(request)
+
+    # Assert
+    assert [command for command in bus.commands if isinstance(command, PauseFactoryCommand)] == []
+
+
+def test_should_write_a_user_pause_when_the_answer_is_the_keep_label_with_other_case(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    escalation_id = _seed_login_escalation(records)
+    bus = FakeBus()
+    target = _target(records, bus=bus)
+    request = RecordDecisionRequest.from_params(
+        {
+            **PARAMS,
+            "user_words": f"  {KEEP_PAUSED_OPTION.upper()}  ",
             "escalation_id": escalation_id,
         },
         DM,

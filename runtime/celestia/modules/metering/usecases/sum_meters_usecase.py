@@ -11,9 +11,11 @@ from celestia.modules.metering.models.responses.meter_response import MeterRespo
 from celestia.modules.metering.usecases.cost_inputs import newest_starts, session_starts
 from celestia.modules.metering.usecases.handle_rate_limit_usecase import (
     DIGEST,
+    NOTICE,
     NOTICE_LOGIN,
     OUTAGE_KEY,
     REASON_LOGIN,
+    SCOPE,
     SCOPE_LOGIN,
 )
 from celestia.modules.metering.usecases.handle_rate_limit_usecase import REASON as RATE_LIMIT_REASON
@@ -27,6 +29,8 @@ from celestia.shared.domain.constants.limits import (
 )
 from celestia.shared.domain.entities.budget import Budget
 from celestia.shared.domain.entities.control import (
+    BUDGET_PAUSE_REASON,
+    LOGIN_RESUMED,
     LOGIN_STAYS_PAUSED,
     ControlState,
     ResumeDecision,
@@ -55,6 +59,8 @@ DELIVERY_MANAGER = "delivery-manager"
 GUARD_NOTICE = (
     "The budget guard is on: ask the User once today to raise the budget, or to wait (safe default)."
 )
+BUDGET_SCOPE = "budget"
+BUDGET_NOTICE = "The daily budget is spent: finish your current step, then wait for the next day or the User."
 
 logger = logging.getLogger(__name__)
 
@@ -130,7 +136,7 @@ class SumMetersUseCase:
         self._notice_guard(budget, now, today)
         login_known, login_status = self._login_state()
         resumed = self._release_rate_limit(budget, stored, login_known, login_status)
-        resumed = self._release_claude_login(budget, now, login_known, login_status) or resumed
+        resumed = self._release_claude_login(budget, now, login_known, login_status, resumed) or resumed
         return MeterResponse(spent_usd, str(guard), noticed, resumed)
 
     def _line(self, stored: Budget | None, today: str) -> float | None:
@@ -387,14 +393,16 @@ class SumMetersUseCase:
         now: datetime,
         login_known: bool,
         login_status: AuthStatus | None,
+        resumed_before: bool,
     ) -> bool:
         """A login that is back ends the pause it took, closes its Escalation and removes its problem.
 
         The auth state is read once per tick, and only while an outage shows: the `claude-login`
         problem, the login pause, or an open login Escalation. The cleanup happens whatever ended the
-        pause, so a manual resume still closes the Escalation. The close comment says only what
-        happened: the login is back, and the pause is released only when it is this pause and no guard
-        holds. A failed GitHub write is logged and never blocks the resume.
+        pause, so a manual resume still closes the Escalation. A guard that holds keeps the pause and
+        takes its own reason, so the status names the guard. The close comment is chosen from the state
+        the tick leaves, including a resume an earlier release made. A failed GitHub write is logged and
+        never blocks the resume.
         """
         if not login_known or login_status is None or not login_status.logged_in:
             return False
@@ -402,12 +410,20 @@ class SumMetersUseCase:
         decision = (
             state.resume_decision(REASON_LOGIN, budget.guard, login_status)
             if state is not None
-            else ResumeDecision(False, True, False, LOGIN_STAYS_PAUSED)
+            else ResumeDecision(False, True, False, None, LOGIN_STAYS_PAUSED)
         )
+        if decision.relabel_reason is not None:
+            scope = SCOPE if decision.relabel_reason != BUDGET_PAUSE_REASON else BUDGET_SCOPE
+            notice = NOTICE if decision.relabel_reason != BUDGET_PAUSE_REASON else BUDGET_NOTICE
+            self._bus.execute(
+                PauseFactoryCommand(scope, decision.relabel_reason, notice, replace_existing=True)
+            )
+        resumed = decision.resume or resumed_before
+        outcome = LOGIN_RESUMED if resumed else decision.outcome
         if decision.cleanup:
             key = self._open_login_request_id() or f"{OUTAGE_KEY}{self._outage_start(now):{DIGEST}}"
             try:
-                self._close_escalation.close_resolved(key, f"{key}:closed", decision.outcome)
+                self._close_escalation.close_resolved(key, f"{key}:closed", outcome)
             except (FactoryError, OSError) as error:
                 logger.warning("the login Escalation did not close; the Factory resumes anyway: %r", error)
             try:
