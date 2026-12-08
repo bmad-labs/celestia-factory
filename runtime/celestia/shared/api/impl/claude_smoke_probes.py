@@ -43,6 +43,9 @@ if event == "session-start" and os.environ.get("CLAUDE_CODE_MESSAGING_TOKEN"):
 if event in ("session-start", "cwd-changed"):
     answer = {"hookSpecificOutput": {"hookEventName": "SessionStart", "watchPaths": [bell]}}
     print(json.dumps(answer))
+elif event == "permission-request":
+    # No answer: the waiting check needs the prompt to stay, and the log proves the hook fired.
+    pass
 elif event == "pre-tool-use":
     command = str((document.get("tool_input") or {}).get("command", ""))
     if "touch" in command:
@@ -148,6 +151,7 @@ def settings(
             "PreToolUse": [
                 {"matcher": "Bash|Write|Edit|MultiEdit", "hooks": [_hook(command("pre-tool-use"), 5)]}
             ],
+            "PermissionRequest": [_entry(command("permission-request"), 5)],
             "StopFailure": [_entry(command("stop-failure"), 5)],
             "FileChanged": [{"hooks": [_hook(command("file-changed"), 30, {"asyncRewake": True})]}],
             "PreCompact": [_entry(command("pre-compact"), 5)],

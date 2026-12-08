@@ -5,6 +5,7 @@ from celestia.shared.domain.constants.alerts import RULE_GH_WRITE, RULE_HOLDOUT_
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.gh_write_command import GhCommand, gh_command
 from celestia.utils.error_codes import ErrorCode
+from celestia.utils.factory_error import FactoryError
 
 # Claude Code's own question tool: it asks in the Agent's pane, where no User reads it (CAP-11, J6).
 PANE_QUESTION_TOOL = "AskUserQuestion"
@@ -29,7 +30,10 @@ class CheckToolUseUseCase:
             # Before the write and holdout branches: a question is refused for every Role and path.
             return HookDecisionResponse.denied(ErrorCode.PANE_QUESTION_DENIED)
         if request.is_write:
-            refused = self._guard.verdict(request)
+            try:
+                refused = self._guard.verdict(request)
+            except FactoryError:
+                return HookDecisionResponse.denied(ErrorCode.GUARD_UNPARSEABLE)
             if refused is not None:
                 return HookDecisionResponse.denied(refused.code)
             return HookDecisionResponse.allow()

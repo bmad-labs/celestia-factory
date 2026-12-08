@@ -61,13 +61,22 @@ class CheckToolUseRequest:
         return self.tool_name in WRITE_TOOLS
 
     @property
+    def worktree_root(self) -> Path:
+        """The worktree root that holds `cwd`, whatever subdirectory `cwd` names (AD-8)."""
+        return self._worktree_root()
+
+    @property
     def command(self) -> str:
         command = self.tool_input.get("command")
         return command if isinstance(command, str) else ""
 
     def paths(self) -> list[str]:
         """Every path a write tool names; a write tool that names none is a refusal, not a pass."""
-        found = [self.tool_input[name] for name in PATH_FIELDS if isinstance(self.tool_input.get(name), str)]
+        found = [
+            value
+            for name in PATH_FIELDS
+            if isinstance(value := self.tool_input.get(name), str) and value.strip()
+        ]
         if not found:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID, f"PreToolUse {self.tool_name} input names no file path"

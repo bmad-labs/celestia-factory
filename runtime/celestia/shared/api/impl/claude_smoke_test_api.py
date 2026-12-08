@@ -275,6 +275,13 @@ class ClaudeSmokeTestApi:
         self._api.start(launch)
         self._wait_status(launch, {"waiting"}, TURN_TIMEOUT_SECONDS)
         evidence["agent_statuses"] = sorted(self._seen)
+        inputs = _inputs(folders.hooks / "permission-request.jsonl")
+        if inputs:
+            _record(evidence, "PermissionRequest", inputs[-1])
+        if not inputs:
+            return SmokeResult(
+                AGENT_STATUSES, False, "no PermissionRequest input arrived for the waiting Write"
+            )
         if not {"idle", "busy", "waiting"} <= self._seen:
             return SmokeResult(
                 AGENT_STATUSES,

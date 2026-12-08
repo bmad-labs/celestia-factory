@@ -770,6 +770,23 @@ def test_should_allow_a_relative_path_when_it_stays_inside_the_worktree():
     assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
 
 
+def test_should_allow_a_write_when_the_cwd_is_a_subdirectory_of_the_worktree():
+    # Arrange
+    runner = FakeRunner()
+    target = _use_case(runner)
+    subdirectory = f"{WORKTREE}/src"
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(
+            _input("Write", {"file_path": "../docs/README.md"}, subdirectory), ENVIRONMENT
+        )
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
+
+
 def test_should_raise_no_alert_when_a_session_writes_its_scratchpad():
     # Arrange
     runner = FakeRunner()
@@ -886,17 +903,28 @@ def test_should_cut_a_long_target_when_the_alert_is_reported():
     assert len(runner.calls[0][1]["target"]) == 300
 
 
-def test_should_refuse_the_call_when_a_write_tool_names_no_path():
+@pytest.mark.parametrize(
+    "tool_input",
+    [{}, {"file_path": ""}, {"file_path": "   "}],
+    ids=["no-path", "empty-path", "blank-path"],
+)
+def test_should_deny_cf209_when_a_write_tool_names_no_usable_path(tool_input):
     # Arrange
-    target = _use_case()
+    runner = FakeRunner()
+    target = _use_case(runner)
 
     # Act
-    act = lambda: target.execute(CheckToolUseRequest.from_hook_input(_input("Write", {}), ENVIRONMENT))
+    decision = target.execute(CheckToolUseRequest.from_hook_input(_input("Write", tool_input), ENVIRONMENT))
 
     # Assert
-    with pytest.raises(FactoryError) as raised:
-        act()
-    assert "names no file path" in str(raised.value)
+    assert decision.stdout == {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": f"CF209 {ErrorCode.GUARD_UNPARSEABLE.message}",
+        }
+    }
+    assert runner.calls == []
 
 
 @pytest.mark.parametrize(
