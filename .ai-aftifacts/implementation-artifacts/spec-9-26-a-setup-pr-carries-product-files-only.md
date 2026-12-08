@@ -78,9 +78,9 @@ Handover Note (`celestia handover write --scope story`), because the setup PR ca
    them against `TICKET_TREE` (`protected_path.py:58-66`). Reuse `story_pr_offenders`
    (`protected_path.py:180`) if its shape fits; do not add a second glob list.
 3. An offender raises `FactoryError(ErrorCode.PROTECTED_PATH, …)` (`CF202`, `utils/error_codes.py:45-49`) with
-   the message: "`<path>` is a Ticket Tree file; a setup branch carries product files only. Drop that commit
-   (`git reset --soft origin/main` then re-commit the product files), keep the spec uncommitted, and push
-   again." No push happens and no `branch.pushed` is written.
+   the message: "`<path>` is a Ticket Tree file; a setup branch carries product files only. Drop the commit
+   that adds it: `git reset --soft HEAD~1` when it is the branch tip, else `git rebase -i origin/main`. Keep
+   the spec uncommitted and push again." No push happens and no `branch.pushed` is written.
 
 A branch with no `origin/main` ref answers the existing `CONFIG_MISSING` path, not a pass.
 
@@ -143,15 +143,23 @@ one belongs with `git_cli_api` tests): `main` adds `stories/setup-gitignore-pyth
 
 ## Verification
 
-Gates at `bfcf249b` (round 2), in `AGENTS.md` section 9 order:
+Gates at `86553873` (round 3), in `AGENTS.md` section 9 order:
 
 1. `ruff format --check` — `1182 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7195 passed in 435.34s`.
+3. `pytest` — `7206 passed in 445.15s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
 
+AC 2's refusal message deviates from the parenthetical this spec's Implementation Notes pinned: it
+says `git reset --soft HEAD~1` when the offending commit is the branch tip, else `git rebase -i
+origin/main`, instead of `git reset --soft origin/main`, which staged the reversal of `main`'s newer
+commits (triage R2-6). The Implementation Notes quote is updated to match.
+
+A conflict path that is not valid UTF-8 is outside the Ticket Tree's naming rules: `-z` returns bytes
+and the CLI decodes them with the locale, so such a path is not matched. Accepted (triage R2, "Not
+fixed") and noted here.
+
 AC 1 is proved by the unit skill test and by the `bmad-custom/bmad-build-auto.toml` text test; the
-end-to-end proof is the RETRO-9-05 journey, where a setup Story must reach `done` with no `CF609`
-(triage R1, gap M2).
+end-to-end proof is the RETRO-9-05 journey, where a setup Story must reach `done` with no `CF609`.
 
 UAT `TC-9.26-01` — NOT RUN.

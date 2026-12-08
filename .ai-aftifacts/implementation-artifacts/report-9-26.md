@@ -170,3 +170,38 @@ Gates at `bfcf249b`: format 1182 files; ruff `All checks passed!`; pytest `7195 
 node `37 pass, 0 fail`. Not fixed, per triage: the design-source rows, the branch-prefix and module-layout
 notes, and the UAT scenario for AC 1 (proved by the template test now, by RETRO-9-05 end to end).
 
+## Round 3
+
+Base `a4710e9c`; head `86553873`. Triage: `triage-9-26-r2.md`. Every test ran red first, except R2-8,
+whose proof is the mutant below.
+
+| Row | Test | Red | Green |
+| --- | --- | --- | --- |
+| R2-1 | `test_should_keep_a_live_file_when_a_named_path_is_not_unmerged` | `FileNotFoundError: …/gate/merge/keep.md` (the stale name deleted the live file) | passes; `keep.md` keeps `live`, the conflict path keeps `staging side` |
+| R2-1 | `test_should_name_only_the_kept_paths_when_a_named_path_is_not_unmerged` | `assert '…Ticket Tree for docs/conflict.md, keep.md' == '…for docs/conflict.md'` | passes; the subject names only the path acted on |
+| R2-2 | `test_should_key_the_setup_exception_on_the_branch_when_the_hand_off_is_read` | `assert keyed_on_tracked_state is False` → `True` (`git ls-files` still keyed it) | passes; `git rev-parse --abbrev-ref HEAD` and the `setup/` branch rule; no `git ls-files` |
+| R2-3 | `test_should_leave_a_setup_spec_uncommitted_when_the_completion_step_is_read[…dirty for any reason…]` | `assert True is False` (the sentence was absent) | passes; step 4 exempts the whole setup tree |
+| R2-4 | `test_should_answer_the_raw_name_when_a_tree_holds_a_non_ascii_path` | `assert name in paths` failed (the name came back C-quoted) | passes; `ls_tree` returns `docs/café.md` |
+| R2-5 | `test_should_open_one_escalation_when_ticket_tree_and_product_files_both_conflict` | message equality failed: the old text listed both paths and had no `stays staging's` | passes; text is `a product file conflicts (README.md); <spec> stays staging's; …`, and the Escalation says `keep \`staging\`'s side for <spec>` |
+| R2-9 | same test | the product list was not pinned | the exact message pins the product list as `README.md` alone |
+| R2-6 | `test_should_name_a_safe_commit_drop_when_the_setup_push_is_refused` | `assert 'git reset --soft HEAD~1' in message` failed; the message still held `git reset --soft origin/main` | passes; the new recipe, the spec-stays-uncommitted line, and `push again`; the old recipe is gone |
+| R2-7 | `test_should_keep_setup_notes_uncommitted_when_the_dev_skill_is_read[…--text "$(cat…]` and `[…capped at 20000 characters]` | 2 failed, `assert True is False` | passes; the skill names `--text "$(cat <file>)"`, the temp-file reason and the cap |
+| R2-8 | `test_should_return_the_path_left_unmerged_when_only_one_named_path_is_resolved` | green first (the behaviour existed); mutant `left = []` fails it with `git commit failed: … you have unmerged files` | passes; the untouched path comes back and the merge is aborted |
+| R2-10 | `test_should_raise_cf999_when_the_delete_cannot_be_staged` | `Failed: DID NOT RAISE FactoryError` (the `rm` return code was discarded) | passes; `CF999` names `unable to unlink` |
+
+Product changes: `merge_keeping_ours` reads the unmerged set once and acts only on named paths inside
+it, names only those in the subject, and uses `_local` for `git rm`; `ls_tree` reads `-z`; the handler
+splits product and ticket paths and names the kept path in both the refusal and the Escalation; the
+`CF202` message carries the safe drop recipe; the template keys the setup exception on the branch and
+lets the tree be dirty for any reason; the skill and the template pass the notes with `--text
+"$(cat …)"` under the 20000-character cap.
+
+One full-suite run before the last one failed `test_sync_board_handler::
+test_should_tell_the_issue_of_3_1_from_the_issue_of_3_10_when_both_are_stories`; it passed alone, in
+the `publishing` sweep and in the `modules` sweep, and in the final full run (`7206 passed`). Recorded
+as an unrelated one-off, not reproducible.
+
+Gates at `86553873`: format 1182 files; ruff `All checks passed!`; pytest `7206 passed in 445.15s`;
+node `37 pass, 0 fail`. Not fixed, per triage: the file→directory conflict, the non-UTF-8 path (noted
+in the spec), the N+1 reads removed by R2-1, and the second-note headings (kept by R2-7's form).
+
