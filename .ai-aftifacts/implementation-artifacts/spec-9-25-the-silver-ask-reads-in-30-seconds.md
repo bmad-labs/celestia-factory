@@ -1,7 +1,7 @@
 ---
 id: '9.25'
 title: 'The Silver ask reads in 30 seconds'
-status: 'ready-for-dev'
+status: 'in-review'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '19d73797'
@@ -50,8 +50,8 @@ So that I can decide in 30 seconds (FR-17, FR-20; journey 2026-12-08-01, J7).
 ### AC 1 — group the flags by path
 
 - In `silver_review.py`, group the flags by `flag.path` in first-seen order (flags with no path keep their own
-  group each). For each group: the numbered flag lines first (`_flag_line`, `:155-158`, numbering unchanged
-  across groups), then the path's fenced quote once (`_quote_lines`), then the recommendation lines.
+  group each). For each group: the numbered flag lines first (`_flag_line`, `:155-158`, numbered in print
+  order across groups), then the path's fenced quote once (`_quote_lines`), then the recommendation lines.
 - `review_comment` (`:101-112`): one block per group; the `COMMENT_CHARS` cap stays.
 - `escalation_context` (`:115-136`): a "block" becomes one group, so the `CONTEXT_CHARS` cap (`:27`) and the
   "… and N more" marker (`_omitted`, `:145-147`) count flags left out, as today. Each flag keeps its own
@@ -77,7 +77,7 @@ change which packages are flagged.
 
 | AC | Test |
 | --- | --- |
-| 1 | `shared/domain/rules/test_silver_review.py` — **first, from the run:** `test_should_print_the_uv_lock_quote_once_when_issue_138_has_20_flags_on_it`, then `test_should_number_every_flag_when_flags_are_grouped_by_path`, `test_should_print_each_path_quote_once_when_two_paths_hold_flags`, `test_should_count_the_flags_left_out_when_the_context_cap_cuts_a_group` |
+| 1 | `shared/domain/rules/test_silver_review.py` — **first, from the run:** `test_should_print_the_uv_lock_quote_once_when_issue_138_has_20_flags_on_it`, then `test_should_number_every_flag_in_print_order_when_flags_are_grouped_by_path`, `test_should_print_each_path_quote_once_when_two_paths_hold_flags`, `test_should_count_the_flags_left_out_when_the_context_cap_cuts_a_group` |
 | 2 | `shared/domain/rules/test_risk_flags.py` — **first, from the run:** `test_should_not_flag_todo_0_1_0_when_uv_lock_marks_it_editable`, then `test_should_not_flag_a_virtual_root_when_uv_lock_marks_it_virtual`, `test_should_still_flag_a_new_registry_package_when_uv_lock_adds_one` |
 
 ## UAT
@@ -86,4 +86,31 @@ change which packages are flagged.
 
 ## Verification
 
-NOT RUN. Record here the four repo checks and the TC-9.25-01 result with its run folder.
+Story commit `8d687c95`, round-2 fix `7b5e8741`, round-3 fix `e84a8d84`, round-4 tests `a5af023e`,
+baseline `37b5ebaf`. Gates at `a5af023e`, in `AGENTS.md` section 9 order:
+
+1. `ruff format --check` — `1182 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7248 passed, 6 warnings in 927.38s (0:15:27)`. The warnings are pytest's own temp-dir
+   cleanup in an unrelated test.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+AC 1: `test_silver_review.py` 41 passed. The issue #138 input (20 flags on `uv.lock`) builds a
+4 554-character context with one fenced quote (was 9 260 with 20). The cap test keeps 83 flag lines and
+prints `… and 117 more`. A 2 000-flag comment stays at 64 987 characters, one closed fence, the marker
+before the quote and `ACTION` last. A 500-flag path whose quote is 25 000 characters keeps one fence and
+409 flag lines. A quote of exactly 2 000 characters is kept whole; one character more is cut to 2 000.
+A multi-line quote of 2 001 characters ends on a whole line plus `…`.
+`test_execute_request_usecase.py -k "silver or grade"` 55 passed;
+`test_open_escalation_usecase.py` 12 passed.
+
+AC 2: `test_risk_flags.py` 56 passed; 19 flags, none names `todo`, a registry package added beside the
+root still flags, a numeric lock version is stringified, a non-scalar version is skipped in `uv.lock`
+and in both `package-lock.json` forms, and a workspace sibling stays flagged (Q2 (a)).
+
+UAT: **NOT RUN.** `TC-9.25-01-the-silver-ask-reads-in-30-seconds.md` needs `factory-lab`; this build ran
+no VM. The case needs no edit: it expects one fence, fewer than 9 260 characters and 19 flags, which
+the unit tests measure.
+
+Reported, not edited: `shared-domain.md:49` no longer describes the silent root case. It joins the
+epic-close correct-course batch.
