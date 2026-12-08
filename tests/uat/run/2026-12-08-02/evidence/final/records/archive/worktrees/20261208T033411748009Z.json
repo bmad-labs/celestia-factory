@@ -1,0 +1,14 @@
+{
+  "updated_at": "2026-12-08T03:33:40Z",
+  "worktrees": [
+    {
+      "path": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/lab-1/validator",
+      "kind": "validator",
+      "owner": "lab-1-validator",
+      "lab_id": "lab-1",
+      "branch": "origin/staging",
+      "head": "642a6b514af4ff39c92c044dbe9473171796e8e9",
+      "dirty": false
+    }
+  ]
+}

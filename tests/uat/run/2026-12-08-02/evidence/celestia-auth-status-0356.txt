@@ -1,0 +1,5 @@
+03:53:01
+Claude Code is not logged in; run `celestia login`.
+Running. 6 idle.
+Budget used today: 8 %. 3 health problems.
+1 question for you.

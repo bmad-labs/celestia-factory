@@ -1,0 +1,2 @@
+{"id":"01a253a0-700f-7503-a531-8344eed75818","time":"2026-12-08T03:09:13.103Z","agent":"runner","kind":"channel.created","request_id":"runner:channel:interviews","channel":"interviews","owner":"operations-director","visibility":"public","members":["po","architect","delivery-manager","review-lead","operations-director"]}
+{"id":"01a253b6-f5c4-77aa-bed5-3a4b485a010b","time":"2026-12-08T03:33:49.124Z","agent":"lab-1-validator","kind":"channel.member-added","request_id":"C4CA2267-886B-4A26-9416-E57F6877D486","channel":"interviews","member":"lab-1-validator"}

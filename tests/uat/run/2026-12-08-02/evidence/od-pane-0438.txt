@@ -1,0 +1,8 @@
+ 71  fallback, for the build.
+ 72
+ 73  ## Open the Story PR
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Do you want to make this edit to
+ SKILL.md?
+ ❯ 1. Yes
+ Esc to cancel · Tab to amend

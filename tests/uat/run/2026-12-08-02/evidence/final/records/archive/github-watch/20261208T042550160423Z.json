@@ -1,0 +1,17 @@
+{
+  "issues_since": "2026-12-08T03:10:09Z",
+  "main_sha": "2fcbcd567804f536914dcad454a36dfc12087780",
+  "escalations": [
+    {
+      "issue": 160,
+      "seen_until": "2026-12-08T03:44:21Z"
+    },
+    {
+      "issue": 161,
+      "seen_until": "2026-12-08T04:19:54Z"
+    }
+  ],
+  "silver_prs": [],
+  "plan_prs": [],
+  "updated_at": "2026-12-08T04:19:59Z"
+}
