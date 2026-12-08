@@ -469,3 +469,55 @@ The message says nothing about other staged changes, so the printed commit takes
 not fixed here, it is not one of the four defects and needs a wording the check itself cannot prove. The
 `epics.md` AC 2 wording ("drop that commit") stays a `bmad-correct-course` item (blind L6). The UAT case
 still greps the old remedy and is the verifier's file.
+
+## No printed recipe
+
+Base `9033ef53`; code head `c58c8938`. Decision from the leader, recorded in the spec's
+`## Verification`: the refusal prints no git command. AC 2 (`epics.md:2823-2824`) asks only for the file
+name and "drop that commit".
+
+### The message
+
+```
+`<path1>`, `<path2>` are Ticket Tree files; a setup branch carries product files only. Drop that commit
+from the branch without rewriting history, then push again; the files stay on disk and uncommitted.
+```
+
+The code drops the status detection (`ls_tree` reads, the `A`/`M`/`D`/`R` split), the `shlex` import and
+the per-status branches. Why: every printed recipe tried in four rounds was wrong in some branch shape
+(`reset --soft`, `rebase -i`, `rebase --onto`, `rm --cached` plus a per-status restore), and
+`origin/main` is not the branch point after the shared clone fetches (blind H1). The Dev decides how to
+drop the commit.
+
+### Tests
+
+The nine command-execution shapes and their helpers are gone. The suite now pins:
+
+| Test | What it proves |
+| --- | --- |
+| `test_should_name_every_offender_and_print_no_command_when_the_setup_push_is_refused` | the exact message for two offenders, both paths named, `Drop that commit`, `without rewriting history`, `stay on disk and uncommitted`, and no `git ` and no `origin/main` |
+| `test_should_refuse_cf202_naming_the_spec_when_a_setup_branch_commits_setup_gitignore_python_and_task_file` | `CF202`, the named path, the phrase, and no push |
+| `test_should_push_when_a_setup_branch_touches_product_files_only` | product files push |
+| `test_should_not_check_paths_when_the_branch_is_a_story_branch` | a story branch is not checked |
+| `test_should_write_no_branch_pushed_record_when_the_push_is_refused` | no `branch.pushed` on refusal |
+| `test_should_refuse_cf604_when_the_setup_branch_has_no_origin_main` | the missing `origin/main` path still answers `CF604` |
+
+Red: the new message test failed on the old text (`assert 'Drop that commit' in … 'Drop them from the
+branch …'`). Green: `25 passed` in the file, then the full suite.
+
+The hand-over `awk` form and the no-heading fallback are unchanged (M3's empty-note case is the fallback
+sentence's job).
+
+### Gates (AGENTS.md section 9, in order, on the final tree)
+
+1. `ruff format --check` — `1182 files already formatted`, exit 0.
+2. `ruff check` — `All checks passed!`, exit 0.
+3. `pytest` — `7222 passed in 437.97s`, exit 0.
+4. `node --test "installer/**/test_*.mjs"` — `tests 37`, `pass 37`, `fail 0`.
+
+### Left over
+
+The UAT case still names the old remedy and greps for it; it is the verifier's file. `epics.md` AC 2's
+"drop that commit" wording now matches the message, so no correct-course item remains for AC 2. Blind
+L2 (a fenced `## ` line inside the notes) and L3 (an empty section under the heading) stay open, outside
+this decision.
