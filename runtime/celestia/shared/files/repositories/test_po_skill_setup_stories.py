@@ -18,6 +18,10 @@ STEPS = [
     "story_id",
     "`main`",
     "`main` → `staging` sync",
+    "`kind: feature` or `kind: fix`",
+    "the feature Stories wait for the setup Stories",
+    "Story 9.16",
+    "Story 9.26",
 ]
 
 PER_FAILED_CHECK = (

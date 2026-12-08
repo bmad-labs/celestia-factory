@@ -344,13 +344,20 @@ stories:
         sha256: 4d6f8a0c2e4a6c8e0a2c4e6a8c0e2a4c6e8a0c2e4a6c8e0a2c4e6a8c0e2a4c6e
 ```
 
+Every `kind: feature` or `kind: fix` Story of a work unit lists every `kind: setup` Story of the same unit in
+`depends_on`. A Setup merge moves `staging` through the `main` → `staging` sync, and that move voids the
+grade of every open Story PR of that unit (AD-16 `stale-base`, `CF402`), so the Lab rebases and grades
+again. The Plan PR's gap list says "the feature Stories wait for the setup Stories", never "the setup
+Stories do not block the feature Stories". The wait is short: the sync writes a merged setup Story's
+status-only `done` (Story 9.16), and Story 9.26 keeps that sync from stopping on a Ticket Tree path.
+
 A setup Story's PR targets `main`, never `staging`. The Dev Agent that runs the setup Story opens it with
 `celestia pr open`, `kind: setup` and `story_id`; only a Dev Agent may open that kind
 (`PR_KIND_ROLES["setup"] = (Role.DEV,)`). The PR kind picks the base, so no one chooses it. Only the User
 merges a setup PR.
 
-The `main` → `staging` sync does not write a merged setup Story's status-only `done` commit yet. Until it
-does, a merged setup Story stays `in-review`: do not tell the User it is done.
+The `main` → `staging` sync writes a merged setup Story's status-only `done` (Story 9.16). Until that sync
+runs, a merged setup Story stays `in-review`: do not tell the User it is done.
 
 ### Fix Stories first
 
