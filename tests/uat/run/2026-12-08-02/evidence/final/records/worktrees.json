@@ -1,0 +1,24 @@
+{
+  "updated_at": "2026-12-08T03:36:17Z",
+  "worktrees": [
+    {
+      "path": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/lab-1/validator",
+      "kind": "validator",
+      "owner": "lab-1-validator",
+      "lab_id": "lab-1",
+      "branch": "origin/staging",
+      "head": "642a6b514af4ff39c92c044dbe9473171796e8e9",
+      "dirty": false
+    },
+    {
+      "path": "/Users/admin/.celestia/bmad-labs-celestia-factory-test/work/lab-1/story-todo-cli.setup-gitignore",
+      "kind": "setup",
+      "owner": "lab-1-dev",
+      "lab_id": "lab-1",
+      "story_id": "todo-cli.setup-gitignore",
+      "branch": "setup/add-a-python-gitignore-that-also-ignores-tasks-json",
+      "head": "7b18ce55472971e4c3823188b2e14d08f75755b6",
+      "dirty": true
+    }
+  ]
+}

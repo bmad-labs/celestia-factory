@@ -1,0 +1,13 @@
+{
+  "issues_since": "2026-12-08T03:10:09Z",
+  "main_sha": "684b477be6328797f38f987fda89c80ff35fa93a",
+  "escalations": [],
+  "silver_prs": [],
+  "plan_prs": [
+    {
+      "pr": 158,
+      "seen_until": "2026-12-08T03:30:28Z"
+    }
+  ],
+  "updated_at": "2026-12-08T03:30:30Z"
+}
