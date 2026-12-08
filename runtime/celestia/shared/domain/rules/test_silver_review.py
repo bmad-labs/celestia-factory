@@ -556,10 +556,12 @@ def test_should_keep_one_fence_when_five_hundred_flags_hold_a_quote_past_the_con
     assert re.search(r"… and \d+ more", context) is not None
 
 
-def test_should_end_a_multi_line_quote_on_a_whole_line_when_it_is_past_the_context_limit():
+def test_should_end_a_multi_line_quote_on_a_whole_line_when_it_is_one_character_past_the_limit():
     # Arrange
     target = escalation_context
-    lines = tuple(f"+line {index:03d} " + "y" * 100 for index in range(30))
+    # 104 + 109 + 1 characters in 20 lines and 19 newlines: CONTEXT_QUOTE_CHARS + 1 in total, with the
+    # last newline at index CONTEXT_QUOTE_CHARS - 1.
+    lines = tuple("+line " + "y" * 98 for _ in range(18)) + ("+" + "y" * 108, "x")
     flags = (RiskFlag("always-review", "src/first.py"), RiskFlag("always-review", "src/second.py"))
     quotes = {"src/first.py": "\n".join(lines), "src/second.py": "+ second"}
 
@@ -570,6 +572,7 @@ def test_should_end_a_multi_line_quote_on_a_whole_line_when_it_is_past_the_conte
     quoted = context.split("```diff\n", 1)[1].split("\n```", 1)[0].splitlines()
     assert quoted[-1] == "…"
     assert all(line in lines for line in quoted[:-1])
+    assert len("\n".join(quoted)) <= CONTEXT_QUOTE_CHARS
 
 
 def test_should_keep_a_quote_at_the_context_limit_and_cut_one_character_longer():
