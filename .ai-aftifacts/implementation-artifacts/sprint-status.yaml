@@ -140,7 +140,7 @@ development_status:
   8-5-the-sign-in-can-be-read-before-the-first-start: done  # 2a1eac7
   8-6-the-court-opens-as-one-window-with-two-tabs: done  # 808116f
   epic-8-retrospective: done  # epic-8-retro-2026-11-30.md
-  epic-9: in-progress  # 9.15-9.18 from the 2026-12-06 journey re-run (sprint-change-proposal-2026-12-06-journey-rerun.md)
+  epic-9: in-progress  # 9.21-9.28 from the 2026-12-08 journey runs (sprint-change-proposal-2026-12-08-journey-findings.md); RETRO-9-05 open
   9-1-a-stop-notice-ends-with-its-session: done  # merged 9-1
   9-2-a-celestia-call-never-waits-on-its-own-input: done  # c787e17
   9-3-the-build-result-waits-for-the-pr-and-wakes-the-app-validator: done  # 6d9e69c
@@ -155,12 +155,20 @@ development_status:
   9-12-gates-judge-the-real-thing: done  # 48d90174
   9-13-the-runner-runs-the-code-it-deployed: done  # merged 9-13
   9-14-guards-judge-the-command-not-its-text: done  # merged 9-14
-  9-15-every-handoff-has-an-owner-the-runner-checks: ready-for-dev
-  9-16-a-setup-story-ends-when-the-user-merges-it: ready-for-dev
-  9-17-every-user-answer-is-heard-and-each-question-is-asked-once: in-progress
-  9-18-gates-and-reviews-stay-stable: in-progress
-  9-19-every-turn-ends-with-an-outcome: ready-for-dev
-  9-20-every-obligation-has-an-owner-and-a-deadline: in-progress
+  9-15-every-handoff-has-an-owner-the-runner-checks: done  # D9: ACs built, audit at 2599cc19; RETRO-9-05 open
+  9-16-a-setup-story-ends-when-the-user-merges-it: done  # D9: ACs built, audit at 2599cc19; RETRO-9-05 open
+  9-17-every-user-answer-is-heard-and-each-question-is-asked-once: done  # D9: ACs built, audit at 2599cc19; RETRO-9-05 open
+  9-18-gates-and-reviews-stay-stable: done  # D9: ACs built, audit at 2599cc19; RETRO-9-05 open
+  9-19-every-turn-ends-with-an-outcome: done  # D9: ACs built, audit at 2599cc19; RETRO-9-05 open
+  9-20-every-obligation-has-an-owner-and-a-deadline: done  # D9: ACs built, audit at 2599cc19; RETRO-9-05 open
+  9-21-a-claim-ends-in-a-dispatch-or-a-visible-refusal: backlog
+  9-22-the-pr-an-agent-opened-is-a-fact-the-court-can-read: backlog
+  9-23-one-blocked-or-deaf-session-one-restart-one-question: backlog
+  9-24-a-setup-merge-never-voids-a-graded-story-pr: backlog
+  9-25-the-silver-ask-reads-in-30-seconds: backlog
+  9-26-a-setup-pr-carries-product-files-only: backlog
+  9-27-no-agent-waits-on-a-permission-prompt: backlog
+  9-28-a-lost-claude-login-pauses-the-factory-and-asks-once: backlog
   epic-9-retrospective: done  # epic-9-retro-2026-12-06.md (accepted-with-open-items)
 action_items:
   - id: RETRO-1-01

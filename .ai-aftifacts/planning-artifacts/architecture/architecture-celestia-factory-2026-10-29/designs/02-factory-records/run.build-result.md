@@ -30,6 +30,7 @@
 | `baseline_revision` | string (sha) | Yes | Full git commit SHA |
 | `dirty` | boolean | Yes | git status shows uncommitted changes |
 | `reason` | string | No | blocked reason from the spec, or why the flip is missing |
+| `pr` | integer (prNumber) | No | The Story PR number the runner proved, when status is in-review |
 | `evidence` | array (refs) | No | Moved run evidence under runs/<story-id>/ |
 
 ## Errors
@@ -57,6 +58,7 @@
   "head": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
   "baseline_revision": "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567",
   "dirty": false,
+  "pr": 42,
   "evidence": [
     "runs/1-2/bmad-build-auto-result-1.md"
   ]

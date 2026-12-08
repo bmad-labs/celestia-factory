@@ -1,7 +1,7 @@
 ---
 id: '9.16'
 title: 'A setup Story ends when the User merges it'
-status: 'in-progress'
+status: 'done'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '8f6a00d2'

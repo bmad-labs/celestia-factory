@@ -2,7 +2,7 @@
 
 Usage: uv run --with jsonschema python tools/check_settings.py [file ...]
 Default files: 05-claude-code-integration/settings/*.settings.json.
-Factory rules on a Role file (one with env.FACTORY_ROLE): disableAllHooks is false; no bypassPermissions; the 8
+Factory rules on a Role file (one with env.FACTORY_ROLE): disableAllHooks is false; no bypassPermissions; the 9
 Factory hook events are present; FileChanged is asyncRewake; the status line refreshes every 30 s; cleanupPeriodDays 30.
 Exit 1 on any problem.
 """
@@ -16,7 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 schema = json.loads((ROOT / "tools/vendor/claude-code-settings.meta.json").read_text())
 validator = Draft7Validator(schema)
 files = [pathlib.Path(a) for a in sys.argv[1:]] or sorted((ROOT / "05-claude-code-integration/settings").glob("*.settings.json"))
-EVENTS = ["SessionStart", "CwdChanged", "PreToolUse", "PostToolUse", "Stop", "PreCompact", "StopFailure", "FileChanged"]
+EVENTS = ["SessionStart", "CwdChanged", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop", "PreCompact", "StopFailure", "FileChanged"]
 problems = []
 for f in files:
     doc = json.loads(f.read_text())

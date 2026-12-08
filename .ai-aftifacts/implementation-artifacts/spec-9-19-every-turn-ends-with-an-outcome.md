@@ -1,7 +1,7 @@
 ---
 id: '9.19'
 title: 'Every turn ends with an outcome'
-status: 'in-progress'
+status: 'done'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '91952ac2'

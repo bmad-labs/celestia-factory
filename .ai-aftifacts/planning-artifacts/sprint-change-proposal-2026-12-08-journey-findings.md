@@ -1,18 +1,24 @@
 ---
-title: Sprint change proposal — journey findings J1-J7 into Stories 9.21-9.25
+title: Sprint change proposal — journey findings J1-J7 and N1-N7 into Stories 9.21-9.28
 date: 2026-12-08
-trigger: RETRO-9-05 journey run 2026-12-08-01 (tests/uat/run/2026-12-08-01/)
+trigger: RETRO-9-05 journey runs 2026-12-08-01 and 2026-12-08-02 (tests/uat/run/2026-12-08-01/, tests/uat/run/2026-12-08-02/)
 mode: batch
-status: proposed, awaiting the User's decisions D1-D5
+status: approved
+approved_by: User, 2026-12-08, every recommendation D1-D9 as section 7 and section 10.4 state them (D4 the runner restarts)
 owner: the build leader
 writer: correct-course subagent
 source tree: 98f613e1 (branch feat/epic-9-reliability, Stories 9.15-9.20 closed)
 review pack: sprint-change-proposal-2026-12-08-journey-findings.html
 ---
 
-# Sprint change proposal — the seven journey findings became five Stories
+# Sprint change proposal — the journey findings became eight Stories
 
-The journey passed. All four RETRO-9-05 pass criteria hold (`summary.md:30-38`): UJ-1 to UJ-3 PASS, no
+> **Amended after run 2026-12-08-02 (section 10).** The re-run of the same journey FAILED RETRO-9-05: it froze
+> at the first setup Story (N1) with a deaf DM (N2) and an OD blocked on a pane prompt (N3). The verdict below
+> ("The journey passed") is the 2026-12-08-01 verdict only. RETRO-9-05 is open. Section 10 adds Stories
+> 9.26-9.28, amends 9.21-9.23, changes the recommendation of D4, adds D6-D9, and replaces the build order.
+
+The 2026-12-08-01 journey passed. All four RETRO-9-05 pass criteria hold (`summary.md:30-38`): UJ-1 to UJ-3 PASS, no
 operator workaround, no silent gap over 30 min, one `factory:release` issue (#153). The seven findings are
 quality follow-ups. **No finding blocks the close of `feat/epic-9-reliability`.**
 
@@ -460,3 +466,216 @@ finding of J1, J2 or J6 shape** in the new `findings.md`.
 | 4. Path forward | Done — five Stories, one dependency, this proposal and the review pack |
 | 5. Proposal content | Done — this document and `sprint-change-proposal-2026-12-08-journey-findings.html` |
 | 6. Final review | Open — D1-D5 need the User; the build leader records the answer |
+
+## 10. Amendment — run 2026-12-08-02 (the same journey, re-run to validate 9.15-9.20)
+
+Source run: `tests/uat/run/2026-12-08-02/` (court `factory-lab`, 03:09-05:19 UTC). Findings `findings.md`,
+verdict `summary.md`. Same reset, same map, branch `feat/epic-9-reliability` at `2599cc19`. The four repo
+checks pass at that commit (7161 tests, 37 installer tests).
+
+**Verdict: FAIL.** UJ-1 passed. UJ-2 froze at the first setup Story and never recovered; no feature Story was
+claimed, so UJ-3 never started. The 2026-12-08-01 PASS needed a lucky trigger for the plan (P3), and its
+court was never stopped (P1). RETRO-9-05 stays open. N1, N2 and N3 block the next journey run.
+
+### 10.1 What happened
+
+| # | What happened | Evidence | Cost |
+| --- | --- | --- | --- |
+| N1 | Setup PR #159 (branch from `main`) carried commit `7041968e` "docs(spec): add Implementation Notes…", which adds the Story spec file. `staging` holds the Plan's copy. After the User merged #159, every `sync-staging` answered `CF609` "both changed …setup-gitignore-python-and-task-file.md". The setup Story stayed `validating` and held the Lab's one slot. Escalation #160 offered only "I merged main into staging by hand". | `findings.md` N1; `evidence/pr-159-files.txt`, `evidence/issue-160.txt` | the pipeline froze from 03:43 to the stop |
+| N2 | 03:41:14 the DM's wake turn failed (`authentication_failed`). After it, no doorbell wake reached the DM: its transcript holds w-1..w-4, the bell file w-1..w-13. The runner logged "wake w-N reached no rung" 734 times. The keys rung stayed shut because the pane showed the survey "How is Claude doing this session? (optional)". The DM worked once more only because the OD sent it a `SendMessage`. | `findings.md` N2; `final/no-rung-count.txt`, `final/panes/DomainKeeper.txt` | the DM was deaf from 03:41 to the stop, with the login back from 04:35 |
+| N3 | About 04:38 the OD (fixing N1) edited `.claude/skills/factory-dev/SKILL.md` and stopped at "Do you want to make this edit to SKILL.md?". J6 again. | `findings.md` N3; `evidence/od-pane-0438.txt` | the OD was down from 04:38 to the stop |
+| N4 | The Factory's Claude login expired at 03:41 (environment). The runner logged "the turn failed with 'authentication_failed'; not a plan limit, so nothing pauses". `celestia status` said "Running. 6 idle"; no health problem, no Escalation asked for `celestia login`. | `findings.md` N4; `evidence/auth-failure-0355.txt` | 54 min until the operator read `celestia auth` |
+| N5 | Runner Escalations #161 and #162 recommended "Restart the owner's session" for the deaf DM. The User chose it; the answers went to the deaf DM and stayed unread. | `findings.md` N5 | 2 User answers with no action |
+| N6 | 03:12:47 the PO ended `next: none` with the reason "… Next: plan the Todo CLI and open the draft Plan PR". The plan started only after the sweep re-rang the PO at 03:24:50 for an unrelated message. No row covers "the repo has no plan". | `findings.md` N6, P3 | 12 min; in 2026-12-08-01 the first pass sat idle with no plan |
+| N7 | Blueprint Change PR #157 (Architect, to `main`) had no assignee; #156 (PO) was assigned to the User. | `findings.md` N7 | the User gets no notice for one of two Blueprint PRs |
+
+The read-only audit of 9.15-9.20 at `2599cc19` adds two code gaps the run did not reach:
+
+- **A3.** `pr open`, `comment` and `issue open` write no record, and `_item_settled`
+  (`shared/domain/rules/obligations.py:202-214`) reads records only. The registry mark `obligations.md:32-35`
+  names for exactly these writes is not read, so an item answered by one of them rings falsely.
+- **A4.** The `claimed` row's refusal count lives in memory (`dispatch_refusals.py:13`), so a restart loses
+  it. D1's time deadline makes the count unneeded.
+
+### 10.2 Cause and smallest fix
+
+#### N1 — a Setup PR carries product files only, in fact (new Story 9.26)
+
+Cause, three facts that meet:
+
+- `skills/factory-dev/SKILL.md:65-67` tells every Dev: "write your understanding and your build plan in the
+  Story spec under `## Implementation Notes`. Commit that text on its own first". The same paragraph says a
+  `kind: setup` Story keeps its flip uncommitted because "the PR carries product files only (AD-23)". For a
+  setup Story the first rule breaks the second.
+- `dispatch_story_usecase.py:400-411` copies the spec into the setup worktree as an untracked file, and
+  `protected_path.py:211-229` allows the write; the comment says "the grade still refuses a committed spec".
+  A setup PR is never graded: 9.15 hands it to the User on the validation pass
+  (`announce_setup_ready_usecase.py`). No check reads the setup PR's paths.
+- The `main` -> `staging` sync stops on any conflict and asks the User to merge by hand.
+
+Smallest fix:
+
+1. **Skill (detail).** The Dev skill: for a `kind: setup` Story the Implementation Notes stay uncommitted in
+   the worktree, like the flip; the Story Handover Note carries them.
+2. **Push check (detail).** `celestia push` on a `setup/` branch refuses when `main..HEAD` touches a Ticket
+   Tree path, with a message that names the file and says "drop that commit; the spec stays uncommitted on a
+   setup branch". A refused write is a check, not a routing choice (AD-26).
+3. **Sync (approval, D6).** When `main` -> `staging` conflicts only on Ticket Tree paths, the sync keeps
+   `staging`'s side for those paths and goes on. `staging` owns the Ticket Tree (AD-9, AD-23). Any product
+   file conflict still stops and asks, as today.
+
+Fix 3 also clears a setup PR that already merged with a spec, which nothing else can do without a User git
+step. Fixes 1 and 2 stop new ones.
+
+#### N2 — a session that ignores its wakes is visible and restarted (amends Story 9.23)
+
+Cause, two parts. One is known; one needs a probe:
+
+- **Known.** The keys rung is the last rung. `prompt_draft.py:24-33` keeps it shut when the prompt line shows
+  any text, and the survey line counts as text. Claude Code turns the survey off with
+  `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1` or the setting `feedbackSurveyRate: 0` (Claude Code docs,
+  `env-vars`, `settings-reference`; the docs describe 2.1.337).
+- **Unknown.** Why the `FileChanged` doorbell stopped waking the DM after one failed turn, while the session
+  still took a `SendMessage`. The pre-build probe in 10.5 answers it on 2.1.308.
+
+Smallest fix:
+
+1. Every Role's settings `env` sets `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1` (detail).
+2. `wake_agent_handler.py:131-145`: a wake that stays unproven while the session is `idle` for
+   `deaf_wake_min` (default 10) writes one health problem `deaf-session` that names the session and the last
+   proven wake (detail).
+3. A `deaf-session` or `blocked-session` row is restarted as D4 decides (below). The restart is the cure for
+   both, whatever the probe finds.
+
+#### N3 — no Agent ever waits on a permission prompt (new Story 9.27)
+
+Cause: every Role starts with `"defaultMode": "acceptEdits"` (`runtime/settings/*.json:13`). Claude Code
+prompts for a write to its protected paths (`.claude/` among them) in `acceptEdits`, whatever the `allow`
+rules say (Claude Code docs, `permission-modes`, "Protected paths"). AD-23 gives the OD `.claude/**`
+(`protected_path.py:86`), so the Factory's own guard allows a write that Claude Code still prompts for.
+Story 9.19 removed `AskUserQuestion` only.
+
+Smallest fix (approval, D7): a `PermissionRequest` hook for every Role. It answers from the Factory's guard,
+the one authority on paths (AD-23): `allow` when `protected_path` allows the Role's write, `deny` with a
+reason otherwise. A prompt then never reaches the pane. Design: one `hooks.md` row and the hook I/O schema.
+The hook answers in the hook process (guarding), as `PreToolUse` does, so it works while the runner is down;
+no runner method is added.
+
+Alternative for D7: `defaultMode: "dontAsk"`. Claude Code then denies every call that would prompt. It needs
+no new hook, but it denies the OD's legal `.claude/` write too, and every tool a Role uses must sit in
+`allow`, or it is denied.
+
+#### N4 — a lost Claude login pauses the Factory and asks the User once (new Story 9.28)
+
+Cause: `handle_rate_limit_usecase.py:51-58` acts only on `rate_limit`. Every other `StopFailure` error is a
+log line. `celestia auth` knows the state; `celestia status` and the health digest do not read it.
+
+Smallest fix (approval, D8): on `StopFailure` `authentication_failed`, the runner reads
+`claude auth status --json` (the existing `ClaudeAuthApi`). When it says `loggedIn: false`:
+
+- it pauses waking and dispatch, as the rate-limit pause does (AD-13);
+- it writes one health problem `claude-login`;
+- it opens one Escalation to the User: "Run `celestia login`", with the default "the Factory stays paused";
+- `celestia status` names it in its first line.
+
+The pause ends when `auth status` says `loggedIn: true`: the existing login coordinator already reads it at
+`celestia login --code`. One Escalation per outage, keyed by the outage start.
+
+#### N5 — the restart has an owner (changes the recommendation of D4)
+
+N2 shows the DM can itself be the deaf session, so a DM command cannot restart the DM. **D4 now recommends
+the runner:** a session in `blocked-session` or `deaf-session` for `blocked_session_restart_min` (default 10)
+is restarted by the runner (`RestartOnSignalUseCase` with a target), bounded by AD-1's restart limits and
+the `hold` flag. The restart is session health, not routing (AD-26): the restarted Agent reads its inbox
+and decides. Only when the limit is reached does one Escalation open, naming the cause the runner knows
+(`blocked-session`, `deaf-session`, `claude-login`), not "the owner has not acted". 9.23's
+one-Escalation-per-owner rule stays.
+
+#### N6, A3, A4 — the ledger settles on every outcome and covers the missing plan (amends Story 9.21)
+
+- **N6 (detail).** A new obligation row `plan:<repo>`: opened when the loop finds no `factory-plan.yaml` at
+  `staging`'s head and no Plan branch push since the start; owner the PO; deadline `plan_wait_min` (default
+  15); settled by a `branch.pushed` on a `plan/` branch or a `decision.recorded` with subject `split`. It
+  rings the PO; it does not choose for the PO (AD-26). One row in `obligations.md`.
+- **A3 (detail).** `_item_settled` also settles on the owner's registry outcome mark after the ack, as
+  `obligations.md:32-35` already says.
+- **A4.** Covered by D1: the time deadline replaces the in-memory count.
+
+#### N7 — every Blueprint Change PR reaches the User (amends Story 9.22)
+
+Detail. `open_pr_usecase.py:118` passes `request.assignee` as given. A PR from a `blueprint/` branch to
+`main` gets the User's `user_github_login` as assignee whatever the Role passed, as a Plan PR does (RD-6).
+
+### 10.3 The Story set after the amendment
+
+| Story | Title | Findings | Effort | Blocks the next run |
+| --- | --- | --- | --- | --- |
+| **9.26** (new) | A Setup PR carries product files only | N1 | low | **yes** |
+| **9.27** (new) | No Agent waits on a permission prompt | N3 (J6 cause) | low | **yes** |
+| **9.28** (new) | A lost Claude login pauses the Factory and asks once | N4 | medium | no |
+| 9.21 (amended) | A claim ends in a dispatch or a visible refusal; every row settles | J2, J3, J5, N6, A3, A4 | medium | no |
+| 9.23 (amended) | One blocked or deaf session, one restart, one question | J6, N2, N5 | medium | **yes** |
+| 9.22 (amended) | The PR an Agent opened is a fact the court can read | J1, N7 | low | no |
+| 9.24 | A Setup merge never voids a graded Story PR | J4 | low | no |
+| 9.25 | The Silver ask reads in 30 seconds | J7 | low | no |
+
+**Build order (replaces section 3): 9.26, 9.27, 9.21, 9.23, 9.28, 9.22, 9.24, 9.25.**
+
+1. **9.26 first.** It is the blocker of the run, and its first two fixes are a skill line and one push check.
+2. **9.27 second.** It removes the prompt that took the OD down in both runs, with one hook.
+3. **9.21 then 9.23**, as before (one shared file). 9.23 now also carries N2's detection and the runner restart.
+4. **9.28** after 9.23: its pause uses the same health and Escalation paths.
+5. **9.24 after 9.26, never before.** 9.24 makes every feature Story wait on its Setup Stories. With N1 open,
+   one stuck setup Story would hold every feature Story.
+
+### 10.4 Decisions for the User (added and changed)
+
+| # | Question | Recommendation | Cost if refused |
+| --- | --- | --- | --- |
+| D4 (changed) | Who restarts a blocked or deaf session? | **The runner**, after `blocked_session_restart_min`, inside AD-1's limits; one Escalation only when the limit is reached. A DM command cannot restart a deaf DM (N2). | a deaf or blocked Role stays down for the run, as in both runs |
+| D6 | When `main` -> `staging` conflicts only on Ticket Tree paths, does the sync keep `staging`'s side? | Yes. `staging` owns the Ticket Tree; a product-file conflict still stops and asks. | one setup PR with a spec freezes the pipeline until the User merges by hand |
+| D7 | How does a permission prompt never reach a pane? | A `PermissionRequest` hook that answers from the Factory's guard. Alternative: `dontAsk`, which also denies the OD's legal `.claude/` write. | J6 returns in every run that edits a skill |
+| D8 | On a lost Claude login, does the runner pause and ask once? | Yes: pause waking and dispatch, one `claude-login` health problem, one Escalation "Run `celestia login`". | every turn fails in silence; `celestia status` says "Running" |
+| D9 | Do 9.15-9.20 close while RETRO-9-05 stays open? | Yes. Their ACs are built and tested (audit at `2599cc19`); the gate is a property of Epic 9. The build leader sets each spec's `status` and `sprint-status.yaml` to `done` (today they say `in-progress` / `ready-for-dev`, P2) and keeps RETRO-9-05 open. | the tracking files keep saying the Stories are unbuilt |
+
+### 10.5 Pre-build probes on Claude Code 2.1.308 (`factory-lab`, before 9.23 and 9.27)
+
+The docs read describe 2.1.337. Each probe can change a Story before its build:
+
+1. A `PermissionRequest` hook fires for a `.claude/skills/x/SKILL.md` edit in `acceptEdits`, and its
+   `allow` and `deny` are obeyed with no prompt (9.27).
+2. `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1` in the settings `env` keeps the survey off after a failed turn (9.23).
+3. After one failed turn (force an API error), does a `FileChanged` `asyncRewake` doorbell still wake the
+   session? This finds N2's cause. If it does not, the restart in D4 is the only cure, and 9.23 says so (9.23).
+4. `StopFailure` carries `error: authentication_failed` on 2.1.308. The runner log of 2026-12-08-02 already
+   shows it (`final/runner-warnings.txt`), so this probe confirms only the payload field name (9.28).
+
+### 10.6 Handoff changes
+
+- Scope: moderate. Eight Stories; three of them (9.26, 9.27, 9.23) gate the next journey run.
+- Design artifacts added to section 2: `09-story-pipeline/obligations.md` (`plan:` row, settle on the registry
+  mark, the runner restart), `05-claude-code-integration/hooks.md` (`PermissionRequest` row; `StopFailure`
+  `authentication_failed` row), `05-claude-code-integration/hook-io.schema.json` (`PermissionRequest`),
+  `01-project-structure/configuration.md` and the config schema (`deaf_wake_min`, `blocked_session_restart_min`,
+  `plan_wait_min`), the Dev skill (setup notes), every `runtime/settings/*.json` (`PermissionRequest`, the
+  survey `env`), `ARCHITECTURE-SPINE.md` AD-1 (the runner restarts a blocked or deaf session) and the sync
+  rule (D6).
+- UAT harness facts for `AGENTS.md` section 9 (operator, no design change): a UAT run ends with
+  `celestia stop` before `tart-box stop`, because a launchd runner left running restarts at the next boot
+  (P1); read `celestia auth` at the start and at every SILENT signal, because the Factory's login can expire
+  mid-run (N4).
+- The review pack `sprint-change-proposal-2026-12-08-journey-findings.html` predates this section; it is
+  regenerated after the User's decisions.
+- Next journey run: the same map and reset. Success: the four RETRO-9-05 criteria, plus no finding of J1, J2,
+  J6, N1, N2 or N3 shape.
+
+### 10.7 Checklist record (amendment)
+
+| Section | Result |
+| --- | --- |
+| 1. Trigger and context | Done — `tests/uat/run/2026-12-08-02/findings.md`, `summary.md`; audit at `2599cc19` |
+| 2. Epic impact | Done — Epic 9 gains 9.26-9.28; 9.21-9.23 amended; RETRO-9-05 open |
+| 3. Artifact conflicts | Done — AD-23 grants the OD `.claude/**` while Claude Code prompts on it (N3); the Dev skill contradicts AD-23 for setup Stories (N1) |
+| 4. Path forward | Done — direct adjustment; three gating Stories first |
+| 5. Proposal content | Done — this section |
+| 6. Final review | Open — D1-D9 need the User |

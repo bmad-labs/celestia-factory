@@ -1,7 +1,7 @@
 ---
 id: '9.15'
 title: 'Every handoff has an owner the runner checks'
-status: 'in-progress'
+status: 'done'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '8f6a00d2'
