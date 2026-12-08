@@ -473,6 +473,36 @@ def test_should_commit_the_merge_when_merge_keeping_ours_meets_no_conflict(tmp_p
     assert run_git("status", "--porcelain", cwd=merge) == ""
 
 
+def test_should_commit_nothing_when_merge_keeping_ours_finds_the_ref_already_merged(tmp_path, origin):
+    # Arrange
+    push_change(origin, "main", "main.txt", "main\n", tmp_path / "main-commit")
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    target.fetch(gate, TOKEN)
+    target.worktree_add_detached(gate, gate / "merge", "origin/main")
+    merge = gate / "merge"
+
+    # Act
+    left = target.merge_keeping_ours(merge, "origin/main", (), AUTHOR)
+
+    # Assert
+    assert left == []
+    assert run_git("log", "-1", "--format=%s", cwd=merge).strip() == "change main.txt"
+
+
+def test_should_keep_the_path_when_a_name_repeats_in_the_named_paths(tmp_path, origin):
+    # Arrange
+    target, merge = _conflicted_merge(tmp_path, origin, "docs/guide.md", "staging side\n", "main side\n")
+
+    # Act
+    left = target.merge_keeping_ours(merge, "origin/main", ("docs/guide.md", "docs/guide.md"), AUTHOR)
+
+    # Assert
+    assert left == []
+    assert (merge / "docs/guide.md").read_text() == "staging side\n"
+
+
 @pytest.fixture
 def origin(tmp_path):
     return make_origin(tmp_path)

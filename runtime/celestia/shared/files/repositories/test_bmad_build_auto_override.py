@@ -113,9 +113,11 @@ def test_should_hand_off_at_in_review_when_the_completion_step_is_read(wording):
         "leave `## Implementation Notes` and the `in-review` flip in the worktree",
         "Story Handover Note",
         "`celestia handover write --scope story --story-id <story id> --request-id <new id> --text",
-        "do not treat that dirty tree as `blocked`",
+        "$(cat <<'EOF'",
+        'EOF)"',
+        "Do not treat that dirty tree as `blocked`",
         "carries product files only (AD-23)",
-        "the tree may be dirty for any reason: the spec, the unit path copies, the notes",
+        "the tree may be dirty for any reason and any dirty path stays dirty",
         "capped at 20000 characters",
     ],
 )
@@ -130,16 +132,34 @@ def test_should_leave_a_setup_spec_uncommitted_when_the_completion_step_is_read(
     assert missing is False
 
 
-def test_should_key_the_setup_exception_on_the_branch_when_the_hand_off_is_read():
+def test_should_key_the_setup_exception_on_the_branch_or_an_untracked_spec_when_the_hand_off_is_read():
     # Arrange
     on_complete = _workflow()["on_complete"]
 
     # Act
-    keyed_on_tracked_state = "git ls-files" in on_complete
+    keys = [
+        line
+        for line in (
+            "`git rev-parse --abbrev-ref HEAD` starts with `setup/`",
+            "`git cat-file -e HEAD:{spec_file}` fails",
+        )
+        if line not in on_complete
+    ]
 
     # Assert
-    assert keyed_on_tracked_state is False
+    assert keys == []
     assert "3. Commit only `{spec_file}`, " in on_complete
+
+
+def test_should_let_any_dirty_path_stay_when_the_setup_exception_holds():
+    # Arrange
+    on_complete = _workflow()["on_complete"]
+
+    # Act
+    restricts = "For any other dirty path" in on_complete
+
+    # Assert
+    assert restricts is False
 
 
 def test_should_commit_the_spec_alone_and_never_push_when_the_hand_off_commit_is_read():

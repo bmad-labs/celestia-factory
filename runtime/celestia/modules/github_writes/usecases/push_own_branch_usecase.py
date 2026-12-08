@@ -96,11 +96,15 @@ class PushOwnBranchUseCase:
         offenders = setup_pr_offenders(self._git.changed_paths(worktree, REMOTE_MAIN_BRANCH, "HEAD"))
         if not offenders:
             return
+        # One non-interactive recipe for any position of the offending commit: the commit is found
+        # from the path the message names, and every commit after it replays onto `origin/main`.
         raise FactoryError(
             ErrorCode.PROTECTED_PATH,
             f"{', '.join(offenders)} is a Ticket Tree file; a setup branch carries product files only. "
-            "Drop the commit that adds it: `git reset --soft HEAD~1` when it is the branch tip, else "
-            "`git rebase -i origin/main`. Keep the spec uncommitted and push again.",
+            "Drop the commit that adds it: `git rebase --onto origin/main "
+            f"$(git log --format=%H -1 origin/main..HEAD -- {offenders[0]}) "
+            "$(git rev-parse --abbrev-ref HEAD)`. "
+            "Keep the spec uncommitted in the worktree and re-commit the product files, then push again.",
         )
 
     def _write_push(self, request: PushBranchRequest, worktree: Path, sha: str) -> None:

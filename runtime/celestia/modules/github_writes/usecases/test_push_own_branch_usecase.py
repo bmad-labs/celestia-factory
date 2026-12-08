@@ -1,4 +1,7 @@
 import logging
+import os
+import re
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -9,6 +12,8 @@ from celestia.modules.github_writes.models.requests.push_branch_request import P
 from celestia.modules.github_writes.usecases.push_own_branch_usecase import PushOwnBranchUseCase
 from celestia.modules.observing.usecases.fakes import FakeSnapshots
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit, token_refused
+from celestia.shared.api.impl.git_cli_api import ISOLATED_ENVIRONMENT, GitCliApi
+from celestia.shared.api.impl.git_test_repos import make_origin, run_git
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
@@ -308,11 +313,70 @@ def test_should_name_a_safe_commit_drop_when_the_setup_push_is_refused(tmp_path)
     with pytest.raises(FactoryError) as raised:
         act()
     assert SETUP_PR_SPEC in raised.value.message
-    assert "git reset --soft HEAD~1" in raised.value.message
-    assert "git rebase -i origin/main" in raised.value.message
+    assert "git rebase --onto origin/main" in raised.value.message
+    assert f"-- {SETUP_PR_SPEC})" in raised.value.message
+    assert "git reset --soft HEAD~1" not in raised.value.message
     assert "git reset --soft origin/main" not in raised.value.message
-    assert "Keep the spec uncommitted" in raised.value.message
+    assert "git rebase -i" not in raised.value.message
+    assert "Keep the spec uncommitted in the worktree" in raised.value.message
+    assert "re-commit the product files" in raised.value.message
     assert "push again" in raised.value.message
+
+
+SHELL_ENV = {
+    **os.environ,
+    **ISOLATED_ENVIRONMENT,
+    "GIT_AUTHOR_NAME": "Test",
+    "GIT_AUTHOR_EMAIL": "test@example.com",
+    "GIT_COMMITTER_NAME": "Test",
+    "GIT_COMMITTER_EMAIL": "test@example.com",
+}
+
+
+def _real_setup_branch(tmp_path):
+    """A real repo whose setup branch holds a product commit, the spec commit, then a product commit."""
+    origin = make_origin(tmp_path)
+    worktree = tmp_path / "work" / "lab-1" / "story-0-1"
+    run_git("clone", "--quiet", str(origin), str(worktree))
+    run_git("checkout", "--quiet", "-b", SETUP_BRANCH, "origin/main", cwd=worktree)
+    for path, text in (
+        ("config/stack.toml", "stack = 'python'\n"),
+        (SETUP_PR_SPEC, "# Plan\n"),
+        (".gitignore", "*.pyc\n"),
+    ):
+        (worktree / path).parent.mkdir(parents=True, exist_ok=True)
+        (worktree / path).write_text(text)
+        run_git("add", "--", path, cwd=worktree)
+        run_git("commit", "--quiet", "-m", f"add {path}", cwd=worktree)
+    return worktree
+
+
+def test_should_let_the_push_pass_when_the_printed_recipe_drops_a_middle_spec_commit(tmp_path):
+    # Arrange
+    worktree = _real_setup_branch(tmp_path)
+    target = PushOwnBranchUseCase(
+        GitCliApi(),
+        FakeAppToken(),
+        tmp_path / "work",
+        FakeRecords(),
+        _setup_snapshots(worktree, branch=SETUP_BRANCH),
+    )
+    act = lambda: target.execute(_request(DEV, SETUP_BRANCH))
+    with pytest.raises(FactoryError) as raised:
+        act()
+    recipe = re.search(r"`(git rebase --onto origin/main [^`]+)`", raised.value.message).group(1)
+
+    # Act
+    rebase = subprocess.run(
+        ["bash", "-c", recipe], cwd=worktree, env=SHELL_ENV, capture_output=True, text=True, check=False
+    )
+    result = target.execute(_request(DEV, SETUP_BRANCH))
+
+    # Assert
+    assert rebase.returncode == 0, rebase.stderr
+    assert result.branch == SETUP_BRANCH
+    assert GitCliApi().changed_paths(worktree, "origin/main", "HEAD") == (".gitignore",)
+    assert SETUP_PR_SPEC not in run_git("ls-tree", "-r", "--name-only", "HEAD", cwd=worktree)
 
 
 def test_should_push_when_a_setup_branch_touches_product_files_only(tmp_path):
