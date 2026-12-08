@@ -1284,6 +1284,32 @@ def test_should_ring_the_dm_and_the_validator_once_when_the_pr_appears_for_a_rec
     ]
 
 
+def test_should_name_the_proved_pr_when_a_record_written_before_the_field_is_rung_late(tmp_path):
+    # Arrange: a record from before 9.22 holds no `pr`; the late ring still knows the number it proved.
+    result = Record.create(
+        "runner",
+        RESULT,
+        f"runner:build:{STORY}:{HEAD[:12]}:0",
+        {"story_id": STORY, "status": "in-review", "head": HEAD},
+        NOW,
+    )
+    github = FakeBuildGitHub(pull=None)
+    case = _case(
+        tmp_path,
+        {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building"), result]},
+        github=github,
+    )
+
+    # Act
+    case.target.execute_loop()
+    github.pull = 42
+    case.target.execute_loop()
+
+    # Assert
+    [item] = case.records.paths[DM_INBOX]
+    assert item.fields["summary"] == f"Story {STORY} build result: in-review at PR #42"
+
+
 def test_should_not_ring_the_validator_when_the_recorded_head_is_blocked(tmp_path):
     # Arrange
     result = Record.create(

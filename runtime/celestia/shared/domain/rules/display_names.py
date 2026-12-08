@@ -46,7 +46,8 @@ def message_recipient(address: str, names: Mapping[str, str], sessions: Iterable
     pid and a unique id prefix are tolerated, so a message a Claude Code tool addresses another way still
     reaches its Agent. Zero matches, or a prefix two distinct `agent_id`s answer, gives None: the sender
     then gets one notice to use the display name. An unknown socket pid also answers None and never falls
-    through to a prefix: the address named a session, and that session is gone.
+    through to a prefix: the address named a session, and that session is gone. An address that is only
+    dashes has no dashless form, so it matches nothing instead of every session.
     """
     named = names.get(address)
     if named is not None:
@@ -62,12 +63,13 @@ def message_recipient(address: str, names: Mapping[str, str], sessions: Iterable
     }
     if found:
         return found.pop() if len(found) == 1 else None
+    plain = address.replace("-", "")
     prefix = {
         session.agent_id
         for session in registered
         if session.agent_id.startswith(address)
         or session.session_id.startswith(address)
-        or session.session_id.replace("-", "").startswith(address.replace("-", ""))
+        or (plain and session.session_id.replace("-", "").startswith(plain))
     }
     return prefix.pop() if len(prefix) == 1 else None
 

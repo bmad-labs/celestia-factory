@@ -99,6 +99,10 @@ class OpenPrUseCase:
             bmad_installed = BMAD_SKILL in head
         existing = self._github.find_pr(request.branch)
         if existing is not None:
+            if request.kind == BLUEPRINT:
+                # A retried N7 open returns the PR the first call made; the assign happens only at open,
+                # so the User is added here too. `assign` is idempotent (AD-16).
+                self._github.assign(existing.number, self._config.load().factory.user_github_login)
             return PullRequestPresenter(existing.number, existing.url, base)
         key = outside_action_key("pr", request.story_id or request.branch, request.request_id)
         display_name = display_name_of(request.agent_id, self._sessions.sessions())

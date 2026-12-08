@@ -142,9 +142,14 @@ Repo checks, run in order on the worktree:
 | --- | --- |
 | `ruff format --check` | `1182 files already formatted` (exit 0) |
 | `ruff check` | `All checks passed!` (exit 0) |
-| `pytest` | `7241 passed in 683.73s` (exit 0) |
+| `pytest` | `7249 passed in 722.23s` (exit 0) |
 | `node --test "installer/**/test_*.mjs"` | `37 pass, 0 fail` (exit 0) |
 | Schema parity `diff -u` | no difference, exit 0; no copy and no renderer run |
+
+Review fixes after the first commit added seven tests: two lost addresses in one session ring twice; the PO's
+Blueprint PR asserts the User; a failing wake keeps the notice; an address that cannot be a `requestId` keys
+the notice by a stable digest; an address of only dashes matches nothing; a late ring names the proved PR for
+a pre-9.22 record; an existing Blueprint PR is assigned on a retry. The counts above include them.
 
 **UAT: NOT RUN.** `tests/uat/testcases/TC-9.22-01-the-pr-an-agent-opened-is-a-fact.md` now holds Scenarios
 1-4, including Scenario 4 (the sender ring). The case needs `factory-lab`; this build ran no VM.

@@ -1,4 +1,6 @@
+import hashlib
 import logging
+import re
 import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -26,6 +28,11 @@ RUNNER = "runner"
 # One open problem: a name that does not map is the same problem however often it happens.
 UNNAMED_PROBLEM = "dm-recipient"
 HEALTH_RECORD = "registry/health.json"
+# The `requestId` shape `_common.schema.json` allows; another address is digested so a notice is never
+# refused for an address an Agent typed verbatim.
+REQUEST_ID_SAFE = re.compile(r"[A-Za-z0-9:._/-]+")
+REQUEST_ID_LIMIT = 128
+KEY_DIGEST = 12
 # The item kind a receiver reads from `celestia inbox` for a direct message (D10, `inbox.item`).
 MESSAGE_ITEM = "message"
 TOPIC_LIMIT = 80
@@ -140,7 +147,7 @@ class RecordSentMessageUseCase:
         """One notice to the sender of a lost message, and one wake; a retry writes neither again."""
         item = notice(
             sender,
-            f"runner:dm-recipient:{sender}:{request.session_id}:{request.to}",
+            _notice_key(sender, request),
             HEALTH_RECORD,
             "the message was not delivered; resend by display name",
             self._now(),
@@ -153,6 +160,14 @@ class RecordSentMessageUseCase:
             self._bus.execute(WakeAgentCommand(sender, NOTICE))
         except Exception as error:  # noqa: BLE001 -- the item is written; the tick rings again (D16)
             logger.warning("%s: the dm-recipient notice wake failed: %r", sender, error)
+
+
+def _notice_key(sender: str, request: RecordSentMessageRequest) -> str:
+    """A stable request id for one lost address: the address when safe, else its digest (AD-5)."""
+    head = f"runner:dm-recipient:{sender}:{request.session_id}:"
+    if REQUEST_ID_SAFE.fullmatch(request.to) and len(head) + len(request.to) <= REQUEST_ID_LIMIT:
+        return f"{head}{request.to}"
+    return f"{head}{hashlib.sha256(request.to.encode('utf-8')).hexdigest()[:KEY_DIGEST]}"
 
 
 def _fields(channel: str, sender: str, receiver: str, text: str) -> dict[str, Any]:

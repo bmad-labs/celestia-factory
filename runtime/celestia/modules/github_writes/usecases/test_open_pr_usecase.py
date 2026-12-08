@@ -218,6 +218,7 @@ def test_should_open_a_blueprint_pr_on_main_with_the_summary_first_when_the_po_a
     # Assert
     [opened] = github.pulled
     assert (result.base, opened.base) == ("main", "main")
+    assert opened.assignee == "phanes"
     assert opened.body.startswith(f"**[Nahida · PO]**\n\n{summary}\n\n")
     assert "**What I understood**" not in opened.body
 
@@ -264,6 +265,23 @@ def test_should_return_the_open_pr_and_write_nothing_when_the_lookup_finds_it(tm
     # Assert
     assert (result.pr, result.url, result.base) == (41, existing.url, "staging")
     assert github.lookups == [("pr", "plan/epic-2")]
+    assert github.pulled == []
+
+
+def test_should_assign_the_user_when_a_blueprint_pr_already_exists(tmp_path):
+    # Arrange: a retried N7 open finds the PR the first call made, which no assign step reached.
+    existing = PullRequest(41, "https://github.com/acme/shop/pull/41")
+    github = FakeGitHub(existing_pr=existing)
+    target = _target(tmp_path, github, role="architect")
+
+    # Act
+    result = target.execute(
+        _request(ARCHITECT, branch="blueprint/design", kind="blueprint", title="Blueprint Change")
+    )
+
+    # Assert
+    assert result.pr == 41
+    assert github.assigned == [(41, "phanes")]
     assert github.pulled == []
 
 
