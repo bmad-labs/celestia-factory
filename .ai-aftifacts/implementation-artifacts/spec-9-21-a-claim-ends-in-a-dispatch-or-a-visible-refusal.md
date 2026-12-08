@@ -1,7 +1,7 @@
 ---
 id: '9.21'
 title: 'A claim ends in a dispatch or a visible refusal'
-status: 'ready-for-dev'
+status: 'in-review'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '19d73797'
@@ -163,4 +163,22 @@ needs no change beyond the signature.
 
 ## Verification
 
-NOT RUN. `TC-9.21-01` — NOT RUN.
+Gates at `6485271c`, in `AGENTS.md` section 9 order, 2026-12-09:
+
+1. `ruff format --check` — `1181 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7239 passed in 586.79s`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+Red evidence before the code:
+
+- AC 1: `test_should_mark_the_claimed_row_overdue_when_todo_cli_1_waited_claim_wait_min_after_20_27_00`
+  failed with `FAILED …test_obligations.py…`, and the config test failed with
+  `AttributeError: 'TimeoutSettings' object has no attribute 'claim_wait_min'`.
+- AC 2: `test_should_park_todo_cli_3_naming_todo_cli_2_when_the_lab_dev_is_live` failed with
+  `ValueError: not enough values to unpack (expected 2, got 1)` — one state record, no park.
+- AC 3: collection failed with `ImportError: cannot import name 'spec_folder_hint'`.
+- AC 4: the sync answer read `main and staging agree at <main>`, and the refresh test found no file at
+  `gate/merge`.
+
+UAT `TC-9.21-01`: NOT RUN.
