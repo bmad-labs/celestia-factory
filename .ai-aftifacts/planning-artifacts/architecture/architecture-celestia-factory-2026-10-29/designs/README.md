@@ -255,7 +255,7 @@ Upstream open research (R67, R68, R69, R76, R77, R78, R79, R81, R82) stays in [`
 | --- | --- | --- | --- |
 | DQ-1 | Check-run names may hold only letters, digits, `-` and `_` (GitHub docs via Context7); the spine's merge gate is `factory/graded` | User | `[ASSUMPTION]` Rename to `factory-graded` if the R74 scratch test refuses the slash ([`04-egress-api/README.md`](04-egress-api/README.md)) |
 | DQ-2 | Pre-trust key name in the Factory Claude config | agent | `[ASSUMPTION]` `projects["<cwd>"].hasTrustDialogAccepted`; checked by the smoke test |
-| DQ-3 | Input field names Claude Code 2.1.308 sends to `StopFailure` (the failure kind) and `FileChanged` (the changed path) | agent | `[ASSUMPTION]` `error` and `file_path`; the smoke test logs one real input of each and the hook adapter maps them ([`05-claude-code-integration/hooks.md`](05-claude-code-integration/hooks.md)) |
+| DQ-3 | Input field names Claude Code 2.1.308 sends to `StopFailure` (the failure kind) and `FileChanged` (the changed path) | agent | Settled 2026-12-08, 2.1.308: `error` (`authentication_failed`, `server_error`) and `last_assistant_message`; `file_path` and `event`; `PermissionRequest` also carries `tool_name`, `tool_input`, `permission_mode`, `permission_suggestions` ([`05-claude-code-integration/hooks.md`](05-claude-code-integration/hooks.md)) |
 
 ## PRD corrections
 

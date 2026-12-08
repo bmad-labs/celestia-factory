@@ -44,7 +44,7 @@ nobody received.
 | # | Given | Then | Lines |
 | --- | --- | --- | --- |
 | 1 | a `run.build-result` with status `in-review` | the record holds `pr`, the number the runner proved, and the Delivery Manager's item names `PR #<n>` | `epics.md:2749-2750` |
-| 2 | a `SendMessage` whose `to` is a display name, an `agent_id`, a `session_id` or a unique prefix of one | one `channel.message` is written to that Agent, and a value that matches nothing keeps one health problem | `epics.md:2752-2753` |
+| 2 | a `SendMessage` whose `to` is a display name, an `agent_id`, a `session_id` or a unique prefix of one | one `channel.message` is written to that Agent when the value matches, and a value that matches nothing keeps one health problem and rings the sender once to resend by display name | `epics.md:2752-2753` |
 | 3 | a PR from a `blueprint/` branch to `main`, opened by any Role | it is assigned to the User's `user_github_login` | `epics.md:2755-2756` |
 
 ## Implementation Notes
@@ -71,7 +71,8 @@ nobody received.
   `pid_of_socket`), then a unique prefix of an `agent_id` or a `session_id` (with or without the UUID's
   dashes). Two candidates for one prefix answer None.
 - `record_sent_message_usecase.py:69` calls the rule with `self._registry.sessions()`; `_session_agent`
-  (`:122-130`) folds into it. `_report_unnamed` (`:132-142`) stays the one health problem for no match.
+  (`:122-130`) folds into it. `_report_unnamed` (`:132-142`) keeps the one health problem for no match and
+  rings the sender once with "the message was not delivered; resend by display name".
 
 ### AC 3 — every Blueprint Change PR is assigned to the User
 
@@ -87,12 +88,11 @@ and the config.
 
 ### Design decisions
 
-1. **The J1 token form is unknown.** `a1f1fd86d406e0b51` (17 hex digits) matches no `session_id`,
-   `agent_id` or display name in the 2026-12-08-01 evidence: no file under `tests/uat/run/2026-12-08-01/`
-   holds it outside the health rows. It has the shape of a Claude Code agent id, not of a registry field. Run
-   the pre-build probe below first. If the id comes from `claude agents --json` and the registry does not
-   store it, the fallback in `shared-domain.md:67` cannot match it; then stop and run `bmad-correct-course`
-   for a registry field before AC 2 is built.
+1. **The J1 token form is measured** (probe 5, 2026-12-08). `a1f1fd86d406e0b51` (17 hex digits) is a Claude
+   Code subagent id: 62 occurrences in the 2026-12-08-01 evidence, all in health rows or prose; `claude agents
+   --json` gives an 8-hex `id` and no 17-hex field; no registry field holds it. It names a helper, not a peer
+   Agent. AC 2 keeps the five resolved forms and rings the sender once when nothing matches (User, C1 option
+   B).
 
 ## Pre-build probes
 
@@ -107,7 +107,7 @@ On `factory-lab`, Claude Code 2.1.308, with a running court:
 | AC | Test |
 | --- | --- |
 | 1 | `modules/delivery/usecases/test_read_build_result_usecase.py` — **first, from the run:** `test_should_write_pr_137_when_the_build_result_for_31754492_is_in_review`, then `test_should_name_the_pr_in_the_dm_item_when_the_result_is_in_review`, `test_should_write_no_pr_when_the_result_is_blocked`, `test_should_keep_the_record_key_when_the_pr_is_added` |
-| 2 | `shared/domain/rules/test_display_names.py` — **first, from the run:** `test_should_resolve_the_token_a1f1fd86d406e0b51_when_it_names_a_registered_session` (its fixture value comes from the probe), then `test_should_resolve_a_session_id_when_it_is_given_whole`, `test_should_resolve_an_agent_id_when_it_is_given_whole`, `test_should_resolve_a_unique_prefix_when_one_session_matches`, `test_should_answer_none_when_a_prefix_matches_two_sessions`, `test_should_prefer_the_display_name_when_a_name_and_an_id_match`; `modules/observing/usecases/test_record_sent_message_usecase.py` — `test_should_write_one_channel_message_when_to_is_a_session_id`, `test_should_raise_one_health_problem_when_to_matches_nothing` |
+| 2 | `shared/domain/rules/test_display_names.py` — **first, from the run:** `test_should_ring_the_sender_once_when_to_is_a_claude_subagent_id` (its fixture value comes from the probe), then `test_should_resolve_a_session_id_when_it_is_given_whole`, `test_should_resolve_an_agent_id_when_it_is_given_whole`, `test_should_resolve_a_unique_prefix_when_one_session_matches`, `test_should_answer_none_when_a_prefix_matches_two_sessions`, `test_should_prefer_the_display_name_when_a_name_and_an_id_match`; `modules/observing/usecases/test_record_sent_message_usecase.py` — `test_should_write_one_channel_message_when_to_is_a_session_id`, `test_should_raise_one_health_problem_when_to_matches_nothing`, `test_should_ring_the_sender_once_when_to_matches_nothing` |
 | 3 | `modules/github_writes/usecases/test_open_pr_usecase.py` — **first, from the run:** `test_should_assign_the_user_when_the_architect_opens_blueprint_pr_157_with_no_assignee`, then `test_should_keep_the_typed_assignee_when_the_kind_is_plan`, `test_should_not_assign_when_the_kind_is_story` |
 
 ## UAT

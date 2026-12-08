@@ -339,7 +339,7 @@ Records what hooks report (D9, D13) and what the User writes on GitHub (D21).
 
 | Use case | Called by | Does | Returns |
 | --- | --- | --- | --- |
-| `PushOwnBranchUseCase` | `agent.push` | Own branch only (`CF206`); `HEAD:refs/heads/<branch>`; appends one `branch.pushed` keyed by the call's `request_id` | `PushResponse` |
+| `PushOwnBranchUseCase` | `agent.push` | Own branch only (`CF206`); on a `setup/` branch a commit that touches a Ticket Tree path is refused (`CF202`), and a branch with no `origin/main` is refused (`CF604`), with no `branch.pushed`; `HEAD:refs/heads/<branch>`; appends one `branch.pushed` keyed by the call's `request_id` | `PushResponse` |
 | `OpenPrUseCase`, `PostCommentUseCase`, `OpenIssueUseCase` | the tool | Adds the `**[<display name> · <Role>]**` prefix and the hidden marker with the outside-action key; checks the key first (AD-16) | `GitHubObjectResponse` |
 
 ## `reading` — runner app
