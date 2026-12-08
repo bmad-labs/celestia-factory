@@ -195,4 +195,8 @@ A conflict path that is not valid UTF-8 is outside the Ticket Tree's naming rule
 and the CLI decodes them with the locale, so such a path is not matched. Accepted (triage R2, "Not
 fixed") and noted here.
 
-UAT `TC-9.26-01` — NOT RUN.
+UAT `TC-9.26-01` — NOT RUN, attempt 1 on 2026-12-08: the court started but the Factory's plan guard stopped
+every claim (seven-day Claude window at 90%, `claims-stopped`, reason `plan`), so no Setup Story reached a Dev.
+Run folder `tests/uat/run/2026-12-08-04/` holds the evidence (`02-budget.json`, `05-issue-168.json`,
+`01-status-auth.txt`); the report is `uat-9-26-run1.md`. The User lifted the budget block on 2026-12-09 and the
+case is re-run in the batched UAT pass.

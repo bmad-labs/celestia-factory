@@ -9,13 +9,14 @@ Proves Story 9.26 on one live court:
 
 **Status**: NOT RUN.
 
-**Story under test**: commit `699f48b9` (code `c58c8938`) on
-`story/9-26-a-setup-pr-carries-product-files-only`; base `c3955cc1`. The guest runtime must carry it: the
+**Story under test**: commit `d57c3452` (code `b818d2da`) on
+`story/9-26-a-setup-pr-carries-product-files-only`; base `c3955cc1`, merged into
+`feat/epic-9-reliability` as `02b26551`. The guest runtime must carry it: the
 deployed `git_cli_api.py` holds `merge_keeping_ours` and `_has_ours` (a kept path is acted on only when it
 is unmerged), and the deployed `push_own_branch_usecase.py` holds `setup_pr_offenders` and the refusal
 that prints no command.
 
-**Run folder**: `$RUN_DIR` is `$PROJECT_ROOT/tests/uat/run/2026-12-08-04/` for this round, and only this
+**Run folder**: `$RUN_DIR` is `$PROJECT_ROOT/tests/uat/run/2026-12-09-01/` for this round, and only this
 case writes there. `RUN_DIR` may be exported to that path; it is never shared with another case.
 
 **Host / environment**: the VM `factory-lab` (`tart-box start`), the Factory source at `$PROJECT_ROOT`, the
@@ -39,14 +40,14 @@ Code tokens. Start the court in the GUI session, because an SSH shell cannot rea
 ## Preconditions
 
 - [ ] The VM is up: `tart-box status` reports `factory-lab is on`  
-- [ ] The run folder is this round's: `test "$RUN_DIR" = "$PROJECT_ROOT/tests/uat/run/2026-12-08-04"`  
+- [ ] The run folder is this round's: `test "$RUN_DIR" = "$PROJECT_ROOT/tests/uat/run/2026-12-09-01"`  
 - [ ] The deployed runtime is this Story's: `grep -q merge_keeping_ours
   "$PRODUCT_ROOT/.factory-runtime/celestia/shared/api/impl/git_cli_api.py"`, `grep -q _has_ours
   "$PRODUCT_ROOT/.factory-runtime/celestia/shared/api/impl/git_cli_api.py"` and `grep -q setup_pr_offenders
   "$PRODUCT_ROOT/.factory-runtime/celestia/modules/github_writes/usecases/push_own_branch_usecase.py"`  
 - [ ] The deployed refusal states the rule and prints no command: `grep -q "without rewriting history"
   "$PRODUCT_ROOT/.factory-runtime/celestia/modules/github_writes/usecases/push_own_branch_usecase.py"` and
-  `grep -q "stay on disk and uncommitted"
+  `grep -q "on disk and uncommitted"
   "$PRODUCT_ROOT/.factory-runtime/celestia/modules/github_writes/usecases/push_own_branch_usecase.py"`  
 - [ ] The deployed Dev skill holds the setup rule: `grep -c "kind: setup"
   "$PRODUCT_ROOT/.claude/skills/factory-dev/SKILL.md"` is at least 1  
@@ -105,7 +106,7 @@ jq -c --arg b "$BRANCH" 'select(.kind=="branch.pushed" and .branch==$b)' "$FACTO
 
 Pass:
 - `s1-push.txt` (the tool answer in the Dev's transcript, not the Dev's own words) holds `CF202`, the path in
-  `s1-spec-path.txt`, "Drop that commit", "without rewriting history", and "stay on disk and uncommitted".
+  `s1-spec-path.txt`, "Drop that commit", "without rewriting history", and "on disk and uncommitted".
 - `s1-exit.txt` is `push exit code 3` (CF202 is `refused`).
 - `s1-remote-after.txt` equals `s1-remote-before.txt`; `s1-pushes.jsonl` is empty (no `branch.pushed` for
   that branch).
