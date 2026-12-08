@@ -1,7 +1,7 @@
 ---
 id: '9.25'
 title: 'The Silver ask reads in 30 seconds'
-status: 'ready-for-dev'
+status: 'in-review'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '19d73797'
@@ -86,4 +86,24 @@ change which packages are flagged.
 
 ## Verification
 
-NOT RUN. Record here the four repo checks and the TC-9.25-01 result with its run folder.
+Story commit `8d687c95`, baseline `37b5ebaf`. Gates at that commit, in `AGENTS.md` section 9 order:
+
+1. `ruff format --check` — `1182 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7234 passed in 431.97s (0:07:11)`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+AC 1: `test_silver_review.py` 33 passed, six added tests. The issue #138 input (20 flags on `uv.lock`)
+builds a 4 554-character context with one fenced quote (was 9 260 with 20). The cap test keeps 83 flag
+lines and prints `… and 117 more`. `test_execute_request_usecase.py -k "silver or grade"` 55 passed;
+`test_open_escalation_usecase.py` 12 passed.
+
+AC 2: `test_risk_flags.py` 50 passed, six added tests; 19 flags, none names `todo`, and a registry
+package added beside the root still flags.
+
+UAT: **NOT RUN.** `TC-9.25-01-the-silver-ask-reads-in-30-seconds.md` needs `factory-lab`; this build ran
+no VM. The case needs no edit: it expects one fence, fewer than 9 260 characters and 19 flags, which
+the unit tests measure.
+
+Reported, not edited: `shared-domain.md:49` no longer describes the silent root case. It joins the
+epic-close correct-course batch.
