@@ -673,11 +673,15 @@ def _login_control(paused_at="2026-11-02T09:00:00Z", reason=REASON_LOGIN):
     }
 
 
-def _open_login_escalation(records):
+def _open_login_escalation(records, request_id=None):
     return records.append(
         ESCALATION_LOG,
         Record.create(
-            "runner", "escalation.opened", f"runner:claude-login:{OPENED_AT}", ESCALATION_FIELDS, NOW
+            "runner",
+            "escalation.opened",
+            request_id or f"runner:claude-login:{OPENED_AT}",
+            ESCALATION_FIELDS,
+            NOW,
         ),
     )
 
@@ -922,3 +926,33 @@ def test_should_resume_anyway_when_the_health_problem_does_not_remove():
     # Assert
     assert bus.commands == [ResumeFactoryCommand()]
     assert result.resumed is True
+
+
+def test_should_close_the_escalation_by_its_recorded_key_when_the_first_close_failed():
+    # Arrange
+    records = FakeRecords()
+    recorded = f"runner:claude-login:{OPENED_AT}:seed"
+    _open_login_escalation(records, recorded)
+    first_github = FakeGitHub(close_error=FactoryError(ErrorCode.UNKNOWN))
+    first = _target(
+        records=records,
+        auth=FakeAuth(logged_in=True),
+        health=FakeHealth(),
+        close_escalation=CloseEscalationUseCase(first_github, records, REPO, lambda: NOW),
+    )
+    second_github = FakeGitHub()
+    second = _target(
+        records=records,
+        auth=FakeAuth(logged_in=True),
+        health=FakeHealth(),
+        close_escalation=CloseEscalationUseCase(second_github, records, REPO, lambda: NOW),
+    )
+
+    # Act
+    first.execute(SumMetersRequest())
+    second.execute(SumMetersRequest())
+
+    # Assert
+    assert (first_github.closed, second_github.closed) == ([], [57])
+    [closed] = [record for record in records.records(ESCALATION_LOG) if record.kind == "escalation.closed"]
+    assert closed.request_id == f"{recorded}:closed"
