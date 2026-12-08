@@ -6,6 +6,7 @@ import pytest
 from celestia.modules.guarding.models.requests.check_tool_use_request import CheckToolUseRequest
 from celestia.modules.guarding.usecases.check_tool_use_usecase import CheckToolUseUseCase
 from celestia.modules.guarding.usecases.fakes import RUNNER_DOWN, FakeRunner, FakeSpool
+from celestia.modules.guarding.write_guard import WriteGuard
 from celestia.shared.domain.rules.render_settings import render_settings
 from celestia.shared.domain.types.guard_paths import GuardPaths
 from celestia.utils.error_codes import ErrorCode
@@ -18,6 +19,7 @@ ENVIRONMENT = {
     "FACTORY_AGENT_ID": "review-lead",
     "FACTORY_ROLE": "review-lead",
     "FACTORY_HOME": HOME,
+    "FACTORY_WORKTREE": WORKTREE,
 }
 PATHS = GuardPaths("docs/priorities.md", "docs/wiki/")
 WIKI = WORKTREE + "/docs/wiki/index.md"
@@ -37,7 +39,7 @@ def _input(tool_name, tool_input, cwd=WORKTREE):
 
 
 def _use_case(runner=None, spool=None, paths=PATHS, branch="", scratchpad_root=SCRATCHPAD_ROOT):
-    return CheckToolUseUseCase(
+    guard = WriteGuard(
         runner or FakeRunner(),
         spool or FakeSpool(),
         paths,
@@ -45,6 +47,7 @@ def _use_case(runner=None, spool=None, paths=PATHS, branch="", scratchpad_root=S
         branch_of=lambda _worktree: branch,
         scratchpad_root=scratchpad_root,
     )
+    return CheckToolUseUseCase(guard)
 
 
 def test_should_deny_cf208_and_report_nothing_when_the_agent_asks_the_user_a_question():
@@ -169,8 +172,13 @@ def test_should_deny_the_call_and_report_it_when_the_write_is_outside_the_role_r
 )
 def test_should_allow_a_protected_path_inside_the_role_row_when_it_is_written(role, path):
     # Arrange
-    environment = {**ENVIRONMENT, "FACTORY_ROLE": role, "FACTORY_AGENT_ID": role}
     worktree = f"/Users/u/.celestia/acme-shop/work/{role}"
+    environment = {
+        **ENVIRONMENT,
+        "FACTORY_ROLE": role,
+        "FACTORY_AGENT_ID": role,
+        "FACTORY_WORKTREE": worktree,
+    }
     runner = FakeRunner()
     target = _use_case(runner)
 
@@ -417,6 +425,28 @@ def test_should_allow_a_scan_of_the_subdirectory_when_the_hook_cwd_is_that_subdi
     assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
 
 
+def test_should_deny_cf203_when_a_scan_below_the_launch_worktree_can_reach_the_holdouts():
+    # Arrange
+    runner = FakeRunner()
+    target = _use_case(runner)
+    # The cwd is above the worktree; the launch env names the worktree the scan points into.
+    hook_input = _input("Grep", {"pattern": "login", "path": "review-lead"}, f"{HOME}/work")
+
+    # Act
+    decision = target.execute(CheckToolUseRequest.from_hook_input(hook_input, ENVIRONMENT))
+
+    # Assert
+    assert decision.stdout == {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": f"CF203 {ErrorCode.HOLDOUT_READ_DENIED.message}",
+        }
+    }
+    [(method, params)] = runner.calls
+    assert (method, params["rule"], params["target"]) == ("hook.alert", "holdout-read", "review-lead")
+
+
 @pytest.mark.parametrize(
     ("tool_name", "tool_input", "target"),
     [
@@ -465,7 +495,7 @@ def test_should_deny_a_scan_when_its_path_resolve_hits_a_symlink_loop(tmp_path, 
         return original(path, strict=strict)
 
     monkeypatch.setattr(Path, "resolve", resolve)
-    environment = {**ENVIRONMENT, "FACTORY_HOME": str(home)}
+    environment = {**ENVIRONMENT, "FACTORY_HOME": str(home), "FACTORY_WORKTREE": str(worktree)}
     runner = FakeRunner()
     target_use_case = _use_case(runner)
 
@@ -514,7 +544,12 @@ def test_should_allow_the_call_when_only_the_description_names_a_holdout():
 )
 def test_should_allow_the_same_calls_when_the_app_validator_makes_them(tool_name, tool_input):
     # Arrange
-    environment = {"FACTORY_AGENT_ID": "lab-1-validator", "FACTORY_ROLE": "validator", "FACTORY_HOME": HOME}
+    environment = {
+        "FACTORY_AGENT_ID": "lab-1-validator",
+        "FACTORY_ROLE": "validator",
+        "FACTORY_HOME": HOME,
+        "FACTORY_WORKTREE": WORKTREE,
+    }
     runner = FakeRunner()
     target_use_case = _use_case(runner)
 
@@ -648,7 +683,12 @@ def test_should_deny_a_gh_run_cancel_when_the_command_writes():
 def test_should_name_the_worktree_when_a_write_falls_outside_it():
     # Arrange
     worktree = "/Users/u/.celestia/acme-shop/work/po"
-    environment = {**ENVIRONMENT, "FACTORY_AGENT_ID": "po", "FACTORY_ROLE": "po"}
+    environment = {
+        **ENVIRONMENT,
+        "FACTORY_AGENT_ID": "po",
+        "FACTORY_ROLE": "po",
+        "FACTORY_WORKTREE": worktree,
+    }
     runner = FakeRunner()
     target = _use_case(runner)
     written = "/Users/u/.celestia/acme-shop/work/review-lead/epics.md"
@@ -762,6 +802,23 @@ def test_should_allow_a_relative_path_when_it_stays_inside_the_worktree():
     # Act
     decision = target.execute(
         CheckToolUseRequest.from_hook_input(_input("Write", {"file_path": "src/a.py"}), ENVIRONMENT)
+    )
+
+    # Assert
+    assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
+
+
+def test_should_allow_a_write_when_the_cwd_is_a_subdirectory_of_the_worktree():
+    # Arrange
+    runner = FakeRunner()
+    target = _use_case(runner)
+    subdirectory = f"{WORKTREE}/src"
+
+    # Act
+    decision = target.execute(
+        CheckToolUseRequest.from_hook_input(
+            _input("Write", {"file_path": "../docs/README.md"}, subdirectory), ENVIRONMENT
+        )
     )
 
     # Assert
@@ -884,17 +941,28 @@ def test_should_cut_a_long_target_when_the_alert_is_reported():
     assert len(runner.calls[0][1]["target"]) == 300
 
 
-def test_should_refuse_the_call_when_a_write_tool_names_no_path():
+@pytest.mark.parametrize(
+    "tool_input",
+    [{}, {"file_path": ""}, {"file_path": "   "}],
+    ids=["no-path", "empty-path", "blank-path"],
+)
+def test_should_deny_cf209_when_a_write_tool_names_no_usable_path(tool_input):
     # Arrange
-    target = _use_case()
+    runner = FakeRunner()
+    target = _use_case(runner)
 
     # Act
-    act = lambda: target.execute(CheckToolUseRequest.from_hook_input(_input("Write", {}), ENVIRONMENT))
+    decision = target.execute(CheckToolUseRequest.from_hook_input(_input("Write", tool_input), ENVIRONMENT))
 
     # Assert
-    with pytest.raises(FactoryError) as raised:
-        act()
-    assert "names no file path" in str(raised.value)
+    assert decision.stdout == {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": f"CF209 {ErrorCode.GUARD_UNPARSEABLE.message}",
+        }
+    }
+    assert runner.calls == []
 
 
 @pytest.mark.parametrize(
@@ -921,7 +989,12 @@ def test_should_refuse_the_call_when_the_launch_environment_lacks_an_identity(en
 def test_should_keep_the_worktree_of_a_lab_agent_when_its_role_is_dev():
     # Arrange
     worktree = "/Users/u/.celestia/acme-shop/work/lab-1/story-1-2"
-    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev", "FACTORY_HOME": HOME}
+    environment = {
+        "FACTORY_AGENT_ID": "lab-1-dev",
+        "FACTORY_ROLE": "dev",
+        "FACTORY_HOME": HOME,
+        "FACTORY_WORKTREE": worktree,
+    }
     runner = FakeRunner()
     target = _use_case(runner)
 
@@ -957,7 +1030,12 @@ def test_should_keep_the_worktree_of_a_lab_agent_when_its_role_is_dev():
 )
 def test_should_allow_the_write_when_a_lab_dev_writes_its_own_storys_spec(worktree, path):
     # Arrange
-    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev", "FACTORY_HOME": HOME}
+    environment = {
+        "FACTORY_AGENT_ID": "lab-1-dev",
+        "FACTORY_ROLE": "dev",
+        "FACTORY_HOME": HOME,
+        "FACTORY_WORKTREE": worktree,
+    }
     runner = FakeRunner()
     target = _use_case(runner)
 
@@ -1004,7 +1082,12 @@ def test_should_allow_the_write_when_a_lab_dev_writes_its_own_storys_spec(worktr
 )
 def test_should_deny_the_write_and_report_it_when_a_lab_role_writes_another_storys_file(worktree, role, path):
     # Arrange
-    environment = {"FACTORY_AGENT_ID": f"lab-1-{role}", "FACTORY_ROLE": role, "FACTORY_HOME": HOME}
+    environment = {
+        "FACTORY_AGENT_ID": f"lab-1-{role}",
+        "FACTORY_ROLE": role,
+        "FACTORY_HOME": HOME,
+        "FACTORY_WORKTREE": worktree,
+    }
     runner = FakeRunner()
     target = _use_case(runner)
     written = f"{worktree}/{path}"
@@ -1037,7 +1120,12 @@ def test_should_deny_the_write_and_report_it_when_a_lab_role_writes_another_stor
 def test_should_read_the_ad23_row_of_the_branch_when_a_setup_path_is_written(branch, expected):
     # Arrange
     worktree = "/Users/u/.celestia/acme-shop/work/lab-1/story-3-4"
-    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev", "FACTORY_HOME": HOME}
+    environment = {
+        "FACTORY_AGENT_ID": "lab-1-dev",
+        "FACTORY_ROLE": "dev",
+        "FACTORY_HOME": HOME,
+        "FACTORY_WORKTREE": worktree,
+    }
     target = _use_case(branch=branch)
 
     # Act
@@ -1058,7 +1146,12 @@ def test_should_read_the_ad23_row_of_the_branch_when_a_setup_path_is_written(bra
 def test_should_allow_the_storys_own_spec_when_a_setup_branch_write_names_it():
     # Arrange: `bmad-build-auto` flips the spec in the setup worktree and never commits it.
     worktree = "/Users/u/.celestia/acme-shop/work/lab-1/story-3-4"
-    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev", "FACTORY_HOME": HOME}
+    environment = {
+        "FACTORY_AGENT_ID": "lab-1-dev",
+        "FACTORY_ROLE": "dev",
+        "FACTORY_HOME": HOME,
+        "FACTORY_WORKTREE": worktree,
+    }
     target = _use_case(branch="setup/ci-workflow")
     spec = f"{worktree}/.ai-aftifacts/implementation-artifacts/spec-3-4-a-build.md"
 

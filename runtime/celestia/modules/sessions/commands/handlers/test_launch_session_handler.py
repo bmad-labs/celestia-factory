@@ -263,6 +263,7 @@ def test_should_open_the_factory_tab_register_the_pane_pid_and_record_the_start_
     assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
     assert environment["LANG"] == "C"
     assert environment["CLAUDE_CONFIG_DIR"] == str(home.claude_config)
+    assert environment["FACTORY_WORKTREE"] == str(cwd)
     assert environment["PATH"] == f"{home.bin}:/opt/homebrew/bin:/usr/bin"
     assert "GITHUB_TOKEN" not in environment
     assert launcher.registry.sessions() == [
