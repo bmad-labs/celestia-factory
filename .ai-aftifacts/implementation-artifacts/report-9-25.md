@@ -136,4 +136,20 @@ Gates at the round-3 code commit, in `AGENTS.md` section 9 order: `ruff format -
 `-k "silver or grade"` 55 passed; `test_open_escalation_usecase.py` 12 passed. Rule tests:
 `test_silver_review.py` 41 passed, `test_risk_flags.py` 54 passed (95 together).
 
+## Round 4
+
+Two test rows from the round-3 gap review, base `c397f5cd`. Code commit: `a5af023e`; the docs commit
+follows it.
+
+| Row | Red first | After |
+| --- | --- | --- |
+| Multi-line quote cut at the limit | The W3 test passed the pre-fix arithmetic: a 30-line quote is cut at a newline either way. Reworked to a quote of exactly `CONTEXT_QUOTE_CHARS + 1` whose cut point lands inside a line. Pre-fix arithmetic mutant: `assert 2001 <= 2000`; mid-line mutant: `'+line yyy…' == '…'` fails. | Green. The kept quote text is 1 891 characters, every kept line is a whole fixture line, and the text ends with the `…` marker. |
+| `package-lock.json` non-scalar version | `test_should_skip_a_package_lock_row_when_its_version_is_not_a_scalar` has two cases (v3 `packages` map, v1 `dependencies` tree). Mutant dropping the version guard at `risk_flags.py:336`: `lib {'major': 1}` flagged in the v3 case. Mutant widening the guard at `:351`: the same subject in the v1 case. | Green. Both cases return `()`. |
+
+Gates at the round-4 code commit, in `AGENTS.md` section 9 order: `ruff format --check` 1182 files;
+`ruff check` all passed; `pytest` 7248 passed, 6 warnings in 927.38s (the warnings are pytest's temp-dir
+cleanup in an unrelated test); `node --test` 37 pass, 0 fail. Rule tests: `test_silver_review.py` 41
+passed, `test_risk_flags.py` 56 passed (97 together).
+
+
 
