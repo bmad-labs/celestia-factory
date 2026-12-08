@@ -1,7 +1,7 @@
 ---
 id: '9.24'
 title: 'A Setup merge never voids a graded Story PR'
-status: 'ready-for-dev'
+status: 'in-review'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '19d73797'
@@ -90,4 +90,32 @@ A test pins it for a Setup dependency in `in-review` (the state a merged Setup S
 
 ## Verification
 
-NOT RUN. Record here the four repo checks and the TC-9.24-01 result with its run folder.
+Gates at `f8ede72d`, in `AGENTS.md` section 9 order:
+
+1. `ruff format --check` — `1182 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7223 passed in 717.33s`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+AC 1 is the PO skill text. `STEPS` gained the four tokens first, and
+`test_should_name_every_setup_rule_when_the_po_reads_the_setup_section` failed with `missing` equal to:
+
+```
+['`kind: feature` or `kind: fix`,
+ 'the feature Stories wait for the setup Stories',
+ 'Story 9.16',
+ 'Story 9.26']
+```
+
+The skill paragraph then made the same test pass. The example test binds the skill's yaml block: with
+`depends_on: ["checkout.setup"]` removed,
+`test_should_plan_the_setup_story_before_the_feature_story_when_the_example_is_the_plan` fails on the
+required `depends_on` property. The line is restored.
+
+AC 2 needs no production change. `can_claim.py:85-90` already refuses the claim.
+`test_should_refuse_todo_cli_1_when_its_setup_story_is_in_review` is green by design, so the guard was
+removed in a scratch run: the test then failed with `AttributeError: 'NoneType' object has no attribute
+'code'`, which proves the claim is allowed without the refusal. The block is restored and the test passes.
+
+`TC-9.24-01` is NOT RUN. It runs on `factory-lab`, after Story 9.26 and after the installer deploys the new
+skill text.
