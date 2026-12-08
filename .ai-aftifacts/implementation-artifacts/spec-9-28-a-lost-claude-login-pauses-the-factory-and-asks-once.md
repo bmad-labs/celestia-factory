@@ -126,15 +126,15 @@ step needs the User (the browser sign-in).
 
 ## Verification
 
-Round 3 head `a58a90d8`, baseline `37b5ebaf`. Gates at that head, in `AGENTS.md` section 9 order:
+Round 4 head `13cc84b8`, baseline `37b5ebaf`. Gates at that head, in `AGENTS.md` section 9 order:
 
 1. `ruff format --check` — `1183 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7262 passed in 907.68s (0:15:07)`.
+3. `pytest` — `7266 passed in 520.50s (0:08:40)`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
 
-Earlier gates: round 2 head `b8bc03b9` (format `1183`, ruff pass, `7265 passed`, node `37 pass`), round
-1 code commit `e8f9d909` (`1182`, pass, `7244 passed`, 37).
+Earlier heads: round 3 `a58a90d8` (`1183`, pass, `7262 passed`, 37), round 2 `b8bc03b9` (`1183`,
+pass, `7265 passed`, 37), round 1 code `e8f9d909` (`1182`, pass, `7244 passed`, 37).
 
 AC 1: `test_handle_rate_limit_usecase.py` 13 passed, six added. Red before the branch: the old warning
 path returned `bus.commands == []`. The app-level
@@ -157,11 +157,15 @@ the outage shows; zero when it does not) and was **not measured in a run**.
 
 The pause model is one `pause_reason` (no `pause_reasons`; `control.schema.json` is unchanged), with
 the writer precedence: a User pause always writes its own reason, a login or plan pause writes only
-while the Factory runs. The login recovery resumes only when the reason is the login and no plan or
-budget guard holds; with another reason it cleans up and leaves the pause. A manual resume clears the
-pause, and the next tick still removes the problem and closes the Escalation. The "Leave the Factory
-paused" choice writes a User pause, so the next tick does not resume. The reason values stay plain
-prose (`User asked`, and the login sentence); the login scope is `claude-login`.
+while the Factory runs. A rate-limit reset reads the login before it resumes; a logged-out Factory
+hands the plan pause to the login reason and stays paused. The login recovery resumes when the reason
+is the login (a budget guard still stops claims on its own) and otherwise only removes the problem and
+closes the Escalation. A manual resume clears the pause, and the next tick still cleans up. The
+"Leave the Factory paused" choice writes a User pause, so the next tick does not resume. The health
+problem and the Escalation key share one start time, so one outage opens one Escalation; the close
+retry uses the recorded key even after the first close failed. The close comment says whether the
+Factory resumed or stayed paused. The reason values stay plain prose (`User asked`, and the login
+sentence); the login scope is `claude-login`.
 
 UAT: **NOT RUN.** `TC-9.28-01` needs `factory-lab` and its last scenario needs the User at the browser;
 this build ran no VM. The case and the test-plan row need no edit.

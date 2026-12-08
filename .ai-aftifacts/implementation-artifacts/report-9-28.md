@@ -318,4 +318,59 @@ leader's `user` and `claude-login` name the two categories, and the login scope 
 - The reason values are prose, not the tokens `user` / `claude-login`; see the note above.
 - UAT `TC-9.28-01` still NOT RUN.
 
+## Round 4
+
+Base: `92061a96` plus the close-retry pin `5ce794b4`. Head:
+`13cc84b8cd478ccd2d9ee3d93c58d355bc9877bf` on
+`story/9-28-a-lost-claude-login-pauses-the-factory`.
+
+Fixed, blind r3 rows:
+
+1. **Rate-limit reset while the login is lost (high).** `SumMetersUseCase` reads the auth once per
+   tick, before either release, when an outage shows. If the plan wait ends and the login is out, the
+   plan pause hands its reason to `claude-login` (`PauseFactoryCommand(..., replace_existing=True)`)
+   and nothing resumes; the status first line names the login. An unreadable state also holds the
+   pause. Tests:
+   `test_should_hand_the_plan_pause_to_the_lost_login_when_the_reset_arrives` and the app-level
+   `test_should_keep_the_plan_pause_as_a_login_pause_when_the_reset_arrives_logged_out` (real bus,
+   real `control.status`). The old rate-limit release tests now pass `logged_in=True`.
+2. **One time source for the key (medium).** `_login_lost` records the health problem at `started`,
+   the same moment the Escalation key names. Test:
+   `test_should_take_the_outage_start_from_the_pause_when_no_problem_is_open` now runs two failures
+   eleven minutes apart and asserts one key and `health.since == started`.
+3. **The close comment (medium).** `LOGIN_RESUMED = "The login is back; the Factory resumed."` and
+   `LOGIN_STILL_PAUSED = "The login is back; the Factory stays paused."`; the release picks the one
+   that happened. Both texts are pinned in `test_sum_meters_usecase.py`.
+4. **The stale reason and the keep-paused answer (low).** A login recovery clears the login pause even
+   while a budget guard holds, so no stale "not logged in" line survives; the guard still stops
+   claims. `RecordDecisionUseCase` matches `KEEP_PAUSED_OPTION` inside the User's words (normalized),
+   not only an exact sentence. Tests:
+   `test_should_clear_the_login_pause_when_the_budget_guard_still_holds` and
+   `test_should_write_a_user_pause_when_the_answer_wraps_the_keep_option`.
+
+Also committed: the close-retry pin `test_should_close_the_escalation_by_its_recorded_key_when_the_first_close_failed`.
+It is red with `_open_login_request_id() or` dropped (`([], []) != ([], [57])`) and green with it.
+
+The `pause_reason` model is unchanged: one field, no `pause_reasons`, no schema edit. The new
+`replace_existing` field is on `PauseFactoryCommand` only (in-process, not a record).
+
+### Round 4 gates
+
+`AGENTS.md` §9, in order, on `13cc84b8`:
+
+| Command | Result |
+| --- | --- |
+| `ruff format --check` | 1183 files already formatted |
+| `ruff check` | All checks passed |
+| `pytest` | 7266 passed in 520.50 s |
+| `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
+
+### Round 4 open
+
+- Z7 still needs the `CloseEscalationCommand` design row.
+- The reason values stay prose (`User asked`, the login sentence), not the tokens `user` /
+  `claude-login`.
+- UAT `TC-9.28-01` still NOT RUN.
+
+
 
