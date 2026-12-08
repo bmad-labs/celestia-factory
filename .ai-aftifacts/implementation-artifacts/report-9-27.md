@@ -229,3 +229,94 @@ sentence naming `Task`. Red with the old sentence; green with T3.
 | `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
 
 The "Not fixed" list in the triage is untouched.
+
+## Round 3
+
+Base: the round-2 docs commit (`eca5bebb`); branch head before this pass `4bfba790`. Triage:
+`triage-9-27-r2.md`. Head: `1286e15068211ffe0ff79cc92e542e16e1fdfa16` on
+`story/9-27-no-agent-waits-on-a-permission-prompt`.
+
+**How the root reaches the hook.** The launch caller passes `command.cwd` to `session_environment`, which
+now writes `FACTORY_WORKTREE` for every Role. `factory_exec` sources the env file into the session, so the
+hook process inherits it; `CheckToolUseRequest.from_hook_input` reads it into `worktree_root`.
+`WriteGuard.verdict` refuses `CF210` when the value is missing or not absolute. The old `cwd`/agent-id
+guess is no longer used for a write; a holdout scan still falls back to it.
+
+### Y1 — the launch worktree
+
+Fixed. Tests:
+`test_session_environment.py::test_should_name_the_worktree_when_any_role_environment_is_built` (nine
+ids: five shared Roles, Dev, Validator, Lab Dev, Lab Validator);
+`test_launch_session_handler.py` asserts the env file carries `FACTORY_WORKTREE == str(cwd)`;
+`test_answer_permission_request_usecase.py::test_should_judge_the_path_against_the_launch_worktree_when_the_cwd_varies`
+(root absolute/relative, subdirectory `../`, absolute outside, `cwd` outside with an absolute inside path,
+`cwd` outside with a relative escape);
+`test_should_refuse_cf210_when_the_launch_worktree_is_missing`;
+`test_should_refuse_cf210_when_the_launch_worktree_is_not_absolute`;
+`test_should_refuse_cf202_when_a_relative_path_from_above_the_worktree_names_a_guard_file`;
+`test_should_refuse_cf210_when_a_lab_dev_writes_another_storys_worktree`;
+`test_should_allow_an_absolute_write_inside_a_symlinked_home_when_the_launch_worktree_is_set`.
+
+Red: 50 failed. The session-env tests raised `TypeError` (the new argument) and the launch test raised
+`KeyError: 'FACTORY_WORKTREE'`; the above-worktree `review-lead/.claude/settings.json` write was allowed
+(old guess) instead of `CF202`; the symlinked-home write answered `CF210` (false); the missing and
+non-absolute cases answered `allow`. Green: the combined targeted run, 387 passed.
+
+### Y2 — the scratchpad from the launch root
+
+Fixed. `WriteGuard` passes the launch root to `is_own_scratchpad`, so the slug no longer comes from a
+later `cd`. Test:
+`test_should_allow_a_scratchpad_write_when_the_session_changed_directory` (cwd `<worktree>/src`, path
+under the root's slug).
+
+Red: `CF210`. Green: allow, in the 387 pass.
+
+### Y3 — truthful `CF201`, and `CF208` for a question
+
+Fixed. The message is
+`CF201 <tool> prompted for a permission this Role does not hold (AD-23); use a \`celestia\` command or ask the owning Agent`,
+and `AskUserQuestion` answers `CF208` on this event. Tests:
+`test_should_answer_deny_naming_the_tool_when_the_tool_is_not_a_write`,
+`test_should_answer_deny_with_cf201_when_a_task_prompt_is_not_a_write`,
+`test_should_answer_cf208_when_the_agent_asks_the_user_a_question`, and the schema case
+`pane-question-deny`.
+
+Red: the two wording tests and the new `CF208` test failed; the schema's `CF208` row was not covered.
+Green: the 387 pass.
+
+### Y4 — exactly one entry per event, with its timeout
+
+Fixed. `_runs_command` requires exactly one entry and one hook whose command and timeout match. Test:
+`test_should_name_the_permission_request_hook_when_the_file_lists_it_twice`.
+
+Red: a duplicate entry with timeout 1 passed (`[]`). Green: the duplicate is named.
+
+### Y5 — the smoke probe registration and `acceptEdits`
+
+Fixed. `test_claude_smoke_probes.py::test_should_register_the_permission_request_probe_when_the_smoke_settings_are_built`
+pins the probe line (`permission-request <hooks> <bell>`, timeout 5). `waiting_settings` keeps
+`acceptEdits`, the waiting prompt writes `.claude/skills/x/waiting-skill.md`, and `_waiting` starts the
+session with `acceptEdits`.
+
+Red: `test_should_keep_accept_edits_when_the_waiting_settings_are_written` failed on `default`; the
+registration test passed on its first run because round 2 added the probe (coverage, not a defect).
+Green: both pass.
+
+### Y6 — relative path from outside
+
+Fixed with Y1's `cwd-outside-relative-escape` row (`../../etc/passwd` → `CF210`) and the
+`cwd-outside-absolute-inside` row (the launch root decides: allow). The round-2 expectation that an
+absolute inside path from an outside `cwd` is refused changed on purpose: the path location, not `cwd`,
+is what the guard reads.
+
+### Round 3 gates
+
+| Command | Result |
+| --- | --- |
+| `ruff format --check` | 1185 files already formatted |
+| `ruff check` | All checks passed |
+| `pytest` | 7217 passed in 618.78 s |
+| `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
+
+Untouched: the triage's "Not fixed" list, and the unrelated modified artifacts in the tree
+(`report-9-27-verify.md`, `review-9-24-edge-r1.md`, the UAT submodule pointers).
