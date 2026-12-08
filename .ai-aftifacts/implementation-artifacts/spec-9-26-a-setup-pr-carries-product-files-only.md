@@ -78,12 +78,10 @@ Handover Note (`celestia handover write --scope story`), because the setup PR ca
    them against `TICKET_TREE` (`protected_path.py:58-66`). Reuse `story_pr_offenders`
    (`protected_path.py:180`) if its shape fits; do not add a second glob list.
 3. An offender raises `FactoryError(ErrorCode.PROTECTED_PATH, …)` (`CF202`, `utils/error_codes.py:45-49`) with
-   the message: "Ticket Tree files on a setup branch: `<path>`. A setup branch carries product files only.
-   Drop them from the branch without a history rewrite, then push again:" then one command per status:
-   `git rm --cached -- <path>` for an added path, `git restore --source=origin/main --staged -- <path>` for
-   a modified, deleted or renamed one (index only, so the notes stay in the worktree), then one
-   `git commit -m 'drop the Ticket Tree files from the setup branch'`. Every path is `shlex.quote`d. No
-   push happens and no `branch.pushed` is written.
+   the message: "`<path1>`, `<path2>` are Ticket Tree files; a setup branch carries product files only.
+   Drop that commit from the branch without rewriting history, then push again; the files stay on disk and
+   uncommitted." Every offender path is backticked and listed; the message prints no git command. No push
+   happens and no `branch.pushed` is written.
 
 A branch with no `origin/main` ref answers the existing `CONFIG_MISSING` path, not a pass.
 
@@ -136,7 +134,7 @@ one belongs with `git_cli_api` tests): `main` adds `stories/setup-gitignore-pyth
 | AC | Test |
 | --- | --- |
 | 1 | `tests/` skill text check in the style of the existing Role skill checks (`shared/files/repositories/test_po_skill_*`): `test_should_keep_setup_notes_uncommitted_when_the_dev_skill_is_read` |
-| 2 | `modules/github_writes/usecases/test_push_own_branch_usecase.py` — **first, from the run:** `test_should_refuse_cf202_naming_the_spec_when_a_setup_branch_commits_setup_gitignore_python_and_task_file`, then `test_should_push_when_a_setup_branch_touches_product_files_only`, `test_should_not_check_paths_when_the_branch_is_a_story_branch`, `test_should_write_no_branch_pushed_record_when_the_push_is_refused`; `test_should_name_the_index_removal_when_the_setup_push_is_refused`; `test_should_clear_every_offender_and_keep_every_product_commit_when_the_printed_command_runs` (real repository; the printed command runs literally in four shapes: spec first, spec last, two offenders, a path with a space); `shared/domain/rules/test_protected_path.py` — `test_should_name_each_ticket_tree_path_when_setup_offenders_are_read` |
+| 2 | `modules/github_writes/usecases/test_push_own_branch_usecase.py` — **first, from the run:** `test_should_refuse_cf202_naming_the_spec_when_a_setup_branch_commits_setup_gitignore_python_and_task_file`, then `test_should_name_every_offender_and_print_no_command_when_the_setup_push_is_refused`, `test_should_push_when_a_setup_branch_touches_product_files_only`, `test_should_not_check_paths_when_the_branch_is_a_story_branch`, `test_should_write_no_branch_pushed_record_when_the_push_is_refused`, `test_should_refuse_cf604_when_the_setup_branch_has_no_origin_main`; `shared/domain/rules/test_protected_path.py` — `test_should_name_each_ticket_tree_path_when_setup_offenders_are_read` |
 | 3 | `modules/delivery/commands/handlers/test_sync_staging_handler.py` — `test_should_merge_and_write_done_when_only_ticket_tree_paths_conflict`, `test_should_open_one_escalation_when_a_product_file_conflicts`, `test_should_open_one_escalation_when_ticket_tree_and_product_files_both_conflict`; `shared/api/impl/test_git_cli_api.py` — `test_should_keep_ours_for_the_named_paths_when_merge_keeping_ours_runs`; `utils/test_error_codes.py` parity passes after the `CF609` text change |
 | 4 | `shared/api/impl/test_git_cli_api.py` — **first, from the run:** `test_should_merge_main_into_staging_when_pr_159_added_the_story_spec_staging_holds` |
 
@@ -146,11 +144,11 @@ one belongs with `git_cli_api` tests): `main` adds `stories/setup-gitignore-pyth
 
 ## Verification
 
-Gates at `65ae70c6` (remedy by status), in `AGENTS.md` section 9 order:
+Gates at `c58c8938` (no printed recipe), in `AGENTS.md` section 9 order:
 
 1. `ruff format --check` — `1182 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7231 passed in 442.29s`.
+3. `pytest` — `7222 passed in 437.97s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
 
 AC 1 is proved by the unit skill test and by the `bmad-custom/bmad-build-auto.toml` text test. Both
@@ -160,19 +158,19 @@ The template exception keys on either fact: the `setup/` branch, or a spec that 
 (a detached `HEAD` or a side branch in the setup worktree), and any dirty path on that worktree stays
 dirty.
 
-AC 2 deviates from the refusal this spec's Implementation Notes first pinned: the message names
-`git rm --cached` for an added path and `git restore --source=origin/main --staged` for a modified,
-deleted or renamed one, then one `git commit`, never a history rewrite (triage R2-6, R3-1, final F1-F3,
-blind H1-M2). The earlier forms (`git reset --soft origin/main`, `git reset --soft HEAD~1`,
-`git rebase -i`, `git rebase --onto`) are absent. Every offender path is quoted with `shlex.quote`, so a
-`$`, a backtick, a quote or a space in a name survives the copy.
-`test_should_clear_every_offender_and_keep_every_product_commit_when_the_printed_commands_run` builds a
-real repository, extracts the commands from the `FactoryError` message, and runs them literally in nine
-shapes: spec commit first, spec commit last, two offender paths, a path holding a space, a modified spec,
-a deleted spec, a renamed spec, a path holding `$HOME`, and a path holding a backtick. Each shape keeps
-every product commit on the branch, leaves `main..HEAD` touching no Ticket Tree path, and lets the
-second push succeed; an added path stays on disk, a modified one keeps the worktree's notes, and a
-deleted or renamed-away one leaves the index only.
+AC 2 (`epics.md:2823-2824`) asks only that the message names the file and says to drop that commit, so
+the refusal does exactly that and prints no command: "`<path1>`, `<path2>` are Ticket Tree files; a setup
+branch carries product files only. Drop that commit from the branch without rewriting history, then push
+again; the files stay on disk and uncommitted." The decision is recorded: every printed recipe tried
+before (a soft reset, `git rebase -i`, `git rebase --onto`, `git rm --cached` with a per-status restore)
+was wrong in some branch shape, and `origin/main` is not the branch point after the shared clone fetches
+(blind H1). The message names every offender, states the worktree result, and leaves the command to the
+Dev.
+`test_should_name_every_offender_and_print_no_command_when_the_setup_push_is_refused` pins the exact
+text, both paths, the absence of `git ` and the absence of `origin/main`;
+`test_should_refuse_cf202_naming_the_spec_when_a_setup_branch_commits_setup_gitignore_python_and_task_file`
+keeps the code and the named path, and the product-only, story-branch and no-record tests keep the rest
+of AC 2.
 
 The Handover Note command reads the notes from the spec file with
 `--text "$(awk '/^## Implementation Notes/{f=1;next} f && /^## /{exit} f' "<spec path>")"`; the file is
