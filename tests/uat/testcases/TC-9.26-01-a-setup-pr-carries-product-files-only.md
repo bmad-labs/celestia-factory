@@ -63,7 +63,7 @@ with the `gh` credential helper).
 export PROJECT_ROOT="${PROJECT_ROOT:?export PROJECT_ROOT to the Factory source}"
 export PRODUCT_ROOT="${PRODUCT_ROOT:?export PRODUCT_ROOT to the scratch product repo}"
 export FACTORY_HOME="${FACTORY_HOME:?export FACTORY_HOME to the Factory home}"
-export RUN_DIR="${RUN_DIR:-$PROJECT_ROOT/tests/uat/run/2026-12-08-04}"
+export RUN_DIR="${RUN_DIR:-$PROJECT_ROOT/tests/uat/run/2026-12-09-01}"
 export PRODUCT_REPO="${PRODUCT_REPO:?export PRODUCT_REPO to the scratch repo owner/name}"
 export SETUP1="${SETUP1:?export SETUP1 to the first Setup Story id}"
 export SETUP2="${SETUP2:?export SETUP2 to the second Setup Story id}"
