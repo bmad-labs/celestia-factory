@@ -36,6 +36,7 @@ from celestia.shared.domain.rules import done_commit
 from celestia.shared.domain.rules.blueprint_drift import Drift
 from celestia.shared.domain.rules.github_watch import main_cursor, watch_snapshot
 from celestia.shared.domain.rules.inbox import NOTICE, RUNNER, inbox_log, notice, summary
+from celestia.shared.domain.rules.protected_path import setup_pr_offenders
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.setup_worktree import (
     load_worktrees,
@@ -212,13 +213,16 @@ class SyncStagingHandler:
             self._git.worktree_prune(self._gate)
             self._git.worktree_add_detached(self._gate, merge, base)
         conflicts = self._git.merge(merge, REMOTE_MAIN_BRANCH, self._app_token.identity())
-        if conflicts:
-            self._ask_to_merge(head, staging_sha, conflicts)
-            raise FactoryError(
-                ErrorCode.STAGING_CONFLICT,
-                f"main does not merge into staging: both changed {', '.join(conflicts)}; "
-                "merge main into staging by hand, push staging, and start again",
-            )
+        ticket = setup_pr_offenders(conflicts)
+        if len(ticket) < len(conflicts):
+            # A product-file conflict is never the runner's to resolve (git.md:42): one Escalation.
+            self._refuse_conflicts(head, staging_sha, conflicts)
+        if ticket:
+            # A Ticket Tree conflict settles by keeping `staging`'s side, so the merge and the Setup
+            # Story's `done` still reach `staging` in this one sync (AD-6, AD-7).
+            left = self._git.merge_keeping_ours(merge, REMOTE_MAIN_BRANCH, ticket, self._app_token.identity())
+            if left:
+                self._refuse_conflicts(head, staging_sha, left)
         # AD-6, AD-7: a Setup Story merged to `main` gets its status-only `done` in this same sync, so
         # one push carries the merge and the `done`.
         merged = self._write_setup_done(merge, head, staging_sha)
@@ -226,6 +230,15 @@ class SyncStagingHandler:
             with_token(self._app_token, lambda token: self._git.push(merge, STAGING_BRANCH, token))
         self._write_merged_states(merged, self._git.ref_sha(merge, HEAD) or head)
         return head
+
+    def _refuse_conflicts(self, head: str, staging_sha: str | None, paths: list[str]) -> None:
+        """AD-7: one Escalation, then `CF609` naming the paths this sync could not merge."""
+        self._ask_to_merge(head, staging_sha, paths)
+        raise FactoryError(
+            ErrorCode.STAGING_CONFLICT,
+            f"main does not merge into staging: a product file conflicts ({', '.join(paths)}); "
+            "merge main into staging by hand, push staging, and start again",
+        )
 
     def _ask_to_merge(self, head: str, staging_sha: str | None, conflicts: list[str]) -> None:
         """AD-7: one `decision` Escalation naming the paths a refused sync could not merge.

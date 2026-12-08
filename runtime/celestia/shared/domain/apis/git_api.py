@@ -94,6 +94,16 @@ class GitApi(Protocol):
         """
         ...
 
+    def merge_keeping_ours(
+        self, worktree: Path, ref: str, paths: tuple[str, ...], author: AppIdentity
+    ) -> list[str]:
+        """Merge `ref` into HEAD, keep HEAD's version of each named path, then commit.
+
+        The commit message names the kept paths. Returns any conflict left, after an abort; an empty
+        list means the merge is done.
+        """
+        ...
+
     def status(self, worktree: Path) -> list[FileChange]: ...
 
     def worktree_ignored(self, worktree: Path) -> tuple[str, ...]:
