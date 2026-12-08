@@ -205,3 +205,114 @@ Gates at `86553873`: format 1182 files; ruff `All checks passed!`; pytest `7206 
 node `37 pass, 0 fail`. Not fixed, per triage: the file→directory conflict, the non-UTF-8 path (noted
 in the spec), the N+1 reads removed by R2-1, and the second-note headings (kept by R2-7's form).
 
+## Final batch
+
+Base `13e989d8`; code head `27cf0c6b`, docs head the commit after it. Triage: `triage-9-26-r3.md`, rows
+R3-1 to R3-8. Every test ran red first.
+
+### R3-1, the one recipe
+
+`push_own_branch_usecase.py:96-110` now prints one non-interactive recipe for any position of the
+offending commit:
+
+```
+git rebase --onto origin/main $(git log --format=%H -1 origin/main..HEAD -- <path>) $(git rev-parse --abbrev-ref HEAD)
+```
+
+The path is the one the message names; `git rebase --onto A B branch` replays `B..branch` onto `A`, so
+the offending commit and every earlier commit leave the branch, and "re-commit the product files"
+covers that loss. `git reset --soft origin/main`, `git reset --soft HEAD~1` and `git rebase -i` are
+absent. "Keep the spec uncommitted in the worktree" and "re-commit the product files" stay.
+
+| Test | Red | Green |
+| --- | --- | --- |
+| `test_should_name_a_safe_commit_drop_when_the_setup_push_is_refused` | `assert 'git rebase --onto origin/main' in '… HEAD~1 … rebase -i origin/main …'` | passes; the recipe, the path inside it, both banned forms absent, and both retained sentences |
+| `test_should_let_the_push_pass_when_the_printed_recipe_drops_a_middle_spec_commit` | `AttributeError: 'NoneType' object has no attribute 'group'` (no recipe to run) | passes; the real repo's `setup/` branch holds product commit → spec commit → product commit, `bash -c <the printed recipe>` exits 0, the second `execute` pushes, `changed_paths("origin/main", "HEAD") == (".gitignore",)`, the spec is not in `HEAD` |
+
+The spec's AC 2 quote and its deviation note now carry this recipe.
+
+### R3-2 and R3-8, the Handover Note form
+
+No temp file. `skills/factory-dev/SKILL.md` and the `bmad-build-auto` step 3 both write the notes with
+`--text "$(cat <<'EOF' … EOF)"`, a quoted delimiter, and keep the 20000-character sentence; the skill
+names `CF210` for a file outside the worktree that is not the scratchpad.
+
+| Test | Red | Green |
+| --- | --- | --- |
+| `test_should_keep_setup_notes_uncommitted_when_the_dev_skill_is_read[$(cat <<'EOF']`, `[…[EOF)"]]` | 2 failed, `assert True is False` | passes; skill carries both halves of the heredoc form |
+| `test_should_leave_a_setup_spec_uncommitted_when_the_completion_step_is_read[$(cat <<'EOF']`, `[…[EOF)"]]` | 2 failed, `assert True is False` | passes; the template carries both halves, so the `$(cat …)` half is pinned (R3-8) |
+
+### R3-3, the template exception
+
+Step 3 keys the exception on either fact: `git rev-parse --abbrev-ref HEAD` starts with `setup/`, or
+`git cat-file -e HEAD:{spec_file}` fails, so the spec is untracked in `HEAD` (a detached `HEAD` or a
+side branch in the setup worktree answers the second). Step 4 lets the tree be dirty for any reason and
+any dirty path stay dirty.
+
+| Test | Red | Green |
+| --- | --- | --- |
+| `test_should_key_the_setup_exception_on_the_branch_or_an_untracked_spec_when_the_hand_off_is_read` | `assert [] == ['`git rev-parse --abbrev-ref HEAD` starts with `setup/`', '`git cat-file -e HEAD:{spec_file}` fails']` | passes; both keys present |
+| `test_should_let_any_dirty_path_stay_when_the_setup_exception_holds` | `assert True is False` (`For any other dirty path` still limited the tree) | passes; the limiting sentence is gone |
+| `test_should_leave_a_setup_spec_uncommitted_when_the_completion_step_is_read[the tree may be dirty for any reason and any dirty path stays dirty]` | `assert True is False` | passes |
+
+### R3-4, the mixed-conflict Escalation
+
+`sync_staging_handler._ask_to_merge` says the merge was aborted, that `staging` still holds its side,
+and that a hand merge must keep `staging`'s version of the Ticket Tree path while it takes `main`'s
+product change; the recommendation repeats the keep.
+
+| Test | Red | Green |
+| --- | --- | --- |
+| `test_should_open_one_escalation_when_ticket_tree_and_product_files_both_conflict` | `assert 'The merge was aborted' in '… `staging` keeps its side of: …'` | passes; the four sentences are pinned |
+
+### R3-5, the no-op commit guard
+
+`merge_keeping_ours` returns `[]` when nothing is staged and no merge is owed. The guard reads both:
+`git diff --cached --quiet` and `MERGE_HEAD`. `MERGE_HEAD` is needed because a conflict resolved by
+keeping `staging`'s side leaves an empty tree diff yet a merge commit is still owed; the existing
+`test_should_name_only_the_kept_paths_when_a_named_path_is_not_unmerged` caught a staged-only guard
+(`assert 'change docs/conflict.md' == 'Merge main into staging; …'`).
+
+| Test | Red | Green |
+| --- | --- | --- |
+| `test_should_commit_nothing_when_merge_keeping_ours_finds_the_ref_already_merged` | `FactoryError: git commit failed: ` (empty reason) | passes; `[]`, the ref's own commit stays `HEAD` |
+
+### R3-6, the duplicate path
+
+`for path in dict.fromkeys(paths)` acts once per name, first-seen order.
+
+| Test | Red | Green |
+| --- | --- | --- |
+| `test_should_keep_the_path_when_a_name_repeats_in_the_named_paths` | `FileNotFoundError: …/gate/merge/docs/guide.md` (the second pass removed the kept file) | passes; the file keeps `staging side` |
+
+### R3-7, the docstrings
+
+`git_cli_api.merge_keeping_ours` and the `GitApi` protocol now say "the unmerged paths it acts on", not
+"each named path". `CF609` stays: the product text is the design row, and the Ticket Tree leftover
+keeps its own message (`Ticket Tree paths could not be settled (<paths>)`), pinned by
+`test_should_refuse_cf609_when_the_ticket_tree_merge_leaves_a_conflict`. Prose only, no test; the spec
+records the reused code.
+
+### Gates (AGENTS.md section 9, in order, on the final tree)
+
+1. `ruff format --check` — `1182 files already formatted`, exit 0.
+2. `ruff check` — `All checks passed!`, exit 0.
+3. `pytest` — `7214 passed in 442.24s`, exit 0.
+4. `node --test "installer/**/test_*.mjs"` — `tests 37`, `pass 37`, `fail 0`.
+
+### Drift from the row text
+
+1. **R3-5 guard.** The row named `git diff --cached --quiet` alone. That alone refused the existing
+   keep-ours merge commit whose tree equals `HEAD`; `MERGE_HEAD` is the second condition, and both are
+   read.
+2. **The recipe drops earlier commits too.** `--onto origin/main <offending> <branch>` replays only the
+   commits after the offending one, so a product commit before it leaves the branch. The retained
+   "re-commit the product files" sentence is the instruction for that; the real-repo test proves only
+   product files reach `main..HEAD`.
+
+### Left for the verifier
+
+`tests/uat/testcases/TC-9.26-01-a-setup-pr-carries-product-files-only.md` (uncommitted, the verifier's
+file) still greps the replacement runtime for `git reset --soft HEAD~1` and names it as the remedy in
+scenario 1. Both are now absent from the product; the case needs the new recipe before it runs.
+
