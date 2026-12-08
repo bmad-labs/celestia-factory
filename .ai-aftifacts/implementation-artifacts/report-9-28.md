@@ -372,5 +372,70 @@ The `pause_reason` model is unchanged: one field, no `pause_reasons`, no schema 
   `claude-login`.
 - UAT `TC-9.28-01` still NOT RUN.
 
+## Round 5
+
+Base: `389764be` plus the three round-4 pins. Head:
+`a5b5a40ac15f5f39c8976a1de80cff3ece386d15` on
+`story/9-28-a-lost-claude-login-pauses-the-factory`.
+
+The resume decision moved to one place: `ControlState.resume_decision(released_reason, budget_guard,
+auth)` in `shared/domain/entities/control.py`, with `ResumeDecision` (`resume`, `cleanup`,
+`relabel_login`, `outcome`). The table:
+
+| State | Auth | Guard | Decision |
+| --- | --- | --- | --- |
+| login pause | logged in | `NORMAL` | resume, cleanup, "The login is back; the Factory resumed." |
+| login pause | logged in | `RATE_LIMITED` | stay, cleanup, "…stays paused: the plan rate limit." |
+| login pause | logged in | `STEPS_STOPPED`/`CLAIMS_STOPPED` | stay, cleanup, "…stays paused: the budget guard." |
+| login pause | logged out | any | stay, no cleanup, relabel the plan pause to the login |
+| login pause | unreadable (`None`) | any | stay, no cleanup, no relabel |
+| another reason, or running | logged in | any | no resume, cleanup only ("…stays paused.") |
+
+Both release paths call it: `_release_rate_limit` (with its own reason) and `_release_claude_login`
+(with the login reason). The texts live beside the table in `control.py`; `REASON_LOGIN` is the same
+`LOGIN_PAUSE_REASON`.
+
+Rows fixed:
+
+1. **High — resume under a plan wait.** The table keeps the pause when the guard is `RATE_LIMITED` or a
+   spend guard. App test:
+   `test_should_keep_the_login_pause_when_the_tick_sees_the_login_back_under_a_plan_wait` asserts
+   `claim_refusal(budget, paused=True)` is set, the first line names the login and the second names the
+   guard.
+2. **Medium — the close comment.** The decision carries the one `outcome` the caller uses. Pinned:
+   resumed text (recovery test), plan text (guard test), stays-paused text (User pause and the
+   never-paused cleanup).
+3. **Medium — the keep-paused paraphrase.** `names_keep_paused` matches the option's meaning (a keep
+   verb and "paused"), or its own line. Tests: exact, wrapped, and the paraphrase "keep it paused for
+   now".
+4. **Low — a reset logged out with no outage record.** The reset reads the auth when the tick has not
+   read it; logged out, it writes the login pause with `replace_existing`. Test:
+   `test_should_pause_for_the_login_when_the_reset_arrives_logged_out_with_no_outage_record` and the
+   app-level `test_should_pause_for_the_login_when_the_tick_resets_a_plan_wait_logged_out` (status
+   names the login, not `Running.`).
+
+Round-4 pins kept: the unreadable hold at the reset (one auth read now, the reset reuses it), the
+`DEFAULT_PAUSE_REASON` guard on `replace_existing`, and the single read on the reset path.
+
+### Round 5 gates
+
+`AGENTS.md` §9, in order, on `a5b5a40a`:
+
+| Command | Result |
+| --- | --- |
+| `ruff format --check` | 1183 files already formatted |
+| `ruff check` | All checks passed |
+| `pytest` | 7273 passed in 425.64 s |
+| `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
+
+### Round 5 open
+
+- Z7 still needs the `CloseEscalationCommand` design row.
+- The reason values stay prose (`User asked`, the login sentence), not the tokens `user` /
+  `claude-login`.
+- The keep-paused match is meaning-based because the decision contract has no option id; a future
+  option id would make it exact.
+- UAT `TC-9.28-01` still NOT RUN.
+
 
 
