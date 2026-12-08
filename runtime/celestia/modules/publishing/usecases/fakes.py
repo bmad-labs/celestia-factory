@@ -54,6 +54,7 @@ class FakeGit:
         self.files = dict(files or {})
         self.subjects = dict(subjects or {})
         self.conflicts = []
+        self.kept_conflicts = []
         self.failures = {}
         self.calls = []
         self.commits = []
@@ -151,6 +152,10 @@ class FakeGit:
     def merge(self, worktree, ref, author):
         self._call("merge", worktree, ref, author)
         return list(self.conflicts)
+
+    def merge_keeping_ours(self, worktree, ref, paths, author):
+        self._call("merge_keeping_ours", worktree, ref, paths, author)
+        return list(self.kept_conflicts)
 
     def status(self, worktree):
         return list(self.changes)

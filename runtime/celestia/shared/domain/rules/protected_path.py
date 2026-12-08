@@ -199,6 +199,20 @@ def story_pr_offenders(
     return tuple(offenders)
 
 
+def setup_pr_offenders(paths: tuple[str, ...] | list[str]) -> tuple[str, ...]:
+    """Every path that is a Ticket Tree file, in the order given (AD-23).
+
+    A Setup PR carries product files only, so any Ticket Tree path refuses the push. A path outside the
+    repository, or an empty one, is refused too.
+    """
+    offenders = []
+    for path in paths:
+        relative = _relative_text(path)
+        if relative is None or _matches(relative, TICKET_TREE):
+            offenders.append(path)
+    return tuple(offenders)
+
+
 def _allowed(
     relative: PurePosixPath,
     story_id: str,

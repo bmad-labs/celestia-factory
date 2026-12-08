@@ -7,6 +7,7 @@ import pytest
 
 from celestia.shared.api.impl.git_cli_api import ISOLATED_ENVIRONMENT, GitCliApi
 from celestia.shared.api.impl.git_test_repos import make_origin, push_change, run_git
+from celestia.shared.domain.rules.protected_path import setup_pr_offenders
 from celestia.shared.domain.types.app_identity import AppIdentity
 from celestia.shared.domain.types.file_change import FileChange
 from celestia.utils.error_codes import ErrorCode
@@ -229,9 +230,277 @@ def test_should_abort_and_raise_cf999_when_the_merge_fails_with_no_conflict():
     assert "unrelated histories" in raised.value.message
     assert [argv[-2:] for argv, _ in mock_run.calls] == [
         ["--no-edit", "origin/main"],
-        ["--name-only", "--diff-filter=U"],
+        ["--diff-filter=U", "-z"],
         ["merge", "--abort"],
     ]
+
+
+def test_should_raise_cf999_and_abort_when_merge_keeping_ours_cannot_start():
+    # Arrange
+    mock_run = FakeRun((128, "", "fatal: refusing to merge unrelated histories"), (0, "", ""), (128, "", ""))
+    target = GitCliApi(mock_run, environment={})
+
+    # Act
+    act = lambda: target.merge_keeping_ours(STATE, "origin/main", ("a.md",), AUTHOR)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.UNKNOWN
+    assert "unrelated histories" in raised.value.message
+    assert [argv[-2:] for argv, _ in mock_run.calls] == [
+        ["--no-commit", "origin/main"],
+        ["--diff-filter=U", "-z"],
+        ["merge", "--abort"],
+    ]
+
+
+PR_159_SPEC = ".ai-aftifacts/specs/spec-todo-cli/stories/setup-gitignore-python-and-task-file.md"
+
+
+def _conflicted_merge(tmp_path, origin, spec, staging_text, main_text):
+    """A gate clone whose `merge/` worktree is on `origin/staging`, plus `main`'s competing commit."""
+    push_change(origin, "staging", spec, staging_text, tmp_path / "staging-commit")
+    push_change(origin, "main", spec, main_text, tmp_path / "main-commit")
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    target.fetch(gate, TOKEN)
+    target.worktree_add_detached(gate, gate / "merge", "origin/staging")
+    return target, gate / "merge"
+
+
+def test_should_merge_main_into_staging_when_pr_159_added_the_story_spec_staging_holds(tmp_path, origin):
+    # Arrange
+    staging_text = "# Plan\n" + "plan line\n" * 42
+    main_text = staging_text + "\n## Implementation Notes\n\nWrite the .gitignore.\n"
+    target, merge = _conflicted_merge(tmp_path, origin, PR_159_SPEC, staging_text, main_text)
+    push_change(origin, "main", ".gitignore", "*.pyc\n", tmp_path / "gitignore-commit")
+    target.fetch(tmp_path / "gate", TOKEN)
+
+    # Act
+    left = target.merge_keeping_ours(merge, "origin/main", (PR_159_SPEC,), AUTHOR)
+
+    # Assert
+    assert left == []
+    assert (merge / PR_159_SPEC).read_text() == staging_text
+    assert (merge / ".gitignore").read_text() == "*.pyc\n"
+    assert PR_159_SPEC in run_git("log", "-1", "--format=%s", cwd=merge)
+
+
+def test_should_keep_ours_for_the_named_paths_when_merge_keeping_ours_runs(tmp_path, origin):
+    # Arrange
+    target, merge = _conflicted_merge(tmp_path, origin, "docs/guide.md", "staging side\n", "main side\n")
+    push_change(origin, "main", "new.txt", "new\n", tmp_path / "new-commit")
+    target.fetch(tmp_path / "gate", TOKEN)
+
+    # Act
+    left = target.merge_keeping_ours(merge, "origin/main", ("docs/guide.md",), AUTHOR)
+
+    # Assert
+    assert left == []
+    assert (merge / "docs/guide.md").read_text() == "staging side\n"
+    assert (merge / "new.txt").read_text() == "new\n"
+    assert run_git("status", "--porcelain", cwd=merge) == ""
+
+
+def test_should_keep_staging_side_when_the_ticket_tree_path_is_deleted_on_staging(tmp_path, origin):
+    # Arrange
+    spec = ".ai-aftifacts/implementation-artifacts/spec-4-2-ci.md"
+    push_change(origin, "main", spec, "plan\n", tmp_path / "main-add")
+    scratch = tmp_path / "staging-delete"
+    run_git("clone", "--quiet", str(origin), str(scratch))
+    run_git("checkout", "--quiet", "-b", "staging", "origin/main", cwd=scratch)
+    (scratch / spec).unlink()
+    run_git("add", "--all", cwd=scratch)
+    run_git("commit", "--quiet", "-m", "delete the spec", cwd=scratch)
+    run_git("push", "--quiet", "origin", "staging", cwd=scratch)
+    push_change(origin, "main", spec, "plan\n\nnotes\n", tmp_path / "main-change")
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    target.fetch(gate, TOKEN)
+    target.worktree_add_detached(gate, gate / "merge", "origin/staging")
+    merge = gate / "merge"
+
+    # Act
+    left = target.merge_keeping_ours(merge, "origin/main", (spec,), AUTHOR)
+
+    # Assert
+    assert left == []
+    assert (merge / spec).exists() is False
+    assert run_git("status", "--porcelain", cwd=merge) == ""
+
+
+NON_ASCII_SPEC = ".ai-aftifacts/specs/spec-todo-cli/stories/café-setup.md"
+
+
+def test_should_keep_a_live_file_when_a_named_path_is_not_unmerged(tmp_path, origin):
+    # Arrange
+    push_change(origin, "main", "keep.md", "live\n", tmp_path / "keep-commit")
+    target, merge = _conflicted_merge(tmp_path, origin, "docs/conflict.md", "staging side\n", "main side\n")
+
+    # Act
+    left = target.merge_keeping_ours(merge, "origin/main", ("docs/conflict.md", "keep.md"), AUTHOR)
+
+    # Assert
+    assert left == []
+    assert (merge / "keep.md").read_text() == "live\n"
+    assert (merge / "docs/conflict.md").read_text() == "staging side\n"
+
+
+def test_should_name_only_the_kept_paths_when_a_named_path_is_not_unmerged(tmp_path, origin):
+    # Arrange
+    push_change(origin, "main", "keep.md", "live\n", tmp_path / "keep-commit")
+    target, merge = _conflicted_merge(tmp_path, origin, "docs/conflict.md", "staging side\n", "main side\n")
+
+    # Act
+    target.merge_keeping_ours(merge, "origin/main", ("docs/conflict.md", "keep.md"), AUTHOR)
+
+    # Assert
+    assert run_git("log", "-1", "--format=%s", cwd=merge).strip() == (
+        "Merge main into staging; keep staging's Ticket Tree for docs/conflict.md"
+    )
+
+
+def test_should_answer_the_raw_path_when_a_conflict_path_holds_a_non_ascii_name(tmp_path, origin):
+    # Arrange
+    target, merge = _conflicted_merge(tmp_path, origin, NON_ASCII_SPEC, "staging\n", "main\n")
+
+    # Act
+    conflicts = target.merge(merge, "origin/main", AUTHOR)
+
+    # Assert
+    assert conflicts == [NON_ASCII_SPEC]
+    assert setup_pr_offenders(conflicts) == (NON_ASCII_SPEC,)
+
+
+def test_should_not_delete_the_path_when_checkout_ours_fails():
+    # Arrange
+    calls = []
+
+    def mock_run(argv, **options):
+        calls.append((argv, options))
+        if "ls-files" in argv:
+            return subprocess.CompletedProcess(argv, 0, "100644 aaaa 2\ta.md\0", "")
+        if "checkout" in argv:
+            return subprocess.CompletedProcess(
+                argv, 128, "", "error: unable to unlink 'a.md': Permission denied"
+            )
+        if "diff" in argv:
+            return subprocess.CompletedProcess(argv, 0, "a.md\0", "")
+        if "merge" in argv:
+            return subprocess.CompletedProcess(argv, 1, "", "CONFLICT (content)")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    target = GitCliApi(mock_run, environment={})
+
+    # Act
+    act = lambda: target.merge_keeping_ours(STATE, "origin/main", ("a.md",), AUTHOR)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.UNKNOWN
+    assert "Permission denied" in raised.value.message
+    assert not any("rm" in argv for argv, _ in calls)
+
+
+def test_should_raise_cf999_when_the_delete_cannot_be_staged():
+    # Arrange
+    def mock_run(argv, **options):
+        if "ls-files" in argv:
+            return subprocess.CompletedProcess(argv, 0, "", "")
+        if "diff" in argv:
+            return subprocess.CompletedProcess(argv, 0, "a.md\0", "")
+        if "merge" in argv:
+            return subprocess.CompletedProcess(argv, 1, "", "CONFLICT (content)")
+        if "rm" in argv:
+            return subprocess.CompletedProcess(argv, 1, "", "error: unable to unlink 'a.md'")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    target = GitCliApi(mock_run, environment={})
+
+    # Act
+    act = lambda: target.merge_keeping_ours(STATE, "origin/main", ("a.md",), AUTHOR)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.UNKNOWN
+    assert "unable to unlink" in raised.value.message
+
+
+def test_should_return_the_path_left_unmerged_when_only_one_named_path_is_resolved(tmp_path, origin):
+    # Arrange
+    push_change(origin, "staging", "docs/a.md", "staging a\n", tmp_path / "staging-a")
+    push_change(origin, "staging", "docs/b.md", "staging b\n", tmp_path / "staging-b")
+    push_change(origin, "main", "docs/a.md", "main a\n", tmp_path / "main-a")
+    push_change(origin, "main", "docs/b.md", "main b\n", tmp_path / "main-b")
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    target.fetch(gate, TOKEN)
+    target.worktree_add_detached(gate, gate / "merge", "origin/staging")
+    merge = gate / "merge"
+
+    # Act
+    left = target.merge_keeping_ours(merge, "origin/main", ("docs/a.md",), AUTHOR)
+
+    # Assert
+    assert left == ["docs/b.md"]
+    assert run_git("status", "--porcelain", cwd=merge) == ""
+
+
+def test_should_commit_the_merge_when_merge_keeping_ours_meets_no_conflict(tmp_path, origin):
+    # Arrange
+    push_change(origin, "staging", "staging.txt", "staging\n", tmp_path / "staging-commit")
+    push_change(origin, "main", "main.txt", "main\n", tmp_path / "main-commit")
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    target.fetch(gate, TOKEN)
+    target.worktree_add_detached(gate, gate / "merge", "origin/staging")
+    merge = gate / "merge"
+
+    # Act
+    left = target.merge_keeping_ours(merge, "origin/main", (), AUTHOR)
+
+    # Assert
+    assert left == []
+    assert (merge / "main.txt").read_text() == "main\n"
+    assert run_git("log", "-1", "--format=%s", cwd=merge).strip() == "Merge main into staging"
+    assert run_git("status", "--porcelain", cwd=merge) == ""
+
+
+def test_should_commit_nothing_when_merge_keeping_ours_finds_the_ref_already_merged(tmp_path, origin):
+    # Arrange
+    push_change(origin, "main", "main.txt", "main\n", tmp_path / "main-commit")
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    target.fetch(gate, TOKEN)
+    target.worktree_add_detached(gate, gate / "merge", "origin/main")
+    merge = gate / "merge"
+
+    # Act
+    left = target.merge_keeping_ours(merge, "origin/main", (), AUTHOR)
+
+    # Assert
+    assert left == []
+    assert run_git("log", "-1", "--format=%s", cwd=merge).strip() == "change main.txt"
+
+
+def test_should_keep_the_path_when_a_name_repeats_in_the_named_paths(tmp_path, origin):
+    # Arrange
+    target, merge = _conflicted_merge(tmp_path, origin, "docs/guide.md", "staging side\n", "main side\n")
+
+    # Act
+    left = target.merge_keeping_ours(merge, "origin/main", ("docs/guide.md", "docs/guide.md"), AUTHOR)
+
+    # Assert
+    assert left == []
+    assert (merge / "docs/guide.md").read_text() == "staging side\n"
 
 
 @pytest.fixture
@@ -484,6 +753,22 @@ def test_should_answer_every_path_the_commit_holds_when_the_tree_is_read(tmp_pat
     # Assert
     assert ".ai-aftifacts/implementation-artifacts/spec-4-5-build.md" in paths
     assert all(not path.startswith("./") for path in paths)
+
+
+def test_should_answer_the_raw_name_when_a_tree_holds_a_non_ascii_path(tmp_path, origin):
+    # Arrange
+    name = "docs/café.md"
+    push_change(origin, "main", name, "text\n", tmp_path / "non-ascii-commit")
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    target.fetch(gate, TOKEN)
+
+    # Act
+    paths = target.ls_tree(gate, "origin/main")
+
+    # Assert
+    assert name in paths
 
 
 def test_should_answer_the_added_and_removed_lines_when_the_diff_is_read(tmp_path, origin):

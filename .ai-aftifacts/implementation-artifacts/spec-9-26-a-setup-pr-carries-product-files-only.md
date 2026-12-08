@@ -1,7 +1,7 @@
 ---
 id: '9.26'
 title: 'A Setup PR carries product files only'
-status: 'ready-for-dev'
+status: 'in-review'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '19d73797'
@@ -11,7 +11,7 @@ deferred: []
 # 9.26 A Setup PR carries product files only
 
 Source: `epics.md:2811-2831`. Requirements: FR-1. Spine: AD-7 sync rule (`ARCHITECTURE-SPINE.md:261`), AD-23
-setup status line (`ARCHITECTURE-SPINE.md:574-575`). Design: `designs/04-egress-api/git.md:42` (Ticket Tree
+setup status line (`ARCHITECTURE-SPINE.md:576`). Design: `designs/04-egress-api/git.md:42` (Ticket Tree
 conflict keeps `staging`'s side), `designs/01-project-structure/modules.md:195` (`SyncStagingCommand`),
 `designs/README.md` D31. Proposal: `sprint-change-proposal-2026-12-08-journey-findings.md` section 10.2 N1,
 decision D6. Finding N1 (`tests/uat/run/2026-12-08-02/findings.md`).
@@ -32,8 +32,8 @@ The 2026-12-08-02 journey froze at the first setup Story and never recovered.
   "main does not merge into staging: both changed .ai-aftifacts/specs/spec-todo-cli/stories/setup-gitignore-python-and-task-file.md".
   The setup Story stayed `validating`, held the Lab's one slot, and no other Story was claimed.
 - **The question.** Escalation #160 offered only "I merged main into staging by hand" or "Leave staging behind
-  main" (`sync_staging_handler.py:249-254`). The User refused a hand merge; the DM retried and got `CF609` again.
-- **The cause.** The Dev skill (`skills/factory-dev/SKILL.md:65-67`) says: "write your understanding and your
+  main" (`sync_staging_handler.py:249-255`). The User refused a hand merge; the DM retried and got `CF609` again.
+- **The cause.** The Dev skill (`skills/factory-dev/SKILL.md:65-68`) says: "write your understanding and your
   build plan in the Story spec under `## Implementation Notes`. Commit that text on its own first". The same
   paragraph says that a `kind: setup` Story keeps its flip uncommitted because "the PR carries product files
   only (AD-23)". For a setup Story the first rule breaks the second. The dispatch copies the spec in as an
@@ -78,9 +78,10 @@ Handover Note (`celestia handover write --scope story`), because the setup PR ca
    them against `TICKET_TREE` (`protected_path.py:58-66`). Reuse `story_pr_offenders`
    (`protected_path.py:180`) if its shape fits; do not add a second glob list.
 3. An offender raises `FactoryError(ErrorCode.PROTECTED_PATH, …)` (`CF202`, `utils/error_codes.py:45-49`) with
-   the message: "`<path>` is a Ticket Tree file; a setup branch carries product files only. Drop that commit
-   (`git reset --soft origin/main` then re-commit the product files), keep the spec uncommitted, and push
-   again." No push happens and no `branch.pushed` is written.
+   the message: "`<path1>`, `<path2>` are Ticket Tree files; a setup branch carries product files only.
+   Drop that commit from the branch without rewriting history, then push again; the files stay on disk and
+   uncommitted." Every offender path is backticked and listed; the message prints no git command. No push
+   happens and no `branch.pushed` is written.
 
 A branch with no `origin/main` ref answers the existing `CONFIG_MISSING` path, not a pass.
 
@@ -133,7 +134,7 @@ one belongs with `git_cli_api` tests): `main` adds `stories/setup-gitignore-pyth
 | AC | Test |
 | --- | --- |
 | 1 | `tests/` skill text check in the style of the existing Role skill checks (`shared/files/repositories/test_po_skill_*`): `test_should_keep_setup_notes_uncommitted_when_the_dev_skill_is_read` |
-| 2 | `modules/github_writes/usecases/test_push_own_branch_usecase.py` — **first, from the run:** `test_should_refuse_cf202_naming_the_spec_when_a_setup_branch_commits_setup_gitignore_python_and_task_file`, then `test_should_push_when_a_setup_branch_touches_product_files_only`, `test_should_not_check_paths_when_the_branch_is_a_story_branch`, `test_should_write_no_branch_pushed_record_when_the_push_is_refused`; `shared/domain/rules/test_protected_path.py` — `test_should_name_each_ticket_tree_path_when_setup_offenders_are_read` |
+| 2 | `modules/github_writes/usecases/test_push_own_branch_usecase.py` — **first, from the run:** `test_should_refuse_cf202_naming_the_spec_when_a_setup_branch_commits_setup_gitignore_python_and_task_file`, then `test_should_name_every_offender_and_print_no_command_when_the_setup_push_is_refused`, `test_should_push_when_a_setup_branch_touches_product_files_only`, `test_should_not_check_paths_when_the_branch_is_a_story_branch`, `test_should_write_no_branch_pushed_record_when_the_push_is_refused`, `test_should_refuse_cf604_when_the_setup_branch_has_no_origin_main`; `shared/domain/rules/test_protected_path.py` — `test_should_name_each_ticket_tree_path_when_setup_offenders_are_read` |
 | 3 | `modules/delivery/commands/handlers/test_sync_staging_handler.py` — `test_should_merge_and_write_done_when_only_ticket_tree_paths_conflict`, `test_should_open_one_escalation_when_a_product_file_conflicts`, `test_should_open_one_escalation_when_ticket_tree_and_product_files_both_conflict`; `shared/api/impl/test_git_cli_api.py` — `test_should_keep_ours_for_the_named_paths_when_merge_keeping_ours_runs`; `utils/test_error_codes.py` parity passes after the `CF609` text change |
 | 4 | `shared/api/impl/test_git_cli_api.py` — **first, from the run:** `test_should_merge_main_into_staging_when_pr_159_added_the_story_spec_staging_holds` |
 
@@ -143,4 +144,55 @@ one belongs with `git_cli_api` tests): `main` adds `stories/setup-gitignore-pyth
 
 ## Verification
 
-NOT RUN. `TC-9.26-01` — NOT RUN.
+Gates at `b818d2da` (no printed recipe), in `AGENTS.md` section 9 order:
+
+1. `ruff format --check` — `1182 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7222 passed in 437.27s`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+AC 1 is proved by the unit skill test and by the `bmad-custom/bmad-build-auto.toml` text test. Both
+files are prose, so no test executes their rule: the text tests pin every sentence, and the end-to-end
+proof is the RETRO-9-05 journey, where a setup Story must reach `done` with no `CF202` and no `CF609`.
+The template exception keys on either fact: the `setup/` branch, or a spec that is untracked in `HEAD`
+(a detached `HEAD` or a side branch in the setup worktree), and any dirty path on that worktree stays
+dirty.
+
+AC 2 (`epics.md:2823-2824`) asks only that the message names the file and says to drop that commit, so
+the refusal does exactly that and prints no command: "`<path1>`, `<path2>` are Ticket Tree files; a setup
+branch carries product files only. Drop that commit from the branch without rewriting history, then push
+again; the files stay on disk and uncommitted." One offender reads "`<path>` is a Ticket Tree file … the
+file stays on disk and uncommitted". The decision is recorded: every printed recipe tried
+before (a soft reset, `git rebase -i`, `git rebase --onto`, `git rm --cached` with a per-status restore)
+was wrong in some branch shape, and `origin/main` is not the branch point after the shared clone fetches
+(blind H1). The message names every offender, states the worktree result, and leaves the command to the
+Dev.
+`test_should_name_every_offender_and_print_no_command_when_the_setup_push_is_refused` pins the exact
+plural text, both paths, the absence of `git ` and the absence of `origin/main`; the singular text is
+pinned in the `CF202` test;
+`test_should_refuse_cf202_naming_the_spec_when_a_setup_branch_commits_setup_gitignore_python_and_task_file`
+keeps the code and the named path, and the product-only, story-branch and no-record tests keep the rest
+of AC 2.
+
+The Handover Note command reads the notes from the spec file with
+`--text "$(awk '/^## Implementation Notes/{f=1;next} f && /^## /{exit} f' "<spec path>")"`; the file is
+data, so an apostrophe, a backtick, `$VAR` or a line `EOF` is never shell syntax, and the range stops at
+the next `## ` heading, so a later section never enters the note.
+`test_should_read_the_notes_as_data_and_stop_at_the_next_heading_when_the_recorded_text_is_read` runs
+that form over a spec whose tail is over 20000 characters and compares the recorded text with the notes
+alone. Both files also say what to do when the spec holds no `## Implementation Notes` heading: write
+one short note from the build plan and say the spec had none.
+
+`CF609` keeps the code the spec names. The row text speaks of a product-file conflict, and the handler
+answers `CF609` also when a Ticket Tree path is left after the keep-ours merge; that leftover message
+stays distinct (`Ticket Tree paths could not be settled (<paths>)`) and its own test pins it (R3-7).
+
+The keep-ours primitive commits only when a merge is still owed: an already-merged ref leaves no
+`MERGE_HEAD` and no staged change, so it returns `[]` instead of failing `git commit` with no reason
+(R3-5). A repeated name in `paths` is acted on once (R3-6).
+
+A conflict path that is not valid UTF-8 is outside the Ticket Tree's naming rules: `-z` returns bytes
+and the CLI decodes them with the locale, so such a path is not matched. Accepted (triage R2, "Not
+fixed") and noted here.
+
+UAT `TC-9.26-01` — NOT RUN.

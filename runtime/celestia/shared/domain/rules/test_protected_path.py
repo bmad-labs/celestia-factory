@@ -7,6 +7,7 @@ from celestia.shared.domain.rules.protected_path import (
     inside_worktree,
     is_own_scratchpad,
     may_write,
+    setup_pr_offenders,
     story_pr_offenders,
 )
 from celestia.shared.domain.rules.story_spec import spec_folder, spec_pattern
@@ -752,6 +753,34 @@ def test_should_refuse_the_storys_own_spec_when_a_setup_pr_carries_it():
 
     # Assert
     assert offenders == (spec,)
+
+
+def test_should_name_each_ticket_tree_path_when_setup_offenders_are_read():
+    # Arrange
+    paths = (
+        ".ai-aftifacts/specs/spec-todo-cli/stories/setup-gitignore-python-and-task-file.md",
+        ".ai-aftifacts/implementation-artifacts/spec-4-2-x.md",
+        "epics.md",
+        ".ai-aftifacts/implementation-artifacts/sprint-status.yaml",
+        "../escape.md",
+    )
+
+    # Act
+    offenders = setup_pr_offenders(paths)
+
+    # Assert
+    assert offenders == paths
+
+
+def test_should_keep_a_product_file_out_when_setup_offenders_are_read():
+    # Arrange
+    paths = ("config/stack.toml", ".github/workflows/ci.yml", ".gitignore")
+
+    # Act
+    offenders = setup_pr_offenders(paths)
+
+    # Assert
+    assert offenders == ()
 
 
 def _slug(cwd: Path) -> str:
