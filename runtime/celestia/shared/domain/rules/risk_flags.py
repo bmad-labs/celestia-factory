@@ -366,7 +366,11 @@ def _toml_packages(text: str) -> dict[str, str | None]:
         if not isinstance(entry, Mapping):
             continue
         name, version = entry.get("name"), entry.get("version")
-        if not isinstance(name, str) or not isinstance(version, str) or _is_project_root(entry):
+        if not isinstance(name, str) or _is_project_root(entry):
+            continue
+        if isinstance(version, (int, float)):
+            version = str(version)
+        elif not isinstance(version, str):
             continue
         found[name] = version
     return found

@@ -158,8 +158,32 @@ def test_should_cap_the_pr_comment_when_forty_four_flags_quote_full_diffs():
     body = target(52, flags, quotes)
 
     # Assert
-    assert len(body) == 65_000
-    assert body.endswith("…")
+    assert len(body) <= 65_000
+    assert body.splitlines()[-1].startswith("**Approve** it and I merge it as it is.")
+    assert body.count("```diff") * 2 == body.count("```")
+    assert re.search(r"… and \d+ more", body) is not None
+
+
+def test_should_close_the_fence_and_keep_the_answer_last_when_two_thousand_flags_fill_the_comment():
+    # Arrange
+    target = review_comment
+    flags = tuple(
+        RiskFlag("unplanned-dependency", "uv.lock", f"package-{index:04d} 1.0.0") for index in range(2000)
+    )
+    quotes = {"uv.lock": "+" + "z" * QUOTE_CHARS}
+
+    # Act
+    body = target(52, flags, quotes)
+
+    # Assert
+    assert len(body) <= 65_000
+    assert body.splitlines()[-1].startswith("**Approve** it and I merge it as it is.")
+    assert body.count("```diff") == 1
+    assert body.count("```") == 2
+    marker = re.search(r"… and (\d+) more", body)
+    assert marker is not None
+    kept = len([line for line in body.splitlines() if re.match(r"^\d+\. ", line)])
+    assert kept + int(marker.group(1)) == 2000
 
 
 def test_should_cut_the_context_at_a_flag_boundary_when_thirteen_flags_overflow():
@@ -178,6 +202,20 @@ def test_should_cut_the_context_at_a_flag_boundary_when_thirteen_flags_overflow(
     assert context.endswith("… and 1 more")
     assert context.count("```diff") * 2 == context.count("```")
     assert "Read the area's logic" in context
+
+
+def test_should_keep_the_marker_inside_the_cap_when_the_last_block_just_fits():
+    # Arrange
+    target = escalation_context
+    flags = tuple(RiskFlag("always-review", f"src/area_{index}.py") for index in range(14))
+    quotes = {flag.path: "+" + "z" * 1392 for flag in flags}
+
+    # Act
+    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, quotes)
+
+    # Assert
+    assert len(context) <= 20_000
+    assert context.endswith("… and 2 more")
 
 
 def test_should_keep_the_hunk_header_and_the_added_line_when_the_diff_holds_them():
@@ -424,7 +462,25 @@ def test_should_print_each_path_quote_once_when_two_paths_hold_flags():
     assert [number for number in "123" if f"{number}. `" in body] == ["1", "2", "3"]
 
 
-def test_should_number_every_flag_when_flags_are_grouped_by_path():
+def test_should_number_the_next_step_against_the_printed_list_when_a_path_repeats_after_another():
+    # Arrange
+    target = escalation_context
+    flags = (
+        RiskFlag("always-review", "pyproject.toml"),
+        RiskFlag("always-review", "src/other.py"),
+        RiskFlag("breaking-api", "pyproject.toml"),
+    )
+
+    # Act
+    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, {})
+
+    # Assert
+    assert "**1**: Read the area's logic" in context
+    assert "**2**: Check every caller" in context
+    assert "**3**: Read the area's logic" in context
+
+
+def test_should_number_every_flag_in_print_order_when_flags_are_grouped_by_path():
     # Arrange
     target = review_comment
     flags = (
@@ -438,7 +494,27 @@ def test_should_number_every_flag_when_flags_are_grouped_by_path():
 
     # Assert
     numbered = [line.split(".")[0] for line in body.splitlines() if re.match(r"^\d+\. ", line)]
-    assert numbered == ["1", "3", "2"]
+    assert numbered == ["1", "2", "3"]
+
+
+def test_should_read_the_later_path_when_the_first_quote_is_larger_than_the_context():
+    # Arrange
+    target = escalation_context
+    flags = (
+        RiskFlag("always-review", "src/first.py"),
+        RiskFlag("always-review", "src/second.py"),
+    )
+    quotes = {"src/first.py": "+" + "x" * 25_000, "src/second.py": "+ second"}
+
+    # Act
+    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, quotes)
+
+    # Assert
+    assert len(context) <= 20_000
+    assert "1. `always-review` at `src/first.py`" in context
+    assert "2. `always-review` at `src/second.py`" in context
+    assert context.count("```diff") == 2
+    assert context.count("```") == 4
 
 
 def test_should_keep_the_answer_last_when_the_flags_share_a_path():

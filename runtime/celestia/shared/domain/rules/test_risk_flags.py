@@ -660,6 +660,17 @@ def test_should_still_flag_a_new_registry_package_when_uv_lock_adds_one():
     assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "uv.lock", "left-pad 1.3.0"),)
 
 
+def test_should_flag_a_package_when_the_lock_row_holds_a_numeric_version():
+    # Arrange
+    manifests = {"uv.lock": ("", '[[package]]\nname = "lib"\nversion = 0.1\n')}
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "uv.lock", "lib 0.1"),)
+
+
 def test_should_not_flag_a_major_version_when_the_product_bumps_its_own_version():
     # Arrange
     base = '[[package]]\nname = "todo"\nversion = "1.0.0"\nsource = { editable = "." }\n'
@@ -671,6 +682,34 @@ def test_should_not_flag_a_major_version_when_the_product_bumps_its_own_version(
 
     # Assert
     assert target == ()
+
+
+def test_should_flag_a_workspace_sibling_when_the_uv_lock_marks_it_editable_at_a_sub_path():
+    # Arrange
+    head = '[[package]]\nname = "lib"\nversion = "0.1.0"\nsource = { editable = "packages/lib" }\n'
+    manifests = {"uv.lock": ("", head)}
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "uv.lock", "lib 0.1.0"),)
+
+
+def test_should_flag_a_dependency_when_the_pyproject_names_no_project():
+    # Arrange
+    manifests = {
+        "pyproject.toml": (
+            "[project]\ndependencies = []\n",
+            '[project]\ndependencies = ["ruff==0.17.3"]\n',
+        )
+    }
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "pyproject.toml", "ruff 0.17.3"),)
 
 
 def test_should_not_flag_the_project_name_when_pyproject_declares_it():
