@@ -1,0 +1,135 @@
+# Report: Story 9.22 — the PR an Agent opened is a fact the court can read
+
+Implementation commit: `8e83784eeb4bda0c134007b236feb06c3f99495f`.
+Branch: `story/9-22-the-pr-an-agent-opened-is-a-fact-the-court-can-read`, from
+`feat/epic-9-reliability` at `6d63f744`. No merge, no push.
+
+## What changed
+
+**AC 1 — the proved PR reaches the record and the Delivery Manager's item.**
+
+`runtime/celestia/shared/domain/rules/build_result.py` gains the proof type beside `BuildOutcome`:
+
+```python
+class PrProof:
+    present: bool
+    number: int | None = None
+```
+
+and `BuildOutcome` gains `pr: int | None = None`.
+
+`runtime/celestia/modules/delivery/usecases/read_build_result_usecase.py`:
+
+- `_pr_at_head` answers `PrProof | None`. `None` stays the read fault; `PrProof(False)` is "absent";
+  `PrProof(True, pull.number)` is the open PR at `head`.
+- `_await_pr` passes `proof.present` to `pr_wait_outcome` and sets the number on an `in-review` outcome:
+  `outcome = replace(outcome, pr=proof.number)`.
+- `_write` adds the field after `dirty`, under a guard:
+  `if outcome.status == IN_REVIEW and outcome.pr is not None: fields["pr"] = outcome.pr`.
+  The request key stays `f"{RUNNER}:build:{story_id}:{head_sha[:12]}:{claim_id}"`.
+- `_ring` names it: `pr = record.fields.get("pr")` then `text = f"{text} at PR #{pr}"`. The Validator text
+  is unchanged.
+- `_ring_late` rejects `None` or `not proof.present`.
+
+**AC 2 — one pure recipient rule, and one ring for a lost message.**
+
+`runtime/celestia/shared/domain/rules/display_names.py` gains:
+
+```python
+def message_recipient(address: str, names: Mapping[str, str], sessions: Iterable[Session]) -> str | None:
+```
+
+Order: display name, exact `agent_id`, exact `session_id`, the `uds:…/<pid>.sock` pid form, then a unique
+prefix (with and without the UUID dashes). Zero or two distinct `agent_id`s answer `None`. An unknown socket
+pid answers `None` and does not fall through to a prefix.
+
+`runtime/celestia/modules/observing/usecases/record_sent_message_usecase.py`:
+
+- `execute` is `receiver = message_recipient(request.to, names, self._registry.sessions())`.
+- `_session_agent` is deleted; the rule holds its socket branch.
+- `_report_unnamed` keeps the one `dm-recipient` problem and calls `_ring_sender`.
+- `_ring_sender` appends one `notice` to the sender's inbox with `ref` `registry/health.json`, summary
+  `"the message was not delivered; resend by display name"`, the request session id, and key
+  `f"runner:dm-recipient:{sender}:{request.session_id}:{request.to}"`. It wakes the sender with `NOTICE`
+  only when the append wrote a new item. Key scope is Q2: one notice per (sender, session_id, address).
+  The health problem writes no wake; the digest's later item is a different fact (Q3).
+
+**AC 3 — the Blueprint Change PR goes to the User.**
+
+`runtime/celestia/modules/github_writes/usecases/open_pr_usecase.py` adds `BLUEPRINT = "blueprint"` and
+passes:
+
+```python
+assignee=(
+    self._config.load().factory.user_github_login
+    if request.kind == BLUEPRINT
+    else request.assignee
+),
+```
+
+The existing-PR return stays before the open, so a found PR is not re-assigned.
+
+**UAT.** `tests/uat/testcases/TC-9.22-01-the-pr-an-agent-opened-is-a-fact.md` gains Scenario 4: the sender
+ring for `a1f1fd86d406e0b51`. The notice is the observation; the wake is not a pass condition.
+
+**Spec.** `status: 'in-review'`; `## Verification` holds the counts, the red table and the SHA. The AC 2
+test map now names the tests that exist (Q1 split).
+
+## Red → green
+
+| AC | Test | Red | Green |
+| --- | --- | --- | --- |
+| 1 | `test_should_write_pr_137_when_the_build_result_for_31754492_is_in_review` | `KeyError: 'pr'` | pass |
+| 1 | `test_should_name_the_pr_in_the_dm_item_when_the_result_is_in_review` | summary ended `in-review` | pass |
+| 2 | `test_should_write_one_channel_message_when_to_is_a_session_id` | no channel record (0 unpacked) | pass |
+| 2 | `test_should_answer_none_when_to_is_the_claude_subagent_id_a1f1fd86d406e0b51` | `ImportError: message_recipient` | pass |
+| 2 | `test_should_ring_the_sender_once_when_to_matches_nothing` | empty sender inbox (0 unpacked) | pass |
+| 3 | `test_should_assign_the_user_when_the_architect_opens_blueprint_pr_157_with_no_assignee` | `('main', None) != ('main', 'phanes')` | pass |
+
+Guards stayed green before and after: `test_should_write_no_pr_when_the_result_is_blocked`,
+`test_should_keep_the_record_key_when_the_pr_is_added`,
+`test_should_keep_the_typed_assignee_when_the_kind_is_plan`, `test_should_not_assign_when_the_kind_is_story`,
+`test_should_write_no_second_item_or_wake_when_the_same_message_is_reported_again`.
+
+Two existing tests changed their assertion because the sender ring now writes one record on the unmatched
+path: `test_should_write_no_record_and_open_one_problem_when_the_name_maps_to_no_agent` and
+`test_should_open_the_problem_and_record_nothing_when_the_socket_pid_is_unknown` assert "no channel message"
+and one notice. One existing delivery test now expects `at PR #42`.
+
+## Gates
+
+| Command | Result |
+| --- | --- |
+| `ruff format --check` | `1182 files already formatted` |
+| `ruff check` | `All checks passed!` |
+| `pytest` | `7241 passed in 683.73s (0:11:23)` |
+| `node --test "installer/**/test_*.mjs"` | `37 pass, 0 fail` |
+| schema parity `diff -u` | exit 0, no difference |
+
+Targeted suites, before the full run: 237 passed across the five touched test files.
+
+## Deviations
+
+1. **Extra rule test.** Added `test_should_resolve_a_session_id_prefix_when_the_dashes_are_left_out`, because
+   the rule compares a session-id prefix with and without dashes. The plan's test list had no test for it.
+2. **Spec test map.** Corrected the AC 2 row to the tests that exist (Q1 split). The plan called this a
+   one-line correction; the spec is the artifact, so it now states it.
+3. **Format.** `ruff format` reformatted the one new blueprint test; no other file moved.
+4. **Records commit.** The spec and this report land in a second, `docs(9-22)` commit, because the spec
+   records the implementation SHA.
+5. **UAT NOT RUN.** No VM step ran in this build.
+
+## Unverified
+
+- Scenario 1-4 of `TC-9.22-01` on `factory-lab` (UAT NOT RUN).
+- A live court has not yet sent a `SendMessage` to a 17-hex Claude Code subagent id; unit tests cover the
+  rule and the use case.
+
+## Smell check (AGENTS.md 10)
+
+- Long Method: `_ring_sender` is 19 lines; `_pr_at_head` grew by four lines. No.
+- Data Clumps: `_report_unnamed` now takes the request, not `sender` plus `to`; fixed by the change.
+- Duplicated Code: the socket pid branch lives once, in `message_recipient`; `_session_agent` is deleted.
+- Primitive Obsession: `PrProof` replaces `bool | None` for the proof; `pr` stays a plain record field (D2).
+- Speculative Generality: no abstraction added beyond the one rule the design names.
+- Dead Code: `pid_of_socket` stays because the health reason still uses it.
