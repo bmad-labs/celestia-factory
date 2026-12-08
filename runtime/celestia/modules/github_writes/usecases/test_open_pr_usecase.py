@@ -285,6 +285,38 @@ def test_should_assign_the_user_when_a_blueprint_pr_already_exists(tmp_path):
     assert github.pulled == []
 
 
+def test_should_assign_the_user_when_the_po_retries_an_existing_blueprint_pr(tmp_path):
+    # Arrange: the same retry from the other Role that may open a Blueprint PR.
+    existing = PullRequest(41, "https://github.com/acme/shop/pull/41")
+    github = FakeGitHub(existing_pr=existing)
+    target = _target(tmp_path, github)
+
+    # Act
+    result = target.execute(
+        _request(PO, branch="blueprint/design", kind="blueprint", title="Blueprint Change")
+    )
+
+    # Assert
+    assert result.pr == 41
+    assert github.assigned == [(41, "phanes")]
+    assert github.pulled == []
+
+
+def test_should_not_assign_the_user_when_a_plan_pr_already_exists(tmp_path):
+    # Arrange: the assign is Blueprint-only, so a plan retry keeps the PR as it is.
+    existing = PullRequest(41, "https://github.com/acme/shop/pull/41")
+    github = FakeGitHub(existing_pr=existing)
+    target = _target(tmp_path, github)
+
+    # Act
+    result = target.execute(_request(PO))
+
+    # Assert
+    assert result.pr == 41
+    assert github.assigned == []
+    assert github.pulled == []
+
+
 def test_should_open_no_second_draft_pr_when_the_first_one_exists(tmp_path):
     # Arrange
     existing = PullRequest(41, "https://github.com/acme/shop/pull/41")
