@@ -303,6 +303,14 @@ FR-6, FR-17, FR-20, FR-33: Epic 9, Story 9.17 - every User answer is heard once
 FR-9, FR-12, NFR-5, AD-16: Epic 9, Story 9.18 - gates and reviews stay stable
 FR-17, FR-20, FR-34, AD-26: Epic 9, Story 9.19 - every turn ends with an outcome
 FR-17, FR-27, AD-26: Epic 9, Story 9.20 - every obligation has an owner and a deadline
+FR-8, FR-27, AD-6, AD-26: Epic 9, Story 9.21 - a claim ends in a dispatch or a visible refusal
+FR-8, FR-12, AD-3: Epic 9, Story 9.22 - the PR an Agent opened is a fact the court can read
+FR-17, FR-27, AD-1, AD-26: Epic 9, Story 9.23 - one blocked or deaf session, one restart, one question
+FR-1, AD-7, AD-16: Epic 9, Story 9.24 - a Setup merge never voids a graded Story PR
+FR-17, FR-20: Epic 9, Story 9.25 - the Silver ask reads in 30 seconds
+FR-1, AD-7, AD-23: Epic 9, Story 9.26 - a Setup PR carries product files only
+FR-17, AD-23, AD-26: Epic 9, Story 9.27 - no Agent waits on a permission prompt
+FR-27, FR-39, AD-13, AD-25: Epic 9, Story 9.28 - a lost Claude login pauses the Factory and asks once
 
 ## Epic List
 
@@ -2700,3 +2708,161 @@ same rows
 
 **Given** the R10 evidence of 2026-12-06 (a validation pass and no next step from the Delivery Manager)
 **Then** the Delivery Manager is rung again within `review_wait_min` with no operator step
+
+### Story 9.21: A claim ends in a dispatch or a visible refusal
+
+As the User,
+I want every claim, every inbox item and the missing plan to have a deadline that can expire,
+So that no Story and no plan waits in silence (FR-8, FR-27, AD-6, AD-26; journeys 2026-12-08, J2, J3, J5, N6).
+
+**Acceptance Criteria:**
+
+**Given** a `claimed` run with no `building` move for `claim_wait_min`
+**Then** the sweep rings the Delivery Manager and writes `obligation.overdue` `rering`, and a runner restart
+rebuilds the same deadline
+
+**Given** a claim whose dispatch a live Dev session refused (`CF602`)
+**Then** the runner writes the run `to: parked` with a reason that names the holder and rings the Delivery
+Manager, and no Agent writes a made-up `blocked` result
+
+**Given** a `blocked` build result for a Story with no spec file yet
+**Then** its `spec_path` is a real path or empty, never a glob
+
+**Given** a `sync-staging` after a Plan merge
+**Then** the answer names both the `main` and the `staging` head, and the first claim after the merge is not
+refused `CF411`
+
+**Given** a repo with no `factory-plan.yaml` at `staging`'s head and no push to a `plan/` branch since the start
+**Then** a `plan:` obligation owned by the PO Agent rings it after `plan_wait_min`
+
+**Given** an inbox item whose owner answered with `pr open`, `comment` or `issue open` after the ack
+**Then** the item's obligation closes on the owner's registry outcome mark, and no false ring follows
+
+### Story 9.22: The PR an Agent opened is a fact the court can read
+
+As the User,
+I want the Story PR number in the build result and every Agent message delivered,
+So that no Agent re-opens a PR that exists (FR-8, FR-12, AD-3; journey 2026-12-08-01, J1, N7).
+
+**Acceptance Criteria:**
+
+**Given** a `run.build-result` with status `in-review`
+**Then** the record holds `pr`, the number the runner proved, and the Delivery Manager's item names `PR #<n>`
+
+**Given** a `SendMessage` whose `to` is a display name, an `agent_id`, a `session_id` or a unique prefix of one
+**Then** one `channel.message` is written to that Agent, and a value that matches nothing keeps one health problem
+
+**Given** a PR from a `blueprint/` branch to `main`, opened by any Role
+**Then** it is assigned to the User's `user_github_login`
+
+### Story 9.23: One blocked or deaf session, one restart, one question
+
+As the User,
+I want a session stuck on a pane prompt or deaf to its wakes to be restarted by the runner, and asked about once,
+So that one stuck Agent never freezes the court and my answers lead to an action (FR-17, FR-27, AD-1, AD-26;
+journeys 2026-12-08, J6, N2, N5).
+
+**Acceptance Criteria:**
+
+**Given** every Role's settings
+**Then** the session env sets `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1`, so no survey line shuts the keys rung
+
+**Given** a wake that stays unproven while its session is `idle` for `deaf_wake_min`
+**Then** the runner writes one `deaf-session` health problem that names the session and its last proven wake
+
+**Given** a session in `blocked-session` or `deaf-session` for `blocked_session_restart_min`
+**Then** the runner restarts it inside the Profile restart limits and the `hold` flag, and the restarted Agent
+reads its inbox and decides its next step
+
+**Given** an owner with several overdue rows, or a restart limit reached
+**Then** one Escalation opens for that owner, names every overdue row and the cause the runner knows, and the
+User's answer reaches the owner as a `user-reply` item that names the issue
+
+### Story 9.24: A Setup merge never voids a graded Story PR
+
+As the User,
+I want a work unit's Setup Stories to land before its feature Stories start,
+So that a Setup merge does not void the grade of an open Story PR (FR-1, AD-7, AD-16; journey 2026-12-08-01, J4).
+
+**Acceptance Criteria:**
+
+**Given** a plan with Setup Stories in a work unit
+**Then** every feature Story of that unit lists them in `depends_on`, and the Plan PR's gap list says so
+
+**Given** that plan
+**Then** a feature Story's build starts only after its Setup Stories are `done`
+
+Built after Story 9.26.
+
+### Story 9.25: The Silver ask reads in 30 seconds
+
+As the User,
+I want the Silver Escalation to show each file once and skip the product's own package,
+So that I can decide in 30 seconds (FR-17, FR-20; journey 2026-12-08-01, J7).
+
+**Acceptance Criteria:**
+
+**Given** 20 flags on one path
+**Then** the ask prints one code block for that path and one line per flag under it
+
+**Given** a manifest that declares the product's own package
+**Then** no `unplanned-dependency` flag names it
+
+### Story 9.26: A Setup PR carries product files only
+
+As the User,
+I want a Setup PR to hold product files only, and the `main` to `staging` sync to survive a Ticket Tree conflict,
+So that one setup Story never freezes the Factory (FR-1, AD-7, AD-23; journey 2026-12-08-02, N1).
+
+**Acceptance Criteria:**
+
+**Given** a `kind: setup` Story
+**Then** the Dev skill keeps its Implementation Notes and its status flip uncommitted in the worktree, and the
+Story Handover Note carries the notes
+
+**Given** `celestia push` on a `setup/` branch whose `main..HEAD` touches a Ticket Tree path
+**Then** the push is refused with a message that names the file and says to drop that commit
+
+**Given** a `main` to `staging` sync that conflicts only on Ticket Tree paths
+**Then** the sync keeps `staging`'s side for them, merges, and writes the Setup Story's `done`; a conflict on a
+product file still opens one Escalation
+
+**Given** the 2026-12-08-02 evidence (Setup PR #159 merged with its Story spec)
+**Then** the sync merges with no User git step
+
+### Story 9.27: No Agent waits on a permission prompt
+
+As the User,
+I want every permission question answered by the Factory's own write rules,
+So that no Agent stops in its pane waiting for a keypress (FR-17, AD-23, AD-26; journeys 2026-12-08, J6, N3).
+
+**Acceptance Criteria:**
+
+**Given** any Role's tool call that would show a permission prompt
+**Then** the `PermissionRequest` hook answers `allow` when the AD-23 write matrix allows the Role's write, and
+`deny` with a reason otherwise, and no prompt reaches the pane
+
+**Given** the Operations Director's edit of `.claude/skills/<skill>/SKILL.md` in its worktree
+**Then** it is allowed with no prompt
+
+**Given** a Dev Agent's edit of `.claude/settings.json`
+**Then** it is denied with a reason, with no prompt
+
+### Story 9.28: A lost Claude login pauses the Factory and asks once
+
+As the User,
+I want a lost Claude Code login to pause the Factory and ask me to log in once,
+So that turns never fail in silence while the status says "Running" (FR-27, FR-39, AD-13, AD-25; journey
+2026-12-08-02, N4).
+
+**Acceptance Criteria:**
+
+**Given** `StopFailure` `authentication_failed` and `claude auth status --json` with `loggedIn: false`
+**Then** the runner pauses waking and dispatch, writes one `claude-login` health problem, and opens one
+Escalation that says to run `celestia login`
+
+**Given** a lost login
+**Then** the first line of `celestia status` names it
+
+**Given** `celestia login --code` that ends with `loggedIn: true`
+**Then** the pause ends, the Escalation closes with a comment, and the court resumes with no restart

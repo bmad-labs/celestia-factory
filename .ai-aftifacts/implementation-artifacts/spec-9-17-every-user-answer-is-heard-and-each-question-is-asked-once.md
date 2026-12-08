@@ -1,7 +1,7 @@
 ---
 id: '9.17'
 title: 'Every User answer is heard, and each question is asked once'
-status: 'in-progress'
+status: 'done'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '8f6a00d2'

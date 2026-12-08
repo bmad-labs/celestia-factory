@@ -28,7 +28,8 @@
     "DISABLE_AUTOUPDATER": "1",
     "CLAUDE_CODE_RETRY_WATCHDOG": "1",
     "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "0",
-    "GH_CONFIG_DIR": "/Users/tannt/.celestia/tannt-shop/gh"
+    "GH_CONFIG_DIR": "/Users/tannt/.celestia/tannt-shop/gh",
+    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1"
   },
   "statusLine": {
     "type": "command",
@@ -65,6 +66,17 @@
           {
             "type": "command",
             "command": "/Users/tannt/.celestia/tannt-shop/bin/celestia-hook pre-tool-use",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/Users/tannt/.celestia/tannt-shop/bin/celestia-hook permission-request",
             "timeout": 5
           }
         ]

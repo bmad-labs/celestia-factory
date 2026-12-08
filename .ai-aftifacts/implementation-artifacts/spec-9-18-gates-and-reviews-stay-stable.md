@@ -1,7 +1,7 @@
 ---
 id: '9.18'
 title: 'Gates and reviews stay stable'
-status: 'in-progress'
+status: 'done'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '8f6a00d2'

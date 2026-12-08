@@ -172,6 +172,26 @@
           "type": "integer",
           "minimum": 1,
           "description": "Minutes after an obligation's deadline before the runner opens an Escalation to the User (default 30)"
+        },
+        "claim_wait_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A Story `claimed` with no `building` move and no runner `parked` move after this many minutes is an overdue obligation of the Delivery Manager (default 10)"
+        },
+        "plan_wait_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A repo with no `factory-plan.yaml` at the `staging` head and no push to a `plan/` branch since the start is an overdue obligation of the PO after this many minutes (default 15)"
+        },
+        "deaf_wake_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "An idle session whose wake stays unproven for this many minutes is one `deaf-session` health problem (default 10)"
+        },
+        "blocked_session_restart_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A session in `blocked-session` or `deaf-session` for this many minutes is restarted by the runner inside the AD-1 restart limits (default 10)"
         }
       },
       "additionalProperties": false
