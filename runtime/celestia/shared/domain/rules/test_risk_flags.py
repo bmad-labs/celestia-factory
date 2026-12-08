@@ -682,6 +682,24 @@ def test_should_skip_a_lock_row_when_its_version_is_not_a_scalar():
     assert target == ()
 
 
+@pytest.mark.parametrize(
+    "head",
+    [
+        '{"packages": {"node_modules/lib": {"version": {"major": 1}}}}',
+        '{"dependencies": {"lib": {"version": {"major": 1}}}}',
+    ],
+)
+def test_should_skip_a_package_lock_row_when_its_version_is_not_a_scalar(head):
+    # Arrange
+    manifests = {"package-lock.json": ("", head)}
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == ()
+
+
 def test_should_not_flag_a_major_version_when_the_product_bumps_its_own_version():
     # Arrange
     base = '[[package]]\nname = "todo"\nversion = "1.0.0"\nsource = { editable = "." }\n'
