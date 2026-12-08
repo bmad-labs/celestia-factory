@@ -10,6 +10,7 @@ from celestia.modules.control.usecases.notices import send_notice
 from celestia.modules.control.usecases.pause_terms import NOTICE, REASON, SCOPE
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.power_api import PowerApi
+from celestia.shared.domain.entities.control import DEFAULT_PAUSE_REASON
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
@@ -31,6 +32,7 @@ class PauseTerms:
     scope: str = SCOPE
     reason: str = REASON
     notice: str = NOTICE
+    replace_existing: bool = False
 
 
 USER_PAUSE = PauseTerms()
@@ -64,11 +66,17 @@ class PauseFactoryUseCase:
     def execute(self, request: PauseFactoryRequest, terms: PauseTerms = USER_PAUSE) -> FactoryStatusPresenter:
         now = self._now()
         state = read_control(self._snapshots)
-        # The User's own pause always writes its reason; a runner pause fills an open Factory only and
-        # never overwrites the words of a pause another cause holds.
-        reason = (
-            terms.reason if terms.scope == SCOPE or not state.paused else (state.pause_reason or terms.reason)
-        )
+        # The User's own pause always writes its reason. A runner pause fills an open Factory, hands
+        # over from another runner pause when asked, and never overwrites the User's words.
+        if (
+            terms.scope == SCOPE
+            or not state.paused
+            or terms.replace_existing
+            and state.pause_reason != DEFAULT_PAUSE_REASON
+        ):
+            reason = terms.reason
+        else:
+            reason = state.pause_reason or terms.reason
         state = replace(state, paused=True, paused_at=now, pause_reason=reason)
         write_control(self._snapshots, state, now, terms.reason)
         self._release_awake()

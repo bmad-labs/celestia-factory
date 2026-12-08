@@ -54,7 +54,7 @@ def _config(line=80.0):
     return FakeConfig(Config())
 
 
-def _target(readings=(), snapshots=None, bus=None, auth=None, health=None):
+def _target(readings=(), snapshots=None, bus=None, auth=None, health=None, now=NOW):
     return HandleRateLimitUseCase(
         bus or FakeBus(),
         FakeMeters(readings),
@@ -62,7 +62,7 @@ def _target(readings=(), snapshots=None, bus=None, auth=None, health=None):
         _config(),
         auth or FakeAuth(logged_in=False),
         health or FakeHealth(),
-        now=lambda: NOW,
+        now=lambda: now,
     )
 
 
@@ -286,15 +286,25 @@ def test_should_take_the_outage_start_from_the_health_problem_over_the_pause_tim
 def test_should_take_the_outage_start_from_the_pause_when_no_problem_is_open():
     # Arrange
     bus = FakeBus()
+    health = FakeHealth()
     snapshots = FakeSnapshots({"control.json": _paused_document(paused_at="2026-11-02T09:05:00Z")})
-    target = _target(bus=bus, snapshots=snapshots, auth=FakeAuth(logged_in=False), health=FakeHealth())
+    target = _target(bus=bus, snapshots=snapshots, auth=FakeAuth(logged_in=False), health=health)
+    later = _target(
+        bus=bus,
+        snapshots=snapshots,
+        auth=FakeAuth(logged_in=False),
+        health=health,
+        now=datetime(2026, 11, 2, 9, 40, tzinfo=UTC),
+    )
 
     # Act
     target.execute(_request(error="authentication_failed"))
+    later.execute(_request(error="authentication_failed"))
 
     # Assert
-    [escalation] = [command for command in bus.commands if isinstance(command, OpenEscalationCommand)]
-    assert escalation.request_id == f"{OUTAGE_KEY}2026-11-02T09:05"
+    keys = {command.request_id for command in bus.commands if isinstance(command, OpenEscalationCommand)}
+    assert keys == {f"{OUTAGE_KEY}2026-11-02T09:05"}
+    assert health.open["claude-login"].since == datetime(2026, 11, 2, 9, 5, tzinfo=UTC)
 
 
 def test_should_write_one_claude_login_health_problem_when_the_login_is_lost():
