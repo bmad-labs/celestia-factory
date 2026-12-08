@@ -25,6 +25,9 @@ QUOTE_LINE_CHARS = 200
 QUOTE_CHARS = 1500
 # `_common.schema.json#/$defs/text` caps one record's context at 20 000 characters.
 CONTEXT_CHARS = 20_000
+# One quote may take a tenth of the Escalation context: an oversized lock hunk would starve every later
+# path, while a quote from `quoted()` stays under 1 500 characters.
+CONTEXT_QUOTE_CHARS = CONTEXT_CHARS // 10
 # GitHub caps a comment body at 65 536; a wide always-review PR must still post its ask.
 COMMENT_CHARS = 65_000
 SHA_CHARS = 12
@@ -99,30 +102,87 @@ def quoted_paths(flags: Sequence[RiskFlag], changed: Sequence[str]) -> tuple[str
 
 
 def _groups(flags: Sequence[RiskFlag]) -> list[list[tuple[int, RiskFlag]]]:
-    """The flags grouped by path in first-seen order; a flag with no path is a group of its own."""
+    """The flags grouped by path in first-seen order, numbered in the order the groups print.
+
+    A flag with no path is a group of its own. Markdown renumbers an ordered list from its first item, so
+    the printed number is the one the next-step lines name.
+    """
     keys: list[object] = []
-    grouped: dict[object, list[tuple[int, RiskFlag]]] = {}
-    for number, flag in enumerate(flags, start=1):
+    grouped: dict[object, list[RiskFlag]] = {}
+    for flag in flags:
         key: object = flag.path if flag.path else object()
         if key not in grouped:
             keys.append(key)
             grouped[key] = []
-        grouped[key].append((number, flag))
-    return [grouped[key] for key in keys]
+        grouped[key].append(flag)
+    numbered: list[list[tuple[int, RiskFlag]]] = []
+    number = 1
+    for key in keys:
+        group: list[tuple[int, RiskFlag]] = []
+        for flag in grouped[key]:
+            group.append((number, flag))
+            number += 1
+        numbered.append(group)
+    return numbered
 
 
 def review_comment(pr: int, flags: Sequence[RiskFlag], quotes: Mapping[str, str]) -> str:
-    """The ask: one line naming the grade and the PR, each path's numbered lines, its code, the answer."""
+    """The ask: one line naming the grade and the PR, each path's numbered lines, its code, the answer.
+
+    The body is cut at `COMMENT_CHARS` on a line boundary: a kept fence stays closed, the marker names the
+    flags left out, and the answer stays the last line.
+    """
+    groups = _groups(flags)
     lines = [HEADING.format(pr=pr), ""]
-    for group in _groups(flags):
+    for group in groups:
         lines.extend(_flag_line(number, flag) for number, flag in group)
         lines.extend(_quote_lines(group[0][1].path, quotes))
         lines.append("")
-    lines.append(ACTION)
-    body = "\n".join(lines)
+    body = "\n".join([*lines, ACTION])
     if len(body) <= COMMENT_CHARS:
         return body
-    return body[: COMMENT_CHARS - len(ELLIPSIS)] + ELLIPSIS
+    return "\n".join([*_comment_within_cap(pr, groups, quotes, len(flags)), ACTION])
+
+
+def _comment_within_cap(
+    pr: int, groups: list[list[tuple[int, RiskFlag]]], quotes: Mapping[str, str], total: int
+) -> list[str]:
+    """The comment's lines cut at `COMMENT_CHARS`: whole groups first, then whole flag lines and the marker.
+
+    The marker goes before the quote of the path it cuts, so the reader sees a closed fence and the answer.
+    A quote that leaves no room for one flag line is left out.
+    """
+    lines = [HEADING.format(pr=pr), ""]
+    room = COMMENT_CHARS - len(ACTION) - 1
+    kept_flags = 0
+    for group in groups:
+        flag_lines = [_flag_line(number, flag) for number, flag in group]
+        quote_lines = _quote_lines(group[0][1].path, quotes)
+        if _room(lines, [*flag_lines, *quote_lines, ""], room):
+            lines.extend([*flag_lines, *quote_lines, ""])
+            kept_flags += len(group)
+            continue
+        worst = _omitted(total)
+        if not _room([*lines, flag_lines[0]], [worst, *quote_lines, ""], room):
+            quote_lines = []
+        kept_here = 0
+        for line in flag_lines:
+            if not _room([*lines, line], [worst, *quote_lines, ""], room):
+                break
+            lines.append(line)
+            kept_here += 1
+        kept_flags += kept_here
+        marker = _omitted(total - kept_flags)
+        tail = [*([marker] if marker else []), *quote_lines, ""]
+        if _room(lines, tail, room):
+            lines.extend(tail)
+        break
+    return lines
+
+
+def _room(lines: list[str], extra: list[str], room: int) -> bool:
+    """Whether `extra` appended to `lines` stays inside the room the answer leaves in the comment."""
+    return len("\n".join([*lines, *extra])) <= room
 
 
 def escalation_context(pr: int, sha: str, flags: Sequence[RiskFlag], quotes: Mapping[str, str]) -> str:
@@ -137,7 +197,7 @@ def escalation_context(pr: int, sha: str, flags: Sequence[RiskFlag], quotes: Map
     kept: list[str] = []
     kept_flags = 0
     for index, group in enumerate(_groups(flags)):
-        block = _group_block(group, quotes)
+        block = _group_block(group, quotes, CONTEXT_QUOTE_CHARS)
         if _fits(lines, kept, block, len(flags) - kept_flags - len(group)):
             kept.append(block)
             kept_flags += len(group)
@@ -150,10 +210,12 @@ def escalation_context(pr: int, sha: str, flags: Sequence[RiskFlag], quotes: Map
     return "\n\n".join([*lines, *kept, _omitted(len(flags) - kept_flags)]).rstrip()
 
 
-def _group_block(group: list[tuple[int, RiskFlag]], quotes: Mapping[str, str]) -> str:
+def _group_block(
+    group: list[tuple[int, RiskFlag]], quotes: Mapping[str, str], limit: int | None = None
+) -> str:
     """One path's numbered flags, its fenced quote, then its distinct recommendations with their numbers."""
     lines = [_flag_line(number, flag) for number, flag in group]
-    lines.extend(_quote_lines(group[0][1].path, quotes))
+    lines.extend(_quote_lines(group[0][1].path, quotes, limit))
     covered: dict[str, list[str]] = {}
     for number, flag in group:
         covered.setdefault(recommendation(flag), []).append(str(number))
@@ -173,17 +235,26 @@ def _prefix_that_fits(
     """One group's longest flag prefix that fits with its quote and next steps; empty when none fits."""
     block, count = "", 0
     for size in range(1, len(group) + 1):
-        candidate = _group_block(group[:size], quotes)
+        candidate = _group_block(group[:size], quotes, CONTEXT_QUOTE_CHARS)
         if not _fits(lines, [], candidate, total - size):
             break
         block, count = candidate, size
     return block, count
 
 
-def _quote_lines(path: str, quotes: Mapping[str, str]) -> list[str]:
-    """One path's changed lines in a fenced block; no fence when the path has no code to show."""
+def _quote_lines(path: str, quotes: Mapping[str, str], limit: int | None = None) -> list[str]:
+    """One path's changed lines in a fenced block; no fence when the path has no code to show.
+
+    A quote past `limit` keeps whole lines up to it and ends with `ELLIPSIS`, so one oversized hunk
+    cannot fill the context on its own.
+    """
     quote = quotes.get(path, "") if path else ""
-    return [FENCE, quote, "```"] if quote else []
+    if not quote:
+        return []
+    if limit is not None and len(quote) > limit:
+        kept = quote[:limit]
+        quote = f"{kept.rsplit('\n', 1)[0]}\n{ELLIPSIS}" if "\n" in kept else f"{kept}{ELLIPSIS}"
+    return [FENCE, quote, "```"]
 
 
 def _omitted(count: int) -> str:
