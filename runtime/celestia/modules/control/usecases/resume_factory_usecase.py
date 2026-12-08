@@ -18,7 +18,6 @@ from celestia.utils.factory_error import FactoryError
 
 NOTICE = "The Factory is running again: carry on from your last recorded state."
 HEADLINE = "Running again. Agents carry on from their last recorded state."
-STILL_PAUSED = "Paused. Another reason keeps the Factory paused."
 
 logger = logging.getLogger(__name__)
 
@@ -46,22 +45,9 @@ class ResumeFactoryUseCase:
         self._now = now
         self._pid = pid
 
-    def execute(
-        self, request: ResumeFactoryRequest, release_reason: str | None = None
-    ) -> FactoryStatusPresenter:
+    def execute(self, request: ResumeFactoryRequest) -> FactoryStatusPresenter:
         now = self._now()
-        state = read_control(self._snapshots)
-        if release_reason is not None and not state.paused:
-            return FactoryStatusPresenter.of("running", HEADLINE, self._health.problems())
-        remaining = (
-            state.pause_reasons
-            if release_reason is None
-            else tuple(reason for reason in state.pause_reasons if reason != release_reason)
-        )
-        if release_reason is not None and remaining:
-            write_control(self._snapshots, replace(state, paused=True, pause_reasons=remaining), now)
-            return FactoryStatusPresenter.of("paused", STILL_PAUSED, self._health.problems())
-        state = replace(state, paused=False, paused_at=None, pause_reason=None, pause_reasons=())
+        state = replace(read_control(self._snapshots), paused=False, paused_at=None, pause_reason=None)
         write_control(self._snapshots, state, now)
         self._hold_awake()
         request_id = f"runner:notice:resume:{now.strftime('%Y-%m-%dT%H:%M')}"

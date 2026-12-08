@@ -116,7 +116,7 @@ class HandleRateLimitUseCase:
             return MeterResponse()
         started = self._outage_start(now)
         state = self._control()
-        if state is None or not state.has_pause(REASON_LOGIN):
+        if state is None or not state.paused:
             self._bus.execute(PauseFactoryCommand(SCOPE_LOGIN, REASON_LOGIN, NOTICE_LOGIN))
         self._health.add(CLAUDE_LOGIN, REASON_LOGIN, now)
         self._bus.execute(
@@ -141,7 +141,7 @@ class HandleRateLimitUseCase:
             if problem.key == CLAUDE_LOGIN:
                 return problem.since
         state = self._control()
-        if state is not None and state.paused and state.has_pause(REASON_LOGIN):
+        if state is not None and state.paused and state.pause_reason == REASON_LOGIN:
             return state.paused_at or now
         return now
 

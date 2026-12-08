@@ -344,14 +344,14 @@ class SumMetersUseCase:
         if budget.guard is BudgetGuard.RATE_LIMITED:
             return False
         state = self._paused_state()
-        if state is None or not state.has_pause(RATE_LIMIT_REASON):
+        if state is None or not state.paused or state.pause_reason != RATE_LIMIT_REASON:
             return False
         try:
-            self._bus.execute(ResumeFactoryCommand(RATE_LIMIT_REASON))
+            self._bus.execute(ResumeFactoryCommand())
         except Exception as error:  # noqa: BLE001 -- the next tick tries again
             logger.warning("the Factory was not resumed after the rate limit: %r", error)
             return False
-        return not any(reason != RATE_LIMIT_REASON for reason in state.pause_reasons)
+        return True
 
     def _release_claude_login(self, budget: Budget, now: datetime) -> bool:
         """A login that is back ends the pause it took, closes its Escalation and removes its problem.
@@ -382,24 +382,24 @@ class SumMetersUseCase:
         except (FactoryError, OSError) as error:
             logger.warning("the claude-login health problem was not removed: %r", error)
         state = self._paused_state()
-        if state is None or not state.has_pause(REASON_LOGIN):
+        if state is None or not state.paused or state.pause_reason != REASON_LOGIN:
             return False
         if budget.guard is not BudgetGuard.NORMAL:
             logger.warning("the login is back, but the budget guard is on; the pause stays")
             return False
         try:
-            self._bus.execute(ResumeFactoryCommand(REASON_LOGIN))
+            self._bus.execute(ResumeFactoryCommand())
         except Exception as error:  # noqa: BLE001 -- the next tick tries again
             logger.warning("the Factory was not resumed after the login: %r", error)
             return False
-        return not any(reason != REASON_LOGIN for reason in state.pause_reasons)
+        return True
 
     def _login_outage_open(self) -> bool:
         """True while the login outage shows in the health file, the pause, or the Escalation log."""
         if any(problem.key == CLAUDE_LOGIN for problem in self._health.problems()):
             return True
         state = self._paused_state()
-        if state is not None and state.has_pause(REASON_LOGIN):
+        if state is not None and state.paused and state.pause_reason == REASON_LOGIN:
             return True
         return self._open_login_request_id() is not None
 
@@ -431,6 +431,6 @@ class SumMetersUseCase:
             if problem.key == CLAUDE_LOGIN:
                 return problem.since
         state = self._paused_state()
-        if state is not None and state.paused and state.has_pause(REASON_LOGIN):
+        if state is not None and state.paused and state.pause_reason == REASON_LOGIN:
             return state.paused_at or now
         return now

@@ -70,7 +70,6 @@ def test_should_write_the_pause_time_and_reason_when_the_factory_is_paused():
         "updated_at": "2026-11-02T09:00:00Z",
         "paused_at": "2026-11-02T09:00:00Z",
         "pause_reason": "User asked",
-        "pause_reasons": ["User asked"],
     }
 
 
@@ -105,42 +104,3 @@ def test_should_read_the_pause_time_and_reason_back_when_the_document_is_loaded(
         datetime(2026, 11, 2, 8, 59, tzinfo=UTC),
         "User asked",
     )
-    assert result.pause_reasons == ("User asked",)
-
-
-def test_should_read_every_open_pause_reason_when_the_document_names_them():
-    # Arrange
-    document = {
-        "paused": True,
-        "holds": [],
-        "paused_at": "2026-11-02T08:59:00Z",
-        "pause_reason": "User asked",
-        "pause_reasons": ["User asked", "Claude Code is not logged in; run `celestia login`."],
-    }
-
-    # Act
-    result = ControlState.from_document(document)
-
-    # Assert
-    assert result.pause_reasons == (
-        "User asked",
-        "Claude Code is not logged in; run `celestia login`.",
-    )
-    assert result.has_pause("Claude Code is not logged in; run `celestia login`.") is True
-
-
-def test_should_show_the_user_pause_when_it_and_a_runner_pause_are_open():
-    # Arrange
-    now = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
-    target = ControlState(
-        paused=True,
-        paused_at=now,
-        pause_reasons=("The plan rate limit was reached.", "User asked"),
-    )
-
-    # Act
-    document = target.to_document(now)
-
-    # Assert
-    assert document["pause_reason"] == "User asked"
-    assert document["pause_reasons"] == ["The plan rate limit was reached.", "User asked"]

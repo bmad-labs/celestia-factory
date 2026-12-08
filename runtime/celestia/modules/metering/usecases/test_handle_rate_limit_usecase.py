@@ -180,16 +180,13 @@ def _login_problem(since=NOW):
     return HealthProblem("claude-login", REASON_LOGIN, since)
 
 
-def _paused_document(reason=REASON_LOGIN, paused_at="2026-11-02T09:12:00Z", reasons=None):
-    document = {
+def _paused_document(reason=REASON_LOGIN, paused_at="2026-11-02T09:12:00Z"):
+    return {
         "paused": True,
         "holds": [],
         "paused_at": paused_at,
         "pause_reason": reason,
     }
-    if reasons is not None:
-        document["pause_reasons"] = reasons
-    return document
 
 
 def test_should_pause_and_escalate_when_session_626137ce_fails_authentication_and_auth_status_is_logged_out():
@@ -255,7 +252,7 @@ def test_should_open_one_escalation_when_the_same_outage_fails_twenty_times():
     since = NOW - timedelta(minutes=5)
     health.open["claude-login"] = _login_problem(since)
     snapshots = FakeSnapshots(
-        {"control.json": _paused_document(reasons=[REASON_LOGIN])},
+        {"control.json": _paused_document()},
     )
     target = _target(bus=bus, snapshots=snapshots, auth=FakeAuth(logged_in=False), health=health)
 
@@ -275,7 +272,7 @@ def test_should_take_the_outage_start_from_the_health_problem_over_the_pause_tim
     bus = FakeBus()
     health = FakeHealth()
     health.open["claude-login"] = _login_problem(NOW - timedelta(minutes=9))
-    snapshots = FakeSnapshots({"control.json": _paused_document(reasons=[REASON_LOGIN])})
+    snapshots = FakeSnapshots({"control.json": _paused_document()})
     target = _target(bus=bus, snapshots=snapshots, auth=FakeAuth(logged_in=False), health=health)
 
     # Act
@@ -289,9 +286,7 @@ def test_should_take_the_outage_start_from_the_health_problem_over_the_pause_tim
 def test_should_take_the_outage_start_from_the_pause_when_no_problem_is_open():
     # Arrange
     bus = FakeBus()
-    snapshots = FakeSnapshots(
-        {"control.json": _paused_document(paused_at="2026-11-02T09:05:00Z", reasons=[REASON_LOGIN])}
-    )
+    snapshots = FakeSnapshots({"control.json": _paused_document(paused_at="2026-11-02T09:05:00Z")})
     target = _target(bus=bus, snapshots=snapshots, auth=FakeAuth(logged_in=False), health=FakeHealth())
 
     # Act
@@ -315,7 +310,7 @@ def test_should_write_one_claude_login_health_problem_when_the_login_is_lost():
     assert health.open["claude-login"].message == REASON_LOGIN
 
 
-def test_should_pause_again_when_the_factory_is_paused_for_another_reason():
+def test_should_change_nothing_when_the_factory_is_paused_for_another_reason():
     # Arrange
     bus = FakeBus()
     health = FakeHealth()
@@ -326,20 +321,17 @@ def test_should_pause_again_when_the_factory_is_paused_for_another_reason():
     target.execute(_request(error="authentication_failed"))
 
     # Assert
-    pauses = [command for command in bus.commands if isinstance(command, PauseFactoryCommand)]
-    assert [(command.scope, command.reason) for command in pauses] == [(SCOPE_LOGIN, REASON_LOGIN)]
+    assert [command for command in bus.commands if isinstance(command, PauseFactoryCommand)] == []
     assert health.added == ["claude-login"]
     assert any(isinstance(command, OpenEscalationCommand) for command in bus.commands)
 
 
-def test_should_send_no_pause_again_when_the_login_reason_is_already_open():
+def test_should_send_no_pause_again_when_the_login_outage_already_paused():
     # Arrange
     bus = FakeBus()
     health = FakeHealth()
     health.open["claude-login"] = _login_problem()
-    snapshots = FakeSnapshots(
-        {"control.json": _paused_document(reason="User asked", reasons=["User asked", REASON_LOGIN])}
-    )
+    snapshots = FakeSnapshots({"control.json": _paused_document()})
     target = _target(bus=bus, snapshots=snapshots, auth=FakeAuth(logged_in=False), health=health)
 
     # Act
@@ -347,6 +339,20 @@ def test_should_send_no_pause_again_when_the_login_reason_is_already_open():
 
     # Assert
     assert [command for command in bus.commands if isinstance(command, PauseFactoryCommand)] == []
+
+
+def test_should_pause_when_the_factory_runs_and_the_login_is_lost():
+    # Arrange
+    bus = FakeBus()
+    snapshots = FakeSnapshots({"control.json": {"paused": False, "holds": []}})
+    target = _target(bus=bus, snapshots=snapshots, auth=FakeAuth(logged_in=False), health=FakeHealth())
+
+    # Act
+    target.execute(_request(error="authentication_failed"))
+
+    # Assert
+    [pause] = [command for command in bus.commands if isinstance(command, PauseFactoryCommand)]
+    assert (pause.scope, pause.reason) == (SCOPE_LOGIN, REASON_LOGIN)
 
 
 def test_should_name_the_login_scope_and_reason_when_the_login_is_lost():
