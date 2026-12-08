@@ -144,11 +144,11 @@ one belongs with `git_cli_api` tests): `main` adds `stories/setup-gitignore-pyth
 
 ## Verification
 
-Gates at `c58c8938` (no printed recipe), in `AGENTS.md` section 9 order:
+Gates at `b818d2da` (no printed recipe), in `AGENTS.md` section 9 order:
 
 1. `ruff format --check` — `1182 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7222 passed in 437.97s`.
+3. `pytest` — `7222 passed in 437.27s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
 
 AC 1 is proved by the unit skill test and by the `bmad-custom/bmad-build-auto.toml` text test. Both
@@ -161,13 +161,15 @@ dirty.
 AC 2 (`epics.md:2823-2824`) asks only that the message names the file and says to drop that commit, so
 the refusal does exactly that and prints no command: "`<path1>`, `<path2>` are Ticket Tree files; a setup
 branch carries product files only. Drop that commit from the branch without rewriting history, then push
-again; the files stay on disk and uncommitted." The decision is recorded: every printed recipe tried
+again; the files stay on disk and uncommitted." One offender reads "`<path>` is a Ticket Tree file … the
+file stays on disk and uncommitted". The decision is recorded: every printed recipe tried
 before (a soft reset, `git rebase -i`, `git rebase --onto`, `git rm --cached` with a per-status restore)
 was wrong in some branch shape, and `origin/main` is not the branch point after the shared clone fetches
 (blind H1). The message names every offender, states the worktree result, and leaves the command to the
 Dev.
 `test_should_name_every_offender_and_print_no_command_when_the_setup_push_is_refused` pins the exact
-text, both paths, the absence of `git ` and the absence of `origin/main`;
+plural text, both paths, the absence of `git ` and the absence of `origin/main`; the singular text is
+pinned in the `CF202` test;
 `test_should_refuse_cf202_naming_the_spec_when_a_setup_branch_commits_setup_gitignore_python_and_task_file`
 keeps the code and the named path, and the product-only, story-branch and no-record tests keep the rest
 of AC 2.
