@@ -397,3 +397,75 @@ gone.
 The old recipe's history-rewrite forms are gone from the product; the UAT case (the verifier's
 uncommitted file) still greps `git reset --soft HEAD~1` and needs the new command before it runs.
 
+
+## Remedy by status
+
+Base `f6447c43`; code head `65ae70c6`. Triage: `review-9-26-blind-triage.md`, defects H1, M2, M3, M4.
+Every test ran red first.
+
+### H1 and M2, the refusal clears added, modified, deleted and renamed paths
+
+`push_own_branch_usecase._refuse_ticket_tree_commit` reads both trees and splits the offenders it must
+clear. An added path leaves the index with `git rm --cached`; a modified, deleted or renamed-away path
+takes `main`'s version back in the index with `git restore --source=origin/main --staged` (index only,
+so the Dev's notes stay in the worktree). A rename is both: its new name is added, its old name is
+deleted. One `git commit` follows. Every path is `shlex.quote`d, so `$HOME` and a backtick stay literal.
+
+Before, a modified spec became a permanent `D` and the next push refused again; a deleted one made
+`git rm --cached` exit 128; the old double quotes expanded `$HOME` and ran a backtick.
+
+| Test | Red | Green |
+| --- | --- | --- |
+| `test_should_name_the_index_removal_when_the_setup_push_is_refused` | the message named no line-starting command | passes; `git rm --cached -- <path>` and the commit line are present, no `rebase`, no `reset` |
+| `test_should_clear_every_offender_and_keep_every_product_commit_when_the_printed_commands_run[spec-first]`, `[spec-last]`, `[two-offenders]`, `[path-with-space]` | 4 failed; the second `execute` raised `CF202` because no printed command had run | passes |
+| `…[spec-modified]` | same red | passes; the worktree keeps the Dev's notes, the commit tree matches `main` for the spec |
+| `…[spec-deleted]` | same red | passes; the index takes `main`'s version, the diff is clean |
+| `…[spec-renamed]` | same red | passes; the old name is restored in the index, the new name leaves it |
+| `…[path-with-dollar]` | same red | passes; `spec-$HOME.md` is not expanded |
+| `…[path-with-backtick]` | same red | passes; `` spec-`id`.md `` is not run |
+
+Each shape extracts every `git ` line from the `FactoryError` message, runs it with `bash -c` in the
+worktree, and then pushes again: every command exits 0, the second `execute` returns the branch, every
+product commit subject stays in `origin/main..HEAD`, `setup_pr_offenders(changed_paths(...))` is empty,
+and the files on disk match the shape.
+
+### M3, the note stops at the next heading
+
+`skills/factory-dev/SKILL.md` and `bmad-build-auto` step 3 now read
+
+```
+celestia handover write --scope story --story-id <id> --request-id <new id> --text "$(awk '/^## Implementation Notes/{f=1;next} f && /^## /{exit} f' "<spec path>")"
+```
+
+so `## Verification`, `## Review Findings` and the rest never enter the note. Before, a 16614-character
+note on `spec-9-19` sent 23723 characters and failed the cap.
+
+| Test | Red | Green |
+| --- | --- | --- |
+| `test_should_read_the_notes_as_data_and_stop_at_the_next_heading_when_the_recorded_text_is_read` | `assert True is False` (the `awk` form was absent) | passes; a small note plus a 24000-character tail records the notes alone, and `## Verification` is absent from the text |
+| `test_should_keep_setup_notes_uncommitted_when_the_dev_skill_is_read[--text "$(awk …)"]` | `assert True is False` | passes |
+| `test_should_read_the_notes_from_the_spec_and_never_from_a_heredoc_when_the_hand_off_is_read` | `assert True is False` (a `sed -n` form was still there) | passes; no `<<`, no `sed -n` |
+
+### M4, a spec without the heading has a fallback
+
+Both files say: when the spec holds no `## Implementation Notes` heading, write one short note from the
+build plan and say the spec had none.
+
+| Test | Red | Green |
+| --- | --- | --- |
+| `test_should_keep_setup_notes_uncommitted_when_the_dev_skill_is_read[When the spec holds no `## Implementation Notes` heading]`, `[write one short note from the build plan and say the spec had none]` | 2 failed, `assert True is False` | passes |
+| `test_should_leave_a_setup_spec_uncommitted_when_the_completion_step_is_read[…heading…]`, `[…short note…]` | 2 failed, `assert True is False` | passes |
+
+### Gates (AGENTS.md section 9, in order, on the final tree)
+
+1. `ruff format --check` — `1182 files already formatted`, exit 0.
+2. `ruff check` — `All checks passed!`, exit 0.
+3. `pytest` — `7231 passed in 442.29s`, exit 0.
+4. `node --test "installer/**/test_*.mjs"` — `tests 37`, `pass 37`, `fail 0`.
+
+### Left over
+
+The message says nothing about other staged changes, so the printed commit takes them too (blind L5);
+not fixed here, it is not one of the four defects and needs a wording the check itself cannot prove. The
+`epics.md` AC 2 wording ("drop that commit") stays a `bmad-correct-course` item (blind L6). The UAT case
+still greps the old remedy and is the verifier's file.

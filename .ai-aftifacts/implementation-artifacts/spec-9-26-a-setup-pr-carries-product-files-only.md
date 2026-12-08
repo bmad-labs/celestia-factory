@@ -79,9 +79,11 @@ Handover Note (`celestia handover write --scope story`), because the setup PR ca
    (`protected_path.py:180`) if its shape fits; do not add a second glob list.
 3. An offender raises `FactoryError(ErrorCode.PROTECTED_PATH, …)` (`CF202`, `utils/error_codes.py:45-49`) with
    the message: "Ticket Tree files on a setup branch: `<path>`. A setup branch carries product files only.
-   Drop them from the branch without a history rewrite: `git rm --cached -- "<path>" && git commit -m 'drop
-   the Ticket Tree files from the setup branch'`. The files stay on disk and uncommitted; push again." One
-   `rm --cached` argument per offender, every path quoted. No push happens and no `branch.pushed` is written.
+   Drop them from the branch without a history rewrite, then push again:" then one command per status:
+   `git rm --cached -- <path>` for an added path, `git restore --source=origin/main --staged -- <path>` for
+   a modified, deleted or renamed one (index only, so the notes stay in the worktree), then one
+   `git commit -m 'drop the Ticket Tree files from the setup branch'`. Every path is `shlex.quote`d. No
+   push happens and no `branch.pushed` is written.
 
 A branch with no `origin/main` ref answers the existing `CONFIG_MISSING` path, not a pass.
 
@@ -144,11 +146,11 @@ one belongs with `git_cli_api` tests): `main` adds `stories/setup-gitignore-pyth
 
 ## Verification
 
-Gates at `dd495c3d` (final triage), in `AGENTS.md` section 9 order:
+Gates at `65ae70c6` (remedy by status), in `AGENTS.md` section 9 order:
 
 1. `ruff format --check` — `1182 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7222 passed in 444.22s`.
+3. `pytest` — `7231 passed in 442.29s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
 
 AC 1 is proved by the unit skill test and by the `bmad-custom/bmad-build-auto.toml` text test. Both
@@ -159,20 +161,27 @@ The template exception keys on either fact: the `setup/` branch, or a spec that 
 dirty.
 
 AC 2 deviates from the refusal this spec's Implementation Notes first pinned: the message names
-`git rm --cached -- "<path>"` plus one `git commit`, never a history rewrite (triage R2-6, R3-1, final
-F1–F3). The earlier forms (`git reset --soft origin/main`, `git reset --soft HEAD~1`,
-`git rebase -i`, `git rebase --onto`) are absent. Every offender path is quoted and named in one
-command. `test_should_clear_every_offender_and_keep_every_product_commit_when_the_printed_command_runs`
-builds a real repository, extracts the command from the `FactoryError` message, and runs it literally in
-four shapes: spec commit first, spec commit last, two offender paths, and a path holding a space. Each
-shape keeps every product commit on the branch, keeps every offending file on disk and untracked,
-leaves `main..HEAD` touching no Ticket Tree path, and lets the second push succeed.
+`git rm --cached` for an added path and `git restore --source=origin/main --staged` for a modified,
+deleted or renamed one, then one `git commit`, never a history rewrite (triage R2-6, R3-1, final F1-F3,
+blind H1-M2). The earlier forms (`git reset --soft origin/main`, `git reset --soft HEAD~1`,
+`git rebase -i`, `git rebase --onto`) are absent. Every offender path is quoted with `shlex.quote`, so a
+`$`, a backtick, a quote or a space in a name survives the copy.
+`test_should_clear_every_offender_and_keep_every_product_commit_when_the_printed_commands_run` builds a
+real repository, extracts the commands from the `FactoryError` message, and runs them literally in nine
+shapes: spec commit first, spec commit last, two offender paths, a path holding a space, a modified spec,
+a deleted spec, a renamed spec, a path holding `$HOME`, and a path holding a backtick. Each shape keeps
+every product commit on the branch, leaves `main..HEAD` touching no Ticket Tree path, and lets the
+second push succeed; an added path stays on disk, a modified one keeps the worktree's notes, and a
+deleted or renamed-away one leaves the index only.
 
 The Handover Note command reads the notes from the spec file with
-`--text "$(sed -n '/^## Implementation Notes/,$p' "<spec path>")"`; the file is data, so an apostrophe,
-a backtick, `$VAR` or a line `EOF` is never shell syntax.
-`test_should_read_the_notes_as_data_when_the_recorded_text_is_read` runs that form over such a file and
-compares the recorded text with the file's notes.
+`--text "$(awk '/^## Implementation Notes/{f=1;next} f && /^## /{exit} f' "<spec path>")"`; the file is
+data, so an apostrophe, a backtick, `$VAR` or a line `EOF` is never shell syntax, and the range stops at
+the next `## ` heading, so a later section never enters the note.
+`test_should_read_the_notes_as_data_and_stop_at_the_next_heading_when_the_recorded_text_is_read` runs
+that form over a spec whose tail is over 20000 characters and compares the recorded text with the notes
+alone. Both files also say what to do when the spec holds no `## Implementation Notes` heading: write
+one short note from the build plan and say the spec had none.
 
 `CF609` keeps the code the spec names. The row text speaks of a product-file conflict, and the handler
 answers `CF609` also when a Ticket Tree path is left after the keep-ours merge; that leftover message
