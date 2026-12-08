@@ -3,8 +3,34 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+from celestia.shared.domain.enums.budget_guard import BudgetGuard
+from celestia.shared.domain.types.auth_status import AuthStatus
+
 DEFAULT_PAUSE_REASON = "User asked"
+LOGIN_PAUSE_REASON = "Claude Code is not logged in; run `celestia login`."
+PLAN_PAUSE_REASON = "The plan rate limit was reached; the Factory waits for the reset."
+BUDGET_PAUSE_REASON = "The budget guard is on; the Factory waits for the next day or the User."
+LOGIN_RESUMED = "The login is back; the Factory resumed."
+LOGIN_RUNNING = "The login is back; the Factory is running."
+LOGIN_STAYS_PAUSED = "The login is back; the Factory stays paused."
+LOGIN_STAYS_PAUSED_PLAN = "The login is back; the Factory stays paused: the plan rate limit."
+LOGIN_STAYS_PAUSED_BUDGET = "The login is back; the Factory stays paused: the budget guard."
 CONTROL = "control.json"
+
+
+@dataclass(frozen=True)
+class ResumeDecision:
+    """What a release path may do: whether to resume, whether the login cleanup runs, and the words.
+
+    `relabel_login` asks a plan pause to take the login reason while the login is lost;
+    `relabel_reason` names the guard reason when the login is back but a guard keeps the pause.
+    """
+
+    resume: bool
+    cleanup: bool
+    relabel_login: bool
+    relabel_reason: str | None
+    outcome: str | None
 
 
 @dataclass(frozen=True)
@@ -13,6 +39,10 @@ class ControlState:
 
     A missing file means a running Factory with no Agent held, which is what a fresh product repo has
     until `control.*` writes it.
+
+    One pause holds one reason. The writer keeps the precedence: a User pause always writes its own
+    reason, and a runner pause writes only when no pause is open, so a login or plan pause never
+    overwrites the User's words.
     """
 
     paused: bool = False
@@ -66,6 +96,36 @@ class ControlState:
     def is_held(self, agent_id: str) -> bool:
         """True when the User holds this Agent: no `send-keys` wake reaches its pane."""
         return agent_id in self.holds
+
+    def resume_decision(
+        self, released_reason: str, budget_guard: BudgetGuard, auth: AuthStatus | None
+    ) -> ResumeDecision:
+        """What one release path may do, in one place (AD-13, D31).
+
+        `auth` is the one read of the tick: `None` means it did not read, and `logged_in` false means
+        the login is lost. A lost or unreadable login never resumes; a lost login asks the caller to
+        relabel the pause to the login reason (the plan wait hands over). With the login back, only the
+        login reason resumes, and only when no guard holds; every other reason is never resumed by this
+        path, which only cleans up.
+        """
+        if auth is None:
+            return ResumeDecision(False, False, False, None, None)
+        if not auth.logged_in:
+            return ResumeDecision(False, False, True, None, None)
+        if not self.paused or self.pause_reason != released_reason:
+            return ResumeDecision(False, True, False, None, LOGIN_STAYS_PAUSED)
+        if released_reason != LOGIN_PAUSE_REASON:
+            return ResumeDecision(True, False, False, None, None)
+        if budget_guard is BudgetGuard.NORMAL:
+            return ResumeDecision(True, True, False, None, LOGIN_RESUMED)
+        plan = budget_guard is BudgetGuard.RATE_LIMITED
+        return ResumeDecision(
+            False,
+            True,
+            False,
+            PLAN_PAUSE_REASON if plan else BUDGET_PAUSE_REASON,
+            LOGIN_STAYS_PAUSED_PLAN if plan else LOGIN_STAYS_PAUSED_BUDGET,
+        )
 
 
 def _moment(value: Any) -> datetime | None:

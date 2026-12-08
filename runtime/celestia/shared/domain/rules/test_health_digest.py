@@ -17,6 +17,7 @@ from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.health_digest import (
     BLOCKED_SESSION,
+    CLAUDE_LOGIN,
     DELIVERY_MANAGER,
     DEPENDENCY_CHANGED,
     DEPENDENCY_KEY,
@@ -521,6 +522,34 @@ def test_should_report_every_health_problem_with_its_key_as_the_subject():
 
     # Assert
     assert found == (Problem(HEALTH_PROBLEM, "sync:main-staging", "main does not merge into staging"),)
+
+
+def test_should_report_check_claude_login_when_the_claude_login_key_is_open():
+    # Arrange
+    open_problems = [HealthProblem("claude-login", "Claude Code is not logged in", NOW)]
+
+    # Act
+    found = recorded_problems(open_problems)
+
+    # Assert
+    assert found == (Problem(CLAUDE_LOGIN, "claude-login", "Claude Code is not logged in"),)
+
+
+def test_should_not_report_the_claude_login_key_as_a_health_problem():
+    # Arrange
+    open_problems = [
+        HealthProblem("claude-login", "Claude Code is not logged in", NOW),
+        HealthProblem("sync:main-staging", "main does not merge into staging", NOW),
+    ]
+
+    # Act
+    found = recorded_problems(open_problems)
+
+    # Assert
+    assert found == (
+        Problem(CLAUDE_LOGIN, "claude-login", "Claude Code is not logged in"),
+        Problem(HEALTH_PROBLEM, "sync:main-staging", "main does not merge into staging"),
+    )
 
 
 def test_should_report_dependency_changed_when_a_plan_dependency_problem_is_open():

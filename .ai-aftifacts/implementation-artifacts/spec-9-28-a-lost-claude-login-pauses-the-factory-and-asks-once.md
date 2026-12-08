@@ -1,7 +1,7 @@
 ---
 id: '9.28'
 title: 'A lost Claude login pauses the Factory and asks once'
-status: 'ready-for-dev'
+status: 'in-review'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '19d73797'
@@ -126,4 +126,67 @@ step needs the User (the browser sign-in).
 
 ## Verification
 
-NOT RUN. Record here the four repo checks, the probe result, and the TC-9.28-01 result with its run folder.
+Round 7 head `bee4b021`, baseline `37b5ebaf`. Gates at that head, in `AGENTS.md` section 9 order:
+
+1. `ruff format --check` — `1183 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7286 passed in 435.41s (0:07:15)`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+Earlier heads: round 6 `50a315dc` (`1183`, pass, `7283 passed`, 37), round 5 `a5b5a40a` (`1183`,
+pass, `7273 passed`, 37), round 4 `13cc84b8` (`1183`, pass, `7266 passed`, 37), round 3 `a58a90d8`
+(`1183`, pass, `7262 passed`, 37), round 2 `b8bc03b9` (`1183`, pass, `7265 passed`, 37), round 1
+code `e8f9d909` (`1182`, pass, `7244 passed`, 37). The intermediate head `8e855762` had an unsorted
+import block (`I001`); it was never a gate head, and the block is sorted.
+
+AC 1: `test_handle_rate_limit_usecase.py` 13 passed, six added. Red before the branch: the old warning
+path returned `bus.commands == []`. The app-level
+`test_should_pause_escalate_and_name_the_login_when_the_stop_failure_is_an_authentication_failure`
+checks `control.json`, `registry/health.json`, `escalations.jsonl`, one opened issue and the real
+`control.status` first line. `test_health_digest.py` 50 passed; red was
+`Problem(check='health-problem', subject='claude-login', …)`.
+
+AC 2: `test_status_summary.py` 25 passed. The unit test is a **pin**: the first line mechanism already
+names a non-default pause reason, so it is green on its first run. Its red proof is a mutation of
+`_reason_is_new` to `return False`; the app-level AC1 test's `control.status` assertion is the only
+behaviour red before Task 2.
+
+AC 3: `test_sum_meters_usecase.py` 36 passed, seven added; `test_close_escalation_usecase.py` 10 passed,
+four added. Red before the release: `bus.commands` lacked `ResumeFactoryCommand`. Red before
+`close_resolved`: `AttributeError`. The pinned refusal of an `OPEN` record by `execute` stays green.
+`test_runner_app.py` 3 passed for `-k "login or authentication"`; no session `session_id` changes
+across the resume tick, which is AC3's "no restart". The 5 s auth read is unit-gated (one read while
+the outage shows; zero when it does not) and was **not measured in a run**.
+
+The pause model is one `pause_reason` (no `pause_reasons`; `control.schema.json` is unchanged), with
+the writer precedence: a User pause always writes its own reason, a login or plan pause writes only
+while the Factory runs or when it hands over a runner pause. A login loss takes the reason from a plan
+pause, so the status names the login while the plan guard still refuses claims. The resume decision is
+one table, `ControlState.resume_decision(released_reason, budget_guard, auth)`: the login back with no
+guard resumes and closes with the resumed words; a plan or budget guard keeps the pause, rewrites the
+reason to the guard's own, and closes with the guard words; a lost login hands a plan pause over; an
+unreadable state never resumes. Both release paths call it, and the close comment is chosen from the state the tick leaves: the running
+words when the Factory was already unpaused, the resumed words when this tick resumed it, the stay
+words otherwise. The rate-limit reset reads the login even with no outage record, so a logged-out reset
+pauses for the login instead of reporting Running. A manual resume clears the pause, and the next tick
+still cleans up. The "Leave the Factory paused" choice writes a User pause; the answer matches the
+known option label on word boundaries or its keep paraphrase, and a negation is no instruction (the
+decision record carries no option id). The health problem and the Escalation key share one start time,
+so one outage opens one Escalation; the close retry uses the recorded key even after the first close
+failed. The reason values stay plain prose (`User asked`, the login sentence, the plan sentence, the
+neutral budget guard sentence); the login scope is `claude-login`.
+
+UAT: **NOT RUN.** `TC-9.28-01` needs `factory-lab` and its last scenario needs the User at the browser;
+this build ran no VM. The case and the test-plan row need no edit.
+
+Deviation: the plan's one-option Escalation cannot be recorded, because
+`P_ESCALATION_OPENED.schema.json` requires `options` `minItems: 2`. The Escalation carries
+``I ran `celestia login` `` and `Leave the Factory paused`; the recommendation and default are as the
+plan states. The `help` close command that Z7 asks for has no design row; the proposed row is in
+`report-9-28.md` under Round 2.
+
+
+
+Reported, not edited (epic-close correct-course): `hooks.md:38` still marks `error` `[ASSUMPTION]`;
+`modules.md:143` omits `escalation.opened`/`escalation.closed` from metering Writes;
+`obligations.md:87` names a `claude-login` sweep cause that 9.23/AD-26 owns.

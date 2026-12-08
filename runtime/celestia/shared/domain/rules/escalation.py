@@ -24,6 +24,8 @@ CLOSED = "escalation.closed"
 ESCALATION_LABEL = "factory:escalation"
 RUNNER = "runner"
 DELIVERY_MANAGER = "delivery-manager"
+# The runner's login Escalation offers this choice: the User keeps the Factory paused until they resume.
+KEEP_PAUSED_OPTION = "Leave the Factory paused"
 # The outcome the watch writes when the User closed the issue by hand: the question ended unanswered.
 ISSUE_CLOSED = "issue closed on GitHub"
 # A GitHub issue title is read in the list, so the question is cut to one line the User sees whole.

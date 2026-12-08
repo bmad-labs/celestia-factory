@@ -7,6 +7,7 @@ from celestia.modules.control.models.presenters.factory_status_presenter import 
 from celestia.modules.control.models.requests.pause_factory_request import PauseFactoryRequest
 from celestia.modules.control.usecases.control_file import read_control, write_control
 from celestia.modules.control.usecases.notices import send_notice
+from celestia.modules.control.usecases.pause_terms import NOTICE, REASON, SCOPE
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.power_api import PowerApi
 from celestia.shared.domain.entities.control import DEFAULT_PAUSE_REASON
@@ -16,8 +17,6 @@ from celestia.shared.domain.repositories.registry_repository import RegistryRepo
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.utils.factory_error import FactoryError
 
-SCOPE = "pause"
-NOTICE = "The Factory is pausing: finish your current step, then wait."
 HEADLINE = "Paused. Every Agent finishes its current step, then waits."
 
 logger = logging.getLogger(__name__)
@@ -31,8 +30,9 @@ class PauseTerms:
     """
 
     scope: str = SCOPE
-    reason: str = DEFAULT_PAUSE_REASON
+    reason: str = REASON
     notice: str = NOTICE
+    replace_existing: bool = False
 
 
 USER_PAUSE = PauseTerms()
@@ -65,7 +65,19 @@ class PauseFactoryUseCase:
 
     def execute(self, request: PauseFactoryRequest, terms: PauseTerms = USER_PAUSE) -> FactoryStatusPresenter:
         now = self._now()
-        state = replace(read_control(self._snapshots), paused=True, paused_at=now)
+        state = read_control(self._snapshots)
+        # The User's own pause always writes its reason. A runner pause fills an open Factory, hands
+        # over from another runner pause when asked, and never overwrites the User's words.
+        if (
+            terms.scope == SCOPE
+            or not state.paused
+            or terms.replace_existing
+            and state.pause_reason != DEFAULT_PAUSE_REASON
+        ):
+            reason = terms.reason
+        else:
+            reason = state.pause_reason or terms.reason
+        state = replace(state, paused=True, paused_at=now, pause_reason=reason)
         write_control(self._snapshots, state, now, terms.reason)
         self._release_awake()
         request_id = f"runner:notice:{terms.scope}:{now.strftime('%Y-%m-%dT%H:%M')}"
