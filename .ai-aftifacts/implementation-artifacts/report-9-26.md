@@ -139,3 +139,34 @@ No code contradicted the plan's design. No new record kind, no new RPC method, n
   `tests/uat/run/2026-11-10-01/product`, `tests/uat/run/2026-11-10-01/product19`,
   `tests/uat/run/2026-12-08-03/`, `plan-9-26.md`, `epic-9-decisions.md`,
   `probe-report-2026-12-08-epic-9-followup.md`, `.ai-aftifacts/.DS_Store`.
+
+## Round 2
+
+Base `6847385a`; head `bfcf249b`. Triage: `triage-9-26-r1.md`. Every test was written first and run
+red, except R1-6, whose proof is a killed mutant (stated below).
+
+| Row | Test | Red | Green |
+| --- | --- | --- | --- |
+| R1-1 | `test_should_answer_the_raw_path_when_a_conflict_path_holds_a_non_ascii_name` | `assert ['".ai-aftifacts/.../caf\\303\\251-setup.md"'] == ['.ai-aftifacts/.../café-setup.md']` | passes; `merge` returns the raw path and `setup_pr_offenders` names it |
+| R1-1 | `test_should_merge_and_write_done_when_the_only_conflict_is_a_non_ascii_ticket_tree_path` | `FactoryError: main does not merge into staging: a product file conflicts (".ai-aftifacts/specs/spec-todo-cli/stories/caf\303\251-setup.md"); …` | passes; `staging` keeps `staging side`, the spec is `done`, no Escalation |
+| R1-2 | `test_should_leave_a_setup_spec_uncommitted_when_the_completion_step_is_read` (7 params) | 7 failed, `assert True is False` (the words were absent) | passes |
+| R1-3 | `test_should_refuse_cf609_when_the_ticket_tree_merge_leaves_a_conflict` | red on the old text: `assert 'Ticket Tree paths could not be settled' in '… a product file conflicts (…spec-4-2-…); …'` | passes; one Escalation, no push, no `commit_all` (no `done`) |
+| R1-4 | same test, message half, plus `test_should_raise_cf609_naming_the_files_and_push_nothing_when_the_merge_conflicts` | the same red as R1-3 (the leftover branch spoke the product text) | both texts pinned: product `a product file conflicts (<paths>)`, leftover `Ticket Tree paths could not be settled (<paths>)` |
+| R1-5 | `test_should_keep_setup_notes_uncommitted_when_the_dev_skill_is_read[\`celestia handover write --scope story --story-id <id> --request-id <new id> --text]` | 1 failed, `assert True is False` | passes; the skill names the full runnable command |
+| R1-6 | `test_should_name_the_in_review_flip_when_the_dev_reads_the_setup_rule` | mutant killed: with `` `in-review` flip `` removed from the skill the test fails (`assert True is False`); restored, it passes | passes |
+| R1-7 | `test_should_commit_the_merge_when_merge_keeping_ours_meets_no_conflict` | `assert 'Merge main into staging; keep staging's Ticket Tree for' == 'Merge main into staging'` (no path list to name on a clean merge) | passes; the merge commit exists, `left == []`, tree clean; the mutant that drops the commit fails the log assertion |
+| R1-8 | `test_should_not_delete_the_path_when_checkout_ours_fails` | `Failed: DID NOT RAISE FactoryError` (the old code ran `git rm -f` and committed) | passes; `CF999` names the permission error, no `rm` argv |
+| R1-9 | this section and the spec's `## Verification` | — | gains recorded at `bfcf249b` |
+
+Product changes: `git_cli_api.merge`/`_unmerged` read unmerged paths with `-z`; `merge_keeping_ours`
+decides delete/modify from `git ls-files -u -z` stage 2 instead of a failed checkout, and names no path
+when none is kept; the handler passes `product=` so a leftover branch tells the truth; the
+`bmad-build-auto` hand-off holds the setup exception; the Dev skill names the full handover command.
+
+`git diff --name-only` callers checked: only `merge` and `_unmerged` read unmerged paths; `changed_paths`
+already used `-z`, and `commit_subjects`/`commit_ids`/`ls_tree` read committed names, not conflicts.
+
+Gates at `bfcf249b`: format 1182 files; ruff `All checks passed!`; pytest `7195 passed in 435.34s`;
+node `37 pass, 0 fail`. Not fixed, per triage: the design-source rows, the branch-prefix and module-layout
+notes, and the UAT scenario for AC 1 (proved by the template test now, by RETRO-9-05 end to end).
+

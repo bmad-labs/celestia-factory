@@ -143,11 +143,15 @@ one belongs with `git_cli_api` tests): `main` adds `stories/setup-gitignore-pyth
 
 ## Verification
 
-Gates at `236256d4`, in `AGENTS.md` section 9 order:
+Gates at `bfcf249b` (round 2), in `AGENTS.md` section 9 order:
 
 1. `ruff format --check` — `1182 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7182 passed in 441.20s`.
+3. `pytest` — `7195 passed in 435.34s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+AC 1 is proved by the unit skill test and by the `bmad-custom/bmad-build-auto.toml` text test; the
+end-to-end proof is the RETRO-9-05 journey, where a setup Story must reach `done` with no `CF609`
+(triage R1, gap M2).
 
 UAT `TC-9.26-01` — NOT RUN.
