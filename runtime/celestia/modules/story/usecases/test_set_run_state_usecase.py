@@ -9,6 +9,7 @@ from celestia.modules.control.usecases.fakes import FakeBus
 from celestia.modules.delivery.commands.announce_retro_command import AnnounceRetroCommand
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
+from celestia.modules.delivery.models.presenters.dispatch_presenter import DispatchPresenter
 from celestia.modules.metering.commands.record_run_cost_command import RecordRunCostCommand
 from celestia.modules.metering.models.requests.record_run_cost_request import RecordRunCostRequest
 from celestia.modules.metering.usecases.fakes import FakeMeters
@@ -123,6 +124,32 @@ class FakeChecks:
     def check_runs(self, sha):
         self.asked.append(sha)
         return self.checks
+
+
+class AnsweringBus(FakeBus):
+    """A bus whose dispatch answers one presenter; every other command answers nothing."""
+
+    def __init__(self, answer) -> None:
+        super().__init__()
+        self.answer = answer
+
+    def execute(self, command):
+        super().execute(command)
+        return self.answer if isinstance(command, DispatchStoryCommand) else None
+
+
+class RaisingDispatchBus(FakeBus):
+    """A bus whose dispatch raises one error; every other command answers as `FakeBus` does."""
+
+    def __init__(self, error: Exception) -> None:
+        super().__init__()
+        self.error = error
+
+    def execute(self, command):
+        if isinstance(command, DispatchStoryCommand):
+            self.commands.append(command)
+            raise self.error
+        return super().execute(command)
 
 
 @dataclass
@@ -416,6 +443,73 @@ def test_should_keep_the_claim_and_not_raise_when_the_dispatch_is_refused(tmp_pa
     # Assert
     assert (presented.to_data()["to"], len(_state_records(world))) == ("claimed", 1)
     assert "settings/dev.json is missing" in caplog.text
+
+
+def test_should_park_todo_cli_3_naming_todo_cli_2_when_the_lab_dev_is_live(tmp_path):
+    # Arrange: J3's shape: 4-2 is claimed while the Lab's Dev is live on another Story.
+    refused = (
+        "Lab lab-1 holds a live Dev Agent session sid-2 on Story todo-cli.2; "
+        "wait for it to end before dispatching 4-2"
+    )
+    bus = AnsweringBus(DispatchPresenter(STORY, False, refused=refused))
+    world = _world(tmp_path, bus=bus)
+
+    # Act
+    world.target.execute(_request())
+
+    # Assert
+    claim, park = _state_records(world)
+    assert (park.agent, park.fields["from"], park.fields["to"]) == ("runner", "claimed", "parked")
+    assert park.fields["reason"] == f"the dispatch was refused: {refused}"
+    assert park.request_id == f"runner:park:{STORY}:{claim.id}"
+    [item] = _dm_items(world)
+    assert (item.request_id, item.fields["item"]) == (f"runner:park-item:{STORY}:{claim.id}", "notice")
+    assert "todo-cli.2" in item.fields["summary"]
+    assert ParkStoryCommand(STORY, LAB) in world.bus.commands
+    assert WakeAgentCommand("delivery-manager", "notice") in world.bus.commands
+
+
+def test_should_not_park_when_the_storys_own_dev_is_live(tmp_path, caplog):
+    # Arrange: J2's CF602 is this Story's own Dev; the claim waits for the deadline, no park (D3).
+    refused = FactoryError(ErrorCode.SESSION_RUNNING, "a live Dev Agent session sid-1 holds Story 4-2")
+    world = _world(tmp_path, bus=RaisingDispatchBus(refused))
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        world.target.execute(_request())
+
+    # Assert
+    assert len(_state_records(world)) == 1
+    assert (_dm_items(world), _wakes(world)) == ([], [])
+    assert "sid-1 holds Story 4-2" in caplog.text
+
+
+def test_should_write_one_park_when_the_claim_is_replayed(tmp_path):
+    # Arrange
+    bus = AnsweringBus(
+        DispatchPresenter(STORY, False, refused="Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-3")
+    )
+    world = _world(tmp_path, bus=bus)
+
+    # Act
+    world.target.execute(_request())
+    world.target.execute(_request())
+
+    # Assert
+    assert [record.fields["to"] for record in _state_records(world)] == ["claimed", "parked"]
+    assert len(_dm_items(world)) == 1
+
+
+def test_should_not_park_when_the_dispatch_answers_a_done_spec(tmp_path):
+    # Arrange: a `done` spec answers `dispatched=False` with no refusal, so nothing parks (contradiction 2).
+    world = _world(tmp_path, bus=AnsweringBus(DispatchPresenter(STORY, False)))
+
+    # Act
+    world.target.execute(_request())
+
+    # Assert
+    assert len(_state_records(world)) == 1
+    assert _dm_items(world) == []
 
 
 def test_should_send_no_dispatch_when_a_later_move_follows_the_claim(tmp_path):
@@ -1894,6 +1988,14 @@ def _claim(story_id, request_id="delivery-manager:run:4-3:claimed:1"):
 def _po_items(world):
     return [
         record for record in world.records.records("agents/po/inbox.jsonl") if record.kind == "inbox.item"
+    ]
+
+
+def _dm_items(world):
+    return [
+        record
+        for record in world.records.records("agents/delivery-manager/inbox.jsonl")
+        if record.kind == "inbox.item"
     ]
 
 

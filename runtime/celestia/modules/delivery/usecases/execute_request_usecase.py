@@ -427,9 +427,15 @@ class ExecuteRequestUseCase:
         """
         self._bus.execute(SyncStagingCommand())
         head = self._git.ref_sha(self._gate, f"refs/remotes/{REMOTE_MAIN_BRANCH}")
+        staging = self._git.ref_sha(self._gate, f"refs/remotes/{REMOTE_STAGING_BRANCH}")
         short = head[:GRADE_SHORT_SHA] if head is not None else "no main head"
+        staging_short = staging[:GRADE_SHORT_SHA] if staging is not None else "no staging head"
         return self._done(
-            request, submitted, now, f"main and staging agree at {short}", f"sync-staging:{head}"
+            request,
+            submitted,
+            now,
+            f"main at {short}, staging at {staging_short}",
+            f"sync-staging:{head}",
         )
 
     def _grade(self, request: ExecuteRequestRequest, submitted: Record, now: datetime) -> Record:
@@ -871,6 +877,7 @@ class ExecuteRequestUseCase:
             # them from the PR head. It adds keys only: another Plan PR's keys are not its to close.
             self._reconcile_merged_dependencies(sha, state.merged_at, now)
             self._reconcile_blueprint(now)
+            self._refresh_plan_tree()
             return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
         self._check_plan_pr(state)
         self._check_pr(state, sha)
@@ -1026,6 +1033,18 @@ class ExecuteRequestUseCase:
         """Record what this merge changed, then read the drift the merged tree now holds."""
         self._write_dependency_report(stories, changes, now, remove=True)
         self._reconcile_blueprint(now)
+        self._refresh_plan_tree()
+
+    def _refresh_plan_tree(self) -> None:
+        """Reset `gate/merge` to the merged `staging` head, so the next claim reads this plan.
+
+        The merge already landed, so a refusal or a missing handler is logged and never raised: the write
+        is maintenance, and its next timer or claim retries it. Both call sites are idempotent.
+        """
+        try:
+            self._bus.execute(SyncStagingCommand())
+        except (FactoryError, OSError, LookupError) as error:
+            logger.warning("the plan tree was not refreshed after the merge: %s", error)
 
     def _write_dependency_report(
         self,

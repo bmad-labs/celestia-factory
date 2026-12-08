@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from fnmatch import fnmatch
+from pathlib import Path
 from types import SimpleNamespace
 
 from celestia.modules.clocks.models.requests.sweep_obligations_request import (
@@ -9,7 +10,6 @@ from celestia.modules.clocks.models.requests.sweep_obligations_request import (
 )
 from celestia.modules.clocks.usecases.sweep_obligations_usecase import SweepObligationsUseCase
 from celestia.modules.help.usecases.fakes import repository as record_repository
-from celestia.shared.common.utils.dispatch_refusals import DispatchRefusals
 from celestia.shared.domain.entities.config import TimeoutSettings
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.obligation import OBLIGATION_RECORD
@@ -32,6 +32,8 @@ VALIDATOR = "lab-1-validator"
 SHA = "d049ace9091d7145527d80fae22c4fb1d1abad43"
 VALIDATING_ID = "01a24939-546a-76a7-8299-9057865b81a1"
 VALIDATING_KEY = f"run:{STORY}:validating:{VALIDATING_ID}"
+PLAN_INDEX = ".ai-aftifacts/implementation-artifacts/factory-plan.yaml"
+PLAN_KEY = "plan:acme-shop"
 
 
 class FakeClock:
@@ -180,6 +182,19 @@ class FakeRegistry:
         return self.registered
 
 
+class FakeGit:
+    """`ls_tree` as the sweep reads the plan presence: a staging tree, or a read fault."""
+
+    def __init__(self, tree=(PLAN_INDEX,), error: Exception | None = None) -> None:
+        self.tree = tuple(tree)
+        self.error = error
+
+    def ls_tree(self, path, ref):
+        if self.error is not None:
+            raise self.error
+        return self.tree
+
+
 def _record_id(prefix: str, number: int) -> str:
     return f"01a24930-{prefix}-7000-8000-{number:012d}"
 
@@ -298,7 +313,7 @@ def _validating_logs(deadline_minutes_ago: int = 1) -> dict[str, list[Record]]:
     }
 
 
-def _target(records, clock, sessions=(), health=None, bus=None, refusals=None, settings=None):
+def _target(records, clock, sessions=(), health=None, bus=None, git=None, settings=None):
     return SweepObligationsUseCase(
         records,
         FakeRegistry(sessions),
@@ -306,7 +321,9 @@ def _target(records, clock, sessions=(), health=None, bus=None, refusals=None, s
         FakeConfig(settings),
         bus or FakeBus(),
         clock,
-        refusals or DispatchRefusals(),
+        git or FakeGit(),
+        Path("/gate"),
+        "acme-shop",
     )
 
 
@@ -569,30 +586,84 @@ def test_should_write_no_ring_after_a_late_outcome():
     ] == ["rering"]
 
 
-def test_should_not_ring_a_claimed_row_when_a_restart_cleared_its_refusal_count():
-    # Arrange
-    records = FakeRecords(
-        {f"runs/{STORY}/state.jsonl": [_move("claimed", NOW - timedelta(minutes=30), _record_id("c0d9", 1))]}
+def test_should_ring_the_dm_when_a_claimed_row_passes_claim_wait_min():
+    # Arrange: J2's shape: a claim with no building move for 11 awake minutes, past the 10-minute wait.
+    claim_at = NOW - timedelta(minutes=11)
+    records = FakeRecords({f"runs/{STORY}/state.jsonl": [_move("claimed", claim_at, _record_id("c0d9", 1))]})
+    clock = FakeClock(NOW, {claim_at: timedelta(minutes=11)})
+    target = _target(records, clock)
+
+    # Act
+    answer = target.execute(SweepObligationsRequest())
+
+    # Assert
+    [overdue] = [record for record in _overdue_records(records) if ":claimed:" in record.fields["obligation"]]
+    assert (overdue.fields["owner"], overdue.fields["action"], overdue.fields["attempt"]) == (
+        "delivery-manager",
+        "rering",
+        1,
     )
-    clock = FakeClock(NOW, {NOW - timedelta(minutes=30): timedelta(minutes=30)})
-    refusals = DispatchRefusals()
-    refusals.refused(STORY)
-    refusals.refused(STORY)
-    refusals.refused(STORY)
-    target = _target(records, clock, refusals=refusals)
+    assert overdue.fields["deadline"] == "2026-12-06T02:50:00Z"
+    [item] = _inbox(records, "delivery-manager")
+    assert (item.fields["to"], item.fields["item"]) == ("delivery-manager", "notice")
+    assert answer.to_data() == {"woken": ["delivery-manager"]}
+
+
+def _po_session(at: datetime) -> Record:
+    return Record.create(
+        "po", "session.started", f"po:session:{at.isoformat()}", {"session_id": "sid-po"}, at
+    )
+
+
+def test_should_open_the_plan_row_when_the_staging_tree_holds_no_plan():
+    # Arrange: no `factory-plan.yaml` at staging's head, no `plan/` push, and a PO session 20 min old.
+    records = FakeRecords(
+        {
+            "agents/po/sessions.jsonl": [_po_session(NOW - timedelta(minutes=20))],
+            f"runs/{STORY}/state.jsonl": [],
+        }
+    )
+    clock = FakeClock(NOW, {NOW - timedelta(minutes=20): timedelta(minutes=20)})
+    target = _target(records, clock, git=FakeGit(tree=()))
+
+    # Act
+    answer = target.execute(SweepObligationsRequest())
+
+    # Assert
+    [overdue] = [record for record in _overdue_records(records) if record.fields["obligation"] == PLAN_KEY]
+    assert (overdue.fields["owner"], overdue.fields["action"]) == ("po", "rering")
+    [item] = _inbox(records, "po")
+    assert item.fields["item"] == "notice"
+    assert answer.to_data() == {"woken": ["po"]}
+
+
+def test_should_count_the_plan_as_present_when_the_tree_holds_the_file():
+    # Arrange: the staging tree holds the plan, so no `plan:` row opens.
+    records = FakeRecords({"agents/po/sessions.jsonl": [_po_session(NOW - timedelta(minutes=20))]})
+    clock = FakeClock(NOW, {NOW - timedelta(minutes=20): timedelta(minutes=20)})
+    target = _target(records, clock, git=FakeGit(tree=(PLAN_INDEX,)))
 
     # Act
     target.execute(SweepObligationsRequest())
-    before = [record for record in _overdue_records(records) if ":claimed:" in record.fields["obligation"]]
-    refusals.dispatched(STORY)
-    clock.advance(60)
+
+    # Assert
+    assert [record for record in _overdue_records(records) if record.fields["obligation"] == PLAN_KEY] == []
+    assert _inbox(records, "po") == []
+
+
+def test_should_count_the_plan_as_present_when_the_git_read_fails():
+    # Arrange: `file_at` cannot tell a fault from absence, so `ls_tree` raises and the PO is not rung.
+    records = FakeRecords({"agents/po/sessions.jsonl": [_po_session(NOW - timedelta(minutes=20))]})
+    clock = FakeClock(NOW, {NOW - timedelta(minutes=20): timedelta(minutes=20)})
+    fault = FactoryError(ErrorCode.UNKNOWN, "git ls-tree failed")
+    target = _target(records, clock, git=FakeGit(error=fault))
+
+    # Act
     target.execute(SweepObligationsRequest())
 
     # Assert
-    assert [record.fields["action"] for record in before] == ["rering"]
-    assert [
-        record for record in _overdue_records(records) if ":claimed:" in record.fields["obligation"]
-    ] == before
+    assert [record for record in _overdue_records(records) if record.fields["obligation"] == PLAN_KEY] == []
+    assert _inbox(records, "po") == []
 
 
 def _unacked_item(at: datetime, item_id: str = "unacked", summary_text: str = "Work waits") -> Record:
@@ -771,15 +842,16 @@ def test_should_sweep_a_good_row_when_another_row_has_a_naive_time():
 
 def test_should_reuse_the_claimed_rows_first_deadline_when_it_escalates():
     # Arrange
-    records = FakeRecords(
-        {f"runs/{STORY}/state.jsonl": [_move("claimed", NOW - timedelta(minutes=30), _record_id("c0d9", 1))]}
+    claim_at = NOW - timedelta(minutes=30)
+    records = FakeRecords({f"runs/{STORY}/state.jsonl": [_move("claimed", claim_at, _record_id("c0d9", 1))]})
+    clock = FakeClock(
+        NOW,
+        {
+            claim_at: timedelta(minutes=30),
+            claim_at + timedelta(minutes=10): timedelta(minutes=20),
+        },
     )
-    clock = FakeClock(NOW, {NOW - timedelta(minutes=30): timedelta(minutes=30)})
-    refusals = DispatchRefusals()
-    refusals.refused(STORY)
-    refusals.refused(STORY)
-    refusals.refused(STORY)
-    target = _target(records, clock, refusals=refusals, settings=TimeoutSettings(escalate_after_min=1))
+    target = _target(records, clock, settings=TimeoutSettings(escalate_after_min=1))
 
     # Act
     target.execute(SweepObligationsRequest())
@@ -793,7 +865,7 @@ def test_should_reuse_the_claimed_rows_first_deadline_when_it_escalates():
     # Assert
     claimed = [record for record in _overdue_records(records) if ":claimed:" in record.fields["obligation"]]
     assert [record.fields["action"] for record in claimed] == ["rering", "rering", "health", "escalation"]
-    assert claimed[0].fields["deadline"] == "2026-12-06T02:51:00Z"
+    assert claimed[0].fields["deadline"] == "2026-12-06T02:31:00Z"
     assert len({record.fields["deadline"] for record in claimed}) == 1
 
 
