@@ -1,7 +1,7 @@
 ---
 id: '9.27'
 title: 'No Agent waits on a permission prompt'
-status: 'ready-for-dev'
+status: 'in-review'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '19d73797'
@@ -132,4 +132,22 @@ The proposal's probes 2 (survey) and 3 (doorbell after a failed turn) belong to 
 
 ## Verification
 
-NOT RUN. Pre-build probe 1 — NOT RUN. `TC-9.27-01` — NOT RUN.
+Implementation commit `75ae38ebef3ea04c589955192369f5914e35fa05` on
+`story/9-27-no-agent-waits-on-a-permission-prompt`, cut from `feat/epic-9-reliability` @ `c3955cc1`.
+
+- Pre-build probe 1: **PASS** (measured 2026-12-08). Stdin carries `tool_name`, `tool_input`,
+  `hook_event_name`, `permission_mode`, `permission_suggestions`; the accepted answer carries
+  `hookSpecificOutput.hookEventName` and `decision` (`probe-report-2026-12-08-epic-9-followup.md` §Probe 1).
+- Gates (`AGENTS.md` §9), all **PASS**:
+  1. `ruff format --check` — 1185 files already formatted.
+  2. `ruff check` — All checks passed.
+  3. `pytest` — 7178 passed in 487.81 s.
+  4. `node --test "installer/**/test_*.mjs"` — 37 pass, 0 fail.
+- UAT `TC-9.27-01` — **NOT RUN**. The UAT Runner owns `factory-lab` this round.
+- Drift note: an error before the use case (`FACTORY_HOME` missing, malformed input) now answers a legal
+  `PermissionRequest` deny with `CF209`. `refused("permission-request")` returned `{"continue": false}`,
+  which is not a legal permission answer (`hook-io.schema.json` `permissionDecision`).
+- Drift note: AC3 is a `PreToolUse` proof in a live court. `.claude/settings*.json` is `GUARD_FILES` and is
+  refused before the AD-23 row, so no permission prompt is raised for it. The `PermissionRequest` deny of
+  the same path is proven by
+  `test_answer_permission_request_usecase.py::test_should_deny_the_dev_edit_of_claude_settings_json_with_a_reason`.
