@@ -671,6 +671,17 @@ def test_should_flag_a_package_when_the_lock_row_holds_a_numeric_version():
     assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "uv.lock", "lib 0.1"),)
 
 
+def test_should_skip_a_lock_row_when_its_version_is_not_a_scalar():
+    # Arrange
+    manifests = {"uv.lock": ("", '[[package]]\nname = "lib"\nversion = { major = 1 }\n')}
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == ()
+
+
 def test_should_not_flag_a_major_version_when_the_product_bumps_its_own_version():
     # Arrange
     base = '[[package]]\nname = "todo"\nversion = "1.0.0"\nsource = { editable = "." }\n'

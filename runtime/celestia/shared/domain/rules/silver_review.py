@@ -206,7 +206,7 @@ def escalation_context(pr: int, sha: str, flags: Sequence[RiskFlag], quotes: Map
             block, kept_flags = _prefix_that_fits(lines, group, quotes, len(flags))
             if kept_flags:
                 kept.append(block)
-        break
+            break
     return "\n\n".join([*lines, *kept, _omitted(len(flags) - kept_flags)]).rstrip()
 
 
@@ -245,15 +245,17 @@ def _prefix_that_fits(
 def _quote_lines(path: str, quotes: Mapping[str, str], limit: int | None = None) -> list[str]:
     """One path's changed lines in a fenced block; no fence when the path has no code to show.
 
-    A quote past `limit` keeps whole lines up to it and ends with `ELLIPSIS`, so one oversized hunk
-    cannot fill the context on its own.
+    A quote past `limit` keeps whole lines up to it and ends with `ELLIPSIS`, so the quote never passes
+    `limit` and one oversized hunk cannot fill the context on its own.
     """
     quote = quotes.get(path, "") if path else ""
     if not quote:
         return []
     if limit is not None and len(quote) > limit:
-        kept = quote[:limit]
-        quote = f"{kept.rsplit('\n', 1)[0]}\n{ELLIPSIS}" if "\n" in kept else f"{kept}{ELLIPSIS}"
+        head = quote[: limit - len(ELLIPSIS) - 1]
+        if "\n" in head:
+            head = head.rsplit("\n", 1)[0]
+        quote = f"{head}\n{ELLIPSIS}"
     return [FENCE, quote, "```"]
 
 
