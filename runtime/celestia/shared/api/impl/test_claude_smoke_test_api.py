@@ -37,6 +37,7 @@ class FakeSmokeApi:
         self.socket = socket
         self.started = 0
         self.stopped = 0
+        self.permission_modes: list[str] = []
         # One status per `agents` call: a real session goes busy, then idle again.
         self.queue: list[str] = []
         self.tokens: list[str | None] = []
@@ -57,6 +58,7 @@ class FakeSmokeApi:
     def start(self, launch):
         self._launch = launch
         self.started += 1
+        self.permission_modes.append(launch.permission_mode)
         if "waiting-skill.md" in launch.first_prompt:
             self.queue.append("waiting")
             if self.failing != "permission-request-hook":
@@ -321,6 +323,17 @@ def test_should_fail_the_waiting_check_when_no_permission_request_arrives(tmp_pa
     failure = report.failure
     assert failure is not None
     assert failure.check.id == "agent-statuses"
+
+
+def test_should_start_the_waiting_check_in_accept_edits_when_the_run_reaches_it(tmp_path):
+    # Arrange
+    target, fake, _tools = _target(tmp_path)
+
+    # Act
+    target.run(PIN)
+
+    # Assert
+    assert fake.permission_modes[-1] == "acceptEdits"
 
 
 def test_should_log_the_real_hook_input_and_its_field_names_when_the_checks_pass(tmp_path):

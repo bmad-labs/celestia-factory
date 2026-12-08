@@ -425,6 +425,28 @@ def test_should_allow_a_scan_of_the_subdirectory_when_the_hook_cwd_is_that_subdi
     assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
 
 
+def test_should_deny_cf203_when_a_scan_below_the_launch_worktree_can_reach_the_holdouts():
+    # Arrange
+    runner = FakeRunner()
+    target = _use_case(runner)
+    # The cwd is above the worktree; the launch env names the worktree the scan points into.
+    hook_input = _input("Grep", {"pattern": "login", "path": "review-lead"}, f"{HOME}/work")
+
+    # Act
+    decision = target.execute(CheckToolUseRequest.from_hook_input(hook_input, ENVIRONMENT))
+
+    # Assert
+    assert decision.stdout == {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": f"CF203 {ErrorCode.HOLDOUT_READ_DENIED.message}",
+        }
+    }
+    [(method, params)] = runner.calls
+    assert (method, params["rule"], params["target"]) == ("hook.alert", "holdout-read", "review-lead")
+
+
 @pytest.mark.parametrize(
     ("tool_name", "tool_input", "target"),
     [

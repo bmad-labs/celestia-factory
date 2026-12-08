@@ -60,12 +60,21 @@ class WriteGuard:
         """The first refused path, or None when every path the write names passes."""
         root = request.worktree_root
         if root is None or not root.is_absolute():
-            return GuardRefusal(ErrorCode.OUTSIDE_WORKTREE, str(request.worktree))
+            target = str(request.worktree)
+            self.report(request, RULE_PROTECTED_PATH, target)
+            return GuardRefusal(ErrorCode.OUTSIDE_WORKTREE, target)
         branch = self._branch_of(root)
+        # A relative path is read from `cwd`; outside the worktree it cannot be trusted to land there.
+        inside_cwd = inside_worktree(root, request.worktree)
         for path in request.paths():
             named = Path(path)
-            # A relative path is written from `cwd`, which may be a subdirectory of the worktree (AD-8).
-            located = named if named.is_absolute() else request.worktree / named
+            if named.is_absolute():
+                located = named
+            elif not inside_cwd:
+                self.report(request, RULE_PROTECTED_PATH, path)
+                return GuardRefusal(ErrorCode.OUTSIDE_WORKTREE, path)
+            else:
+                located = request.worktree / named
             # Claude Code names its scratchpad from the worktree it opened, not from a later `cd` (R4).
             if is_own_scratchpad(located, root, request.session_id, self._scratchpad_root):
                 continue
