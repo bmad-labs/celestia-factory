@@ -8,6 +8,8 @@ from celestia.shared.domain.types.auth_status import AuthStatus
 
 DEFAULT_PAUSE_REASON = "User asked"
 LOGIN_PAUSE_REASON = "Claude Code is not logged in; run `celestia login`."
+PLAN_PAUSE_REASON = "The plan rate limit was reached; the Factory waits for the reset."
+BUDGET_PAUSE_REASON = "Today's budget is spent; the Factory waits for the next day or the User."
 LOGIN_RESUMED = "The login is back; the Factory resumed."
 LOGIN_STAYS_PAUSED = "The login is back; the Factory stays paused."
 LOGIN_STAYS_PAUSED_PLAN = "The login is back; the Factory stays paused: the plan rate limit."
@@ -17,11 +19,16 @@ CONTROL = "control.json"
 
 @dataclass(frozen=True)
 class ResumeDecision:
-    """What a release path may do: whether to resume, whether the login cleanup runs, and the words."""
+    """What a release path may do: whether to resume, whether the login cleanup runs, and the words.
+
+    `relabel_login` asks a plan pause to take the login reason while the login is lost;
+    `relabel_reason` names the guard reason when the login is back but a guard keeps the pause.
+    """
 
     resume: bool
     cleanup: bool
     relabel_login: bool
+    relabel_reason: str | None
     outcome: str | None
 
 
@@ -101,19 +108,23 @@ class ControlState:
         path, which only cleans up.
         """
         if auth is None:
-            return ResumeDecision(False, False, False, None)
+            return ResumeDecision(False, False, False, None, None)
         if not auth.logged_in:
-            return ResumeDecision(False, False, True, None)
+            return ResumeDecision(False, False, True, None, None)
         if not self.paused or self.pause_reason != released_reason:
-            return ResumeDecision(False, True, False, LOGIN_STAYS_PAUSED)
+            return ResumeDecision(False, True, False, None, LOGIN_STAYS_PAUSED)
         if released_reason != LOGIN_PAUSE_REASON:
-            return ResumeDecision(True, False, False, None)
+            return ResumeDecision(True, False, False, None, None)
         if budget_guard is BudgetGuard.NORMAL:
-            return ResumeDecision(True, True, False, LOGIN_RESUMED)
-        outcome = (
-            LOGIN_STAYS_PAUSED_PLAN if budget_guard is BudgetGuard.RATE_LIMITED else LOGIN_STAYS_PAUSED_BUDGET
+            return ResumeDecision(True, True, False, None, LOGIN_RESUMED)
+        plan = budget_guard is BudgetGuard.RATE_LIMITED
+        return ResumeDecision(
+            False,
+            True,
+            False,
+            PLAN_PAUSE_REASON if plan else BUDGET_PAUSE_REASON,
+            LOGIN_STAYS_PAUSED_PLAN if plan else LOGIN_STAYS_PAUSED_BUDGET,
         )
-        return ResumeDecision(False, True, False, outcome)
 
 
 def _moment(value: Any) -> datetime | None:

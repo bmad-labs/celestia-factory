@@ -2,7 +2,18 @@ from datetime import UTC, datetime
 
 import pytest
 
-from celestia.shared.domain.entities.control import ControlState
+from celestia.shared.domain.entities.control import (
+    BUDGET_PAUSE_REASON,
+    LOGIN_PAUSE_REASON,
+    LOGIN_RESUMED,
+    LOGIN_STAYS_PAUSED,
+    LOGIN_STAYS_PAUSED_BUDGET,
+    LOGIN_STAYS_PAUSED_PLAN,
+    PLAN_PAUSE_REASON,
+    ControlState,
+)
+from celestia.shared.domain.enums.budget_guard import BudgetGuard
+from celestia.shared.domain.types.auth_status import AuthStatus
 
 
 def test_should_read_a_running_factory_with_no_hold_when_there_is_no_document():
@@ -103,4 +114,55 @@ def test_should_read_the_pause_time_and_reason_back_when_the_document_is_loaded(
         True,
         datetime(2026, 11, 2, 8, 59, tzinfo=UTC),
         "User asked",
+    )
+
+
+@pytest.mark.parametrize(
+    ("guard", "resume", "outcome", "relabel_reason"),
+    [
+        (BudgetGuard.NORMAL, True, LOGIN_RESUMED, None),
+        (BudgetGuard.RATE_LIMITED, False, LOGIN_STAYS_PAUSED_PLAN, PLAN_PAUSE_REASON),
+        (BudgetGuard.CLAIMS_STOPPED, False, LOGIN_STAYS_PAUSED_BUDGET, BUDGET_PAUSE_REASON),
+        (BudgetGuard.STEPS_STOPPED, False, LOGIN_STAYS_PAUSED_BUDGET, BUDGET_PAUSE_REASON),
+    ],
+    ids=["normal", "plan", "claims-stopped", "steps-stopped"],
+)
+def test_should_decide_the_login_resume_by_the_guard_when_the_login_is_back(
+    guard, resume, outcome, relabel_reason
+):
+    # Arrange
+    target = ControlState(paused=True, pause_reason=LOGIN_PAUSE_REASON)
+    auth = AuthStatus(True, "oauth")
+
+    # Act
+    decision = target.resume_decision(LOGIN_PAUSE_REASON, guard, auth)
+
+    # Assert
+    assert (
+        decision.resume,
+        decision.cleanup,
+        decision.relabel_login,
+        decision.relabel_reason,
+        decision.outcome,
+    ) == (resume, True, False, relabel_reason, outcome)
+
+
+def test_should_pin_the_close_comment_literals():
+    # Arrange
+    target = (
+        LOGIN_RESUMED,
+        LOGIN_STAYS_PAUSED,
+        LOGIN_STAYS_PAUSED_PLAN,
+        LOGIN_STAYS_PAUSED_BUDGET,
+    )
+
+    # Act
+    texts = target
+
+    # Assert
+    assert texts == (
+        "The login is back; the Factory resumed.",
+        "The login is back; the Factory stays paused.",
+        "The login is back; the Factory stays paused: the plan rate limit.",
+        "The login is back; the Factory stays paused: the budget guard.",
     )

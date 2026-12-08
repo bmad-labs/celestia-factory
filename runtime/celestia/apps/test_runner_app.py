@@ -32,7 +32,6 @@ from celestia.modules.metering.usecases.handle_rate_limit_usecase import (
     REASON,
     REASON_LOGIN,
 )
-from celestia.shared.domain.entities.control import LOGIN_RESUMED
 from celestia.modules.publishing.commands import COMMAND_HANDLERS as PUBLISHING_COMMAND_HANDLERS
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.commands import COMMAND_HANDLERS as SESSIONS_COMMAND_HANDLERS
@@ -51,12 +50,13 @@ from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.config.fakes import install_config, set_key
 from celestia.shared.domain.constants.branches import READINESS_WORKTREE
 from celestia.shared.domain.entities.budget import Budget
+from celestia.shared.domain.entities.control import LOGIN_RESUMED
 from celestia.shared.domain.entities.fakes import SHA, make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, ShutdownPhase
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
-from celestia.shared.domain.rules.budget_guard import claim_refusal
+from celestia.shared.domain.rules.budget_guard import PLAN_LIMIT, claim_refusal
 from celestia.shared.domain.rules.doorbell import line as doorbell_line
 from celestia.shared.domain.rules.record_files import agent_dir
 from celestia.shared.domain.rules.session_end import session_end_fields, session_end_request_id
@@ -1860,11 +1860,11 @@ def test_should_keep_the_login_pause_when_the_tick_sees_the_login_back_under_a_p
 
     # Assert
     control = store.read("control.json")
-    assert (control["paused"], control["pause_reason"]) == (True, REASON_LOGIN)
+    assert (control["paused"], control["pause_reason"]) == (True, REASON)
     budget = Budget.from_document(store.read("budget.json"))
     assert claim_refusal(budget, paused=control["paused"]) is not None
     lines = status["data"]["summary"].splitlines()
-    assert lines[0].endswith(REASON_LOGIN)
+    assert lines[0].endswith(REASON)
     assert "Guard on: rate limited" in lines[1]
 
 
@@ -1904,6 +1904,56 @@ def test_should_pause_for_the_login_when_the_tick_resets_a_plan_wait_logged_out(
     assert store.read("control.json")["pause_reason"] == REASON_LOGIN
     first = status["data"]["summary"].splitlines()[0]
     assert first.startswith("Paused.")
+    assert first.endswith(REASON_LOGIN)
+
+
+def test_should_name_the_login_over_a_plan_pause_and_keep_the_plan_guard(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    _register_this_process(home)
+    store = JsonSnapshotRepository(home.factory_root, FileWriteJournal(home.write_journal))
+    store.replace(
+        "control.json",
+        {
+            "paused": True,
+            "holds": [],
+            "paused_at": "2026-11-02T09:00:00Z",
+            "pause_reason": REASON,
+        },
+    )
+    store.replace(
+        "budget.json",
+        {
+            "day": "2026-11-02",
+            "budget_usd": 80.0,
+            "spent_usd": 1.0,
+            "by_role": {},
+            "guard": "rate-limited",
+            "rate_limited_until": "2099-01-01T00:00:00Z",
+            "five_hour": {"used_pct": 100.0, "resets_at": "2099-01-01T00:00:00Z"},
+            "updated_at": "2026-11-02T09:00:00Z",
+        },
+    )
+    outside = replace(_outside(), auth=FakeAuth(logged_in=False))
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
+
+    # Act
+    asyncio.run(
+        _call_while_serving(
+            target,
+            home,
+            "hook.stop-failure",
+            {"session_id": GUARD_SESSION, "error": "authentication_failed"},
+        )
+    )
+    JsonRegistryRepository(home.sessions_file).remove("review-lead")
+    status, _ = asyncio.run(_call_while_serving(target, home, "control.status", {}))
+
+    # Assert
+    assert store.read("control.json")["pause_reason"] == REASON_LOGIN
+    budget = Budget.from_document(store.read("budget.json"))
+    assert claim_refusal(budget, paused=False) == PLAN_LIMIT
+    first = status["data"]["summary"].splitlines()[0]
     assert first.endswith(REASON_LOGIN)
 
 

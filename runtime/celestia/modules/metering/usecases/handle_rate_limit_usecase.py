@@ -10,7 +10,12 @@ from celestia.modules.metering.models.responses.meter_response import MeterRespo
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.claude_auth_api import ClaudeAuthApi
 from celestia.shared.domain.entities.budget import Budget
-from celestia.shared.domain.entities.control import LOGIN_PAUSE_REASON, ControlState
+from celestia.shared.domain.entities.control import (
+    DEFAULT_PAUSE_REASON,
+    LOGIN_PAUSE_REASON,
+    PLAN_PAUSE_REASON,
+    ControlState,
+)
 from celestia.shared.domain.entities.meter import moment_of
 from celestia.shared.domain.enums.budget_guard import BudgetGuard
 from celestia.shared.domain.enums.budget_guard_reason import BudgetGuardReason
@@ -27,7 +32,7 @@ from celestia.utils.factory_error import FactoryError
 RATE_LIMIT = "rate_limit"
 AUTHENTICATION_FAILED = "authentication_failed"
 SCOPE = "rate-limit"
-REASON = "The plan rate limit was reached; the Factory waits for the reset."
+REASON = PLAN_PAUSE_REASON
 NOTICE = "The plan rate limit is reached: finish your current step, then wait for the reset."
 SCOPE_LOGIN = "claude-login"
 REASON_LOGIN = LOGIN_PAUSE_REASON
@@ -118,6 +123,11 @@ class HandleRateLimitUseCase:
         state = self._control()
         if state is None or not state.paused:
             self._bus.execute(PauseFactoryCommand(SCOPE_LOGIN, REASON_LOGIN, NOTICE_LOGIN))
+        elif state.pause_reason not in (REASON_LOGIN, DEFAULT_PAUSE_REASON):
+            # The login loss outranks a plan pause in the words; the User's own reason outranks both.
+            self._bus.execute(
+                PauseFactoryCommand(SCOPE_LOGIN, REASON_LOGIN, NOTICE_LOGIN, replace_existing=True)
+            )
         self._health.add(CLAUDE_LOGIN, REASON_LOGIN, started)
         self._bus.execute(
             OpenEscalationCommand(

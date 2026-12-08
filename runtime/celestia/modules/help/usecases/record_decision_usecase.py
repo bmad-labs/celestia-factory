@@ -106,8 +106,8 @@ class RecordDecisionUseCase:
     def _keep_paused(self, escalation: Escalation | None, request: RecordDecisionRequest) -> None:
         """A User who chose to keep the Factory paused gets a User pause, so no tick resumes it.
 
-        The answer is free words, so the choice is its meaning. Only the runner's own Escalation
-        offers it, and a User pause outranks every runner reason.
+        The answer is free words, so only the option's exact label counts as the choice. Only the
+        runner's own Escalation offers it, and a User pause outranks every runner reason.
         """
         if escalation is None or escalation.opener != RUNNER:
             return
@@ -165,16 +165,10 @@ class RecordDecisionUseCase:
         return self._github.comment(number, body)
 
 
-_KEEP_VERBS = ("keep", "leave", "stay", "hold")
-
-
 def names_keep_paused(words: str) -> bool:
-    """True when the User's answer asks to keep the pause, in their own words.
+    """True only when the answer is the option's own label.
 
-    The decision contract carries free text, not an option id, so the choice is its meaning: a keep
-    verb and "paused". The option's own line matches too.
+    The decision record carries the User's text, not an option id, so the choice is the label exactly:
+    case and spacing are normalized, and anything else (a paraphrase, a negation) is no instruction.
     """
-    normalized = " ".join(words.split()).casefold()
-    if KEEP_PAUSED_OPTION.casefold() in normalized:
-        return True
-    return "paused" in normalized and any(verb in normalized for verb in _KEEP_VERBS)
+    return " ".join(words.split()).casefold() == KEEP_PAUSED_OPTION.casefold()
