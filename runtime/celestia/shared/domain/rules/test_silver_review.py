@@ -4,6 +4,8 @@ The body is the User's 30-second read: the grade, one numbered line per flag wit
 lines at that path quoted from the graded diff, and the two answers the User has.
 """
 
+import re
+
 import pytest
 
 from celestia.shared.domain.rules.risk_flags import RiskFlag
@@ -21,6 +23,30 @@ ALWAYS = RiskFlag("always-review", "src/auth/login.py")
 DEPENDENCY = RiskFlag("unplanned-dependency", "package.json")
 FINDING = RiskFlag("breaking-api", "src/api/routes.py")
 DIFF = "".join(f"+ line {number}\n" for number in range(1, QUOTE_LINES + 3))
+# Issue #138's flags, in the order the record holds them (2026-12-08-01, J7).
+ISSUE_138 = (
+    "ast-serialize 0.13.1",
+    "chardet 7.7.0",
+    "click 8.5.1",
+    "colorama 0.4.6",
+    "coverage 7.18.0",
+    "grimp 3.20",
+    "iniconfig 2.3.1",
+    "jinja2 3.1.6",
+    "librt 0.17.0",
+    "markdown-it-py 4.3.0",
+    "markupsafe 3.0.4",
+    "mdurl 0.1.2",
+    "mypy-extensions 1.2.0",
+    "packaging 26.4",
+    "pathspec 1.1.1",
+    "pluggy 1.7.0",
+    "pygments 2.21.0",
+    "rich 15.0.0",
+    "todo 0.1.0",
+    "typing-extensions 4.16.0",
+)
+UV_LOCK_QUOTE = "@@ -0,0 +1,662 @@\n" + "".join(f"+line {number}\n" for number in range(1, 12)) + "…"
 
 
 def test_should_name_the_grade_and_the_pr_on_the_first_line_when_the_grade_is_silver():
@@ -360,3 +386,101 @@ def test_should_name_the_licence_in_the_recommendation_when_the_flag_has_one():
 
     # Assert
     assert "(licence: MIT)" in context
+
+
+def test_should_print_the_uv_lock_quote_once_when_issue_138_has_20_flags_on_it():
+    # Arrange
+    target = escalation_context
+    flags = tuple(RiskFlag("unplanned-dependency", "uv.lock", subject) for subject in ISSUE_138)
+    quotes = {"uv.lock": UV_LOCK_QUOTE}
+    sha = "71982beecf80" + "0" * 28
+
+    # Act
+    context = target(137, sha, flags, quotes)
+
+    # Assert
+    assert context.count("```diff") == 1
+    assert len([line for line in context.splitlines() if re.match(r"^\d+\. ", line)]) == 20
+    assert len(context) < 9260
+
+
+def test_should_print_each_path_quote_once_when_two_paths_hold_flags():
+    # Arrange
+    target = review_comment
+    flags = (
+        RiskFlag("always-review", "src/auth/login.py"),
+        RiskFlag("breaking-api", "src/api/routes.py"),
+        RiskFlag("always-review", "src/auth/login.py"),
+    )
+    quotes = {"src/auth/login.py": "+ LOCKED = True", "src/api/routes.py": "+ route('/refund')"}
+
+    # Act
+    body = target(52, flags, quotes)
+
+    # Assert
+    assert body.count("```diff") == 2
+    for quote in quotes.values():
+        assert body.count(quote) == 1
+    assert [number for number in "123" if f"{number}. `" in body] == ["1", "2", "3"]
+
+
+def test_should_number_every_flag_when_flags_are_grouped_by_path():
+    # Arrange
+    target = review_comment
+    flags = (
+        RiskFlag("always-review", "src/auth/login.py"),
+        RiskFlag("breaking-api", "src/api/routes.py"),
+        RiskFlag("breaking-schema", "src/auth/login.py"),
+    )
+
+    # Act
+    body = target(52, flags, {})
+
+    # Assert
+    numbered = [line.split(".")[0] for line in body.splitlines() if re.match(r"^\d+\. ", line)]
+    assert numbered == ["1", "3", "2"]
+
+
+def test_should_keep_the_answer_last_when_the_flags_share_a_path():
+    # Arrange
+    target = review_comment
+    flags = tuple(RiskFlag("always-review", "src/auth/login.py") for _ in range(3))
+
+    # Act
+    body = target(52, flags, {"src/auth/login.py": "+ LOCKED = True"})
+
+    # Assert
+    assert body.splitlines()[-1].startswith("**Approve** it and I merge it as it is.")
+
+
+def test_should_print_one_recommendation_line_when_flags_share_it():
+    # Arrange
+    target = escalation_context
+    flags = tuple(RiskFlag("always-review", "src/auth/login.py") for _ in range(3))
+
+    # Act
+    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, {})
+
+    # Assert
+    assert context.count("Read the area's logic") == 1
+    assert "**1, 2, 3**: " in context
+
+
+def test_should_count_the_flags_left_out_when_the_context_cap_cuts_a_group():
+    # Arrange
+    target = escalation_context
+    flags = tuple(
+        RiskFlag("unplanned-dependency", "uv.lock", f"package-{index} 1.0.0") for index in range(200)
+    )
+    quotes = {"uv.lock": "+" + "z" * 1500}
+
+    # Act
+    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, quotes)
+
+    # Assert
+    kept = len([line for line in context.splitlines() if re.match(r"^\d+\. ", line)])
+    marker = re.search(r"… and (\d+) more", context)
+    assert marker is not None
+    assert kept + int(marker.group(1)) == 200
+    assert context.count("```diff") == 1
+    assert len(context) <= 20_000
