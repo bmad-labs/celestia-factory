@@ -316,3 +316,84 @@ records the reused code.
 file) still greps the replacement runtime for `git reset --soft HEAD~1` and names it as the remedy in
 scenario 1. Both are now absent from the product; the case needs the new recipe before it runs.
 
+## Final triage
+
+Base `47ee2f32`; code head `dd495c3d`. Triage: `triage-9-26-final.md`, rows F1 to F8. Every test ran
+red first.
+
+### F1–F3, the refusal drops the path from the branch, not the history
+
+`push_own_branch_usecase._refuse_ticket_tree_commit` now answers:
+
+```
+Ticket Tree files on a setup branch: <p1>, <p2>. A setup branch carries product files only. Drop them
+from the branch without a history rewrite: `git rm --cached -- "<p1>" "<p2>" && git commit -m 'drop the
+Ticket Tree files from the setup branch'`. The files stay on disk and uncommitted; push again.
+```
+
+No `rebase`, no `reset`, no `git log -1`; every offender the check found is named and each path is
+double-quoted in the one command. The tree and the file stay put: only the index loses the path.
+
+| Test | Red | Green |
+| --- | --- | --- |
+| `test_should_name_the_index_removal_when_the_setup_push_is_refused` | `assert 'git rm --cached -- "…" && git commit' in '… git rebase --onto …'` | passes; no `rebase`, no `reset`, the on-disk sentence and `push again` |
+| `test_should_clear_every_offender_and_keep_every_product_commit_when_the_printed_command_runs[spec-first]` | `AttributeError: 'NoneType' object has no attribute 'group'` (no `git rm --cached` in the message) | passes |
+| `…[spec-last]` | same red | passes |
+| `…[two-offenders]` | same red | passes; one command clears `.ai-aftifacts/specs/spec-todo-cli/…` and `.ai-aftifacts/implementation-artifacts/spec-9-1-second.md` |
+| `…[path-with-space]` | same red | passes; `.ai-aftifacts/specs/spec-todo-cli/spec with space.md` is cleared |
+
+Each shape asserts: the literal `bash -c <command from the message>` exits 0; every product commit
+subject is still in `origin/main..HEAD`; `setup_pr_offenders(changed_paths("origin/main", "HEAD"))` is
+empty; every offending file still exists and reads `?? <path>` in `git status --porcelain=v1 -z`; the
+second `execute` pushes.
+
+### F4 and F8, the notes come from the spec file
+
+`skills/factory-dev/SKILL.md` and `bmad-build-auto` step 3 now write the note with
+
+```
+celestia handover write --scope story --story-id <id> --request-id <new id> --text "$(sed -n '/^## Implementation Notes/,$p' "<spec path>")"
+```
+
+The spec path is quoted and the file is data, so an apostrophe, a backtick, `$VAR` or a line `EOF` is
+never shell syntax. The `CF210` sentence and the 20000-character sentence are pinned, as is "above it,
+send the notes in more than one note".
+
+| Test | Red | Green |
+| --- | --- | --- |
+| `test_should_keep_setup_notes_uncommitted_when_the_dev_skill_is_read[--text "$(sed -n '/^## Implementation Notes/,$p' "<spec path>")"]` | `assert True is False` | passes |
+| `test_should_read_the_notes_from_the_spec_and_never_from_a_heredoc_when_the_dev_reads_the_setup_rule` | `assert True is False` (`<<` present) | passes; no heredoc, no inline `--text "<words>"` |
+| `test_should_read_the_notes_as_data_when_the_recorded_text_is_read` | `AttributeError` (no `sed` form) | passes; the form runs under `/bin/bash` over a spec holding `It's`, `` `backtick` ``, `$VAR` and a line `EOF`, and the recorded text equals the notes (less the trailing newline a command substitution drops) |
+| `test_should_leave_a_setup_spec_uncommitted_when_the_completion_step_is_read[…sed…]`, `[…CF210…]`, `[…20000…]` | 3 failed, `assert True is False` | passes |
+| `test_should_read_the_notes_from_the_spec_and_never_from_a_heredoc_when_the_hand_off_is_read` | `assert True is False` | passes |
+
+### F5 and F7, the Escalation states facts only
+
+`sync_staging_handler._ask_to_merge` stops prescribing `main`'s side for the product path. The context
+ends at the facts; the recommendation keeps the Ticket Tree instruction the DM needs.
+
+| Test | Red | Green |
+| --- | --- | --- |
+| `test_should_open_one_escalation_when_ticket_tree_and_product_files_both_conflict` | context equality failed on `A hand merge must keep … while it takes `main`'s product change` | passes; the exact context and the exact recommendation are pinned, and the product-side instruction is asserted absent |
+
+Recommendation now reads: `merge main into staging by hand, keep `staging`'s version of <spec>, push
+staging, then ask `celestia request sync-staging` again`.
+
+### F6
+
+The real-repo test is the F1–F3 table above: it always extracts the command from the `FactoryError`
+message and covers spec-first, spec-last, two offenders and a space. The old `HEAD~1`-only fixture is
+gone.
+
+### Gates (AGENTS.md section 9, in order, on the final tree)
+
+1. `ruff format --check` — `1182 files already formatted`, exit 0.
+2. `ruff check` — `All checks passed!`, exit 0.
+3. `pytest` — `7222 passed in 444.22s`, exit 0.
+4. `node --test "installer/**/test_*.mjs"` — `tests 37`, `pass 37`, `fail 0`.
+
+### Left over
+
+The old recipe's history-rewrite forms are gone from the product; the UAT case (the verifier's
+uncommitted file) still greps `git reset --soft HEAD~1` and needs the new command before it runs.
+
