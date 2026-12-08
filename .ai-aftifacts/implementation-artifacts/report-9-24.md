@@ -66,3 +66,83 @@ done."
 
 `TC-9.24-01` is NOT RUN. It needs `factory-lab`, Story 9.26 merged, and the installer to deploy the new
 skill text into the product. Not attempted: no VM in this build.
+
+## Round 2
+
+Base `c2ba4d68`, head `e9814609`. Triage: `triage-9-24-r1.md`.
+
+### X1 — the skill no longer creates an unreadable plan
+
+The setup section now states the order: "A Story that depends on another is listed after it: `plan_check`
+refuses a plan that lists a dependency later (`CF610`). A fix Story sits at the front of its unit, but after
+that unit's Setup Stories." Both fix paragraphs say "after that unit's Setup Stories and before every
+feature Story", and both give `depends_on` "naming that unit's Setup Stories". `` `depends_on: []` `` is
+gone from the section.
+
+`test_should_read_the_plan_when_the_example_gains_a_fix_story_after_its_setup_story` builds the skill's
+example plus a fix Story after its setup Story and asks `plan_check`: `None`. The same plan with the fix
+Story before the setup Story answers:
+
+```
+CF610 .ai-aftifacts/implementation-artifacts/factory-plan.yaml: Story checkout.fix depends on
+checkout.setup, which the plan lists after it; move checkout.setup before checkout.fix
+```
+
+Tests pin the ordering sentence, the two fix placements, the two `depends_on` clauses, and the absence of
+`` `depends_on: []` ``.
+
+### X4 — each rule clause has its own assertion
+
+`test_should_state_the_setup_dependency_rule_when_the_po_reads_the_setup_section` asserts the operative
+clause ("lists every `kind: setup` Story"), the scope ("of the same unit"), and the field ("in
+`depends_on`"), each with its own message. Mutants on a copy of the skill: dropping the scope, inverting the
+verb to "may omit every", and dropping the `depends_on` phrase each kill a named assertion.
+
+### X5 — the corrected sentence is pinned
+
+`test_should_state_the_sync_writes_done_when_the_po_reads_the_setup_section` asserts the corrected sentence
+and the absence of "does not write a merged setup Story's". Restoring the stale text kills both.
+
+### X6 — the gap-list sentence moved
+
+It is now in the `body` bullet of `### The Plan PR`: "When the plan holds Setup Stories, say beside the
+Story list that the feature Stories wait for the setup Stories, never that the setup Stories do not block
+them." Its `STEPS` token moved out of the setup section, and
+`test_should_name_the_setup_wait_in_the_plan_pr_body_when_the_plan_holds_setup_stories` pins it there and
+pins its absence from the setup section.
+
+### X7 — the refusal names `done`
+
+`can_claim.py:89` now says "claim this Story after its `done`". The pin test asserts the exact message.
+
+### X8 — the inverted case fails
+
+The clause assertions above kill an inverted rule ("may omit every"), which the old token list passed. The
+gap-list checker and the later-added Setup Story stay recorded in the triage, not changed.
+
+### Other test files
+
+The first full run caught two tests of other Stories that pinned the old fix text:
+`test_po_skill_fix_stories.py` (two parameters and one test name) and `test_po_skill_user_issue.py` (one
+test name and its phrase list). Both now assert the new placement and `depends_on` wording.
+
+### Gates at `e9814609`
+
+1. `ruff format --check` — `1182 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7229 passed in 700.01s`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+### Deviations
+
+1. **A production line changed.** `can_claim.py:89` holds the X7 wording. The first round changed no
+   production code; this round does, by the triage's order.
+2. **Two other Stories' test files changed**, as listed above. Their subject text is the same skill section.
+3. **`triage-9-24-r1.md` is not in this worktree.** It stays in the main checkout, where the leader wrote
+   it; this report cites its rows.
+
+### Still unverified
+
+`TC-9.24-01` is NOT RUN. The fix Story path has no UAT case: the plan-level refusal is covered by the
+`plan_check` test, and the journey needs a product whose readiness drops.
+

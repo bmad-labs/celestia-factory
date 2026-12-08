@@ -91,32 +91,31 @@ dependency in `in-review` (the state a merged Setup Story has before the sync).
 
 ## Verification
 
-Gates at `f8ede72d`, in `AGENTS.md` section 9 order:
+Gates at `e9814609`, in `AGENTS.md` section 9 order:
 
 1. `ruff format --check` — `1182 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7223 passed in 717.33s`.
+3. `pytest` — `7229 passed in 700.01s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
 
-AC 1 is the PO skill text. `STEPS` gained the four tokens first, and
-`test_should_name_every_setup_rule_when_the_po_reads_the_setup_section` failed with `missing` equal to:
+AC 1 is the PO skill text. `STEPS` gained the rule tokens first, and
+`test_should_name_every_setup_rule_when_the_po_reads_the_setup_section` failed while the paragraph was
+missing. The rule now has one assertion per clause, so a mutant kills the clause it breaks: dropping
+"of the same unit", inverting "lists every" to "may omit every", and dropping "in `depends_on`" each fail a
+named assertion. The corrected `done` sentence and the absence of the old "does not write" claim are
+pinned, and the gap-list sentence is pinned in `### The Plan PR`, absent from the setup section.
 
-```
-['`kind: feature` or `kind: fix`,
- 'the feature Stories wait for the setup Stories',
- 'Story 9.16',
- 'Story 9.26']
-```
-
-The skill paragraph then made the same test pass. The example test binds the skill's yaml block: with
-`depends_on: ["checkout.setup"]` removed,
-`test_should_plan_the_setup_story_before_the_feature_story_when_the_example_is_the_plan` fails on the
-required `depends_on` property. The line is restored.
+AC 1's ordering is a plain fact. The skill's example gains a fix Story after its setup Story, and
+`test_should_read_the_plan_when_the_example_gains_a_fix_story_after_its_setup_story` answers `None` from
+`plan_check`. With the fix Story moved before the setup Story the same plan answers `CF610`: "Story
+checkout.fix depends on checkout.setup, which the plan lists after it; move checkout.setup before
+checkout.fix".
 
 AC 2 needs no production change. `can_claim.py:85-90` already refuses the claim.
 `test_should_refuse_todo_cli_1_when_its_setup_story_is_in_review` is green by design, so the guard was
 removed in a scratch run: the test then failed with `AttributeError: 'NoneType' object has no attribute
 'code'`, which proves the claim is allowed without the refusal. The block is restored and the test passes.
+The refusal now names the Story's `done`, the gate the sync writes, not its merge.
 
 `TC-9.24-01` is NOT RUN. It runs on `factory-lab`, after Story 9.26 and after the installer deploys the new
 skill text.
