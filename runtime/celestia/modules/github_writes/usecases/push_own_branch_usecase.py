@@ -98,11 +98,16 @@ class PushOwnBranchUseCase:
         offenders = setup_pr_offenders(self._git.changed_paths(worktree, REMOTE_MAIN_BRANCH, "HEAD"))
         if not offenders:
             return
+        if len(offenders) == 1:
+            subject = f"`{offenders[0]}` is a Ticket Tree file"
+            end = "the file stays on disk and uncommitted"
+        else:
+            subject = f"{', '.join(f'`{path}`' for path in offenders)} are Ticket Tree files"
+            end = "the files stay on disk and uncommitted"
         raise FactoryError(
             ErrorCode.PROTECTED_PATH,
-            f"{', '.join(f'`{path}`' for path in offenders)} are Ticket Tree files; a setup branch "
-            "carries product files only. Drop that commit from the branch without rewriting history, "
-            "then push again; the files stay on disk and uncommitted.",
+            f"{subject}; a setup branch carries product files only. Drop that commit from the branch "
+            f"without rewriting history, then push again; {end}.",
         )
 
     def _write_push(self, request: PushBranchRequest, worktree: Path, sha: str) -> None:

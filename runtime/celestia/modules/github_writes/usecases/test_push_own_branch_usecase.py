@@ -286,9 +286,11 @@ def test_should_refuse_cf202_naming_the_spec_when_a_setup_branch_commits_setup_g
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.PROTECTED_PATH
-    assert SETUP_PR_SPEC in raised.value.message
-    assert "Ticket Tree file" in raised.value.message
-    assert "Drop that commit from the branch without rewriting history" in raised.value.message
+    assert raised.value.message == (
+        f"`{SETUP_PR_SPEC}` is a Ticket Tree file; a setup branch carries product files only. Drop that "
+        "commit from the branch without rewriting history, then push again; the file stays on disk and "
+        "uncommitted."
+    )
     assert git.path_calls == [(worktree, "origin/main", "HEAD")]
     assert [call for call in git.calls if call[0] == "push"] == []
 
