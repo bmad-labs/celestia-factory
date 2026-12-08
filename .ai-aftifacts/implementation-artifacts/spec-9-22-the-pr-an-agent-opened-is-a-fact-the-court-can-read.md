@@ -1,0 +1,119 @@
+---
+id: '9.22'
+title: 'The PR an Agent opened is a fact the court can read'
+status: 'ready-for-dev'
+epic: '9'
+review_loop_iteration: 0
+baseline_commit: '19d73797'
+deferred: []
+---
+
+# 9.22 The PR an Agent opened is a fact the court can read
+
+Source: `epics.md:2741-2756`. Requirements: FR-8, FR-12. Spine: AD-3 (display names), AD-23 (Blueprint
+Change row), AD-26. Proposal: `sprint-change-proposal-2026-12-08-journey-findings.md` section 4.4 (J1) and
+section 10.2 (N7), decision D2. Design: `designs/02-factory-records/P_BUILD_RESULT.schema.json:44-47` (`pr`),
+`designs/01-project-structure/shared-domain.md:67` (`message_recipient`), `designs/README.md` D31.
+
+As the User,
+I want the Story PR number in the build result and every Agent message delivered,
+So that no Agent re-opens a PR that exists (FR-8, FR-12, AD-3; journey 2026-12-08-01, J1, N7).
+
+## Story
+
+Two journey runs lost time on a PR that existed but that the court could not see, and on a message that
+nobody received.
+
+- **J1, a PR nobody can read** (`tests/uat/run/2026-12-08-01/findings.md` J1). PR #137 opened 20:10:13 at
+  `31754492`; `run.build-result` `in-review` 20:10:34. At 20:22:34 the Delivery Manager told the OD "There is
+  no PR record", and the OD agreed. `pr open` writes no `.factory` record by design
+  (`designs/09-story-pipeline/obligations.md`), and the build result names no PR, although the runner proved
+  it: `read_build_result_usecase.py:572-609` `_pr_at_head` reads `find_pr(branch)` and `read_pr(number)` and
+  answers only `bool`. Cost: one Lab loop, and the Review Lead asked 10 min late.
+- **J1, a dropped message.** Health digest 20:13:59 (`evidence/run2/health-2033.jsonl`): `lab-1-dev messaged
+  "a1f1fd86d406e0b51", but no Agent has that display name; the message is not recorded`.
+  `record_sent_message_usecase.py:69` resolves `names.get(request.to) or self._session_agent(request.to)`,
+  and `_session_agent` (`:122-130`) reads only a `uds:…/<pid>.sock` address
+  (`shared/domain/rules/display_names.py:20-26`).
+- **N7, a Blueprint PR the User never hears of** (`tests/uat/run/2026-12-08-02/log.md`, 03:13:55-03:14:20).
+  Architect's Blueprint Change PR #157 to `main` had `assignees=[]`; the PO's #156 was assigned.
+  `open_pr_usecase.py:118` passes `assignee=request.assignee` as the Role typed it.
+
+## Acceptance Criteria
+
+| # | Given | Then | Lines |
+| --- | --- | --- | --- |
+| 1 | a `run.build-result` with status `in-review` | the record holds `pr`, the number the runner proved, and the Delivery Manager's item names `PR #<n>` | `epics.md:2749-2750` |
+| 2 | a `SendMessage` whose `to` is a display name, an `agent_id`, a `session_id` or a unique prefix of one | one `channel.message` is written to that Agent, and a value that matches nothing keeps one health problem | `epics.md:2752-2753` |
+| 3 | a PR from a `blueprint/` branch to `main`, opened by any Role | it is assigned to the User's `user_github_login` | `epics.md:2755-2756` |
+
+## Implementation Notes
+
+### AC 1 — the proved PR number reaches the record and the ring
+
+- `read_build_result_usecase.py:572` `_pr_at_head(...) -> bool | None` becomes a proof that keeps the number:
+  the open PR's `pull.number` when `state.state == OPEN and state.head_sha == head` (`:609`), "absent" for
+  every `return False` path, and `None` on a read fault (`:606-608`, unchanged).
+- `_await_pr` (`:518-555`) passes the proof to `pr_wait_outcome` (`shared/domain/rules/build_result.py:94`)
+  as today (found or not), and hands the number on with the outcome.
+- `_write` (`:723-775`): when `outcome.status == IN_REVIEW` and a number exists, add `fields["pr"] = number`
+  after `"dirty"` (`:752`). The record key (`:762`) does not change: the number follows the head.
+- `_ring` (`:777-783`): the DM item text becomes `Story <id> build result: in-review at PR #<n>` when the
+  record holds `pr`. The Validator item (`:799`) is unchanged.
+- The schema already allows the field (`P_BUILD_RESULT.schema.json:44-47`, `prNumber`); copy nothing, the
+  shipped copy was updated at `19d73797`.
+
+### AC 2 — the recipient falls back in the design's order
+
+- New pure rule `message_recipient(address, names, sessions) -> str | None` in
+  `shared/domain/rules/display_names.py` (the `shared-domain.md:67` row). Order: the display-name map, then an
+  exact `agent_id`, then an exact `session_id`, then the `uds:…/<pid>.sock` form (kept from
+  `pid_of_socket`), then a unique prefix of an `agent_id` or a `session_id` (with or without the UUID's
+  dashes). Two candidates for one prefix answer None.
+- `record_sent_message_usecase.py:69` calls the rule with `self._registry.sessions()`; `_session_agent`
+  (`:122-130`) folds into it. `_report_unnamed` (`:132-142`) stays the one health problem for no match.
+
+### AC 3 — every Blueprint Change PR is assigned to the User
+
+- `open_pr_usecase.py:111-118`: when `request.kind == "blueprint"` (base `main`,
+  `shared/domain/rules/github_writes.py:29`), pass `assignee=self._config.load().factory.user_github_login`
+  whatever the Role typed. Every other kind keeps `request.assignee`.
+- An existing PR (`:99-101`) returns before the open; it is not re-assigned (the assign happens at open).
+
+### Layers
+
+`message_recipient` imports the standard library and domain types only (D18). The use cases read the registry
+and the config.
+
+### Design decisions
+
+1. **The J1 token form is unknown.** `a1f1fd86d406e0b51` (17 hex digits) matches no `session_id`,
+   `agent_id` or display name in the 2026-12-08-01 evidence: no file under `tests/uat/run/2026-12-08-01/`
+   holds it outside the health rows. It has the shape of a Claude Code agent id, not of a registry field. Run
+   the pre-build probe below first. If the id comes from `claude agents --json` and the registry does not
+   store it, the fallback in `shared-domain.md:67` cannot match it; then stop and run `bmad-correct-course`
+   for a registry field before AC 2 is built.
+
+## Pre-build probes
+
+On `factory-lab`, Claude Code 2.1.308, with a running court:
+
+1. Run `CLAUDE_CONFIG_DIR="$FACTORY_HOME/claude" "$CLAUDE_BIN" agents --json` and record every field of one
+   entry. Then have one Agent `SendMessage` another by display name, and read the `to` value the `PostToolUse`
+   hook receives (`hook-io` evidence). Record which registry or `agents --json` field the 17-hex form matches.
+
+## AC to test
+
+| AC | Test |
+| --- | --- |
+| 1 | `modules/delivery/usecases/test_read_build_result_usecase.py` — **first, from the run:** `test_should_write_pr_137_when_the_build_result_for_31754492_is_in_review`, then `test_should_name_the_pr_in_the_dm_item_when_the_result_is_in_review`, `test_should_write_no_pr_when_the_result_is_blocked`, `test_should_keep_the_record_key_when_the_pr_is_added` |
+| 2 | `shared/domain/rules/test_display_names.py` — **first, from the run:** `test_should_resolve_the_token_a1f1fd86d406e0b51_when_it_names_a_registered_session` (its fixture value comes from the probe), then `test_should_resolve_a_session_id_when_it_is_given_whole`, `test_should_resolve_an_agent_id_when_it_is_given_whole`, `test_should_resolve_a_unique_prefix_when_one_session_matches`, `test_should_answer_none_when_a_prefix_matches_two_sessions`, `test_should_prefer_the_display_name_when_a_name_and_an_id_match`; `modules/observing/usecases/test_record_sent_message_usecase.py` — `test_should_write_one_channel_message_when_to_is_a_session_id`, `test_should_raise_one_health_problem_when_to_matches_nothing` |
+| 3 | `modules/github_writes/usecases/test_open_pr_usecase.py` — **first, from the run:** `test_should_assign_the_user_when_the_architect_opens_blueprint_pr_157_with_no_assignee`, then `test_should_keep_the_typed_assignee_when_the_kind_is_plan`, `test_should_not_assign_when_the_kind_is_story` |
+
+## UAT
+
+`tests/uat/testcases/TC-9.22-01-the-pr-an-agent-opened-is-a-fact.md`. NOT RUN until the build.
+
+## Verification
+
+NOT RUN. Record here the four repo checks, the probe result, and the TC-9.22-01 result with its run folder.

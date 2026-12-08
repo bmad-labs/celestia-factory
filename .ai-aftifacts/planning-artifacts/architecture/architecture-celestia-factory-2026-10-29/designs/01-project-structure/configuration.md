@@ -110,6 +110,7 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | Plan wait | 15 min (`plan_wait_min`) | A repo with no `factory-plan.yaml` at `staging`'s head and no push to a `plan/` branch since the start is overdue for the PO |
 | Deaf wake | 10 min (`deaf_wake_min`) | An `idle` session whose wake stays unproven this long is one `deaf-session` health problem naming the session and its last proven wake |
 | Blocked session restart | 10 min (`blocked_session_restart_min`) | A session in `blocked-session` or `deaf-session` this long is restarted by the runner, inside AD-1's restart limits and the `hold` flag |
+| Stuck session restart cap | 2 restarts (`session_restart_cap`) | Runner restarts of one stuck session per Factory start; the next stuck state opens the owner's Escalation |
 | Metric reading stale | 5 min (`metric_reading_stale_min`) | AD-13: a meter reading older than this is ignored for the plan windows only |
 | `send-keys` quiet time | 5 min of no client key activity | AD-12 |
 | Status-line refresh | 30 s | AD-13: updates during long subagent runs and idle time |
