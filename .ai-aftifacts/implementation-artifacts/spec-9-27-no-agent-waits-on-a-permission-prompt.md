@@ -132,9 +132,9 @@ The proposal's probes 2 (survey) and 3 (doorbell after a failed turn) belong to 
 
 ## Verification
 
-Head `eaf52f6026921944927bc91907010a63fb7f447f` on
+Head `1286e15068211ffe0ff79cc92e542e16e1fdfa16` on
 `story/9-27-no-agent-waits-on-a-permission-prompt`, cut from `feat/epic-9-reliability` @ `c3955cc1`.
-Round 2 base `0caf001f`; round 1 code `75ae38eb`.
+Round 3 base `eca5bebb` (branch `4bfba790`); round 2 head `eaf52f60`; round 1 code `75ae38eb`.
 
 - Pre-build probe 1: **PASS** (measured 2026-12-08). Stdin carries `tool_name`, `tool_input`,
   `hook_event_name`, `permission_mode`, `permission_suggestions`; the accepted answer carries
@@ -142,7 +142,7 @@ Round 2 base `0caf001f`; round 1 code `75ae38eb`.
 - Gates (`AGENTS.md` §9) at the head, all **PASS**:
   1. `ruff format --check` — 1185 files already formatted.
   2. `ruff check` — All checks passed.
-  3. `pytest` — 7196 passed in 695.88 s.
+  3. `pytest` — 7217 passed in 618.78 s.
   4. `node --test "installer/**/test_*.mjs"` — 37 pass, 0 fail.
 - UAT `TC-9.27-01` — **NOT RUN**. The UAT Runner owns `factory-lab` this round.
 - Drift note: an error before the use case (`FACTORY_HOME` missing, malformed input) now answers a legal
@@ -154,7 +154,12 @@ Round 2 base `0caf001f`; round 1 code `75ae38eb`.
   `test_answer_permission_request_usecase.py::test_should_deny_the_dev_edit_of_claude_settings_json_with_a_reason`.
 - Round 2 closes triage rows T1–T9. Every answer validates against `hook-io.schema.json`
   `$defs/permissionDecision`; a write with no usable path answers `CF209`; a non-write deny is
-  `CF201 <tool> needs a permission this Role does not grant; …`; the worktree root, not `cwd`, decides
-  containment; `HOOK_PINS` pins the timeout; the smoke set probes `PermissionRequest`.
-- Pre-existing user change not made here: `tests/uat/testcases/TC-9.27-01-…md` is modified in the tree by
-  the UAT Runner and is not part of this Story's commits.
+  `CF201 <tool> prompted for a permission this Role does not hold (AD-23); …`; `HOOK_PINS` pins the
+  timeout; the smoke set probes `PermissionRequest`.
+- Round 3 closes triage rows Y1–Y6. The launch writes `FACTORY_WORKTREE` into every Role's session env
+  from `command.cwd`; the hook judges writes against it and answers `CF210` when it is missing or not
+  absolute. The scratchpad slug comes from that root. `AskUserQuestion` answers `CF208`; `HOOK_PINS`
+  accepts exactly one entry per event; the smoke probe runs under `acceptEdits`. An absolute path inside
+  the launch worktree is allowed even when `cwd` is outside it: the path location, not `cwd`, decides.
+- Pre-existing user changes not made here: `tests/uat/testcases/TC-9.27-01-…md` and the two modified
+  review records in the tree belong to other sessions and are not part of this Story's commits.
