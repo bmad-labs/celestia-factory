@@ -27,7 +27,11 @@ from celestia.modules.delivery.usecases import execute_request_usecase
 from celestia.modules.github_writes.usecases.fakes import FakeGitHub
 from celestia.modules.help.commands import COMMAND_HANDLERS as HELP_COMMAND_HANDLERS
 from celestia.modules.metering.commands import COMMAND_HANDLERS as METERING_COMMAND_HANDLERS
-from celestia.modules.metering.usecases.handle_rate_limit_usecase import LOGIN_QUESTION, REASON_LOGIN
+from celestia.modules.metering.usecases.handle_rate_limit_usecase import (
+    LOGIN_QUESTION,
+    REASON,
+    REASON_LOGIN,
+)
 from celestia.modules.metering.usecases.sum_meters_usecase import LOGIN_RESUMED
 from celestia.modules.publishing.commands import COMMAND_HANDLERS as PUBLISHING_COMMAND_HANDLERS
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
@@ -1771,6 +1775,48 @@ def test_should_keep_the_user_pause_when_the_login_comes_back(tmp_path, monkeypa
     assert JsonHealthProblemRepository(home.health_file).problems() == []
     closed = [record for record in records.records("escalations.jsonl") if record.kind == "escalation.closed"]
     assert len(closed) == 1
+
+
+def test_should_keep_the_plan_pause_as_a_login_pause_when_the_reset_arrives_logged_out(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    store = JsonSnapshotRepository(home.factory_root, FileWriteJournal(home.write_journal))
+    store.replace(
+        "control.json",
+        {
+            "paused": True,
+            "holds": [],
+            "paused_at": "2026-11-02T09:00:00Z",
+            "pause_reason": REASON,
+        },
+    )
+    store.replace(
+        "budget.json",
+        {
+            "day": "2026-11-02",
+            "budget_usd": 80.0,
+            "spent_usd": 1.0,
+            "by_role": {},
+            "guard": "rate-limited",
+            "rate_limited_until": "2026-11-02T09:05:00Z",
+            "updated_at": "2026-11-02T09:00:00Z",
+        },
+    )
+    JsonHealthProblemRepository(home.health_file).add(
+        "claude-login", REASON_LOGIN, datetime(2026, 11, 2, 9, 6, tzinfo=UTC)
+    )
+    outside = replace(_outside(), auth=FakeAuth(logged_in=False))
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
+
+    # Act
+    target.timers["tick"].fire()
+    status, _ = asyncio.run(_call_while_serving(target, home, "control.status", {}))
+
+    # Assert
+    assert store.read("control.json")["pause_reason"] == REASON_LOGIN
+    first = status["data"]["summary"].splitlines()[0]
+    assert first.startswith("Paused.")
+    assert first.endswith(REASON_LOGIN)
 
 
 def test_should_sum_the_meter_files_into_budget_when_the_tick_runs(tmp_path, monkeypatch):

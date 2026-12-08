@@ -118,7 +118,7 @@ class HandleRateLimitUseCase:
         state = self._control()
         if state is None or not state.paused:
             self._bus.execute(PauseFactoryCommand(SCOPE_LOGIN, REASON_LOGIN, NOTICE_LOGIN))
-        self._health.add(CLAUDE_LOGIN, REASON_LOGIN, now)
+        self._health.add(CLAUDE_LOGIN, REASON_LOGIN, started)
         self._bus.execute(
             OpenEscalationCommand(
                 agent_id=RUNNER,

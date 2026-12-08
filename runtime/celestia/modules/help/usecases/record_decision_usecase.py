@@ -113,7 +113,8 @@ class RecordDecisionUseCase:
             return
         if KEEP_PAUSED_OPTION not in escalation.options:
             return
-        if request.user_words.strip().rstrip(".").casefold() != KEEP_PAUSED_OPTION.casefold():
+        words = " ".join(request.user_words.split()).casefold()
+        if KEEP_PAUSED_OPTION.casefold() not in words:
             return
         self._bus.execute(PauseFactoryCommand())
 

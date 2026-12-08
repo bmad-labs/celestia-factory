@@ -370,6 +370,29 @@ def test_should_write_a_user_pause_when_the_user_chose_to_keep_the_factory_pause
     assert (pause.scope, pause.reason) == ("pause", "User asked")
 
 
+def test_should_write_a_user_pause_when_the_answer_wraps_the_keep_option(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    escalation_id = _seed_login_escalation(records)
+    bus = FakeBus()
+    target = _target(records, bus=bus)
+    request = RecordDecisionRequest.from_params(
+        {
+            **PARAMS,
+            "user_words": f"Please {KEEP_PAUSED_OPTION.lower()} for now.",
+            "escalation_id": escalation_id,
+        },
+        DM,
+    )
+
+    # Act
+    target.execute(request)
+
+    # Assert
+    [pause] = [command for command in bus.commands if isinstance(command, PauseFactoryCommand)]
+    assert (pause.scope, pause.reason) == ("pause", "User asked")
+
+
 def test_should_write_no_user_pause_when_the_answer_names_another_option(tmp_path):
     # Arrange
     records = repository(tmp_path, NOW)
