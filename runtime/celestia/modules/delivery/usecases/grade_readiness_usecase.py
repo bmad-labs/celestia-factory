@@ -438,7 +438,8 @@ class GradeReadinessUseCase:
         text = (
             f"Readiness dropped from {record.fields.get('previous')} to "
             f"{record.fields.get('grade')} after PR {record.fields.get('merge_pr')} "
-            f"merged at {drop_sha[:7]}. Ask the PO for a fix Story at the front of the build order."
+            f"merged at {drop_sha[:7]}. Ask the PO for a fix Story at the front of its work unit, after "
+            "the Setup Stories it depends on."
         )
         item = notice(
             DM,

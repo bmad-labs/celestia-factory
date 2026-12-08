@@ -351,7 +351,8 @@ again. The wait is short: the sync writes a merged setup Story's status-only `do
 Story 9.26 keeps that sync from stopping on a Ticket Tree path.
 
 A Story that depends on another is listed after it: `plan_check` refuses a plan that lists a dependency
-later (`CF610`). A fix Story sits at the front of its unit, but after that unit's Setup Stories.
+later (`CF610`). A fix Story sits at the front of its unit, after the Stories it depends on (setup or
+feature), and before the unit's other feature Stories.
 
 A setup Story's PR targets `main`, never `staging`. The Dev Agent that runs the setup Story opens it with
 `celestia pr open`, `kind: setup` and `story_id`; only a Dev Agent may open that kind
@@ -359,7 +360,8 @@ A setup Story's PR targets `main`, never `staging`. The Dev Agent that runs the 
 merges a setup PR.
 
 The `main` → `staging` sync writes a merged setup Story's status-only `done` (Story 9.16). Until that sync
-runs, a merged setup Story stays `in-review`: do not tell the User it is done.
+runs, the spec on `main` keeps its pre-build status, the Dev's `in-review` flip stays uncommitted in its
+worktree (Story 9.26), and the run stays `in-review`: do not tell the User it is done.
 
 ### Fix Stories first
 
@@ -367,8 +369,8 @@ A readiness drop is a repo that got worse after a merge. The Delivery Manager as
 the User is not asked (FR-32). Read the drop with `celestia records tail --record readiness --n 1`: it
 names `previous`, the new `grade`, the `merge_pr` and `failed_checks`.
 
-1. Write one Story with `kind: fix`. Put it after that unit's Setup Stories and before every feature Story
-   of the unit, so the Factory works on it next.
+1. Write one Story with `kind: fix`. Put it after the Stories it depends on (setup or feature), and before
+   the unit's other feature Stories, so the Factory works on it next.
 2. Give it `depends_on` naming that unit's Setup Stories, plus any other Story it needs first, and `touches`
    globs that name the paths the failed check is about.
 3. Make the title say what to restore: the failed check and the grade it costs. A `ci-green` drop that
@@ -386,12 +388,13 @@ names `previous`, the new `grade`, the `merge_pr` and `failed_checks`.
 
 An issue the User filed against a Release reaches you the same way, from the Delivery Manager, and it is
 the User's problem to describe, never a fix to drive (FR-14). Read the ask: the issue number, its title,
-its URL and the head of its body. Write one Story with `kind: fix` in the current work unit, after that
-unit's Setup Stories and before its feature Stories, and title it `fix: <issue title> (#<n>)`, with the
-issue title in the User's own words. Keep the suffix exactly `(#<n>)`: the Delivery Manager recovers the
-issue number from it to report the merge, so never reword or move it. Give it `depends_on` naming that
-unit's Setup Stories, plus any other Story it needs first, and `touches` globs that name the paths the
-problem is about. Open the Plan PR as below; its body names the issue number and what the Story changes, in
+its URL and the head of its body. Write one Story with `kind: fix` in the current work unit, after the
+Stories it depends on (setup or feature) and before its other feature Stories, and title it
+`fix: <issue title> (#<n>)`, with the issue title in the User's own words. Keep the suffix exactly
+`(#<n>)`: the Delivery Manager recovers the issue number from it to report the merge, so never reword or
+move it. Give it `depends_on` naming that unit's Setup Stories, plus any other Story it needs first, and
+`touches` globs that name the paths the problem is about. Open the Plan PR as below; its body names the issue
+number and what the Story changes, in
 one line, and writes no closing keyword such as
 `Closes #<n>`, because the issue stays open for the User to close. The PR stays inside the approved work
 unit, so the Review Lead's `approve` verdict merges it and no Decision Record is needed. The Story then
