@@ -437,5 +437,62 @@ Round-4 pins kept: the unreadable hold at the reset (one auth read now, the rese
   option id would make it exact.
 - UAT `TC-9.28-01` still NOT RUN.
 
+## Round 6
+
+Base: head `8e855762` (the round-4 pins and the round-5 option work were uncommitted there) plus
+this batch's rows. Head: `50a315dc69763529b7336daaac41b733f5ac107b` on
+`story/9-28-a-lost-claude-login-pauses-the-factory`.
+
+**Lint at `8e855762`.** The verifier was right: `ruff check` failed with `I001` at
+`runtime/celestia/apps/test_runner_app.py:1`. That head was never a gate head (the gate ran at
+`a5b5a40a`), and the import block is sorted now; `ruff check runtime/celestia/apps/test_runner_app.py`
+passes.
+
+Rows fixed:
+
+1. **M3 — keep-paused matching.** `names_keep_paused` no longer matches meaning: the answer must be
+   the option label exactly (case and spacing normalized); anything else is no instruction. Tests:
+   exact label, upper case with spaces, a wrapped label (no pause), a paraphrase (no pause) and the
+   negation "do not leave the factory paused" (no pause). The decision record still carries no option
+   id, so the label is the only stable token; a future option id would make it structural.
+2. **M1 — the comment describes the state after the tick.** The login release takes
+   `resumed_before` from the rate-limit release and picks `LOGIN_RESUMED` when it or its own resume
+   cleared the pause, otherwise the decision's stay text. Test:
+   `test_should_say_the_factory_resumed_when_an_earlier_release_resumed_this_tick` (rate reset and
+   login cleanup in one tick) asserts the resumed outcome.
+3. **M2 — the reason names the actionable blocker.** When the login is back and a guard holds, the
+   login release writes a pause with the guard's reason (`PLAN_PAUSE_REASON` or
+   `BUDGET_PAUSE_REASON`, `replace_existing=True`), removes the problem and closes with the guard
+   text. The app test now expects the plan reason in `control.json` and the plan reason in the first
+   status line, with the guard on the second.
+4. **M3 (semantic) — the login loss outranks a plan pause in the reason.** On
+   `authentication_failed`, a plan-paused Factory takes the login reason
+   (`replace_existing=True`); a User pause keeps its words. The plan guard is untouched. Tests:
+   `test_should_relabel_a_plan_pause_to_the_login_when_the_login_is_lost`, and the app test
+   `test_should_name_the_login_over_a_plan_pause_and_keep_the_plan_guard` asserts the first line
+   names the login and `claim_refusal(budget, paused=False) == "CF409"`.
+
+Round-5 rows in this batch: the guard table is pinned for all four values in `test_control.py`
+(`normal` resumes with the resumed text; `rate-limited` stays with the plan words; `claims-stopped`
+and `steps-stopped` stay with the budget words and the budget reason), and the four close-comment
+literals are pinned exactly.
+
+### Round 6 gates
+
+`AGENTS.md` §9, in order, on `50a315dc`:
+
+| Command | Result |
+| --- | --- |
+| `ruff format --check` | 1183 files already formatted |
+| `ruff check` | All checks passed |
+| `pytest` | 7283 passed in 437.10 s |
+| `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
+
+### Round 6 open
+
+- Z7 still needs the `CloseEscalationCommand` design row.
+- The keep-paused choice is the option label, not an id; the decision contract has no option id.
+- UAT `TC-9.28-01` still NOT RUN.
+
 
 
