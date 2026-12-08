@@ -6,6 +6,7 @@ from celestia.shared.domain.entities.control import (
     BUDGET_PAUSE_REASON,
     LOGIN_PAUSE_REASON,
     LOGIN_RESUMED,
+    LOGIN_RUNNING,
     LOGIN_STAYS_PAUSED,
     LOGIN_STAYS_PAUSED_BUDGET,
     LOGIN_STAYS_PAUSED_PLAN,
@@ -151,6 +152,7 @@ def test_should_pin_the_close_comment_literals():
     # Arrange
     target = (
         LOGIN_RESUMED,
+        LOGIN_RUNNING,
         LOGIN_STAYS_PAUSED,
         LOGIN_STAYS_PAUSED_PLAN,
         LOGIN_STAYS_PAUSED_BUDGET,
@@ -162,7 +164,20 @@ def test_should_pin_the_close_comment_literals():
     # Assert
     assert texts == (
         "The login is back; the Factory resumed.",
+        "The login is back; the Factory is running.",
         "The login is back; the Factory stays paused.",
         "The login is back; the Factory stays paused: the plan rate limit.",
         "The login is back; the Factory stays paused: the budget guard.",
     )
+
+
+def test_should_name_the_budget_guard_without_claiming_the_budget_is_spent():
+    # Arrange
+    target = BUDGET_PAUSE_REASON
+
+    # Act
+    words = target
+
+    # Assert
+    assert words == "The budget guard is on; the Factory waits for the next day or the User."
+    assert "spent" not in words

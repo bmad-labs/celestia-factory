@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 
@@ -166,9 +167,17 @@ class RecordDecisionUseCase:
 
 
 def names_keep_paused(words: str) -> bool:
-    """True only when the answer is the option's own label.
+    """True when the answer names the keep option, with no negation before it.
 
-    The decision record carries the User's text, not an option id, so the choice is the label exactly:
-    case and spacing are normalized, and anything else (a paraphrase, a negation) is no instruction.
+    The decision record carries the User's text, not an option id, so the known labels are matched
+    whole (`\\b`), and a keep verb just before "paused" is the paraphrase of the same choice. A negator
+    before the choice ("do not leave ...") or the word "unpaused" is no instruction.
     """
-    return " ".join(words.split()).casefold() == KEEP_PAUSED_OPTION.casefold()
+    normalized = " ".join(words.split()).casefold()
+    label = re.search(rf"\b{re.escape(KEEP_PAUSED_OPTION.casefold())}\b", normalized)
+    keep = re.search(r"\b(?:keep|leave|stay|hold)\b[^.?!]{0,40}\bpaused\b", normalized)
+    match = label or keep
+    if match is None:
+        return False
+    before = normalized[: match.start()]
+    return re.search(r"\b(?:not|never|no|don't|cannot|can't)\b", before) is None
