@@ -10,6 +10,7 @@ import pytest
 
 from celestia.shared.domain.rules.risk_flags import RiskFlag
 from celestia.shared.domain.rules.silver_review import (
+    CONTEXT_QUOTE_CHARS,
     QUOTE_CHARS,
     QUOTE_LINE_CHARS,
     QUOTE_LINES,
@@ -182,6 +183,7 @@ def test_should_close_the_fence_and_keep_the_answer_last_when_two_thousand_flags
     assert body.count("```") == 2
     marker = re.search(r"… and (\d+) more", body)
     assert marker is not None
+    assert body.index("… and") < body.index("```diff")
     kept = len([line for line in body.splitlines() if re.match(r"^\d+\. ", line)])
     assert kept + int(marker.group(1)) == 2000
 
@@ -515,6 +517,78 @@ def test_should_read_the_later_path_when_the_first_quote_is_larger_than_the_cont
     assert "2. `always-review` at `src/second.py`" in context
     assert context.count("```diff") == 2
     assert context.count("```") == 4
+
+
+def test_should_read_the_later_path_when_a_middle_group_is_larger_than_the_context():
+    # Arrange
+    target = escalation_context
+    middle = tuple(
+        RiskFlag("unplanned-dependency", "uv.lock", f"pkg-{index:04d} 1.0.0") for index in range(100)
+    )
+    flags = (RiskFlag("always-review", "src/a.py"), *middle, RiskFlag("weakened-test", "tests/test_x.py"))
+    quotes = {"src/a.py": "+a", "uv.lock": "+" + "z" * 1400, "tests/test_x.py": "+c"}
+
+    # Act
+    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, quotes)
+
+    # Assert
+    assert "1. `always-review` at `src/a.py`" in context
+    assert "102. `weakened-test` at `tests/test_x.py`" in context
+    assert context.endswith("… and 100 more")
+    assert len(context) <= 20_000
+
+
+def test_should_keep_one_fence_when_five_hundred_flags_hold_a_quote_past_the_context_limit():
+    # Arrange
+    target = escalation_context
+    flags = tuple(RiskFlag("always-review", "src/first.py") for _ in range(500)) + (
+        RiskFlag("always-review", "src/second.py"),
+    )
+    quotes = {"src/first.py": "+" + "x" * 25_000, "src/second.py": "+ second"}
+
+    # Act
+    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, quotes)
+
+    # Assert
+    assert len(context) <= 20_000
+    assert context.count("```diff") >= 1
+    assert "1. `always-review` at `src/first.py`" in context
+    assert re.search(r"… and \d+ more", context) is not None
+
+
+def test_should_end_a_multi_line_quote_on_a_whole_line_when_it_is_past_the_context_limit():
+    # Arrange
+    target = escalation_context
+    lines = tuple(f"+line {index:03d} " + "y" * 100 for index in range(30))
+    flags = (RiskFlag("always-review", "src/first.py"), RiskFlag("always-review", "src/second.py"))
+    quotes = {"src/first.py": "\n".join(lines), "src/second.py": "+ second"}
+
+    # Act
+    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, quotes)
+
+    # Assert
+    quoted = context.split("```diff\n", 1)[1].split("\n```", 1)[0].splitlines()
+    assert quoted[-1] == "…"
+    assert all(line in lines for line in quoted[:-1])
+
+
+def test_should_keep_a_quote_at_the_context_limit_and_cut_one_character_longer():
+    # Arrange
+    target = escalation_context
+    flag = RiskFlag("always-review", "src/a.py")
+    at_limit = "+" + "x" * (CONTEXT_QUOTE_CHARS - 1)
+    over = at_limit + "y"
+    sha = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+
+    # Act
+    kept = target(52, sha, (flag,), {"src/a.py": at_limit})
+    cut = target(52, sha, (flag,), {"src/a.py": over})
+
+    # Assert
+    assert at_limit in kept
+    block = cut.split("```diff\n", 1)[1].split("\n```", 1)[0]
+    assert len(block) <= CONTEXT_QUOTE_CHARS
+    assert block.endswith("…")
 
 
 def test_should_keep_the_answer_last_when_the_flags_share_a_path():
