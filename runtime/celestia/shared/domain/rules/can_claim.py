@@ -86,7 +86,7 @@ def can_claim(
     if open_dependency is not None:
         return ClaimRefusal(
             STORY_NOT_READY,
-            f"`depends_on`: Story {open_dependency} is not `done` yet; claim this Story after its merge",
+            f"`depends_on`: Story {open_dependency} is not `done` yet; claim this Story after its `done`",
         )
     running = [run for run in runs if run.running() and run.story_id != story.id]
     clashing = next(
