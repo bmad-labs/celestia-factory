@@ -1,8 +1,9 @@
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 from celestia.shared.domain.entities.config import TermSet
 from celestia.shared.domain.entities.record import Record
-from celestia.shared.domain.rules.display_names import display_name_index
+from celestia.shared.domain.rules.display_names import display_name_index, message_recipient
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 TERM_SET = TermSet(
@@ -133,3 +134,120 @@ def test_should_read_the_name_when_a_term_set_value_is_an_object():
 
     # Assert
     assert names == {"Nahida": "po"}
+
+
+DEV = SimpleNamespace(agent_id="lab-1-dev", session_id="8c1d2e3f-4a5b-4c6d-8e7f-90a1b2c3d4e5", pid=48211)
+VALIDATOR = SimpleNamespace(
+    agent_id="lab-1-validator", session_id="9d2e3f4a-5b6c-4d7e-8f90-a1b2c3d4e5f6", pid=48212
+)
+
+
+def test_should_resolve_a_display_name_when_only_the_name_matches():
+    # Arrange
+    target = message_recipient
+    sessions = [DEV, VALIDATOR]
+
+    # Act
+    recipient = target("Nahida", {"Nahida": "po"}, sessions)
+
+    # Assert
+    assert recipient == "po"
+
+
+def test_should_resolve_an_agent_id_when_it_is_given_whole():
+    # Arrange
+    target = message_recipient
+
+    # Act
+    recipient = target("lab-1-dev", {}, [DEV, VALIDATOR])
+
+    # Assert
+    assert recipient == "lab-1-dev"
+
+
+def test_should_resolve_a_session_id_when_it_is_given_whole():
+    # Arrange
+    target = message_recipient
+
+    # Act
+    recipient = target(DEV.session_id, {}, [DEV, VALIDATOR])
+
+    # Assert
+    assert recipient == "lab-1-dev"
+
+
+def test_should_resolve_the_pid_when_the_address_is_a_socket():
+    # Arrange
+    target = message_recipient
+
+    # Act
+    recipient = target("uds:/tmp/cc-socks/48212.sock", {}, [DEV, VALIDATOR])
+
+    # Assert
+    assert recipient == "lab-1-validator"
+
+
+def test_should_resolve_a_unique_prefix_when_one_session_matches():
+    # Arrange
+    target = message_recipient
+
+    # Act
+    recipient = target("lab-1-va", {}, [DEV, VALIDATOR])
+
+    # Assert
+    assert recipient == "lab-1-validator"
+
+
+def test_should_resolve_a_session_id_prefix_when_the_dashes_are_left_out():
+    # Arrange
+    target = message_recipient
+
+    # Act
+    recipient = target(DEV.session_id.replace("-", "")[:12], {}, [DEV, VALIDATOR])
+
+    # Assert
+    assert recipient == "lab-1-dev"
+
+
+def test_should_answer_none_when_a_prefix_matches_two_sessions():
+    # Arrange
+    target = message_recipient
+
+    # Act
+    recipient = target("lab-1-", {}, [DEV, VALIDATOR])
+
+    # Assert
+    assert recipient is None
+
+
+def test_should_prefer_the_display_name_when_a_name_and_an_id_match():
+    # Arrange
+    target = message_recipient
+
+    # Act
+    recipient = target("lab-1-dev", {"lab-1-dev": "po"}, [DEV])
+
+    # Assert
+    assert recipient == "po"
+
+
+def test_should_answer_none_when_to_is_the_claude_subagent_id_a1f1fd86d406e0b51():
+    # Arrange: probe 5's 17-hex Claude Code subagent id, which no registry field holds.
+    target = message_recipient
+
+    # Act
+    recipient = target("a1f1fd86d406e0b51", {}, [DEV, VALIDATOR])
+
+    # Assert
+    assert recipient is None
+
+
+def test_should_answer_none_when_the_socket_pid_is_unknown():
+    # Arrange
+    target = message_recipient
+
+    # Act
+    recipient = target("uds:/tmp/cc-socks/99999.sock", {}, [DEV, VALIDATOR])
+
+    # Assert
+    assert recipient is None

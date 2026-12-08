@@ -16,8 +16,8 @@ from celestia.shared.domain.repositories.health_problem_repository import Health
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.rules.channel import MESSAGE, dm_channel
-from celestia.shared.domain.rules.display_names import display_name_index, pid_of_socket
-from celestia.shared.domain.rules.inbox import ITEM, inbox_log, summary
+from celestia.shared.domain.rules.display_names import display_name_index, message_recipient, pid_of_socket
+from celestia.shared.domain.rules.inbox import ITEM, NOTICE, inbox_log, notice, summary
 from celestia.shared.domain.rules.record_files import channel_file
 from celestia.utils.factory_error import FactoryError
 
@@ -25,6 +25,7 @@ LABS_LOG = "labs.jsonl"
 RUNNER = "runner"
 # One open problem: a name that does not map is the same problem however often it happens.
 UNNAMED_PROBLEM = "dm-recipient"
+HEALTH_RECORD = "registry/health.json"
 # The item kind a receiver reads from `celestia inbox` for a direct message (D10, `inbox.item`).
 MESSAGE_ITEM = "message"
 TOPIC_LIMIT = 80
@@ -37,11 +38,13 @@ class RecordSentMessageUseCase:
     """`hook.message-sent`: one `channel.message` and one inbox item for a delivered `SendMessage`.
 
     The sender is the caller the socket bound, never a field of the report. The receiver arrives as a
-    display name or as the session's inbox socket address. A value that maps to no Agent leaves no
-    record, because a DM names two fixed ids, and opens one health problem so the next `celestia status`
-    shows it instead of losing the message. The item points at the channel message and rings the same
-    wake ladder as any other inbox item, so an idle receiver starts and a wedged one leaves a row the
-    health digest can name. A Channel post goes through `PostToChannelUseCase` and keeps its own items.
+    display name, an `agent_id`, a `session_id` (whole or a unique prefix), or the session's inbox socket
+    address. A value that maps to no Agent leaves no channel message, because a DM names two fixed ids, and
+    opens one health problem plus one notice to the sender to resend by display name, so the next
+    `celestia status` shows it instead of losing the message. The item points at the channel message and
+    rings the same wake ladder as any other inbox item, so an idle receiver starts and a wedged one leaves
+    a row the health digest can name. A Channel post goes through `PostToChannelUseCase` and keeps its own
+    items.
     """
 
     def __init__(
@@ -66,9 +69,9 @@ class RecordSentMessageUseCase:
         names = self._name_index()
         if names is None:
             return ObservePresenter.replayed(MESSAGE, [])
-        receiver = names.get(request.to) or self._session_agent(request.to)
+        receiver = message_recipient(request.to, names, self._registry.sessions())
         if receiver is None:
-            self._report_unnamed(sender, request.to)
+            self._report_unnamed(sender, request)
             return ObservePresenter.replayed(MESSAGE, [])
         channel = dm_channel(sender, receiver)
         record = Record.create(
@@ -119,17 +122,8 @@ class RecordSentMessageUseCase:
             return None
         return display_name_index(term_set, self._records.records(LABS_LOG))
 
-    def _session_agent(self, address: str) -> str | None:
-        """The fixed id of the session a `uds:…/<pid>.sock` address names; None for a name or an unknown pid."""
-        pid = pid_of_socket(address)
-        if pid is None:
-            return None
-        return next(
-            (session.agent_id for session in self._registry.sessions() if session.pid == pid),
-            None,
-        )
-
-    def _report_unnamed(self, sender: str, addressed: str) -> None:
+    def _report_unnamed(self, sender: str, request: RecordSentMessageRequest) -> None:
+        addressed = request.to
         reason = (
             "no session in the registry has the pid that address names"
             if pid_of_socket(addressed) is not None
@@ -140,6 +134,25 @@ class RecordSentMessageUseCase:
             f'{sender} messaged "{addressed}", but {reason}; the message is not recorded',
             self._now(),
         )
+        self._ring_sender(sender, request)
+
+    def _ring_sender(self, sender: str, request: RecordSentMessageRequest) -> None:
+        """One notice to the sender of a lost message, and one wake; a retry writes neither again."""
+        item = notice(
+            sender,
+            f"runner:dm-recipient:{sender}:{request.session_id}:{request.to}",
+            HEALTH_RECORD,
+            "the message was not delivered; resend by display name",
+            self._now(),
+            session_id=request.session_id,
+        )
+        written = self._records.append(inbox_log(sender), item)
+        if written.id != item.id:
+            return
+        try:
+            self._bus.execute(WakeAgentCommand(sender, NOTICE))
+        except Exception as error:  # noqa: BLE001 -- the item is written; the tick rings again (D16)
+            logger.warning("%s: the dm-recipient notice wake failed: %r", sender, error)
 
 
 def _fields(channel: str, sender: str, receiver: str, text: str) -> dict[str, Any]:
