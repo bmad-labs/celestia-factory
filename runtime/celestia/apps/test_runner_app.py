@@ -27,6 +27,11 @@ from celestia.modules.delivery.usecases import execute_request_usecase
 from celestia.modules.github_writes.usecases.fakes import FakeGitHub
 from celestia.modules.help.commands import COMMAND_HANDLERS as HELP_COMMAND_HANDLERS
 from celestia.modules.metering.commands import COMMAND_HANDLERS as METERING_COMMAND_HANDLERS
+from celestia.modules.metering.usecases.handle_rate_limit_usecase import (
+    LOGIN_QUESTION,
+    REASON,
+    REASON_LOGIN,
+)
 from celestia.modules.publishing.commands import COMMAND_HANDLERS as PUBLISHING_COMMAND_HANDLERS
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.commands import COMMAND_HANDLERS as SESSIONS_COMMAND_HANDLERS
@@ -44,11 +49,14 @@ from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.config.fakes import install_config, set_key
 from celestia.shared.domain.constants.branches import READINESS_WORKTREE
+from celestia.shared.domain.entities.budget import Budget
+from celestia.shared.domain.entities.control import LOGIN_RESUMED
 from celestia.shared.domain.entities.fakes import SHA, make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, ShutdownPhase
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.budget_guard import PLAN_LIMIT, claim_refusal
 from celestia.shared.domain.rules.doorbell import line as doorbell_line
 from celestia.shared.domain.rules.record_files import agent_dir
 from celestia.shared.domain.rules.session_end import session_end_fields, session_end_request_id
@@ -1608,6 +1616,345 @@ def test_should_pause_with_the_reset_when_a_session_reports_a_rate_limit(tmp_pat
         if record.kind == "inbox.item"
     ]
     assert [record.fields["item"] for record in notices] == ["notice"]
+
+
+def test_should_pause_escalate_and_name_the_login_when_the_stop_failure_is_an_authentication_failure(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    _register_this_process(home)
+    github = FakeGitHub()
+    outside = replace(_outside(github=github), auth=FakeAuth(logged_in=False))
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
+    store = JsonSnapshotRepository(home.factory_root, FileWriteJournal(home.write_journal))
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+
+    # Act
+    result, _ = asyncio.run(
+        _call_while_serving(
+            target,
+            home,
+            "hook.stop-failure",
+            {"session_id": GUARD_SESSION, "error": "authentication_failed"},
+        )
+    )
+    # `control.status` is the User's: a caller bound to an Agent session is refused `CF201`.
+    JsonRegistryRepository(home.sessions_file).remove("review-lead")
+    status, _ = asyncio.run(_call_while_serving(target, home, "control.status", {}))
+
+    # Assert
+    assert (result["status"], result["data"]) == ("ok", {})
+    control = store.read("control.json")
+    assert control["paused"] is True
+    assert control["pause_reason"] == REASON_LOGIN
+    [problem] = JsonHealthProblemRepository(home.health_file).problems()
+    assert problem.key == "claude-login"
+    [opened] = [
+        record for record in records.records("escalations.jsonl") if record.kind == "escalation.opened"
+    ]
+    assert opened.agent == "runner"
+    assert opened.request_id.startswith("runner:claude-login:")
+    assert [issue.title for issue in github.issued] == [LOGIN_QUESTION]
+    first = status["data"]["summary"].splitlines()[0]
+    assert first.startswith("Paused.")
+    assert first.endswith(REASON_LOGIN)
+
+
+def test_should_resume_without_a_restart_when_the_tick_sees_the_login_back(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    _register_this_process(home)
+    store = JsonSnapshotRepository(home.factory_root, FileWriteJournal(home.write_journal))
+    store.replace(
+        "control.json",
+        {
+            "paused": True,
+            "holds": [],
+            "paused_at": "2026-11-02T09:12:00Z",
+            "pause_reason": REASON_LOGIN,
+        },
+    )
+    JsonHealthProblemRepository(home.health_file).add(
+        "claude-login", REASON_LOGIN, datetime(2026, 11, 2, 9, 12, tzinfo=UTC)
+    )
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+    records.append(
+        "escalations.jsonl",
+        Record.create(
+            "runner",
+            "escalation.opened",
+            "runner:claude-login:2026-11-02T09:12",
+            {
+                "issue": 57,
+                "escalation_kind": "rescue",
+                "question": LOGIN_QUESTION,
+                "context": "The login was lost.",
+                "options": ["I ran `celestia login`", "Leave the Factory paused"],
+                "recommendation": "Run `celestia login`.",
+                "default": "The Factory stays paused.",
+                "default_safe": True,
+                "deadline": "2026-11-03T09:12:00Z",
+            },
+            datetime(2026, 11, 2, 9, 12, tzinfo=UTC),
+        ),
+    )
+    before = [entry.session_id for entry in JsonRegistryRepository(home.sessions_file).sessions()]
+    github = FakeGitHub()
+    outside = replace(_outside(github=github), auth=FakeAuth(logged_in=True))
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
+
+    # Act
+    target.timers["tick"].fire()
+
+    # Assert
+    assert store.read("control.json")["paused"] is False
+    assert JsonHealthProblemRepository(home.health_file).problems() == []
+    assert github.closed == [57]
+    assert [(number, "The login is back" in body) for number, body, _ in github.commented] == [(57, True)]
+    [closed] = [
+        record for record in records.records("escalations.jsonl") if record.kind == "escalation.closed"
+    ]
+    assert closed.fields["outcome"] == LOGIN_RESUMED
+    after = [entry.session_id for entry in JsonRegistryRepository(home.sessions_file).sessions()]
+    assert after == before
+
+
+def test_should_keep_the_user_pause_when_the_login_comes_back(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    _register_this_process(home)
+    store = JsonSnapshotRepository(home.factory_root, FileWriteJournal(home.write_journal))
+    store.replace(
+        "control.json",
+        {
+            "paused": True,
+            "holds": [],
+            "paused_at": "2026-11-02T09:12:00Z",
+            "pause_reason": "User asked",
+        },
+    )
+    JsonHealthProblemRepository(home.health_file).add(
+        "claude-login", REASON_LOGIN, datetime(2026, 11, 2, 9, 12, tzinfo=UTC)
+    )
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+    records.append(
+        "escalations.jsonl",
+        Record.create(
+            "runner",
+            "escalation.opened",
+            "runner:claude-login:2026-11-02T09:12",
+            {
+                "issue": 57,
+                "escalation_kind": "rescue",
+                "question": LOGIN_QUESTION,
+                "context": "The login was lost.",
+                "options": ["I ran `celestia login`", "Leave the Factory paused"],
+                "recommendation": "Run `celestia login`.",
+                "default": "The Factory stays paused.",
+                "default_safe": True,
+                "deadline": "2026-11-03T09:12:00Z",
+            },
+            datetime(2026, 11, 2, 9, 12, tzinfo=UTC),
+        ),
+    )
+    outside = replace(_outside(github=FakeGitHub()), auth=FakeAuth(logged_in=True))
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
+
+    # Act
+    target.timers["tick"].fire()
+
+    # Assert
+    control = store.read("control.json")
+    assert control["paused"] is True
+    assert control["pause_reason"] == "User asked"
+    assert JsonHealthProblemRepository(home.health_file).problems() == []
+    closed = [record for record in records.records("escalations.jsonl") if record.kind == "escalation.closed"]
+    assert len(closed) == 1
+
+
+def test_should_keep_the_plan_pause_as_a_login_pause_when_the_reset_arrives_logged_out(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    store = JsonSnapshotRepository(home.factory_root, FileWriteJournal(home.write_journal))
+    store.replace(
+        "control.json",
+        {
+            "paused": True,
+            "holds": [],
+            "paused_at": "2026-11-02T09:00:00Z",
+            "pause_reason": REASON,
+        },
+    )
+    store.replace(
+        "budget.json",
+        {
+            "day": "2026-11-02",
+            "budget_usd": 80.0,
+            "spent_usd": 1.0,
+            "by_role": {},
+            "guard": "rate-limited",
+            "rate_limited_until": "2026-11-02T09:05:00Z",
+            "updated_at": "2026-11-02T09:00:00Z",
+        },
+    )
+    JsonHealthProblemRepository(home.health_file).add(
+        "claude-login", REASON_LOGIN, datetime(2026, 11, 2, 9, 6, tzinfo=UTC)
+    )
+    outside = replace(_outside(), auth=FakeAuth(logged_in=False))
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
+
+    # Act
+    target.timers["tick"].fire()
+    status, _ = asyncio.run(_call_while_serving(target, home, "control.status", {}))
+
+    # Assert
+    assert store.read("control.json")["pause_reason"] == REASON_LOGIN
+    first = status["data"]["summary"].splitlines()[0]
+    assert first.startswith("Paused.")
+    assert first.endswith(REASON_LOGIN)
+
+
+def test_should_keep_the_login_pause_when_the_tick_sees_the_login_back_under_a_plan_wait(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    store = JsonSnapshotRepository(home.factory_root, FileWriteJournal(home.write_journal))
+    store.replace(
+        "control.json",
+        {
+            "paused": True,
+            "holds": [],
+            "paused_at": "2026-11-02T09:00:00Z",
+            "pause_reason": REASON_LOGIN,
+        },
+    )
+    store.replace(
+        "budget.json",
+        {
+            "day": "2026-11-02",
+            "budget_usd": 80.0,
+            "spent_usd": 1.0,
+            "by_role": {},
+            "guard": "rate-limited",
+            "rate_limited_until": "2099-01-01T00:00:00Z",
+            "updated_at": "2026-11-02T09:00:00Z",
+        },
+    )
+    JsonHealthProblemRepository(home.health_file).add(
+        "claude-login", REASON_LOGIN, datetime(2026, 11, 2, 9, 6, tzinfo=UTC)
+    )
+    outside = replace(_outside(), auth=FakeAuth(logged_in=True))
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
+
+    # Act
+    target.timers["tick"].fire()
+    status, _ = asyncio.run(_call_while_serving(target, home, "control.status", {}))
+
+    # Assert
+    control = store.read("control.json")
+    assert (control["paused"], control["pause_reason"]) == (True, REASON)
+    budget = Budget.from_document(store.read("budget.json"))
+    assert claim_refusal(budget, paused=control["paused"]) is not None
+    lines = status["data"]["summary"].splitlines()
+    assert lines[0].endswith(REASON)
+    assert "Guard on: rate limited" in lines[1]
+
+
+def test_should_pause_for_the_login_when_the_tick_resets_a_plan_wait_logged_out(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    store = JsonSnapshotRepository(home.factory_root, FileWriteJournal(home.write_journal))
+    store.replace(
+        "control.json",
+        {
+            "paused": True,
+            "holds": [],
+            "paused_at": "2026-11-02T09:00:00Z",
+            "pause_reason": REASON,
+        },
+    )
+    store.replace(
+        "budget.json",
+        {
+            "day": "2026-11-02",
+            "budget_usd": 80.0,
+            "spent_usd": 1.0,
+            "by_role": {},
+            "guard": "rate-limited",
+            "rate_limited_until": "2026-11-02T09:05:00Z",
+            "updated_at": "2026-11-02T09:00:00Z",
+        },
+    )
+    outside = replace(_outside(), auth=FakeAuth(logged_in=False))
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
+
+    # Act
+    target.timers["tick"].fire()
+    status, _ = asyncio.run(_call_while_serving(target, home, "control.status", {}))
+
+    # Assert
+    assert store.read("control.json")["pause_reason"] == REASON_LOGIN
+    first = status["data"]["summary"].splitlines()[0]
+    assert first.startswith("Paused.")
+    assert first.endswith(REASON_LOGIN)
+
+
+def test_should_name_the_login_over_a_plan_pause_and_keep_the_plan_guard(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    _register_this_process(home)
+    store = JsonSnapshotRepository(home.factory_root, FileWriteJournal(home.write_journal))
+    store.replace(
+        "control.json",
+        {
+            "paused": True,
+            "holds": [],
+            "paused_at": "2026-11-02T09:00:00Z",
+            "pause_reason": REASON,
+        },
+    )
+    store.replace(
+        "budget.json",
+        {
+            "day": "2026-11-02",
+            "budget_usd": 80.0,
+            "spent_usd": 1.0,
+            "by_role": {},
+            "guard": "rate-limited",
+            "rate_limited_until": "2099-01-01T00:00:00Z",
+            "five_hour": {"used_pct": 100.0, "resets_at": "2099-01-01T00:00:00Z"},
+            "updated_at": "2026-11-02T09:00:00Z",
+        },
+    )
+    outside = replace(_outside(), auth=FakeAuth(logged_in=False))
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
+
+    # Act
+    asyncio.run(
+        _call_while_serving(
+            target,
+            home,
+            "hook.stop-failure",
+            {"session_id": GUARD_SESSION, "error": "authentication_failed"},
+        )
+    )
+    JsonRegistryRepository(home.sessions_file).remove("review-lead")
+    status, _ = asyncio.run(_call_while_serving(target, home, "control.status", {}))
+
+    # Assert
+    assert store.read("control.json")["pause_reason"] == REASON_LOGIN
+    budget = Budget.from_document(store.read("budget.json"))
+    assert claim_refusal(budget, paused=False) == PLAN_LIMIT
+    first = status["data"]["summary"].splitlines()[0]
+    assert first.endswith(REASON_LOGIN)
 
 
 def test_should_sum_the_meter_files_into_budget_when_the_tick_runs(tmp_path, monkeypatch):

@@ -151,3 +151,106 @@ def test_should_record_the_senders_words_when_pause_runs_for_another_reason():
     notice = records.appended[0][1]
     assert notice.fields["summary"] == "Wait for the reset."
     assert notice.request_id == "runner:notice:rate-limit:2026-11-02T09:00"
+
+
+def test_should_keep_the_user_reason_when_a_runner_handover_asks_to_replace_it():
+    # Arrange
+    snapshots = FakeSnapshots(
+        {
+            "control.json": {
+                "paused": True,
+                "holds": [],
+                "paused_at": "2026-11-02T08:00:00Z",
+                "pause_reason": "User asked",
+            }
+        }
+    )
+    target = _target(snapshots)
+    terms = PauseTerms(
+        "claude-login", "Claude Code is not logged in.", "Wait for the login.", replace_existing=True
+    )
+
+    # Act
+    target.execute(PauseFactoryRequest(), terms)
+
+    # Assert
+    assert snapshots.documents["control.json"]["pause_reason"] == "User asked"
+
+
+def test_should_keep_the_user_reason_when_a_runner_pause_comes_second():
+    # Arrange
+    snapshots = FakeSnapshots(
+        {
+            "control.json": {
+                "paused": True,
+                "holds": [],
+                "paused_at": "2026-11-02T08:00:00Z",
+                "pause_reason": "User asked",
+            }
+        }
+    )
+    target = _target(snapshots)
+    terms = PauseTerms("claude-login", "Claude Code is not logged in.", "Wait for the login.")
+
+    # Act
+    target.execute(PauseFactoryRequest(), terms)
+
+    # Assert
+    assert snapshots.documents["control.json"]["pause_reason"] == "User asked"
+
+
+def test_should_overwrite_a_login_reason_when_the_user_pauses_during_it():
+    # Arrange
+    snapshots = FakeSnapshots(
+        {
+            "control.json": {
+                "paused": True,
+                "holds": [],
+                "paused_at": "2026-11-02T08:00:00Z",
+                "pause_reason": "Claude Code is not logged in.",
+            }
+        }
+    )
+    target = _target(snapshots)
+
+    # Act
+    target.execute(PauseFactoryRequest())
+
+    # Assert
+    assert snapshots.documents["control.json"]["pause_reason"] == "User asked"
+
+
+def test_should_write_the_same_reason_once_when_the_same_pause_runs_twice():
+    # Arrange
+    snapshots = FakeSnapshots()
+    target = _target(snapshots)
+    terms = PauseTerms("claude-login", "Claude Code is not logged in.", "Wait for the login.")
+
+    # Act
+    target.execute(PauseFactoryRequest(), terms)
+    target.execute(PauseFactoryRequest(), terms)
+
+    # Assert
+    assert snapshots.documents["control.json"]["pause_reason"] == "Claude Code is not logged in."
+
+
+def test_should_keep_the_plan_reason_when_the_login_pauses_second():
+    # Arrange
+    snapshots = FakeSnapshots(
+        {
+            "control.json": {
+                "paused": True,
+                "holds": [],
+                "paused_at": "2026-11-02T08:00:00Z",
+                "pause_reason": "The plan rate limit was reached.",
+            }
+        }
+    )
+    target = _target(snapshots)
+    terms = PauseTerms("claude-login", "Claude Code is not logged in.", "Wait for the login.")
+
+    # Act
+    target.execute(PauseFactoryRequest(), terms)
+
+    # Assert
+    assert snapshots.documents["control.json"]["pause_reason"] == "The plan rate limit was reached."

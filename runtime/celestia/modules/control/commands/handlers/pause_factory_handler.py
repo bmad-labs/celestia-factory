@@ -15,5 +15,5 @@ class PauseFactoryHandler:
         self._pause_factory = pause_factory
 
     def execute(self, command: PauseFactoryCommand) -> FactoryStatusPresenter:
-        terms = PauseTerms(command.scope, command.reason, command.notice)
+        terms = PauseTerms(command.scope, command.reason, command.notice, command.replace_existing)
         return self._pause_factory.execute(PauseFactoryRequest(), terms)

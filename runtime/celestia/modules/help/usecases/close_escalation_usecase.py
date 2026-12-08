@@ -4,17 +4,21 @@ from datetime import UTC, datetime
 from celestia.modules.help.models.presenters.escalation_presenter import EscalationPresenter
 from celestia.modules.help.models.requests.close_escalation_request import CloseEscalationRequest
 from celestia.shared.domain.apis.github_api import GitHubApi
+from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.escalation_status import EscalationStatus
+from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.rules.escalation import (
     CLOSED,
     ESCALATION_LOG,
+    RUNNER,
     closed_record,
     escalations_from,
     issue_url,
     may_escalate,
 )
+from celestia.shared.domain.rules.github_writes import comment_once
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -75,6 +79,61 @@ class CloseEscalationUseCase:
             ESCALATION_LOG,
             closed_record(escalation, request.agent_id, request.outcome, request.request_id, self._now()),
         )
+        return EscalationPresenter(escalation.id, escalation.issue, issue_url(self._repo, escalation.issue))
+
+    def close_resolved(
+        self, opened_request_id: str, request_id: str, outcome: str
+    ) -> EscalationPresenter | None:
+        """Close the Escalation the runner opened when its cause cleared.
+
+        The question may be unanswered, so this path does not reuse `CLOSABLE`: it is the runner's own
+        Escalation, and the cause is a fact the runner saw, not the User's answer. The comment comes
+        before the close and carries the request id, so a retry writes neither one twice.
+        """
+        earlier = self._records.find_by_request_id(ESCALATION_LOG, request_id)
+        if earlier is not None:
+            return self._closed_again(earlier, opened_request_id, request_id, outcome)
+        opened = self._records.find_by_request_id(ESCALATION_LOG, opened_request_id)
+        if opened is None:
+            return None
+        escalation = Escalation.of(opened)
+        if escalation.opener != RUNNER:
+            raise FactoryError(
+                ErrorCode.NOT_OWNER, f"Escalation {escalation.id} is not the runner's to close"
+            )
+        comment_once(
+            self._github,
+            escalation.issue,
+            "issue",
+            outcome,
+            RUNNER,
+            Role.OPERATIONS_DIRECTOR,
+            RUNNER,
+            request_id,
+        )
+        self._github.close_issue(escalation.issue)
+        self._records.append(
+            ESCALATION_LOG, closed_record(escalation, RUNNER, outcome, request_id, self._now())
+        )
+        return EscalationPresenter(escalation.id, escalation.issue, issue_url(self._repo, escalation.issue))
+
+    def _closed_again(
+        self, earlier: Record, opened_request_id: str, request_id: str, outcome: str
+    ) -> EscalationPresenter:
+        """The first close of a retried call; a reused request id with other input is `CF104`."""
+        opened = self._records.find_by_request_id(ESCALATION_LOG, opened_request_id)
+        if (
+            earlier.kind != CLOSED
+            or earlier.agent != RUNNER
+            or opened is None
+            or earlier.fields.get("escalation_id") != opened.id
+            or earlier.fields.get("outcome") != outcome
+        ):
+            raise FactoryError(
+                ErrorCode.REQUEST_ID_REUSED,
+                f"{ESCALATION_LOG}: request id {request_id} was used with different input",
+            )
+        escalation = Escalation.of(opened)
         return EscalationPresenter(escalation.id, escalation.issue, issue_url(self._repo, escalation.issue))
 
     def _answer_again(self, earlier: Record, request: CloseEscalationRequest) -> EscalationPresenter:

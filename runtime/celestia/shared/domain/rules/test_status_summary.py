@@ -71,6 +71,27 @@ def test_should_say_paused_and_name_the_guard_when_the_factory_waits():
     )
 
 
+def test_should_name_the_lost_login_in_the_first_line_when_paused_for_the_login():
+    # Arrange
+    target = summarize
+
+    # Act
+    result = target(
+        "paused",
+        [AgentState.IDLE] * 6,
+        EMPTY,
+        0.08,
+        BudgetGuard.NORMAL,
+        1,
+        1,
+        "Claude Code is not logged in; run `celestia login`.",
+    )
+
+    # Assert
+    assert result.splitlines()[0] == ("Paused. 6 idle. Claude Code is not logged in; run `celestia login`.")
+    assert result.splitlines()[1].endswith("1 health problem.")
+
+
 def test_should_name_the_blocked_agent_and_its_tab_when_one_agent_needs_a_look():
     # Arrange
     target = summarize
