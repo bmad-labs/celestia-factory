@@ -126,18 +126,18 @@ step needs the User (the browser sign-in).
 
 ## Verification
 
-Round 6 head `50a315dc`, baseline `37b5ebaf`. Gates at that head, in `AGENTS.md` section 9 order:
+Round 7 head `bee4b021`, baseline `37b5ebaf`. Gates at that head, in `AGENTS.md` section 9 order:
 
 1. `ruff format --check` — `1183 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7283 passed in 437.10s (0:07:17)`.
+3. `pytest` — `7286 passed in 435.41s (0:07:15)`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
 
-Earlier heads: round 5 `a5b5a40a` (`1183`, pass, `7273 passed`, 37), round 4 `13cc84b8` (`1183`,
-pass, `7266 passed`, 37), round 3 `a58a90d8` (`1183`, pass, `7262 passed`, 37), round 2 `b8bc03b9`
-(`1183`, pass, `7265 passed`, 37), round 1 code `e8f9d909` (`1182`, pass, `7244 passed`, 37). The
-intermediate head `8e855762` had an unsorted import block (`I001`); it was never a gate head, and the
-block is sorted at this head.
+Earlier heads: round 6 `50a315dc` (`1183`, pass, `7283 passed`, 37), round 5 `a5b5a40a` (`1183`,
+pass, `7273 passed`, 37), round 4 `13cc84b8` (`1183`, pass, `7266 passed`, 37), round 3 `a58a90d8`
+(`1183`, pass, `7262 passed`, 37), round 2 `b8bc03b9` (`1183`, pass, `7265 passed`, 37), round 1
+code `e8f9d909` (`1182`, pass, `7244 passed`, 37). The intermediate head `8e855762` had an unsorted
+import block (`I001`); it was never a gate head, and the block is sorted.
 
 AC 1: `test_handle_rate_limit_usecase.py` 13 passed, six added. Red before the branch: the old warning
 path returned `bus.commands == []`. The app-level
@@ -165,15 +165,16 @@ pause, so the status names the login while the plan guard still refuses claims. 
 one table, `ControlState.resume_decision(released_reason, budget_guard, auth)`: the login back with no
 guard resumes and closes with the resumed words; a plan or budget guard keeps the pause, rewrites the
 reason to the guard's own, and closes with the guard words; a lost login hands a plan pause over; an
-unreadable state never resumes. Both release paths call it, and the close comment is chosen from the
-state the tick leaves, including a resume an earlier release made. The rate-limit reset reads the
-login even with no outage record, so a logged-out reset pauses for the login instead of reporting
-Running. A manual resume clears the pause, and the next tick still cleans up. The "Leave the Factory
-paused" choice writes a User pause, and only the option's exact label counts as that choice (not a
-paraphrase or a negation). The health problem and the Escalation key share one start time, so one
-outage opens one Escalation; the close retry uses the recorded key even after the first close failed.
-The reason values stay plain prose (`User asked`, the login sentence, the plan sentence, the budget
-sentence); the login scope is `claude-login`.
+unreadable state never resumes. Both release paths call it, and the close comment is chosen from the state the tick leaves: the running
+words when the Factory was already unpaused, the resumed words when this tick resumed it, the stay
+words otherwise. The rate-limit reset reads the login even with no outage record, so a logged-out reset
+pauses for the login instead of reporting Running. A manual resume clears the pause, and the next tick
+still cleans up. The "Leave the Factory paused" choice writes a User pause; the answer matches the
+known option label on word boundaries or its keep paraphrase, and a negation is no instruction (the
+decision record carries no option id). The health problem and the Escalation key share one start time,
+so one outage opens one Escalation; the close retry uses the recorded key even after the first close
+failed. The reason values stay plain prose (`User asked`, the login sentence, the plan sentence, the
+neutral budget guard sentence); the login scope is `claude-login`.
 
 UAT: **NOT RUN.** `TC-9.28-01` needs `factory-lab` and its last scenario needs the User at the browser;
 this build ran no VM. The case and the test-plan row need no edit.

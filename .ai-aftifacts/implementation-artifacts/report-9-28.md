@@ -494,5 +494,49 @@ literals are pinned exactly.
 - The keep-paused choice is the option label, not an id; the decision contract has no option id.
 - UAT `TC-9.28-01` still NOT RUN.
 
+## Round 7
+
+Base: `aecbb1f0`. Head: `bee4b0211667324ecb5a797a5f3dce671a129401` on
+`story/9-28-a-lost-claude-login-pauses-the-factory`.
+
+Rows fixed:
+
+1. **M1 — the comment after a manual resume.** The login release now picks:
+   `LOGIN_RUNNING` when the state it reads is already unpaused (a manual resume before the tick);
+   `LOGIN_RESUMED` when this release or the same tick's rate-limit release resumed it; the decision's
+   stay text otherwise. `LOGIN_RUNNING = "The login is back; the Factory is running."`. Test:
+   `test_should_say_the_factory_is_running_when_a_manual_resume_preceded_the_tick`; the
+   "pause ended another way" cleanup test now pins the running text too.
+2. **M2 — the keep-paused match.** There is still no option id in `P_DECISION` (the record carries
+   `user_words`), so the match is the known label on word boundaries, plus the keep paraphrase
+   (`keep|leave|stay|hold` … `paused`), with a negator before the choice rejected ("do not …",
+   "never", "no") and "unpaused" rejected because `unpaused` holds no whole `paused` word. Tests: exact
+   label, upper case, wrapped label, paraphrase, negation, "unpaused", and unrelated text.
+3. **Low — the budget reason.** `BUDGET_PAUSE_REASON` is now
+   `"The budget guard is on; the Factory waits for the next day or the User."`, which is true at a
+   90 % claims-stopped guard. Pinned by
+   `test_should_name_the_budget_guard_without_claiming_the_budget_is_spent`; the guard table keeps
+   using it for `claims-stopped` and `steps-stopped`.
+
+`LOGIN_RUNNING` joins the pinned close-comment literals.
+
+### Round 7 gates
+
+`AGENTS.md` §9, in order, on `bee4b021`:
+
+| Command | Result |
+| --- | --- |
+| `ruff format --check` | 1183 files already formatted |
+| `ruff check` | All checks passed |
+| `pytest` | 7286 passed in 435.41 s |
+| `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
+
+### Round 7 open
+
+- Z7 still needs the `CloseEscalationCommand` design row.
+- The keep-paused choice is matched from text; an option id in the decision contract would make it
+  exact.
+- UAT `TC-9.28-01` still NOT RUN.
+
 
 
