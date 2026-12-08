@@ -86,12 +86,13 @@ change which packages are flagged.
 
 ## Verification
 
-Story commit `8d687c95`, round-2 fix `7b5e8741`, round-3 fix `e84a8d84`, baseline `37b5ebaf`. Gates at
-`e84a8d84`, in `AGENTS.md` section 9 order:
+Story commit `8d687c95`, round-2 fix `7b5e8741`, round-3 fix `e84a8d84`, round-4 tests `a5af023e`,
+baseline `37b5ebaf`. Gates at `a5af023e`, in `AGENTS.md` section 9 order:
 
 1. `ruff format --check` — `1182 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7246 passed in 724.81s (0:12:04)`.
+3. `pytest` — `7248 passed, 6 warnings in 927.38s (0:15:27)`. The warnings are pytest's own temp-dir
+   cleanup in an unrelated test.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
 
 AC 1: `test_silver_review.py` 41 passed. The issue #138 input (20 flags on `uv.lock`) builds a
@@ -99,13 +100,13 @@ AC 1: `test_silver_review.py` 41 passed. The issue #138 input (20 flags on `uv.l
 prints `… and 117 more`. A 2 000-flag comment stays at 64 987 characters, one closed fence, the marker
 before the quote and `ACTION` last. A 500-flag path whose quote is 25 000 characters keeps one fence and
 409 flag lines. A quote of exactly 2 000 characters is kept whole; one character more is cut to 2 000.
-A later path still prints when the group before it does not fit.
+A multi-line quote of 2 001 characters ends on a whole line plus `…`.
 `test_execute_request_usecase.py -k "silver or grade"` 55 passed;
 `test_open_escalation_usecase.py` 12 passed.
 
-AC 2: `test_risk_flags.py` 54 passed; 19 flags, none names `todo`, a registry package added beside the
-root still flags, a numeric lock version is stringified, a non-scalar version is skipped, and a
-workspace sibling stays flagged (Q2 (a)).
+AC 2: `test_risk_flags.py` 56 passed; 19 flags, none names `todo`, a registry package added beside the
+root still flags, a numeric lock version is stringified, a non-scalar version is skipped in `uv.lock`
+and in both `package-lock.json` forms, and a workspace sibling stays flagged (Q2 (a)).
 
 UAT: **NOT RUN.** `TC-9.25-01-the-silver-ask-reads-in-30-seconds.md` needs `factory-lab`; this build ran
 no VM. The case needs no edit: it expects one fence, fewer than 9 260 characters and 19 flags, which
