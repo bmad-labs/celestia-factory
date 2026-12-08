@@ -3,7 +3,7 @@
 import logging
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
-from pathlib import PurePosixPath
+from pathlib import Path
 
 from celestia.modules.clocks.models.requests.sweep_obligations_request import (
     SweepObligationsRequest,
@@ -12,8 +12,9 @@ from celestia.modules.clocks.models.responses.clock_response import ClockRespons
 from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.bus.command_bus import CommandBus
-from celestia.shared.common.utils.dispatch_refusals import DispatchRefusals
 from celestia.shared.domain.apis.clock_api import ClockApi
+from celestia.shared.domain.apis.git_api import GitApi
+from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
 from celestia.shared.domain.entities.obligation import HEALTH, OBLIGATION_RECORD, Obligation
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.escalation_kind import EscalationKind
@@ -31,6 +32,7 @@ from celestia.shared.domain.rules.health_digest import (
 )
 from celestia.shared.domain.rules.inbox import NOTICE, inbox_log, notice, summary
 from celestia.shared.domain.rules.obligations import open_obligations, overdue_actions
+from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX
 from celestia.shared.files.repositories.obligation_logs import read_obligation_logs
 from celestia.utils.factory_error import FactoryError
 
@@ -44,6 +46,7 @@ SETTLES = {
     "reviewing": "record a review verdict",
     "grading": "move the run on",
     "parked": "move the run on",
+    "plan": "open the Plan PR for the next unit",
 }
 
 
@@ -56,9 +59,7 @@ class SweepObligationsUseCase:
     opens. Every write is keyed, so a replayed loop writes nothing twice; one failing row never stops the
     others.
 
-    The ledger is rebuilt from files each loop, so a restart keeps the same keys, owners and deadlines. Only
-    the count of refused dispatches is in memory, so a restart delays the claimed row's first ring by up to
-    `dispatch_refusal_loops` loops.
+    The ledger is rebuilt from files each loop, so a restart keeps the same keys, owners and deadlines.
     """
 
     def __init__(
@@ -69,7 +70,9 @@ class SweepObligationsUseCase:
         config: ConfigRepository,
         bus: CommandBus,
         clock: ClockApi,
-        refusals: DispatchRefusals,
+        git: GitApi,
+        gate: Path,
+        repo_slug: str,
     ) -> None:
         self._records = records
         self._registry = registry
@@ -77,7 +80,9 @@ class SweepObligationsUseCase:
         self._config = config
         self._bus = bus
         self._clock = clock
-        self._refusals = refusals
+        self._git = git
+        self._gate = gate
+        self._repo_slug = repo_slug
 
     def execute(self, request: SweepObligationsRequest) -> ClockResponse:
         now = self._clock.now()
@@ -93,8 +98,14 @@ class SweepObligationsUseCase:
             logger.warning("registry/sessions.json did not read; the sweep waits: %s", error)
             return ClockResponse(())
         names = {session.agent_id: session.display_name for session in sessions}
-        refusals = {story: self._refusals.count(story) for story in _stories(logs)}
-        obligations = open_obligations(logs, sessions, settings, now, refusals)
+        obligations = open_obligations(
+            logs,
+            sessions,
+            settings,
+            now,
+            plan_present=self._plan_present(),
+            repo=self._repo_slug,
+        )
         by_key = {row.key: row for row in obligations}
         done = _done_actions(logs.get(OBLIGATIONS, ()))
         woken: list[str] = []
@@ -109,6 +120,16 @@ class SweepObligationsUseCase:
                 logger.warning("%s: the obligation action failed: %r", row.key, error)
         self._maintain_health(obligations, now, names)
         return ClockResponse(tuple(dict.fromkeys(woken)))
+
+    def _plan_present(self) -> bool:
+        """True when `staging`'s head holds the plan; a read fault counts as present, so it rings nobody."""
+        try:
+            return PLAN_INDEX in self._git.ls_tree(self._gate, REMOTE_STAGING_BRANCH)
+        except (FactoryError, OSError) as error:
+            logger.warning(
+                "the plan at %s did not read; the plan row waits: %s", REMOTE_STAGING_BRANCH, error
+            )
+            return True
 
     def _act(self, row: Obligation, action, now: datetime, names: Mapping[str, str]) -> bool:
         if action.kind == HEALTH:
@@ -245,9 +266,11 @@ class SweepObligationsUseCase:
 
 
 def _row_state(key: str) -> str:
-    """The state segment of an obligation key, or `item` for an inbox item."""
+    """The state segment of an obligation key, or `item`/`plan` for the two keys without one."""
     if key.startswith("item:"):
         return "item"
+    if key.startswith("plan:"):
+        return "plan"
     parts = key.split(":")
     return parts[2] if len(parts) >= 4 else ""
 
@@ -261,11 +284,3 @@ def _done_actions(records: Sequence[Record]) -> dict[str, list[Record]]:
         if isinstance(key, str):
             done.setdefault(key, []).append(record)
     return done
-
-
-def _stories(logs: Mapping[str, Sequence[Record]]) -> set[str]:
-    return {
-        PurePosixPath(path).parent.name
-        for path in logs
-        if PurePosixPath(path).name == "state.jsonl" and PurePosixPath(path).parent.parent.name == "runs"
-    }

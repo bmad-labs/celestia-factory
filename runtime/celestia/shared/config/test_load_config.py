@@ -778,6 +778,18 @@ def test_should_read_the_timeouts_table_when_factory_toml_holds_one(node_config)
     ) == (7, 21, 9)
 
 
+def test_should_read_claim_wait_min_and_plan_wait_min_when_timeouts_set_them(node_config):
+    # Arrange
+    with (node_config / "factory.toml").open("a", encoding="utf-8") as file:
+        file.write("\n[timeouts]\nclaim_wait_min = 12\nplan_wait_min = 18\n")
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    assert (config.factory.timeouts.claim_wait_min, config.factory.timeouts.plan_wait_min) == (12, 18)
+
+
 def test_should_keep_rd_1_defaults_when_factory_toml_holds_no_timeouts_table(node_config):
     # Arrange
     text = (node_config / "factory.toml").read_text(encoding="utf-8")

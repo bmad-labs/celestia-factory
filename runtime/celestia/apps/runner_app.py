@@ -221,7 +221,6 @@ from celestia.shared.api.impl.system_clock_api import SystemClockApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.api.impl.unix_socket_messaging_api import UnixSocketMessagingApi
 from celestia.shared.bus.command_bus import CommandBus
-from celestia.shared.common.utils.dispatch_refusals import DispatchRefusals
 from celestia.shared.config.toml_config_repository import TomlConfigRepository
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.claude_auth_api import ClaudeAuthApi
@@ -506,8 +505,6 @@ def build_runner(
     # One command bus per runner process; every module's handlers are on it. The publishing loop sends
     # `SyncBoardCommand` through it, so it exists before the timers are registered.
     bus = CommandBus()
-    # One refusal counter for the dispatch handler and the obligation sweep; a restart starts it at 0.
-    refusals = DispatchRefusals()
 
     def config_is_good(config: Config) -> None:
         """Close the `config` problem; register the publishing entries if an invalid config kept them out."""
@@ -593,7 +590,6 @@ def build_runner(
         resume,
         runtime,
         bus,
-        refusals,
         grade_readiness,
         epic_restart,
         meters,
@@ -669,7 +665,9 @@ def build_runner(
         config_repository,
         bus,
         outside.clock(records),
-        refusals,
+        outside.git,
+        home.gate,
+        repo.slug,
     )
     run_health_digest = RunHealthDigestUseCase(
         records,
@@ -922,7 +920,6 @@ def _command_handlers(
     resume: ResumeFactoryUseCase,
     runtime: FileRuntimeRepository,
     bus: CommandBus,
-    refusals: DispatchRefusals,
     grade_readiness: GradeReadinessUseCase,
     epic_restart: EpicRestartUseCase,
     meters: FileMeterRepository,
@@ -979,7 +976,6 @@ def _command_handlers(
                 bus,
                 home,
             ),
-            refusals,
         ),
         GradeReadinessHandler: GradeReadinessHandler(grade_readiness),
         ParkStoryHandler: ParkStoryHandler(ParkStoryUseCase(snapshots, sessions.registry, bus)),

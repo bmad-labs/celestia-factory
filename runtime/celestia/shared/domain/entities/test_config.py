@@ -338,8 +338,8 @@ def test_should_load_the_obligation_waits_when_timeouts_omits_them(tmp_path):
     partial = loader.load_config(config_directory, validator).factory.timeouts
 
     # Assert
-    assert _obligation_waits(without) == (10, 10, 10, 3, 30, 10, 30, 2, 30)
-    assert _obligation_waits(partial) == (4, 10, 10, 3, 30, 10, 30, 2, 30)
+    assert _obligation_waits(without) == (10, 10, 10, 3, 30, 10, 30, 2, 30, 10, 15)
+    assert _obligation_waits(partial) == (4, 10, 10, 3, 30, 10, 30, 2, 30, 10, 15)
 
 
 def _obligation_waits(timeouts: TimeoutSettings) -> tuple[int, ...]:
@@ -353,4 +353,6 @@ def _obligation_waits(timeouts: TimeoutSettings) -> tuple[int, ...]:
         timeouts.parked_wait_min,
         timeouts.rering_cap,
         timeouts.escalate_after_min,
+        timeouts.claim_wait_min,
+        timeouts.plan_wait_min,
     )

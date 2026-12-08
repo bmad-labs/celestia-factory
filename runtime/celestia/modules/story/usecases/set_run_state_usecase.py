@@ -131,7 +131,7 @@ class SetRunStateUseCase:
         self._cost(request, record)
         if request.to is CLAIM:
             self._look_ahead(request.story_id)
-            self._dispatch(request)
+            self._dispatch(request, record.id)
         elif request.to is PARKED:
             if after.lab_id is not None:
                 self._park(request.story_id, after.lab_id)
@@ -198,16 +198,75 @@ class SetRunStateUseCase:
                 "%s: the cost reading after the %s move was not taken: %s", request.story_id, state, error
             )
 
-    def _dispatch(self, request: SetRunStateRequest) -> None:
+    def _dispatch(self, request: SetRunStateRequest, claim_id: str) -> None:
         """Send the Story's dispatch after its claim record; a refusal is the loop's to retry (D2).
 
         The record is written first, so the claim is a fact the Delivery Manager can see; answering an
-        error for a move that happened would be a lie, and `ReconcileRunsUseCase` retries the dispatch.
+        error for a move that happened would be a lie, and `ReconcileRunsUseCase` retries the dispatch. A
+        refusal because another Story's live Dev holds the Lab answers the holder's name, and the runner
+        parks the claim (D31); every other refusal leaves it for the deadline.
         """
         try:
-            self._bus.execute(DispatchStoryCommand(request.story_id, str(request.lab_id)))
+            answer = self._bus.execute(DispatchStoryCommand(request.story_id, str(request.lab_id)))
         except (FactoryError, OSError, LookupError) as error:
             logger.warning("%s: the dispatch after the claim was refused: %s", request.story_id, error)
+            return
+        refused = getattr(answer, "refused", None)
+        if refused:
+            self._park_refused_claim(request, claim_id, str(refused))
+
+    def _park_refused_claim(self, request: SetRunStateRequest, claim_id: str, refused: str) -> None:
+        """Write the runner's `claimed` → `parked` move, the DM notice and the wake, once per claim.
+
+        The park is a fact AD-6 already gives the runner, and the Delivery Manager decides the next step
+        (AD-26, no routing). Every write is keyed by this claim, so a replay writes nothing twice; a run
+        that has already moved needs no park.
+        """
+        path = record_source(RUN_STATE, story_id=request.story_id)
+        try:
+            run = Run.from_records(self._records.records(path))
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the run did not read for the park: %s", request.story_id, error)
+            return
+        if run.state is not CLAIM:
+            return
+        try:
+            after = run.move(PARKED, RUNNER)
+        except RunMoveRefused as error:
+            logger.warning("%s: the park move was refused: %s", request.story_id, error)
+            return
+        reason = f"the dispatch was refused: {refused}"
+        move_id = f"runner:park:{request.story_id}:{claim_id}"
+        if self._records.find_by_request_id(path, move_id) is None:
+            fields: dict[str, Any] = {
+                "story_id": request.story_id,
+                "from": str(run.state),
+                "to": str(after.state),
+                "lab_loop": after.lab_loop,
+                "review_cycle": after.review_cycle,
+                "reason": reason,
+            }
+            if after.lab_id is not None:
+                fields["lab_id"] = after.lab_id
+            self._records.append(path, Record.create(RUNNER, STATE_CHANGED, move_id, fields, self._now()))
+        if after.lab_id is not None:
+            self._park(request.story_id, after.lab_id)
+        self._ring_park(request.story_id, claim_id, reason)
+
+    def _ring_park(self, story_id: str, claim_id: str, reason: str) -> None:
+        """One DM `notice` naming the holder, keyed by the claim; a wake fault is logged, never raised."""
+        request_id = f"runner:park-item:{story_id}:{claim_id}"
+        log = inbox_log(DELIVERY_MANAGER)
+        if self._records.find_by_request_id(log, request_id) is not None:
+            return
+        item = notice(DELIVERY_MANAGER, request_id, claim_id, summary(reason), self._now())
+        written = self._records.append(log, item)
+        if written.id != item.id:
+            return
+        try:
+            self._bus.execute(WakeAgentCommand(DELIVERY_MANAGER, NOTICE))
+        except Exception as error:  # noqa: BLE001 -- the item is written; the re-wake check rings again
+            logger.warning("%s: the park wake failed: %r", story_id, error)
 
     def _park(self, story_id: str, lab_id: str) -> None:
         """Send the park after its record; a refusal is logged and never raised (D2).

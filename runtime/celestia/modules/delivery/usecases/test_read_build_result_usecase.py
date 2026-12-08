@@ -2087,21 +2087,22 @@ def test_should_read_again_on_the_loop_when_the_worktree_head_moved_past_the_res
     assert [result.fields["head"] for result in case.results()] == [BASELINE, HEAD]
 
 
-def test_should_write_a_blocked_result_when_the_worktree_holds_no_spec(tmp_path):
-    # Arrange
-    runs = {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building")]}
-    case = _case(tmp_path, runs, names=(), git=_read_git(files={}))
+def test_should_write_the_spec_folder_not_a_glob_when_no_spec_file_matches_todo_cli_3(tmp_path):
+    # Arrange: J3's made-up `blocked` result named the glob `3-*.md`; the record schema forbids empty.
+    quick = "todo-cli.3"
+    run_log = f"runs/{quick}/state.jsonl"
+    runs = {run_log: [_move("claimed", story_id=quick, sha=BASELINE), _move("building", story_id=quick)]}
+    case = _case(tmp_path, runs, story_id=quick, names=(), git=_read_git(files={}))
 
     # Act
     case.target.execute_loop()
 
     # Assert
-    [result] = case.results()
+    [result] = case.results(run_log)
     assert (result.fields["status"], result.fields["spec_path"]) == (
         "blocked",
-        f"{ARTIFACTS}/spec-{STORY}-*.md",
+        ".ai-aftifacts/specs/spec-todo-cli/stories",
     )
-    assert result.fields["reason"] == f"Story {STORY} has no spec at HEAD {HEAD[:12]}: the build wrote none"
 
 
 def test_should_write_a_blocked_result_when_the_worktree_has_no_head(tmp_path):

@@ -22,7 +22,7 @@ NOT_OWNER = "CF303"
 RUN_STATE_MOVES: dict[tuple[RunState | None, RunState], frozenset[str]] = {
     (None, RunState.CLAIMED): frozenset({"delivery-manager"}),
     (RunState.CLAIMED, RunState.BUILDING): frozenset({"dev", RUNNER}),
-    (RunState.CLAIMED, RunState.PARKED): frozenset({"delivery-manager"}),
+    (RunState.CLAIMED, RunState.PARKED): frozenset({"delivery-manager", RUNNER}),
     (RunState.BUILDING, RunState.VALIDATING): frozenset({"validator"}),
     (RunState.BUILDING, RunState.PARKED): frozenset({"delivery-manager"}),
     (RunState.BUILDING, RunState.CLAIMED): frozenset({"delivery-manager"}),
