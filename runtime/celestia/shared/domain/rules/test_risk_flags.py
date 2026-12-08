@@ -583,3 +583,186 @@ def test_should_hold_no_licence_when_the_manifest_names_none():
 
     # Assert
     assert target[0].licence is None
+
+
+# Issue #138's 19 registry packages, in the order the record holds them (2026-12-08-01, J7).
+UV_REGISTRY = (
+    ("ast-serialize", "0.13.1"),
+    ("chardet", "7.7.0"),
+    ("click", "8.5.1"),
+    ("colorama", "0.4.6"),
+    ("coverage", "7.18.0"),
+    ("grimp", "3.20"),
+    ("iniconfig", "2.3.1"),
+    ("jinja2", "3.1.6"),
+    ("librt", "0.17.0"),
+    ("markdown-it-py", "4.3.0"),
+    ("markupsafe", "3.0.4"),
+    ("mdurl", "0.1.2"),
+    ("mypy-extensions", "1.2.0"),
+    ("packaging", "26.4"),
+    ("pathspec", "1.1.1"),
+    ("pluggy", "1.7.0"),
+    ("pygments", "2.21.0"),
+    ("rich", "15.0.0"),
+    ("typing-extensions", "4.16.0"),
+)
+ROOT = '[[package]]\nname = "todo"\nversion = "0.1.0"\nsource = { editable = "." }\n'
+
+
+def _uv_lock(*packages: tuple[str, str], root: str = ROOT) -> str:
+    """A `uv.lock` with the project's root row and one registry row per package."""
+    rows = [
+        f'[[package]]\nname = "{name}"\nversion = "{version}"\n'
+        'source = { registry = "https://pypi.org/simple" }\n'
+        for name, version in packages
+    ]
+    return "\n".join([root, *rows])
+
+
+def test_should_not_flag_todo_0_1_0_when_uv_lock_marks_it_editable():
+    # Arrange
+    manifests = {"uv.lock": ("", _uv_lock(*UV_REGISTRY))}
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert [flag.subject for flag in target] == [f"{name} {version}" for name, version in UV_REGISTRY]
+    assert all("todo" not in flag.subject for flag in target)
+
+
+def test_should_not_flag_a_virtual_root_when_uv_lock_marks_it_virtual():
+    # Arrange
+    root = '[[package]]\nname = "todo"\nversion = "0.1.0"\nsource = { virtual = "." }\n'
+    manifests = {"uv.lock": ("", _uv_lock(*UV_REGISTRY, root=root))}
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert [flag.subject for flag in target] == [f"{name} {version}" for name, version in UV_REGISTRY]
+
+
+def test_should_still_flag_a_new_registry_package_when_uv_lock_adds_one():
+    # Arrange
+    manifests = {
+        "uv.lock": (
+            _uv_lock(*UV_REGISTRY),
+            _uv_lock(*UV_REGISTRY, ("left-pad", "1.3.0")),
+        )
+    }
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "uv.lock", "left-pad 1.3.0"),)
+
+
+def test_should_flag_a_package_when_the_lock_row_holds_a_numeric_version():
+    # Arrange
+    manifests = {"uv.lock": ("", '[[package]]\nname = "lib"\nversion = 0.1\n')}
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "uv.lock", "lib 0.1"),)
+
+
+def test_should_skip_a_lock_row_when_its_version_is_not_a_scalar():
+    # Arrange
+    manifests = {"uv.lock": ("", '[[package]]\nname = "lib"\nversion = { major = 1 }\n')}
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == ()
+
+
+@pytest.mark.parametrize(
+    "head",
+    [
+        '{"packages": {"node_modules/lib": {"version": {"major": 1}}}}',
+        '{"dependencies": {"lib": {"version": {"major": 1}}}}',
+    ],
+)
+def test_should_skip_a_package_lock_row_when_its_version_is_not_a_scalar(head):
+    # Arrange
+    manifests = {"package-lock.json": ("", head)}
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == ()
+
+
+def test_should_not_flag_a_major_version_when_the_product_bumps_its_own_version():
+    # Arrange
+    base = '[[package]]\nname = "todo"\nversion = "1.0.0"\nsource = { editable = "." }\n'
+    head = '[[package]]\nname = "todo"\nversion = "2.0.0"\nsource = { editable = "." }\n'
+    manifests = {"uv.lock": (base, head)}
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == ()
+
+
+def test_should_flag_a_workspace_sibling_when_the_uv_lock_marks_it_editable_at_a_sub_path():
+    # Arrange
+    head = '[[package]]\nname = "lib"\nversion = "0.1.0"\nsource = { editable = "packages/lib" }\n'
+    manifests = {"uv.lock": ("", head)}
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "uv.lock", "lib 0.1.0"),)
+
+
+def test_should_flag_a_dependency_when_the_pyproject_names_no_project():
+    # Arrange
+    manifests = {
+        "pyproject.toml": (
+            "[project]\ndependencies = []\n",
+            '[project]\ndependencies = ["ruff==0.17.3"]\n',
+        )
+    }
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "pyproject.toml", "ruff 0.17.3"),)
+
+
+def test_should_not_flag_the_project_name_when_pyproject_declares_it():
+    # Arrange
+    manifests = {"pyproject.toml": ("", '[project]\nname = "todo"\ndependencies = []\n')}
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == ()
+
+
+def test_should_not_flag_the_root_package_when_package_lock_holds_only_the_root():
+    # Arrange
+    manifests = {
+        "package-lock.json": (
+            '{"packages": {}}',
+            '{"packages": {"": {"name": "todo", "version": "0.1.0"}}}',
+        )
+    }
+
+    # Act
+    target = dependency_flags(manifests)
+
+    # Assert
+    assert target == ()
