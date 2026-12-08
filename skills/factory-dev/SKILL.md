@@ -64,8 +64,11 @@ Every Story session ends with a Story Handover Note, because it is the first thi
 
 Before you change any code, write your understanding and your build plan in the Story spec under
 `## Implementation Notes`. Commit that text on its own first, so the Review Lead reads the plan next to the
-result (NFR-6). For a `kind: setup` Story, keep the spec's `in-review` flip uncommitted: the runner reads the
-status from the worktree and the PR carries product files only (AD-23). Then run `bmad-build-auto`, or `bmad-build` when `celestia install-check` reports that
+result (NFR-6); that rule is for a feature or fix Story. For a `kind: setup` Story, keep
+`## Implementation Notes` and the `in-review` flip uncommitted in the worktree, and
+commit nothing under `.ai-aftifacts/`: copy the notes into the Story Handover Note with
+`celestia handover write --scope story`, because the setup PR carries product files only (AD-23).
+Then run `bmad-build-auto`, or `bmad-build` when `celestia install-check` reports that
 fallback, for the build.
 
 ## Open the Story PR

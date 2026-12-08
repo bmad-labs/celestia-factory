@@ -234,6 +234,103 @@ def test_should_abort_and_raise_cf999_when_the_merge_fails_with_no_conflict():
     ]
 
 
+def test_should_raise_cf999_and_abort_when_merge_keeping_ours_cannot_start():
+    # Arrange
+    mock_run = FakeRun((128, "", "fatal: refusing to merge unrelated histories"), (0, "", ""), (128, "", ""))
+    target = GitCliApi(mock_run, environment={})
+
+    # Act
+    act = lambda: target.merge_keeping_ours(STATE, "origin/main", ("a.md",), AUTHOR)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.UNKNOWN
+    assert "unrelated histories" in raised.value.message
+    assert [argv[-2:] for argv, _ in mock_run.calls] == [
+        ["--no-commit", "origin/main"],
+        ["--name-only", "--diff-filter=U"],
+        ["merge", "--abort"],
+    ]
+
+
+PR_159_SPEC = ".ai-aftifacts/specs/spec-todo-cli/stories/setup-gitignore-python-and-task-file.md"
+
+
+def _conflicted_merge(tmp_path, origin, spec, staging_text, main_text):
+    """A gate clone whose `merge/` worktree is on `origin/staging`, plus `main`'s competing commit."""
+    push_change(origin, "staging", spec, staging_text, tmp_path / "staging-commit")
+    push_change(origin, "main", spec, main_text, tmp_path / "main-commit")
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    target.fetch(gate, TOKEN)
+    target.worktree_add_detached(gate, gate / "merge", "origin/staging")
+    return target, gate / "merge"
+
+
+def test_should_merge_main_into_staging_when_pr_159_added_the_story_spec_staging_holds(tmp_path, origin):
+    # Arrange
+    staging_text = "# Plan\n" + "plan line\n" * 42
+    main_text = staging_text + "\n## Implementation Notes\n\nWrite the .gitignore.\n"
+    target, merge = _conflicted_merge(tmp_path, origin, PR_159_SPEC, staging_text, main_text)
+    push_change(origin, "main", ".gitignore", "*.pyc\n", tmp_path / "gitignore-commit")
+    target.fetch(tmp_path / "gate", TOKEN)
+
+    # Act
+    left = target.merge_keeping_ours(merge, "origin/main", (PR_159_SPEC,), AUTHOR)
+
+    # Assert
+    assert left == []
+    assert (merge / PR_159_SPEC).read_text() == staging_text
+    assert (merge / ".gitignore").read_text() == "*.pyc\n"
+    assert PR_159_SPEC in run_git("log", "-1", "--format=%s", cwd=merge)
+
+
+def test_should_keep_ours_for_the_named_paths_when_merge_keeping_ours_runs(tmp_path, origin):
+    # Arrange
+    target, merge = _conflicted_merge(tmp_path, origin, "docs/guide.md", "staging side\n", "main side\n")
+    push_change(origin, "main", "new.txt", "new\n", tmp_path / "new-commit")
+    target.fetch(tmp_path / "gate", TOKEN)
+
+    # Act
+    left = target.merge_keeping_ours(merge, "origin/main", ("docs/guide.md",), AUTHOR)
+
+    # Assert
+    assert left == []
+    assert (merge / "docs/guide.md").read_text() == "staging side\n"
+    assert (merge / "new.txt").read_text() == "new\n"
+    assert run_git("status", "--porcelain", cwd=merge) == ""
+
+
+def test_should_keep_staging_side_when_the_ticket_tree_path_is_deleted_on_staging(tmp_path, origin):
+    # Arrange
+    spec = ".ai-aftifacts/implementation-artifacts/spec-4-2-ci.md"
+    push_change(origin, "main", spec, "plan\n", tmp_path / "main-add")
+    scratch = tmp_path / "staging-delete"
+    run_git("clone", "--quiet", str(origin), str(scratch))
+    run_git("checkout", "--quiet", "-b", "staging", "origin/main", cwd=scratch)
+    (scratch / spec).unlink()
+    run_git("add", "--all", cwd=scratch)
+    run_git("commit", "--quiet", "-m", "delete the spec", cwd=scratch)
+    run_git("push", "--quiet", "origin", "staging", cwd=scratch)
+    push_change(origin, "main", spec, "plan\n\nnotes\n", tmp_path / "main-change")
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    target.fetch(gate, TOKEN)
+    target.worktree_add_detached(gate, gate / "merge", "origin/staging")
+    merge = gate / "merge"
+
+    # Act
+    left = target.merge_keeping_ours(merge, "origin/main", (spec,), AUTHOR)
+
+    # Assert
+    assert left == []
+    assert (merge / spec).exists() is False
+    assert run_git("status", "--porcelain", cwd=merge) == ""
+
+
 @pytest.fixture
 def origin(tmp_path):
     return make_origin(tmp_path)

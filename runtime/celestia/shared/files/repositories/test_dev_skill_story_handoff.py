@@ -51,6 +51,29 @@ def test_should_end_the_before_code_section_at_the_build_auto_run_when_the_dev_r
 
 @pytest.mark.parametrize(
     "wording",
+    [
+        "kind: setup",
+        "`## Implementation Notes`",
+        "uncommitted",
+        "commit nothing under `.ai-aftifacts/`",
+        "Story Handover Note",
+        "`celestia handover write --scope story`",
+        "carries product files only",
+    ],
+)
+def test_should_keep_setup_notes_uncommitted_when_the_dev_skill_is_read(wording):
+    # Arrange
+    before = section("## Before you code", DEV_SKILL)
+
+    # Act
+    missing = wording not in before
+
+    # Assert
+    assert missing is False
+
+
+@pytest.mark.parametrize(
+    "wording",
     ["Factory-Agent:", "Factory-Role: dev", "`bmad-build-auto`", "`in-review` included"],
 )
 def test_should_name_both_trailers_for_every_build_commit_when_the_dev_reads_the_trailer_section(wording):

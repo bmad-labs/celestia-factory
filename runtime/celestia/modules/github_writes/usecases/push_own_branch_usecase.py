@@ -9,9 +9,11 @@ from celestia.modules.github_writes.usecases.own_branch import own_worktree_for_
 from celestia.shared.common.utils.with_token import with_token
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
+from celestia.shared.domain.constants.branches import REMOTE_MAIN_BRANCH, SETUP_BRANCH_PREFIX
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
+from celestia.shared.domain.rules.protected_path import setup_pr_offenders
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.story_worktree import story_id_of
 from celestia.utils.error_codes import ErrorCode
@@ -52,6 +54,8 @@ class PushOwnBranchUseCase:
         worktree = own_worktree_for_branch(
             self._git, self._work, request.agent_id, request.role, request.branch, self._snapshots
         )
+        if request.branch.startswith(SETUP_BRANCH_PREFIX):
+            self._refuse_ticket_tree_commit(worktree)
         with_token(self._app_token, lambda token: self._git.push(worktree, request.branch, token))
         sha = self._git.ref_sha(worktree, "HEAD")
         if sha is None:
@@ -78,6 +82,26 @@ class PushOwnBranchUseCase:
                     error,
                 )
         return PushPresenter(request.branch, sha)
+
+    def _refuse_ticket_tree_commit(self, worktree: Path) -> None:
+        """AD-7, AD-23: a setup branch carries product files only, so a Ticket Tree commit is refused.
+
+        The three-dot diff starts at the branch point, so no fetch is needed however far `origin/main`
+        moved since. A missing `origin/main` answers `CF604`, never a pass.
+        """
+        if self._git.ref_sha(worktree, REMOTE_MAIN_BRANCH) is None:
+            raise FactoryError(
+                ErrorCode.CONFIG_MISSING, "origin has no `main` branch; fetch it and push again"
+            )
+        offenders = setup_pr_offenders(self._git.changed_paths(worktree, REMOTE_MAIN_BRANCH, "HEAD"))
+        if not offenders:
+            return
+        raise FactoryError(
+            ErrorCode.PROTECTED_PATH,
+            f"{', '.join(offenders)} is a Ticket Tree file; a setup branch carries product files only. "
+            "Drop that commit (`git reset --soft origin/main` then re-commit the product files), keep the "
+            "spec uncommitted, and push again.",
+        )
 
     def _write_push(self, request: PushBranchRequest, worktree: Path, sha: str) -> None:
         """One `branch.pushed` per success; the store answers a repeated `request_id` with the first record."""

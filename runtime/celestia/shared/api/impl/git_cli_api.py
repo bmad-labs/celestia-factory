@@ -149,6 +149,43 @@ class GitCliApi:
         self._local(worktree, ["merge", "--abort"])
         return conflicts
 
+    def merge_keeping_ours(
+        self, worktree: Path, ref: str, paths: tuple[str, ...], author: AppIdentity
+    ) -> list[str]:
+        """Keep HEAD's version of each named path through a merge, so a Ticket Tree conflict settles (AD-7)."""
+        completed = self._call(worktree, ["merge", "--no-commit", ref], config=_author(author))
+        if completed.returncode != 0 and not self._unmerged(worktree):
+            # A failure before the merge starts leaves nothing to abort, so the abort may fail too.
+            self._call(worktree, ["merge", "--abort"])
+            raise FactoryError(ErrorCode.UNKNOWN, f"git merge {ref} failed: {completed.stderr.strip()}")
+        for path in paths:
+            ours = self._call(worktree, ["checkout", "--ours", "--", path])
+            if ours.returncode == 0:
+                self._local(worktree, ["add", "--", path])
+        # A delete/modify conflict has no "ours" version to check out and stays unmerged; staging's
+        # delete wins, so the path leaves the index and the tree.
+        for path in self._unmerged(worktree):
+            if path in paths:
+                self._call(worktree, ["rm", "--quiet", "--force", "--", path])
+        left = self._unmerged(worktree)
+        if left:
+            self._call(worktree, ["merge", "--abort"])
+            return left
+        self._local(
+            worktree,
+            [
+                "commit",
+                "--quiet",
+                "-m",
+                f"Merge main into staging; keep staging's Ticket Tree for {', '.join(paths)}",
+            ],
+            config=_author(author),
+        )
+        return []
+
+    def _unmerged(self, worktree: Path) -> list[str]:
+        return self._local(worktree, ["diff", "--name-only", "--diff-filter=U"]).splitlines()
+
     def status(self, worktree: Path) -> list[FileChange]:
         output = self._local(
             worktree,
