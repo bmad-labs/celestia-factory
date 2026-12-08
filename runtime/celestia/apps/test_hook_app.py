@@ -677,3 +677,26 @@ def test_should_answer_nothing_when_no_checkpoint_is_due(home):
 
     # Assert
     assert (exit_code, stdout) == (0, "")
+
+
+def test_should_route_permission_request_to_the_guarding_controller(home):
+    # Arrange
+    hook_input = {
+        "session_id": SESSION,
+        "cwd": CWD,
+        "hook_event_name": "PermissionRequest",
+        "tool_name": "Write",
+        "tool_input": {"file_path": f"{CWD}/src/auth/lock.py"},
+    }
+
+    # Act
+    exit_code, stdout, calls = _main("permission-request", hook_input, home, with_runner=False)
+
+    # Assert
+    assert (exit_code, calls) == (0, [])
+    assert json.loads(stdout) == {
+        "hookSpecificOutput": {
+            "hookEventName": "PermissionRequest",
+            "decision": {"behavior": "allow"},
+        }
+    }

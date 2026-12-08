@@ -30,6 +30,9 @@ GOOD = {
         "SessionStart": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook session-start"}]}],
         "CwdChanged": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook cwd-changed"}]}],
         "PreToolUse": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook pre-tool-use"}]}],
+        "PermissionRequest": [
+            {"hooks": [{"type": "command", "command": "/h/bin/celestia-hook permission-request"}]}
+        ],
         "PostToolUse": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook post-tool-use"}]}],
         "FileChanged": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook file-changed"}]}],
         "StopFailure": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook stop-failure"}]}],
@@ -41,6 +44,7 @@ EVERY_HOOK = [
     "hooks.SessionStart must run a command that names celestia-hook session-start",
     "hooks.CwdChanged must run a command that names celestia-hook cwd-changed",
     "hooks.PreToolUse must run a command that names celestia-hook pre-tool-use",
+    "hooks.PermissionRequest must run a command that names celestia-hook permission-request",
     "hooks.PostToolUse must run a command that names celestia-hook post-tool-use",
     "hooks.FileChanged must run a command that names celestia-hook file-changed",
     "hooks.StopFailure must run a command that names celestia-hook stop-failure",
@@ -325,6 +329,17 @@ def test_should_register_the_guards_and_the_doorbell_with_their_timeouts_when_a_
                 ],
             }
         ],
+        "PermissionRequest": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f"{HOME}/bin/celestia-hook permission-request",
+                        "timeout": 5,
+                    }
+                ]
+            }
+        ],
         "PostToolUse": [
             {
                 "matcher": "*",
@@ -395,6 +410,42 @@ def test_should_hide_the_commit_trailer_when_any_role_settings_file_renders(temp
 
     # Assert
     assert result["attribution"] == {"commit": "", "pr": "", "sessionUrl": False}
+
+
+@pytest.mark.parametrize("role", (*SHARED_ROLES, Role.VALIDATOR))
+def test_should_hold_a_permission_request_hook_when_any_role_settings_render(role):
+    # Arrange
+    template = (TEMPLATES / f"{role}.json").read_text()
+
+    # Act
+    result = render_settings(template, HOME, "n-1", str(role), str(role))
+
+    # Assert
+    assert result["hooks"]["PermissionRequest"] == [
+        {
+            "hooks": [
+                {
+                    "type": "command",
+                    "command": f"{HOME}/bin/celestia-hook permission-request",
+                    "timeout": 5,
+                }
+            ]
+        }
+    ]
+
+
+def test_should_name_the_permission_request_hook_when_a_rendered_file_has_none():
+    # Arrange
+    hooks = {name: value for name, value in GOOD["hooks"].items() if name != "PermissionRequest"}
+    settings = {**GOOD, "hooks": hooks}
+
+    # Act
+    result = broken_pins(settings, "n-1")
+
+    # Assert
+    assert result == [
+        "hooks.PermissionRequest must run a command that names celestia-hook permission-request"
+    ]
 
 
 @pytest.mark.parametrize("role", (*SHARED_ROLES, Role.VALIDATOR))

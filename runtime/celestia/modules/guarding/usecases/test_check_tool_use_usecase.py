@@ -6,6 +6,7 @@ import pytest
 from celestia.modules.guarding.models.requests.check_tool_use_request import CheckToolUseRequest
 from celestia.modules.guarding.usecases.check_tool_use_usecase import CheckToolUseUseCase
 from celestia.modules.guarding.usecases.fakes import RUNNER_DOWN, FakeRunner, FakeSpool
+from celestia.modules.guarding.write_guard import WriteGuard
 from celestia.shared.domain.rules.render_settings import render_settings
 from celestia.shared.domain.types.guard_paths import GuardPaths
 from celestia.utils.error_codes import ErrorCode
@@ -37,7 +38,7 @@ def _input(tool_name, tool_input, cwd=WORKTREE):
 
 
 def _use_case(runner=None, spool=None, paths=PATHS, branch="", scratchpad_root=SCRATCHPAD_ROOT):
-    return CheckToolUseUseCase(
+    guard = WriteGuard(
         runner or FakeRunner(),
         spool or FakeSpool(),
         paths,
@@ -45,6 +46,7 @@ def _use_case(runner=None, spool=None, paths=PATHS, branch="", scratchpad_root=S
         branch_of=lambda _worktree: branch,
         scratchpad_root=scratchpad_root,
     )
+    return CheckToolUseUseCase(guard)
 
 
 def test_should_deny_cf208_and_report_nothing_when_the_agent_asks_the_user_a_question():
