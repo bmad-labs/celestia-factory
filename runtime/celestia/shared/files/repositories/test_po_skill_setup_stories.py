@@ -160,6 +160,8 @@ def test_should_name_the_setup_wait_in_the_plan_pr_body_when_the_plan_holds_setu
 
     # Assert
     assert "the feature Stories wait for the setup Stories" in plan_pr
+    assert "never that the setup Stories do not block them" in plan_pr
+    assert plan_pr.count("the setup Stories do not block") == 1
     assert "the feature Stories wait for the setup Stories" not in setup_section
 
 
