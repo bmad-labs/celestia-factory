@@ -1,6 +1,7 @@
 import logging
 import shutil
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -32,6 +33,7 @@ from celestia.shared.domain.rules.build_result import (
     IN_REVIEW,
     UNKNOWN_COMMIT,
     BuildOutcome,
+    PrProof,
     baseline_revision,
     build_outcome,
     has_result,
@@ -545,12 +547,14 @@ class ReadBuildResultUseCase:
             return None
         outcome = pr_wait_outcome(
             outcome,
-            proof,
+            proof.present,
             self._clock.awake_since(first_seen).total_seconds,
             self._config.load().factory.timeouts.build_pr_wait_min,
             head,
         )
         if outcome is not None:
+            if proof.present and proof.number is not None and outcome.status == IN_REVIEW:
+                outcome = replace(outcome, pr=proof.number)
             self._forget_wait(story_id, attempt)
         return outcome
 
@@ -569,19 +573,22 @@ class ReadBuildResultUseCase:
         for key in [key for key in self._evidence if key[0] == story_id and key[1] != keep]:
             self._evidence.pop(key, None)
 
-    def _pr_at_head(self, worktree: Path, story_id: str, head: str, branch: str | None = None) -> bool | None:
-        """True when the remote Story branch and an open PR both name `head`; False when absent; None on
-        a failed read.
+    def _pr_at_head(
+        self, worktree: Path, story_id: str, head: str, branch: str | None = None
+    ) -> PrProof | None:
+        """The proof when the remote Story branch and an open PR both name `head`; `PrProof(False)` when
+        absent; None on a failed read.
 
         `branch` is the branch the claimed read used, from the record; a `building` read names none and
         proves against the live checkout, whose `HEAD` it read. A fetch and two `gh` reads are the honest
         cost of proving it. A failure answers None so the caller waits instead of writing a false `no PR`
-        (T7). Only an explicitly open PR at `head` proves the build (T6, T12).
+        (T7). Only an explicitly open PR at `head` proves the build (T6, T12); its number is the fact the
+        record and the Delivery Manager need (D31).
         """
         live = self._git.current_branch(worktree)
         # A detached checkout names no branch to prove; the record's branch still does.
         if live is None and branch is None:
-            return False
+            return PrProof(False)
         branch = branch or live
         assert branch is not None
         if branch.startswith(SETUP_PREFIX):
@@ -592,21 +599,23 @@ class ReadBuildResultUseCase:
             if transient:
                 return None
             if recorded is None or branch != recorded:
-                return False
+                return PrProof(False)
         elif not branch_is_ours(story_id, branch):
-            return False
+            return PrProof(False)
         try:
             self._git.fetch(worktree, self._app_token.current())
             if self._git.ref_sha(worktree, f"origin/{branch}") != head:
-                return False
+                return PrProof(False)
             pull = self._github.find_pr(branch)
             if pull is None:
-                return False
+                return PrProof(False)
             state = self._github.read_pr(pull.number)
         except FactoryError as error:
             logger.warning("%s: the Story PR did not read, the build result waits: %s", story_id, error)
             return None
-        return state.state == OPEN and state.head_sha == head
+        if state.state == OPEN and state.head_sha == head:
+            return PrProof(True, pull.number)
+        return PrProof(False)
 
     def _worktrees_document(self) -> tuple[dict | None, bool]:
         """The one `worktrees.json` read of this pass; the helper logs a malformed file once."""
@@ -634,7 +643,8 @@ class ReadBuildResultUseCase:
         validator = f"{lab_id}-{VALIDATOR}"
         if any(item.fields.get("ref") == record.id for item in self._records.records(inbox_log(validator))):
             return
-        if not self._pr_at_head(worktree, story_id, head):
+        proof = self._pr_at_head(worktree, story_id, head)
+        if proof is None or not proof.present:
             return
         self._ring(story_id, lab_id, record, BuildOutcome(IN_REVIEW))
 
@@ -753,6 +763,8 @@ class ReadBuildResultUseCase:
         }
         if outcome.reason is not None:
             fields["reason"] = outcome.reason
+        if outcome.status == IN_REVIEW and outcome.pr is not None:
+            fields["pr"] = outcome.pr
         if evidence:
             fields["evidence"] = evidence
         path = record_source(RUN_STATE, story_id=story_id)
@@ -781,6 +793,9 @@ class ReadBuildResultUseCase:
         (D16). The Validator's summary names the SHA to validate (`01-claim-and-build.puml:108`).
         """
         text = f"Story {story_id} build result: {outcome.status}"
+        pr = record.fields.get("pr")
+        if isinstance(pr, int):
+            text = f"{text} at PR #{pr}"
         if outcome.reason is not None:
             text = f"{text}; {outcome.reason}"
         item = Record.create(

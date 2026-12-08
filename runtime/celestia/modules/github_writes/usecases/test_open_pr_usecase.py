@@ -155,6 +155,54 @@ def test_should_open_a_blueprint_pr_on_main_when_the_architect_asks(tmp_path):
     assert github.pulled[0].base == "main"
 
 
+def test_should_assign_the_user_when_the_architect_opens_blueprint_pr_157_with_no_assignee(tmp_path):
+    # Arrange: N7's Blueprint Change PR #157 reached `main` with `assignees=[]`.
+    github = FakeGitHub()
+    target = _target(tmp_path, github, role="architect")
+
+    # Act
+    target.execute(_request(ARCHITECT, branch="blueprint/design", kind="blueprint", title="Blueprint Change"))
+
+    # Assert
+    [opened] = github.pulled
+    assert (opened.base, opened.assignee) == ("main", "phanes")
+
+
+def test_should_keep_the_typed_assignee_when_the_kind_is_plan(tmp_path):
+    # Arrange: every other kind keeps what the Role typed.
+    github = FakeGitHub()
+    target = _target(tmp_path, github)
+
+    # Act
+    target.execute(_request(PO, assignee="octocat"))
+
+    # Assert
+    [opened] = github.pulled
+    assert opened.assignee == "octocat"
+
+
+def test_should_not_assign_when_the_kind_is_story(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    worktree = tmp_path / "lab-1" / "story-1-2"
+    worktree.mkdir(parents=True)
+    git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/story/1-2-login": "c9"})
+    sessions = FakeSessions((make_session("lab-1-dev", Role.DEV, "sid", 4321, display_name="Ganyu"),))
+    target = OpenPrUseCase(github, sessions, git, tmp_path, FakeConfig(), FakeSnapshots(), _plan(tmp_path))
+    params = {
+        **STORY_PARAMS,
+        "request_id": "lab-1-dev:pr:1-2",
+        "branch": "story/1-2-login",
+        "story_id": "1-2",
+    }
+
+    # Act
+    target.execute(OpenPullRequestRequest.from_params(params, DEV))
+
+    # Assert
+    assert github.pulled[0].assignee is None
+
+
 def test_should_open_a_blueprint_pr_on_main_with_the_summary_first_when_the_po_asks(tmp_path):
     # Arrange
     github = FakeGitHub()

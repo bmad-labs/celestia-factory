@@ -37,6 +37,7 @@ from celestia.utils.factory_error import FactoryError
 
 PLAN = "plan"
 PROPOSAL = "proposal"
+BLUEPRINT = "blueprint"
 # Where the product repo keeps BMAD's spec skill, so the read-back states the fact the head tree holds.
 BMAD_SKILL = ".claude/skills/bmad-spec/SKILL.md"
 
@@ -115,7 +116,11 @@ class OpenPrUseCase:
                 title=self._title(request),
                 body=body,
                 draft=request.draft,
-                assignee=request.assignee,
+                assignee=(
+                    self._config.load().factory.user_github_login
+                    if request.kind == BLUEPRINT
+                    else request.assignee
+                ),
             )
         )
         return PullRequestPresenter(pr.number, pr.url, base)

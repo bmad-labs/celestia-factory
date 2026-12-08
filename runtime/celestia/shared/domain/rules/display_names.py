@@ -6,10 +6,11 @@ address a session by its inbox socket, `uds:…/<pid>.sock`; the pid names that 
 """
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from celestia.shared.domain.entities.config import TermSet
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.record_files import LAB_AGENT
 
@@ -36,6 +37,39 @@ def display_name_index(term_set: TermSet, lab_records: Iterable[Record]) -> dict
     names.update(_lab_names(lab_records))
     names.update(_lab_titles(term_set, lab_records))
     return names
+
+
+def message_recipient(address: str, names: Mapping[str, str], sessions: Iterable[Session]) -> str | None:
+    """The fixed id a `SendMessage` addresses, in the design's order (AD-3, `shared-domain.md:67`).
+
+    A display name is the documented form; an exact `agent_id`, an exact `session_id`, the inbox socket's
+    pid and a unique id prefix are tolerated, so a message a Claude Code tool addresses another way still
+    reaches its Agent. Zero matches, or a prefix two distinct `agent_id`s answer, gives None: the sender
+    then gets one notice to use the display name. An unknown socket pid also answers None and never falls
+    through to a prefix: the address named a session, and that session is gone.
+    """
+    named = names.get(address)
+    if named is not None:
+        return named
+    registered = list(sessions)
+    pid = pid_of_socket(address)
+    if pid is not None:
+        return next((session.agent_id for session in registered if session.pid == pid), None)
+    found = {
+        session.agent_id
+        for session in registered
+        if session.agent_id == address or session.session_id == address
+    }
+    if found:
+        return found.pop() if len(found) == 1 else None
+    prefix = {
+        session.agent_id
+        for session in registered
+        if session.agent_id.startswith(address)
+        or session.session_id.startswith(address)
+        or session.session_id.replace("-", "").startswith(address.replace("-", ""))
+    }
+    return prefix.pop() if len(prefix) == 1 else None
 
 
 def _is_agent(fixed_id: str) -> bool:
