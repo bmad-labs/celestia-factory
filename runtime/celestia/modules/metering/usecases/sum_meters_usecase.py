@@ -31,6 +31,7 @@ from celestia.shared.domain.entities.budget import Budget
 from celestia.shared.domain.entities.control import (
     BUDGET_PAUSE_REASON,
     LOGIN_RESUMED,
+    LOGIN_RUNNING,
     LOGIN_STAYS_PAUSED,
     ControlState,
     ResumeDecision,
@@ -418,8 +419,11 @@ class SumMetersUseCase:
             self._bus.execute(
                 PauseFactoryCommand(scope, decision.relabel_reason, notice, replace_existing=True)
             )
-        resumed = decision.resume or resumed_before
-        outcome = LOGIN_RESUMED if resumed else decision.outcome
+        if state is not None and not state.paused:
+            outcome = LOGIN_RUNNING
+        else:
+            resumed = decision.resume or resumed_before
+            outcome = LOGIN_RESUMED if resumed else decision.outcome
         if decision.cleanup:
             key = self._open_login_request_id() or f"{OUTAGE_KEY}{self._outage_start(now):{DIGEST}}"
             try:

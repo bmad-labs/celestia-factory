@@ -30,6 +30,7 @@ from celestia.modules.metering.usecases.sum_meters_usecase import (
 from celestia.modules.sessions.usecases.fakes import FakeRecords
 from celestia.shared.domain.entities.control import (
     LOGIN_RESUMED,
+    LOGIN_RUNNING,
     LOGIN_STAYS_PAUSED,
     LOGIN_STAYS_PAUSED_PLAN,
 )
@@ -879,7 +880,29 @@ def test_should_remove_the_problem_and_close_the_escalation_when_the_pause_ended
     assert health.removed == ["claude-login"]
     assert github.closed == [57]
     [closed] = [record for record in records.records(ESCALATION_LOG) if record.kind == "escalation.closed"]
-    assert closed.fields["outcome"] == LOGIN_STAYS_PAUSED
+    assert closed.fields["outcome"] == LOGIN_RUNNING
+
+
+def test_should_say_the_factory_is_running_when_a_manual_resume_preceded_the_tick():
+    # Arrange
+    records = FakeRecords()
+    _open_login_escalation(records)
+    health = _login_health()
+    target = _target(
+        snapshots=FakeSnapshots(),
+        records=records,
+        auth=FakeAuth(logged_in=True),
+        health=health,
+        close_escalation=CloseEscalationUseCase(FakeGitHub(), records, REPO, lambda: NOW),
+    )
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.resumed is False
+    [closed] = [record for record in records.records(ESCALATION_LOG) if record.kind == "escalation.closed"]
+    assert closed.fields["outcome"] == LOGIN_RUNNING
 
 
 def test_should_hold_the_plan_pause_when_the_login_state_does_not_read_at_the_reset():
