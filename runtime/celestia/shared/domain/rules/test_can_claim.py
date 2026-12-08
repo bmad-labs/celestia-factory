@@ -27,12 +27,20 @@ UNIT = "epic-4"
 LAB = "lab-1"
 
 
-def _story(story_id="4-2", *, unit=UNIT, depends_on=(), touches=("src/story/**",), status="ready-for-dev"):
+def _story(
+    story_id="4-2",
+    *,
+    unit=UNIT,
+    depends_on=(),
+    touches=("src/story/**",),
+    status="ready-for-dev",
+    kind="feature",
+):
     return Story(
         id=story_id,
         unit=unit,
         title="Claim the next ready Story",
-        kind="feature",
+        kind=kind,
         depends_on=tuple(depends_on),
         touches=tuple(touches),
         blueprint_refs=(),
@@ -175,6 +183,23 @@ def test_should_refuse_cf413_naming_the_dependency_when_it_is_not_done():
 
     # Assert
     assert (refusal.code, "4-1" in refusal.detail) == (STORY_NOT_READY, True)
+
+
+def test_should_refuse_todo_cli_1_when_its_setup_story_is_in_review():
+    # Arrange
+    setup = _story("todo-cli.setup", kind="setup", status="in-review")
+    feature = _story("todo-cli.1", depends_on=("todo-cli.setup",))
+    plan = (setup, feature)
+    expected = (
+        STORY_NOT_READY,
+        "`depends_on`: Story todo-cli.setup is not `done` yet; claim this Story after its `done`",
+    )
+
+    # Act
+    refusal = _claim(stories=plan, story=feature)
+
+    # Assert
+    assert (refusal.code, refusal.detail) == expected
 
 
 def test_should_refuse_cf413_naming_the_story_when_a_running_one_has_overlapping_touches():

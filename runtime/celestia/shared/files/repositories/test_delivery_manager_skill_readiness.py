@@ -30,7 +30,7 @@ def _prose(text: str) -> str:
         "`failed_checks`",
         "`SendMessage`",
         "`kind: fix`",
-        "at the front of the build order",
+        "at the front of its work unit, after the Setup Stories it depends on",
         "Do not ask the User",
         "do not open an Escalation",
         "`fix_story_id`",

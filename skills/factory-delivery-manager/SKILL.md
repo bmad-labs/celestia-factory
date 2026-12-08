@@ -390,9 +390,10 @@ Ask the PO Agent for a fix Story. Do not ask the User, and do not open an Escala
 
 1. Send one `SendMessage` to the PO Agent that names the drop: the `previous` grade, the new `grade`,
    the `merge_pr` and every `failed_checks` entry.
-2. Ask for one `kind: fix` Story at the front of the build order, before any planned Story. The PO
-   writes it into the plan and opens the Plan PR; a fix inside the approved work unit merges when the
-   Review Lead approves it, and a new unit still needs the User's Decision Record.
+2. Ask for one `kind: fix` Story at the front of its work unit, after the Setup Stories it depends on,
+   and before that unit's feature Stories. The PO writes it into the plan and opens the Plan PR; a fix
+   inside the approved work unit merges when the Review Lead approves it, and a new unit still needs the
+   User's Decision Record.
 3. Keep the Labs working. A drop never parks a Story and never stops a claim.
 
 The next grade that comes back up carries `fix_story_id`, the Story whose merge restored it. Read that
