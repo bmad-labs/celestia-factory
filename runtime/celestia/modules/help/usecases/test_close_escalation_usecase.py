@@ -250,3 +250,26 @@ def test_should_close_nothing_when_no_escalation_holds_the_opening_request_id(tm
     # Assert
     assert result is None
     assert github.closed == []
+
+
+def test_should_refuse_a_close_request_id_reused_with_another_outcome(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    _seed(records, opener="runner")
+    github = FakeGitHub()
+    target = _target(records, github)
+    target.close_resolved(
+        "runner:escalation:57", "runner:claude-login:2026-11-02T09:12:closed", "The login is back."
+    )
+
+    # Act
+    act = lambda: target.close_resolved(
+        "runner:escalation:57", "runner:claude-login:2026-11-02T09:12:closed", "Another outcome"
+    )
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.REQUEST_ID_REUSED
+    assert len(github.commented) == 1
+    assert github.closed == [57]

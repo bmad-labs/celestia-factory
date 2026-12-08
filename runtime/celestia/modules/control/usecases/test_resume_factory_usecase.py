@@ -89,3 +89,54 @@ def test_should_answer_running_when_resume_runs():
 
     # Assert
     assert result.to_data()["state"] == "running"
+
+
+def test_should_keep_the_pause_when_another_reason_is_still_open():
+    # Arrange
+    snapshots = FakeSnapshots(
+        {
+            "control.json": {
+                "paused": True,
+                "holds": [],
+                "paused_at": "2026-11-02T08:00:00Z",
+                "pause_reason": "User asked",
+                "pause_reasons": ["User asked", "Claude Code is not logged in."],
+            }
+        }
+    )
+    power, records, bus = FakePower(), FakeRecords(), FakeBus()
+    target = _target(snapshots, power=power, registry=FakeRegistry([SESSION]), records=records, bus=bus)
+
+    # Act
+    result = target.execute(ResumeFactoryRequest(), "Claude Code is not logged in.")
+
+    # Assert
+    assert snapshots.documents["control.json"]["paused"] is True
+    assert snapshots.documents["control.json"]["pause_reasons"] == ["User asked"]
+    assert snapshots.documents["control.json"]["pause_reason"] == "User asked"
+    assert (power.held, records.appended, bus.commands) == ([], [], [])
+    assert result.to_data()["state"] == "paused"
+
+
+def test_should_unpause_when_the_named_reason_is_the_last_one():
+    # Arrange
+    snapshots = FakeSnapshots(
+        {
+            "control.json": {
+                "paused": True,
+                "holds": [],
+                "paused_at": "2026-11-02T08:00:00Z",
+                "pause_reason": "Claude Code is not logged in.",
+                "pause_reasons": ["Claude Code is not logged in."],
+            }
+        }
+    )
+    target = _target(snapshots)
+
+    # Act
+    result = target.execute(ResumeFactoryRequest(), "Claude Code is not logged in.")
+
+    # Assert
+    assert snapshots.documents["control.json"]["paused"] is False
+    assert "pause_reasons" not in snapshots.documents["control.json"]
+    assert result.to_data()["state"] == "running"

@@ -69,3 +69,35 @@ def test_should_clear_the_pause_when_the_resume_command_runs():
     # Assert
     assert snapshots.documents["control.json"]["paused"] is False
     assert result.state == "running"
+
+
+def test_should_release_only_the_named_reason_when_the_resume_command_names_one():
+    # Arrange
+    snapshots = FakeSnapshots(
+        {
+            "control.json": {
+                "paused": True,
+                "holds": [],
+                "pause_reasons": ["User asked", "Claude Code is not logged in."],
+            }
+        }
+    )
+    target = ResumeFactoryHandler(
+        ResumeFactoryUseCase(
+            FakePower(),
+            snapshots,
+            FakeRegistry([SESSION]),
+            FakeRecords(),
+            FakeBus(),
+            FakeHealth(),
+            now=lambda: NOW,
+        )
+    )
+
+    # Act
+    result = target.execute(ResumeFactoryCommand("Claude Code is not logged in."))
+
+    # Assert
+    assert snapshots.documents["control.json"]["paused"] is True
+    assert snapshots.documents["control.json"]["pause_reasons"] == ["User asked"]
+    assert result.state == "paused"

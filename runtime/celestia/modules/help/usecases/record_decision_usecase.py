@@ -1,8 +1,10 @@
 from collections.abc import Callable
 from datetime import UTC, datetime
 
+from celestia.modules.control.commands.pause_factory_command import PauseFactoryCommand
 from celestia.modules.help.models.presenters.decision_presenter import DecisionPresenter
 from celestia.modules.help.models.requests.record_decision_request import RecordDecisionRequest
+from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
@@ -17,6 +19,8 @@ from celestia.shared.domain.rules.decision import (
 )
 from celestia.shared.domain.rules.escalation import (
     ESCALATION_LOG,
+    KEEP_PAUSED_OPTION,
+    RUNNER,
     answered_record,
     escalations_from,
 )
@@ -44,11 +48,13 @@ class RecordDecisionUseCase:
         github: GitHubApi,
         records: RecordRepository,
         sessions: RegistryRepository,
+        bus: CommandBus,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._github = github
         self._records = records
         self._sessions = sessions
+        self._bus = bus
         self._now = now
 
     def execute(self, request: RecordDecisionRequest) -> DecisionPresenter:
@@ -76,6 +82,7 @@ class RecordDecisionUseCase:
             ),
         )
         self._answer(escalation, record.id, request.agent_id, now)
+        self._keep_paused(escalation, request)
         return DecisionPresenter(record.id, copy.url)
 
     def _answer_again(
@@ -93,7 +100,22 @@ class RecordDecisionUseCase:
                 f"{DECISIONS_LOG}: request id {request.request_id} was used with different input",
             )
         self._answer(escalation, earlier.id, request.agent_id, now)
+        self._keep_paused(escalation, request)
         return DecisionPresenter(earlier.id, str(earlier.fields["copy_url"]))
+
+    def _keep_paused(self, escalation: Escalation | None, request: RecordDecisionRequest) -> None:
+        """A User who chose to keep the Factory paused gets a User pause, so no tick resumes it.
+
+        The answer is free words, so the choice is the option's own words. Only the runner's own
+        Escalation offers it, and a User pause outranks every runner reason.
+        """
+        if escalation is None or escalation.opener != RUNNER:
+            return
+        if KEEP_PAUSED_OPTION not in escalation.options:
+            return
+        if request.user_words.strip().rstrip(".").casefold() != KEEP_PAUSED_OPTION.casefold():
+            return
+        self._bus.execute(PauseFactoryCommand())
 
     def _answer(self, escalation: Escalation | None, decision_id: str, agent_id: str, now: datetime) -> None:
         """`escalation.answered` for a linked Escalation; a second write of the same decision writes nothing."""

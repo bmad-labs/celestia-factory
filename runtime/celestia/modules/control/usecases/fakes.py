@@ -166,19 +166,23 @@ class FakeSnapshots:
 class FakeHealth:
     """The open problems by key, as the health file holds them."""
 
-    def __init__(self):
+    def __init__(self, remove_error: Exception | None = None):
         self.open = {}
         self.added = []
         self.removed = []
+        self.remove_error = remove_error
 
     def problems(self):
         return list(self.open.values())
 
     def add(self, key, message, now):
         self.added.append(key)
-        self.open[key] = HealthProblem(key, message, now)
+        since = self.open[key].since if key in self.open else now
+        self.open[key] = HealthProblem(key, message, since)
 
     def remove(self, key):
+        if self.remove_error is not None:
+            raise self.remove_error
         self.removed.append(key)
         self.open.pop(key, None)
 

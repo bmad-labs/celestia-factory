@@ -20,7 +20,7 @@ from celestia.shared.domain.repositories.config_repository import ConfigReposito
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.meter_repository import MeterRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
-from celestia.shared.domain.rules.escalation import RUNNER
+from celestia.shared.domain.rules.escalation import KEEP_PAUSED_OPTION, RUNNER
 from celestia.shared.domain.rules.health_digest import CLAUDE_LOGIN
 from celestia.utils.factory_error import FactoryError
 
@@ -38,7 +38,7 @@ LOGIN_CONTEXT = (
     "so every turn fails until the User logs in again."
 )
 LOGIN_OPTION = "I ran `celestia login`"
-LOGIN_KEEP = "Leave the Factory paused"
+LOGIN_KEEP = KEEP_PAUSED_OPTION
 LOGIN_RECOMMENDATION = "Run `celestia login`, open the URL it prints, then `celestia login --code <code>`."
 LOGIN_DEFAULT = "The Factory stays paused."
 OUTAGE_KEY = "runner:claude-login:"
@@ -115,7 +115,8 @@ class HandleRateLimitUseCase:
             )
             return MeterResponse()
         started = self._outage_start(now)
-        if not self._paused_for_login():
+        state = self._control()
+        if state is None or not state.has_pause(REASON_LOGIN):
             self._bus.execute(PauseFactoryCommand(SCOPE_LOGIN, REASON_LOGIN, NOTICE_LOGIN))
         self._health.add(CLAUDE_LOGIN, REASON_LOGIN, now)
         self._bus.execute(
@@ -140,14 +141,9 @@ class HandleRateLimitUseCase:
             if problem.key == CLAUDE_LOGIN:
                 return problem.since
         state = self._control()
-        if state is not None and state.paused and state.pause_reason == REASON_LOGIN:
+        if state is not None and state.paused and state.has_pause(REASON_LOGIN):
             return state.paused_at or now
         return now
-
-    def _paused_for_login(self) -> bool:
-        """True only for the pause this branch took: a User pause keeps its own reason."""
-        state = self._control()
-        return state is not None and state.paused and state.pause_reason == REASON_LOGIN
 
     def _control(self) -> ControlState | None:
         try:

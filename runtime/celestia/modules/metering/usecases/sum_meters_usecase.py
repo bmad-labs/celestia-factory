@@ -35,6 +35,7 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.budget_guard import spend_guard, spend_guard_reason
+from celestia.shared.domain.rules.escalation import CLOSED, ESCALATION_LOG, OPENED
 from celestia.shared.domain.rules.health_digest import CLAUDE_LOGIN
 from celestia.utils.factory_error import FactoryError
 
@@ -121,7 +122,7 @@ class SumMetersUseCase:
         noticed = self._notice_finish_step(budget, now, today)
         self._notice_guard(budget, now, today)
         resumed = self._release_rate_limit(budget, stored)
-        resumed = self._release_claude_login(now) or resumed
+        resumed = self._release_claude_login(budget, now) or resumed
         return MeterResponse(spent_usd, str(guard), noticed, resumed)
 
     def _line(self, stored: Budget | None, today: str) -> float | None:
@@ -342,32 +343,27 @@ class SumMetersUseCase:
             return False
         if budget.guard is BudgetGuard.RATE_LIMITED:
             return False
-        if not self._paused_for_rate_limit():
+        state = self._paused_state()
+        if state is None or not state.has_pause(RATE_LIMIT_REASON):
             return False
         try:
-            self._bus.execute(ResumeFactoryCommand())
+            self._bus.execute(ResumeFactoryCommand(RATE_LIMIT_REASON))
         except Exception as error:  # noqa: BLE001 -- the next tick tries again
             logger.warning("the Factory was not resumed after the rate limit: %r", error)
             return False
-        return True
+        return not any(reason != RATE_LIMIT_REASON for reason in state.pause_reasons)
 
-    def _paused_for_rate_limit(self) -> bool:
-        """True only for the pause this module took: a User pause keeps its own reason."""
-        try:
-            state = ControlState.from_document(self._snapshots.read(CONTROL))
-        except (OSError, ValueError) as error:
-            logger.warning("%s did not read: %r", CONTROL, error)
-            return False
-        return state.paused and state.pause_reason == RATE_LIMIT_REASON
-
-    def _release_claude_login(self, now: datetime) -> bool:
+    def _release_claude_login(self, budget: Budget, now: datetime) -> bool:
         """A login that is back ends the pause it took, closes its Escalation and removes its problem.
 
-        The auth state is read only while this pause is the reason the Factory waits, so a User pause,
-        a rate-limit pause and a running Factory cost no `claude` call. The work resumes even when the
-        GitHub write fails: a comment is never a reason to keep the Factory paused.
+        The auth state is read only while an outage shows: the `claude-login` problem, the login pause,
+        or an open login Escalation. A User pause or a rate-limit pause with no outage therefore costs no
+        `claude` call. The cleanup happens whatever ended the pause, so a manual resume still closes the
+        Escalation. The work resumes only when no other reason is open and the budget guard is off: a
+        comment or a rate limit is never a reason to break a pause another reason holds. A failed GitHub
+        write is logged and never blocks the resume.
         """
-        if not self._paused_for_login():
+        if not self._login_outage_open():
             return False
         try:
             status = self._auth.status(self._config.load().factory.claude_code_version)
@@ -376,7 +372,7 @@ class SumMetersUseCase:
             return False
         if not status.logged_in:
             return False
-        key = f"{OUTAGE_KEY}{self._outage_start(now):{DIGEST}}"
+        key = self._open_login_request_id() or f"{OUTAGE_KEY}{self._outage_start(now):{DIGEST}}"
         try:
             self._close_escalation.close_resolved(key, f"{key}:closed", LOGIN_RESUMED)
         except (FactoryError, OSError) as error:
@@ -385,31 +381,56 @@ class SumMetersUseCase:
             self._health.remove(CLAUDE_LOGIN)
         except (FactoryError, OSError) as error:
             logger.warning("the claude-login health problem was not removed: %r", error)
+        state = self._paused_state()
+        if state is None or not state.has_pause(REASON_LOGIN):
+            return False
+        if budget.guard is not BudgetGuard.NORMAL:
+            logger.warning("the login is back, but the budget guard is on; the pause stays")
+            return False
         try:
-            self._bus.execute(ResumeFactoryCommand())
+            self._bus.execute(ResumeFactoryCommand(REASON_LOGIN))
         except Exception as error:  # noqa: BLE001 -- the next tick tries again
             logger.warning("the Factory was not resumed after the login: %r", error)
             return False
-        return True
+        return not any(reason != REASON_LOGIN for reason in state.pause_reasons)
 
-    def _paused_for_login(self) -> bool:
-        """True only for the login pause: any other reason leaves the login alone."""
+    def _login_outage_open(self) -> bool:
+        """True while the login outage shows in the health file, the pause, or the Escalation log."""
+        if any(problem.key == CLAUDE_LOGIN for problem in self._health.problems()):
+            return True
+        state = self._paused_state()
+        if state is not None and state.has_pause(REASON_LOGIN):
+            return True
+        return self._open_login_request_id() is not None
+
+    def _open_login_request_id(self) -> str | None:
+        """The request id of the one open login Escalation the runner opened, if it did."""
+        opened = {
+            record.id: record
+            for record in self._records.records(ESCALATION_LOG)
+            if record.kind == OPENED and record.request_id.startswith(OUTAGE_KEY)
+        }
+        closed = {
+            record.fields.get("escalation_id")
+            for record in self._records.records(ESCALATION_LOG)
+            if record.kind == CLOSED
+        }
+        return next((record.request_id for key, record in opened.items() if key not in closed), None)
+
+    def _paused_state(self) -> ControlState | None:
+        """`control.json` as a state, or None when it does not read."""
         try:
-            state = ControlState.from_document(self._snapshots.read(CONTROL))
+            return ControlState.from_document(self._snapshots.read(CONTROL))
         except (OSError, ValueError) as error:
             logger.warning("%s did not read: %r", CONTROL, error)
-            return False
-        return state.paused and state.pause_reason == REASON_LOGIN
+            return None
 
     def _outage_start(self, now: datetime) -> datetime:
         """When the login outage began: the health problem's `since`, else the login pause, else `now`."""
         for problem in self._health.problems():
             if problem.key == CLAUDE_LOGIN:
                 return problem.since
-        try:
-            state = ControlState.from_document(self._snapshots.read(CONTROL))
-        except OSError, ValueError:
-            return now
-        if state.paused and state.pause_reason == REASON_LOGIN:
+        state = self._paused_state()
+        if state is not None and state.paused and state.has_pause(REASON_LOGIN):
             return state.paused_at or now
         return now
