@@ -14,7 +14,6 @@ from celestia.modules.help.usecases.close_escalation_usecase import CloseEscalat
 from celestia.modules.help.usecases.fakes import FakeGitHub
 from celestia.modules.metering.models.requests.sum_meters_request import SumMetersRequest
 from celestia.modules.metering.usecases.fakes import FakeBaselines, FakeMeters
-from celestia.modules.metering.usecases.handle_rate_limit_usecase import REASON as RATE_LIMIT_REASON
 from celestia.modules.metering.usecases.handle_rate_limit_usecase import REASON_LOGIN
 from celestia.modules.metering.usecases.sum_meters_usecase import (
     BUDGET,
@@ -482,7 +481,7 @@ def test_should_resume_the_factory_when_the_rate_limit_reset_has_passed():
     # Assert
     assert result.resumed is True
     assert result.guard == str(BudgetGuard.NORMAL)
-    assert bus.commands == [ResumeFactoryCommand(RATE_LIMIT_REASON)]
+    assert bus.commands == [ResumeFactoryCommand()]
     assert "rate_limited_until" not in snapshots.documents[BUDGET]
 
 
@@ -528,7 +527,7 @@ def test_should_end_a_rate_limit_with_no_reset_when_the_windows_fall_below_the_c
     # Assert
     assert result.guard == str(BudgetGuard.NORMAL)
     assert result.resumed is True
-    assert bus.commands == [ResumeFactoryCommand(RATE_LIMIT_REASON)]
+    assert bus.commands == [ResumeFactoryCommand()]
 
 
 def test_should_write_nothing_when_the_document_did_not_change():
@@ -663,8 +662,8 @@ def _login_health(since=NOW):
     return health
 
 
-def _login_control(paused_at="2026-11-02T09:00:00Z", reason=REASON_LOGIN, reasons=None):
-    document = {
+def _login_control(paused_at="2026-11-02T09:00:00Z", reason=REASON_LOGIN):
+    return {
         CONTROL: {
             "paused": True,
             "holds": [],
@@ -672,9 +671,6 @@ def _login_control(paused_at="2026-11-02T09:00:00Z", reason=REASON_LOGIN, reason
             "pause_reason": reason,
         }
     }
-    if reasons is not None:
-        document[CONTROL]["pause_reasons"] = reasons
-    return document
 
 
 def _open_login_escalation(records):
@@ -708,7 +704,7 @@ def test_should_resume_and_close_the_escalation_when_auth_status_is_logged_in_ag
     result = target.execute(SumMetersRequest())
 
     # Assert
-    assert bus.commands == [ResumeFactoryCommand(REASON_LOGIN)]
+    assert bus.commands == [ResumeFactoryCommand()]
     assert result.resumed is True
     assert health.removed == ["claude-login"]
     assert github.closed == [57]
@@ -816,7 +812,7 @@ def test_should_keep_the_user_pause_when_the_login_comes_back():
     # Arrange
     records = FakeRecords()
     _open_login_escalation(records)
-    snapshots = FakeSnapshots(_login_control(reason="User asked", reasons=["User asked", REASON_LOGIN]))
+    snapshots = FakeSnapshots(_login_control(reason="User asked"))
     health = _login_health()
     github = FakeGitHub()
     bus = FakeBus()
@@ -833,7 +829,7 @@ def test_should_keep_the_user_pause_when_the_login_comes_back():
     result = target.execute(SumMetersRequest())
 
     # Assert
-    assert bus.commands == [ResumeFactoryCommand(REASON_LOGIN)]
+    assert bus.commands == []
     assert result.resumed is False
     assert health.removed == ["claude-login"]
     assert github.closed == [57]
@@ -907,7 +903,7 @@ def test_should_resume_anyway_when_the_escalation_does_not_close():
     result = target.execute(SumMetersRequest())
 
     # Assert
-    assert bus.commands == [ResumeFactoryCommand(REASON_LOGIN)]
+    assert bus.commands == [ResumeFactoryCommand()]
     assert result.resumed is True
     assert health.removed == ["claude-login"]
 
@@ -924,5 +920,5 @@ def test_should_resume_anyway_when_the_health_problem_does_not_remove():
     result = target.execute(SumMetersRequest())
 
     # Assert
-    assert bus.commands == [ResumeFactoryCommand(REASON_LOGIN)]
+    assert bus.commands == [ResumeFactoryCommand()]
     assert result.resumed is True

@@ -1730,7 +1730,6 @@ def test_should_keep_the_user_pause_when_the_login_comes_back(tmp_path, monkeypa
             "holds": [],
             "paused_at": "2026-11-02T09:12:00Z",
             "pause_reason": "User asked",
-            "pause_reasons": ["User asked", REASON_LOGIN],
         },
     )
     JsonHealthProblemRepository(home.health_file).add(
@@ -1768,7 +1767,7 @@ def test_should_keep_the_user_pause_when_the_login_comes_back(tmp_path, monkeypa
     # Assert
     control = store.read("control.json")
     assert control["paused"] is True
-    assert control["pause_reasons"] == ["User asked"]
+    assert control["pause_reason"] == "User asked"
     assert JsonHealthProblemRepository(home.health_file).problems() == []
     closed = [record for record in records.records("escalations.jsonl") if record.kind == "escalation.closed"]
     assert len(closed) == 1

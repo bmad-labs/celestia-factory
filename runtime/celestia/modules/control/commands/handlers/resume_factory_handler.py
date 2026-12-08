@@ -15,4 +15,4 @@ class ResumeFactoryHandler:
         self._resume_factory = resume_factory
 
     def execute(self, command: ResumeFactoryCommand) -> FactoryStatusPresenter:
-        return self._resume_factory.execute(ResumeFactoryRequest(), command.reason)
+        return self._resume_factory.execute(ResumeFactoryRequest())
