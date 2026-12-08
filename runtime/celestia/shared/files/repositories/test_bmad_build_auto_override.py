@@ -113,8 +113,9 @@ def test_should_hand_off_at_in_review_when_the_completion_step_is_read(wording):
         "leave `## Implementation Notes` and the `in-review` flip in the worktree",
         "Story Handover Note",
         "`celestia handover write --scope story --story-id <story id> --request-id <new id> --text",
-        "$(cat <<'EOF'",
-        'EOF)"',
+        '--text "$(sed -n \'/^## Implementation Notes/,$p\' "{spec_file}")"',
+        "the guard refuses one (`CF210`)",
+        "unless it is the session scratchpad",
         "Do not treat that dirty tree as `blocked`",
         "carries product files only (AD-23)",
         "the tree may be dirty for any reason and any dirty path stays dirty",
@@ -130,6 +131,17 @@ def test_should_leave_a_setup_spec_uncommitted_when_the_completion_step_is_read(
 
     # Assert
     assert missing is False
+
+
+def test_should_read_the_notes_from_the_spec_and_never_from_a_heredoc_when_the_hand_off_is_read():
+    # Arrange
+    on_complete = _workflow()["on_complete"]
+
+    # Act
+    heredoc = "<<" in on_complete
+
+    # Assert
+    assert heredoc is False
 
 
 def test_should_key_the_setup_exception_on_the_branch_or_an_untracked_spec_when_the_hand_off_is_read():

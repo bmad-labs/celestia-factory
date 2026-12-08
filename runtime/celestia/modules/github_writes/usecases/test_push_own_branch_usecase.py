@@ -15,6 +15,7 @@ from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit, to
 from celestia.shared.api.impl.git_cli_api import ISOLATED_ENVIRONMENT, GitCliApi
 from celestia.shared.api.impl.git_test_repos import make_origin, run_git
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.protected_path import setup_pr_offenders
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -292,12 +293,12 @@ def test_should_refuse_cf202_naming_the_spec_when_a_setup_branch_commits_setup_g
     assert raised.value.error_code is ErrorCode.PROTECTED_PATH
     assert SETUP_PR_SPEC in raised.value.message
     assert "Ticket Tree file" in raised.value.message
-    assert "Drop the commit that adds it" in raised.value.message
+    assert "Drop them from the branch without a history rewrite" in raised.value.message
     assert git.path_calls == [(worktree, "origin/main", "HEAD")]
     assert git.calls == []
 
 
-def test_should_name_a_safe_commit_drop_when_the_setup_push_is_refused(tmp_path):
+def test_should_name_the_index_removal_when_the_setup_push_is_refused(tmp_path):
     # Arrange
     worktree = tmp_path / "lab-1" / "story-0-1"
     worktree.mkdir(parents=True)
@@ -313,13 +314,10 @@ def test_should_name_a_safe_commit_drop_when_the_setup_push_is_refused(tmp_path)
     with pytest.raises(FactoryError) as raised:
         act()
     assert SETUP_PR_SPEC in raised.value.message
-    assert "git rebase --onto origin/main" in raised.value.message
-    assert f"-- {SETUP_PR_SPEC})" in raised.value.message
-    assert "git reset --soft HEAD~1" not in raised.value.message
-    assert "git reset --soft origin/main" not in raised.value.message
-    assert "git rebase -i" not in raised.value.message
-    assert "Keep the spec uncommitted in the worktree" in raised.value.message
-    assert "re-commit the product files" in raised.value.message
+    assert f'git rm --cached -- "{SETUP_PR_SPEC}" && git commit' in raised.value.message
+    assert "rebase" not in raised.value.message
+    assert "reset" not in raised.value.message
+    assert "The files stay on disk and uncommitted" in raised.value.message
     assert "push again" in raised.value.message
 
 
@@ -332,28 +330,56 @@ SHELL_ENV = {
     "GIT_COMMITTER_EMAIL": "test@example.com",
 }
 
+SECOND_SPEC = ".ai-aftifacts/implementation-artifacts/spec-9-1-second.md"
+SPACED_SPEC = ".ai-aftifacts/specs/spec-todo-cli/spec with space.md"
 
-def _real_setup_branch(tmp_path):
-    """A real repo whose setup branch holds a product commit, the spec commit, then a product commit."""
+
+def _real_setup_branch(tmp_path, commits, offenders):
+    """A real repo on a setup branch, one commit per `commits` entry; returns the product subjects."""
     origin = make_origin(tmp_path)
     worktree = tmp_path / "work" / "lab-1" / "story-0-1"
     run_git("clone", "--quiet", str(origin), str(worktree))
     run_git("checkout", "--quiet", "-b", SETUP_BRANCH, "origin/main", cwd=worktree)
-    for path, text in (
-        ("config/stack.toml", "stack = 'python'\n"),
-        (SETUP_PR_SPEC, "# Plan\n"),
-        (".gitignore", "*.pyc\n"),
-    ):
-        (worktree / path).parent.mkdir(parents=True, exist_ok=True)
-        (worktree / path).write_text(text)
-        run_git("add", "--", path, cwd=worktree)
-        run_git("commit", "--quiet", "-m", f"add {path}", cwd=worktree)
-    return worktree
+    product = []
+    for paths in commits:
+        for path, text in paths.items():
+            (worktree / path).parent.mkdir(parents=True, exist_ok=True)
+            (worktree / path).write_text(text)
+            run_git("add", "--", path, cwd=worktree)
+        subject = f"add {', '.join(paths)}"
+        run_git("commit", "--quiet", "-m", subject, cwd=worktree)
+        if not set(paths) & set(offenders):
+            product.append(subject)
+    return worktree, product
 
 
-def test_should_let_the_push_pass_when_the_printed_recipe_drops_a_middle_spec_commit(tmp_path):
+@pytest.mark.parametrize(
+    ("commits", "offenders"),
+    [
+        (
+            [{SETUP_PR_SPEC: "# Plan\n"}, {".gitignore": "*.pyc\n"}],
+            (SETUP_PR_SPEC,),
+        ),
+        (
+            [{"config/stack.toml": "stack\n"}, {SETUP_PR_SPEC: "# Plan\n"}],
+            (SETUP_PR_SPEC,),
+        ),
+        (
+            [{SECOND_SPEC: "second\n", SETUP_PR_SPEC: "# Plan\n"}, {".gitignore": "*.pyc\n"}],
+            (SECOND_SPEC, SETUP_PR_SPEC),
+        ),
+        (
+            [{"config/stack.toml": "stack\n"}, {SPACED_SPEC: "plan\n"}, {".gitignore": "*.pyc\n"}],
+            (SPACED_SPEC,),
+        ),
+    ],
+    ids=["spec-first", "spec-last", "two-offenders", "path-with-space"],
+)
+def test_should_clear_every_offender_and_keep_every_product_commit_when_the_printed_command_runs(
+    tmp_path, commits, offenders
+):
     # Arrange
-    worktree = _real_setup_branch(tmp_path)
+    worktree, product = _real_setup_branch(tmp_path, commits, offenders)
     target = PushOwnBranchUseCase(
         GitCliApi(),
         FakeAppToken(),
@@ -364,19 +390,24 @@ def test_should_let_the_push_pass_when_the_printed_recipe_drops_a_middle_spec_co
     act = lambda: target.execute(_request(DEV, SETUP_BRANCH))
     with pytest.raises(FactoryError) as raised:
         act()
-    recipe = re.search(r"`(git rebase --onto origin/main [^`]+)`", raised.value.message).group(1)
+    command = re.search(r"`(git rm --cached -- [^`]+)`", raised.value.message).group(1)
 
     # Act
-    rebase = subprocess.run(
-        ["bash", "-c", recipe], cwd=worktree, env=SHELL_ENV, capture_output=True, text=True, check=False
+    removed = subprocess.run(
+        ["bash", "-c", command], cwd=worktree, env=SHELL_ENV, capture_output=True, text=True, check=False
     )
     result = target.execute(_request(DEV, SETUP_BRANCH))
 
     # Assert
-    assert rebase.returncode == 0, rebase.stderr
+    assert removed.returncode == 0, removed.stderr
     assert result.branch == SETUP_BRANCH
-    assert GitCliApi().changed_paths(worktree, "origin/main", "HEAD") == (".gitignore",)
-    assert SETUP_PR_SPEC not in run_git("ls-tree", "-r", "--name-only", "HEAD", cwd=worktree)
+    assert setup_pr_offenders(GitCliApi().changed_paths(worktree, "origin/main", "HEAD")) == ()
+    log = run_git("log", "--format=%s", "origin/main..HEAD", cwd=worktree).splitlines()
+    assert [subject for subject in product if subject not in log] == []
+    for path in offenders:
+        assert (worktree / path).exists()
+        status = run_git("status", "--porcelain=v1", "-z", "--", path, cwd=worktree).replace("\0", "")
+        assert status == f"?? {path}"
 
 
 def test_should_push_when_a_setup_branch_touches_product_files_only(tmp_path):

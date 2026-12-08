@@ -67,10 +67,11 @@ Before you change any code, write your understanding and your build plan in the 
 result (NFR-6); that rule is for a feature or fix Story. For a `kind: setup` Story, keep
 `## Implementation Notes` and the `in-review` flip uncommitted in the worktree, and
 commit nothing under `.ai-aftifacts/`: pass the notes to the Story Handover Note with
-`celestia handover write --scope story --story-id <id> --request-id <new id> --text "$(cat <<'EOF' <the notes> EOF)"`;
-the quoted `'EOF'` delimiter keeps a backtick or `$(…)` in the notes literal, and no file is written
-outside the worktree, where the guard refuses one (`CF210`) unless it is the session scratchpad. `text`
-is capped at 20000 characters. The setup PR carries product files only (AD-23).
+`celestia handover write --scope story --story-id <id> --request-id <new id> --text "$(sed -n '/^## Implementation Notes/,$p' "<spec path>")"`;
+the spec file is data, so an apostrophe, a backtick, `$VAR` or a line `EOF` in the notes is never shell
+syntax, and no file is written outside the worktree, where the guard refuses one (`CF210`) unless it is
+the session scratchpad. `text` is capped at 20000 characters; above it, send the notes in more than one
+note. The setup PR carries product files only (AD-23).
 Then run `bmad-build-auto`, or `bmad-build` when `celestia install-check` reports that
 fallback, for the build.
 
