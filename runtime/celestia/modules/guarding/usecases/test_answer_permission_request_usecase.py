@@ -22,13 +22,20 @@ ENVIRONMENT = {
     "FACTORY_AGENT_ID": "operations-director",
     "FACTORY_ROLE": "operations-director",
     "FACTORY_HOME": HOME,
+    "FACTORY_WORKTREE": WORKTREE,
 }
 REVIEW_ENVIRONMENT = {
     "FACTORY_AGENT_ID": "review-lead",
     "FACTORY_ROLE": "review-lead",
     "FACTORY_HOME": HOME,
+    "FACTORY_WORKTREE": REVIEW_WORKTREE,
 }
-DEV_ENVIRONMENT = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev", "FACTORY_HOME": HOME}
+DEV_ENVIRONMENT = {
+    "FACTORY_AGENT_ID": "lab-1-dev",
+    "FACTORY_ROLE": "dev",
+    "FACTORY_HOME": HOME,
+    "FACTORY_WORKTREE": DEV_WORKTREE,
+}
 PATHS = GuardPaths("docs/priorities.md", "docs/wiki/")
 SCRATCHPAD_ROOT = Path("/private/tmp/claude-501")
 SCHEMA = (
@@ -119,7 +126,7 @@ def test_should_answer_deny_naming_the_tool_when_the_tool_is_not_a_write():
 
     # Assert
     message = (
-        "CF201 WebFetch needs a permission this Role does not grant; "
+        "CF201 WebFetch prompted for a permission this Role does not hold (AD-23); "
         "use a `celestia` command or ask the owning Agent"
     )
     assert decision.stdout == {
@@ -143,9 +150,26 @@ def test_should_answer_deny_with_cf201_when_a_task_prompt_is_not_a_write():
     decision_body = decision.stdout["hookSpecificOutput"]["decision"]
     assert (decision_body["behavior"], "CF201 Task " in decision_body["message"]) == ("deny", True)
     assert decision_body["message"] == (
-        "CF201 Task needs a permission this Role does not grant; "
+        "CF201 Task prompted for a permission this Role does not hold (AD-23); "
         "use a `celestia` command or ask the owning Agent"
     )
+
+
+def test_should_answer_cf208_when_the_agent_asks_the_user_a_question():
+    # Arrange
+    runner = FakeRunner()
+    target = _use_case(runner)
+    request = _request("AskUserQuestion", {"questions": [{"question": "Which unit first?"}]})
+
+    # Act
+    decision = target.execute(request)
+
+    # Assert
+    assert decision.stdout["hookSpecificOutput"]["decision"] == {
+        "behavior": "deny",
+        "message": f"CF208 {ErrorCode.PANE_QUESTION_DENIED.message}",
+    }
+    assert runner.calls == []
 
 
 @pytest.mark.parametrize(
@@ -245,17 +269,19 @@ def test_should_not_report_an_alert_when_the_deny_names_no_rule():
         (REVIEW_WORKTREE, "src/auth/lock.py", "allow"),
         (f"{REVIEW_WORKTREE}/src", "../docs/README.md", "allow"),
         (REVIEW_WORKTREE, "/tmp/outside/lock.py", "CF210"),
-        ("/tmp/elsewhere", f"{REVIEW_WORKTREE}/src/auth/lock.py", "CF210"),
+        ("/tmp/elsewhere", f"{REVIEW_WORKTREE}/src/auth/lock.py", "allow"),
+        ("/tmp/elsewhere", "../../etc/passwd", "CF210"),
     ],
     ids=[
         "root-absolute",
         "root-relative",
         "subdirectory-relative-up",
         "absolute-outside",
-        "cwd-outside",
+        "cwd-outside-absolute-inside",
+        "cwd-outside-relative-escape",
     ],
 )
-def test_should_judge_the_path_against_the_worktree_root_when_the_cwd_varies(cwd, file_path, expected):
+def test_should_judge_the_path_against_the_launch_worktree_when_the_cwd_varies(cwd, file_path, expected):
     # Arrange
     target = _use_case()
     request = _request("Edit", {"file_path": file_path}, REVIEW_ENVIRONMENT, cwd)
@@ -274,15 +300,113 @@ def test_should_judge_the_path_against_the_worktree_root_when_the_cwd_varies(cwd
         )
 
 
+def test_should_refuse_cf210_when_the_launch_worktree_is_missing():
+    # Arrange
+    environment = {name: value for name, value in REVIEW_ENVIRONMENT.items() if name != "FACTORY_WORKTREE"}
+    target = _use_case()
+    request = _request("Edit", {"file_path": f"{REVIEW_WORKTREE}/src/auth/lock.py"}, environment)
+
+    # Act
+    decision = target.execute(request)
+
+    # Assert
+    decision_body = decision.stdout["hookSpecificOutput"]["decision"]
+    assert (decision_body["behavior"], decision_body["message"].startswith("CF210 ")) == ("deny", True)
+
+
+def test_should_refuse_cf210_when_the_launch_worktree_is_not_absolute():
+    # Arrange
+    environment = {**REVIEW_ENVIRONMENT, "FACTORY_WORKTREE": "work/review-lead"}
+    target = _use_case()
+    request = _request("Edit", {"file_path": "src/auth/lock.py"}, environment)
+
+    # Act
+    decision = target.execute(request)
+
+    # Assert
+    decision_body = decision.stdout["hookSpecificOutput"]["decision"]
+    assert (decision_body["behavior"], decision_body["message"].startswith("CF210 ")) == ("deny", True)
+
+
+def test_should_refuse_cf202_when_a_relative_path_from_above_the_worktree_names_a_guard_file():
+    # Arrange
+    target = _use_case()
+    request = _request(
+        "Edit", {"file_path": "review-lead/.claude/settings.json"}, REVIEW_ENVIRONMENT, f"{HOME}/work"
+    )
+
+    # Act
+    decision = target.execute(request)
+
+    # Assert
+    decision_body = decision.stdout["hookSpecificOutput"]["decision"]
+    assert (decision_body["behavior"], decision_body["message"].startswith("CF202 ")) == ("deny", True)
+
+
+def test_should_refuse_cf210_when_a_lab_dev_writes_another_storys_worktree():
+    # Arrange
+    target = _use_case()
+    request = _request(
+        "Write", {"file_path": "story-4-4/src/auth/lock.py"}, DEV_ENVIRONMENT, f"{HOME}/work/lab-1"
+    )
+
+    # Act
+    decision = target.execute(request)
+
+    # Assert
+    decision_body = decision.stdout["hookSpecificOutput"]["decision"]
+    assert (decision_body["behavior"], decision_body["message"].startswith("CF210 ")) == ("deny", True)
+
+
+def test_should_allow_a_scratchpad_write_when_the_session_changed_directory():
+    # Arrange
+    slug = "-Users-u--celestia-acme-shop-work-review-lead"
+    scratchpad = SCRATCHPAD_ROOT / slug / SESSION / "scratchpad" / "note.md"
+    target = _use_case()
+    request = _request("Write", {"file_path": str(scratchpad)}, REVIEW_ENVIRONMENT, f"{REVIEW_WORKTREE}/src")
+
+    # Act
+    decision = target.execute(request)
+
+    # Assert
+    assert decision.stdout["hookSpecificOutput"]["decision"] == {"behavior": "allow"}
+
+
+def test_should_allow_an_absolute_write_inside_a_symlinked_home_when_the_launch_worktree_is_set(tmp_path):
+    # Arrange
+    real = tmp_path / "real"
+    worktree = real / "work" / "po"
+    (worktree / "docs").mkdir(parents=True)
+    link = tmp_path / "link"
+    link.symlink_to(real)
+    environment = {
+        "FACTORY_AGENT_ID": "po",
+        "FACTORY_ROLE": "po",
+        "FACTORY_HOME": str(link),
+        "FACTORY_WORKTREE": str(worktree),
+    }
+    target = _use_case()
+    request = _request(
+        "Write", {"file_path": str(worktree / "docs" / "a.md")}, environment, str(worktree / "src")
+    )
+
+    # Act
+    decision = target.execute(request)
+
+    # Assert
+    assert decision.stdout["hookSpecificOutput"]["decision"] == {"behavior": "allow"}
+
+
 @pytest.mark.parametrize(
     ("tool_name", "tool_input"),
     [
         ("Edit", {"file_path": f"{REVIEW_WORKTREE}/docs/README.md"}),
         ("Write", {"file_path": f"{REVIEW_WORKTREE}/.github/workflows/ci.yml"}),
         ("WebFetch", {"url": "https://example.com"}),
+        ("AskUserQuestion", {"questions": [{"question": "Which unit first?"}]}),
         ("Write", {}),
     ],
-    ids=["allow", "protected-deny", "non-write-deny", "fail-closed-deny"],
+    ids=["allow", "protected-deny", "non-write-deny", "pane-question-deny", "fail-closed-deny"],
 )
 def test_should_answer_a_schema_valid_permission_decision_when_any_path_answers(tool_name, tool_input):
     # Arrange

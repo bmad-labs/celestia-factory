@@ -19,6 +19,7 @@ ENVIRONMENT = {
     "FACTORY_AGENT_ID": "review-lead",
     "FACTORY_ROLE": "review-lead",
     "FACTORY_HOME": HOME,
+    "FACTORY_WORKTREE": WORKTREE,
 }
 PATHS = GuardPaths("docs/priorities.md", "docs/wiki/")
 WIKI = WORKTREE + "/docs/wiki/index.md"
@@ -171,8 +172,13 @@ def test_should_deny_the_call_and_report_it_when_the_write_is_outside_the_role_r
 )
 def test_should_allow_a_protected_path_inside_the_role_row_when_it_is_written(role, path):
     # Arrange
-    environment = {**ENVIRONMENT, "FACTORY_ROLE": role, "FACTORY_AGENT_ID": role}
     worktree = f"/Users/u/.celestia/acme-shop/work/{role}"
+    environment = {
+        **ENVIRONMENT,
+        "FACTORY_ROLE": role,
+        "FACTORY_AGENT_ID": role,
+        "FACTORY_WORKTREE": worktree,
+    }
     runner = FakeRunner()
     target = _use_case(runner)
 
@@ -467,7 +473,7 @@ def test_should_deny_a_scan_when_its_path_resolve_hits_a_symlink_loop(tmp_path, 
         return original(path, strict=strict)
 
     monkeypatch.setattr(Path, "resolve", resolve)
-    environment = {**ENVIRONMENT, "FACTORY_HOME": str(home)}
+    environment = {**ENVIRONMENT, "FACTORY_HOME": str(home), "FACTORY_WORKTREE": str(worktree)}
     runner = FakeRunner()
     target_use_case = _use_case(runner)
 
@@ -516,7 +522,12 @@ def test_should_allow_the_call_when_only_the_description_names_a_holdout():
 )
 def test_should_allow_the_same_calls_when_the_app_validator_makes_them(tool_name, tool_input):
     # Arrange
-    environment = {"FACTORY_AGENT_ID": "lab-1-validator", "FACTORY_ROLE": "validator", "FACTORY_HOME": HOME}
+    environment = {
+        "FACTORY_AGENT_ID": "lab-1-validator",
+        "FACTORY_ROLE": "validator",
+        "FACTORY_HOME": HOME,
+        "FACTORY_WORKTREE": WORKTREE,
+    }
     runner = FakeRunner()
     target_use_case = _use_case(runner)
 
@@ -650,7 +661,12 @@ def test_should_deny_a_gh_run_cancel_when_the_command_writes():
 def test_should_name_the_worktree_when_a_write_falls_outside_it():
     # Arrange
     worktree = "/Users/u/.celestia/acme-shop/work/po"
-    environment = {**ENVIRONMENT, "FACTORY_AGENT_ID": "po", "FACTORY_ROLE": "po"}
+    environment = {
+        **ENVIRONMENT,
+        "FACTORY_AGENT_ID": "po",
+        "FACTORY_ROLE": "po",
+        "FACTORY_WORKTREE": worktree,
+    }
     runner = FakeRunner()
     target = _use_case(runner)
     written = "/Users/u/.celestia/acme-shop/work/review-lead/epics.md"
@@ -951,7 +967,12 @@ def test_should_refuse_the_call_when_the_launch_environment_lacks_an_identity(en
 def test_should_keep_the_worktree_of_a_lab_agent_when_its_role_is_dev():
     # Arrange
     worktree = "/Users/u/.celestia/acme-shop/work/lab-1/story-1-2"
-    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev", "FACTORY_HOME": HOME}
+    environment = {
+        "FACTORY_AGENT_ID": "lab-1-dev",
+        "FACTORY_ROLE": "dev",
+        "FACTORY_HOME": HOME,
+        "FACTORY_WORKTREE": worktree,
+    }
     runner = FakeRunner()
     target = _use_case(runner)
 
@@ -987,7 +1008,12 @@ def test_should_keep_the_worktree_of_a_lab_agent_when_its_role_is_dev():
 )
 def test_should_allow_the_write_when_a_lab_dev_writes_its_own_storys_spec(worktree, path):
     # Arrange
-    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev", "FACTORY_HOME": HOME}
+    environment = {
+        "FACTORY_AGENT_ID": "lab-1-dev",
+        "FACTORY_ROLE": "dev",
+        "FACTORY_HOME": HOME,
+        "FACTORY_WORKTREE": worktree,
+    }
     runner = FakeRunner()
     target = _use_case(runner)
 
@@ -1034,7 +1060,12 @@ def test_should_allow_the_write_when_a_lab_dev_writes_its_own_storys_spec(worktr
 )
 def test_should_deny_the_write_and_report_it_when_a_lab_role_writes_another_storys_file(worktree, role, path):
     # Arrange
-    environment = {"FACTORY_AGENT_ID": f"lab-1-{role}", "FACTORY_ROLE": role, "FACTORY_HOME": HOME}
+    environment = {
+        "FACTORY_AGENT_ID": f"lab-1-{role}",
+        "FACTORY_ROLE": role,
+        "FACTORY_HOME": HOME,
+        "FACTORY_WORKTREE": worktree,
+    }
     runner = FakeRunner()
     target = _use_case(runner)
     written = f"{worktree}/{path}"
@@ -1067,7 +1098,12 @@ def test_should_deny_the_write_and_report_it_when_a_lab_role_writes_another_stor
 def test_should_read_the_ad23_row_of_the_branch_when_a_setup_path_is_written(branch, expected):
     # Arrange
     worktree = "/Users/u/.celestia/acme-shop/work/lab-1/story-3-4"
-    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev", "FACTORY_HOME": HOME}
+    environment = {
+        "FACTORY_AGENT_ID": "lab-1-dev",
+        "FACTORY_ROLE": "dev",
+        "FACTORY_HOME": HOME,
+        "FACTORY_WORKTREE": worktree,
+    }
     target = _use_case(branch=branch)
 
     # Act
@@ -1088,7 +1124,12 @@ def test_should_read_the_ad23_row_of_the_branch_when_a_setup_path_is_written(bra
 def test_should_allow_the_storys_own_spec_when_a_setup_branch_write_names_it():
     # Arrange: `bmad-build-auto` flips the spec in the setup worktree and never commits it.
     worktree = "/Users/u/.celestia/acme-shop/work/lab-1/story-3-4"
-    environment = {"FACTORY_AGENT_ID": "lab-1-dev", "FACTORY_ROLE": "dev", "FACTORY_HOME": HOME}
+    environment = {
+        "FACTORY_AGENT_ID": "lab-1-dev",
+        "FACTORY_ROLE": "dev",
+        "FACTORY_HOME": HOME,
+        "FACTORY_WORKTREE": worktree,
+    }
     target = _use_case(branch="setup/ci-workflow")
     spec = f"{worktree}/.ai-aftifacts/implementation-artifacts/spec-3-4-a-build.md"
 

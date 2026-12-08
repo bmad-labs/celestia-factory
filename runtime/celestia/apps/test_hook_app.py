@@ -40,7 +40,11 @@ SESSION_START = {
     "hook_event_name": "SessionStart",
     "source": "startup",
 }
-ENVIRONMENT = {"FACTORY_AGENT_ID": "review-lead", "FACTORY_ROLE": "review-lead"}
+ENVIRONMENT = {
+    "FACTORY_AGENT_ID": "review-lead",
+    "FACTORY_ROLE": "review-lead",
+    "FACTORY_WORKTREE": CWD,
+}
 CONFIG = (
     'budget_usd_per_day = 25\nuser_priorities_path = "docs/priorities.md"\nfactory_wiki_path = "docs/wiki/"\n'
 )
@@ -142,7 +146,7 @@ def test_should_allow_a_config_write_when_the_worktree_is_on_a_setup_branch(home
         "cwd": str(worktree),
         "tool_input": {"file_path": str(worktree / ".factory-runtime" / "config" / "factory.toml")},
     }
-    environment = {"FACTORY_AGENT_ID": "dev-1", "FACTORY_ROLE": "dev"}
+    environment = {"FACTORY_AGENT_ID": "dev-1", "FACTORY_ROLE": "dev", "FACTORY_WORKTREE": str(worktree)}
 
     # Act
     exit_code, stdout, calls = _main("pre-tool-use", hook_input, home, environment, with_runner=False)
@@ -159,7 +163,7 @@ def test_should_deny_a_config_write_and_report_it_when_the_worktree_is_on_a_stor
         "cwd": str(worktree),
         "tool_input": {"file_path": str(worktree / ".factory-runtime" / "config" / "factory.toml")},
     }
-    environment = {"FACTORY_AGENT_ID": "dev-1", "FACTORY_ROLE": "dev"}
+    environment = {"FACTORY_AGENT_ID": "dev-1", "FACTORY_ROLE": "dev", "FACTORY_WORKTREE": str(worktree)}
 
     # Act
     exit_code, stdout, _ = _main("pre-tool-use", hook_input, home, environment, with_runner=False)
