@@ -356,18 +356,28 @@ def _lock_dependencies(entries: Mapping[str, object], found: dict[str, str | Non
 
 
 def _toml_packages(text: str) -> dict[str, str | None]:
-    """`poetry.lock` and `uv.lock`: one `[[package]]` table per dependency."""
+    """`poetry.lock` and `uv.lock`: one `[[package]]` table per dependency, never the project itself."""
     document = tomllib.loads(text)
     packages = document.get("package")
     if not isinstance(packages, list):
         return {}
-    return {
-        str(entry["name"]): str(entry["version"])
-        for entry in packages
-        if isinstance(entry, Mapping)
-        and isinstance(entry.get("name"), str)
-        and isinstance(entry.get("version"), str)
-    }
+    found: dict[str, str | None] = {}
+    for entry in packages:
+        if not isinstance(entry, Mapping):
+            continue
+        name, version = entry.get("name"), entry.get("version")
+        if not isinstance(name, str) or not isinstance(version, str) or _is_project_root(entry):
+            continue
+        found[name] = version
+    return found
+
+
+def _is_project_root(entry: Mapping[str, object]) -> bool:
+    """A `uv.lock` row that is the product's own package: `source = { editable = "." }` or `{ virtual = "." }`."""
+    source = entry.get("source")
+    if not isinstance(source, Mapping):
+        return False
+    return source.get("editable") == "." or source.get("virtual") == "."
 
 
 def _yaml_lock(text: str, name: str) -> dict[str, str | None]:

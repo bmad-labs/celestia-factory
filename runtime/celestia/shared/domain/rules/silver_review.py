@@ -1,7 +1,7 @@
 """FR-33, FR-12: the one PR comment a Silver grade posts, so the User can judge it in 30 seconds.
 
 A Silver grade asks the User; the ask names the grade, every risk flag with the path a reader opens, and
-the changed lines at that path quoted from the graded diff. The body is one deterministic text: the same
+each path's changed lines quoted once from the graded diff. The body is one deterministic text: the same
 grade at the same SHA always writes the same comment, so `comment_once` finds it instead of posting again.
 """
 
@@ -98,12 +98,25 @@ def quoted_paths(flags: Sequence[RiskFlag], changed: Sequence[str]) -> tuple[str
     return tuple(dict.fromkeys(flag.path for flag in flags if flag.path and flag.path in changes))
 
 
-def review_comment(pr: int, flags: Sequence[RiskFlag], quotes: Mapping[str, str]) -> str:
-    """The ask: one line naming the grade and the PR, one numbered line per flag, its code, the answer."""
-    lines = [HEADING.format(pr=pr), ""]
+def _groups(flags: Sequence[RiskFlag]) -> list[list[tuple[int, RiskFlag]]]:
+    """The flags grouped by path in first-seen order; a flag with no path is a group of its own."""
+    keys: list[object] = []
+    grouped: dict[object, list[tuple[int, RiskFlag]]] = {}
     for number, flag in enumerate(flags, start=1):
-        lines.append(_flag_line(number, flag))
-        lines.extend(_quote_lines(flag, quotes))
+        key: object = flag.path if flag.path else object()
+        if key not in grouped:
+            keys.append(key)
+            grouped[key] = []
+        grouped[key].append((number, flag))
+    return [grouped[key] for key in keys]
+
+
+def review_comment(pr: int, flags: Sequence[RiskFlag], quotes: Mapping[str, str]) -> str:
+    """The ask: one line naming the grade and the PR, each path's numbered lines, its code, the answer."""
+    lines = [HEADING.format(pr=pr), ""]
+    for group in _groups(flags):
+        lines.extend(_flag_line(number, flag) for number, flag in group)
+        lines.extend(_quote_lines(group[0][1].path, quotes))
         lines.append("")
     lines.append(ACTION)
     body = "\n".join(lines)
@@ -113,32 +126,63 @@ def review_comment(pr: int, flags: Sequence[RiskFlag], quotes: Mapping[str, str]
 
 
 def escalation_context(pr: int, sha: str, flags: Sequence[RiskFlag], quotes: Mapping[str, str]) -> str:
-    """The Escalation's context: each flag's code quoted, then its own next step (FR-33, J24).
+    """The Escalation's context: one block per path, one next step per distinct recommendation (FR-33, J24).
 
     The PR comment and the Escalation quote the same lines from one `quotes` map, so the User reads one
-    fact in both places. The recommendation sits after its flag's code, because a generic sentence at
-    the end is what J24 found unusable.
+    fact in both places. A block holds its path's numbered flags, its code once, then each distinct
+    recommendation under the numbers it covers. The recommendation sits after the code, because a generic
+    sentence at the end is what J24 found unusable.
     """
     lines = [ESCALATION_HEADING.format(pr=pr, sha=sha[:SHA_CHARS])]
-    blocks = [
-        "\n".join([_flag_line(number, flag), *_quote_lines(flag, quotes), recommendation(flag)])
-        for number, flag in enumerate(flags, start=1)
-    ]
     kept: list[str] = []
-    for index, block in enumerate(blocks):
-        omitted_after = len(blocks) - index - 1
-        marker = _omitted(omitted_after)
-        candidate = "\n\n".join([*lines, *kept, block, marker]).rstrip()
-        if len(candidate) > CONTEXT_CHARS:
+    kept_flags = 0
+    for index, group in enumerate(_groups(flags)):
+        block = _group_block(group, quotes)
+        if _fits(lines, kept, block, len(flags) - kept_flags - len(group)):
+            kept.append(block)
+            kept_flags += len(group)
+            continue
+        if index == 0:
+            block, kept_flags = _prefix_that_fits(lines, group, quotes, len(flags))
+            if kept_flags:
+                kept.append(block)
+        break
+    return "\n\n".join([*lines, *kept, _omitted(len(flags) - kept_flags)]).rstrip()
+
+
+def _group_block(group: list[tuple[int, RiskFlag]], quotes: Mapping[str, str]) -> str:
+    """One path's numbered flags, its fenced quote, then its distinct recommendations with their numbers."""
+    lines = [_flag_line(number, flag) for number, flag in group]
+    lines.extend(_quote_lines(group[0][1].path, quotes))
+    covered: dict[str, list[str]] = {}
+    for number, flag in group:
+        covered.setdefault(recommendation(flag), []).append(str(number))
+    lines.extend(f"**{', '.join(numbers)}**: {text}" for text, numbers in covered.items())
+    return "\n".join(lines)
+
+
+def _fits(lines: list[str], kept: list[str], block: str, omitted: int) -> bool:
+    """Whether one more block, the blocks already kept and the marker stay inside `CONTEXT_CHARS`."""
+    candidate = "\n\n".join([*lines, *kept, block, _omitted(omitted)]).rstrip()
+    return len(candidate) <= CONTEXT_CHARS
+
+
+def _prefix_that_fits(
+    lines: list[str], group: list[tuple[int, RiskFlag]], quotes: Mapping[str, str], total: int
+) -> tuple[str, int]:
+    """One group's longest flag prefix that fits with its quote and next steps; empty when none fits."""
+    block, count = "", 0
+    for size in range(1, len(group) + 1):
+        candidate = _group_block(group[:size], quotes)
+        if not _fits(lines, [], candidate, total - size):
             break
-        kept.append(block)
-    context = "\n\n".join([*lines, *kept, _omitted(len(blocks) - len(kept))]).rstrip()
-    return context
+        block, count = candidate, size
+    return block, count
 
 
-def _quote_lines(flag: RiskFlag, quotes: Mapping[str, str]) -> list[str]:
-    """One flag's changed lines in a fenced block; no fence when the path has no code to show."""
-    quote = quotes.get(flag.path, "") if flag.path else ""
+def _quote_lines(path: str, quotes: Mapping[str, str]) -> list[str]:
+    """One path's changed lines in a fenced block; no fence when the path has no code to show."""
+    quote = quotes.get(path, "") if path else ""
     return [FENCE, quote, "```"] if quote else []
 
 
