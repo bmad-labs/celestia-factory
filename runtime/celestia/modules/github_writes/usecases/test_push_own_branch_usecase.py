@@ -287,9 +287,32 @@ def test_should_refuse_cf202_naming_the_spec_when_a_setup_branch_commits_setup_g
     assert raised.value.error_code is ErrorCode.PROTECTED_PATH
     assert SETUP_PR_SPEC in raised.value.message
     assert "Ticket Tree file" in raised.value.message
-    assert "Drop that commit" in raised.value.message
+    assert "Drop the commit that adds it" in raised.value.message
     assert git.path_calls == [(worktree, "origin/main", "HEAD")]
     assert git.calls == []
+
+
+def test_should_name_a_safe_commit_drop_when_the_setup_push_is_refused(tmp_path):
+    # Arrange
+    worktree = tmp_path / "lab-1" / "story-0-1"
+    worktree.mkdir(parents=True)
+    git = _setup_git(worktree, changed=(SETUP_PR_SPEC,))
+    target = PushOwnBranchUseCase(
+        git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree, branch=SETUP_BRANCH)
+    )
+
+    # Act
+    act = lambda: target.execute(_request(DEV, SETUP_BRANCH))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert SETUP_PR_SPEC in raised.value.message
+    assert "git reset --soft HEAD~1" in raised.value.message
+    assert "git rebase -i origin/main" in raised.value.message
+    assert "git reset --soft origin/main" not in raised.value.message
+    assert "Keep the spec uncommitted" in raised.value.message
+    assert "push again" in raised.value.message
 
 
 def test_should_push_when_a_setup_branch_touches_product_files_only(tmp_path):

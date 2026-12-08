@@ -57,7 +57,8 @@ def test_should_end_the_before_code_section_at_the_build_auto_run_when_the_dev_r
         "uncommitted",
         "commit nothing under `.ai-aftifacts/`",
         "Story Handover Note",
-        "`celestia handover write --scope story --story-id <id> --request-id <new id> --text",
+        '`celestia handover write --scope story --story-id <id> --request-id <new id> --text "$(cat',
+        "capped at 20000 characters",
         "carries product files only",
     ],
 )

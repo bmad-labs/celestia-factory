@@ -154,14 +154,22 @@ class GitCliApi:
     ) -> list[str]:
         """Keep HEAD's version of each named path through a merge, so a Ticket Tree conflict settles (AD-7)."""
         completed = self._call(worktree, ["merge", "--no-commit", ref], config=_author(author))
-        if completed.returncode != 0 and not self._unmerged(worktree):
+        unmerged = self._unmerged(worktree)
+        if completed.returncode != 0 and not unmerged:
             # A failure before the merge starts leaves nothing to abort, so the abort may fail too.
             self._call(worktree, ["merge", "--abort"])
             raise FactoryError(ErrorCode.UNKNOWN, f"git merge {ref} failed: {completed.stderr.strip()}")
+        kept = []
         for path in paths:
+            # A named path the merge did not leave conflicted is not ours to touch, and its name in
+            # the commit subject would claim a keep that never happened: a stale name must not
+            # delete a live file.
+            if path not in unmerged:
+                continue
+            kept.append(path)
             if not self._has_ours(worktree, path):
                 # Ours deleted the path, so the delete wins: it leaves the index and the tree.
-                self._call(worktree, ["rm", "--quiet", "--force", "--", path])
+                self._local(worktree, ["rm", "--quiet", "--force", "--", path])
                 continue
             self._local(worktree, ["checkout", "--ours", "--", path])
             self._local(worktree, ["add", "--", path])
@@ -170,8 +178,8 @@ class GitCliApi:
             self._call(worktree, ["merge", "--abort"])
             return left
         message = "Merge main into staging"
-        if paths:
-            message += f"; keep staging's Ticket Tree for {', '.join(paths)}"
+        if kept:
+            message += f"; keep staging's Ticket Tree for {', '.join(kept)}"
         self._local(worktree, ["commit", "--quiet", "-m", message], config=_author(author))
         return []
 
@@ -299,7 +307,9 @@ class GitCliApi:
         return completed.stdout if completed.returncode == 0 else None
 
     def ls_tree(self, path: Path, ref: str) -> tuple[str, ...]:
-        return tuple(self._local(path, ["ls-tree", "-r", "--name-only", ref]).splitlines())
+        """The tree's paths as raw names (`-z`), so a non-ASCII name still matches a spec pattern."""
+        raw = self._local(path, ["ls-tree", "-r", "--name-only", "-z", ref], strip=False)
+        return tuple(name for name in raw.split("\0") if name)
 
     def _local(
         self,

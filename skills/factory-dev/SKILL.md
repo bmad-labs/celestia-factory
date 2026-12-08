@@ -66,9 +66,10 @@ Before you change any code, write your understanding and your build plan in the 
 `## Implementation Notes`. Commit that text on its own first, so the Review Lead reads the plan next to the
 result (NFR-6); that rule is for a feature or fix Story. For a `kind: setup` Story, keep
 `## Implementation Notes` and the `in-review` flip uncommitted in the worktree, and
-commit nothing under `.ai-aftifacts/`: copy the notes into the Story Handover Note with
-`celestia handover write --scope story --story-id <id> --request-id <new id> --text "<your notes>"`,
-because the setup PR carries product files only (AD-23).
+commit nothing under `.ai-aftifacts/`: write the notes to a temp file outside the worktree, so a backtick
+or `$(…)` in them is never run as a command, and copy them into the Story Handover Note with
+`celestia handover write --scope story --story-id <id> --request-id <new id> --text "$(cat <that file>)"`;
+`text` is capped at 20000 characters. The setup PR carries product files only (AD-23).
 Then run `bmad-build-auto`, or `bmad-build` when `celestia install-check` reports that
 fallback, for the build.
 
