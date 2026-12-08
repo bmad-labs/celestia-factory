@@ -10,7 +10,7 @@ from celestia.modules.metering.models.responses.meter_response import MeterRespo
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.claude_auth_api import ClaudeAuthApi
 from celestia.shared.domain.entities.budget import Budget
-from celestia.shared.domain.entities.control import ControlState
+from celestia.shared.domain.entities.control import LOGIN_PAUSE_REASON, ControlState
 from celestia.shared.domain.entities.meter import moment_of
 from celestia.shared.domain.enums.budget_guard import BudgetGuard
 from celestia.shared.domain.enums.budget_guard_reason import BudgetGuardReason
@@ -30,7 +30,7 @@ SCOPE = "rate-limit"
 REASON = "The plan rate limit was reached; the Factory waits for the reset."
 NOTICE = "The plan rate limit is reached: finish your current step, then wait for the reset."
 SCOPE_LOGIN = "claude-login"
-REASON_LOGIN = "Claude Code is not logged in; run `celestia login`."
+REASON_LOGIN = LOGIN_PAUSE_REASON
 NOTICE_LOGIN = "The Factory's Claude Code login is gone: finish your current step, then wait for the login."
 LOGIN_QUESTION = "The Factory's Claude Code login is gone. Run `celestia login`."
 LOGIN_CONTEXT = (

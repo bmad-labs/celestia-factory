@@ -26,7 +26,11 @@ from celestia.shared.domain.constants.limits import (
     METER_READING_MAX_AGE,
 )
 from celestia.shared.domain.entities.budget import Budget
-from celestia.shared.domain.entities.control import ControlState
+from celestia.shared.domain.entities.control import (
+    LOGIN_STAYS_PAUSED,
+    ControlState,
+    ResumeDecision,
+)
 from celestia.shared.domain.entities.meter import MeterBaseline, MeterReading, MeterState, RateWindow
 from celestia.shared.domain.enums.budget_guard import BudgetGuard
 from celestia.shared.domain.enums.budget_guard_reason import BudgetGuardReason
@@ -51,8 +55,6 @@ DELIVERY_MANAGER = "delivery-manager"
 GUARD_NOTICE = (
     "The budget guard is on: ask the User once today to raise the budget, or to wait (safe default)."
 )
-LOGIN_RESUMED = "The login is back; the Factory resumed."
-LOGIN_STILL_PAUSED = "The login is back; the Factory stays paused."
 
 logger = logging.getLogger(__name__)
 
@@ -128,7 +130,7 @@ class SumMetersUseCase:
         self._notice_guard(budget, now, today)
         login_known, login_status = self._login_state()
         resumed = self._release_rate_limit(budget, stored, login_known, login_status)
-        resumed = self._release_claude_login(now, login_known, login_status) or resumed
+        resumed = self._release_claude_login(budget, now, login_known, login_status) or resumed
         return MeterResponse(spent_usd, str(guard), noticed, resumed)
 
     def _line(self, stored: Budget | None, today: str) -> float | None:
@@ -362,15 +364,16 @@ class SumMetersUseCase:
         state = self._paused_state()
         if state is None or not state.paused or state.pause_reason != RATE_LIMIT_REASON:
             return False
-        if login_known:
-            if login_status is None:
-                logger.warning("the plan wait ended, but the login state did not read; the pause stays")
-                return False
-            if not login_status.logged_in:
-                self._bus.execute(
-                    PauseFactoryCommand(SCOPE_LOGIN, REASON_LOGIN, NOTICE_LOGIN, replace_existing=True)
-                )
-                return False
+        if not login_known:
+            login_status = self._auth_status()
+        decision = state.resume_decision(RATE_LIMIT_REASON, budget.guard, login_status)
+        if decision.relabel_login:
+            self._bus.execute(
+                PauseFactoryCommand(SCOPE_LOGIN, REASON_LOGIN, NOTICE_LOGIN, replace_existing=True)
+            )
+            return False
+        if not decision.resume:
+            return False
         try:
             self._bus.execute(ResumeFactoryCommand())
         except Exception as error:  # noqa: BLE001 -- the next tick tries again
@@ -379,31 +382,39 @@ class SumMetersUseCase:
         return True
 
     def _release_claude_login(
-        self, now: datetime, login_known: bool, login_status: AuthStatus | None
+        self,
+        budget: Budget,
+        now: datetime,
+        login_known: bool,
+        login_status: AuthStatus | None,
     ) -> bool:
         """A login that is back ends the pause it took, closes its Escalation and removes its problem.
 
         The auth state is read once per tick, and only while an outage shows: the `claude-login`
         problem, the login pause, or an open login Escalation. The cleanup happens whatever ended the
         pause, so a manual resume still closes the Escalation. The close comment says only what
-        happened: the login is back, and the pause is released only when it is this pause. A failed
-        GitHub write is logged and never blocks the resume.
+        happened: the login is back, and the pause is released only when it is this pause and no guard
+        holds. A failed GitHub write is logged and never blocks the resume.
         """
         if not login_known or login_status is None or not login_status.logged_in:
             return False
         state = self._paused_state()
-        paused_login = state is not None and state.paused and state.pause_reason == REASON_LOGIN
-        key = self._open_login_request_id() or f"{OUTAGE_KEY}{self._outage_start(now):{DIGEST}}"
-        outcome = LOGIN_RESUMED if paused_login else LOGIN_STILL_PAUSED
-        try:
-            self._close_escalation.close_resolved(key, f"{key}:closed", outcome)
-        except (FactoryError, OSError) as error:
-            logger.warning("the login Escalation did not close; the Factory resumes anyway: %r", error)
-        try:
-            self._health.remove(CLAUDE_LOGIN)
-        except (FactoryError, OSError) as error:
-            logger.warning("the claude-login health problem was not removed: %r", error)
-        if not paused_login:
+        decision = (
+            state.resume_decision(REASON_LOGIN, budget.guard, login_status)
+            if state is not None
+            else ResumeDecision(False, True, False, LOGIN_STAYS_PAUSED)
+        )
+        if decision.cleanup:
+            key = self._open_login_request_id() or f"{OUTAGE_KEY}{self._outage_start(now):{DIGEST}}"
+            try:
+                self._close_escalation.close_resolved(key, f"{key}:closed", decision.outcome)
+            except (FactoryError, OSError) as error:
+                logger.warning("the login Escalation did not close; the Factory resumes anyway: %r", error)
+            try:
+                self._health.remove(CLAUDE_LOGIN)
+            except (FactoryError, OSError) as error:
+                logger.warning("the claude-login health problem was not removed: %r", error)
+        if not decision.resume:
             return False
         try:
             self._bus.execute(ResumeFactoryCommand())
@@ -416,11 +427,15 @@ class SumMetersUseCase:
         """Whether a login outage shows, and the one auth read of this tick when it does."""
         if not self._login_outage_open():
             return False, None
+        return True, self._auth_status()
+
+    def _auth_status(self) -> AuthStatus | None:
+        """One `claude auth status` read; None when it does not read, and the pause then stays."""
         try:
-            return True, self._auth.status(self._config.load().factory.claude_code_version)
+            return self._auth.status(self._config.load().factory.claude_code_version)
         except (FactoryError, OSError, ValueError) as error:
             logger.warning("the login state did not read; the pause stays: %r", error)
-            return True, None
+            return None
 
     def _login_outage_open(self) -> bool:
         """True while the login outage shows in the health file, the pause, or the Escalation log."""
