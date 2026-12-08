@@ -265,10 +265,7 @@ class SyncStagingHandler:
         )
         recommendation = "merge main into staging by hand"
         if kept:
-            context += (
-                f" `staging` still holds its side of: {', '.join(kept)}. A hand merge must keep "
-                f"`staging`'s version of {', '.join(kept)} while it takes `main`'s product change."
-            )
+            context += f" `staging` still holds its side of: {', '.join(kept)}."
             recommendation += f", keep `staging`'s version of {', '.join(kept)}"
         recommendation += ", push staging, then ask `celestia request sync-staging` again"
         try:

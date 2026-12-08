@@ -5,6 +5,8 @@ Story before it codes, commits with the Factory trailers, and leaves a Story Han
 the session. The text is the deliverable, so these tests read `skills/factory-dev/SKILL.md`.
 """
 
+import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -57,9 +59,10 @@ def test_should_end_the_before_code_section_at_the_build_auto_run_when_the_dev_r
         "uncommitted",
         "commit nothing under `.ai-aftifacts/`",
         "Story Handover Note",
-        '`celestia handover write --scope story --story-id <id> --request-id <new id> --text "$(cat',
-        "$(cat <<'EOF'",
-        'EOF)"',
+        "`celestia handover write --scope story --story-id <id> --request-id <new id> --text",
+        '--text "$(sed -n \'/^## Implementation Notes/,$p\' "<spec path>")"',
+        "the guard refuses one (`CF210`)",
+        "the session scratchpad",
         "capped at 20000 characters",
         "carries product files only",
     ],
@@ -84,6 +87,40 @@ def test_should_name_the_in_review_flip_when_the_dev_reads_the_setup_rule():
 
     # Assert
     assert missing is False
+
+
+def test_should_read_the_notes_from_the_spec_and_never_from_a_heredoc_when_the_dev_reads_the_setup_rule():
+    # Arrange
+    before = section("## Before you code", DEV_SKILL)
+
+    # Act
+    heredoc = "<<" in before
+    inline = '--text "' in before and "$(sed -n" not in before
+
+    # Assert
+    assert heredoc is False
+    assert inline is False
+
+
+def test_should_read_the_notes_as_data_when_the_recorded_text_is_read(tmp_path):
+    # Arrange
+    spec = tmp_path / "spec-1-2.md"
+    notes = (
+        "## Implementation Notes\n\nIt's a note with a `backtick`, $VAR and a line below.\nEOF\nlast line\n"
+    )
+    spec.write_text("---\ntitle: x\n---\n\n# Story\n\n" + notes, encoding="utf-8")
+    before = section("## Before you code", DEV_SKILL)
+    form = re.search(r'--text ("\$\(sed[^\n]+\)")', before).group(1).replace("<spec path>", f'"{spec}"')
+
+    # Act
+    recorded = subprocess.run(
+        ["bash", "-c", f"printf %s {form}"], capture_output=True, text=True, check=False
+    )
+
+    # Assert
+    assert recorded.returncode == 0, recorded.stderr
+    # A command substitution always drops the trailing newline; the notes' text is otherwise exact.
+    assert recorded.stdout == notes.rstrip("\n")
 
 
 @pytest.mark.parametrize(

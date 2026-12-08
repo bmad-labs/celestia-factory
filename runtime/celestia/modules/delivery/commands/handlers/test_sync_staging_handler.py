@@ -189,11 +189,15 @@ def test_should_open_one_escalation_when_ticket_tree_and_product_files_both_conf
     )
     assert len(escalations) == 1
     [ask] = escalations
-    assert "README.md" in ask.context and SETUP_SPEC in ask.context
-    assert "The merge was aborted" in ask.context
-    assert f"`staging` still holds its side of: {SETUP_SPEC}" in ask.context
-    assert f"keep `staging`'s version of {SETUP_SPEC}" in ask.context
-    assert "takes `main`'s product change" in ask.context
+    assert ask.context == (
+        f"`main` at m1 and `staging` at s1 both changed: README.md. The merge was aborted, so "
+        f"`staging` did not move. `staging` still holds its side of: {SETUP_SPEC}."
+    )
+    assert ask.recommendation == (
+        f"merge main into staging by hand, keep `staging`'s version of {SETUP_SPEC}, push staging, "
+        "then ask `celestia request sync-staging` again"
+    )
+    assert "takes `main`'s product change" not in ask.context
     assert not any(call[0] == "merge_keeping_ours" for call in mock_git.calls)
 
 

@@ -96,15 +96,16 @@ class PushOwnBranchUseCase:
         offenders = setup_pr_offenders(self._git.changed_paths(worktree, REMOTE_MAIN_BRANCH, "HEAD"))
         if not offenders:
             return
-        # One non-interactive recipe for any position of the offending commit: the commit is found
-        # from the path the message names, and every commit after it replays onto `origin/main`.
+        # No history rewrite: the path leaves the index and stays on disk as an untracked file, so
+        # every product commit of the branch survives and the diff stops touching the path.
+        quoted = " ".join(f'"{path}"' for path in offenders)
         raise FactoryError(
             ErrorCode.PROTECTED_PATH,
-            f"{', '.join(offenders)} is a Ticket Tree file; a setup branch carries product files only. "
-            "Drop the commit that adds it: `git rebase --onto origin/main "
-            f"$(git log --format=%H -1 origin/main..HEAD -- {offenders[0]}) "
-            "$(git rev-parse --abbrev-ref HEAD)`. "
-            "Keep the spec uncommitted in the worktree and re-commit the product files, then push again.",
+            f"Ticket Tree files on a setup branch: {', '.join(offenders)}. A setup branch carries "
+            "product files only. Drop them from the branch without a history rewrite: "
+            f"`git rm --cached -- {quoted} && "
+            "git commit -m 'drop the Ticket Tree files from the setup branch'`. "
+            "The files stay on disk and uncommitted; push again.",
         )
 
     def _write_push(self, request: PushBranchRequest, worktree: Path, sha: str) -> None:
