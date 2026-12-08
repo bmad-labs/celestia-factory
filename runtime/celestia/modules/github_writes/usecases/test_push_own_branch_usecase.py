@@ -31,6 +31,18 @@ class FakePushGit(FakeGit):
         super().push(worktree, branch, token)
 
 
+class RecordingPathsGit(FakePushGit):
+    """`FakePushGit` that records each changed-paths read, so the range the check uses is visible."""
+
+    def __init__(self, **options):
+        super().__init__(**options)
+        self.path_calls = []
+
+    def changed_paths(self, path, base, head):
+        self.path_calls.append((path, base, head))
+        return super().changed_paths(path, base, head)
+
+
 def _request(caller, branch):
     return PushBranchRequest.from_params({"request_id": "po:push:1", "branch": branch}, caller)
 
@@ -215,13 +227,36 @@ def _setup_snapshots(worktree, branch="setup/ci-workflow", kind="setup"):
     )
 
 
+SETUP_BRANCH = "setup/gitignore-python-and-task-file"
+SETUP_PR_SPEC = ".ai-aftifacts/specs/spec-todo-cli/stories/setup-gitignore-python-and-task-file.md"
+SECOND_SPEC = ".ai-aftifacts/implementation-artifacts/spec-9-1-second.md"
+
+
+def _setup_git(worktree, branch=SETUP_BRANCH, changed=(), refs=None):
+    """A git whose setup worktree holds `branch`, with `origin/main` at the branch point."""
+    return RecordingPathsGit(
+        repositories={worktree},
+        refs=refs
+        or {
+            "HEAD": "c9",
+            f"refs/heads/{branch}": "c9",
+            "origin/main": "m1",
+        },
+        changed=changed,
+    )
+
+
 def test_should_push_the_recorded_setup_branch_when_a_setup_storys_worktree_owns_it(tmp_path):
     # Arrange
     worktree = tmp_path / "lab-1" / "story-0-1"
     worktree.mkdir(parents=True)
     git = FakePushGit(
         repositories={worktree},
-        refs={"HEAD": "c9", "refs/heads/setup/ci-workflow": "c9"},
+        refs={
+            "HEAD": "c9",
+            "refs/heads/setup/ci-workflow": "c9",
+            "origin/main": "m1",
+        },
     )
     target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree))
 
@@ -231,6 +266,140 @@ def test_should_push_the_recorded_setup_branch_when_a_setup_storys_worktree_owns
     # Assert
     assert (result.branch, result.sha) == ("setup/ci-workflow", "c9")
     assert git.worktrees == [worktree]
+
+
+def test_should_refuse_cf202_naming_the_spec_when_a_setup_branch_commits_setup_gitignore_python_and_task_file(
+    tmp_path,
+):
+    # Arrange
+    worktree = tmp_path / "lab-1" / "story-0-1"
+    worktree.mkdir(parents=True)
+    git = _setup_git(worktree, changed=(SETUP_PR_SPEC, ".gitignore"))
+    target = PushOwnBranchUseCase(
+        git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree, branch=SETUP_BRANCH)
+    )
+
+    # Act
+    act = lambda: target.execute(_request(DEV, SETUP_BRANCH))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.PROTECTED_PATH
+    assert raised.value.message == (
+        f"`{SETUP_PR_SPEC}` is a Ticket Tree file; a setup branch carries product files only. Drop that "
+        "commit from the branch without rewriting history, then push again; the file stays on disk and "
+        "uncommitted."
+    )
+    assert git.path_calls == [(worktree, "origin/main", "HEAD")]
+    assert [call for call in git.calls if call[0] == "push"] == []
+
+
+def test_should_name_every_offender_and_print_no_command_when_the_setup_push_is_refused(tmp_path):
+    # Arrange
+    worktree = tmp_path / "lab-1" / "story-0-1"
+    worktree.mkdir(parents=True)
+    git = _setup_git(worktree, changed=(SETUP_PR_SPEC, SECOND_SPEC))
+    target = PushOwnBranchUseCase(
+        git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree, branch=SETUP_BRANCH)
+    )
+
+    # Act
+    act = lambda: target.execute(_request(DEV, SETUP_BRANCH))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    message = raised.value.message
+    assert raised.value.error_code is ErrorCode.PROTECTED_PATH
+    assert message == (
+        f"`{SETUP_PR_SPEC}`, `{SECOND_SPEC}` are Ticket Tree files; a setup branch carries product "
+        "files only. Drop that commit from the branch without rewriting history, then push again; the "
+        "files stay on disk and uncommitted."
+    )
+    assert "git " not in message
+    assert "origin/main" not in message
+
+
+def test_should_push_when_a_setup_branch_touches_product_files_only(tmp_path):
+    # Arrange
+    worktree = tmp_path / "lab-1" / "story-0-1"
+    worktree.mkdir(parents=True)
+    git = _setup_git(worktree, changed=("config/stack.toml", ".gitignore"))
+    target = PushOwnBranchUseCase(
+        git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree, branch=SETUP_BRANCH)
+    )
+
+    # Act
+    result = target.execute(_request(DEV, SETUP_BRANCH))
+
+    # Assert
+    assert (result.branch, result.sha) == (SETUP_BRANCH, "c9")
+    assert git.calls == [("push", SETUP_BRANCH, "token1")]
+
+
+def test_should_not_check_paths_when_the_branch_is_a_story_branch(tmp_path):
+    # Arrange
+    worktree = tmp_path / "lab-1" / "story-1-2"
+    worktree.mkdir(parents=True)
+    git = RecordingPathsGit(
+        repositories={worktree},
+        refs={"HEAD": "c9", "refs/heads/story/1-2-login": "c9"},
+        changed=(SETUP_PR_SPEC,),
+    )
+    target = PushOwnBranchUseCase(
+        git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree, "story/1-2-login", "story")
+    )
+
+    # Act
+    result = target.execute(_request(DEV, "story/1-2-login"))
+
+    # Assert
+    assert result.sha == "c9"
+    assert git.path_calls == []
+    assert git.calls == [("push", "story/1-2-login", "token1")]
+
+
+def test_should_write_no_branch_pushed_record_when_the_push_is_refused(tmp_path):
+    # Arrange
+    worktree = tmp_path / "lab-1" / "story-0-1"
+    worktree.mkdir(parents=True)
+    git = _setup_git(worktree, changed=(SETUP_PR_SPEC,))
+    records = FakeRecords()
+    target = PushOwnBranchUseCase(
+        git, FakeAppToken(), tmp_path, records, _setup_snapshots(worktree, branch=SETUP_BRANCH)
+    )
+
+    # Act
+    act = lambda: target.execute(_request(DEV, SETUP_BRANCH))
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    assert records.records("pushes.jsonl") == []
+
+
+def test_should_refuse_cf604_when_the_setup_branch_has_no_origin_main(tmp_path):
+    # Arrange
+    worktree = tmp_path / "lab-1" / "story-0-1"
+    worktree.mkdir(parents=True)
+    git = _setup_git(
+        worktree,
+        refs={"HEAD": "c9", f"refs/heads/{SETUP_BRANCH}": "c9"},
+    )
+    target = PushOwnBranchUseCase(
+        git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree, branch=SETUP_BRANCH)
+    )
+
+    # Act
+    act = lambda: target.execute(_request(DEV, SETUP_BRANCH))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.CONFIG_MISSING
+    assert raised.value.message == "origin has no `main` branch; fetch it and push again"
+    assert git.calls == []
 
 
 def test_should_refuse_cf206_when_a_setup_worktree_pushes_another_setup_branch(tmp_path):

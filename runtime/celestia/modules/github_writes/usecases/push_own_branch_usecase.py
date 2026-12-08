@@ -9,9 +9,11 @@ from celestia.modules.github_writes.usecases.own_branch import own_worktree_for_
 from celestia.shared.common.utils.with_token import with_token
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
+from celestia.shared.domain.constants.branches import REMOTE_MAIN_BRANCH, SETUP_BRANCH_PREFIX
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
+from celestia.shared.domain.rules.protected_path import setup_pr_offenders
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.story_worktree import story_id_of
 from celestia.utils.error_codes import ErrorCode
@@ -52,6 +54,8 @@ class PushOwnBranchUseCase:
         worktree = own_worktree_for_branch(
             self._git, self._work, request.agent_id, request.role, request.branch, self._snapshots
         )
+        if request.branch.startswith(SETUP_BRANCH_PREFIX):
+            self._refuse_ticket_tree_commit(worktree)
         with_token(self._app_token, lambda token: self._git.push(worktree, request.branch, token))
         sha = self._git.ref_sha(worktree, "HEAD")
         if sha is None:
@@ -78,6 +82,33 @@ class PushOwnBranchUseCase:
                     error,
                 )
         return PushPresenter(request.branch, sha)
+
+    def _refuse_ticket_tree_commit(self, worktree: Path) -> None:
+        """AD-7, AD-23: a setup branch carries product files only, so a Ticket Tree commit is refused.
+
+        The three-dot diff starts at the branch point, so no fetch is needed however far `origin/main`
+        moved since. A missing `origin/main` answers `CF604`, never a pass. The message states the fact
+        and the rule and prints no command: every recipe tried here was wrong in some branch shape, and
+        `origin/main` is not the branch point after a fetch, so the Dev decides how to drop the commit.
+        """
+        if self._git.ref_sha(worktree, REMOTE_MAIN_BRANCH) is None:
+            raise FactoryError(
+                ErrorCode.CONFIG_MISSING, "origin has no `main` branch; fetch it and push again"
+            )
+        offenders = setup_pr_offenders(self._git.changed_paths(worktree, REMOTE_MAIN_BRANCH, "HEAD"))
+        if not offenders:
+            return
+        if len(offenders) == 1:
+            subject = f"`{offenders[0]}` is a Ticket Tree file"
+            end = "the file stays on disk and uncommitted"
+        else:
+            subject = f"{', '.join(f'`{path}`' for path in offenders)} are Ticket Tree files"
+            end = "the files stay on disk and uncommitted"
+        raise FactoryError(
+            ErrorCode.PROTECTED_PATH,
+            f"{subject}; a setup branch carries product files only. Drop that commit from the branch "
+            f"without rewriting history, then push again; {end}.",
+        )
 
     def _write_push(self, request: PushBranchRequest, worktree: Path, sha: str) -> None:
         """One `branch.pushed` per success; the store answers a repeated `request_id` with the first record."""

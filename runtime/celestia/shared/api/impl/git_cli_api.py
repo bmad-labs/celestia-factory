@@ -141,13 +141,75 @@ class GitCliApi:
         completed = self._call(worktree, ["merge", "--no-edit", ref], config=_author(author))
         if completed.returncode == 0:
             return []
-        conflicts = self._local(worktree, ["diff", "--name-only", "--diff-filter=U"]).splitlines()
+        conflicts = self._unmerged(worktree)
         if not conflicts:
             # A failure before the merge starts leaves nothing to abort, so the abort may fail too.
             self._call(worktree, ["merge", "--abort"])
             raise FactoryError(ErrorCode.UNKNOWN, f"git merge {ref} failed: {completed.stderr.strip()}")
         self._local(worktree, ["merge", "--abort"])
         return conflicts
+
+    def merge_keeping_ours(
+        self, worktree: Path, ref: str, paths: tuple[str, ...], author: AppIdentity
+    ) -> list[str]:
+        """Keep HEAD's version of the unmerged paths it acts on through a merge (AD-7)."""
+        completed = self._call(worktree, ["merge", "--no-commit", ref], config=_author(author))
+        unmerged = self._unmerged(worktree)
+        if completed.returncode != 0 and not unmerged:
+            # A failure before the merge starts leaves nothing to abort, so the abort may fail too.
+            self._call(worktree, ["merge", "--abort"])
+            raise FactoryError(ErrorCode.UNKNOWN, f"git merge {ref} failed: {completed.stderr.strip()}")
+        kept = []
+        # A repeated name would act twice: the second pass sees the path resolved and removes the file
+        # the first pass kept.
+        for path in dict.fromkeys(paths):
+            # A named path the merge did not leave conflicted is not ours to touch, and its name in
+            # the commit subject would claim a keep that never happened: a stale name must not
+            # delete a live file.
+            if path not in unmerged:
+                continue
+            kept.append(path)
+            if not self._has_ours(worktree, path):
+                # Ours deleted the path, so the delete wins: it leaves the index and the tree.
+                self._local(worktree, ["rm", "--quiet", "--force", "--", path])
+                continue
+            self._local(worktree, ["checkout", "--ours", "--", path])
+            self._local(worktree, ["add", "--", path])
+        left = self._unmerged(worktree)
+        if left:
+            self._call(worktree, ["merge", "--abort"])
+            return left
+        if not self._staged(worktree) and not self._merging(worktree):
+            # An already-merged ref leaves neither a staged change nor `MERGE_HEAD`, so there is no
+            # merge to record and `git commit` would fail with no reason.
+            return []
+        message = "Merge main into staging"
+        if kept:
+            message += f"; keep staging's Ticket Tree for {', '.join(kept)}"
+        self._local(worktree, ["commit", "--quiet", "-m", message], config=_author(author))
+        return []
+
+    def _staged(self, worktree: Path) -> bool:
+        """True when the index holds a change, so a commit has something to record."""
+        return self._call(worktree, ["diff", "--cached", "--quiet"]).returncode != 0
+
+    def _merging(self, worktree: Path) -> bool:
+        """True while a merge commit is still owed, so `MERGE_HEAD` exists."""
+        return self._call(worktree, ["rev-parse", "--verify", "--quiet", "MERGE_HEAD"]).returncode == 0
+
+    def _unmerged(self, worktree: Path) -> list[str]:
+        """The unmerged paths as raw names, so a non-ASCII path still matches a glob (`-z` unquoted)."""
+        raw = self._local(worktree, ["diff", "--name-only", "--diff-filter=U", "-z"], strip=False)
+        return [path for path in raw.split("\0") if path]
+
+    def _has_ours(self, worktree: Path, path: str) -> bool:
+        """True when the index holds stage 2 for `path`, so staging kept a version to check out.
+
+        A failed `checkout --ours` alone does not prove staging deleted the path: it also fails for a
+        permission error, and removing the path then would drop staging's copy (AD-7).
+        """
+        raw = self._local(worktree, ["ls-files", "-u", "-z", "--", path], strip=False)
+        return any(entry.split("\t", 1)[0].split(" ")[2] == "2" for entry in raw.split("\0") if entry)
 
     def status(self, worktree: Path) -> list[FileChange]:
         output = self._local(
@@ -259,7 +321,9 @@ class GitCliApi:
         return completed.stdout if completed.returncode == 0 else None
 
     def ls_tree(self, path: Path, ref: str) -> tuple[str, ...]:
-        return tuple(self._local(path, ["ls-tree", "-r", "--name-only", ref]).splitlines())
+        """The tree's paths as raw names (`-z`), so a non-ASCII name still matches a spec pattern."""
+        raw = self._local(path, ["ls-tree", "-r", "--name-only", "-z", ref], strip=False)
+        return tuple(name for name in raw.split("\0") if name)
 
     def _local(
         self,

@@ -147,8 +147,58 @@ def test_should_raise_cf609_naming_the_files_and_push_nothing_when_the_merge_con
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.STAGING_CONFLICT
-    assert "both changed src/app.py, README.md" in raised.value.message
+    assert "a product file conflicts (src/app.py, README.md)" in raised.value.message
     assert not any(call[0] == "push" for call in mock_git.calls)
+
+
+def test_should_open_one_escalation_when_a_product_file_conflicts():
+    # Arrange
+    mock_git = FakeGit(repositories={GATE, MERGE}, refs={MAIN_REF: "m1", STAGING_REF: "s1", "HEAD": "s1"})
+    mock_git.conflicts = ["README.md"]
+    escalations = []
+    target = _target(mock_git, escalations=escalations)
+
+    # Act
+    act = lambda: target.execute(SyncStagingCommand())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.STAGING_CONFLICT
+    assert len(escalations) == 1
+    assert not any(call[0] == "merge_keeping_ours" for call in mock_git.calls)
+
+
+def test_should_open_one_escalation_when_ticket_tree_and_product_files_both_conflict():
+    # Arrange
+    mock_git = FakeGit(repositories={GATE, MERGE}, refs={MAIN_REF: "m1", STAGING_REF: "s1", "HEAD": "s1"})
+    mock_git.conflicts = [SETUP_SPEC, "README.md"]
+    escalations = []
+    target = _target(mock_git, escalations=escalations)
+
+    # Act
+    act = lambda: target.execute(SyncStagingCommand())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.STAGING_CONFLICT
+    assert raised.value.message == (
+        "main does not merge into staging: a product file conflicts (README.md); "
+        f"{SETUP_SPEC} stays staging's; merge main into staging by hand, push staging, and start again"
+    )
+    assert len(escalations) == 1
+    [ask] = escalations
+    assert ask.context == (
+        f"`main` at m1 and `staging` at s1 both changed: README.md. The merge was aborted, so "
+        f"`staging` did not move. `staging` still holds its side of: {SETUP_SPEC}."
+    )
+    assert ask.recommendation == (
+        f"merge main into staging by hand, keep `staging`'s version of {SETUP_SPEC}, push staging, "
+        "then ask `celestia request sync-staging` again"
+    )
+    assert "takes `main`'s product change" not in ask.context
+    assert not any(call[0] == "merge_keeping_ours" for call in mock_git.calls)
 
 
 def test_should_renew_the_token_once_when_github_refuses_the_push():
@@ -1342,6 +1392,8 @@ def _setup_origin(
     sprint_text=None,
     subject="4-2: Set the stack commands (#7)",
     plan=SETUP_PLAN,
+    pr_spec=None,
+    pr_extra=None,
 ):
     """An origin where `staging` holds the setup Story and `main` holds its squash-merged PR."""
     origin = make_origin(tmp_path)
@@ -1355,7 +1407,13 @@ def _setup_origin(
     run_git("checkout", "--quiet", "-b", "setup/stack", "origin/main", cwd=scratch)
     (scratch / "config").mkdir()
     (scratch / "config" / "stack.toml").write_text("python\n")
-    run_git("add", "config/stack.toml", cwd=scratch)
+    if pr_spec is not None:
+        (scratch / SETUP_SPEC).parent.mkdir(parents=True)
+        (scratch / SETUP_SPEC).write_text(pr_spec)
+    for path, text in (pr_extra or {}).items():
+        (scratch / path).parent.mkdir(parents=True, exist_ok=True)
+        (scratch / path).write_text(text)
+    run_git("add", "--all", cwd=scratch)
     run_git("commit", "--quiet", "-m", subject, cwd=scratch)
     run_git("push", "--quiet", "origin", "setup/stack", cwd=scratch)
     run_git("checkout", "--quiet", "main", cwd=scratch)
@@ -1410,6 +1468,87 @@ def test_should_write_the_setup_storys_status_only_done_when_main_holds_its_merg
     assert "4-2-set-the-stack-commands: done" in run_git("show", f"staging:{SETUP_SPRINT}", cwd=origin)
     assert run_git("log", "-1", "--format=%s", "staging", cwd=origin).strip() == "4-2: done"
     assert git.pushes == ["staging"]
+
+
+def test_should_merge_and_write_done_when_only_ticket_tree_paths_conflict(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(
+        tmp_path,
+        sprint_text=_sprint(),
+        pr_spec=_setup_spec() + "\n## Implementation Notes\n\nWrite the .gitignore.\n",
+        pr_extra={".gitignore": "*.pyc\n"},
+    )
+    gate = tmp_path / "gate"
+    git = RecordingGit()
+    escalations = []
+    target = _target(
+        git,
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+        escalations=escalations,
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    staging_spec = run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    assert "## Implementation Notes" not in staging_spec
+    assert "status: done" in staging_spec
+    assert run_git("show", "staging:.gitignore", cwd=origin) == "*.pyc\n"
+    assert run_git("log", "-1", "--format=%s", "staging", cwd=origin).strip() == "4-2: done"
+    assert SETUP_SPEC in run_git("log", "-1", "--format=%s", "staging~1", cwd=origin)
+    assert escalations == []
+
+
+def test_should_merge_and_write_done_when_the_only_conflict_is_a_non_ascii_ticket_tree_path(tmp_path):
+    # Arrange
+    non_ascii = ".ai-aftifacts/specs/spec-todo-cli/stories/café-setup.md"
+    origin, first = _setup_origin(tmp_path, sprint_text=_sprint(), pr_extra={non_ascii: "main side\n"})
+    push_change(origin, "staging", non_ascii, "staging side\n", tmp_path / "staging-non-ascii")
+    gate = tmp_path / "gate"
+    git = RecordingGit()
+    escalations = []
+    target = _target(
+        git,
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+        escalations=escalations,
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert run_git("show", f"staging:{non_ascii}", cwd=origin) == "staging side\n"
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    assert escalations == []
+
+
+def test_should_refuse_cf609_when_the_ticket_tree_merge_leaves_a_conflict():
+    # Arrange
+    mock_git = FakeGit(repositories={GATE, MERGE}, refs={MAIN_REF: "m1", STAGING_REF: "s1", "HEAD": "s1"})
+    mock_git.conflicts = [SETUP_SPEC]
+    mock_git.kept_conflicts = [SETUP_SPEC]
+    escalations = []
+    target = _target(mock_git, escalations=escalations)
+
+    # Act
+    act = lambda: target.execute(SyncStagingCommand())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.STAGING_CONFLICT
+    assert len(escalations) == 1
+    assert SETUP_SPEC in escalations[0].context
+    assert "Ticket Tree paths could not be settled" in raised.value.message
+    assert SETUP_SPEC in raised.value.message
+    assert not any(call[0] in ("push", "commit_all") for call in mock_git.calls)
 
 
 def test_should_write_no_done_when_main_moved_without_the_setup_storys_merged_pr(tmp_path):
