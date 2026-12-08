@@ -1,7 +1,7 @@
 ---
 id: '9.26'
 title: 'A Setup PR carries product files only'
-status: 'ready-for-dev'
+status: 'in-review'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '19d73797'
@@ -11,7 +11,7 @@ deferred: []
 # 9.26 A Setup PR carries product files only
 
 Source: `epics.md:2811-2831`. Requirements: FR-1. Spine: AD-7 sync rule (`ARCHITECTURE-SPINE.md:261`), AD-23
-setup status line (`ARCHITECTURE-SPINE.md:574-575`). Design: `designs/04-egress-api/git.md:42` (Ticket Tree
+setup status line (`ARCHITECTURE-SPINE.md:576`). Design: `designs/04-egress-api/git.md:42` (Ticket Tree
 conflict keeps `staging`'s side), `designs/01-project-structure/modules.md:195` (`SyncStagingCommand`),
 `designs/README.md` D31. Proposal: `sprint-change-proposal-2026-12-08-journey-findings.md` section 10.2 N1,
 decision D6. Finding N1 (`tests/uat/run/2026-12-08-02/findings.md`).
@@ -32,8 +32,8 @@ The 2026-12-08-02 journey froze at the first setup Story and never recovered.
   "main does not merge into staging: both changed .ai-aftifacts/specs/spec-todo-cli/stories/setup-gitignore-python-and-task-file.md".
   The setup Story stayed `validating`, held the Lab's one slot, and no other Story was claimed.
 - **The question.** Escalation #160 offered only "I merged main into staging by hand" or "Leave staging behind
-  main" (`sync_staging_handler.py:249-254`). The User refused a hand merge; the DM retried and got `CF609` again.
-- **The cause.** The Dev skill (`skills/factory-dev/SKILL.md:65-67`) says: "write your understanding and your
+  main" (`sync_staging_handler.py:249-255`). The User refused a hand merge; the DM retried and got `CF609` again.
+- **The cause.** The Dev skill (`skills/factory-dev/SKILL.md:65-68`) says: "write your understanding and your
   build plan in the Story spec under `## Implementation Notes`. Commit that text on its own first". The same
   paragraph says that a `kind: setup` Story keeps its flip uncommitted because "the PR carries product files
   only (AD-23)". For a setup Story the first rule breaks the second. The dispatch copies the spec in as an
@@ -143,4 +143,11 @@ one belongs with `git_cli_api` tests): `main` adds `stories/setup-gitignore-pyth
 
 ## Verification
 
-NOT RUN. `TC-9.26-01` — NOT RUN.
+Gates at `236256d4`, in `AGENTS.md` section 9 order:
+
+1. `ruff format --check` — `1182 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7182 passed in 441.20s`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+UAT `TC-9.26-01` — NOT RUN.

@@ -1,0 +1,141 @@
+# Build report: Story 9.26 — A Setup PR carries product files only
+
+Branch `story/9-26-a-setup-pr-carries-product-files-only`, cut from `feat/epic-9-reliability` @
+`c3955cc1`. Build commit: `236256d4`. Implement phase only; review and UAT are the leader's.
+
+## What changed
+
+Product files (6):
+
+- `skills/factory-dev/SKILL.md` (`## Before you code`): the commit-the-notes rule now applies to a
+  feature or fix Story; a `kind: setup` Story keeps `## Implementation Notes` and the `in-review` flip
+  uncommitted, commits nothing under `.ai-aftifacts/`, and copies the notes into the Story Handover
+  Note with `celestia handover write --scope story` (AD-23).
+- `runtime/celestia/shared/domain/rules/protected_path.py`: new pure `setup_pr_offenders(paths)` over
+  the existing `TICKET_TREE`; a path that escapes the repository is an offender (fail closed). No
+  second glob list.
+- `runtime/celestia/modules/github_writes/usecases/push_own_branch_usecase.py`: on a `setup/` branch
+  the push reads `changed_paths(worktree, "origin/main", "HEAD")` before the token call. A Ticket Tree
+  path raises `CF202` naming the files; a missing `origin/main` raises `CF604`; nothing is pushed and
+  no `branch.pushed` is written.
+- `runtime/celestia/shared/domain/apis/git_api.py`: `merge_keeping_ours(worktree, ref, paths, author)
+  -> list[str]` on the protocol.
+- `runtime/celestia/shared/api/impl/git_cli_api.py`: `merge --no-commit`, keep HEAD's version of each
+  named path, `git add` each resolved path, `git rm --force` a path whose ours is a delete, commit with
+  `Merge main into staging; keep staging's Ticket Tree for <paths>`; any path left aborts and returns
+  the list; a failure before the merge starts aborts and raises `CF999`.
+- `runtime/celestia/modules/delivery/commands/handlers/sync_staging_handler.py`: `_merge_and_push`
+  splits the conflict list with `setup_pr_offenders`. A product-file conflict keeps today's one
+  Escalation and `CF609`; a Ticket Tree-only conflict calls `merge_keeping_ours` and then writes the
+  Setup Story's `done` and pushes in the same sync.
+
+Shared test fake: `runtime/celestia/modules/publishing/usecases/fakes.py` gains
+`FakeGit.merge_keeping_ours` and `kept_conflicts`.
+
+Error text: `runtime/celestia/utils/error_codes.py` and `designs/01-project-structure/error-codes.md:57`
+carry the same `CF609` text, per E9-1 and E9-3 (spec text verbatim):
+"`main` does not merge into `staging`: a product file conflicts; the message names the files; merge by
+hand, push `staging`, and start again". `test_error_codes` parity passes.
+
+Tests (5 files, 11 added, 2 updated):
+
+| Test | File |
+| --- | --- |
+| `test_should_keep_setup_notes_uncommitted_when_the_dev_skill_is_read` | `shared/files/repositories/test_dev_skill_story_handoff.py` |
+| `test_should_name_each_ticket_tree_path_when_setup_offenders_are_read` | `shared/domain/rules/test_protected_path.py` |
+| `test_should_keep_a_product_file_out_when_setup_offenders_are_read` | same |
+| `test_should_refuse_cf202_naming_the_spec_when_a_setup_branch_commits_setup_gitignore_python_and_task_file` | `modules/github_writes/usecases/test_push_own_branch_usecase.py` |
+| `test_should_push_when_a_setup_branch_touches_product_files_only` | same |
+| `test_should_not_check_paths_when_the_branch_is_a_story_branch` | same |
+| `test_should_write_no_branch_pushed_record_when_the_push_is_refused` | same |
+| `test_should_refuse_cf604_when_the_setup_branch_has_no_origin_main` | same |
+| `test_should_merge_main_into_staging_when_pr_159_added_the_story_spec_staging_holds` | `shared/api/impl/test_git_cli_api.py` |
+| `test_should_keep_ours_for_the_named_paths_when_merge_keeping_ours_runs` | same |
+| `test_should_keep_staging_side_when_the_ticket_tree_path_is_deleted_on_staging` | same |
+| `test_should_raise_cf999_and_abort_when_merge_keeping_ours_cannot_start` | same |
+| `test_should_merge_and_write_done_when_only_ticket_tree_paths_conflict` | `modules/delivery/commands/handlers/test_sync_staging_handler.py` |
+| `test_should_open_one_escalation_when_a_product_file_conflicts` | same |
+| `test_should_open_one_escalation_when_ticket_tree_and_product_files_both_conflict` | same |
+| update `test_should_push_the_recorded_setup_branch_when_a_setup_storys_worktree_owns_it` | adds `origin/main` to `refs` |
+| update `test_should_raise_cf609_naming_the_files_and_push_nothing_when_the_merge_conflicts` | new refusal text |
+
+`_setup_origin` gained `pr_spec` and `pr_extra`; it now stages with `git add --all`.
+
+## Red to green, per task
+
+Each test was written first and run red before the code.
+
+- **AC 1.** Red: `3 failed, 15 passed`; the named test failed on `commit nothing under
+  \`.ai-aftifacts/\``, `Story Handover Note` and `` `celestia handover write --scope story` ``
+  (`assert True is False`). Green after the skill edit: `18 passed`.
+- **AC 2, pure rule.** Red: collection `ImportError: cannot import name 'setup_pr_offenders'`. Green
+  after the rule: `177 passed`.
+- **AC 2, push.** Red: `3 failed, 21 passed`; the named test failed
+  `Failed: DID NOT RAISE FactoryError` (the push succeeded with no path read); the no-record and
+  `CF604` tests failed the same way. Green: `24 passed`.
+- **AC 3/4, keep-ours primitive.** Red: `4 failed, 39 passed`, `AttributeError` on the missing method.
+  A second red pass after the first implementation: `3 failed`, the kept file was missing because
+  `git checkout --ours` leaves the index unmerged (`UU`), measured in a scratch repo, so the `git add`
+  pass is required; the delete/modify test was also arranged wrong (a delete of a path only `main`
+  added merges cleanly) and now starts from a path both sides had. Green: `43 passed`.
+- **AC 3, sync.** Red: `2 failed, 79 passed`; the AC 3 first test failed with the old refusal
+  `main does not merge into staging: both changed …/spec-4-2-set-the-stack-commands.md`. Green after
+  the handler, the fake and the `CF609` pair: `84 passed` (handler plus `test_error_codes`).
+
+## Gates (AGENTS.md section 9, in order, on the final tree)
+
+1. `uv run --no-project --with ruff==0.17.3 ruff format --check` — `1182 files already formatted`,
+   exit 0.
+2. `uv run --no-project --with ruff==0.17.3 ruff check` — `All checks passed!`, exit 0.
+3. `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` —
+   `7182 passed in 441.20s`.
+4. `node --test "installer/**/test_*.mjs"` — `tests 37`, `pass 37`, `fail 0`.
+
+## Smell check (section 10)
+
+- **Duplicated Code** — the `CF609` raise existed twice in `_merge_and_push`; fixed by
+  `_refuse_conflicts`. Accepted: the two call sites keep their own comment on why they refuse.
+- **Primitive Obsession** — `merge_keeping_ours` takes `paths: tuple[str, ...]` and returns
+  `list[str]`, the `GitApi` contract's existing shape for `merge`; accepted.
+- **Long Method** — `_merge_and_push` grew by 11 lines; the conflict split is three statements and the
+  refusal is one helper; accepted.
+- No Shotgun Surgery, Feature Envy, Data Clumps, Divergent Change, Large Class, Long Parameter List,
+  Message Chains, Dead Code or Speculative Generality found in the diff.
+
+## Deferred design rows (E9-2, report only)
+
+1. `designs/01-project-structure/modules.md:342` — the `PushOwnBranchUseCase` row names only `CF206`;
+   it now also answers `CF202` (setup Ticket Tree commit) and `CF604` (no `origin/main`).
+2. `designs/01-project-structure/shared-domain.md:134` — the `GitApi` method list has no
+   `merge_keeping_ours(path, ref, paths, author) -> list[str]`.
+
+Both belong in the epic-close correct-course proposal as one-line corrections. Also reported:
+`designs/03-ingress-api/_api.json` `agent.push.requirements` says `AD-8, AD-14` and does not name
+AD-23; harmless metadata.
+
+## Drift from the plan
+
+1. **Fake `refs` key.** The plan said add `"refs/remotes/origin/main": "m1"` to the existing setup push
+   test. The use case reads `ref_sha(worktree, "origin/main")`, and `FakeGit.ref_sha` is a plain dict
+   lookup, so the tests use `"origin/main": "m1"`. The production call follows the plan.
+2. **Rule test paths.** The plan's example listed bare `sprint-status.yaml`; `TICKET_TREE` holds
+   `.ai-aftifacts/implementation-artifacts/sprint-status.yaml`, so the test uses that real path, plus
+   `../escape.md` for the fail-closed case. The rule matches `TICKET_TREE` exactly.
+3. **`git add` after `checkout --ours`.** The plan's task text omitted it; the spec's step 3 names it,
+   and the measurement (`git checkout --ours` leaves `UU`) proves it is required.
+4. **Delete/modify arrangement.** The plan's sketch (staging deletes a path `main` adds) merges
+   cleanly. The test puts the path on `main` first, branches `staging` from it, deletes it there, then
+   modifies it on `main`, which is the real modify/delete conflict.
+5. **One helper.** The two `CF609` raises became `_refuse_conflicts`, same behaviour.
+
+No code contradicted the plan's design. No new record kind, no new RPC method, no new error code.
+
+## Not done, by instruction
+
+- Review phase: the leader dispatches reviewers.
+- UAT `TC-9.26-01`: NOT RUN; the verifier and a UAT Runner own it.
+- No merge, no push, no rebase.
+- Files left uncommitted, not mine: `.ai-aftifacts/implementation-artifacts/current-situation-epic-9-reliability.md`,
+  `tests/uat/run/2026-11-10-01/product`, `tests/uat/run/2026-11-10-01/product19`,
+  `tests/uat/run/2026-12-08-03/`, `plan-9-26.md`, `epic-9-decisions.md`,
+  `probe-report-2026-12-08-epic-9-followup.md`, `.ai-aftifacts/.DS_Store`.
