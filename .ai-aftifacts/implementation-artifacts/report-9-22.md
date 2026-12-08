@@ -67,7 +67,8 @@ assignee=(
 ),
 ```
 
-The existing-PR return stays before the open, so a found PR is not re-assigned.
+The existing-PR return stays before the open. For a `blueprint` kind the handler adds `user_github_login`
+to that PR, so a retried N7 open still assigns the User; every other kind is not re-assigned.
 
 **UAT.** `tests/uat/testcases/TC-9.22-01-the-pr-an-agent-opened-is-a-fact.md` gains Scenario 4: the sender
 ring for `a1f1fd86d406e0b51`. The notice is the observation; the wake is not a pass condition.
@@ -155,13 +156,37 @@ needed.
    it now calls `assign(existing.number, user_github_login)`; `assign` is idempotent (AD-16).
    `test_should_assign_the_user_when_a_blueprint_pr_already_exists` asserts `[(41, "phanes")]`.
 
+**Gap lens, round 2.**
+
+1. **Digest collision.** The 12-hex digest collided on two real inputs (`"collision 10054453"` and
+   `"collision 49390026"` share `34c4d9d16154`), so a second notice was suppressed. `KEY_DIGEST` is now 32
+   hex; the whole key stays under 128 characters.
+   `test_should_write_two_notices_when_two_unsafe_addresses_would_share_a_short_digest` writes both and
+   retries one: two notices, two wakes.
+2. **Session in the key.** `test_should_ring_once_for_each_session_when_one_address_is_sent_from_two` sends
+   one bad address from two sessions and asserts two notices, so dropping `session_id` from the key fails.
+3. **PO retry.** `test_should_assign_the_user_when_the_po_retries_an_existing_blueprint_pr` covers the other
+   Role that may open a Blueprint PR; a Role-keyed guard fails it.
+4. **Non-Blueprint retry.**
+   `test_should_not_assign_the_user_when_a_plan_pr_already_exists` asserts no assign for a plan retry, so an
+   unconditional assign fails it.
+
+**Blind r2.**
+
+1. **Doc contradiction.** The spec's AC 3 note and this report now state one truth: an existing Blueprint PR
+   gets the additive assign; every other kind is not re-assigned.
+2. **Lone surrogate.** `_notice_key` encodes with `errors="surrogatepass"`, so a `to` that cannot be UTF-8
+   encoded still gets a key; `test_should_write_one_notice_when_to_holds_a_lone_surrogate` covers it.
+3. **Bool `pr`.** `_pr_number` rejects `bool`, because `True` is an `int` and would print as `#True`;
+   `test_should_leave_the_pr_out_when_the_record_holds_a_bool` covers it.
+
 Gates re-run after the fixes:
 
 | Command | Result |
 | --- | --- |
 | `ruff format --check` | `1182 files already formatted` |
 | `ruff check` | `All checks passed!` |
-| `pytest` | `7249 passed in 722.23s (0:12:02)` |
+| `pytest` | `7255 passed in 521.86s (0:08:41)` |
 | `node --test "installer/**/test_*.mjs"` | `37 pass, 0 fail` |
 
 ## Unverified

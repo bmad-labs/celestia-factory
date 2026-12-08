@@ -83,6 +83,11 @@ OPEN = "OPEN"
 SETUP_PREFIX = f"{SETUP}/"
 
 
+def _pr_number(value: object) -> int | None:
+    """The PR number a field holds; `bool` is not one, because `True` would print as `#True`."""
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
 class ReadBuildResultUseCase:
     """`hook.stop` and `loop`: read one Story's build result from its worktree (AD-6, `modules.md:154`).
 
@@ -801,10 +806,10 @@ class ReadBuildResultUseCase:
         the late ring's proof, for a record written before the field existed.
         """
         text = f"Story {story_id} build result: {outcome.status}"
-        named = record.fields.get("pr")
-        if not isinstance(named, int):
-            named = pr
-        if isinstance(named, int):
+        named = _pr_number(record.fields.get("pr"))
+        if named is None:
+            named = _pr_number(pr)
+        if named is not None:
             text = f"{text} at PR #{named}"
         if outcome.reason is not None:
             text = f"{text}; {outcome.reason}"

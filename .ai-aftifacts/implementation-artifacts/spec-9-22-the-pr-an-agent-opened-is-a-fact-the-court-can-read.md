@@ -79,7 +79,9 @@ nobody received.
 - `open_pr_usecase.py:111-118`: when `request.kind == "blueprint"` (base `main`,
   `shared/domain/rules/github_writes.py:29`), pass `assignee=self._config.load().factory.user_github_login`
   whatever the Role typed. Every other kind keeps `request.assignee`.
-- An existing PR (`:99-101`) returns before the open; it is not re-assigned (the assign happens at open).
+- An existing PR (`:99-101`) returns before the open. For a `blueprint` kind the handler adds
+  `user_github_login` to that PR, so a retried N7 open still assigns the User; every other kind is not
+  re-assigned.
 
 ### Layers
 
@@ -142,14 +144,16 @@ Repo checks, run in order on the worktree:
 | --- | --- |
 | `ruff format --check` | `1182 files already formatted` (exit 0) |
 | `ruff check` | `All checks passed!` (exit 0) |
-| `pytest` | `7249 passed in 722.23s` (exit 0) |
+| `pytest` | `7255 passed in 521.86s` (exit 0) |
 | `node --test "installer/**/test_*.mjs"` | `37 pass, 0 fail` (exit 0) |
 | Schema parity `diff -u` | no difference, exit 0; no copy and no renderer run |
 
-Review fixes after the first commit added seven tests: two lost addresses in one session ring twice; the PO's
+Review fixes after the first commit added thirteen tests: two lost addresses in one session ring twice; the PO's
 Blueprint PR asserts the User; a failing wake keeps the notice; an address that cannot be a `requestId` keys
 the notice by a stable digest; an address of only dashes matches nothing; a late ring names the proved PR for
-a pre-9.22 record; an existing Blueprint PR is assigned on a retry. The counts above include them.
+a pre-9.22 record; an existing Blueprint PR is assigned on a retry and a plan retry is not; two unsafe
+addresses that collided in a 12-hex digest write two notices; the same address in two sessions rings twice; a
+lone surrogate still keys the notice; a bool `pr` prints no number. The counts above include them.
 
 **UAT: NOT RUN.** `tests/uat/testcases/TC-9.22-01-the-pr-an-agent-opened-is-a-fact.md` now holds Scenarios
 1-4, including Scenario 4 (the sender ring). The case needs `factory-lab`; this build ran no VM.

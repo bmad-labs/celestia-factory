@@ -26,6 +26,7 @@ from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeRegistry
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.build_result import IN_REVIEW, BuildOutcome
 from celestia.shared.domain.types.awake_duration import AwakeDuration
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import PullRequest, PullRequestState
@@ -1308,6 +1309,25 @@ def test_should_name_the_proved_pr_when_a_record_written_before_the_field_is_run
     # Assert
     [item] = case.records.paths[DM_INBOX]
     assert item.fields["summary"] == f"Story {STORY} build result: in-review at PR #42"
+
+
+def test_should_leave_the_pr_out_when_the_record_holds_a_bool(tmp_path):
+    # Arrange: `True` is an `int` in Python; a bool is not a PR number and must not print as `#True`.
+    result = Record.create(
+        "runner",
+        RESULT,
+        f"runner:build:{STORY}:{HEAD[:12]}:0",
+        {"story_id": STORY, "status": "in-review", "head": HEAD, "pr": True},
+        NOW,
+    )
+    case = _case(tmp_path, {RUN_LOG: []})
+
+    # Act
+    case.target._ring(STORY, LAB, result, BuildOutcome(IN_REVIEW))
+
+    # Assert
+    [item] = case.records.paths[DM_INBOX]
+    assert item.fields["summary"] == f"Story {STORY} build result: in-review"
 
 
 def test_should_not_ring_the_validator_when_the_recorded_head_is_blocked(tmp_path):

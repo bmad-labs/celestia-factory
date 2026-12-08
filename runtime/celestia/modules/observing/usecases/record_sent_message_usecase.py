@@ -29,10 +29,11 @@ RUNNER = "runner"
 UNNAMED_PROBLEM = "dm-recipient"
 HEALTH_RECORD = "registry/health.json"
 # The `requestId` shape `_common.schema.json` allows; another address is digested so a notice is never
-# refused for an address an Agent typed verbatim.
+# refused for an address an Agent typed verbatim. The digest is 32 hex: a 12-hex prefix collided on two
+# real inputs (`"collision 10054453"` and `"collision 49390026"`), which would share one notice key.
 REQUEST_ID_SAFE = re.compile(r"[A-Za-z0-9:._/-]+")
 REQUEST_ID_LIMIT = 128
-KEY_DIGEST = 12
+KEY_DIGEST = 32
 # The item kind a receiver reads from `celestia inbox` for a direct message (D10, `inbox.item`).
 MESSAGE_ITEM = "message"
 TOPIC_LIMIT = 80
@@ -167,7 +168,7 @@ def _notice_key(sender: str, request: RecordSentMessageRequest) -> str:
     head = f"runner:dm-recipient:{sender}:{request.session_id}:"
     if REQUEST_ID_SAFE.fullmatch(request.to) and len(head) + len(request.to) <= REQUEST_ID_LIMIT:
         return f"{head}{request.to}"
-    return f"{head}{hashlib.sha256(request.to.encode('utf-8')).hexdigest()[:KEY_DIGEST]}"
+    return f"{head}{hashlib.sha256(request.to.encode('utf-8', 'surrogatepass')).hexdigest()[:KEY_DIGEST]}"
 
 
 def _fields(channel: str, sender: str, receiver: str, text: str) -> dict[str, Any]:

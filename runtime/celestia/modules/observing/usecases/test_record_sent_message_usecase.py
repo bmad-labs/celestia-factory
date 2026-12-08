@@ -390,6 +390,62 @@ def test_should_write_one_notice_when_to_cannot_be_a_request_id(tmp_path, addres
     assert [command.item for command in bus.commands] == ["notice"]
 
 
+def test_should_write_two_notices_when_two_unsafe_addresses_would_share_a_short_digest(tmp_path):
+    # Arrange: these two inputs collide in the first 12 hex of their sha256, so a short digest would
+    # merge them and suppress the second notice.
+    records = JsonlRecordRepository(tmp_path, FakeJournal(), JsonschemaValidator(), lambda: NOW)
+    bus = FakeBus()
+    target = RecordSentMessageUseCase(
+        records, FakeConfig(TERM_SET), FakeHealth(), FakeRegistry(), bus, lambda: NOW, lambda: "abc"
+    )
+
+    # Act: two distinct unsafe addresses, then a retry of the first.
+    target.execute(_request(to="collision 10054453"), "lab-1-dev")
+    target.execute(_request(to="collision 49390026"), "lab-1-dev")
+    target.execute(_request(to="collision 10054453"), "lab-1-dev")
+
+    # Assert
+    items = records.records(inbox_log("lab-1-dev"))
+    assert len(items) == 2
+    assert [command.item for command in bus.commands] == ["notice", "notice"]
+
+
+def test_should_ring_once_for_each_session_when_one_address_is_sent_from_two(tmp_path):
+    # Arrange: the notice key names the session, so the same bad address in another session rings again.
+    records = JsonlRecordRepository(tmp_path, FakeJournal(), JsonschemaValidator(), lambda: NOW)
+    bus = FakeBus()
+    target = RecordSentMessageUseCase(
+        records, FakeConfig(TERM_SET), FakeHealth(), FakeRegistry(), bus, lambda: NOW, lambda: "abc"
+    )
+    other = "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f"
+
+    # Act
+    target.execute(_request(to="Sucrose"), "lab-1-dev")
+    target.execute(_request(to="Sucrose", session_id=other), "lab-1-dev")
+
+    # Assert
+    items = records.records(inbox_log("lab-1-dev"))
+    assert len(items) == 2
+    assert [command.item for command in bus.commands] == ["notice", "notice"]
+
+
+def test_should_write_one_notice_when_to_holds_a_lone_surrogate(tmp_path):
+    # Arrange: a lone surrogate cannot be UTF-8 encoded, so the key must survive it.
+    records = JsonlRecordRepository(tmp_path, FakeJournal(), JsonschemaValidator(), lambda: NOW)
+    bus = FakeBus()
+    target = RecordSentMessageUseCase(
+        records, FakeConfig(TERM_SET), FakeHealth(), FakeRegistry(), bus, lambda: NOW, lambda: "abc"
+    )
+
+    # Act
+    target.execute(_request(to="bad\ud800address"), "lab-1-dev")
+
+    # Assert
+    [item] = records.records(inbox_log("lab-1-dev"))
+    assert item.fields["item"] == "notice"
+    assert [command.item for command in bus.commands] == ["notice"]
+
+
 def test_should_keep_one_notice_when_the_sender_wake_fails():
     # Arrange: a wedged tmux server fails the wake after the notice is written (D16).
     budget = FailingBus()
