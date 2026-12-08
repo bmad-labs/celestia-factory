@@ -118,6 +118,8 @@ def test_should_state_the_setup_dependency_rule_when_the_po_reads_the_setup_sect
     stated = _stated("### Setup Stories first")
 
     # Assert
+    assert "Every `kind: feature` or `kind: fix` Story" in stated, "the rule must hold for every Story"
+    assert "of a work unit" in stated, "the rule must name the work unit"
     assert "lists every `kind: setup` Story" in stated, (
         "the rule must say the Story lists its unit's setup Stories"
     )
@@ -140,16 +142,17 @@ def test_should_state_that_a_dependency_is_listed_after_the_story_that_needs_it(
 
     # Assert
     assert "A Story that depends on another is listed after it" in stated
-    assert "after that unit's Setup Stories" in stated
+    assert "after the Stories it depends on (setup or feature)" in stated
 
 
-def test_should_place_a_fix_story_after_the_setup_stories_when_the_po_reads_the_fix_section():
+def test_should_place_a_fix_story_after_the_stories_it_depends_on_when_the_po_reads_the_fix_section():
     # Arrange
     stated = _stated("### Fix Stories first")
 
     # Assert
-    assert stated.count("after that unit's Setup Stories") == 2
+    assert stated.count("after the Stories it depends on (setup or feature)") == 2
     assert stated.count("naming that unit's Setup Stories") == 2
+    assert "and before its other feature Stories" in stated
     assert "`depends_on: []`" not in stated
 
 
