@@ -1,7 +1,7 @@
 ---
 id: '9.28'
 title: 'A lost Claude login pauses the Factory and asks once'
-status: 'ready-for-dev'
+status: 'in-review'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '19d73797'
@@ -126,4 +126,46 @@ step needs the User (the browser sign-in).
 
 ## Verification
 
-NOT RUN. Record here the four repo checks, the probe result, and the TC-9.28-01 result with its run folder.
+Story commit `e8f9d909`, baseline `37b5ebaf`. Gates at that commit, in `AGENTS.md` section 9 order:
+
+1. `ruff format --check` — `1182 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7244 passed, 6 warnings in 691.10s (0:11:31)`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+AC 1: `test_handle_rate_limit_usecase.py` 13 passed, six added. Red before the branch: the old warning
+path returned `bus.commands == []`. The app-level
+`test_should_pause_escalate_and_name_the_login_when_the_stop_failure_is_an_authentication_failure`
+checks `control.json`, `registry/health.json`, `escalations.jsonl`, one opened issue and the real
+`control.status` first line. `test_health_digest.py` 50 passed; red was
+`Problem(check='health-problem', subject='claude-login', …)`.
+
+AC 2: `test_status_summary.py` 25 passed. The unit test is a **pin**: the first line mechanism already
+names a non-default pause reason, so it is green on its first run. Its red proof is a mutation of
+`_reason_is_new` to `return False`; the app-level AC1 test's `control.status` assertion is the only
+behaviour red before Task 2.
+
+AC 3: `test_sum_meters_usecase.py` 36 passed, seven added; `test_close_escalation_usecase.py` 10 passed,
+four added. Red before the release: `bus.commands` lacked `ResumeFactoryCommand`. Red before
+`close_resolved`: `AttributeError`. The pinned refusal of an `OPEN` record by `execute` stays green.
+`test_runner_app.py` 3 passed for `-k "login or authentication"`; no session `session_id` changes
+across the resume tick, which is AC3's "no restart". The 5 s auth read is unit-gated (one read while
+paused for the login; zero for a User pause, a rate-limit pause or a running Factory) and was **not
+measured in a run**.
+
+UAT: **NOT RUN.** `TC-9.28-01` needs `factory-lab` and its last scenario needs the User at the browser;
+this build ran no VM. The case and the test-plan row need no edit.
+
+Deviation: the plan's one-option Escalation cannot be recorded, because
+`P_ESCALATION_OPENED.schema.json` requires `options` `minItems: 2`. The Escalation carries
+``I ran `celestia login` `` and `Leave the Factory paused`; the recommendation and default are as the
+plan states.
+
+Edges recorded, per plan Q1 and Q2: a login failure during a User pause sends the login pause but the
+sticky reason keeps `User asked`, so the first line does not name the login there; a manual resume while
+still logged out is accepted, and the next failure re-uses the same key because the health `since`
+survives.
+
+Reported, not edited (epic-close correct-course): `hooks.md:38` still marks `error` `[ASSUMPTION]`;
+`modules.md:143` omits `escalation.opened`/`escalation.closed` from metering Writes;
+`obligations.md:87` names a `claude-login` sweep cause that 9.23/AD-26 owns.
