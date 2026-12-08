@@ -251,3 +251,14 @@ def test_should_answer_none_when_the_socket_pid_is_unknown():
 
     # Assert
     assert recipient is None
+
+
+def test_should_answer_none_when_the_address_is_only_dashes():
+    # Arrange: the dashless form of "-" is empty, and an empty prefix would match every session.
+    target = message_recipient
+
+    # Act
+    recipient = target("-", {}, [DEV])
+
+    # Assert
+    assert recipient is None

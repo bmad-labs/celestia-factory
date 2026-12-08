@@ -646,7 +646,7 @@ class ReadBuildResultUseCase:
         proof = self._pr_at_head(worktree, story_id, head)
         if proof is None or not proof.present:
             return
-        self._ring(story_id, lab_id, record, BuildOutcome(IN_REVIEW))
+        self._ring(story_id, lab_id, record, BuildOutcome(IN_REVIEW), pr=proof.number)
 
     def _committed_specs(
         self, worktree: Path, head: str | None, story_id: str
@@ -786,16 +786,26 @@ class ReadBuildResultUseCase:
             return None
         return None if written.id != record.id else written
 
-    def _ring(self, story_id: str, lab_id: str, record: Record, outcome: BuildOutcome) -> None:
+    def _ring(
+        self,
+        story_id: str,
+        lab_id: str,
+        record: Record,
+        outcome: BuildOutcome,
+        pr: int | None = None,
+    ) -> None:
         """One `build-result` item to the DM, and to the Lab's Validator for an `in-review` head.
 
         A failed wake never hides a written result: the item is written, so the next tick rings again
-        (D16). The Validator's summary names the SHA to validate (`01-claim-and-build.puml:108`).
+        (D16). The Validator's summary names the SHA to validate (`01-claim-and-build.puml:108`). `pr` is
+        the late ring's proof, for a record written before the field existed.
         """
         text = f"Story {story_id} build result: {outcome.status}"
-        pr = record.fields.get("pr")
-        if isinstance(pr, int):
-            text = f"{text} at PR #{pr}"
+        named = record.fields.get("pr")
+        if not isinstance(named, int):
+            named = pr
+        if isinstance(named, int):
+            text = f"{text} at PR #{named}"
         if outcome.reason is not None:
             text = f"{text}; {outcome.reason}"
         item = Record.create(

@@ -119,6 +119,51 @@ Targeted suites, before the full run: 237 passed across the five touched test fi
    records the implementation SHA.
 5. **UAT NOT RUN.** No VM step ran in this build.
 
+## Review fixes
+
+After the first build, two review lenses found gaps. All seven fixes are tests, plus the code each one
+needed.
+
+**Gap lens.**
+
+1. Two different bad addresses in one sender's session now have a test:
+   `test_should_ring_the_sender_for_each_lost_address_when_one_session_sends_two` asserts two notices and two
+   wakes. A sender-only key fails it.
+2. The PO's Blueprint PR test now asserts `opened.assignee == "phanes"`, so a Role-keyed assignee mutant
+   fails.
+3. `test_should_keep_one_notice_when_the_sender_wake_fails` uses a bus that raises: the notice is still
+   recorded and the `dm-recipient` problem still opens, per D16.
+
+**Edge lens.**
+
+1. **High — a `to` that cannot be a `requestId`.** The notice key used the raw address, so a space or a long
+   value made the append fail and the sender heard nothing. `_notice_key` (`record_sent_message_usecase.py`)
+   now uses the address when it matches `^[A-Za-z0-9:._/-]+$` and the whole id stays within 128 characters,
+   else `sha256(address)[:12]`. The digest is stable across retries. Three inputs are tested: a space, a
+   leading space, and 80 characters; each writes one notice and one wake after two calls.
+2. **Medium — the address `"-"`.** The dashless form normalized to the empty string and matched the only
+   session. `message_recipient` now skips the dashless compare when that form is empty;
+   `test_should_answer_none_when_the_address_is_only_dashes` covers it.
+
+**Blind r1.**
+
+1. **Medium — a late ring on a pre-9.22 record.** `_ring_late` dropped `proof.number`, and `_ring` read only
+   the record. `_ring` now takes `pr` and uses it when the record has no integer `pr`;
+   `test_should_name_the_proved_pr_when_a_record_written_before_the_field_is_rung_late` asserts the DM
+   summary names `PR #42`.
+2. **Medium — a retried Blueprint open.** The existing-PR return skipped the assign. For a `blueprint` kind
+   it now calls `assign(existing.number, user_github_login)`; `assign` is idempotent (AD-16).
+   `test_should_assign_the_user_when_a_blueprint_pr_already_exists` asserts `[(41, "phanes")]`.
+
+Gates re-run after the fixes:
+
+| Command | Result |
+| --- | --- |
+| `ruff format --check` | `1182 files already formatted` |
+| `ruff check` | `All checks passed!` |
+| `pytest` | `7249 passed in 722.23s (0:12:02)` |
+| `node --test "installer/**/test_*.mjs"` | `37 pass, 0 fail` |
+
 ## Unverified
 
 - Scenario 1-4 of `TC-9.22-01` on `factory-lab` (UAT NOT RUN).

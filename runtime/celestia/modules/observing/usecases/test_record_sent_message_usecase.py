@@ -52,6 +52,17 @@ class FakeBus:
         self.commands.append(command)
 
 
+class FailingBus:
+    """Records each command, then fails it: a wedged wake must not hide a written notice."""
+
+    def __init__(self):
+        self.commands = []
+
+    def execute(self, command):
+        self.commands.append(command)
+        raise RuntimeError("no tmux server")
+
+
 def _target(records=None, config=None, health=None, registry=None, bus=None):
     records = records or FakeRecords()
     return (
@@ -336,6 +347,64 @@ def test_should_ring_the_sender_once_when_to_matches_nothing(tmp_path):
     assert bus.commands == [WakeAgentCommand("lab-1-dev", "notice")]
     [problem] = health.problems()
     assert problem.key == "dm-recipient"
+
+
+def test_should_ring_the_sender_for_each_lost_address_when_one_session_sends_two(tmp_path):
+    # Arrange: the notice key is per address, so a second bad address in one session rings again.
+    records = JsonlRecordRepository(tmp_path, FakeJournal(), JsonschemaValidator(), lambda: NOW)
+    bus = FakeBus()
+    target = RecordSentMessageUseCase(
+        records, FakeConfig(TERM_SET), FakeHealth(), FakeRegistry(), bus, lambda: NOW, lambda: "abc"
+    )
+
+    # Act
+    target.execute(_request(to="Sucrose"), "lab-1-dev")
+    target.execute(_request(to="a1f1fd86d406e0b51"), "lab-1-dev")
+
+    # Assert
+    items = records.records(inbox_log("lab-1-dev"))
+    assert len(items) == 2
+    assert [command.item for command in bus.commands] == ["notice", "notice"]
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["Domain 1 App Validator", " Neuvillette", "x" * 80],
+    ids=["with-space", "leading-space", "too-long"],
+)
+def test_should_write_one_notice_when_to_cannot_be_a_request_id(tmp_path, address):
+    # Arrange: the raw address would break the requestId pattern or length, so its stable digest keys it.
+    records = JsonlRecordRepository(tmp_path, FakeJournal(), JsonschemaValidator(), lambda: NOW)
+    bus = FakeBus()
+    target = RecordSentMessageUseCase(
+        records, FakeConfig(TERM_SET), FakeHealth(), FakeRegistry(), bus, lambda: NOW, lambda: "abc"
+    )
+
+    # Act: the same address twice; a digest key is stable, so the retry writes nothing new.
+    target.execute(_request(to=address), "lab-1-dev")
+    target.execute(_request(to=address), "lab-1-dev")
+
+    # Assert
+    [item] = records.records(inbox_log("lab-1-dev"))
+    assert item.fields["item"] == "notice"
+    assert [command.item for command in bus.commands] == ["notice"]
+
+
+def test_should_keep_one_notice_when_the_sender_wake_fails():
+    # Arrange: a wedged tmux server fails the wake after the notice is written (D16).
+    budget = FailingBus()
+    health = FakeHealth()
+    target, records = _target(bus=budget, health=health)
+
+    # Act
+    presenter = target.execute(_request(to="a1f1fd86d406e0b51"), "lab-1-dev")
+
+    # Assert
+    [item] = records.records(inbox_log("lab-1-dev"))
+    assert item.fields["item"] == "notice"
+    [problem] = health.problems()
+    assert problem.key == "dm-recipient"
+    assert presenter.ids == ()
 
 
 def test_should_open_the_problem_and_record_nothing_when_the_socket_pid_is_unknown():
