@@ -1,5 +1,4 @@
 import logging
-import shlex
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -24,11 +23,6 @@ PUSHES = "pushes"
 BRANCH_PUSHED = "branch.pushed"
 
 logger = logging.getLogger(__name__)
-
-
-def _quoted(paths: list[str]) -> str:
-    """One shell word per path, so `$`, a backtick, a quote or a space in a name survives the copy."""
-    return " ".join(shlex.quote(path) for path in paths)
 
 
 class PushOwnBranchUseCase:
@@ -93,7 +87,9 @@ class PushOwnBranchUseCase:
         """AD-7, AD-23: a setup branch carries product files only, so a Ticket Tree commit is refused.
 
         The three-dot diff starts at the branch point, so no fetch is needed however far `origin/main`
-        moved since. A missing `origin/main` answers `CF604`, never a pass.
+        moved since. A missing `origin/main` answers `CF604`, never a pass. The message states the fact
+        and the rule and prints no command: every recipe tried here was wrong in some branch shape, and
+        `origin/main` is not the branch point after a fetch, so the Dev decides how to drop the commit.
         """
         if self._git.ref_sha(worktree, REMOTE_MAIN_BRANCH) is None:
             raise FactoryError(
@@ -102,31 +98,11 @@ class PushOwnBranchUseCase:
         offenders = setup_pr_offenders(self._git.changed_paths(worktree, REMOTE_MAIN_BRANCH, "HEAD"))
         if not offenders:
             return
-        # The index operation depends on the shape: `git rm --cached` clears an added path, while a
-        # modified, deleted or renamed-away one takes `main`'s version back in the index. A rename is
-        # both, so it is cleared as an added new name and restored as a deleted old one.
-        on_head = set(self._git.ls_tree(worktree, "HEAD"))
-        on_main = set(self._git.ls_tree(worktree, REMOTE_MAIN_BRANCH))
-        added = [path for path in offenders if path in on_head and path not in on_main]
-        restored = [path for path in offenders if path not in added]
-        commands = []
-        if added:
-            commands.append(f"git rm --cached -- {_quoted(added)}")
-        if restored:
-            commands.append(f"git restore --source={REMOTE_MAIN_BRANCH} --staged -- {_quoted(restored)}")
-        commands.append("git commit -m 'drop the Ticket Tree files from the setup branch'")
         raise FactoryError(
             ErrorCode.PROTECTED_PATH,
-            "\n".join(
-                [
-                    (
-                        f"Ticket Tree files on a setup branch: {', '.join(offenders)}. "
-                        "A setup branch carries product files only."
-                    ),
-                    "Drop them from the branch without a history rewrite, then push again:",
-                    *(f"  {command}" for command in commands),
-                ]
-            ),
+            f"{', '.join(f'`{path}`' for path in offenders)} are Ticket Tree files; a setup branch "
+            "carries product files only. Drop that commit from the branch without rewriting history, "
+            "then push again; the files stay on disk and uncommitted.",
         )
 
     def _write_push(self, request: PushBranchRequest, worktree: Path, sha: str) -> None:
