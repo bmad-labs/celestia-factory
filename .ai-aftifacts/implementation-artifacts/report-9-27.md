@@ -320,3 +320,41 @@ is what the guard reads.
 
 Untouched: the triage's "Not fixed" list, and the unrelated modified artifacts in the tree
 (`report-9-27-verify.md`, `review-9-24-edge-r1.md`, the UAT submodule pointers).
+
+## Round 4
+
+Base: `4bfba790` (branch head after round 3 docs). Head:
+`8dbaebb8e8a134ec5c3fc63112dbd2f0f406f0c4` on `story/9-27-no-agent-waits-on-a-permission-prompt`.
+
+1. **Relative path from outside, landing inside → `CF210`.** Fixed in `WriteGuard.verdict`: a relative
+   path is judged only when `cwd` is inside the launch worktree. Test:
+   `test_should_refuse_cf210_when_a_relative_path_from_outside_would_land_inside` (`cwd`
+   `<home>/work`, path `review-lead/src/auth/lock.py`). Red: `allow`. Green: `CF210`.
+2. **The `is_absolute` guard.** Pinned. The relative-root test now uses a relative `cwd` and path, which
+   the old fall-through would allow. Test:
+   `test_should_refuse_cf210_and_report_it_when_the_launch_worktree_is_relative`. Red on the missing
+   alert; green with the guard and the report.
+3. **The waiting check under `acceptEdits`.** Pinned. `FakeSmokeApi` records each launch's permission
+   mode; `test_should_start_the_waiting_check_in_accept_edits_when_the_run_reaches_it` asserts the last
+   one. A revert to `default` fails.
+4. **The scan root.** Pinned. `test_should_deny_cf203_when_a_scan_below_the_launch_worktree_can_reach_the_holdouts`
+   scans from `cwd = <home>/work` into `review-lead`; the launch root makes the holdouts reachable. The
+   layout guess alone would allow it.
+5. **One hook per entry.** Pinned.
+   `test_should_name_the_permission_request_hook_when_its_entry_holds_two_hooks` fails when the
+   `len(hook_list) != 1` clause is removed.
+6. **Missing-root deny reports.** Fixed. `WriteGuard.verdict` writes one `hook.alert`
+   (`rule: protected-path`, target the session `cwd`) before answering `CF210` for a missing or relative
+   root. Tests: `test_should_refuse_cf210_and_report_it_when_the_launch_worktree_is_missing` and the
+   relative-root test. Red: zero runner calls. Green: one.
+
+### Round 4 gates
+
+| Command | Result |
+| --- | --- |
+| `ruff format --check` | 1185 files already formatted |
+| `ruff check` | All checks passed |
+| `pytest` | 7220 passed in 749.79 s |
+| `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
+
+Untouched: other sessions' modified artifacts and the UAT submodule pointers.

@@ -132,9 +132,9 @@ The proposal's probes 2 (survey) and 3 (doorbell after a failed turn) belong to 
 
 ## Verification
 
-Head `1286e15068211ffe0ff79cc92e542e16e1fdfa16` on
+Head `8dbaebb8e8a134ec5c3fc63112dbd2f0f406f0c4` on
 `story/9-27-no-agent-waits-on-a-permission-prompt`, cut from `feat/epic-9-reliability` @ `c3955cc1`.
-Round 3 base `eca5bebb` (branch `4bfba790`); round 2 head `eaf52f60`; round 1 code `75ae38eb`.
+Round 4 base `4bfba790`; round 3 head `1286e150`; round 2 head `eaf52f60`; round 1 code `75ae38eb`.
 
 - Pre-build probe 1: **PASS** (measured 2026-12-08). Stdin carries `tool_name`, `tool_input`,
   `hook_event_name`, `permission_mode`, `permission_suggestions`; the accepted answer carries
@@ -142,7 +142,7 @@ Round 3 base `eca5bebb` (branch `4bfba790`); round 2 head `eaf52f60`; round 1 co
 - Gates (`AGENTS.md` §9) at the head, all **PASS**:
   1. `ruff format --check` — 1185 files already formatted.
   2. `ruff check` — All checks passed.
-  3. `pytest` — 7217 passed in 618.78 s.
+  3. `pytest` — 7220 passed in 749.79 s.
   4. `node --test "installer/**/test_*.mjs"` — 37 pass, 0 fail.
 - UAT `TC-9.27-01` — **NOT RUN**. The UAT Runner owns `factory-lab` this round.
 - Drift note: an error before the use case (`FACTORY_HOME` missing, malformed input) now answers a legal
@@ -161,5 +161,9 @@ Round 3 base `eca5bebb` (branch `4bfba790`); round 2 head `eaf52f60`; round 1 co
   absolute. The scratchpad slug comes from that root. `AskUserQuestion` answers `CF208`; `HOOK_PINS`
   accepts exactly one entry per event; the smoke probe runs under `acceptEdits`. An absolute path inside
   the launch worktree is allowed even when `cwd` is outside it: the path location, not `cwd`, decides.
+- Round 4 closes the gap-lens rows: a relative path from a `cwd` outside the launch worktree answers
+  `CF210` even when it would land inside; a missing or non-absolute root writes one `hook.alert` before
+  the deny; the `is_absolute` guard, the scan root, the one-hook-per-entry clause and the waiting smoke
+  check under `acceptEdits` are pinned.
 - Pre-existing user changes not made here: `tests/uat/testcases/TC-9.27-01-…md` and the two modified
   review records in the tree belong to other sessions and are not part of this Story's commits.
