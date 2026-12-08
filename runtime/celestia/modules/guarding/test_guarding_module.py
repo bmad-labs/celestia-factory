@@ -56,3 +56,22 @@ def test_should_answer_nothing_when_the_stop_report_cannot_decide():
 
     # Assert
     assert (decision.exit_code, decision.stdout, decision.stderr) == (0, None, None)
+
+
+def test_should_deny_with_cf209_when_a_permission_hook_cannot_decide():
+    # Arrange
+    target = refused
+
+    # Act
+    decision = target("permission-request")
+
+    # Assert
+    assert decision.stdout == {
+        "hookSpecificOutput": {
+            "hookEventName": "PermissionRequest",
+            "decision": {
+                "behavior": "deny",
+                "message": f"CF209 {ErrorCode.GUARD_UNPARSEABLE.message}",
+            },
+        }
+    }

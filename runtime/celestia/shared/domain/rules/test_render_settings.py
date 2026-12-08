@@ -27,20 +27,46 @@ GOOD = {
     "permissions": {"defaultMode": "acceptEdits"},
     "env": {"FACTORY_SETTINGS_MARKER": "n-1"},
     "hooks": {
-        "SessionStart": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook session-start"}]}],
-        "CwdChanged": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook cwd-changed"}]}],
-        "PreToolUse": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook pre-tool-use"}]}],
-        "PostToolUse": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook post-tool-use"}]}],
-        "FileChanged": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook file-changed"}]}],
-        "StopFailure": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook stop-failure"}]}],
-        "Stop": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook stop"}]}],
-        "PreCompact": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook pre-compact"}]}],
+        "SessionStart": [
+            {"hooks": [{"type": "command", "command": "/h/bin/celestia-hook session-start", "timeout": 10}]}
+        ],
+        "CwdChanged": [
+            {"hooks": [{"type": "command", "command": "/h/bin/celestia-hook cwd-changed", "timeout": 5}]}
+        ],
+        "PreToolUse": [
+            {"hooks": [{"type": "command", "command": "/h/bin/celestia-hook pre-tool-use", "timeout": 5}]}
+        ],
+        "PermissionRequest": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "/h/bin/celestia-hook permission-request",
+                        "timeout": 5,
+                    }
+                ]
+            }
+        ],
+        "PostToolUse": [
+            {"hooks": [{"type": "command", "command": "/h/bin/celestia-hook post-tool-use", "timeout": 5}]}
+        ],
+        "FileChanged": [
+            {"hooks": [{"type": "command", "command": "/h/bin/celestia-hook file-changed", "timeout": 30}]}
+        ],
+        "StopFailure": [
+            {"hooks": [{"type": "command", "command": "/h/bin/celestia-hook stop-failure", "timeout": 5}]}
+        ],
+        "Stop": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook stop", "timeout": 10}]}],
+        "PreCompact": [
+            {"hooks": [{"type": "command", "command": "/h/bin/celestia-hook pre-compact", "timeout": 5}]}
+        ],
     },
 }
 EVERY_HOOK = [
     "hooks.SessionStart must run a command that names celestia-hook session-start",
     "hooks.CwdChanged must run a command that names celestia-hook cwd-changed",
     "hooks.PreToolUse must run a command that names celestia-hook pre-tool-use",
+    "hooks.PermissionRequest must run a command that names celestia-hook permission-request",
     "hooks.PostToolUse must run a command that names celestia-hook post-tool-use",
     "hooks.FileChanged must run a command that names celestia-hook file-changed",
     "hooks.StopFailure must run a command that names celestia-hook stop-failure",
@@ -325,6 +351,17 @@ def test_should_register_the_guards_and_the_doorbell_with_their_timeouts_when_a_
                 ],
             }
         ],
+        "PermissionRequest": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": f"{HOME}/bin/celestia-hook permission-request",
+                        "timeout": 5,
+                    }
+                ]
+            }
+        ],
         "PostToolUse": [
             {
                 "matcher": "*",
@@ -395,6 +432,90 @@ def test_should_hide_the_commit_trailer_when_any_role_settings_file_renders(temp
 
     # Assert
     assert result["attribution"] == {"commit": "", "pr": "", "sessionUrl": False}
+
+
+@pytest.mark.parametrize("role", (*SHARED_ROLES, Role.VALIDATOR))
+def test_should_hold_a_permission_request_hook_when_any_role_settings_render(role):
+    # Arrange
+    template = (TEMPLATES / f"{role}.json").read_text()
+
+    # Act
+    result = render_settings(template, HOME, "n-1", str(role), str(role))
+
+    # Assert
+    assert result["hooks"]["PermissionRequest"] == [
+        {
+            "hooks": [
+                {
+                    "type": "command",
+                    "command": f"{HOME}/bin/celestia-hook permission-request",
+                    "timeout": 5,
+                }
+            ]
+        }
+    ]
+
+
+def test_should_name_the_permission_request_hook_when_a_rendered_file_has_none():
+    # Arrange
+    hooks = {name: value for name, value in GOOD["hooks"].items() if name != "PermissionRequest"}
+    settings = {**GOOD, "hooks": hooks}
+
+    # Act
+    result = broken_pins(settings, "n-1")
+
+    # Assert
+    assert result == [
+        "hooks.PermissionRequest must run a command that names celestia-hook permission-request"
+    ]
+
+
+def test_should_name_the_permission_request_hook_when_its_timeout_is_not_five():
+    # Arrange
+    hooks = json.loads(json.dumps(GOOD["hooks"]))
+    hooks["PermissionRequest"][0]["hooks"][0]["timeout"] = 30
+    settings = {**GOOD, "hooks": hooks}
+
+    # Act
+    result = broken_pins(settings, "n-1")
+
+    # Assert
+    assert result == [
+        "hooks.PermissionRequest must run a command that names celestia-hook permission-request"
+    ]
+
+
+def test_should_name_the_permission_request_hook_when_the_file_lists_it_twice():
+    # Arrange
+    hooks = json.loads(json.dumps(GOOD["hooks"]))
+    duplicate = json.loads(json.dumps(hooks["PermissionRequest"][0]))
+    duplicate["hooks"][0]["timeout"] = 1
+    hooks["PermissionRequest"].append(duplicate)
+    settings = {**GOOD, "hooks": hooks}
+
+    # Act
+    result = broken_pins(settings, "n-1")
+
+    # Assert
+    assert result == [
+        "hooks.PermissionRequest must run a command that names celestia-hook permission-request"
+    ]
+
+
+def test_should_name_the_permission_request_hook_when_its_entry_holds_two_hooks():
+    # Arrange
+    hooks = json.loads(json.dumps(GOOD["hooks"]))
+    correct = hooks["PermissionRequest"][0]["hooks"][0]
+    hooks["PermissionRequest"][0]["hooks"].append({**correct, "timeout": 1})
+    settings = {**GOOD, "hooks": hooks}
+
+    # Act
+    result = broken_pins(settings, "n-1")
+
+    # Assert
+    assert result == [
+        "hooks.PermissionRequest must run a command that names celestia-hook permission-request"
+    ]
 
 
 @pytest.mark.parametrize("role", (*SHARED_ROLES, Role.VALIDATOR))
