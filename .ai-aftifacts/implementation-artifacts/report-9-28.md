@@ -156,3 +156,114 @@ Fowler's twelve, on this diff. Fixed: none. Accepted with the reason:
 ## Open questions
 
 None for the build. One schema/plan conflict is reported in finding 1.
+
+## Round 2
+
+Base: `63fe6f9d`. Triage: `triage-9-28-r1.md` (Z1–Z8). Head:
+`b8bc03b9ec290b57171a0da5e810225d3950aee1` on
+`story/9-28-a-lost-claude-login-pauses-the-factory`.
+
+### Z1 — a User pause survives a login recovery
+
+Fixed. `ControlState.pause_reasons` is the set of open reasons; `pause_reason` is the displayed one.
+`to_document` writes both, and reads a file that only holds `pause_reason` as a one-reason set.
+`PauseFactoryUseCase` adds the reason and orders the display: the User's own, then the login, then a
+plan wait. `ResumeFactoryCommand(reason=…)` releases one reason: `ResumeFactoryUseCase` keeps the
+pause while another reason remains and returns `Paused. Another reason keeps the Factory paused.`;
+no reason means the User's resume and clears everything.
+
+Tests: `test_control.py` set round trip and User display; `test_pause_factory_usecase.py` User plus
+login, login over a plan wait, one entry per repeated reason; `test_resume_factory_usecase.py` partial
+release keeps the pause and the last release unpauses; `test_factory_commands.py` the handler path;
+`test_sum_meters_usecase.py::test_should_keep_the_user_pause_when_the_login_comes_back`; app-level
+`test_runner_app.py::test_should_keep_the_user_pause_when_the_login_comes_back` leaves `control.json`
+paused with `["User asked"]`.
+
+Red: the reason field was a string, so the partial release could not exist (`TypeError` on
+`ResumeFactoryCommand(reason=…)`); the app-level test read `paused: false` when the login returned.
+
+### Z2 — cleanup whatever ended the pause
+
+Fixed. `_release_claude_login` reads the auth state while an outage shows: the `claude-login` problem,
+the login reason, or an open login Escalation. When the login is back it closes the Escalation and
+removes the problem even when no login pause is open; the resume happens only with the login reason
+open. The Escalation is found by its `runner:claude-login:` opening record, so a retry after the
+problem is gone still closes the right issue.
+
+Tests: `test_should_remove_the_problem_and_close_the_escalation_when_the_pause_ended_another_way`;
+the earlier "no read on a User pause" test now seeds no outage, because an outage must read.
+
+### Z3 — one pause command per reason
+
+Fixed. `_login_lost` sends `PauseFactoryCommand` only when `REASON_LOGIN` is not in the open set.
+Test: `test_should_send_no_pause_again_when_the_login_reason_is_already_open`.
+
+### Z4 — no resume while another wait is on
+
+Fixed. The rate-limit release names `RATE_LIMIT_REASON` and returns false while another reason is
+open; the login release returns false and keeps its pause while the budget guard is not `NORMAL`.
+Tests: `test_should_keep_the_pause_when_the_budget_guard_is_still_on`, and the rate-limit tests now
+pin `ResumeFactoryCommand(RATE_LIMIT_REASON)`.
+
+### Z5 — the keep-paused option is real
+
+Fixed. `KEEP_PAUSED_OPTION` lives in `shared/domain/rules/escalation.py`. `RecordDecisionUseCase`
+takes the bus; when the answered Escalation is the runner's own and the User's words are that option,
+it sends `PauseFactoryCommand()` (the User pause). A User reason outranks the login, so the next tick
+does not resume.
+Tests: `test_record_decision_usecase.py` keep-paused writes one User pause and another option writes
+none; the Z1 tick tests prove the pause survives a logged-in tick.
+
+### Z6 — the one-Escalation test can fail
+
+Fixed. `FakeHealth.add` keeps the open problem's `since`, as the real store does. The 20-failure test
+seeds `since = NOW - 5 min` and pins the key `runner:claude-login:2026-11-02T09:07`, so a mutant that
+keys by the clock writes `09:12` and dies.
+
+### Z7 — the `help` import (not done; design row reported)
+
+Not fixed, per the triage rule. There is no close command on the bus: `modules.md` lists
+`CloseEscalationUseCase` only as a use case behind `agent.escalation.open` with `close: true`, and
+`help/commands/` holds `OpenEscalationCommand` alone. Dropping the import therefore needs a new
+command, and a new command needs a design row. Proposed row for the help module, for the leader:
+
+| Command | Sent by | Handler | Payload |
+| --- | --- | --- | --- |
+| `CloseEscalationCommand` | `metering` (the login release) | `CloseEscalationHandler` delegates to `CloseEscalationUseCase.close_resolved` | `{opened_request_id, request_id, outcome}` |
+
+Until that row exists, `SumMetersUseCase` keeps the `help.usecases.close_escalation_usecase` import
+and its 11 constructor parameters (unchanged this round).
+
+### Z8 — the pins
+
+Fixed. Added: the scope and reason literals (`test_should_name_the_login_scope_and_reason…`), the
+outage-start precedence (health `since` over `paused_at`, `paused_at` when no problem), the close and
+remove failure branches (`resume anyway` with a warning, no raise), and `CF104` for a close request id
+reused with another outcome. The outage key is pinned by the 20-failure test and the two precedence
+tests.
+
+### Round 2 gates
+
+`AGENTS.md` §9, in order, on `b8bc03b9`:
+
+| Command | Result |
+| --- | --- |
+| `ruff format --check` | 1183 files already formatted |
+| `ruff check` | All checks passed |
+| `pytest` | 7265 passed in 732.02 s |
+| `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
+
+### Round 2 deviations
+
+1. **`control.json` gains `pause_reasons`.** `designs/06-data-modeling/control.schema.json` has
+   `additionalProperties: false` and one `pause_reason` string. The set is what Z1 asks for; the schema
+   needs the same field at the epic close. No design file was edited.
+2. **The display precedence is written in the control module, not the shared entity.** `PauseTerms`
+   carries the scope, so `PauseFactoryUseCase` orders the reasons (User, login, rest); the entity only
+   keeps the User reason first as a safeguard. This avoids a `shared/domain` constant for the login
+   sentence.
+3. **The keep-paused choice is matched by its words.** The decision contract carries free text, not an
+   option id. The runner's own Escalation offers the option, and the comparison ignores case, spacing
+   and a trailing period.
+4. **Z7 stays open** with the design row above.
+
