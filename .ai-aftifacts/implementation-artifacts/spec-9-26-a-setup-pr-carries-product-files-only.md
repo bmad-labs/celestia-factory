@@ -79,8 +79,9 @@ Handover Note (`celestia handover write --scope story`), because the setup PR ca
    (`protected_path.py:180`) if its shape fits; do not add a second glob list.
 3. An offender raises `FactoryError(ErrorCode.PROTECTED_PATH, …)` (`CF202`, `utils/error_codes.py:45-49`) with
    the message: "`<path>` is a Ticket Tree file; a setup branch carries product files only. Drop the commit
-   that adds it: `git reset --soft HEAD~1` when it is the branch tip, else `git rebase -i origin/main`. Keep
-   the spec uncommitted and push again." No push happens and no `branch.pushed` is written.
+   that adds it: `git rebase --onto origin/main $(git log --format=%H -1 origin/main..HEAD -- <path>)
+   $(git rev-parse --abbrev-ref HEAD)`. Keep the spec uncommitted in the worktree and re-commit the product
+   files, then push again." No push happens and no `branch.pushed` is written.
 
 A branch with no `origin/main` ref answers the existing `CONFIG_MISSING` path, not a pass.
 
@@ -133,7 +134,7 @@ one belongs with `git_cli_api` tests): `main` adds `stories/setup-gitignore-pyth
 | AC | Test |
 | --- | --- |
 | 1 | `tests/` skill text check in the style of the existing Role skill checks (`shared/files/repositories/test_po_skill_*`): `test_should_keep_setup_notes_uncommitted_when_the_dev_skill_is_read` |
-| 2 | `modules/github_writes/usecases/test_push_own_branch_usecase.py` — **first, from the run:** `test_should_refuse_cf202_naming_the_spec_when_a_setup_branch_commits_setup_gitignore_python_and_task_file`, then `test_should_push_when_a_setup_branch_touches_product_files_only`, `test_should_not_check_paths_when_the_branch_is_a_story_branch`, `test_should_write_no_branch_pushed_record_when_the_push_is_refused`; `shared/domain/rules/test_protected_path.py` — `test_should_name_each_ticket_tree_path_when_setup_offenders_are_read` |
+| 2 | `modules/github_writes/usecases/test_push_own_branch_usecase.py` — **first, from the run:** `test_should_refuse_cf202_naming_the_spec_when_a_setup_branch_commits_setup_gitignore_python_and_task_file`, then `test_should_push_when_a_setup_branch_touches_product_files_only`, `test_should_not_check_paths_when_the_branch_is_a_story_branch`, `test_should_write_no_branch_pushed_record_when_the_push_is_refused`; `test_should_name_a_safe_commit_drop_when_the_setup_push_is_refused`; `test_should_let_the_push_pass_when_the_printed_recipe_drops_a_middle_spec_commit` (real repository, the printed recipe runs, then the push passes); `shared/domain/rules/test_protected_path.py` — `test_should_name_each_ticket_tree_path_when_setup_offenders_are_read` |
 | 3 | `modules/delivery/commands/handlers/test_sync_staging_handler.py` — `test_should_merge_and_write_done_when_only_ticket_tree_paths_conflict`, `test_should_open_one_escalation_when_a_product_file_conflicts`, `test_should_open_one_escalation_when_ticket_tree_and_product_files_both_conflict`; `shared/api/impl/test_git_cli_api.py` — `test_should_keep_ours_for_the_named_paths_when_merge_keeping_ours_runs`; `utils/test_error_codes.py` parity passes after the `CF609` text change |
 | 4 | `shared/api/impl/test_git_cli_api.py` — **first, from the run:** `test_should_merge_main_into_staging_when_pr_159_added_the_story_spec_staging_holds` |
 
@@ -143,23 +144,42 @@ one belongs with `git_cli_api` tests): `main` adds `stories/setup-gitignore-pyth
 
 ## Verification
 
-Gates at `86553873` (round 3), in `AGENTS.md` section 9 order:
+Gates at `27cf0c6b` (final batch), in `AGENTS.md` section 9 order:
 
 1. `ruff format --check` — `1182 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7206 passed in 445.15s`.
+3. `pytest` — `7214 passed in 442.24s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
 
-AC 2's refusal message deviates from the parenthetical this spec's Implementation Notes pinned: it
-says `git reset --soft HEAD~1` when the offending commit is the branch tip, else `git rebase -i
-origin/main`, instead of `git reset --soft origin/main`, which staged the reversal of `main`'s newer
-commits (triage R2-6). The Implementation Notes quote is updated to match.
+AC 1 is proved by the unit skill test and by the `bmad-custom/bmad-build-auto.toml` text test. Both
+files are prose, so no test executes their rule: the text tests pin every sentence, and the end-to-end
+proof is the RETRO-9-05 journey, where a setup Story must reach `done` with no `CF202` and no `CF609`.
+The template exception keys on either fact: the `setup/` branch, or a spec that is untracked in `HEAD`
+(a detached `HEAD` or a side branch in the setup worktree), and any dirty path on that worktree stays
+dirty.
+
+AC 2's refusal message carries one non-interactive recipe, `git rebase --onto origin/main
+<offending-commit> <branch>`, where `<offending-commit>` is `git log --format=%H -1
+origin/main..HEAD -- <path>` for the path the message names; it works at any position of that commit.
+The two earlier forms (`git reset --soft origin/main`, `git reset --soft HEAD~1`) and `git rebase -i`
+are absent, and the message keeps "Keep the spec uncommitted in the worktree" and "re-commit the
+product files".
+`test_should_let_the_push_pass_when_the_printed_recipe_drops_a_middle_spec_commit` builds a real
+repository whose `setup/` branch holds a product commit, the spec commit, then a second product commit,
+runs the printed recipe, and then pushes: `main..HEAD` holds `.gitignore` alone and the spec is not in
+`HEAD`. It replaces the `HEAD~1` / `rebase -i` parenthetical this spec's Implementation Notes pinned
+(triage R2-6, R3-1).
+
+`CF609` keeps the code the spec names. The row text speaks of a product-file conflict, and the handler
+answers `CF609` also when a Ticket Tree path is left after the keep-ours merge; that leftover message
+stays distinct (`Ticket Tree paths could not be settled (<paths>)`) and its own test pins it (R3-7).
+
+The keep-ours primitive commits only when a merge is still owed: an already-merged ref leaves no
+`MERGE_HEAD` and no staged change, so it returns `[]` instead of failing `git commit` with no reason
+(R3-5). A repeated name in `paths` is acted on once (R3-6).
 
 A conflict path that is not valid UTF-8 is outside the Ticket Tree's naming rules: `-z` returns bytes
 and the CLI decodes them with the locale, so such a path is not matched. Accepted (triage R2, "Not
 fixed") and noted here.
-
-AC 1 is proved by the unit skill test and by the `bmad-custom/bmad-build-auto.toml` text test; the
-end-to-end proof is the RETRO-9-05 journey, where a setup Story must reach `done` with no `CF609`.
 
 UAT `TC-9.26-01` — NOT RUN.
