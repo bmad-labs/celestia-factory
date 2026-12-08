@@ -37,6 +37,7 @@ from celestia.utils.factory_error import FactoryError
 
 PLAN = "plan"
 PROPOSAL = "proposal"
+BLUEPRINT = "blueprint"
 # Where the product repo keeps BMAD's spec skill, so the read-back states the fact the head tree holds.
 BMAD_SKILL = ".claude/skills/bmad-spec/SKILL.md"
 
@@ -98,6 +99,10 @@ class OpenPrUseCase:
             bmad_installed = BMAD_SKILL in head
         existing = self._github.find_pr(request.branch)
         if existing is not None:
+            if request.kind == BLUEPRINT:
+                # A retried N7 open returns the PR the first call made; the assign happens only at open,
+                # so the User is added here too. `assign` is idempotent (AD-16).
+                self._github.assign(existing.number, self._config.load().factory.user_github_login)
             return PullRequestPresenter(existing.number, existing.url, base)
         key = outside_action_key("pr", request.story_id or request.branch, request.request_id)
         display_name = display_name_of(request.agent_id, self._sessions.sessions())
@@ -115,7 +120,11 @@ class OpenPrUseCase:
                 title=self._title(request),
                 body=body,
                 draft=request.draft,
-                assignee=request.assignee,
+                assignee=(
+                    self._config.load().factory.user_github_login
+                    if request.kind == BLUEPRINT
+                    else request.assignee
+                ),
             )
         )
         return PullRequestPresenter(pr.number, pr.url, base)

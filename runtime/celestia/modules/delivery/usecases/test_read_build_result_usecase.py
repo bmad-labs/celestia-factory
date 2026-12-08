@@ -26,6 +26,7 @@ from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeRegistry
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.build_result import IN_REVIEW, BuildOutcome
 from celestia.shared.domain.types.awake_duration import AwakeDuration
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import PullRequest, PullRequestState
@@ -40,6 +41,9 @@ VALIDATOR_ID = "lab-1-validator"
 SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
 BASELINE = "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567"
 HEAD = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+# J1, from run `2026-12-08-01`: PR #137 opened at this head, and the result named no number.
+RUN_PR = "31754492fb4f0e47e9d4caf351d63e4dd9a5c104"
+RUN_PR_NUMBER = 137
 FLIP = "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d"
 NOW = datetime(2026, 11, 3, 8, 0, tzinfo=UTC)
 BRANCH = f"story/{STORY}-build"
@@ -392,6 +396,70 @@ def test_should_write_one_in_review_result_when_the_dev_agent_stops(tmp_path):
     assert answer.to_data() == {}
 
 
+def test_should_write_pr_137_when_the_build_result_for_31754492_is_in_review(tmp_path):
+    # Arrange: J1's PR #137 opened at the pushed head, and the result must name its number.
+    case = _dev(
+        tmp_path,
+        git=_read_git(head=RUN_PR),
+        github=FakeBuildGitHub(pull=RUN_PR_NUMBER, head=RUN_PR),
+    )
+
+    # Act
+    case.target.execute(SESSION)
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["head"]) == ("in-review", RUN_PR)
+    assert result.fields["pr"] == RUN_PR_NUMBER
+
+
+def test_should_write_no_pr_when_the_result_is_blocked(tmp_path):
+    # Arrange: a blocked result names a reason, never a PR.
+    case = _dev(tmp_path, status="blocked")
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert "pr" not in result.fields
+
+
+def test_should_keep_the_record_key_when_the_pr_is_added(tmp_path):
+    # Arrange: the number follows the head and the claim; the key must not move.
+    case = _dev(
+        tmp_path,
+        git=_read_git(head=RUN_PR),
+        github=FakeBuildGitHub(pull=RUN_PR_NUMBER, head=RUN_PR),
+    )
+
+    # Act
+    case.target.execute(SESSION)
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert result.request_id == f"runner:build:{STORY}:{RUN_PR[:12]}:{_claim_id(case)}"
+
+
+def test_should_name_the_pr_in_the_dm_item_when_the_result_is_in_review(tmp_path):
+    # Arrange
+    case = _dev(
+        tmp_path,
+        git=_read_git(head=RUN_PR),
+        github=FakeBuildGitHub(pull=RUN_PR_NUMBER, head=RUN_PR),
+    )
+
+    # Act
+    case.target.execute(SESSION)
+    case.target.execute_loop()
+
+    # Assert
+    [item] = case.records.paths[DM_INBOX]
+    assert item.fields["summary"] == f"Story {STORY} build result: in-review at PR #{RUN_PR_NUMBER}"
+
+
 def test_should_write_blocked_when_the_spec_reads_done_and_the_dev_is_gone(tmp_path):
     # Arrange: a run that really ended at `done`, whose Dev session no longer holds the lock.
     case = _dev(tmp_path, status="done")
@@ -689,7 +757,7 @@ def test_should_ring_the_dm_with_one_build_result_item_when_the_result_is_writte
     # Assert
     [item] = case.records.paths[DM_INBOX]
     assert (item.fields["to"], item.fields["item"]) == ("delivery-manager", "build-result")
-    assert item.fields["summary"] == f"Story {STORY} build result: in-review"
+    assert item.fields["summary"] == f"Story {STORY} build result: in-review at PR #42"
     assert item.fields["ref"] == case.results()[0].id
 
 
@@ -1215,6 +1283,51 @@ def test_should_ring_the_dm_and_the_validator_once_when_the_pr_appears_for_a_rec
         WakeAgentCommand("delivery-manager", "build-result"),
         WakeAgentCommand(VALIDATOR_ID, "build-result"),
     ]
+
+
+def test_should_name_the_proved_pr_when_a_record_written_before_the_field_is_rung_late(tmp_path):
+    # Arrange: a record from before 9.22 holds no `pr`; the late ring still knows the number it proved.
+    result = Record.create(
+        "runner",
+        RESULT,
+        f"runner:build:{STORY}:{HEAD[:12]}:0",
+        {"story_id": STORY, "status": "in-review", "head": HEAD},
+        NOW,
+    )
+    github = FakeBuildGitHub(pull=None)
+    case = _case(
+        tmp_path,
+        {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building"), result]},
+        github=github,
+    )
+
+    # Act
+    case.target.execute_loop()
+    github.pull = 42
+    case.target.execute_loop()
+
+    # Assert
+    [item] = case.records.paths[DM_INBOX]
+    assert item.fields["summary"] == f"Story {STORY} build result: in-review at PR #42"
+
+
+def test_should_leave_the_pr_out_when_the_record_holds_a_bool(tmp_path):
+    # Arrange: `True` is an `int` in Python; a bool is not a PR number and must not print as `#True`.
+    result = Record.create(
+        "runner",
+        RESULT,
+        f"runner:build:{STORY}:{HEAD[:12]}:0",
+        {"story_id": STORY, "status": "in-review", "head": HEAD, "pr": True},
+        NOW,
+    )
+    case = _case(tmp_path, {RUN_LOG: []})
+
+    # Act
+    case.target._ring(STORY, LAB, result, BuildOutcome(IN_REVIEW))
+
+    # Assert
+    [item] = case.records.paths[DM_INBOX]
+    assert item.fields["summary"] == f"Story {STORY} build result: in-review"
 
 
 def test_should_not_ring_the_validator_when_the_recorded_head_is_blocked(tmp_path):

@@ -8,6 +8,7 @@ from celestia.modules.observing.models.requests.record_sent_message_request impo
 )
 from celestia.modules.observing.usecases.fakes import FakeConfig, FakeHealth, FakeRecords, FakeRegistry
 from celestia.modules.observing.usecases.record_sent_message_usecase import RecordSentMessageUseCase
+from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.domain.entities.config import TermSet
 from celestia.shared.domain.entities.record import Record
@@ -49,6 +50,17 @@ class FakeBus:
 
     def execute(self, command):
         self.commands.append(command)
+
+
+class FailingBus:
+    """Records each command, then fails it: a wedged wake must not hide a written notice."""
+
+    def __init__(self):
+        self.commands = []
+
+    def execute(self, command):
+        self.commands.append(command)
+        raise RuntimeError("no tmux server")
 
 
 def _target(records=None, config=None, health=None, registry=None, bus=None):
@@ -233,8 +245,10 @@ def test_should_write_no_record_and_open_one_problem_when_the_name_maps_to_no_ag
     presenter = target.execute(_request(to="Sucrose"), "delivery-manager")
 
     # Assert
-    assert records.appended == []
+    assert [path for path, _ in records.appended if path.startswith("channels/")] == []
     assert presenter.to_data() == {"recorded": 0, "kind": "channel.message", "ids": []}
+    [item] = records.records(inbox_log("delivery-manager"))
+    assert item.fields["item"] == "notice"
     [problem] = health.problems()
     assert problem.key == "dm-recipient"
     assert '"Sucrose"' in problem.message
@@ -296,6 +310,159 @@ def test_should_record_the_message_in_the_session_channel_when_the_address_names
     assert presenter.ids == (record.id,)
 
 
+def test_should_write_one_channel_message_when_to_is_a_session_id():
+    # Arrange
+    session = SimpleNamespace(agent_id="review-lead", session_id=SESSION, pid=48211)
+    target, records = _target(registry=FakeRegistry([session]))
+
+    # Act
+    presenter = target.execute(_request(to=SESSION), "delivery-manager")
+
+    # Assert
+    [(path, record)] = [(p, r) for p, r in records.appended if p.startswith("channels/")]
+    assert path == "channels/dm-delivery-manager-review-lead.jsonl"
+    assert record.fields["to"] == ["review-lead"]
+    assert presenter.ids == (record.id,)
+
+
+def test_should_ring_the_sender_once_when_to_matches_nothing(tmp_path):
+    # Arrange: probe 5's 17-hex Claude Code subagent id, which no registry field holds.
+    records = JsonlRecordRepository(tmp_path, FakeJournal(), JsonschemaValidator(), lambda: NOW)
+    bus = FakeBus()
+    health = FakeHealth()
+    target = RecordSentMessageUseCase(
+        records, FakeConfig(TERM_SET), health, FakeRegistry(), bus, lambda: NOW, lambda: "abc"
+    )
+
+    # Act: the same bad address twice; one notice, one wake, one problem.
+    target.execute(_request(to="a1f1fd86d406e0b51"), "lab-1-dev")
+    target.execute(_request(to="a1f1fd86d406e0b51"), "lab-1-dev")
+
+    # Assert
+    assert records.records("channels/dm-lab-1-dev-review-lead.jsonl") == []
+    [item] = records.records(inbox_log("lab-1-dev"))
+    assert (item.fields["item"], item.fields["ref"]) == ("notice", "registry/health.json")
+    assert item.fields["summary"] == "the message was not delivered; resend by display name"
+    assert item.fields["session_id"] == SESSION
+    assert bus.commands == [WakeAgentCommand("lab-1-dev", "notice")]
+    [problem] = health.problems()
+    assert problem.key == "dm-recipient"
+
+
+def test_should_ring_the_sender_for_each_lost_address_when_one_session_sends_two(tmp_path):
+    # Arrange: the notice key is per address, so a second bad address in one session rings again.
+    records = JsonlRecordRepository(tmp_path, FakeJournal(), JsonschemaValidator(), lambda: NOW)
+    bus = FakeBus()
+    target = RecordSentMessageUseCase(
+        records, FakeConfig(TERM_SET), FakeHealth(), FakeRegistry(), bus, lambda: NOW, lambda: "abc"
+    )
+
+    # Act
+    target.execute(_request(to="Sucrose"), "lab-1-dev")
+    target.execute(_request(to="a1f1fd86d406e0b51"), "lab-1-dev")
+
+    # Assert
+    items = records.records(inbox_log("lab-1-dev"))
+    assert len(items) == 2
+    assert [command.item for command in bus.commands] == ["notice", "notice"]
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["Domain 1 App Validator", " Neuvillette", "x" * 80],
+    ids=["with-space", "leading-space", "too-long"],
+)
+def test_should_write_one_notice_when_to_cannot_be_a_request_id(tmp_path, address):
+    # Arrange: the raw address would break the requestId pattern or length, so its stable digest keys it.
+    records = JsonlRecordRepository(tmp_path, FakeJournal(), JsonschemaValidator(), lambda: NOW)
+    bus = FakeBus()
+    target = RecordSentMessageUseCase(
+        records, FakeConfig(TERM_SET), FakeHealth(), FakeRegistry(), bus, lambda: NOW, lambda: "abc"
+    )
+
+    # Act: the same address twice; a digest key is stable, so the retry writes nothing new.
+    target.execute(_request(to=address), "lab-1-dev")
+    target.execute(_request(to=address), "lab-1-dev")
+
+    # Assert
+    [item] = records.records(inbox_log("lab-1-dev"))
+    assert item.fields["item"] == "notice"
+    assert [command.item for command in bus.commands] == ["notice"]
+
+
+def test_should_write_two_notices_when_two_unsafe_addresses_would_share_a_short_digest(tmp_path):
+    # Arrange: these two inputs collide in the first 12 hex of their sha256, so a short digest would
+    # merge them and suppress the second notice.
+    records = JsonlRecordRepository(tmp_path, FakeJournal(), JsonschemaValidator(), lambda: NOW)
+    bus = FakeBus()
+    target = RecordSentMessageUseCase(
+        records, FakeConfig(TERM_SET), FakeHealth(), FakeRegistry(), bus, lambda: NOW, lambda: "abc"
+    )
+
+    # Act: two distinct unsafe addresses, then a retry of the first.
+    target.execute(_request(to="collision 10054453"), "lab-1-dev")
+    target.execute(_request(to="collision 49390026"), "lab-1-dev")
+    target.execute(_request(to="collision 10054453"), "lab-1-dev")
+
+    # Assert
+    items = records.records(inbox_log("lab-1-dev"))
+    assert len(items) == 2
+    assert [command.item for command in bus.commands] == ["notice", "notice"]
+
+
+def test_should_ring_once_for_each_session_when_one_address_is_sent_from_two(tmp_path):
+    # Arrange: the notice key names the session, so the same bad address in another session rings again.
+    records = JsonlRecordRepository(tmp_path, FakeJournal(), JsonschemaValidator(), lambda: NOW)
+    bus = FakeBus()
+    target = RecordSentMessageUseCase(
+        records, FakeConfig(TERM_SET), FakeHealth(), FakeRegistry(), bus, lambda: NOW, lambda: "abc"
+    )
+    other = "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f"
+
+    # Act
+    target.execute(_request(to="Sucrose"), "lab-1-dev")
+    target.execute(_request(to="Sucrose", session_id=other), "lab-1-dev")
+
+    # Assert
+    items = records.records(inbox_log("lab-1-dev"))
+    assert len(items) == 2
+    assert [command.item for command in bus.commands] == ["notice", "notice"]
+
+
+def test_should_write_one_notice_when_to_holds_a_lone_surrogate(tmp_path):
+    # Arrange: a lone surrogate cannot be UTF-8 encoded, so the key must survive it.
+    records = JsonlRecordRepository(tmp_path, FakeJournal(), JsonschemaValidator(), lambda: NOW)
+    bus = FakeBus()
+    target = RecordSentMessageUseCase(
+        records, FakeConfig(TERM_SET), FakeHealth(), FakeRegistry(), bus, lambda: NOW, lambda: "abc"
+    )
+
+    # Act
+    target.execute(_request(to="bad\ud800address"), "lab-1-dev")
+
+    # Assert
+    [item] = records.records(inbox_log("lab-1-dev"))
+    assert item.fields["item"] == "notice"
+    assert [command.item for command in bus.commands] == ["notice"]
+
+
+def test_should_keep_one_notice_when_the_sender_wake_fails():
+    # Arrange: a wedged tmux server fails the wake after the notice is written (D16).
+    budget = FailingBus()
+    health = FakeHealth()
+    target, records = _target(bus=budget, health=health)
+
+    # Act
+    presenter = target.execute(_request(to="a1f1fd86d406e0b51"), "lab-1-dev")
+
+    # Assert
+    [item] = records.records(inbox_log("lab-1-dev"))
+    assert item.fields["item"] == "notice"
+    [problem] = health.problems()
+    assert problem.key == "dm-recipient"
+    assert presenter.ids == ()
+
+
 def test_should_open_the_problem_and_record_nothing_when_the_socket_pid_is_unknown():
     # Arrange
     health = FakeHealth()
@@ -307,7 +474,9 @@ def test_should_open_the_problem_and_record_nothing_when_the_socket_pid_is_unkno
     presenter = target.execute(_request(to=address), "delivery-manager")
 
     # Assert
-    assert records.appended == []
+    assert [path for path, _ in records.appended if path.startswith("channels/")] == []
+    [item] = records.records(inbox_log("delivery-manager"))
+    assert item.fields["item"] == "notice"
     assert presenter.ids == ()
     [problem] = health.problems()
     assert problem.key == "dm-recipient"
