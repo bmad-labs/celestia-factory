@@ -63,7 +63,7 @@ kept, `… and 117 more`, 19 924 characters, one fence.
 
 | AC | Test |
 | --- | --- |
-| 1 | `test_should_print_the_uv_lock_quote_once_when_issue_138_has_20_flags_on_it`, `test_should_print_each_path_quote_once_when_two_paths_hold_flags`, `test_should_number_every_flag_when_flags_are_grouped_by_path`, `test_should_keep_the_answer_last_when_the_flags_share_a_path`, `test_should_print_one_recommendation_line_when_flags_share_it`, `test_should_count_the_flags_left_out_when_the_context_cap_cuts_a_group` |
+| 1 | `test_should_print_the_uv_lock_quote_once_when_issue_138_has_20_flags_on_it`, `test_should_print_each_path_quote_once_when_two_paths_hold_flags`, `test_should_number_every_flag_in_print_order_when_flags_are_grouped_by_path`, `test_should_keep_the_answer_last_when_the_flags_share_a_path`, `test_should_print_one_recommendation_line_when_flags_share_it`, `test_should_count_the_flags_left_out_when_the_context_cap_cuts_a_group` |
 | 2 | `test_should_not_flag_todo_0_1_0_when_uv_lock_marks_it_editable`, `test_should_not_flag_a_virtual_root_when_uv_lock_marks_it_virtual`, `test_should_still_flag_a_new_registry_package_when_uv_lock_adds_one`, `test_should_not_flag_a_major_version_when_the_product_bumps_its_own_version`, `test_should_not_flag_the_project_name_when_pyproject_declares_it`, `test_should_not_flag_the_root_package_when_package_lock_holds_only_the_root` |
 
 ## UAT
@@ -116,4 +116,24 @@ Gates at the round-2 code commit, in `AGENTS.md` section 9 order: `ruff format -
 `-k "silver or grade"` 55 passed; `test_open_escalation_usecase.py` 12 passed.
 
 Rule tests: `test_silver_review.py` 37 passed, `test_risk_flags.py` 53 passed (90 together).
+
+## Round 3
+
+Fix pass for `triage-9-25-r2.md` plus the blind round-2 rows, base `3d89ee8d`. Code commit: `e84a8d84`;
+the docs commit follows it. Rows W1-W4 and the exact-limit row are closed.
+
+| Row | Red first | After |
+| --- | --- | --- |
+| W1 later group skipped | `test_should_read_the_later_path_when_a_middle_group_is_larger_than_the_context`: `'102. `weakened-test` at `tests/test_x.py`'` was absent; the context ended `… and 101 more` after the first path. | Green. The 3-group input prints `src/a.py` and `tests/test_x.py` in 355 characters and ends `… and 100 more`. Only the first group keeps prefix truncation. |
+| W2 prefix fit honours the quote cap | Pin test; mutant red with the cap dropped from `_prefix_that_fits`: `assert 0 >= 1` — the context was `… and 501 more`, 104 characters. | Green. 500 flags plus a 25 000-character quote: 19 979 characters, 409 numbered lines, 1 closed fence, `… and 92 more`. |
+| W3 whole-line truncation | Pin test; mutant red with a mid-line cut: the quoted block ended `+line 017 yyy…`, not `…`. | Green. A 30-line oversized quote ends on a complete fixture line plus `…`; every kept line is a whole line. |
+| W4 marker and version pins | Mutants: the marker moved after the fence fails the index assertion; stringifying every non-string version prints `lib {'major': 1}` where `()` is expected. | Green. The 2 000-flag test pins `body.index("… and") < body.index("\`\`\`diff")`; a non-scalar version is skipped. |
+| R1 quote cut at the limit | `test_should_keep_a_quote_at_the_context_limit_and_cut_one_character_longer`: `assert 2001 <= 2000`. | Green. A 2 000-character quote is kept whole; 2 001 characters cut to exactly 2 000, ending `…`. |
+| R2 stale docs | Spec `:53` said the numbering was unchanged across groups and spec `:80` plus the round-1 AC table named the renamed test. | Green. Both texts now say print order and name `test_should_number_every_flag_in_print_order_when_flags_are_grouped_by_path`. |
+
+Gates at the round-3 code commit, in `AGENTS.md` section 9 order: `ruff format --check` 1182 files;
+`ruff check` all passed; `pytest` 7246 passed in 724.81s; `node --test` 37 pass, 0 fail. Consumers:
+`-k "silver or grade"` 55 passed; `test_open_escalation_usecase.py` 12 passed. Rule tests:
+`test_silver_review.py` 41 passed, `test_risk_flags.py` 54 passed (95 together).
+
 
