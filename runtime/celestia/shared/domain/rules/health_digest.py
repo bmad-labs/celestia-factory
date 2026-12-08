@@ -38,6 +38,7 @@ HUNG_SESSION = "hung-session"
 DEPENDENCY_KEY = "plan:depends-on:"
 DEPENDENCY_UNREADABLE = "plan:depends-on-unreadable"
 HEALTH_PROBLEM = "health-problem"
+CLAUDE_LOGIN = "claude-login"
 OBLIGATION_OVERDUE = "obligation-overdue"
 OBLIGATION_KEY = "runner:obligation:"
 REQUEST_ID_LIMIT = 128
@@ -310,11 +311,12 @@ def failing_checks(checks: Iterable[CheckRun]) -> tuple[Problem, ...]:
 def recorded_problems(problems: Iterable[HealthProblem]) -> tuple[Problem, ...]:
     """Every open problem of `registry/health.json`, except the dependency and obligation keys.
 
-    A `plan:depends-on:<id>` key has its own check, and an `obligation-overdue` key has its own
-    `obligation-overdue` row, so reporting either here too would name one problem twice.
+    A `plan:depends-on:<id>` key has its own check, an `obligation-overdue` key has its own
+    `obligation-overdue` row, and the `claude-login` key has its own `claude-login` check, so
+    reporting any of them here too would name one problem twice.
     """
     return tuple(
-        Problem(HEALTH_PROBLEM, problem.key, problem.message)
+        Problem(CLAUDE_LOGIN if problem.key == CLAUDE_LOGIN else HEALTH_PROBLEM, problem.key, problem.message)
         for problem in problems
         if not problem.key.startswith(DEPENDENCY_KEY)
         and not problem.key.startswith(DEPENDENCY_UNREADABLE)
