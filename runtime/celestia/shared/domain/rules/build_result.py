@@ -31,11 +31,20 @@ UNKNOWN_COMMIT = "0" * 40
 
 
 @dataclass(frozen=True)
+class PrProof:
+    """The Story PR proof: `present` when an open PR holds the head, and the number `find_pr` named."""
+
+    present: bool
+    number: int | None = None
+
+
+@dataclass(frozen=True)
 class BuildOutcome:
     """What one read of a Lab run says: `in-review`, or `blocked` with a reason an Agent can act on."""
 
     status: str
     reason: str | None = None
+    pr: int | None = None
 
 
 def baseline_revision(records: Iterable[Record]) -> str | None:

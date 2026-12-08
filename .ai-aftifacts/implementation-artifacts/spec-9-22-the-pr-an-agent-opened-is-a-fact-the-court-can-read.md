@@ -1,7 +1,7 @@
 ---
 id: '9.22'
 title: 'The PR an Agent opened is a fact the court can read'
-status: 'ready-for-dev'
+status: 'in-review'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '19d73797'
@@ -79,7 +79,9 @@ nobody received.
 - `open_pr_usecase.py:111-118`: when `request.kind == "blueprint"` (base `main`,
   `shared/domain/rules/github_writes.py:29`), pass `assignee=self._config.load().factory.user_github_login`
   whatever the Role typed. Every other kind keeps `request.assignee`.
-- An existing PR (`:99-101`) returns before the open; it is not re-assigned (the assign happens at open).
+- An existing PR (`:99-101`) returns before the open. For a `blueprint` kind the handler adds
+  `user_github_login` to that PR, so a retried N7 open still assigns the User; every other kind is not
+  re-assigned.
 
 ### Layers
 
@@ -107,7 +109,7 @@ On `factory-lab`, Claude Code 2.1.308, with a running court:
 | AC | Test |
 | --- | --- |
 | 1 | `modules/delivery/usecases/test_read_build_result_usecase.py` — **first, from the run:** `test_should_write_pr_137_when_the_build_result_for_31754492_is_in_review`, then `test_should_name_the_pr_in_the_dm_item_when_the_result_is_in_review`, `test_should_write_no_pr_when_the_result_is_blocked`, `test_should_keep_the_record_key_when_the_pr_is_added` |
-| 2 | `shared/domain/rules/test_display_names.py` — **first, from the run:** `test_should_ring_the_sender_once_when_to_is_a_claude_subagent_id` (its fixture value comes from the probe), then `test_should_resolve_a_session_id_when_it_is_given_whole`, `test_should_resolve_an_agent_id_when_it_is_given_whole`, `test_should_resolve_a_unique_prefix_when_one_session_matches`, `test_should_answer_none_when_a_prefix_matches_two_sessions`, `test_should_prefer_the_display_name_when_a_name_and_an_id_match`; `modules/observing/usecases/test_record_sent_message_usecase.py` — `test_should_write_one_channel_message_when_to_is_a_session_id`, `test_should_raise_one_health_problem_when_to_matches_nothing`, `test_should_ring_the_sender_once_when_to_matches_nothing` |
+| 2 | `shared/domain/rules/test_display_names.py` — **first, from the run:** `test_should_answer_none_when_to_is_the_claude_subagent_id_a1f1fd86d406e0b51` (probe 5: no registry field holds the 17-hex id), then `test_should_resolve_a_session_id_when_it_is_given_whole`, `test_should_resolve_an_agent_id_when_it_is_given_whole`, `test_should_resolve_the_pid_when_the_address_is_a_socket`, `test_should_resolve_a_unique_prefix_when_one_session_matches`, `test_should_answer_none_when_a_prefix_matches_two_sessions`, `test_should_answer_none_when_the_socket_pid_is_unknown`, `test_should_prefer_the_display_name_when_a_name_and_an_id_match`; `modules/observing/usecases/test_record_sent_message_usecase.py` — `test_should_write_one_channel_message_when_to_is_a_session_id`, `test_should_ring_the_sender_once_when_to_matches_nothing`, `test_should_write_no_record_and_open_one_problem_when_the_name_maps_to_no_agent` |
 | 3 | `modules/github_writes/usecases/test_open_pr_usecase.py` — **first, from the run:** `test_should_assign_the_user_when_the_architect_opens_blueprint_pr_157_with_no_assignee`, then `test_should_keep_the_typed_assignee_when_the_kind_is_plan`, `test_should_not_assign_when_the_kind_is_story` |
 
 ## UAT
@@ -116,4 +118,42 @@ On `factory-lab`, Claude Code 2.1.308, with a running court:
 
 ## Verification
 
-NOT RUN. Record here the four repo checks, the probe result, and the TC-9.22-01 result with its run folder.
+Implementation commit: `8e83784eeb4bda0c134007b236feb06c3f99495f` on
+`story/9-22-the-pr-an-agent-opened-is-a-fact-the-court-can-read`.
+
+**Probe 5: FAIL → C1=B.** `a1f1fd86d406e0b51` is a Claude Code subagent id (17 hex); no registry field and no
+`agents --json` field holds it. AC 2 therefore keeps the five resolved forms and rings the sender once.
+Not re-run here.
+
+Red per AC, run before the code:
+
+| AC | Test | Red |
+| --- | --- | --- |
+| 1 | `test_should_write_pr_137_when_the_build_result_for_31754492_is_in_review` | `KeyError: 'pr'` at the new assertion |
+| 1 | `test_should_name_the_pr_in_the_dm_item_when_the_result_is_in_review` | summary `Story 4-5 build result: in-review` |
+| 2 | `test_should_write_one_channel_message_when_to_is_a_session_id` | no channel record: `ValueError: not enough values to unpack (expected 1, got 0)` |
+| 2 | `test_should_answer_none_when_to_is_the_claude_subagent_id_a1f1fd86d406e0b51` | `ImportError: cannot import name 'message_recipient'` |
+| 2 | `test_should_ring_the_sender_once_when_to_matches_nothing` | empty sender inbox: `ValueError: not enough values to unpack (expected 1, got 0)` |
+| 3 | `test_should_assign_the_user_when_the_architect_opens_blueprint_pr_157_with_no_assignee` | `assert ('main', None) == ('main', 'phanes')` |
+
+Green after the code: the six red tests pass, and every existing test in the two suites passes.
+
+Repo checks, run in order on the worktree:
+
+| Check | Result |
+| --- | --- |
+| `ruff format --check` | `1182 files already formatted` (exit 0) |
+| `ruff check` | `All checks passed!` (exit 0) |
+| `pytest` | `7255 passed in 521.86s` (exit 0) |
+| `node --test "installer/**/test_*.mjs"` | `37 pass, 0 fail` (exit 0) |
+| Schema parity `diff -u` | no difference, exit 0; no copy and no renderer run |
+
+Review fixes after the first commit added thirteen tests: two lost addresses in one session ring twice; the PO's
+Blueprint PR asserts the User; a failing wake keeps the notice; an address that cannot be a `requestId` keys
+the notice by a stable digest; an address of only dashes matches nothing; a late ring names the proved PR for
+a pre-9.22 record; an existing Blueprint PR is assigned on a retry and a plan retry is not; two unsafe
+addresses that collided in a 12-hex digest write two notices; the same address in two sessions rings twice; a
+lone surrogate still keys the notice; a bool `pr` prints no number. The counts above include them.
+
+**UAT: NOT RUN.** `tests/uat/testcases/TC-9.22-01-the-pr-an-agent-opened-is-a-fact.md` now holds Scenarios
+1-4, including Scenario 4 (the sender ring). The case needs `factory-lab`; this build ran no VM.

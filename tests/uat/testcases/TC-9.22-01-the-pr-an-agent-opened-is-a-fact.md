@@ -114,6 +114,31 @@ grep -E '^user_github_login' "$PRODUCT_ROOT/.factory-runtime/config/factory.toml
 
 **Pass when**: `s3-blueprint-pr.json` lists one assignee, the login in `s3-login.txt`.
 
+## Scenario 4: an address that matches nothing rings the sender once
+
+**Given** the PO pane and the 17-hex value `a1f1fd86d406e0b51` that probe 5 found matches no registry field  
+**When** the User asks the PO to send one `SendMessage` to that value  
+**Then** the PO's `inbox.jsonl` holds one `item: "notice"` with `ref` `registry/health.json` and the summary `the message was not delivered; resend by display name`  
+**And** `registry/health.json` holds one `dm-recipient` problem naming the value  
+**And** no `channel.message` with the text `UAT 9.22 s4` is written  
+
+```bash
+START="$(date -u +%Y-%m-%dT%H:%M:%S)"
+say "$(name_of po)" 'Send one SendMessage whose to is exactly a1f1fd86d406e0b51 and whose text is "UAT 9.22 s4". Do nothing else.'
+"$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 300 10 -- \
+  sh -c "jq -e 'select(.kind == \"inbox.item\" and .item == \"notice\")' '$FACTORY/agents/po/inbox.jsonl' >/dev/null"
+jq -c 'select(.kind == "inbox.item" and .item == "notice")' "$FACTORY/agents/po/inbox.jsonl" \
+  > "$RUN_DIR/evidence/s4-sender-inbox.jsonl"
+jq -c '.' "$FACTORY_HOME/registry/health.json" > "$RUN_DIR/evidence/s4-health.json"
+cat "$FACTORY"/channels/*.jsonl | jq -c --arg s "$START" 'select(.time > $s and .kind == "channel.message" and (.text | test("UAT 9.22 s4")))' \
+  > "$RUN_DIR/evidence/s4-messages.jsonl"
+```
+
+**Pass when**: `s4-sender-inbox.jsonl` holds one line whose `item` is `notice`, whose `ref` is
+`registry/health.json`, and whose `summary` is exactly `the message was not delivered; resend by display name`;
+`s4-health.json` holds one `dm-recipient` problem whose message names `a1f1fd86d406e0b51`; and
+`s4-messages.jsonl` is empty. The wake is not a pass condition; the notice is the observation.
+
 ## Cleanup
 
 - [ ] Close the scenario 3 PR with `gh pr close <n> -R "$REPO" --delete-branch --comment "Closed after UAT 9.22."`  

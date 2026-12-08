@@ -155,6 +155,54 @@ def test_should_open_a_blueprint_pr_on_main_when_the_architect_asks(tmp_path):
     assert github.pulled[0].base == "main"
 
 
+def test_should_assign_the_user_when_the_architect_opens_blueprint_pr_157_with_no_assignee(tmp_path):
+    # Arrange: N7's Blueprint Change PR #157 reached `main` with `assignees=[]`.
+    github = FakeGitHub()
+    target = _target(tmp_path, github, role="architect")
+
+    # Act
+    target.execute(_request(ARCHITECT, branch="blueprint/design", kind="blueprint", title="Blueprint Change"))
+
+    # Assert
+    [opened] = github.pulled
+    assert (opened.base, opened.assignee) == ("main", "phanes")
+
+
+def test_should_keep_the_typed_assignee_when_the_kind_is_plan(tmp_path):
+    # Arrange: every other kind keeps what the Role typed.
+    github = FakeGitHub()
+    target = _target(tmp_path, github)
+
+    # Act
+    target.execute(_request(PO, assignee="octocat"))
+
+    # Assert
+    [opened] = github.pulled
+    assert opened.assignee == "octocat"
+
+
+def test_should_not_assign_when_the_kind_is_story(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    worktree = tmp_path / "lab-1" / "story-1-2"
+    worktree.mkdir(parents=True)
+    git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/story/1-2-login": "c9"})
+    sessions = FakeSessions((make_session("lab-1-dev", Role.DEV, "sid", 4321, display_name="Ganyu"),))
+    target = OpenPrUseCase(github, sessions, git, tmp_path, FakeConfig(), FakeSnapshots(), _plan(tmp_path))
+    params = {
+        **STORY_PARAMS,
+        "request_id": "lab-1-dev:pr:1-2",
+        "branch": "story/1-2-login",
+        "story_id": "1-2",
+    }
+
+    # Act
+    target.execute(OpenPullRequestRequest.from_params(params, DEV))
+
+    # Assert
+    assert github.pulled[0].assignee is None
+
+
 def test_should_open_a_blueprint_pr_on_main_with_the_summary_first_when_the_po_asks(tmp_path):
     # Arrange
     github = FakeGitHub()
@@ -170,6 +218,7 @@ def test_should_open_a_blueprint_pr_on_main_with_the_summary_first_when_the_po_a
     # Assert
     [opened] = github.pulled
     assert (result.base, opened.base) == ("main", "main")
+    assert opened.assignee == "phanes"
     assert opened.body.startswith(f"**[Nahida · PO]**\n\n{summary}\n\n")
     assert "**What I understood**" not in opened.body
 
@@ -216,6 +265,55 @@ def test_should_return_the_open_pr_and_write_nothing_when_the_lookup_finds_it(tm
     # Assert
     assert (result.pr, result.url, result.base) == (41, existing.url, "staging")
     assert github.lookups == [("pr", "plan/epic-2")]
+    assert github.pulled == []
+
+
+def test_should_assign_the_user_when_a_blueprint_pr_already_exists(tmp_path):
+    # Arrange: a retried N7 open finds the PR the first call made, which no assign step reached.
+    existing = PullRequest(41, "https://github.com/acme/shop/pull/41")
+    github = FakeGitHub(existing_pr=existing)
+    target = _target(tmp_path, github, role="architect")
+
+    # Act
+    result = target.execute(
+        _request(ARCHITECT, branch="blueprint/design", kind="blueprint", title="Blueprint Change")
+    )
+
+    # Assert
+    assert result.pr == 41
+    assert github.assigned == [(41, "phanes")]
+    assert github.pulled == []
+
+
+def test_should_assign_the_user_when_the_po_retries_an_existing_blueprint_pr(tmp_path):
+    # Arrange: the same retry from the other Role that may open a Blueprint PR.
+    existing = PullRequest(41, "https://github.com/acme/shop/pull/41")
+    github = FakeGitHub(existing_pr=existing)
+    target = _target(tmp_path, github)
+
+    # Act
+    result = target.execute(
+        _request(PO, branch="blueprint/design", kind="blueprint", title="Blueprint Change")
+    )
+
+    # Assert
+    assert result.pr == 41
+    assert github.assigned == [(41, "phanes")]
+    assert github.pulled == []
+
+
+def test_should_not_assign_the_user_when_a_plan_pr_already_exists(tmp_path):
+    # Arrange: the assign is Blueprint-only, so a plan retry keeps the PR as it is.
+    existing = PullRequest(41, "https://github.com/acme/shop/pull/41")
+    github = FakeGitHub(existing_pr=existing)
+    target = _target(tmp_path, github)
+
+    # Act
+    result = target.execute(_request(PO))
+
+    # Assert
+    assert result.pr == 41
+    assert github.assigned == []
     assert github.pulled == []
 
 

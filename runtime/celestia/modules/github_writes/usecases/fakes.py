@@ -38,6 +38,7 @@ class FakeGitHub:
     created_labels: list[str] = field(default_factory=list)
     lookups: list[tuple] = field(default_factory=list)
     pulled: list[NewPullRequest] = field(default_factory=list)
+    assigned: list[tuple[int, str]] = field(default_factory=list)
     closed: list[int] = field(default_factory=list)
     commented: list[tuple[int, str, int | None]] = field(default_factory=list)
     issued: list[NewIssue] = field(default_factory=list)
@@ -55,6 +56,9 @@ class FakeGitHub:
     def open_pr(self, request: NewPullRequest) -> PullRequest:
         self.pulled.append(request)
         return PR
+
+    def assign(self, number: int, login: str) -> None:
+        self.assigned.append((number, login))
 
     def find_comment(self, number: int, key: str, review_thread: bool) -> Comment | None:
         self.lookups.append(("comment", number, key, review_thread))
