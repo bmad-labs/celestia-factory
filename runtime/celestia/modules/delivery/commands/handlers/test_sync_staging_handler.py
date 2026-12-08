@@ -1489,6 +1489,54 @@ def test_should_merge_and_write_done_when_only_ticket_tree_paths_conflict(tmp_pa
     assert escalations == []
 
 
+def test_should_merge_and_write_done_when_the_only_conflict_is_a_non_ascii_ticket_tree_path(tmp_path):
+    # Arrange
+    non_ascii = ".ai-aftifacts/specs/spec-todo-cli/stories/café-setup.md"
+    origin, first = _setup_origin(tmp_path, sprint_text=_sprint(), pr_extra={non_ascii: "main side\n"})
+    push_change(origin, "staging", non_ascii, "staging side\n", tmp_path / "staging-non-ascii")
+    gate = tmp_path / "gate"
+    git = RecordingGit()
+    escalations = []
+    target = _target(
+        git,
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+        escalations=escalations,
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert run_git("show", f"staging:{non_ascii}", cwd=origin) == "staging side\n"
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    assert escalations == []
+
+
+def test_should_refuse_cf609_when_the_ticket_tree_merge_leaves_a_conflict():
+    # Arrange
+    mock_git = FakeGit(repositories={GATE, MERGE}, refs={MAIN_REF: "m1", STAGING_REF: "s1", "HEAD": "s1"})
+    mock_git.conflicts = [SETUP_SPEC]
+    mock_git.kept_conflicts = [SETUP_SPEC]
+    escalations = []
+    target = _target(mock_git, escalations=escalations)
+
+    # Act
+    act = lambda: target.execute(SyncStagingCommand())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.STAGING_CONFLICT
+    assert len(escalations) == 1
+    assert SETUP_SPEC in escalations[0].context
+    assert "Ticket Tree paths could not be settled" in raised.value.message
+    assert SETUP_SPEC in raised.value.message
+    assert not any(call[0] in ("push", "commit_all") for call in mock_git.calls)
+
+
 def test_should_write_no_done_when_main_moved_without_the_setup_storys_merged_pr(tmp_path):
     # Arrange
     origin, first = _setup_origin(tmp_path, subject="9-9: Another Story (#8)")

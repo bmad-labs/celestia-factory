@@ -104,6 +104,29 @@ def test_should_hand_off_at_in_review_when_the_completion_step_is_read(wording):
     assert missing is False
 
 
+@pytest.mark.parametrize(
+    "wording",
+    [
+        "`git ls-files --error-unmatch {spec_file}` fails",
+        "commit nothing under `.ai-aftifacts/`",
+        "leave `## Implementation Notes` and the `in-review` flip in the worktree",
+        "Story Handover Note",
+        "`celestia handover write --scope story --story-id <story id> --request-id <new id> --text",
+        "do not treat that dirty tree as `blocked`",
+        "carries product files only (AD-23)",
+    ],
+)
+def test_should_leave_a_setup_spec_uncommitted_when_the_completion_step_is_read(wording):
+    # Arrange
+    on_complete = _workflow()["on_complete"]
+
+    # Act
+    missing = wording not in on_complete
+
+    # Assert
+    assert missing is False
+
+
 def test_should_commit_the_spec_alone_and_never_push_when_the_hand_off_commit_is_read():
     # Arrange
     on_complete = _workflow()["on_complete"]

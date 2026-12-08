@@ -7,6 +7,7 @@ import pytest
 
 from celestia.shared.api.impl.git_cli_api import ISOLATED_ENVIRONMENT, GitCliApi
 from celestia.shared.api.impl.git_test_repos import make_origin, push_change, run_git
+from celestia.shared.domain.rules.protected_path import setup_pr_offenders
 from celestia.shared.domain.types.app_identity import AppIdentity
 from celestia.shared.domain.types.file_change import FileChange
 from celestia.utils.error_codes import ErrorCode
@@ -229,7 +230,7 @@ def test_should_abort_and_raise_cf999_when_the_merge_fails_with_no_conflict():
     assert "unrelated histories" in raised.value.message
     assert [argv[-2:] for argv, _ in mock_run.calls] == [
         ["--no-edit", "origin/main"],
-        ["--name-only", "--diff-filter=U"],
+        ["--diff-filter=U", "-z"],
         ["merge", "--abort"],
     ]
 
@@ -249,7 +250,7 @@ def test_should_raise_cf999_and_abort_when_merge_keeping_ours_cannot_start():
     assert "unrelated histories" in raised.value.message
     assert [argv[-2:] for argv, _ in mock_run.calls] == [
         ["--no-commit", "origin/main"],
-        ["--name-only", "--diff-filter=U"],
+        ["--diff-filter=U", "-z"],
         ["merge", "--abort"],
     ]
 
@@ -328,6 +329,73 @@ def test_should_keep_staging_side_when_the_ticket_tree_path_is_deleted_on_stagin
     # Assert
     assert left == []
     assert (merge / spec).exists() is False
+    assert run_git("status", "--porcelain", cwd=merge) == ""
+
+
+NON_ASCII_SPEC = ".ai-aftifacts/specs/spec-todo-cli/stories/café-setup.md"
+
+
+def test_should_answer_the_raw_path_when_a_conflict_path_holds_a_non_ascii_name(tmp_path, origin):
+    # Arrange
+    target, merge = _conflicted_merge(tmp_path, origin, NON_ASCII_SPEC, "staging\n", "main\n")
+
+    # Act
+    conflicts = target.merge(merge, "origin/main", AUTHOR)
+
+    # Assert
+    assert conflicts == [NON_ASCII_SPEC]
+    assert setup_pr_offenders(conflicts) == (NON_ASCII_SPEC,)
+
+
+def test_should_not_delete_the_path_when_checkout_ours_fails():
+    # Arrange
+    calls = []
+
+    def mock_run(argv, **options):
+        calls.append((argv, options))
+        if "ls-files" in argv:
+            return subprocess.CompletedProcess(argv, 0, "100644 aaaa 2\ta.md\0", "")
+        if "checkout" in argv:
+            return subprocess.CompletedProcess(
+                argv, 128, "", "error: unable to unlink 'a.md': Permission denied"
+            )
+        if "diff" in argv:
+            return subprocess.CompletedProcess(argv, 0, "a.md\0", "")
+        if "merge" in argv:
+            return subprocess.CompletedProcess(argv, 1, "", "CONFLICT (content)")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    target = GitCliApi(mock_run, environment={})
+
+    # Act
+    act = lambda: target.merge_keeping_ours(STATE, "origin/main", ("a.md",), AUTHOR)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.UNKNOWN
+    assert "Permission denied" in raised.value.message
+    assert not any("rm" in argv for argv, _ in calls)
+
+
+def test_should_commit_the_merge_when_merge_keeping_ours_meets_no_conflict(tmp_path, origin):
+    # Arrange
+    push_change(origin, "staging", "staging.txt", "staging\n", tmp_path / "staging-commit")
+    push_change(origin, "main", "main.txt", "main\n", tmp_path / "main-commit")
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    target.fetch(gate, TOKEN)
+    target.worktree_add_detached(gate, gate / "merge", "origin/staging")
+    merge = gate / "merge"
+
+    # Act
+    left = target.merge_keeping_ours(merge, "origin/main", (), AUTHOR)
+
+    # Assert
+    assert left == []
+    assert (merge / "main.txt").read_text() == "main\n"
+    assert run_git("log", "-1", "--format=%s", cwd=merge).strip() == "Merge main into staging"
     assert run_git("status", "--porcelain", cwd=merge) == ""
 
 
