@@ -109,7 +109,8 @@ It is now in the `body` bullet of `### The Plan PR`: "When the plan holds Setup 
 Story list that the feature Stories wait for the setup Stories, never that the setup Stories do not block
 them." Its `STEPS` token moved out of the setup section, and
 `test_should_name_the_setup_wait_in_the_plan_pr_body_when_the_plan_holds_setup_stories` pins it there and
-pins its absence from the setup section.
+pins its absence from the setup section. The same test pins the prohibition: "never that the setup Stories
+do not block them" must be present, and that phrase must appear once, so a contradicting sentence fails it.
 
 ### X7 — the refusal names `done`
 
