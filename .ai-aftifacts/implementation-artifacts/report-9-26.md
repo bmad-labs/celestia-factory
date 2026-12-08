@@ -521,3 +521,8 @@ The UAT case still names the old remedy and greps for it; it is the verifier's f
 "drop that commit" wording now matches the message, so no correct-course item remains for AC 2. Blind
 L2 (a fenced `## ` line inside the notes) and L3 (an empty section under the heading) stay open, outside
 this decision.
+
+Grammar fix: one offender reads "`<path>` is a Ticket Tree file … the file stays on disk and
+uncommitted"; two or more keep the plural message. Both exact texts are pinned. Code head `b818d2da`;
+gates: format `1182 files already formatted`, ruff `All checks passed!`, pytest `7222 passed in 437.27s`,
+node `37 pass, 0 fail`.
