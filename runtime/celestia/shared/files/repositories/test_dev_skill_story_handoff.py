@@ -57,7 +57,7 @@ def test_should_end_the_before_code_section_at_the_build_auto_run_when_the_dev_r
         "uncommitted",
         "commit nothing under `.ai-aftifacts/`",
         "Story Handover Note",
-        "`celestia handover write --scope story`",
+        "`celestia handover write --scope story --story-id <id> --request-id <new id> --text",
         "carries product files only",
     ],
 )
@@ -67,6 +67,17 @@ def test_should_keep_setup_notes_uncommitted_when_the_dev_skill_is_read(wording)
 
     # Act
     missing = wording not in before
+
+    # Assert
+    assert missing is False
+
+
+def test_should_name_the_in_review_flip_when_the_dev_reads_the_setup_rule():
+    # Arrange
+    before = section("## Before you code", DEV_SKILL)
+
+    # Act
+    missing = "`in-review` flip" not in before
 
     # Assert
     assert missing is False

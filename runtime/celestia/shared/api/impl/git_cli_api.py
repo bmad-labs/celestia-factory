@@ -141,7 +141,7 @@ class GitCliApi:
         completed = self._call(worktree, ["merge", "--no-edit", ref], config=_author(author))
         if completed.returncode == 0:
             return []
-        conflicts = self._local(worktree, ["diff", "--name-only", "--diff-filter=U"]).splitlines()
+        conflicts = self._unmerged(worktree)
         if not conflicts:
             # A failure before the merge starts leaves nothing to abort, so the abort may fail too.
             self._call(worktree, ["merge", "--abort"])
@@ -159,32 +159,35 @@ class GitCliApi:
             self._call(worktree, ["merge", "--abort"])
             raise FactoryError(ErrorCode.UNKNOWN, f"git merge {ref} failed: {completed.stderr.strip()}")
         for path in paths:
-            ours = self._call(worktree, ["checkout", "--ours", "--", path])
-            if ours.returncode == 0:
-                self._local(worktree, ["add", "--", path])
-        # A delete/modify conflict has no "ours" version to check out and stays unmerged; staging's
-        # delete wins, so the path leaves the index and the tree.
-        for path in self._unmerged(worktree):
-            if path in paths:
+            if not self._has_ours(worktree, path):
+                # Ours deleted the path, so the delete wins: it leaves the index and the tree.
                 self._call(worktree, ["rm", "--quiet", "--force", "--", path])
+                continue
+            self._local(worktree, ["checkout", "--ours", "--", path])
+            self._local(worktree, ["add", "--", path])
         left = self._unmerged(worktree)
         if left:
             self._call(worktree, ["merge", "--abort"])
             return left
-        self._local(
-            worktree,
-            [
-                "commit",
-                "--quiet",
-                "-m",
-                f"Merge main into staging; keep staging's Ticket Tree for {', '.join(paths)}",
-            ],
-            config=_author(author),
-        )
+        message = "Merge main into staging"
+        if paths:
+            message += f"; keep staging's Ticket Tree for {', '.join(paths)}"
+        self._local(worktree, ["commit", "--quiet", "-m", message], config=_author(author))
         return []
 
     def _unmerged(self, worktree: Path) -> list[str]:
-        return self._local(worktree, ["diff", "--name-only", "--diff-filter=U"]).splitlines()
+        """The unmerged paths as raw names, so a non-ASCII path still matches a glob (`-z` unquoted)."""
+        raw = self._local(worktree, ["diff", "--name-only", "--diff-filter=U", "-z"], strip=False)
+        return [path for path in raw.split("\0") if path]
+
+    def _has_ours(self, worktree: Path, path: str) -> bool:
+        """True when the index holds stage 2 for `path`, so staging kept a version to check out.
+
+        A failed `checkout --ours` alone does not prove staging deleted the path: it also fails for a
+        permission error, and removing the path then would drop staging's copy (AD-7).
+        """
+        raw = self._local(worktree, ["ls-files", "-u", "-z", "--", path], strip=False)
+        return any(entry.split("\t", 1)[0].split(" ")[2] == "2" for entry in raw.split("\0") if entry)
 
     def status(self, worktree: Path) -> list[FileChange]:
         output = self._local(

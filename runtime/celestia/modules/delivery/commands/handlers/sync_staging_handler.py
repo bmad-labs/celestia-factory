@@ -216,13 +216,13 @@ class SyncStagingHandler:
         ticket = setup_pr_offenders(conflicts)
         if len(ticket) < len(conflicts):
             # A product-file conflict is never the runner's to resolve (git.md:42): one Escalation.
-            self._refuse_conflicts(head, staging_sha, conflicts)
+            self._refuse_conflicts(head, staging_sha, conflicts, product=True)
         if ticket:
             # A Ticket Tree conflict settles by keeping `staging`'s side, so the merge and the Setup
             # Story's `done` still reach `staging` in this one sync (AD-6, AD-7).
             left = self._git.merge_keeping_ours(merge, REMOTE_MAIN_BRANCH, ticket, self._app_token.identity())
             if left:
-                self._refuse_conflicts(head, staging_sha, left)
+                self._refuse_conflicts(head, staging_sha, left, product=False)
         # AD-6, AD-7: a Setup Story merged to `main` gets its status-only `done` in this same sync, so
         # one push carries the merge and the `done`.
         merged = self._write_setup_done(merge, head, staging_sha)
@@ -231,13 +231,19 @@ class SyncStagingHandler:
         self._write_merged_states(merged, self._git.ref_sha(merge, HEAD) or head)
         return head
 
-    def _refuse_conflicts(self, head: str, staging_sha: str | None, paths: list[str]) -> None:
-        """AD-7: one Escalation, then `CF609` naming the paths this sync could not merge."""
+    def _refuse_conflicts(
+        self, head: str, staging_sha: str | None, paths: list[str], *, product: bool
+    ) -> None:
+        """AD-7: one Escalation, then `CF609` naming what this sync could not merge."""
         self._ask_to_merge(head, staging_sha, paths)
+        if product:
+            detail = f"a product file conflicts ({', '.join(paths)})"
+        else:
+            detail = f"Ticket Tree paths could not be settled ({', '.join(paths)})"
         raise FactoryError(
             ErrorCode.STAGING_CONFLICT,
-            f"main does not merge into staging: a product file conflicts ({', '.join(paths)}); "
-            "merge main into staging by hand, push staging, and start again",
+            f"main does not merge into staging: {detail}; merge main into staging by hand, push staging, "
+            "and start again",
         )
 
     def _ask_to_merge(self, head: str, staging_sha: str | None, conflicts: list[str]) -> None:
