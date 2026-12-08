@@ -192,7 +192,7 @@ def test_should_refuse_todo_cli_1_when_its_setup_story_is_in_review():
     plan = (setup, feature)
     expected = (
         STORY_NOT_READY,
-        "`depends_on`: Story todo-cli.setup is not `done` yet; claim this Story after its merge",
+        "`depends_on`: Story todo-cli.setup is not `done` yet; claim this Story after its `done`",
     )
 
     # Act

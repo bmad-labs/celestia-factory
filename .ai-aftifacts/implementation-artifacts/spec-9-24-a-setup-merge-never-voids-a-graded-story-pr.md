@@ -68,8 +68,9 @@ the skill test fails while the sentence is missing.
 ### AC 2 — the claim already refuses
 
 `shared/domain/rules/can_claim.py:85-90` refuses a Story whose `depends_on` entry is not `done`:
-"`depends_on`: Story {open_dependency} is not `done` yet; claim this Story after its merge". No code change.
-A test pins it for a Setup dependency in `in-review` (the state a merged Setup Story has before the sync).
+"`depends_on`: Story {open_dependency} is not `done` yet; claim this Story after its `done`". The gate is the
+Story's `done`, which the `main` → `staging` sync writes, not its merge. A test pins the message for a Setup
+dependency in `in-review` (the state a merged Setup Story has before the sync).
 
 ### Design decisions
 

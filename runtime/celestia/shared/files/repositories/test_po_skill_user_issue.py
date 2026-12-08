@@ -30,13 +30,19 @@ def test_should_keep_the_fix_section_between_setup_and_the_plan_pr():
     assert order[0] < order[1]
 
 
-def test_should_add_one_fix_story_mid_unit_with_an_empty_depends_on():
+def test_should_add_one_fix_story_mid_unit_after_the_setup_stories():
     # Arrange
     text = _prose(section(SECTION, PO_SKILL))
 
     # Act
     adds = all(
-        phrase in text for phrase in ("`kind: fix`", "the current work unit", "`depends_on: []`", "`touches`")
+        phrase in text
+        for phrase in (
+            "`kind: fix`",
+            "the current work unit",
+            "naming that unit's Setup Stories",
+            "`touches`",
+        )
     )
 
     # Assert
