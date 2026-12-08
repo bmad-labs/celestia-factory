@@ -86,3 +86,34 @@ above measure.
 - Char cut in `review_comment` still splits a fence, as before this Story.
 - Smell check on the diff: no Duplicated Code (`_group_block` is shared), no Speculative Generality,
   no Dead Code. `silver_review.py` grew four small helpers, each with one caller or two.
+
+## Round 2
+
+Fix pass for `triage-9-25-r1.md`, base `9775006e`. Code commit: `7b5e8741`; the docs commit follows it.
+Rows S1-S5, S7 and S9 are closed; S6 and S8 were rejected or deferred by the leader and are not reopened.
+
+| Row | Red first | After |
+| --- | --- | --- |
+| S1 comment cut | `test_should_close_the_fence_and_keep_the_answer_last_when_two_thousand_flags_fill_the_comment`: `assert False` — the body ended `'1066. `unplanned-dependency` at `uv.…'`, no answer, no closed fence. | Green. 2 000 flags: 64 987 characters, 1 fence and 2 fence marks, last line `ACTION`, 1 039 kept and `… and 961 more`. Cuts on whole lines; the marker sits before the quote. |
+| S2 print-order numbering | `test_should_number_the_next_step_against_the_printed_list_when_a_path_repeats_after_another`: `'**2**: Check every caller'` was absent; `**2**` named the other path. | Green. `_groups` numbers in print order; the updated `test_should_number_every_flag_in_print_order_when_flags_are_grouped_by_path` pins `["1", "2", "3"]`. |
+| S3 over-long first quote | `test_should_read_the_later_path_when_the_first_quote_is_larger_than_the_context`: the context was `… and 2 more` only; both paths were lost. | Green. A quote keeps at most `CONTEXT_QUOTE_CHARS` (2 000); 25 000-char first quote plus a second path gives 2 370 characters and 2 closed fences. |
+| S4 numeric version | `test_should_flag_a_package_when_the_lock_row_holds_a_numeric_version`: `assert () == (RiskFlag(… 'lib 0.1'),)`. | Green. A float or int version is stringified; other non-strings still skip. |
+| S5 marker accounting | Pin test; red proved with the mutant `_fits` without the marker: `assert 20003 <= 20000`. | Green at 18 470 characters, `… and 2 more`. The triage said 3 more; the measured kept count is 12 of 14, and the test pins the measured text. |
+| S7 workspace sibling | Pin test: `editable = "packages/lib"` still raises one flag. | Green, Q2 (a) unchanged. |
+| S9 cheap items | Docstring: `review_comment` now states the cut rule. Test: a `pyproject.toml` with no `[project].name` still flags its dependency. | Green. |
+
+Deviations and notes:
+
+- The S1 cut drops a quote that leaves no room for one flag line. The 44-flag fixture then ends on a kept
+  flag line, the marker and `ACTION`, with every kept fence closed; its old exact-length assertion is
+  replaced by `<= 65 000`, fence parity, the marker and `ACTION` last.
+- `CONTEXT_QUOTE_CHARS = CONTEXT_CHARS // 10` is a new tuned constant: one quote may take a tenth of the
+  context so an oversized hunk cannot starve later paths. A `quoted()` quote stays under 1 500.
+- Round 1's bullet about the comment cut splitting a fence is superseded by S1.
+
+Gates at the round-2 code commit, in `AGENTS.md` section 9 order: `ruff format --check` 1182 files;
+`ruff check` all passed; `pytest` 7241 passed in 695.74s; `node --test` 37 pass, 0 fail. Consumer runs:
+`-k "silver or grade"` 55 passed; `test_open_escalation_usecase.py` 12 passed.
+
+Rule tests: `test_silver_review.py` 37 passed, `test_risk_flags.py` 53 passed (90 together).
+

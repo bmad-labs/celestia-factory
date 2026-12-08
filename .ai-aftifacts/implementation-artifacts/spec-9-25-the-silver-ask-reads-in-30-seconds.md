@@ -86,20 +86,23 @@ change which packages are flagged.
 
 ## Verification
 
-Story commit `8d687c95`, baseline `37b5ebaf`. Gates at that commit, in `AGENTS.md` section 9 order:
+Story commit `8d687c95`, round-2 fix commit `7b5e8741`, baseline `37b5ebaf`. Gates at `7b5e8741`, in
+`AGENTS.md` section 9 order:
 
 1. `ruff format --check` — `1182 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7234 passed in 431.97s (0:07:11)`.
+3. `pytest` — `7241 passed in 695.74s (0:11:35)`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
 
-AC 1: `test_silver_review.py` 33 passed, six added tests. The issue #138 input (20 flags on `uv.lock`)
-builds a 4 554-character context with one fenced quote (was 9 260 with 20). The cap test keeps 83 flag
-lines and prints `… and 117 more`. `test_execute_request_usecase.py -k "silver or grade"` 55 passed;
+AC 1: `test_silver_review.py` 37 passed. The issue #138 input (20 flags on `uv.lock`) builds a
+4 554-character context with one fenced quote (was 9 260 with 20). The cap test keeps 83 flag lines and
+prints `… and 117 more`. A 2 000-flag comment stays at 64 987 characters, one closed fence, the marker
+before the quote and `ACTION` last. A quote larger than 2 000 characters is cut so a later path still
+prints. `test_execute_request_usecase.py -k "silver or grade"` 55 passed;
 `test_open_escalation_usecase.py` 12 passed.
 
-AC 2: `test_risk_flags.py` 50 passed, six added tests; 19 flags, none names `todo`, and a registry
-package added beside the root still flags.
+AC 2: `test_risk_flags.py` 53 passed; 19 flags, none names `todo`, a registry package added beside the
+root still flags, a numeric lock version is stringified, and a workspace sibling stays flagged (Q2 (a)).
 
 UAT: **NOT RUN.** `TC-9.25-01-the-silver-ask-reads-in-30-seconds.md` needs `factory-lab`; this build ran
 no VM. The case needs no edit: it expects one fence, fewer than 9 260 characters and 19 flags, which
