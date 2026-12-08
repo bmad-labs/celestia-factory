@@ -32,6 +32,32 @@ class HookDecisionResponse:
         )
 
     @classmethod
+    def permission_allow(cls) -> HookDecisionResponse:
+        """Answer one `PermissionRequest` prompt: let the call go on, with no pane prompt (D31)."""
+        return cls(
+            0,
+            {
+                "hookSpecificOutput": {
+                    "hookEventName": "PermissionRequest",
+                    "decision": {"behavior": "allow"},
+                }
+            },
+        )
+
+    @classmethod
+    def permission_deny(cls, message: str) -> HookDecisionResponse:
+        """Answer one `PermissionRequest` prompt: refuse the call, with the reason the Agent reads."""
+        return cls(
+            0,
+            {
+                "hookSpecificOutput": {
+                    "hookEventName": "PermissionRequest",
+                    "decision": {"behavior": "deny", "message": message},
+                }
+            },
+        )
+
+    @classmethod
     def stopped(cls, error_code: ErrorCode) -> HookDecisionResponse:
         """End one `SessionStart` session, with the code the User reads."""
         return cls(0, {"continue": False, "stopReason": f"{error_code.code} {error_code.message}"})

@@ -11,6 +11,9 @@ from celestia.modules.guarding.models.requests.report_stop_failure_request impor
 )
 from celestia.modules.guarding.models.requests.report_stop_request import ReportStopRequest
 from celestia.modules.guarding.models.responses.hook_decision_response import HookDecisionResponse
+from celestia.modules.guarding.usecases.answer_permission_request_usecase import (
+    AnswerPermissionRequestUseCase,
+)
 from celestia.modules.guarding.usecases.check_session_start_usecase import CheckSessionStartUseCase
 from celestia.modules.guarding.usecases.check_tool_use_usecase import CheckToolUseUseCase
 from celestia.modules.guarding.usecases.note_checkpoint_due_usecase import NoteCheckpointDueUseCase
@@ -29,6 +32,7 @@ class GuardingController:
         self,
         check_session_start: CheckSessionStartUseCase,
         check_tool_use: CheckToolUseUseCase,
+        answer_permission_request: AnswerPermissionRequestUseCase,
         watch_doorbell: WatchDoorbellUseCase,
         ring_doorbell: RingDoorbellUseCase,
         report_stop_failure: ReportStopFailureUseCase,
@@ -39,6 +43,7 @@ class GuardingController:
     ) -> None:
         self._check_session_start = check_session_start
         self._check_tool_use = check_tool_use
+        self._answer_permission_request = answer_permission_request
         self._watch_doorbell = watch_doorbell
         self._ring_doorbell = ring_doorbell
         self._report_stop_failure = report_stop_failure
@@ -58,6 +63,13 @@ class GuardingController:
         self, hook_input: dict[str, Any], environment: Mapping[str, str]
     ) -> HookDecisionResponse:
         return self._check_tool_use.execute(
+            CheckToolUseRequest.from_hook_input(hook_input, dict(environment))
+        )
+
+    def answer_permission_request(
+        self, hook_input: dict[str, Any], environment: Mapping[str, str]
+    ) -> HookDecisionResponse:
+        return self._answer_permission_request.execute(
             CheckToolUseRequest.from_hook_input(hook_input, dict(environment))
         )
 
