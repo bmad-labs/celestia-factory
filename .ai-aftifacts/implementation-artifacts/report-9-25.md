@@ -1,0 +1,88 @@
+# Build report: Story 9.25 — The Silver ask reads in 30 seconds
+
+Builder round 1, 2026-12-09. Plan: `plan-9-25.md`; spec:
+`spec-9-25-the-silver-ask-reads-in-30-seconds.md`. Worktree
+`/var/folders/xd/w8tpdq5n1d95h8dtbpdpk7l5nqj3_s/T/celestia-work-9-25`, branch
+`story/9-25-the-silver-ask-reads-in-30-seconds`.
+
+- Baseline: `37b5ebaf` (`feat/epic-9-reliability`).
+- Story commit: `8d687c95`.
+- Documentation commit: the spec's final status and this report.
+
+## What changed
+
+| File | Change |
+| --- | --- |
+| `runtime/celestia/shared/domain/rules/silver_review.py` | `_groups` groups flags by path in first-seen order. `review_comment` prints each path's numbered lines, then its quote once. `escalation_context` prints one block per path, with each distinct recommendation once under the numbers it covers. `_group_block`, `_fits` and `_prefix_that_fits` hold the new cap. `_quote_lines` takes a `path`. |
+| `runtime/celestia/shared/domain/rules/risk_flags.py` | `_toml_packages` is a loop with one guard; `_is_project_root` skips a row whose `source` is `{ editable = "." }` or `{ virtual = "." }`. |
+| `runtime/celestia/shared/domain/rules/test_silver_review.py` | 6 added tests, plus `ISSUE_138` and `UV_LOCK_QUOTE` fixtures. |
+| `runtime/celestia/shared/domain/rules/test_risk_flags.py` | 6 added tests, plus `UV_REGISTRY`, `ROOT` and `_uv_lock` fixtures. |
+
+No consumer, record, schema, RPC, config, installer or design file changed. Both renderers still read
+the same `quotes` map, and `quoted_paths` is untouched.
+
+## Red to green, per AC
+
+AC 1, first test from the plan: `test_should_print_the_uv_lock_quote_once_when_issue_138_has_20_flags_on_it`.
+
+```
+>       assert context.count("```diff") == 1
+E       AssertionError: assert 20 == 1
+```
+
+After the change the same file reads 33 passed. The context for the issue #138 input is 4 554
+characters (was 9 260), with one fence and 20 numbered flag lines.
+
+AC 2, first test from the plan: `test_should_not_flag_todo_0_1_0_when_uv_lock_marks_it_editable`.
+
+```
+>       assert [flag.subject for flag in target] == [f"{name} {version}" for name, version in UV_REGISTRY]
+E       AssertionError: assert ['todo 0.1.0'... 7.18.0', ...] == ['ast-seriali...mp 3.20', ...]
+E         At index 0 diff: 'todo 0.1.0' != 'ast-serialize 0.13.1'
+```
+
+After the change the same file reads 50 passed; the 19 registry subjects match in order and no subject
+holds `todo`.
+
+## Verification
+
+Gates at `8d687c95`, in `AGENTS.md` section 9 order:
+
+1. `ruff format --check` — `1182 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7234 passed in 431.97s (0:07:11)`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+Consumer tests that read the ask text: `test_execute_request_usecase.py -k "silver or grade"` 55
+passed, `test_open_escalation_usecase.py` 12 passed.
+
+Cap measurement with the test's own input (200 flags, one path, 1 500-character quote): 83 flag lines
+kept, `… and 117 more`, 19 924 characters, one fence.
+
+## AC coverage
+
+| AC | Test |
+| --- | --- |
+| 1 | `test_should_print_the_uv_lock_quote_once_when_issue_138_has_20_flags_on_it`, `test_should_print_each_path_quote_once_when_two_paths_hold_flags`, `test_should_number_every_flag_when_flags_are_grouped_by_path`, `test_should_keep_the_answer_last_when_the_flags_share_a_path`, `test_should_print_one_recommendation_line_when_flags_share_it`, `test_should_count_the_flags_left_out_when_the_context_cap_cuts_a_group` |
+| 2 | `test_should_not_flag_todo_0_1_0_when_uv_lock_marks_it_editable`, `test_should_not_flag_a_virtual_root_when_uv_lock_marks_it_virtual`, `test_should_still_flag_a_new_registry_package_when_uv_lock_adds_one`, `test_should_not_flag_a_major_version_when_the_product_bumps_its_own_version`, `test_should_not_flag_the_project_name_when_pyproject_declares_it`, `test_should_not_flag_the_root_package_when_package_lock_holds_only_the_root` |
+
+## UAT
+
+NOT RUN. `TC-9.25-01-the-silver-ask-reads-in-30-seconds.md` needs `factory-lab`; this build ran no VM.
+The case needs no edit. It expects one fence, fewer than 9 260 characters and 19 flags, which the tests
+above measure.
+
+## Deviations and findings
+
+- `_prefix_that_fits` is a helper the plan did not name. The plan's cap rule needs it for the first
+  group, and it shares `_group_block` with the normal path.
+- The cap measurement is 83 kept and 117 omitted, not the plan's 88 and 112. The plan's figure came
+  from a scratch model of the texts; the test asserts the sum, not the split.
+- `shared-domain.md:49` is now under-descriptive: it names the planned-package behaviour and not the
+  silent root case. Reported, not edited; it joins the epic-close correct-course batch, as the plan
+  says.
+- The Escalation's own `recommendation` field stays generic, as the plan accepted. The specific next
+  steps sit in the context.
+- Char cut in `review_comment` still splits a fence, as before this Story.
+- Smell check on the diff: no Duplicated Code (`_group_block` is shared), no Speculative Generality,
+  no Dead Code. `silver_review.py` grew four small helpers, each with one caller or two.
