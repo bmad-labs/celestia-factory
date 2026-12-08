@@ -300,10 +300,11 @@ def test_should_judge_the_path_against_the_launch_worktree_when_the_cwd_varies(c
         )
 
 
-def test_should_refuse_cf210_when_the_launch_worktree_is_missing():
+def test_should_refuse_cf210_and_report_it_when_the_launch_worktree_is_missing():
     # Arrange
     environment = {name: value for name, value in REVIEW_ENVIRONMENT.items() if name != "FACTORY_WORKTREE"}
-    target = _use_case()
+    runner = FakeRunner()
+    target = _use_case(runner)
     request = _request("Edit", {"file_path": f"{REVIEW_WORKTREE}/src/auth/lock.py"}, environment)
 
     # Act
@@ -312,13 +313,20 @@ def test_should_refuse_cf210_when_the_launch_worktree_is_missing():
     # Assert
     decision_body = decision.stdout["hookSpecificOutput"]["decision"]
     assert (decision_body["behavior"], decision_body["message"].startswith("CF210 ")) == ("deny", True)
+    [(method, params)] = runner.calls
+    assert (method, params["rule"], params["target"]) == (
+        "hook.alert",
+        "protected-path",
+        REVIEW_WORKTREE,
+    )
 
 
-def test_should_refuse_cf210_when_the_launch_worktree_is_not_absolute():
+def test_should_refuse_cf210_and_report_it_when_the_launch_worktree_is_relative():
     # Arrange
     environment = {**REVIEW_ENVIRONMENT, "FACTORY_WORKTREE": "work/review-lead"}
-    target = _use_case()
-    request = _request("Edit", {"file_path": "src/auth/lock.py"}, environment)
+    runner = FakeRunner()
+    target = _use_case(runner)
+    request = _request("Edit", {"file_path": "src/auth/lock.py"}, environment, "work/review-lead")
 
     # Act
     decision = target.execute(request)
@@ -326,13 +334,19 @@ def test_should_refuse_cf210_when_the_launch_worktree_is_not_absolute():
     # Assert
     decision_body = decision.stdout["hookSpecificOutput"]["decision"]
     assert (decision_body["behavior"], decision_body["message"].startswith("CF210 ")) == ("deny", True)
+    [(method, params)] = runner.calls
+    assert (method, params["rule"], params["target"]) == (
+        "hook.alert",
+        "protected-path",
+        "work/review-lead",
+    )
 
 
-def test_should_refuse_cf202_when_a_relative_path_from_above_the_worktree_names_a_guard_file():
+def test_should_refuse_cf210_when_a_relative_path_from_outside_would_land_inside():
     # Arrange
     target = _use_case()
     request = _request(
-        "Edit", {"file_path": "review-lead/.claude/settings.json"}, REVIEW_ENVIRONMENT, f"{HOME}/work"
+        "Edit", {"file_path": "review-lead/src/auth/lock.py"}, REVIEW_ENVIRONMENT, f"{HOME}/work"
     )
 
     # Act
@@ -340,7 +354,7 @@ def test_should_refuse_cf202_when_a_relative_path_from_above_the_worktree_names_
 
     # Assert
     decision_body = decision.stdout["hookSpecificOutput"]["decision"]
-    assert (decision_body["behavior"], decision_body["message"].startswith("CF202 ")) == ("deny", True)
+    assert (decision_body["behavior"], decision_body["message"].startswith("CF210 ")) == ("deny", True)
 
 
 def test_should_refuse_cf210_when_a_lab_dev_writes_another_storys_worktree():
