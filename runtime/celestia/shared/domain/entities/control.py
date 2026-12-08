@@ -13,6 +13,11 @@ class ControlState:
 
     A missing file means a running Factory with no Agent held, which is what a fresh product repo has
     until `control.*` writes it.
+
+    A pause can have more than one open reason: the User asks and a plan limit waits and the login is
+    lost, all at once. `pause_reasons` keeps every open one, so releasing one reason never releases
+    another; `pause_reason` is the words the status line shows, and the User's own reason outranks a
+    runner reason.
     """
 
     paused: bool = False
@@ -20,6 +25,7 @@ class ControlState:
     # Present only while paused: when, and in plain words why (06-data-modeling `control.jsonc`).
     paused_at: datetime | None = None
     pause_reason: str | None = None
+    pause_reasons: tuple[str, ...] = ()
 
     @classmethod
     def from_document(cls, document: Any) -> ControlState:
@@ -49,23 +55,37 @@ class ControlState:
             else frozenset(),
             paused_at=_moment(document.get("paused_at")),
             pause_reason=reason if isinstance(reason, str) and reason else None,
+            pause_reasons=_reasons(document.get("pause_reasons"), reason),
         )
 
+    def has_pause(self, reason: str) -> bool:
+        """True while this reason is one of the open ones."""
+        return reason in self.pause_reasons
+
     def to_document(self, now: datetime, pause_reason: str = DEFAULT_PAUSE_REASON) -> dict[str, Any]:
-        """The whole file: the switches, `paused_at` and `pause_reason` only while paused."""
+        """The whole file: the switches, `paused_at` and the open reasons only while paused."""
         document: dict[str, Any] = {
             "paused": self.paused,
             "holds": sorted(self.holds),
             "updated_at": _date(now),
         }
         if self.paused:
+            reasons = self.pause_reasons or (self.pause_reason or pause_reason,)
             document["paused_at"] = _date(self.paused_at or now)
-            document["pause_reason"] = self.pause_reason or pause_reason
+            document["pause_reasons"] = list(reasons)
+            document["pause_reason"] = DEFAULT_PAUSE_REASON if DEFAULT_PAUSE_REASON in reasons else reasons[0]
         return document
 
     def is_held(self, agent_id: str) -> bool:
         """True when the User holds this Agent: no `send-keys` wake reaches its pane."""
         return agent_id in self.holds
+
+
+def _reasons(value: Any, reason: Any) -> tuple[str, ...]:
+    """Every open reason, from the list, or the one `pause_reason` a file written before it holds."""
+    if isinstance(value, list):
+        return tuple(entry for entry in value if isinstance(entry, str) and entry)
+    return (reason,) if isinstance(reason, str) and reason else ()
 
 
 def _moment(value: Any) -> datetime | None:

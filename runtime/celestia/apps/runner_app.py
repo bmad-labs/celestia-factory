@@ -745,7 +745,7 @@ def build_runner(
         MoveHelpUpUseCase(records, bus),
         OpenEscalationUseCase(github, records, sessions.registry, config_repository, repo),
         close_escalation,
-        RecordDecisionUseCase(github, records, sessions.registry),
+        RecordDecisionUseCase(github, records, sessions.registry, bus),
     )
     github_writes = GithubWritesController(
         PushOwnBranchUseCase(outside.git, app_token, home.work, records, snapshots),

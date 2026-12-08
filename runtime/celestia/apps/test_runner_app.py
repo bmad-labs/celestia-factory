@@ -1718,6 +1718,62 @@ def test_should_resume_without_a_restart_when_the_tick_sees_the_login_back(tmp_p
     assert after == before
 
 
+def test_should_keep_the_user_pause_when_the_login_comes_back(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    _register_this_process(home)
+    store = JsonSnapshotRepository(home.factory_root, FileWriteJournal(home.write_journal))
+    store.replace(
+        "control.json",
+        {
+            "paused": True,
+            "holds": [],
+            "paused_at": "2026-11-02T09:12:00Z",
+            "pause_reason": "User asked",
+            "pause_reasons": ["User asked", REASON_LOGIN],
+        },
+    )
+    JsonHealthProblemRepository(home.health_file).add(
+        "claude-login", REASON_LOGIN, datetime(2026, 11, 2, 9, 12, tzinfo=UTC)
+    )
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+    records.append(
+        "escalations.jsonl",
+        Record.create(
+            "runner",
+            "escalation.opened",
+            "runner:claude-login:2026-11-02T09:12",
+            {
+                "issue": 57,
+                "escalation_kind": "rescue",
+                "question": LOGIN_QUESTION,
+                "context": "The login was lost.",
+                "options": ["I ran `celestia login`", "Leave the Factory paused"],
+                "recommendation": "Run `celestia login`.",
+                "default": "The Factory stays paused.",
+                "default_safe": True,
+                "deadline": "2026-11-03T09:12:00Z",
+            },
+            datetime(2026, 11, 2, 9, 12, tzinfo=UTC),
+        ),
+    )
+    outside = replace(_outside(github=FakeGitHub()), auth=FakeAuth(logged_in=True))
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
+
+    # Act
+    target.timers["tick"].fire()
+
+    # Assert
+    control = store.read("control.json")
+    assert control["paused"] is True
+    assert control["pause_reasons"] == ["User asked"]
+    assert JsonHealthProblemRepository(home.health_file).problems() == []
+    closed = [record for record in records.records("escalations.jsonl") if record.kind == "escalation.closed"]
+    assert len(closed) == 1
+
+
 def test_should_sum_the_meter_files_into_budget_when_the_tick_runs(tmp_path, monkeypatch):
     # Arrange
     home = _guard_home(tmp_path, monkeypatch)

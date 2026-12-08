@@ -2,6 +2,8 @@ from datetime import UTC, datetime
 
 import pytest
 
+from celestia.modules.control.commands.pause_factory_command import PauseFactoryCommand
+from celestia.modules.control.usecases.fakes import FakeBus
 from celestia.modules.help.models.requests.record_decision_request import RecordDecisionRequest
 from celestia.modules.help.usecases.fakes import (
     COMMENT,
@@ -14,7 +16,11 @@ from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.decision import DECISIONS_LOG
-from celestia.shared.domain.rules.escalation import ESCALATION_LOG, escalations_from
+from celestia.shared.domain.rules.escalation import (
+    ESCALATION_LOG,
+    KEEP_PAUSED_OPTION,
+    escalations_from,
+)
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -36,11 +42,11 @@ def _seed(records) -> str:
     return _opened_id(records)
 
 
-def _target(records, github=None):
+def _target(records, github=None, bus=None):
     sessions = FakeSessions(
         (make_session("delivery-manager", Role.DELIVERY_MANAGER, "s-dm", 501, display_name="Nahida"),)
     )
-    return RecordDecisionUseCase(github or FakeGitHub(), records, sessions, lambda: NOW)
+    return RecordDecisionUseCase(github or FakeGitHub(), records, sessions, bus or FakeBus(), lambda: NOW)
 
 
 def test_should_post_the_copy_and_write_the_decision_when_the_user_answered_on_the_issue(tmp_path):
@@ -320,6 +326,65 @@ def test_should_copy_on_the_issue_the_call_names_when_post_on_names_one(tmp_path
 
     # Assert
     assert [number for number, _ in github.commented] == [61]
+
+
+def _seed_login_escalation(records) -> str:
+    opened = records.append(
+        ESCALATION_LOG,
+        Record.create(
+            "runner",
+            "escalation.opened",
+            "runner:claude-login:2026-11-02T09:00",
+            {
+                "issue": 58,
+                "escalation_kind": "rescue",
+                "question": "The Factory's Claude Code login is gone. Run `celestia login`.",
+                "context": "A turn ended with `authentication_failed`.",
+                "options": ["I ran `celestia login`", KEEP_PAUSED_OPTION],
+                "recommendation": "Run `celestia login`.",
+                "default": "The Factory stays paused.",
+                "default_safe": True,
+                "deadline": "2026-11-03T09:00:00Z",
+            },
+            NOW,
+        ),
+    )
+    return opened.id
+
+
+def test_should_write_a_user_pause_when_the_user_chose_to_keep_the_factory_paused(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    escalation_id = _seed_login_escalation(records)
+    bus = FakeBus()
+    target = _target(records, bus=bus)
+    request = RecordDecisionRequest.from_params(
+        {**PARAMS, "user_words": KEEP_PAUSED_OPTION, "escalation_id": escalation_id}, DM
+    )
+
+    # Act
+    target.execute(request)
+
+    # Assert
+    [pause] = [command for command in bus.commands if isinstance(command, PauseFactoryCommand)]
+    assert (pause.scope, pause.reason) == ("pause", "User asked")
+
+
+def test_should_write_no_user_pause_when_the_answer_names_another_option(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    escalation_id = _seed_login_escalation(records)
+    bus = FakeBus()
+    target = _target(records, bus=bus)
+    request = RecordDecisionRequest.from_params(
+        {**PARAMS, "user_words": "I ran `celestia login`", "escalation_id": escalation_id}, DM
+    )
+
+    # Act
+    target.execute(request)
+
+    # Assert
+    assert [command for command in bus.commands if isinstance(command, PauseFactoryCommand)] == []
 
 
 def _seed_record(records) -> None:

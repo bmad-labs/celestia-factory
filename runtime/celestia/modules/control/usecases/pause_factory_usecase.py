@@ -7,6 +7,7 @@ from celestia.modules.control.models.presenters.factory_status_presenter import 
 from celestia.modules.control.models.requests.pause_factory_request import PauseFactoryRequest
 from celestia.modules.control.usecases.control_file import read_control, write_control
 from celestia.modules.control.usecases.notices import send_notice
+from celestia.modules.control.usecases.pause_terms import LOGIN_SCOPE, NOTICE, REASON, SCOPE
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.power_api import PowerApi
 from celestia.shared.domain.entities.control import DEFAULT_PAUSE_REASON
@@ -16,8 +17,6 @@ from celestia.shared.domain.repositories.registry_repository import RegistryRepo
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.utils.factory_error import FactoryError
 
-SCOPE = "pause"
-NOTICE = "The Factory is pausing: finish your current step, then wait."
 HEADLINE = "Paused. Every Agent finishes its current step, then waits."
 
 logger = logging.getLogger(__name__)
@@ -31,7 +30,7 @@ class PauseTerms:
     """
 
     scope: str = SCOPE
-    reason: str = DEFAULT_PAUSE_REASON
+    reason: str = REASON
     notice: str = NOTICE
 
 
@@ -65,7 +64,12 @@ class PauseFactoryUseCase:
 
     def execute(self, request: PauseFactoryRequest, terms: PauseTerms = USER_PAUSE) -> FactoryStatusPresenter:
         now = self._now()
-        state = replace(read_control(self._snapshots), paused=True, paused_at=now)
+        state = read_control(self._snapshots)
+        reasons = tuple(dict.fromkeys((*state.pause_reasons, terms.reason)))
+        # The status line shows the highest reason: the User's own, then the login, then a plan wait.
+        if terms.scope == SCOPE or (terms.scope == LOGIN_SCOPE and DEFAULT_PAUSE_REASON not in reasons):
+            reasons = (terms.reason, *(reason for reason in reasons if reason != terms.reason))
+        state = replace(state, paused=True, paused_at=now, pause_reasons=reasons)
         write_control(self._snapshots, state, now, terms.reason)
         self._release_awake()
         request_id = f"runner:notice:{terms.scope}:{now.strftime('%Y-%m-%dT%H:%M')}"
