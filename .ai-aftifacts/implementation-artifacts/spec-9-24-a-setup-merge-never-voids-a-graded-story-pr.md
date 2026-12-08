@@ -91,11 +91,11 @@ dependency in `in-review` (the state a merged Setup Story has before the sync).
 
 ## Verification
 
-Gates at `e9814609`, in `AGENTS.md` section 9 order:
+Gates at `dd3fe56a`, in `AGENTS.md` section 9 order:
 
 1. `ruff format --check` — `1182 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7229 passed in 700.01s`.
+3. `pytest` — `7229 passed in 886.29s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
 
 AC 1 is the PO skill text. `STEPS` gained the rule tokens first, and

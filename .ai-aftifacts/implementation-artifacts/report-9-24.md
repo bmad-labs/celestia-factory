@@ -134,6 +134,27 @@ test name and its phrase list). Both now assert the new placement and `depends_o
 3. `pytest` — `7229 passed in 700.01s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
 
+### Late review rows
+
+Head `dd3fe56a` closes three more rows.
+
+1. **The DM skill and the readiness notice agreed with the old rule.** `skills/factory-delivery-manager/SKILL.md`
+   and `grade_readiness_usecase.py:441` said a fix Story goes at the front of the build order. Both now say:
+   "Ask the PO for a fix Story at the front of its work unit, after the Setup Stories it depends on." The DM
+   skill adds "and before that unit's feature Stories". The pinned test names the new phrase.
+2. **A fix Story that needs a feature Story had no legal place.** Both PO fix paragraphs and the setup
+   section now place it "after the Stories it depends on (setup or feature)", and before the unit's other
+   feature Stories.
+3. **The merged setup Story's state is now stated precisely.** The sentence reads: "Until that sync runs,
+   the spec on `main` keeps its pre-build status, the Dev's `in-review` flip stays uncommitted in its
+   worktree (Story 9.26), and the run stays `in-review`: do not tell the User it is done."
+4. **New pins.** "Every" and "of a work unit" are asserted, and the issue Story's "and before its other
+   feature Stories" is asserted. Mutants on a copy of the skill: "A" for "Every", dropping "of a work
+   unit", "after" for "before", and restoring the old `in-review` sentence each kill a named assertion.
+
+Gates at `dd3fe56a`: format `1182 files already formatted`; check `All checks passed!`; pytest
+`7229 passed in 886.29s`; node `37 pass`, `0 fail`.
+
 ### Deviations
 
 1. **A production line changed.** `can_claim.py:89` holds the X7 wording. The first round changed no
