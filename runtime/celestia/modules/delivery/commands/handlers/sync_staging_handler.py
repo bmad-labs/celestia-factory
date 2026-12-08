@@ -261,12 +261,15 @@ class SyncStagingHandler:
         """
         context = (
             f"`main` at {head} and `staging` at {staging_sha or 'no branch'} both changed: "
-            f"{', '.join(conflicts)}. `staging` did not move."
+            f"{', '.join(conflicts)}. The merge was aborted, so `staging` did not move."
         )
         recommendation = "merge main into staging by hand"
         if kept:
-            context += f" `staging` keeps its side of: {', '.join(kept)}."
-            recommendation += f", keep `staging`'s side for {', '.join(kept)}"
+            context += (
+                f" `staging` still holds its side of: {', '.join(kept)}. A hand merge must keep "
+                f"`staging`'s version of {', '.join(kept)} while it takes `main`'s product change."
+            )
+            recommendation += f", keep `staging`'s version of {', '.join(kept)}"
         recommendation += ", push staging, then ask `celestia request sync-staging` again"
         try:
             self._bus.execute(

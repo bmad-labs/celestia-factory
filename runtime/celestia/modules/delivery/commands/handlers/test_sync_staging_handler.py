@@ -190,7 +190,10 @@ def test_should_open_one_escalation_when_ticket_tree_and_product_files_both_conf
     assert len(escalations) == 1
     [ask] = escalations
     assert "README.md" in ask.context and SETUP_SPEC in ask.context
-    assert f"keep `staging`'s side for {SETUP_SPEC}" in ask.recommendation
+    assert "The merge was aborted" in ask.context
+    assert f"`staging` still holds its side of: {SETUP_SPEC}" in ask.context
+    assert f"keep `staging`'s version of {SETUP_SPEC}" in ask.context
+    assert "takes `main`'s product change" in ask.context
     assert not any(call[0] == "merge_keeping_ours" for call in mock_git.calls)
 
 
