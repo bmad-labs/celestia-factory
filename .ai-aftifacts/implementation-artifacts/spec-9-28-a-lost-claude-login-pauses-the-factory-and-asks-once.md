@@ -126,12 +126,15 @@ step needs the User (the browser sign-in).
 
 ## Verification
 
-Story commit `e8f9d909`, baseline `37b5ebaf`. Gates at that commit, in `AGENTS.md` section 9 order:
+Round 2 head `b8bc03b9`, baseline `37b5ebaf`. Gates at that head, in `AGENTS.md` section 9 order:
 
-1. `ruff format --check` — `1182 files already formatted`.
+1. `ruff format --check` — `1183 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7244 passed, 6 warnings in 691.10s (0:11:31)`.
+3. `pytest` — `7265 passed in 732.02s (0:12:12)`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+Round 1 code commit `e8f9d909` and its gates: format `1182`, ruff `All checks passed`,
+`7244 passed, 6 warnings in 691.10s`, node `37 pass, 0 fail`.
 
 AC 1: `test_handle_rate_limit_usecase.py` 13 passed, six added. Red before the branch: the old warning
 path returned `bus.commands == []`. The app-level
@@ -153,18 +156,23 @@ across the resume tick, which is AC3's "no restart". The 5 s auth read is unit-g
 paused for the login; zero for a User pause, a rate-limit pause or a running Factory) and was **not
 measured in a run**.
 
+Round 2 changes the pause model: `control.json` holds `pause_reasons`, a release names one reason, and
+the login cleanup runs while any outage shows. The User pause outranks the login, so a login recovery
+never resumes the User's pause; the login release waits while the plan or budget wait is on. The
+"Leave the Factory paused" choice is now real: the answered Escalation writes a User pause, and the
+next tick does not resume. A login failure during a User pause adds its reason beside `User asked`;
+a manual resume while logged out is accepted and the next failure re-uses the same key because the
+health `since` survives.
+
 UAT: **NOT RUN.** `TC-9.28-01` needs `factory-lab` and its last scenario needs the User at the browser;
 this build ran no VM. The case and the test-plan row need no edit.
 
 Deviation: the plan's one-option Escalation cannot be recorded, because
 `P_ESCALATION_OPENED.schema.json` requires `options` `minItems: 2`. The Escalation carries
 ``I ran `celestia login` `` and `Leave the Factory paused`; the recommendation and default are as the
-plan states.
+plan states. `control.schema.json` needs `pause_reasons` at the epic close. The `help` close command
+that Z7 asks for has no design row; the proposed row is in `report-9-28.md` under Round 2.
 
-Edges recorded, per plan Q1 and Q2: a login failure during a User pause sends the login pause but the
-sticky reason keeps `User asked`, so the first line does not name the login there; a manual resume while
-still logged out is accepted, and the next failure re-uses the same key because the health `since`
-survives.
 
 Reported, not edited (epic-close correct-course): `hooks.md:38` still marks `error` `[ASSUMPTION]`;
 `modules.md:143` omits `escalation.opened`/`escalation.closed` from metering Writes;
