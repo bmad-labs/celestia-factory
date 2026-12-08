@@ -27,17 +27,39 @@ GOOD = {
     "permissions": {"defaultMode": "acceptEdits"},
     "env": {"FACTORY_SETTINGS_MARKER": "n-1"},
     "hooks": {
-        "SessionStart": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook session-start"}]}],
-        "CwdChanged": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook cwd-changed"}]}],
-        "PreToolUse": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook pre-tool-use"}]}],
-        "PermissionRequest": [
-            {"hooks": [{"type": "command", "command": "/h/bin/celestia-hook permission-request"}]}
+        "SessionStart": [
+            {"hooks": [{"type": "command", "command": "/h/bin/celestia-hook session-start", "timeout": 10}]}
         ],
-        "PostToolUse": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook post-tool-use"}]}],
-        "FileChanged": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook file-changed"}]}],
-        "StopFailure": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook stop-failure"}]}],
-        "Stop": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook stop"}]}],
-        "PreCompact": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook pre-compact"}]}],
+        "CwdChanged": [
+            {"hooks": [{"type": "command", "command": "/h/bin/celestia-hook cwd-changed", "timeout": 5}]}
+        ],
+        "PreToolUse": [
+            {"hooks": [{"type": "command", "command": "/h/bin/celestia-hook pre-tool-use", "timeout": 5}]}
+        ],
+        "PermissionRequest": [
+            {
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "/h/bin/celestia-hook permission-request",
+                        "timeout": 5,
+                    }
+                ]
+            }
+        ],
+        "PostToolUse": [
+            {"hooks": [{"type": "command", "command": "/h/bin/celestia-hook post-tool-use", "timeout": 5}]}
+        ],
+        "FileChanged": [
+            {"hooks": [{"type": "command", "command": "/h/bin/celestia-hook file-changed", "timeout": 30}]}
+        ],
+        "StopFailure": [
+            {"hooks": [{"type": "command", "command": "/h/bin/celestia-hook stop-failure", "timeout": 5}]}
+        ],
+        "Stop": [{"hooks": [{"type": "command", "command": "/h/bin/celestia-hook stop", "timeout": 10}]}],
+        "PreCompact": [
+            {"hooks": [{"type": "command", "command": "/h/bin/celestia-hook pre-compact", "timeout": 5}]}
+        ],
     },
 }
 EVERY_HOOK = [
@@ -437,6 +459,21 @@ def test_should_hold_a_permission_request_hook_when_any_role_settings_render(rol
 def test_should_name_the_permission_request_hook_when_a_rendered_file_has_none():
     # Arrange
     hooks = {name: value for name, value in GOOD["hooks"].items() if name != "PermissionRequest"}
+    settings = {**GOOD, "hooks": hooks}
+
+    # Act
+    result = broken_pins(settings, "n-1")
+
+    # Assert
+    assert result == [
+        "hooks.PermissionRequest must run a command that names celestia-hook permission-request"
+    ]
+
+
+def test_should_name_the_permission_request_hook_when_its_timeout_is_not_five():
+    # Arrange
+    hooks = json.loads(json.dumps(GOOD["hooks"]))
+    hooks["PermissionRequest"][0]["hooks"][0]["timeout"] = 30
     settings = {**GOOD, "hooks": hooks}
 
     # Act

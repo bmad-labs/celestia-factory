@@ -23,6 +23,7 @@ from celestia.shared.files.repositories.json_compaction_state_repository import 
     JsonCompactionStateRepository,
 )
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
+from celestia.utils.error_codes import ErrorCode
 
 SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
 CWD = "/Users/u/.celestia/acme-shop/work/review-lead"
@@ -700,3 +701,27 @@ def test_should_route_permission_request_to_the_guarding_controller(home):
             "decision": {"behavior": "allow"},
         }
     }
+
+
+def test_should_deny_with_cf209_when_a_permission_request_input_is_unparsable(home):
+    # Arrange
+    sink = io.StringIO()
+    target = main
+
+    # Act
+    exit_code = target(
+        ["permission-request"],
+        {"FACTORY_HOME": str(home), **ENVIRONMENT},
+        io.StringIO("{"),
+        sink,
+        config_directory=home.parent / "config",
+    )
+
+    # Assert
+    assert exit_code == 0
+    answer = json.loads(sink.getvalue())
+    assert answer["hookSpecificOutput"]["decision"] == {
+        "behavior": "deny",
+        "message": f"CF209 {ErrorCode.GUARD_UNPARSEABLE.message}",
+    }
+    assert "continue" not in answer

@@ -11,7 +11,8 @@ from celestia.modules.guarding.write_guard import WriteGuard
 from celestia.utils.error_codes import ErrorCode
 
 NOT_ALLOWED_MESSAGE = (
-    "{tool} is not in this Role's allowed tools; use a `celestia` command or ask the owning Agent"
+    "CF201 {tool} needs a permission this Role does not grant; "
+    "use a `celestia` command or ask the owning Agent"
 )
 
 

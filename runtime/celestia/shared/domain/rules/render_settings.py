@@ -22,15 +22,15 @@ HOLDOUT_WORKTREE_DEPTHS = ("*", "*/*")
 # Every hook each `--settings` file must carry; a file without one would let the Agent run unguarded
 # or leave a wake lost (AD-9, AD-12).
 HOOK_PINS = (
-    ("SessionStart", "celestia-hook session-start"),
-    ("CwdChanged", "celestia-hook cwd-changed"),
-    ("PreToolUse", "celestia-hook pre-tool-use"),
-    ("PermissionRequest", "celestia-hook permission-request"),
-    ("PostToolUse", "celestia-hook post-tool-use"),
-    ("FileChanged", "celestia-hook file-changed"),
-    ("StopFailure", "celestia-hook stop-failure"),
-    ("Stop", "celestia-hook stop"),
-    ("PreCompact", "celestia-hook pre-compact"),
+    ("SessionStart", "celestia-hook session-start", 10),
+    ("CwdChanged", "celestia-hook cwd-changed", 5),
+    ("PreToolUse", "celestia-hook pre-tool-use", 5),
+    ("PermissionRequest", "celestia-hook permission-request", 5),
+    ("PostToolUse", "celestia-hook post-tool-use", 5),
+    ("FileChanged", "celestia-hook file-changed", 30),
+    ("StopFailure", "celestia-hook stop-failure", 5),
+    ("Stop", "celestia-hook stop", 10),
+    ("PreCompact", "celestia-hook pre-compact", 5),
 )
 
 
@@ -104,8 +104,8 @@ def permission_mode(settings: Mapping[str, Any]) -> Any:
 def _broken_hook_pins(hooks: Any) -> list[str]:
     return [
         f"hooks.{event} must run a command that names {command}"
-        for event, command in HOOK_PINS
-        if not _runs_command(hooks, event, command)
+        for event, command, timeout in HOOK_PINS
+        if not _runs_command(hooks, event, command, timeout)
     ]
 
 
@@ -128,14 +128,19 @@ def _broken_status_line(status_line: Any) -> list[str]:
     return broken
 
 
-def _runs_command(hooks: Any, event: str, command: str) -> bool:
+def _runs_command(hooks: Any, event: str, command: str, timeout: int) -> bool:
     entries = hooks.get(event) if isinstance(hooks, dict) else None
     if not isinstance(entries, list):
         return False
     for entry in entries:
         if not isinstance(entry, dict) or not isinstance(entry.get("hooks"), list):
             continue
-        if any(isinstance(hook, dict) and command in str(hook.get("command", "")) for hook in entry["hooks"]):
+        if any(
+            isinstance(hook, dict)
+            and command in str(hook.get("command", ""))
+            and hook.get("timeout") == timeout
+            for hook in entry["hooks"]
+        ):
             return True
     return False
 

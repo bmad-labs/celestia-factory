@@ -59,6 +59,8 @@ class FakeSmokeApi:
         self.started += 1
         if "waiting.txt" in launch.first_prompt:
             self.queue.append("waiting")
+            if self.failing != "permission-request-hook":
+                self._hook(launch, "permission-request", {"session_id": "s", "tool_name": "Write"})
             return
         self.queue.extend(["busy", "idle"])
         self._reading(launch, 0.01)
@@ -306,6 +308,19 @@ def test_should_fail_the_bell_check_when_the_line_never_woke_the_session(tmp_pat
     failure = report.failure
     assert failure is not None
     assert failure.check.id == "file-changed-wake"
+
+
+def test_should_fail_the_waiting_check_when_no_permission_request_arrives(tmp_path):
+    # Arrange
+    target, _fake, _tools = _target(tmp_path, failing="permission-request-hook")
+
+    # Act
+    report = target.run(PIN)
+
+    # Assert
+    failure = report.failure
+    assert failure is not None
+    assert failure.check.id == "agent-statuses"
 
 
 def test_should_log_the_real_hook_input_and_its_field_names_when_the_checks_pass(tmp_path):
