@@ -1,0 +1,129 @@
+---
+id: '9.28'
+title: 'A lost Claude login pauses the Factory and asks once'
+status: 'ready-for-dev'
+epic: '9'
+review_loop_iteration: 0
+baseline_commit: '19d73797'
+deferred: []
+---
+
+# 9.28 A lost Claude login pauses the Factory and asks once
+
+Source: `epics.md:2851-2868`. Requirements: FR-27, FR-39. Spine: AD-13 "Lost login"
+(`ARCHITECTURE-SPINE.md:395`), AD-25 (the supervised login). Proposal:
+`sprint-change-proposal-2026-12-08-journey-findings.md` section 10.2 (N4), decision D8. Design:
+`designs/05-claude-code-integration/hooks.md:38` (`StopFailure` row), `designs/01-project-structure/modules.md:151`
+(`HandleRateLimitUseCase`), `designs/02-factory-records/P_HEALTH.schema.json:37` (`claude-login`),
+`designs/README.md` D31.
+
+As the User,
+I want a lost Claude Code login to pause the Factory and ask me to log in once,
+So that turns never fail in silence while the status says "Running" (FR-27, FR-39, AD-13, AD-25; journey
+2026-12-08-02, N4).
+
+## Story
+
+- **N4, 54 minutes of failed turns** (`tests/uat/run/2026-12-08-02/findings.md` N4). The Factory's keychain item
+  `Claude Code-credentials-c1908255` was rewritten at 03:39:52; from 03:41:14 every turn failed. Runner log
+  (`evidence/auth-failure-0355.txt`):
+  `2026-12-08 03:41:14,308 WARNING celestia.modules.metering.usecases.handle_rate_limit_usecase: 626137ce-…: the turn failed with 'authentication_failed'; not a plan limit, so nothing pauses`.
+  Session `5b1eb7da` (the OD) then failed about every 20 s until 04:35.
+- `celestia auth` at 03:53 answered "Claude Code is not logged in; run `celestia login`", while `celestia
+  status` answered "Running. 6 idle. Budget used today: 8 %. 3 health problems. 1 question for you."
+  (`evidence/celestia-auth-status-0356.txt`). No health problem and no Escalation named the login.
+- The runner already holds every part: `StopFailure` reaches `HandleRateLimitUseCase` through
+  `hook.stop-failure` (`modules/guarding/usecases/report_stop_failure_usecase.py:24-35`,
+  `modules/metering/metering_controller.py:27-30`); `ClaudeAuthApi.status`
+  (`shared/domain/apis/claude_auth_api.py:39`) answers `loggedIn`; the rate-limit pause and release are the
+  model (`handle_rate_limit_usecase.py:51-64`, `sum_meters_usecase.py:322-345`).
+
+## Acceptance Criteria
+
+| # | Given | Then | Lines |
+| --- | --- | --- | --- |
+| 1 | `StopFailure` `authentication_failed` and `claude auth status --json` with `loggedIn: false` | the runner pauses waking and dispatch, writes one `claude-login` health problem, and opens one Escalation that says to run `celestia login` | `epics.md:2860-2862` |
+| 2 | a lost login | the first line of `celestia status` names it | `epics.md:2864-2865` |
+| 3 | `celestia login --code` that ends with `loggedIn: true` | the pause ends, the Escalation closes with a comment, and the court resumes with no restart | `epics.md:2867-2868` |
+
+## Implementation Notes
+
+### AC 1 — `authentication_failed` reads the login and pauses
+
+- `modules/metering/usecases/handle_rate_limit_usecase.py:51-58`: today every `request.error` other than
+  `RATE_LIMIT` logs and returns. Add a branch for `AUTHENTICATION_FAILED = "authentication_failed"` before the
+  log line. It reads `ClaudeAuthApi.status(config.factory.claude_code_version)` (the use case gains the
+  `ClaudeAuthApi` interface; wire it in `apps/runner_app.py:1176`). `loggedIn: true` is a passing glitch: log
+  and return, as today.
+- `loggedIn: false`, and the Factory is not already paused for the login:
+  1. `PauseFactoryCommand(SCOPE_LOGIN, REASON_LOGIN, NOTICE_LOGIN)`
+     (`modules/control/commands/pause_factory_command.py:7-15`) with `SCOPE_LOGIN = "claude-login"` and
+     `REASON_LOGIN = "Claude Code is not logged in; run `celestia login`."` The pause stops waking and
+     dispatch exactly as the rate-limit pause does (AD-13).
+  2. One health problem through `HealthProblemRepository.add("claude-login", …, now)`
+     (`shared/domain/repositories/health_problem_repository.py:12`). The digest reports it as check
+     `claude-login`, not as `health-problem`: `recorded_problems`
+     (`shared/domain/rules/health_digest.py:310-322`) maps this key to its own check, the way it already
+     skips the dependency keys.
+  3. One `OpenEscalationCommand` (`modules/help/commands/open_escalation_command.py`, used the same way at
+     `modules/clocks/usecases/sweep_obligations_usecase.py:166-184`): `agent_id` runner, kind `rescue`,
+     question "The Factory's Claude Code login is gone. Run `celestia login`.", one option "I ran `celestia
+     login`", recommendation "Run `celestia login`, open the URL it prints, then `celestia login --code
+     <code>`.", default "The Factory stays paused.", `default_safe` true. Key
+     `runner:claude-login:<outage start>` (the minute of the first failure), so every later failure of the
+     same outage writes nothing.
+- "Already paused for the login" reads `control.json` as `_paused_for_rate_limit` does
+  (`sum_meters_usecase.py:337-344`), with `REASON_LOGIN`.
+
+### AC 2 — the status names it first
+
+`shared/domain/rules/status_summary.py:65-72` `_state_line` already appends a new pause reason to the first
+line ("Paused. 6 idle. <reason>"). With `REASON_LOGIN` as the pause reason, the first line reads
+`Paused. 6 idle. Claude Code is not logged in; run `celestia login`.` Pin it with a test; change code only if
+`_reason_is_new` (`:75`) drops it.
+
+### AC 3 — the login ends the pause
+
+- On the meter pass (the same `tick` as `sum_meters_usecase.py:107` `_release_rate_limit`), while the Factory
+  is paused with `REASON_LOGIN`: read `ClaudeAuthApi.status`; on `loggedIn: true`, send
+  `ResumeFactoryCommand()` (`modules/control/commands/resume_factory_command.py`), remove the `claude-login`
+  health problem, and close the Escalation through the close path
+  (`modules/help/usecases/close_escalation_usecase.py`) with the comment "The login is back; the Factory
+  resumed." One status read per tick, only while paused for the login.
+- `login_coordinator.py:136-138` already answers `VERIFIED` after `celestia login --code`; the next tick then
+  resumes. No session restarts: the live sessions pick up the stored credential, as run 2026-12-08-02 showed
+  at 04:36 (`tests/uat/run/2026-12-08-02/log.md`, "The DM recovered with no restart once the login was back").
+
+### Layers and keys
+
+`ClaudeAuthApi` is a `shared/domain/apis/` interface; metering takes it by constructor. Keys: the Escalation
+`runner:claude-login:<outage start>`; the health problem key `claude-login`; the pause scope `claude-login`.
+
+### Design decisions
+
+None open. The pause stops dispatch and waking only; an Agent that is mid-turn finishes or fails on its own.
+
+## Pre-build probes
+
+From proposal section 10.5, probe 4, on `factory-lab` with Claude Code 2.1.308: confirm that the
+`StopFailure` hook input names the error in the field `error` with the value `authentication_failed`. The
+2026-12-08-02 runner log already shows the value reaching the runner
+(`tests/uat/run/2026-12-08-02/evidence/final/runner-warnings.txt`); the probe records one raw hook input
+in the spec, so the field name is not an assumption (`hooks.md:38` marks `error` `[ASSUMPTION]`).
+
+## AC to test
+
+| AC | Test |
+| --- | --- |
+| 1 | `modules/metering/usecases/test_handle_rate_limit_usecase.py` — **first, from the run:** `test_should_pause_and_escalate_when_session_626137ce_fails_authentication_and_auth_status_is_logged_out`, then `test_should_only_log_when_authentication_failed_but_auth_status_is_logged_in`, `test_should_open_one_escalation_when_the_same_outage_fails_twenty_times`, `test_should_write_one_claude_login_health_problem_when_the_login_is_lost`; `shared/domain/rules/test_health_digest.py` — `test_should_report_check_claude_login_when_the_claude_login_key_is_open` |
+| 2 | `shared/domain/rules/test_status_summary.py` — `test_should_name_the_lost_login_in_the_first_line_when_paused_for_the_login` |
+| 3 | `modules/metering/usecases/test_sum_meters_usecase.py` — `test_should_resume_and_close_the_escalation_when_auth_status_is_logged_in_again`, `test_should_not_read_auth_status_when_the_pause_is_the_users`, `test_should_keep_the_pause_when_auth_status_is_still_logged_out` |
+
+## UAT
+
+`tests/uat/testcases/TC-9.28-01-a-lost-claude-login-pauses-the-factory.md`. NOT RUN until the build. Its last
+step needs the User (the browser sign-in).
+
+## Verification
+
+NOT RUN. Record here the four repo checks, the probe result, and the TC-9.28-01 result with its run folder.

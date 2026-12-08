@@ -161,14 +161,14 @@ development_status:
   9-18-gates-and-reviews-stay-stable: done  # D9: ACs built, audit at 2599cc19; RETRO-9-05 open
   9-19-every-turn-ends-with-an-outcome: done  # D9: ACs built, audit at 2599cc19; RETRO-9-05 open
   9-20-every-obligation-has-an-owner-and-a-deadline: done  # D9: ACs built, audit at 2599cc19; RETRO-9-05 open
-  9-21-a-claim-ends-in-a-dispatch-or-a-visible-refusal: backlog
-  9-22-the-pr-an-agent-opened-is-a-fact-the-court-can-read: backlog
-  9-23-one-blocked-or-deaf-session-one-restart-one-question: backlog
-  9-24-a-setup-merge-never-voids-a-graded-story-pr: backlog
-  9-25-the-silver-ask-reads-in-30-seconds: backlog
-  9-26-a-setup-pr-carries-product-files-only: backlog
-  9-27-no-agent-waits-on-a-permission-prompt: backlog
-  9-28-a-lost-claude-login-pauses-the-factory-and-asks-once: backlog
+  9-21-a-claim-ends-in-a-dispatch-or-a-visible-refusal: ready-for-dev
+  9-22-the-pr-an-agent-opened-is-a-fact-the-court-can-read: ready-for-dev
+  9-23-one-blocked-or-deaf-session-one-restart-one-question: ready-for-dev
+  9-24-a-setup-merge-never-voids-a-graded-story-pr: ready-for-dev
+  9-25-the-silver-ask-reads-in-30-seconds: ready-for-dev
+  9-26-a-setup-pr-carries-product-files-only: ready-for-dev
+  9-27-no-agent-waits-on-a-permission-prompt: ready-for-dev
+  9-28-a-lost-claude-login-pauses-the-factory-and-asks-once: ready-for-dev
   epic-9-retrospective: done  # epic-9-retro-2026-12-06.md (accepted-with-open-items)
 action_items:
   - id: RETRO-1-01

@@ -82,8 +82,8 @@ knows two such states from its own checks:
 - `deaf-session`: the session is `idle` and its wake stays unproven for `deaf_wake_min`.
 
 A session in either state for `blocked_session_restart_min` is restarted by the runner, inside AD-1's restart
-limits and the `hold` flag. A restart is session health, not routing (AD-26): the restarted Agent reads its
-inbox and decides. Only when the restart limit is reached does the runner open one Escalation, and it names
+limits and the `hold` flag, at most `session_restart_cap` times per session per Factory start. A restart is session health, not routing (AD-26): the restarted Agent reads its
+inbox and decides. Only when `session_restart_cap` is reached does the runner open one Escalation, and it names
 the cause it knows (`blocked-session`, `deaf-session`, or `claude-login` from `05-claude-code-integration/hooks.md`)
 instead of "the owner has not acted".
 
@@ -96,4 +96,4 @@ The deadlines and caps are named settings in `factory.toml` `[timeouts]` and in
 `01-project-structure/configuration.md`: `item_outcome_wait_min`, `dispatch_refusal_loops`,
 `build_result_wait_min`, `busy_no_progress_min`, `review_wait_min`, `review_verdict_wait_min`, `grade_wait_min`,
 `parked_wait_min`, `claim_wait_min`, `plan_wait_min`, `deaf_wake_min`, `blocked_session_restart_min`,
-`rering_cap` and `escalate_after_min`.
+`session_restart_cap`, `rering_cap` and `escalate_after_min`.

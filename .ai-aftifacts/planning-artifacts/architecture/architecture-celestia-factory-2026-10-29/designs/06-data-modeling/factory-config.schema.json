@@ -192,6 +192,11 @@
           "type": "integer",
           "minimum": 1,
           "description": "A session in `blocked-session` or `deaf-session` for this many minutes is restarted by the runner inside the AD-1 restart limits (default 10)"
+        },
+        "session_restart_cap": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Runner restarts of one `blocked-session` or `deaf-session` session per Factory start before the owner's Escalation opens (default 2)"
         }
       },
       "additionalProperties": false
