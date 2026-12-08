@@ -267,3 +267,55 @@ tests.
    and a trailing period.
 4. **Z7 stays open** with the design row above.
 
+## Round 3
+
+Base: `dbaa1278`. Contract correction: `control.schema.json` has `additionalProperties: false` and one
+`pause_reason`, so `pause_reasons` broke the record shape. Head:
+`a58a90d86e4d2504b9993205bc1f5d613b5fa48d` on
+`story/9-28-a-lost-claude-login-pauses-the-factory-and-asks-once`.
+
+Fixed: `pause_reasons` is gone from `ControlState` and from `control.json`. The pause is one
+`pause_reason`, and the writers keep the precedence:
+
+1. **Login failure** (`handle_rate_limit_usecase.py`): the pause command is sent only when
+   `control.json` is not paused. A Factory paused for any other reason stays as it is: no pause, no
+   overwrite. The health problem and the one Escalation per outage are still written on every failure.
+2. **User pause** (`pause_factory_usecase.py`): the User's terms always write their reason, whatever is
+   open, because the User's intent dominates. A runner pause writes only while the Factory runs, so it
+   never overwrites the User's words.
+3. **Login recovery** (`sum_meters_usecase.py` tick): the cleanup runs while an outage shows. The
+   resume happens only when `pause_reason` is the login reason and the budget guard is `NORMAL`;
+   another reason leaves the pause and only removes the problem and closes the Escalation with the
+   comment.
+4. **Manual resume**: `ResumeFactoryCommand` clears the pause (no partial release); the login cleanup
+   runs on the next tick because the `claude-login` problem or the open Escalation still shows (Z2).
+
+Round-2 tests kept, adjusted to the single field: the User pause survives a login recovery (unit and
+app level), cleanup after a foreign release, no repeated pause, no resume under a plan wait, the
+keep-paused answer writes a User pause. Removed: the set round-trip tests, the partial-release tests
+and the `ResumeFactoryCommand(reason=…)` payload. New: the writer precedence tests (User over login,
+plan reason kept when the login pauses second, User over login at the writer).
+
+Note on the words: the reason field stays plain prose, as `control.jsonc` says and AC 2 needs. The
+User reason is `User asked` (`DEFAULT_PAUSE_REASON`) and the login reason is
+`Claude Code is not logged in; run \`celestia login\`.` The four rules compare those values; the
+leader's `user` and `claude-login` name the two categories, and the login scope is `claude-login`.
+
+### Round 3 gates
+
+`AGENTS.md` §9, in order, on `a58a90d8`:
+
+| Command | Result |
+| --- | --- |
+| `ruff format --check` | 1183 files already formatted |
+| `ruff check` | All checks passed |
+| `pytest` | 7262 passed in 907.68 s |
+| `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
+
+### Round 3 open
+
+- Z7 stays open: the `CloseEscalationCommand` design row above.
+- The reason values are prose, not the tokens `user` / `claude-login`; see the note above.
+- UAT `TC-9.28-01` still NOT RUN.
+
+
