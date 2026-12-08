@@ -27,6 +27,8 @@ from celestia.modules.delivery.usecases import execute_request_usecase
 from celestia.modules.github_writes.usecases.fakes import FakeGitHub
 from celestia.modules.help.commands import COMMAND_HANDLERS as HELP_COMMAND_HANDLERS
 from celestia.modules.metering.commands import COMMAND_HANDLERS as METERING_COMMAND_HANDLERS
+from celestia.modules.metering.usecases.handle_rate_limit_usecase import LOGIN_QUESTION, REASON_LOGIN
+from celestia.modules.metering.usecases.sum_meters_usecase import LOGIN_RESUMED
 from celestia.modules.publishing.commands import COMMAND_HANDLERS as PUBLISHING_COMMAND_HANDLERS
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.commands import COMMAND_HANDLERS as SESSIONS_COMMAND_HANDLERS
@@ -1608,6 +1610,112 @@ def test_should_pause_with_the_reset_when_a_session_reports_a_rate_limit(tmp_pat
         if record.kind == "inbox.item"
     ]
     assert [record.fields["item"] for record in notices] == ["notice"]
+
+
+def test_should_pause_escalate_and_name_the_login_when_the_stop_failure_is_an_authentication_failure(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    _register_this_process(home)
+    github = FakeGitHub()
+    outside = replace(_outside(github=github), auth=FakeAuth(logged_in=False))
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
+    store = JsonSnapshotRepository(home.factory_root, FileWriteJournal(home.write_journal))
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+
+    # Act
+    result, _ = asyncio.run(
+        _call_while_serving(
+            target,
+            home,
+            "hook.stop-failure",
+            {"session_id": GUARD_SESSION, "error": "authentication_failed"},
+        )
+    )
+    # `control.status` is the User's: a caller bound to an Agent session is refused `CF201`.
+    JsonRegistryRepository(home.sessions_file).remove("review-lead")
+    status, _ = asyncio.run(_call_while_serving(target, home, "control.status", {}))
+
+    # Assert
+    assert (result["status"], result["data"]) == ("ok", {})
+    control = store.read("control.json")
+    assert control["paused"] is True
+    assert control["pause_reason"] == REASON_LOGIN
+    [problem] = JsonHealthProblemRepository(home.health_file).problems()
+    assert problem.key == "claude-login"
+    [opened] = [
+        record for record in records.records("escalations.jsonl") if record.kind == "escalation.opened"
+    ]
+    assert opened.agent == "runner"
+    assert opened.request_id.startswith("runner:claude-login:")
+    assert [issue.title for issue in github.issued] == [LOGIN_QUESTION]
+    first = status["data"]["summary"].splitlines()[0]
+    assert first.startswith("Paused.")
+    assert first.endswith(REASON_LOGIN)
+
+
+def test_should_resume_without_a_restart_when_the_tick_sees_the_login_back(tmp_path, monkeypatch):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    _register_this_process(home)
+    store = JsonSnapshotRepository(home.factory_root, FileWriteJournal(home.write_journal))
+    store.replace(
+        "control.json",
+        {
+            "paused": True,
+            "holds": [],
+            "paused_at": "2026-11-02T09:12:00Z",
+            "pause_reason": REASON_LOGIN,
+        },
+    )
+    JsonHealthProblemRepository(home.health_file).add(
+        "claude-login", REASON_LOGIN, datetime(2026, 11, 2, 9, 12, tzinfo=UTC)
+    )
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+    records.append(
+        "escalations.jsonl",
+        Record.create(
+            "runner",
+            "escalation.opened",
+            "runner:claude-login:2026-11-02T09:12",
+            {
+                "issue": 57,
+                "escalation_kind": "rescue",
+                "question": LOGIN_QUESTION,
+                "context": "The login was lost.",
+                "options": ["I ran `celestia login`", "Leave the Factory paused"],
+                "recommendation": "Run `celestia login`.",
+                "default": "The Factory stays paused.",
+                "default_safe": True,
+                "deadline": "2026-11-03T09:12:00Z",
+            },
+            datetime(2026, 11, 2, 9, 12, tzinfo=UTC),
+        ),
+    )
+    before = [entry.session_id for entry in JsonRegistryRepository(home.sessions_file).sessions()]
+    github = FakeGitHub()
+    outside = replace(_outside(github=github), auth=FakeAuth(logged_in=True))
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
+
+    # Act
+    target.timers["tick"].fire()
+
+    # Assert
+    assert store.read("control.json")["paused"] is False
+    assert JsonHealthProblemRepository(home.health_file).problems() == []
+    assert github.closed == [57]
+    assert [(number, "The login is back" in body) for number, body, _ in github.commented] == [(57, True)]
+    [closed] = [
+        record for record in records.records("escalations.jsonl") if record.kind == "escalation.closed"
+    ]
+    assert closed.fields["outcome"] == LOGIN_RESUMED
+    after = [entry.session_id for entry in JsonRegistryRepository(home.sessions_file).sessions()]
+    assert after == before
 
 
 def test_should_sum_the_meter_files_into_budget_when_the_tick_runs(tmp_path, monkeypatch):

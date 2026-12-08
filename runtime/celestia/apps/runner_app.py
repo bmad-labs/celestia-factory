@@ -713,8 +713,18 @@ def build_runner(
     )
     for timer, named in control_module.timer_entries(control).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
+    close_escalation = CloseEscalationUseCase(github, records, repo)
     metering = _metering_controller(
-        home, outside, config_repository, sessions, records, snapshots, bus, meters
+        home,
+        outside,
+        config_repository,
+        sessions,
+        records,
+        snapshots,
+        bus,
+        meters,
+        health,
+        close_escalation,
     )
     for timer, named in metering_module.timer_entries(metering).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -734,7 +744,7 @@ def build_runner(
         ReplyHelpUseCase(records, bus),
         MoveHelpUpUseCase(records, bus),
         OpenEscalationUseCase(github, records, sessions.registry, config_repository, repo),
-        CloseEscalationUseCase(github, records, repo),
+        close_escalation,
         RecordDecisionUseCase(github, records, sessions.registry),
     )
     github_writes = GithubWritesController(
@@ -1161,6 +1171,8 @@ def _metering_controller(
     snapshots: JsonSnapshotRepository,
     bus: CommandBus,
     meters: FileMeterRepository,
+    health: HealthProblemRepository,
+    close_escalation: CloseEscalationUseCase,
 ) -> MeteringController:
     """The `tick` meter pass and `hook.stop-failure` (AD-13)."""
     return MeteringController(
@@ -1172,8 +1184,11 @@ def _metering_controller(
             sessions.registry,
             records,
             bus,
+            outside.auth,
+            health,
+            close_escalation,
         ),
-        HandleRateLimitUseCase(bus, meters, snapshots, config),
+        HandleRateLimitUseCase(bus, meters, snapshots, config, outside.auth, health),
     )
 
 

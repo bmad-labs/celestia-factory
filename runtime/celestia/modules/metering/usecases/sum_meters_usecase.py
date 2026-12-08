@@ -4,12 +4,19 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 
 from celestia.modules.control.commands.resume_factory_command import ResumeFactoryCommand
+from celestia.modules.help.usecases.close_escalation_usecase import CloseEscalationUseCase
 from celestia.modules.metering.models.requests.sum_meters_request import SumMetersRequest
 from celestia.modules.metering.models.responses.meter_response import MeterResponse
 from celestia.modules.metering.usecases.cost_inputs import newest_starts, session_starts
+from celestia.modules.metering.usecases.handle_rate_limit_usecase import (
+    DIGEST,
+    OUTAGE_KEY,
+    REASON_LOGIN,
+)
 from celestia.modules.metering.usecases.handle_rate_limit_usecase import REASON as RATE_LIMIT_REASON
 from celestia.modules.metering.usecases.notices import send_notice
 from celestia.shared.bus.command_bus import CommandBus
+from celestia.shared.domain.apis.claude_auth_api import ClaudeAuthApi
 from celestia.shared.domain.constants.limits import (
     CLAIM_STOP_SHARE,
     COST_HISTORY_DAYS,
@@ -21,12 +28,14 @@ from celestia.shared.domain.entities.meter import MeterBaseline, MeterReading, M
 from celestia.shared.domain.enums.budget_guard import BudgetGuard
 from celestia.shared.domain.enums.budget_guard_reason import BudgetGuardReason
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
+from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.meter_repository import MeterRepository
 from celestia.shared.domain.repositories.meter_state_repository import MeterStateRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.budget_guard import spend_guard, spend_guard_reason
+from celestia.shared.domain.rules.health_digest import CLAUDE_LOGIN
 from celestia.utils.factory_error import FactoryError
 
 # `.factory/` names, as `06-data-modeling/` writes them.
@@ -37,6 +46,7 @@ DELIVERY_MANAGER = "delivery-manager"
 GUARD_NOTICE = (
     "The budget guard is on: ask the User once today to raise the budget, or to wait (safe default)."
 )
+LOGIN_RESUMED = "The login is back; the Factory resumed."
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +72,9 @@ class SumMetersUseCase:
         registry: RegistryRepository,
         records: RecordRepository,
         bus: CommandBus,
+        auth: ClaudeAuthApi,
+        health: HealthProblemRepository,
+        close_escalation: CloseEscalationUseCase,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._meters = meters
@@ -71,6 +84,9 @@ class SumMetersUseCase:
         self._registry = registry
         self._records = records
         self._bus = bus
+        self._auth = auth
+        self._health = health
+        self._close_escalation = close_escalation
         self._now = now
 
     def execute(self, request: SumMetersRequest) -> MeterResponse:
@@ -105,6 +121,7 @@ class SumMetersUseCase:
         noticed = self._notice_finish_step(budget, now, today)
         self._notice_guard(budget, now, today)
         resumed = self._release_rate_limit(budget, stored)
+        resumed = self._release_claude_login(now) or resumed
         return MeterResponse(spent_usd, str(guard), noticed, resumed)
 
     def _line(self, stored: Budget | None, today: str) -> float | None:
@@ -342,3 +359,57 @@ class SumMetersUseCase:
             logger.warning("%s did not read: %r", CONTROL, error)
             return False
         return state.paused and state.pause_reason == RATE_LIMIT_REASON
+
+    def _release_claude_login(self, now: datetime) -> bool:
+        """A login that is back ends the pause it took, closes its Escalation and removes its problem.
+
+        The auth state is read only while this pause is the reason the Factory waits, so a User pause,
+        a rate-limit pause and a running Factory cost no `claude` call. The work resumes even when the
+        GitHub write fails: a comment is never a reason to keep the Factory paused.
+        """
+        if not self._paused_for_login():
+            return False
+        try:
+            status = self._auth.status(self._config.load().factory.claude_code_version)
+        except (FactoryError, OSError, ValueError) as error:
+            logger.warning("the login state did not read; the pause stays: %r", error)
+            return False
+        if not status.logged_in:
+            return False
+        key = f"{OUTAGE_KEY}{self._outage_start(now):{DIGEST}}"
+        try:
+            self._close_escalation.close_resolved(key, f"{key}:closed", LOGIN_RESUMED)
+        except (FactoryError, OSError) as error:
+            logger.warning("the login Escalation did not close; the Factory resumes anyway: %r", error)
+        try:
+            self._health.remove(CLAUDE_LOGIN)
+        except (FactoryError, OSError) as error:
+            logger.warning("the claude-login health problem was not removed: %r", error)
+        try:
+            self._bus.execute(ResumeFactoryCommand())
+        except Exception as error:  # noqa: BLE001 -- the next tick tries again
+            logger.warning("the Factory was not resumed after the login: %r", error)
+            return False
+        return True
+
+    def _paused_for_login(self) -> bool:
+        """True only for the login pause: any other reason leaves the login alone."""
+        try:
+            state = ControlState.from_document(self._snapshots.read(CONTROL))
+        except (OSError, ValueError) as error:
+            logger.warning("%s did not read: %r", CONTROL, error)
+            return False
+        return state.paused and state.pause_reason == REASON_LOGIN
+
+    def _outage_start(self, now: datetime) -> datetime:
+        """When the login outage began: the health problem's `since`, else the login pause, else `now`."""
+        for problem in self._health.problems():
+            if problem.key == CLAUDE_LOGIN:
+                return problem.since
+        try:
+            state = ControlState.from_document(self._snapshots.read(CONTROL))
+        except OSError, ValueError:
+            return now
+        if state.paused and state.pause_reason == REASON_LOGIN:
+            return state.paused_at or now
+        return now

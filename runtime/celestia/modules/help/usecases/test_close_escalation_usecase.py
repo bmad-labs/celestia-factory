@@ -166,3 +166,87 @@ def test_should_answer_the_first_close_when_a_retry_comes_with_the_same_request_
     assert second.to_data() == first.to_data()
     assert github.closed == [57]
     assert [record.kind for record in records.records(ESCALATION_LOG)].count("escalation.closed") == 1
+
+
+def test_should_close_an_open_runner_escalation_with_a_comment_when_the_cause_cleared(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    opened = _seed(records, opener="runner")
+    github = FakeGitHub()
+    target = _target(records, github)
+    outcome = "The login is back; the Factory resumed."
+
+    # Act
+    result = target.close_resolved(
+        "runner:escalation:57", "runner:claude-login:2026-11-02T09:12:closed", outcome
+    )
+
+    # Assert
+    assert [(number, outcome in body) for number, body in github.commented] == [(57, True)]
+    assert github.closed == [57]
+    closed = records.records(ESCALATION_LOG)[-1]
+    assert (closed.kind, closed.agent) == ("escalation.closed", "runner")
+    assert closed.fields == {"escalation_id": opened.id, "outcome": outcome}
+    assert result.to_data() == {
+        "escalation_id": opened.id,
+        "issue": 57,
+        "url": "https://github.com/acme/shop/issues/57",
+    }
+
+
+def test_should_answer_the_first_close_when_the_cause_cleared_twice(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    _seed(records, opener="runner")
+    github = FakeGitHub()
+    target = _target(records, github)
+    outcome = "The login is back; the Factory resumed."
+    first = target.close_resolved(
+        "runner:escalation:57", "runner:claude-login:2026-11-02T09:12:closed", outcome
+    )
+
+    # Act
+    second = target.close_resolved(
+        "runner:escalation:57", "runner:claude-login:2026-11-02T09:12:closed", outcome
+    )
+
+    # Assert
+    assert second.to_data() == first.to_data()
+    assert len(github.commented) == 1
+    assert [record.kind for record in records.records(ESCALATION_LOG)].count("escalation.closed") == 1
+
+
+def test_should_refuse_an_escalation_an_agent_opened_when_the_runner_closes_it_by_request_id(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    _seed(records)
+    github = FakeGitHub()
+    target = _target(records, github)
+
+    # Act
+    act = lambda: target.close_resolved(
+        "delivery-manager:escalation:57", "runner:claude-login:2026-11-02T09:12:closed", "cleared"
+    )
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.NOT_OWNER
+    assert github.commented == []
+    assert github.closed == []
+
+
+def test_should_close_nothing_when_no_escalation_holds_the_opening_request_id(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    github = FakeGitHub()
+    target = _target(records, github)
+
+    # Act
+    result = target.close_resolved(
+        "runner:claude-login:2026-11-02T09:12", "runner:claude-login:2026-11-02T09:12:closed", "cleared"
+    )
+
+    # Assert
+    assert result is None
+    assert github.closed == []
