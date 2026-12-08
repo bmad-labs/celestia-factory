@@ -1,6 +1,5 @@
 import logging
 import os
-import re
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
@@ -237,7 +236,7 @@ SETUP_BRANCH = "setup/gitignore-python-and-task-file"
 SETUP_PR_SPEC = ".ai-aftifacts/specs/spec-todo-cli/stories/setup-gitignore-python-and-task-file.md"
 
 
-def _setup_git(worktree, branch=SETUP_BRANCH, changed=(), refs=None):
+def _setup_git(worktree, branch=SETUP_BRANCH, changed=(), refs=None, files=None):
     """A git whose setup worktree holds `branch`, with `origin/main` at the branch point."""
     return RecordingPathsGit(
         repositories={worktree},
@@ -248,6 +247,7 @@ def _setup_git(worktree, branch=SETUP_BRANCH, changed=(), refs=None):
             "origin/main": "m1",
         },
         changed=changed,
+        files=files,
     )
 
 
@@ -295,14 +295,14 @@ def test_should_refuse_cf202_naming_the_spec_when_a_setup_branch_commits_setup_g
     assert "Ticket Tree file" in raised.value.message
     assert "Drop them from the branch without a history rewrite" in raised.value.message
     assert git.path_calls == [(worktree, "origin/main", "HEAD")]
-    assert git.calls == []
+    assert [call for call in git.calls if call[0] == "push"] == []
 
 
 def test_should_name_the_index_removal_when_the_setup_push_is_refused(tmp_path):
     # Arrange
     worktree = tmp_path / "lab-1" / "story-0-1"
     worktree.mkdir(parents=True)
-    git = _setup_git(worktree, changed=(SETUP_PR_SPEC,))
+    git = _setup_git(worktree, changed=(SETUP_PR_SPEC,), files={f"HEAD:{SETUP_PR_SPEC}": "notes\n"})
     target = PushOwnBranchUseCase(
         git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree, branch=SETUP_BRANCH)
     )
@@ -314,10 +314,10 @@ def test_should_name_the_index_removal_when_the_setup_push_is_refused(tmp_path):
     with pytest.raises(FactoryError) as raised:
         act()
     assert SETUP_PR_SPEC in raised.value.message
-    assert f'git rm --cached -- "{SETUP_PR_SPEC}" && git commit' in raised.value.message
+    assert f"git rm --cached -- {SETUP_PR_SPEC}" in raised.value.message
+    assert "git commit -m 'drop the Ticket Tree files from the setup branch'" in raised.value.message
     assert "rebase" not in raised.value.message
     assert "reset" not in raised.value.message
-    assert "The files stay on disk and uncommitted" in raised.value.message
     assert "push again" in raised.value.message
 
 
@@ -332,54 +332,144 @@ SHELL_ENV = {
 
 SECOND_SPEC = ".ai-aftifacts/implementation-artifacts/spec-9-1-second.md"
 SPACED_SPEC = ".ai-aftifacts/specs/spec-todo-cli/spec with space.md"
+RENAMED_SPEC = ".ai-aftifacts/implementation-artifacts/spec-9-9-renamed.md"
+DOLLAR_SPEC = ".ai-aftifacts/specs/spec-$HOME.md"
+BACKTICK_SPEC = ".ai-aftifacts/specs/spec-`id`.md"
 
 
-def _real_setup_branch(tmp_path, commits, offenders):
-    """A real repo on a setup branch, one commit per `commits` entry; returns the product subjects."""
+def _real_setup_branch(tmp_path, base, commits, offenders):
+    """A real repo on a setup branch; `base` lands on `main` first, `commits` on the branch.
+
+    Each commit is `{"write": {path: text}, "delete": (paths,), "move": {old: new}}`. Returns the
+    worktree and the subjects of the commits that touch no offender.
+    """
     origin = make_origin(tmp_path)
     worktree = tmp_path / "work" / "lab-1" / "story-0-1"
     run_git("clone", "--quiet", str(origin), str(worktree))
-    run_git("checkout", "--quiet", "-b", SETUP_BRANCH, "origin/main", cwd=worktree)
-    product = []
-    for paths in commits:
-        for path, text in paths.items():
+    if base:
+        for path, text in base.items():
             (worktree / path).parent.mkdir(parents=True, exist_ok=True)
             (worktree / path).write_text(text)
             run_git("add", "--", path, cwd=worktree)
-        subject = f"add {', '.join(paths)}"
+        run_git("commit", "--quiet", "-m", "seed the tracked paths", cwd=worktree)
+        run_git("push", "--quiet", "origin", "HEAD:main", cwd=worktree)
+        run_git("fetch", "--quiet", "origin", cwd=worktree)
+    run_git("checkout", "--quiet", "-b", SETUP_BRANCH, "origin/main", cwd=worktree)
+    product = []
+    for number, commit in enumerate(commits):
+        touched = set(commit.get("write", {})) | set(commit.get("delete", ()))
+        touched |= set(commit.get("move", {})) | set(commit.get("move", {}).values())
+        for path, text in commit.get("write", {}).items():
+            (worktree / path).parent.mkdir(parents=True, exist_ok=True)
+            (worktree / path).write_text(text)
+            run_git("add", "--", path, cwd=worktree)
+        for path in commit.get("delete", ()):
+            run_git("rm", "--quiet", "--", path, cwd=worktree)
+        for old, new in commit.get("move", {}).items():
+            (worktree / new).parent.mkdir(parents=True, exist_ok=True)
+            run_git("mv", old, new, cwd=worktree)
+        subject = f"change {number}"
         run_git("commit", "--quiet", "-m", subject, cwd=worktree)
-        if not set(paths) & set(offenders):
+        if not touched & set(offenders):
             product.append(subject)
     return worktree, product
 
 
+def _printed_commands(message):
+    """Every git command of the message, in the order it is printed."""
+    return [line.strip() for line in message.splitlines() if line.strip().startswith("git ")]
+
+
 @pytest.mark.parametrize(
-    ("commits", "offenders"),
+    ("base", "commits", "offenders", "expected"),
     [
         (
-            [{SETUP_PR_SPEC: "# Plan\n"}, {".gitignore": "*.pyc\n"}],
+            {},
+            [{"write": {SETUP_PR_SPEC: "# Plan\n"}}, {"write": {".gitignore": "*.pyc\n"}}],
             (SETUP_PR_SPEC,),
+            {SETUP_PR_SPEC},
         ),
         (
-            [{"config/stack.toml": "stack\n"}, {SETUP_PR_SPEC: "# Plan\n"}],
+            {},
+            [{"write": {"config/stack.toml": "stack\n"}}, {"write": {SETUP_PR_SPEC: "# Plan\n"}}],
             (SETUP_PR_SPEC,),
+            {SETUP_PR_SPEC},
         ),
         (
-            [{SECOND_SPEC: "second\n", SETUP_PR_SPEC: "# Plan\n"}, {".gitignore": "*.pyc\n"}],
+            {},
+            [
+                {"write": {SECOND_SPEC: "second\n", SETUP_PR_SPEC: "# Plan\n"}},
+                {"write": {".gitignore": "*.pyc\n"}},
+            ],
             (SECOND_SPEC, SETUP_PR_SPEC),
+            {SECOND_SPEC, SETUP_PR_SPEC},
         ),
         (
-            [{"config/stack.toml": "stack\n"}, {SPACED_SPEC: "plan\n"}, {".gitignore": "*.pyc\n"}],
+            {},
+            [
+                {"write": {"config/stack.toml": "stack\n"}},
+                {"write": {SPACED_SPEC: "plan\n"}},
+                {"write": {".gitignore": "*.pyc\n"}},
+            ],
             (SPACED_SPEC,),
+            {SPACED_SPEC},
+        ),
+        (
+            {SETUP_PR_SPEC: "# Plan\n"},
+            [{"write": {SETUP_PR_SPEC: "# Plan\n\nnotes\n"}}, {"write": {".gitignore": "*.pyc\n"}}],
+            (SETUP_PR_SPEC,),
+            {SETUP_PR_SPEC},
+        ),
+        (
+            {SETUP_PR_SPEC: "# Plan\n"},
+            [{"delete": (SETUP_PR_SPEC,)}, {"write": {".gitignore": "*.pyc\n"}}],
+            (SETUP_PR_SPEC,),
+            set(),
+        ),
+        (
+            {SETUP_PR_SPEC: "# Plan\n"},
+            [{"move": {SETUP_PR_SPEC: RENAMED_SPEC}}, {"write": {".gitignore": "*.pyc\n"}}],
+            (SETUP_PR_SPEC, RENAMED_SPEC),
+            {RENAMED_SPEC},
+        ),
+        (
+            {},
+            [
+                {"write": {"config/stack.toml": "stack\n"}},
+                {"write": {DOLLAR_SPEC: "plan\n"}},
+                {"write": {".gitignore": "*.pyc\n"}},
+            ],
+            (DOLLAR_SPEC,),
+            {DOLLAR_SPEC},
+        ),
+        (
+            {},
+            [
+                {"write": {"config/stack.toml": "stack\n"}},
+                {"write": {BACKTICK_SPEC: "plan\n"}},
+                {"write": {".gitignore": "*.pyc\n"}},
+            ],
+            (BACKTICK_SPEC,),
+            {BACKTICK_SPEC},
         ),
     ],
-    ids=["spec-first", "spec-last", "two-offenders", "path-with-space"],
+    ids=[
+        "spec-first",
+        "spec-last",
+        "two-offenders",
+        "path-with-space",
+        "spec-modified",
+        "spec-deleted",
+        "spec-renamed",
+        "path-with-dollar",
+        "path-with-backtick",
+    ],
 )
-def test_should_clear_every_offender_and_keep_every_product_commit_when_the_printed_command_runs(
-    tmp_path, commits, offenders
+def test_should_clear_every_offender_and_keep_every_product_commit_when_the_printed_commands_run(
+    tmp_path, base, commits, offenders, expected
 ):
     # Arrange
-    worktree, product = _real_setup_branch(tmp_path, commits, offenders)
+    worktree, product = _real_setup_branch(tmp_path, base, commits, offenders)
     target = PushOwnBranchUseCase(
         GitCliApi(),
         FakeAppToken(),
@@ -390,24 +480,31 @@ def test_should_clear_every_offender_and_keep_every_product_commit_when_the_prin
     act = lambda: target.execute(_request(DEV, SETUP_BRANCH))
     with pytest.raises(FactoryError) as raised:
         act()
-    command = re.search(r"`(git rm --cached -- [^`]+)`", raised.value.message).group(1)
+    commands = _printed_commands(raised.value.message)
 
     # Act
-    removed = subprocess.run(
-        ["bash", "-c", command], cwd=worktree, env=SHELL_ENV, capture_output=True, text=True, check=False
-    )
+    results = [
+        subprocess.run(
+            ["bash", "-c", command],
+            cwd=worktree,
+            env=SHELL_ENV,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        for command in commands
+    ]
     result = target.execute(_request(DEV, SETUP_BRANCH))
 
     # Assert
-    assert removed.returncode == 0, removed.stderr
+    assert [result.returncode for result in results] == [0] * len(results), [
+        result.stderr for result in results
+    ]
     assert result.branch == SETUP_BRANCH
     assert setup_pr_offenders(GitCliApi().changed_paths(worktree, "origin/main", "HEAD")) == ()
     log = run_git("log", "--format=%s", "origin/main..HEAD", cwd=worktree).splitlines()
     assert [subject for subject in product if subject not in log] == []
-    for path in offenders:
-        assert (worktree / path).exists()
-        status = run_git("status", "--porcelain=v1", "-z", "--", path, cwd=worktree).replace("\0", "")
-        assert status == f"?? {path}"
+    assert {path for path in {*offenders} if (worktree / path).exists()} == expected
 
 
 def test_should_push_when_a_setup_branch_touches_product_files_only(tmp_path):

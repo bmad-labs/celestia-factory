@@ -1,4 +1,5 @@
 import logging
+import shlex
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,6 +24,11 @@ PUSHES = "pushes"
 BRANCH_PUSHED = "branch.pushed"
 
 logger = logging.getLogger(__name__)
+
+
+def _quoted(paths: list[str]) -> str:
+    """One shell word per path, so `$`, a backtick, a quote or a space in a name survives the copy."""
+    return " ".join(shlex.quote(path) for path in paths)
 
 
 class PushOwnBranchUseCase:
@@ -96,16 +102,31 @@ class PushOwnBranchUseCase:
         offenders = setup_pr_offenders(self._git.changed_paths(worktree, REMOTE_MAIN_BRANCH, "HEAD"))
         if not offenders:
             return
-        # No history rewrite: the path leaves the index and stays on disk as an untracked file, so
-        # every product commit of the branch survives and the diff stops touching the path.
-        quoted = " ".join(f'"{path}"' for path in offenders)
+        # The index operation depends on the shape: `git rm --cached` clears an added path, while a
+        # modified, deleted or renamed-away one takes `main`'s version back in the index. A rename is
+        # both, so it is cleared as an added new name and restored as a deleted old one.
+        on_head = set(self._git.ls_tree(worktree, "HEAD"))
+        on_main = set(self._git.ls_tree(worktree, REMOTE_MAIN_BRANCH))
+        added = [path for path in offenders if path in on_head and path not in on_main]
+        restored = [path for path in offenders if path not in added]
+        commands = []
+        if added:
+            commands.append(f"git rm --cached -- {_quoted(added)}")
+        if restored:
+            commands.append(f"git restore --source={REMOTE_MAIN_BRANCH} --staged -- {_quoted(restored)}")
+        commands.append("git commit -m 'drop the Ticket Tree files from the setup branch'")
         raise FactoryError(
             ErrorCode.PROTECTED_PATH,
-            f"Ticket Tree files on a setup branch: {', '.join(offenders)}. A setup branch carries "
-            "product files only. Drop them from the branch without a history rewrite: "
-            f"`git rm --cached -- {quoted} && "
-            "git commit -m 'drop the Ticket Tree files from the setup branch'`. "
-            "The files stay on disk and uncommitted; push again.",
+            "\n".join(
+                [
+                    (
+                        f"Ticket Tree files on a setup branch: {', '.join(offenders)}. "
+                        "A setup branch carries product files only."
+                    ),
+                    "Drop them from the branch without a history rewrite, then push again:",
+                    *(f"  {command}" for command in commands),
+                ]
+            ),
         )
 
     def _write_push(self, request: PushBranchRequest, worktree: Path, sha: str) -> None:

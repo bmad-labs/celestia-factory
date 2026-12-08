@@ -60,10 +60,12 @@ def test_should_end_the_before_code_section_at_the_build_auto_run_when_the_dev_r
         "commit nothing under `.ai-aftifacts/`",
         "Story Handover Note",
         "`celestia handover write --scope story --story-id <id> --request-id <new id> --text",
-        '--text "$(sed -n \'/^## Implementation Notes/,$p\' "<spec path>")"',
+        '--text "$(awk \'/^## Implementation Notes/{f=1;next} f && /^## /{exit} f\' "<spec path>")"',
         "the guard refuses one (`CF210`)",
-        "the session scratchpad",
+        "scratchpad",
         "capped at 20000 characters",
+        "When the spec holds no `## Implementation Notes` heading",
+        "write one short note from the build plan and say the spec had none",
         "carries product files only",
     ],
 )
@@ -95,22 +97,23 @@ def test_should_read_the_notes_from_the_spec_and_never_from_a_heredoc_when_the_d
 
     # Act
     heredoc = "<<" in before
-    inline = '--text "' in before and "$(sed -n" not in before
+    inline = '--text "' in before and "$(awk" not in before
 
     # Assert
     assert heredoc is False
     assert inline is False
 
 
-def test_should_read_the_notes_as_data_when_the_recorded_text_is_read(tmp_path):
+def test_should_read_the_notes_as_data_and_stop_at_the_next_heading_when_the_recorded_text_is_read(
+    tmp_path,
+):
     # Arrange
     spec = tmp_path / "spec-1-2.md"
-    notes = (
-        "## Implementation Notes\n\nIt's a note with a `backtick`, $VAR and a line below.\nEOF\nlast line\n"
-    )
-    spec.write_text("---\ntitle: x\n---\n\n# Story\n\n" + notes, encoding="utf-8")
+    notes = "\nIt's a note with a `backtick`, $VAR and a line below.\nEOF\nlast line\n"
+    tail = "\n## Verification\n\n" + "gate line\n" * 3000 + "\n## Review Findings\n\nrest\n"
+    spec.write_text("---\ntitle: x\n---\n\n# Story\n\n## Implementation Notes\n" + notes + tail)
     before = section("## Before you code", DEV_SKILL)
-    form = re.search(r'--text ("\$\(sed[^\n]+\)")', before).group(1).replace("<spec path>", f'"{spec}"')
+    form = re.search(r'--text ("\$\(awk[^\n]+\)")', before).group(1).replace("<spec path>", f'"{spec}"')
 
     # Act
     recorded = subprocess.run(
@@ -121,6 +124,7 @@ def test_should_read_the_notes_as_data_when_the_recorded_text_is_read(tmp_path):
     assert recorded.returncode == 0, recorded.stderr
     # A command substitution always drops the trailing newline; the notes' text is otherwise exact.
     assert recorded.stdout == notes.rstrip("\n")
+    assert "## Verification" not in recorded.stdout
 
 
 @pytest.mark.parametrize(
