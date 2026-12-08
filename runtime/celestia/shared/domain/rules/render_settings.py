@@ -129,20 +129,18 @@ def _broken_status_line(status_line: Any) -> list[str]:
 
 
 def _runs_command(hooks: Any, event: str, command: str, timeout: int) -> bool:
+    """True when `event` holds exactly one entry, with one hook that names `command` and its timeout."""
     entries = hooks.get(event) if isinstance(hooks, dict) else None
-    if not isinstance(entries, list):
+    if not isinstance(entries, list) or len(entries) != 1:
         return False
-    for entry in entries:
-        if not isinstance(entry, dict) or not isinstance(entry.get("hooks"), list):
-            continue
-        if any(
-            isinstance(hook, dict)
-            and command in str(hook.get("command", ""))
-            and hook.get("timeout") == timeout
-            for hook in entry["hooks"]
-        ):
-            return True
-    return False
+    entry = entries[0]
+    if not isinstance(entry, dict) or not isinstance(entry.get("hooks"), list):
+        return False
+    hook_list = entry["hooks"]
+    if len(hook_list) != 1 or not isinstance(hook_list[0], dict):
+        return False
+    hook = hook_list[0]
+    return command in str(hook.get("command", "")) and hook.get("timeout") == timeout
 
 
 def _json_text(value: str) -> str:

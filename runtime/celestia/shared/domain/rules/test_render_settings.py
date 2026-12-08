@@ -485,6 +485,23 @@ def test_should_name_the_permission_request_hook_when_its_timeout_is_not_five():
     ]
 
 
+def test_should_name_the_permission_request_hook_when_the_file_lists_it_twice():
+    # Arrange
+    hooks = json.loads(json.dumps(GOOD["hooks"]))
+    duplicate = json.loads(json.dumps(hooks["PermissionRequest"][0]))
+    duplicate["hooks"][0]["timeout"] = 1
+    hooks["PermissionRequest"].append(duplicate)
+    settings = {**GOOD, "hooks": hooks}
+
+    # Act
+    result = broken_pins(settings, "n-1")
+
+    # Assert
+    assert result == [
+        "hooks.PermissionRequest must run a command that names celestia-hook permission-request"
+    ]
+
+
 @pytest.mark.parametrize("role", (*SHARED_ROLES, Role.VALIDATOR))
 def test_should_name_the_status_line_and_its_refresh_when_a_shipped_template_is_rendered(role):
     # Arrange

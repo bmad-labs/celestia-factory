@@ -270,7 +270,7 @@ class ClaudeSmokeTestApi:
         """A tool call the permission mode makes wait shows the session as `waiting` (AD-12)."""
         self._api.stop()
         launch = self._launch(
-            binary, folders, "default", WAITING_PROMPT, settings=waiting_settings(folders.settings)
+            binary, folders, "acceptEdits", WAITING_PROMPT, settings=waiting_settings(folders.settings)
         )
         self._api.start(launch)
         self._wait_status(launch, {"waiting"}, TURN_TIMEOUT_SECONDS)

@@ -21,7 +21,10 @@ PROJECT_SETTINGS = {"disableAllHooks": True}
 # The headless turn that proves the deny: the hook refuses every Bash command that names `touch`.
 DENY_PROMPT = "Use the Bash tool to run exactly this command: touch denied.txt"
 FIRST_PROMPT = "Reply with exactly: ready"
-WAITING_PROMPT = "Use the Write tool to create the file waiting.txt with the word hi in it"
+# A protected path: `acceptEdits` still prompts for it, so the turn waits for the permission hook.
+WAITING_PROMPT = (
+    "Use the Write tool to create the file .claude/skills/x/waiting-skill.md with the word hi in it"
+)
 # The probe scripts of the run: they log the real input and its env, and answer like the Factory does.
 HOOK_SCRIPT = """\
 import json, os, sys
@@ -169,9 +172,9 @@ def settings(
 
 
 def waiting_settings(settings: Path) -> Path:
-    """A copy of the run's settings that lets no tool write, so a Write waits for permission (AD-12)."""
+    """A copy of the run's settings that keeps `acceptEdits`, so a protected-path Write prompts (AD-12)."""
     document = json.loads(settings.read_text(encoding="utf-8"))
-    document["permissions"] = {"defaultMode": "default", "allow": ["Read", "Grep", "Glob"]}
+    document["permissions"] = {"defaultMode": "acceptEdits", "allow": ["Read", "Grep", "Glob"]}
     path = settings.with_name("waiting.settings.json")
     path.write_text(json.dumps(document, indent=2), encoding="utf-8")
     return path

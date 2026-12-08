@@ -57,7 +57,7 @@ class FakeSmokeApi:
     def start(self, launch):
         self._launch = launch
         self.started += 1
-        if "waiting.txt" in launch.first_prompt:
+        if "waiting-skill.md" in launch.first_prompt:
             self.queue.append("waiting")
             if self.failing != "permission-request-hook":
                 self._hook(launch, "permission-request", {"session_id": "s", "tool_name": "Write"})

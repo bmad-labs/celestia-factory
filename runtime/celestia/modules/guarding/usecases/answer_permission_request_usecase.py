@@ -7,11 +7,12 @@ the pane, and an error answers `deny` with `CF209` (AD-9).
 
 from celestia.modules.guarding.models.requests.check_tool_use_request import CheckToolUseRequest
 from celestia.modules.guarding.models.responses.hook_decision_response import HookDecisionResponse
+from celestia.modules.guarding.usecases.check_tool_use_usecase import PANE_QUESTION_TOOL
 from celestia.modules.guarding.write_guard import WriteGuard
 from celestia.utils.error_codes import ErrorCode
 
 NOT_ALLOWED_MESSAGE = (
-    "CF201 {tool} needs a permission this Role does not grant; "
+    "CF201 {tool} prompted for a permission this Role does not hold (AD-23); "
     "use a `celestia` command or ask the owning Agent"
 )
 
@@ -24,6 +25,10 @@ class AnswerPermissionRequestUseCase:
 
     def execute(self, request: CheckToolUseRequest) -> HookDecisionResponse:
         try:
+            if request.tool_name == PANE_QUESTION_TOOL:
+                return HookDecisionResponse.permission_deny(
+                    f"{ErrorCode.PANE_QUESTION_DENIED.code} {ErrorCode.PANE_QUESTION_DENIED.message}"
+                )
             if not request.is_write:
                 return HookDecisionResponse.permission_deny(
                     NOT_ALLOWED_MESSAGE.format(tool=request.tool_name)

@@ -59,13 +59,15 @@ class WriteGuard:
     def verdict(self, request: CheckToolUseRequest) -> GuardRefusal | None:
         """The first refused path, or None when every path the write names passes."""
         root = request.worktree_root
+        if root is None or not root.is_absolute():
+            return GuardRefusal(ErrorCode.OUTSIDE_WORKTREE, str(request.worktree))
         branch = self._branch_of(root)
         for path in request.paths():
             named = Path(path)
             # A relative path is written from `cwd`, which may be a subdirectory of the worktree (AD-8).
             located = named if named.is_absolute() else request.worktree / named
-            # Claude Code tells every session to keep temporary files in its own scratchpad (R4).
-            if is_own_scratchpad(located, request.worktree, request.session_id, self._scratchpad_root):
+            # Claude Code names its scratchpad from the worktree it opened, not from a later `cd` (R4).
+            if is_own_scratchpad(located, root, request.session_id, self._scratchpad_root):
                 continue
             if not inside_worktree(root, located):
                 self.report(request, RULE_PROTECTED_PATH, path)
