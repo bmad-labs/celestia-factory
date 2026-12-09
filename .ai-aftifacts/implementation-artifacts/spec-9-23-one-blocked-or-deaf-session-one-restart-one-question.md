@@ -208,3 +208,11 @@ recovery (a proven wake, an ack, or `blocked_session_restart_min` healthy), so t
 `STARTING` ticks; the wake handler rebuilds a deaf key cleared for the same items; a damaged opening
 line is ignored. Gates: `ruff format --check` 1182 files; `ruff check` clean; `pytest` 7343 passed in
 493.18 s; `node --test` 37 pass. `TC-9.23-01` — NOT RUN.
+
+### Round 5
+
+Build commit `86bcc5b28fa26d9268e03fe54fc71ba2142f3d6f`. A `STARTING` tick keeps the deaf key and does
+not count as healthy time, so the deaf restart cap binds; an unparsed closed escalation still reopens its
+owner with the record id as the episode; a `ValueError` from the health read keeps the one-report guard.
+Gates: `ruff format --check` 1182 files; `ruff check` clean; `pytest` 7349 passed in 580.54 s;
+`node --test` 37 pass. `TC-9.23-01` — NOT RUN.
