@@ -253,3 +253,32 @@ On `e3bf3366`:
 ### Open
 
 - UAT `TC-9.21-01` is NOT RUN; no VM in this round.
+
+## Round 5
+
+Head `de84834e` on `story/9-21-a-claim-ends-in-a-dispatch-or-a-visible-refusal`. No merge, no push.
+Rows come from the blind-r4 `/clear` finding, the gap-r4 tests, and the verifier's docs row.
+
+| Row | Result | Change |
+| --- | --- | --- |
+| `/clear` anchor | DONE | The sweep passes the registry's PO `session_id` and `last_stop_at` to `open_obligations`. A current id with no logged start opens the window at the clear time and names the newest start record; a push after the clear settles it; a resume or runner restart with the same id keeps the window. |
+| failed append | DONE | Tests assert no `ParkStoryCommand` on the pass whose move append failed, and exactly one on the next pass, in both the reconcile and story paths. |
+| folded notice | DONE | Tests use a store whose notice lookup misses and whose append folds an existing record; the park proceeds and no second wake is sent, in both paths. |
+| spec AC 5 | DONE | The row now states the PO-session window (newest id, oldest start of it, the `/clear` variant) and names `split` and `new-epic`; decision 1 carries the `/clear` case too. |
+
+Mutations proved each test: ignoring the registry id failed both `/clear` tests; `return` → `pass` on a
+failed move append failed both park-command tests; dropping the folded-notice `return True` failed both
+wake tests. All restored.
+
+### Gates (AGENTS.md section 9, in order)
+
+On `de84834e`:
+
+1. `ruff format --check` — `1182 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7276 passed in 474.61s`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+### Open
+
+- UAT `TC-9.21-01` is NOT RUN; no VM in this round.
