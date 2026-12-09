@@ -18,9 +18,11 @@ from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.constants.branches import (
+    MAIN_BRANCH,
     MERGE_WORKTREE,
     REMOTE_MAIN_BRANCH,
     REMOTE_STAGING_BRANCH,
+    SETUP_BRANCH_PREFIX,
     STAGING_BRANCH,
 )
 from celestia.shared.domain.entities.record import Record
@@ -322,7 +324,7 @@ class SyncStagingHandler:
             pr = None
             if not found and branch is not None:
                 found = self._branch_content_merged(branch)
-            if not found and branch is not None:
+            if not found:
                 pr = self._merged_pr(story.id, branch, head)
                 found = pr is not None
             if found:
@@ -361,11 +363,13 @@ class SyncStagingHandler:
             logger.warning("the setup branch %s did not read: %r", branch, error)
             return False
 
-    def _merged_pr(self, story_id: str, branch: str, head: str) -> int | None:
-        """The merged PR whose head branch is the Story's that brought its commit to `main`, or None.
+    def _merged_pr(self, story_id: str, branch: str | None, head: str) -> int | None:
+        """The merged PR that brought the Story's commit to `main`, or None.
 
-        This is the proof that survives a deleted head branch: GitHub still names the PR of a squash
-        commit. The range starts at the claim's `main` SHA, so no commit before this Story can match.
+        A Setup PR targets `main`, never `staging`, so the proof asks for `main`. It is the proof that
+        survives a deleted head branch: GitHub still names the PR of a merge commit. When the Story has a
+        recorded branch, the PR's head must be it; with no recorded branch, a `setup/` head names the
+        Setup Story. The range starts at the claim's `main` SHA, so no commit before this Story can match.
         """
         if self._github is None:
             return None
@@ -374,11 +378,16 @@ class SyncStagingHandler:
             return None
         try:
             for commit in self._git.commit_ids(self._gate, sha, head):
-                number = self._github.pull_for_commit(commit)
+                number = self._github.pull_for_commit(commit, base=MAIN_BRANCH)
                 if number is None:
                     continue
                 state = self._github.read_pr(number)
-                if state.merged_at is not None and state.head_branch == branch:
+                if state.merged_at is None:
+                    continue
+                if branch is not None:
+                    if state.head_branch == branch:
+                        return number
+                elif state.head_branch.startswith(SETUP_BRANCH_PREFIX):
                     return number
         except (FactoryError, OSError) as error:
             logger.warning("Story %s: the merged PR did not read: %r", story_id, error)
