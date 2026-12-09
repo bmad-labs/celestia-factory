@@ -88,6 +88,10 @@ class FakeGitHub:
         """The merge PR the readiness loop reads; a test seeds one, and None means a sync push."""
         return self.pull
 
+    def merged_pulls_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> tuple[int, ...]:
+        """Every merged PR a test seeds; None means a sync push."""
+        return () if self.pull is None else (self.pull,)
+
     def read_pr(self, number: int) -> PullRequestState:
         return PullRequestState(
             number,

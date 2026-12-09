@@ -117,6 +117,13 @@ class FakeStagingGitHub:
             raise self.pull_error
         return self.pull
 
+    def merged_pulls_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> tuple[int, ...]:
+        self.looked_up.append(sha)
+        self.bases.append(base)
+        if self.pull_error is not None:
+            raise self.pull_error
+        return () if self.pull is None else (self.pull,)
+
     def read_pr(self, number: int) -> PullRequestState:
         self.read.append(number)
         if self.read_error is not None:

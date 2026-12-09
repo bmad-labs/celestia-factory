@@ -354,25 +354,38 @@ class GitHubGhApi:
         )
 
     def pull_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> int | None:
-        """The PR a merged commit came from, into `base`; a sync push lists none, and a 404 is none.
+        """The one PR a merged commit came from, into `base`, chosen for the readiness grade.
 
         The list also holds open and release PRs, so a merge time and the base branch pick the entry; a
-        commit with more than one merged PR answers the newest merge.
+        commit with more than one merged PR answers the newest merge, and a Setup PR when one names it.
         """
-        try:
-            answer = self._json(["api", f"repos/{self._repo}/commits/{sha}/pulls"])
-        except FactoryError as error:
-            if error.error_code is ErrorCode.GITHUB_REJECTED and _not_found(error.message):
-                return None
-            raise
         merged: list[tuple[datetime, int, bool]] = []
-        for entry in answer if isinstance(answer, list) else []:
+        for entry in self._commit_pulls(sha):
             moment, number, setup = _merged_into(entry, base)
             if moment is not None and number is not None:
                 merged.append((moment, number, setup))
         setup_merges = [item for item in merged if item[2]]
         candidates = setup_merges or merged
         return max(candidates, key=lambda item: item[0])[1] if candidates else None
+
+    def merged_pulls_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> tuple[int, ...]:
+        """Every merged PR a commit came from, into `base`; a sync push lists none, and a 404 is none."""
+        found: list[int] = []
+        for entry in self._commit_pulls(sha):
+            moment, number, _ = _merged_into(entry, base)
+            if moment is not None and number is not None:
+                found.append(number)
+        return tuple(found)
+
+    def _commit_pulls(self, sha: str) -> list[Any]:
+        """The pulls GitHub associates with one commit; a 404 answers none."""
+        try:
+            answer = self._json(["api", f"repos/{self._repo}/commits/{sha}/pulls"])
+        except FactoryError as error:
+            if error.error_code is ErrorCode.GITHUB_REJECTED and _not_found(error.message):
+                return []
+            raise
+        return answer if isinstance(answer, list) else []
 
     def find_review(self, number: int, sha: str, body: str) -> Review | None:
         """Only the Factory bot's own review of `sha` is ours; a human or Copilot review is ignored."""

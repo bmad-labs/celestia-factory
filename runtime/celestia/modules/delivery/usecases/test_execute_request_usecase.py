@@ -6880,6 +6880,9 @@ class _MergedSetupPull:
     def pull_for_commit(self, sha, base="staging"):
         return 7
 
+    def merged_pulls_for_commit(self, sha, base="staging"):
+        return (7,)
+
     def read_pr(self, number):
         return self.state
 

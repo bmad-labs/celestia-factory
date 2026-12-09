@@ -61,6 +61,18 @@ def setup_branches(document: Mapping | None) -> dict[str, str]:
     return found
 
 
+def setup_pulls(document: Mapping | None) -> dict[str, int]:
+    """Every `kind: setup` entry's Story id and the PR its Agent opened; a malformed entry is skipped."""
+    found: dict[str, int] = {}
+    for entry in worktree_entries(document):
+        if entry.get("kind") != SETUP:
+            continue
+        story_id, pr = entry.get("story_id"), entry.get("pr")
+        if isinstance(story_id, str) and isinstance(pr, int) and not isinstance(pr, bool):
+            found[story_id] = pr
+    return found
+
+
 def recorded_setup_branch(document: Mapping | None, worktree: Path) -> str | None:
     """The `setup/<slug>` branch this worktree's `kind: setup` entry names, or None."""
     for entry in worktree_entries(document):
