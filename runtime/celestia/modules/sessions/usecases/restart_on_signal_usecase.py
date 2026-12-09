@@ -8,6 +8,7 @@ from celestia.modules.sessions.usecases.notices import send_notice
 from celestia.modules.sessions.usecases.relaunch import RelaunchSession
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.process_api import ProcessApi
+from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.entities.config import TimeoutSettings
 from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.session import Session
@@ -27,7 +28,8 @@ from celestia.shared.domain.repositories.runtime_repository import RuntimeReposi
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.health_digest import DEAF_SESSION_KEY, RESTART_LIMIT_KEY
-from celestia.shared.domain.rules.inbox import notice
+from celestia.shared.domain.rules.inbox import inbox_log, notice, unacked
+from celestia.shared.domain.rules.live_session import is_live
 from celestia.shared.domain.rules.restart_limits import (
     SIGNAL_RESTART,
     restart_reason,
@@ -64,6 +66,7 @@ class RestartOnSignalUseCase:
         stop: StopRepository,
         runtime: RuntimeRepository,
         process: ProcessApi,
+        locks: SessionLockApi,
         relaunch: RelaunchSession,
         records: RecordRepository,
         bus: CommandBus,
@@ -76,6 +79,7 @@ class RestartOnSignalUseCase:
         self._stop = stop
         self._runtime = runtime
         self._process = process
+        self._locks = locks
         self._relaunch = relaunch
         self._records = records
         self._bus = bus
@@ -90,8 +94,11 @@ class RestartOnSignalUseCase:
         self._stuck_restarts: dict[str, int] = {}
         self._last_restart_at: dict[str, datetime] = {}
         self._limit_written: set[str] = set()
+        # The markers name the previous Factory start's counter, which this process does not hold.
+        self._markers_cleared = False
 
     def execute(self, request: RestartSessionsRequest) -> TickResponse:
+        self._clear_restart_limits()
         deployed = self._runtime.deployed()
         record = self._stop.read()
         if deployed is None:
@@ -152,9 +159,25 @@ class RestartOnSignalUseCase:
         settings = self._settings()
         deaf_since = self._deaf_since()
         control = self._control()
-        for entry in self._sessions():
+        sessions = self._sessions()
+        if sessions is None:
+            return record
+        live_ids = {entry.agent_id for entry in sessions}
+        for agent in [name for name in deaf_since if name not in live_ids]:
+            # A session that ended kept its key; the next entry with this id must not inherit it.
+            self._clear_deaf(agent)
+            deaf_since.pop(agent)
+        for entry in sessions:
             if record is not None and record.session(entry.agent_id) is not None:
                 continue
+            if not self._live(entry):
+                # A session that ended itself keeps its last status; it needs no restart.
+                self._clear_deaf(entry.agent_id)
+                continue
+            if entry.agent_id in deaf_since and not self._waiting_items(entry.agent_id):
+                # The Agent acked its work: the wake was answered even though no `WakeAgentCommand` ran.
+                self._clear_deaf(entry.agent_id)
+                deaf_since.pop(entry.agent_id)
             cause = stuck_cause(entry, frozenset(deaf_since))
             if cause is not None:
                 if settings is not None:
@@ -187,7 +210,11 @@ class RestartOnSignalUseCase:
         control: ControlState,
         now: datetime,
     ) -> Shutdown | None:
-        """One step for a stuck session once its cause is old enough, or the one limit marker at the cap."""
+        """One step for a stuck session once its cause is old enough, or the one limit marker at the cap.
+
+        The deploy and Profile causes outrank the cap: a session on an older tree restarts whatever its
+        stuck count says, so the cap counts only restarts the stuck cause itself started.
+        """
         agent = entry.agent_id
         onset = self._stuck_since.setdefault(agent, deaf_since.get(agent, now))
         if not stuck_due(onset, now, settings.blocked_session_restart_min):
@@ -195,19 +222,19 @@ class RestartOnSignalUseCase:
         if control.paused or control.is_held(agent):
             logger.debug("%s: stuck (%s) but the Factory holds it; no restart", agent, cause)
             return record
-        if self._stuck_restarts.get(agent, 0) >= settings.session_restart_cap:
-            self._write_limit(entry, cause, settings.session_restart_cap, now)
-            return record
         try:
             reason = restart_reason(entry, deployed_sha, self._rss_mb(entry), now)
         except (FactoryError, OSError) as error:
             logger.warning("%s: the restart check waits for the next tick: %r", agent, error)
             return record
+        if reason is None and self._stuck_restarts.get(agent, 0) >= settings.session_restart_cap:
+            self._write_limit(entry, cause, settings.session_restart_cap, now)
+            return record
         record = self._with_step(record, entry, reason or SIGNAL_RESTART, deployed_sha, now)
         if reason is None:
             self._stuck_restarts[agent] = self._stuck_restarts.get(agent, 0) + 1
+            self._last_restart_at[agent] = now
         self._stuck_since[agent] = now
-        self._last_restart_at[agent] = now
         return record
 
     def _write_limit(self, entry: Session, cause: str, cap: int, now: datetime) -> None:
@@ -229,14 +256,52 @@ class RestartOnSignalUseCase:
         self._limit_written.add(agent)
 
     def _recover(self, entry: Session) -> None:
-        """A healthy session drops its stuck clock and a stale restart-limit marker."""
+        """A healthy session drops its stuck clock, its deaf key and a stale restart-limit marker."""
         agent = entry.agent_id
         self._stuck_since.pop(agent, None)
         self._limit_written.discard(agent)
+        self._clear_deaf(agent)
         try:
             self._health.remove(f"{RESTART_LIMIT_KEY}{agent}")
         except (FactoryError, OSError) as error:
             logger.warning("%s: the restart-limit problem did not clear: %r", agent, error)
+
+    def _clear_deaf(self, agent_id: str) -> None:
+        """The session is not deaf: no unacked work, no live process, guarded, or no longer idle."""
+        try:
+            self._health.remove(f"{DEAF_SESSION_KEY}{agent_id}")
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the deaf-session problem did not clear: %r", agent_id, error)
+
+    def _clear_restart_limits(self) -> None:
+        """This process holds no restart count, so a marker from the previous Factory start is stale."""
+        if self._markers_cleared:
+            return
+        self._markers_cleared = True
+        try:
+            problems = self._health.problems()
+        except (FactoryError, KeyError, OSError, ValueError) as error:
+            logger.warning("registry/health.json did not read; the restart markers stay: %s", error)
+            return
+        for problem in problems:
+            if problem.key.startswith(RESTART_LIMIT_KEY):
+                self._write(lambda key=problem.key: self._health.remove(key))
+
+    def _waiting_items(self, agent_id: str) -> bool:
+        """True while the Agent still has an unacked item; a read fault keeps the key, not drops it."""
+        try:
+            return bool(unacked(self._records.records(inbox_log(agent_id))))
+        except (FactoryError, KeyError, OSError, ValueError) as error:
+            logger.warning("%s: the inbox did not read; the deaf state stays: %s", agent_id, error)
+            return True
+
+    def _live(self, entry: Session) -> bool:
+        """The registry entry's process still runs; an unreadable answer counts as live."""
+        try:
+            return is_live(entry, self._locks, self._process)
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the liveness check did not read: %r", entry.agent_id, error)
+            return True
 
     def _settings(self) -> TimeoutSettings | None:
         """The waits the stuck path reads; a config that does not read waits for the next tick."""
@@ -320,13 +385,13 @@ class RestartOnSignalUseCase:
         self._attempts.pop(agent_id, None)
         return record.without_session(agent_id)
 
-    def _sessions(self) -> list[Session]:
-        """Every live Agent, shared and Lab: the deploy restarts whatever still runs the old tree."""
+    def _sessions(self) -> list[Session] | None:
+        """Every registry entry, shared and Lab; None when the registry did not read, so no key is dropped."""
         try:
             return list(self._registry.sessions())
         except (FactoryError, OSError) as error:
             logger.warning("the registry did not read, no session restarts: %s", error)
-            return []
+            return None
 
     def _rss_mb(self, entry: Session) -> int | None:
         """The RSS check runs only for a session that still has a Profile with a memory limit."""

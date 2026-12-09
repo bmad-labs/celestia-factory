@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from celestia.modules.control.usecases.fakes import FakeBus, FakeHealth, FakeSnapshots
+from celestia.modules.control.usecases.fakes import FakeBus, FakeHealth, FakeLocks, FakeSnapshots
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.models.requests.restart_sessions_request import RestartSessionsRequest
 from celestia.modules.sessions.usecases.fakes import (
@@ -23,6 +23,7 @@ from celestia.modules.sessions.usecases.restart_on_signal_usecase import (
 )
 from celestia.shared.domain.entities.config import Profile, TimeoutSettings
 from celestia.shared.domain.entities.fakes import SHA, make_session
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.entities.shutdown import (
     Relaunch,
@@ -33,6 +34,7 @@ from celestia.shared.domain.entities.shutdown import (
 )
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.rules.shutdown_notice import shutdown_notice
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.utils.error_codes import ErrorCode
@@ -113,6 +115,8 @@ def _target(
     control=None,
     config=None,
     clock=None,
+    commands=None,
+    records=None,
 ):
     bus = FakeBus()
     bus.failures = [relaunch_failure] if relaunch_failure is not None else []
@@ -121,9 +125,10 @@ def _target(
         FakeRegistry(sessions),
         FakeStops(shutdown),
         FakeRuntime(deployed),
-        FakeProcess(),
+        FakeProcess(commands=commands if commands is not None else {4321: f"claude --session-id {SESSION}"}),
+        FakeLocks(),
         RelaunchSession(bus, HOME, FakeClaudeConfig(transcripts)),
-        FakeRecords(),
+        records or FakeRecords(),
         bus,
         health,
         FakeSnapshots({"control.json": control} if control is not None else {}),
@@ -576,9 +581,14 @@ def test_should_restart_the_od_when_it_waited_on_a_prompt_for_blocked_session_re
 
 def test_should_restart_a_deaf_idle_session_when_its_problem_lasts_blocked_session_restart_min():
     # Arrange
+    records = FakeRecords()
+    records.append(
+        inbox_log("po"),
+        Record.create("runner", "inbox.item", "runner:item:1", {"to": "po", "item": "message"}, NOW),
+    )
     health = FakeHealth()
     health.add("deaf-session:po", "po is idle", NOW - timedelta(minutes=10))
-    target, _, _ = _target([_session(status=SessionStatus.IDLE)], health=health)
+    target, _, _ = _target([_session(status=SessionStatus.IDLE)], health=health, records=records)
 
     # Act
     target.execute(RestartSessionsRequest())
@@ -658,10 +668,116 @@ def test_should_write_one_restart_limit_problem_when_the_cap_is_reached():
 
     # Assert
     assert target._stop.read() is None
+    assert health.added.count("session-restart-limit:po") == 1
     [problem] = health.problems()
     assert problem.key == "session-restart-limit:po"
     assert "restarted it 2 times" in problem.message
+    assert "the last at 2026-11-02T09:20:00" in problem.message
     assert "(blocked-session)" in problem.message
+
+
+def test_should_clear_the_restart_limit_marker_when_a_busy_session_is_working_again():
+    # Arrange
+    health = FakeHealth()
+    health.add("session-restart-limit:po", "the runner restarted it 2 times", NOW)
+    target, _, _ = _target([_session(status=SessionStatus.BUSY)], health=health)
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert health.problems() == []
+
+
+def _deaf_health():
+    health = FakeHealth()
+    health.add("deaf-session:po", "po is idle", NOW - timedelta(minutes=10))
+    return health
+
+
+def test_should_clear_the_deaf_problem_when_the_agent_acked_every_item():
+    # Arrange
+    records = FakeRecords()
+    item = Record.create(
+        "runner", "inbox.item", "runner:item:1", {"to": "po", "item": "message", "ref": "r"}, NOW
+    )
+    records.append(inbox_log("po"), item)
+    records.append(
+        inbox_log("po"),
+        Record.create("po", "inbox.acked", "po:ack:1", {"items": [item.id]}, NOW),
+    )
+    health = _deaf_health()
+    target, _, _ = _target([_session(status=SessionStatus.IDLE)], health=health, records=records)
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert target._stop.read() is None
+    assert health.problems() == []
+
+
+def test_should_clear_the_deaf_problem_of_a_session_that_has_no_registry_entry():
+    # Arrange
+    health = _deaf_health()
+    target, _, _ = _target([], health=health)
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert target._stop.read() is None
+    assert health.problems() == []
+
+
+def test_should_not_restart_a_session_whose_process_is_gone():
+    # Arrange
+    health = _deaf_health()
+    target, _, _ = _target([_session(status=SessionStatus.IDLE)], health=health, commands={})
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert target._stop.read() is None
+
+
+def test_should_clear_a_stale_restart_limit_marker_when_the_runner_starts():
+    # Arrange
+    health = FakeHealth()
+    health.add("session-restart-limit:po", "the runner restarted it 2 times", NOW - timedelta(hours=2))
+    target, _, _ = _target([_session(status=SessionStatus.BLOCKED)], health=health)
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert target._stop.read() is None
+    assert health.problems() == []
+
+
+def test_should_take_the_deploy_restart_at_the_cap_when_the_session_runs_an_older_sha():
+    # Arrange
+    clock = Clock()
+    target, _, health = _target(
+        [_session(status=SessionStatus.BLOCKED)],
+        clock=clock,
+        config=TimeoutSettings(session_restart_cap=1),
+    )
+    target.execute(RestartSessionsRequest())
+    clock.advance(10)
+    target.execute(RestartSessionsRequest())
+    target._stop.clear()
+    target._registry.registered = [_session(runtime_sha="a" * 40, status=SessionStatus.BLOCKED)]
+
+    # Act
+    clock.advance(10)
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    [step] = target._stop.read().sessions
+    assert step.end_reason == "runtime-update"
+    assert health.added.count("session-restart-limit:po") == 0
 
 
 def test_should_not_count_a_runtime_update_restart_as_a_stuck_restart():

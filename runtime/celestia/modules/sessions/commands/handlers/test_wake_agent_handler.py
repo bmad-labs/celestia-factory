@@ -436,7 +436,35 @@ def test_should_keep_the_deaf_clock_when_the_last_rung_starts_the_wake_again():
 
 
 def test_should_clear_the_deaf_clock_when_other_items_wait():
-    # Arrange
+    # Arrange: the full ladder lands last and starts again, so the old clock lives in `_started`.
+    clock, health = Clock(), FakeHealth()
+    records = _records()
+    target = _handler(
+        socket=False,
+        doorbell=FakeDoorbell(NO_BELL),
+        tmux=FakeTmux(),
+        records=records,
+        clock=clock,
+        health=health,
+    )
+    target.execute(WakeAgentCommand("po"))
+    clock.advance(11)
+    target.execute(WakeAgentCommand("po"))
+
+    # Act: other work arrives before the next rung.
+    records.append(
+        inbox_log("po"),
+        Record.create("architect", "inbox.item", "architect:inbox:item-9", {**ITEM}, NOW),
+    )
+    clock.advance(600)
+    target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert health.added == []
+
+
+def test_should_clear_the_deaf_report_when_other_items_wait():
+    # Arrange: the bell landed and the keys stay shut, so the state and the one report survive.
     clock, health = Clock(), FakeHealth()
     records = _records()
     target = _handler(
@@ -448,7 +476,8 @@ def test_should_clear_the_deaf_clock_when_other_items_wait():
         health=health,
     )
     target.execute(WakeAgentCommand("po"))
-    clock.advance(360)
+    clock.advance(601)
+    target.execute(WakeAgentCommand("po"))
 
     # Act
     records.append(
@@ -456,11 +485,105 @@ def test_should_clear_the_deaf_clock_when_other_items_wait():
         Record.create("architect", "inbox.item", "architect:inbox:item-9", {**ITEM}, NOW),
     )
     target.execute(WakeAgentCommand("po"))
-    clock.advance(300)
+    cleared = dict(health.open)
+    clock.advance(600)
     target.execute(WakeAgentCommand("po"))
 
     # Assert
-    assert health.added == []
+    assert cleared == {}
+    assert health.added == ["deaf-session:po", "deaf-session:po"]
+
+
+def test_should_clear_the_deaf_session_problem_when_nothing_waits():
+    # Arrange
+    health = FakeHealth()
+    health.add("deaf-session:po", "po is idle", NOW)
+    records = _records()
+    target = _handler(records=records, health=health)
+    _ack(records, *records.records(inbox_log("po")))
+
+    # Act
+    target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert health.open == {}
+
+
+def test_should_name_the_last_proven_wake_when_a_later_wake_goes_deaf():
+    # Arrange
+    clock, health = Clock(), FakeHealth()
+    records = _records()
+    target = _handler(records=records, clock=clock, health=health)
+    target.execute(WakeAgentCommand("po"))
+    _ack(records, *records.records(inbox_log("po")))
+    target.execute(WakeAgentCommand("po"))
+    records.append(
+        inbox_log("po"),
+        Record.create("architect", "inbox.item", "architect:inbox:item-9", {**ITEM}, NOW),
+    )
+    target.execute(WakeAgentCommand("po"))
+
+    # Act
+    clock.advance(600)
+    target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert health.added == ["deaf-session:po"]
+    assert (
+        health.open["deaf-session:po"].message
+        == "po is idle; its wake w-1 is still unproven after 10 minutes"
+    )
+
+
+def test_should_clear_the_deaf_session_problem_when_the_session_is_no_longer_idle():
+    # Arrange
+    health = FakeHealth()
+    health.add("deaf-session:po", "po is idle", NOW)
+    target = _handler(agents=FakeAgents("waiting"), health=health)
+
+    # Act
+    target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert health.open == {}
+
+
+def test_should_clear_the_deaf_session_problem_when_the_session_ended():
+    # Arrange
+    health = FakeHealth()
+    health.add("deaf-session:po", "po is idle", NOW)
+    target = _handler(sessions=[], health=health)
+
+    # Act
+    target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert health.open == {}
+
+
+def test_should_write_one_deaf_session_problem_when_no_rung_ever_lands(caplog):
+    # Arrange
+    clock, health = Clock(), FakeHealth()
+    target = _handler(
+        socket=False,
+        doorbell=FakeDoorbell(NO_BELL),
+        tmux=FakeTmux(prompt="❯ half a question"),
+        clock=clock,
+        health=health,
+    )
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        target.execute(WakeAgentCommand("po"))
+        for _ in range(3):
+            clock.advance(120)
+            target.execute(WakeAgentCommand("po"))
+        clock.advance(240)
+        target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert health.added == ["deaf-session:po"]
+    assert caplog.text.count("reached no rung") == 1
 
 
 def test_should_type_nothing_when_the_agent_is_held():

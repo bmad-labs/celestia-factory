@@ -98,13 +98,14 @@ class WakeAgentHandler:
         # The last wake the handler proved, and the one health write per deaf cycle (D31).
         self._last_proven: dict[str, str] = {}
         self._reported: set[str] = set()
-        # A wake that reached no rung logs once, not on every tick of its ladder.
-        self._no_rung_logged: set[str] = set()
+        # A wake that reached no rung logs once per Agent and item set, not on every tick of its ladder.
+        self._no_rung_logged: dict[str, frozenset[str]] = {}
 
     def execute(self, command: WakeAgentCommand) -> WakePresenter:
         entry = self._entry(command.agent_id)
         if entry is None:
             self._states.pop(command.agent_id, None)
+            self._forget(command.agent_id)
             logger.info("%s: no session to wake", command.agent_id)
             return WakePresenter(command.agent_id)
         pin = self._pin()
@@ -128,6 +129,7 @@ class WakeAgentHandler:
             return WakePresenter(entry.agent_id)
         if status != SessionStatus.IDLE:
             logger.debug("%s: status %s, no wake", entry.agent_id, status)
+            self._forget(entry.agent_id)
             return WakePresenter(entry.agent_id, state.wake_id if state is not None else None)
         control = self._control()
         kinds = self._kinds(waiting)
@@ -142,6 +144,10 @@ class WakeAgentHandler:
             self._forget(entry.agent_id)
             state = None
         now = self._now()
+        started = self._started.get(entry.agent_id)
+        if state is None and (started is None or started[0] != item_ids):
+            # A new item set starts its deaf clock at the first attempt, even when no rung lands.
+            self._started[entry.agent_id] = (item_ids, now)
         first_sent_at = self._first_sent(entry.agent_id, state, item_ids, now)
         self._report_deaf(entry, first_sent_at, now)
         if state is not None and now - state.sent_at < self._proof_window:
@@ -162,8 +168,8 @@ class WakeAgentHandler:
             if self._send(rung, entry, line, control):
                 self._states[entry.agent_id] = WakeState(wake_id, rung, item_ids, now, first_sent_at)
                 return WakePresenter(entry.agent_id, wake_id, rung)
-        if wake_id not in self._no_rung_logged:
-            self._no_rung_logged.add(wake_id)
+        if self._no_rung_logged.get(entry.agent_id) != item_ids:
+            self._no_rung_logged[entry.agent_id] = item_ids
             logger.warning("%s: wake %s reached no rung", entry.agent_id, wake_id)
         return WakePresenter(entry.agent_id, wake_id)
 
@@ -208,7 +214,7 @@ class WakeAgentHandler:
         """A proven wake, no waiting item, or other work ends the deaf cycle and clears its problem."""
         self._started.pop(agent_id, None)
         self._reported.discard(agent_id)
-        self._no_rung_logged.clear()
+        self._no_rung_logged.pop(agent_id, None)
         try:
             self._health.remove(f"{DEAF_SESSION_KEY}{agent_id}")
         except (FactoryError, OSError) as error:
