@@ -1687,31 +1687,96 @@ def test_should_open_one_owner_escalation_when_a_limit_marker_and_rows_share_the
     assert "overdue row(s)" in command.question
 
 
-def test_should_open_a_new_owner_escalation_when_the_first_is_closed():
-    # Arrange: the closed question belongs to an older episode of the same owner.
-    records, clock, sessions, items = _three_overdue_items()
-    old_episode = request_key("owner:delivery-manager:item:old:202001010000", "escalation")
-    first = _opened(old_episode, NOW - timedelta(minutes=20))
-    records.seed("escalations.jsonl", first)
-    records.seed(
-        "escalations.jsonl",
-        Record.create(
-            "runner",
-            "escalation.closed",
-            f"runner:escalation-closed:{first.id}:owner",
-            {"escalation_id": first.id, "outcome": "the User kept it"},
-            NOW - timedelta(minutes=10),
-        ),
+def test_should_name_the_overdue_rows_when_the_restart_limit_opens_the_question():
+    # Arrange: the owner has a marker and one overdue row still inside its first ring.
+    item = _unacked_item(NOW - timedelta(minutes=40), item_id="asmoday-a")
+    key = f"item:{item.id}"
+    deadline = NOW - timedelta(minutes=30)
+    one_ring = Record.create(
+        "runner",
+        OBLIGATION_RECORD,
+        request_key(key, "1"),
+        {
+            "obligation": key,
+            "owner": "delivery-manager",
+            "opened_by": item.id,
+            "deadline": deadline.isoformat(timespec="seconds").replace("+00:00", "Z"),
+            "action": "rering",
+            "attempt": 1,
+        },
+        NOW - timedelta(minutes=2),
     )
+    records = FakeRecords({inbox_log("delivery-manager"): [item], "obligations.jsonl": [one_ring]})
+    clock = FakeClock(
+        NOW,
+        {NOW - timedelta(minutes=40): timedelta(minutes=40), deadline: timedelta(minutes=30)},
+    )
+    health = FakeHealth(
+        [
+            HealthProblem(
+                "session-restart-limit:delivery-manager",
+                "delivery-manager: the runner restarted it 2 times; the restart limit is reached "
+                "(blocked-session)",
+                NOW,
+            )
+        ]
+    )
+    sessions = (make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid", 1, display_name="ASMODAY"),)
     bus = FakeBus()
-    target = _target(records, clock, sessions=sessions, bus=bus)
-    first_row = min(f"item:{item.id}" for item in items)
-    episode = f"{first_row[:12]}:{NOW - timedelta(minutes=40):%Y%m%d%H%M}"
+    target = _target(records, clock, sessions=sessions, health=health, bus=bus)
 
     # Act
     target.execute(SweepObligationsRequest())
 
     # Assert
     [command] = _owner_commands(bus)
-    assert command.request_id == request_key(f"owner:delivery-manager:{episode}", "escalation")
-    assert command.request_id != first.request_id
+    assert key in command.question
+
+
+def test_should_not_record_the_escalation_when_an_owner_question_is_already_open():
+    # Arrange
+    records, clock, sessions, _ = _three_overdue_items()
+    records.seed(
+        "escalations.jsonl",
+        _opened("runner:obligation:owner:delivery-manager:old:escalation", NOW - timedelta(minutes=20)),
+    )
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert _owner_commands(bus) == []
+    assert [record for record in _overdue_records(records) if record.fields["action"] == "escalation"] == []
+
+
+def test_should_open_a_new_owner_question_when_the_first_is_closed_and_the_rows_stay_overdue():
+    # Arrange
+    records, clock, sessions, _ = _three_overdue_items()
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+    target.execute(SweepObligationsRequest())
+    [first] = _owner_commands(bus)
+    opened = _opened(first.request_id, NOW)
+    records.seed("escalations.jsonl", opened)
+    records.seed(
+        "escalations.jsonl",
+        Record.create(
+            "runner",
+            "escalation.closed",
+            f"runner:escalation-closed:{opened.id}:owner",
+            {"escalation_id": opened.id, "outcome": "the User kept it"},
+            NOW + timedelta(minutes=1),
+        ),
+    )
+    bus.commands.clear()
+
+    # Act
+    clock.advance(60)
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [second] = _owner_commands(bus)
+    assert second.request_id != first.request_id
+    assert "overdue row(s)" in second.question

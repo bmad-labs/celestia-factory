@@ -129,7 +129,9 @@ class WakeAgentHandler:
             return WakePresenter(entry.agent_id)
         if status != SessionStatus.IDLE:
             logger.debug("%s: status %s, no wake", entry.agent_id, status)
-            self._forget(entry.agent_id)
+            if status is not None:
+                # A known blocked or waiting session is not deaf; an unread status keeps the evidence.
+                self._forget(entry.agent_id)
             return WakePresenter(entry.agent_id, state.wake_id if state is not None else None)
         control = self._control()
         kinds = self._kinds(waiting)
@@ -146,8 +148,10 @@ class WakeAgentHandler:
         now = self._now()
         started = self._started.get(entry.agent_id)
         if state is None and (started is None or started[0] != item_ids):
-            # A new item set starts its deaf clock at the first attempt, even when no rung lands.
+            # A new item set starts its deaf clock at the first attempt, even when no rung lands, and
+            # may report again: the old cycle's one write does not silence the new one (D31).
             self._started[entry.agent_id] = (item_ids, now)
+            self._reported.discard(entry.agent_id)
         first_sent_at = self._first_sent(entry.agent_id, state, item_ids, now)
         self._report_deaf(entry, first_sent_at, now)
         if state is not None and now - state.sent_at < self._proof_window:

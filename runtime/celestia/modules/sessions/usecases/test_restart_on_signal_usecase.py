@@ -780,6 +780,120 @@ def test_should_take_the_deploy_restart_at_the_cap_when_the_session_runs_an_olde
     assert health.added.count("session-restart-limit:po") == 0
 
 
+def test_should_give_a_recovered_session_a_second_restart_episode():
+    # Arrange
+    clock = Clock()
+    target, _, health = _target(
+        [_session(status=SessionStatus.BLOCKED)],
+        clock=clock,
+        config=TimeoutSettings(session_restart_cap=1),
+    )
+    target.execute(RestartSessionsRequest())
+    clock.advance(10)
+    target.execute(RestartSessionsRequest())
+    target._stop.clear()
+    target._registry.registered = [_session(status=SessionStatus.IDLE)]
+
+    # Act
+    target.execute(RestartSessionsRequest())
+    target._registry.registered = [_session(status=SessionStatus.BLOCKED)]
+    target.execute(RestartSessionsRequest())
+    clock.advance(10)
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    [step] = target._stop.read().sessions
+    assert step.end_reason == "signal-restart"
+    assert health.added.count("session-restart-limit:po") == 0
+
+
+def test_should_clear_the_restart_limit_marker_of_a_session_that_ended_mid_run():
+    # Arrange
+    health = FakeHealth()
+    target, _, _ = _target([_session(status=SessionStatus.IDLE)], health=health)
+    target.execute(RestartSessionsRequest())
+
+    # Act
+    health.add("session-restart-limit:po", "the runner restarted it 2 times", NOW)
+    target._registry.registered = []
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert health.problems() == []
+
+
+class FlakyHealth(FakeHealth):
+    """The first `problems` read fails, as one transient file fault does."""
+
+    def __init__(self):
+        super().__init__()
+        self.fail = True
+
+    def problems(self):
+        if self.fail:
+            self.fail = False
+            raise OSError("health did not read")
+        return super().problems()
+
+
+def test_should_clear_the_restart_markers_after_a_health_read_fault():
+    # Arrange
+    health = FlakyHealth()
+    health.add("session-restart-limit:po", "the runner restarted it 2 times", NOW)
+    target, _, _ = _target([_session(status=SessionStatus.BLOCKED)], health=health)
+
+    # Act
+    target.execute(RestartSessionsRequest())
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert health.problems() == []
+
+
+def test_should_not_restart_a_dead_session_that_still_has_an_unacked_item():
+    # Arrange
+    records = FakeRecords()
+    records.append(
+        inbox_log("po"),
+        Record.create("runner", "inbox.item", "runner:item:1", {"to": "po", "item": "message"}, NOW),
+    )
+    health = _deaf_health()
+    clock = Clock()
+    target, _, _ = _target(
+        [_session(status=SessionStatus.IDLE)],
+        health=health,
+        records=records,
+        clock=clock,
+        commands={},
+    )
+
+    # Act
+    target.execute(RestartSessionsRequest())
+    clock.advance(10)
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert target._stop.read() is None
+
+
+def test_should_clear_the_deaf_key_when_a_busy_session_is_working_again():
+    # Arrange: the item still waits, so only the non-idle status decides the key.
+    records = FakeRecords()
+    records.append(
+        inbox_log("po"),
+        Record.create("runner", "inbox.item", "runner:item:1", {"to": "po", "item": "message"}, NOW),
+    )
+    health = FakeHealth()
+    health.add("deaf-session:po", "po is idle", NOW)
+    target, _, _ = _target([_session(status=SessionStatus.BUSY)], health=health, records=records)
+
+    # Act
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert health.problems() == []
+
+
 def test_should_not_count_a_runtime_update_restart_as_a_stuck_restart():
     # Arrange
     clock = Clock()
