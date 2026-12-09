@@ -538,6 +538,21 @@ def test_should_name_the_last_proven_wake_when_a_later_wake_goes_deaf():
     )
 
 
+def test_should_keep_the_deaf_key_when_the_session_is_blocked():
+    # Arrange: a blocked session is the stuck condition; only its key disappearance would reset
+    # the restart count in `RestartOnSignalUseCase`.
+    health = FakeHealth()
+    health.add("deaf-session:po", "po is idle", NOW)
+    target = _handler(agents=FakeAgents("blocked"), health=health)
+
+    # Act
+    target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert "deaf-session:po" in health.open
+    assert health.removed == []
+
+
 def test_should_keep_the_deaf_session_problem_when_the_session_waits_on_a_prompt():
     # Arrange: a blocked or waiting status is the stuck condition, not a recovery.
     health = FakeHealth()
