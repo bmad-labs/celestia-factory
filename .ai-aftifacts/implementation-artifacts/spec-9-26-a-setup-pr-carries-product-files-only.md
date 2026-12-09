@@ -200,3 +200,56 @@ every claim (seven-day Claude window at 90%, `claims-stopped`, reason `plan`), s
 Run folder `tests/uat/run/2026-12-08-04/` holds the evidence (`02-budget.json`, `05-issue-168.json`,
 `01-status-auth.txt`); the report is `uat-9-26-run1.md`. The User lifted the budget block on 2026-12-09 and the
 case is re-run in the batched UAT pass.
+
+### Setup merge proof (UAT run `2026-12-09-10`, scenario 2)
+
+The UAT showed the remaining hole. A Setup PR targets `main` and the User merged it with a normal merge
+commit. The sync's merged-PR probe accepted only a PR whose **base** was `staging`, and
+`SyncStagingHandler._merged_pr` asked only when `worktrees.json` still held the Story's branch. With no
+`done` and no `merged`, the Story stayed `validating` and held the Lab.
+
+The fix is at `7055654a`:
+
+- `GitHubApi.pull_for_commit(sha, base=STAGING_BRANCH)` takes the PR's base. The default keeps the
+  readiness grade on `staging`; `GitHubGhApi` filters the associated PRs by that base, and prefers a
+  `setup/` head before choosing the newest merge.
+- `GitHubApi.merged_pulls_for_commit(sha, base)` answers every merged candidate, so one foreign PR does
+  not hide the Story's own PR for the same commit.
+- `SyncStagingHandler._merged_pr` builds `pushed: sha → Story id` from every `branch.pushed` record. It
+  closes a Story on its recorded PR number (written at `agent.pr.open`), or on a merged PR whose head
+  equals the Story's branch (from `worktrees.json` or its newest push), or whose head SHA is one only
+  that Story pushed. A SHA shared by two Stories names neither. The PR-number write is best-effort: a
+  store fault is logged and the open still answers the PR number, so the next sync recovers it.
+- A `worktrees.json` read fault (`readable` False) skips the PR proof for that sync. A Story already
+  `merged` skips the probe.
+
+Tests, written and run red before the fix:
+
+| Test | File |
+| --- | --- |
+| `test_should_write_one_done_and_merged_when_a_setup_pr_merged_into_main_with_a_merge_commit` | `modules/delivery/commands/handlers/test_sync_staging_handler.py` |
+| `test_should_find_the_merged_setup_pr_when_only_the_push_record_names_its_branch` | same |
+| `test_should_not_take_another_setup_storys_merged_pr` | same |
+| `test_should_close_neither_story_when_two_stories_record_one_sha` | same |
+| `test_should_check_every_merged_pull_when_one_names_the_story` | same |
+| `test_should_close_on_the_recorded_pr_when_no_branch_or_sha_matches` | same |
+| `test_should_not_take_a_merged_pr_whose_head_is_not_a_setup_branch` | same |
+| `test_should_not_take_a_closed_unmerged_pr_as_the_setup_merge` | same |
+| `test_should_not_take_a_merged_pr_into_staging_for_a_setup_story` | same |
+| `test_should_skip_the_merged_pr_probe_when_worktrees_json_did_not_read` | same |
+| `test_should_skip_the_merged_pr_probe_when_the_run_is_already_merged` | same |
+| `test_should_take_the_merged_pr_when_its_head_branch_was_renamed_after_the_push` | same |
+| `test_should_take_the_merged_pr_when_a_newer_push_names_another_branch` | same |
+| `test_should_take_the_merged_pr_when_the_worktree_record_is_stale` | same |
+| `test_should_record_the_pr_number_in_the_storys_worktree_entry` | `modules/github_writes/usecases/test_open_pr_usecase.py` |
+| `test_should_answer_the_pr_number_when_the_worktree_store_fails_to_record_it` | same |
+| `test_should_answer_every_merged_pull_into_the_base_when_a_commit_lists_two` | `shared/api/impl/test_github_gh_api.py` |
+| `test_should_choose_the_setup_head_over_a_later_pr_when_both_name_the_commit` | same |
+| `test_should_ask_for_the_staging_base_when_the_readiness_grade_reads_the_pull` | `modules/delivery/usecases/test_grade_readiness_usecase.py` |
+
+Gates at `68c60e1f`, in `AGENTS.md` section 9 order:
+
+1. `ruff format --check` — `1186 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7487 passed in 501.13s`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.

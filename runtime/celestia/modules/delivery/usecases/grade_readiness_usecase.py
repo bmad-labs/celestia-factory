@@ -16,7 +16,7 @@ from celestia.shared.common.utils.with_token import with_token
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.github_api import GitHubApi
-from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
+from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH, STAGING_BRANCH
 from celestia.shared.domain.constants.timings import READINESS_SETTLE_WINDOW
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.repositories.blueprint_repository import BlueprintRepository
@@ -150,7 +150,7 @@ class GradeReadinessUseCase:
             if not all_results_present(expected, results):
                 return None
         try:
-            pull = self._github.pull_for_commit(staging_sha)
+            pull = self._github.pull_for_commit(staging_sha, base=STAGING_BRANCH)
         except FactoryError as error:
             logger.warning(
                 "readiness of %s: GitHub did not answer the pull request (%s); the next loop retries",
