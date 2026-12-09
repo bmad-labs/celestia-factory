@@ -2,36 +2,35 @@
 
 Goal: fix the 2026-12-08 journey findings (Stories 9.21–9.28), then pass RETRO-9-05 with a journey re-run
 from the same reset.
-Done: 9.15–9.20 (D9). **9.26 built and merged** into `feat/epic-9-reliability` (`02b26551`); code head
-`d57c3452`, gates 7222 passed, four review rounds, UAT attempt 1 NOT RUN (plan guard at 90%), attempt 2 running
-on `factory-lab`, run folder `tests/uat/run/2026-12-09-01/`.
-In progress: 9.27 gates + review (`0caf001f`, branch `story/9-27-no-agent-waits-on-a-permission-prompt`).
-Remaining: 9.27, 9.21, 9.23, 9.28, 9.22, 9.24, 9.25 (this order), then the batched UAT pass and the journey.
-Branch / head: `feat/epic-9-reliability` @ `df05a1ca` (merge worktree
-`$TMPDIR/celestia-merge-9-26` holds it; the main checkout is on the 9.27 Story branch). `main` untouched;
-nothing pushed to `origin`.
-Blockers: none. The User lifted the plan-budget block on 2026-12-09 and allows unlimited budget.
-Open decisions: none.
-Open for the user to confirm: none.
-User answers recorded: autonomy — commit each verified Story and merge it into `feat/epic-9-reliability`
-without asking (no push, no `main`), 2026-12-08; C1 = option B (ring the sender once), 2026-12-08; C2/C3 design
-rows approved, 2026-12-08; scratch-repo reset approved per UAT run; budget block lifted, 2026-12-09.
-Agents alive: see the leader's report; none carried between Stories.
-Next: close 9.27 (gates, review, fix rounds), then build 9.21 from its approved plan.
-Updated: 2026-12-09 at `df05a1ca`.
+Done and merged into `feat/epic-9-reliability`: 9.26 (`02b26551`), 9.25 (`0afcdaee`), 9.27 (`13e6c270`),
+9.22 (`975bd35e`), 9.24 (`94987145`), 9.28 (`baafb5dd`). 9.15–9.20 were already done.
+In progress: 9.21 round 2 (branch `story/9-21-…` at `85113efd` + a fresh builder finishing A1–A11).
+Remaining: 9.21, then 9.23 (planned, build on 9.21), then the batched UAT pass and the journey gate.
+Branch / head: `feat/epic-9-reliability` @ `baafb5dd` in the merge worktree `$TMPDIR/celestia-merge-9-26`;
+the main checkout holds the 9.27 Story branch. `main` untouched; nothing pushed to `origin`.
+Blockers: none. The Claude seven-day plan window resets at 2026-12-09T11:00Z; a timed resume is set for 11:05Z
+(`aut_2584ccf6e001tHAmoRx3jE0n5B`) to run the batched UATs and the journey.
+Open decisions: **E9-6** (unit vs plan-wide setup dependency) — the User's call. The design-corrections
+proposal `sprint-change-proposal-2026-12-09-epic-9-design-corrections.md` holds 9 detail rows (R1–R9) and E9-6
+as R10; none applied.
+Open for the user to confirm: none beyond E9-6 and the proposal.
+User answers recorded: autonomy (commit + merge per Story, no push), C1 = B, C2/C3 approved, budget block lifted,
+batched UAT after the reset (2026-12-09).
+Agents alive: the 9.21 builder (`builder-9-21-r2`); none carried between Stories.
+Next: close 9.21, build 9.23, run the epic gates, then the UAT batch and the journey.
+Updated: 2026-12-09 at `baafb5dd`.
 
 ## Environment
 
 Skill version: `bmad-leader` local copy under `.agents/skills/bmad-leader`. Agent config: `.leader.json` preset
 `deepseek-balanced`, harness `opencode` (Phase split).
 Host: macOS on AC power, repo at `/Users/tannt/Work/GIT/Personal/Sources/celestia-factory`. Timezone `+07`.
-Shell and tools: zsh; BSD userland on the host. Python 3.14 through `uv`, Node 26 for the installer gate.
+Shell and tools: zsh; BSD userland. Python 3.14 through `uv`, Node 26 for the installer gate.
 Credentials: never printed or copied. The guest holds its own Claude key and GitHub App key.
-In use: `factory-lab` at `192.168.64.50`; host relay `127.0.0.1:8011` (`cua-vm`); tmux server `celestia`
-inside the guest. One VM user at a time.
+In use: `factory-lab` at `192.168.64.50` (off now); host relay `127.0.0.1:8011`; tmux server `celestia` in the guest.
 Missing tools: none known; a guest CI check-run read answers 403 (read CI from Factory records).
-Shared resources: the main working tree — one Story builder at a time; a per-Story worktree where the leader
-merged 9.26; `factory-lab` — one UAT Runner at a time; `tests/uat/run/<date>-<nn>/` — the run that creates it.
-The Factory's Claude plan window: guard `claims-stopped` at 90% on 2026-12-08; the User lifted it 2026-12-09.
+Shared resources: one Story builder per worktree; `factory-lab` one UAT Runner at a time; each `tests/uat/run/`
+folder belongs to the run that creates it.
+Factory plan window: guard `claims-stopped` at 90% on 2026-12-08; resets 2026-12-09T11:00Z; the daily budget is not
+the cause. The User lifted the daily budget block and approved the batched UAT after the reset.
 Guest tree sync, VM commands and UAT harness facts: AGENTS.md section 15.
-Zsh: never put `==` at the start of a word in an `echo`; pass ssh options through a helper script.
