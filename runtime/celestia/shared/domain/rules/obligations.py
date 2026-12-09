@@ -568,6 +568,15 @@ def _with_unsettled_turns(
     return tuple(changed)
 
 
+def overdue_rows(obligations: Iterable[Obligation], settings: TimeoutSettings, clock) -> frozenset[str]:
+    """Every row past its deadline in awake time, whether or not it has an action this pass.
+
+    The sweep names all of them in one owner question, so a row still inside its ring window or waiting
+    for the next loop is not lost from the question (AC 4).
+    """
+    return frozenset(row.key for row in obligations if _overdue(row, settings, clock))
+
+
 def _overdue(row: Obligation, settings: TimeoutSettings, clock) -> bool:
     return clock.awake_since(row.opened_at).total_seconds >= (row.deadline - row.opened_at).total_seconds()
 

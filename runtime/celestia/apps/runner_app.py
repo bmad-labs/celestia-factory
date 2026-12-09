@@ -619,6 +619,7 @@ def build_runner(
         stop,
         runtime,
         outside.process,
+        sessions.locks,
         RelaunchSession(bus, home, sessions.claude_config),
         records,
         bus,
