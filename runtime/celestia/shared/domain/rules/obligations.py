@@ -100,12 +100,14 @@ def overdue_actions(
     done_actions: Mapping[str, Sequence[Record]],
     settings: TimeoutSettings,
     clock,
+    reopen: frozenset[str] = frozenset(),
 ) -> tuple[Action, ...]:
     """What the sweep does with each overdue row, given the `obligation.overdue` records already written.
 
     A ring repeats up to `rering_cap`, one loop apart. At the cap one health record follows, and once
     `escalate_after_min` of awake time passed the deadline one Escalation follows. A row whose deadline has
-    not come in awake time asks nothing, so a sleep makes no row overdue (AD-12).
+    not come in awake time asks nothing, so a sleep makes no row overdue (AD-12). `reopen` lists the owners
+    whose last question closed while their rows are still overdue, so a second episode can be asked.
     """
     actions: list[Action] = []
     for row in obligations:
@@ -127,7 +129,7 @@ def overdue_actions(
         if (
             len(rings) >= settings.rering_cap
             and health_done
-            and not any(record.fields.get("action") == ESCALATION for record in done)
+            and (row.owner in reopen or not any(record.fields.get("action") == ESCALATION for record in done))
             and _escalation_due(deadline, settings, clock)
         ):
             actions.append(Action(row.key, ESCALATION, len(rings), deadline))
@@ -566,6 +568,15 @@ def _with_unsettled_turns(
                 deadline = at
         changed.append(replace(row, deadline=deadline) if deadline != row.deadline else row)
     return tuple(changed)
+
+
+def overdue_rows(obligations: Iterable[Obligation], settings: TimeoutSettings, clock) -> frozenset[str]:
+    """Every row past its deadline in awake time, whether or not it has an action this pass.
+
+    The sweep names all of them in one owner question, so a row still inside its ring window or waiting
+    for the next loop is not lost from the question (AC 4).
+    """
+    return frozenset(row.key for row in obligations if _overdue(row, settings, clock))
 
 
 def _overdue(row: Obligation, settings: TimeoutSettings, clock) -> bool:

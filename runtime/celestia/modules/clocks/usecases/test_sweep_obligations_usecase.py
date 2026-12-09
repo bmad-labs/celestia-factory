@@ -448,7 +448,7 @@ def test_should_open_a_rescue_escalation_as_the_runner():
     assert command.agent_id == "runner"
     assert command.role is Role.OPERATIONS_DIRECTOR
     assert command.escalation_kind == EscalationKind.RESCUE
-    assert command.request_id == f"{OBLIGATION_KEY}{VALIDATING_KEY}:escalation"
+    assert command.request_id.startswith("runner:obligation:owner:delivery-manager:")
     assert command.story_id == STORY
     assert [record.fields["action"] for record in _overdue_records(records)] == ["escalation"]
 
@@ -1144,10 +1144,7 @@ def test_should_ask_the_escalation_question_in_plain_english_for_a_building_row(
 
     # Assert
     [command] = bus.commands
-    assert command.question == (
-        f"{STORY} has waited 30 min for Albedo to get a build result at the pushed sha. "
-        "How should the Factory go on?"
-    )
+    assert command.question == (f"Albedo has 1 overdue row(s): {key}. How should the Factory go on?")
 
 
 def test_should_ask_the_escalation_question_in_plain_english_for_an_item_row():
@@ -1176,10 +1173,7 @@ def test_should_ask_the_escalation_question_in_plain_english_for_an_item_row():
 
     # Assert
     [command] = bus.commands
-    assert command.question == (
-        f"{key} has waited 30 min for Domain Keeper to record an outcome for the item. "
-        "How should the Factory go on?"
-    )
+    assert command.question == (f"Domain Keeper has 1 overdue row(s): {key}. How should the Factory go on?")
 
 
 def test_should_ask_the_dm_to_decide_the_next_step_when_a_validating_row_waits_after_its_results():
@@ -1202,8 +1196,7 @@ def test_should_ask_the_dm_to_decide_the_next_step_when_a_validating_row_waits_a
     # Assert
     [command] = bus.commands
     assert command.question == (
-        f"{STORY} has waited 80 min for Domain Keeper to decide the next step after the holdout "
-        "results. How should the Factory go on?"
+        f"Domain Keeper has 1 overdue row(s): {VALIDATING_KEY}. How should the Factory go on?"
     )
 
 
@@ -1227,7 +1220,7 @@ def test_should_ask_the_validator_to_record_the_result_when_a_validating_row_has
     # Assert
     [command] = bus.commands
     assert command.question == (
-        f"{STORY} has waited 30 min for Kaveh to record the holdout result. How should the Factory go on?"
+        f"Kaveh has 1 overdue row(s): {VALIDATING_KEY}. How should the Factory go on?"
     )
 
 
@@ -1263,9 +1256,7 @@ def test_should_ask_the_owner_to_read_and_ack_a_notice_when_a_notice_item_is_ove
 
     # Assert
     [command] = bus.commands
-    assert command.question == (
-        f"{key} has waited 30 min for Domain Keeper to read and ack the notice. How should the Factory go on?"
-    )
+    assert command.question == (f"Domain Keeper has 1 overdue row(s): {key}. How should the Factory go on?")
 
 
 def test_should_keep_the_owner_and_the_summary_in_a_ring_with_a_long_summary():
@@ -1419,3 +1410,622 @@ def test_should_name_todo_cli_4_once_in_the_dm_ring_when_the_validating_row_has_
         "Overdue for Domain Keeper: decide the next step after the holdout results for todo-cli.4"
     )
     assert ring.fields["summary"].count("todo-cli.4") == 1
+
+
+def _three_overdue_items():
+    """Three overdue item rows of one owner, each past its own escalation deadline."""
+    items = [_unacked_item(NOW - timedelta(minutes=40), item_id=f"asmoday-{number}") for number in (1, 2, 3)]
+    deadline = NOW - timedelta(minutes=30)
+    obligations = [record for item in items for record in _done_trio(f"item:{item.id}", item.id, deadline)]
+    records = FakeRecords(
+        {
+            inbox_log("delivery-manager"): items,
+            "obligations.jsonl": obligations,
+        }
+    )
+    clock = FakeClock(
+        NOW,
+        {
+            NOW - timedelta(minutes=40): timedelta(minutes=40),
+            deadline: timedelta(minutes=30),
+        },
+    )
+    sessions = (
+        make_session(
+            "delivery-manager",
+            Role.DELIVERY_MANAGER,
+            "sid",
+            1,
+            display_name="ASMODAY",
+            status=SessionStatus.IDLE,
+        ),
+    )
+    return records, clock, sessions, items
+
+
+def _owner_commands(bus):
+    return [command for command in bus.commands if command.__class__.__name__ == "OpenEscalationCommand"]
+
+
+def _opened(request_id, at, issue=161):
+    return Record.create(
+        "runner",
+        "escalation.opened",
+        request_id,
+        {
+            "issue": issue,
+            "escalation_kind": "rescue",
+            "question": "How should the Factory go on?",
+            "context": "context",
+            "options": ["Ring the owner again and keep waiting", "Park the Story"],
+            "recommendation": "Ring again",
+            "default": "The Story stays as it is",
+            "default_safe": True,
+        },
+        at,
+    )
+
+
+def test_should_open_one_escalation_naming_three_rows_when_asmoday_owns_three_overdue_items():
+    # Arrange
+    records, clock, sessions, items = _three_overdue_items()
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [command] = _owner_commands(bus)
+    for item in items:
+        assert f"item:{item.id}" in command.question
+    assert command.request_id.startswith("runner:obligation:owner:delivery-manager:")
+    assert {record.fields["obligation"] for record in _overdue_records(records)} == {
+        f"item:{item.id}" for item in items
+    }
+
+
+def test_should_name_deaf_session_as_the_cause_when_the_owner_is_deaf():
+    # Arrange
+    records, clock, sessions, _ = _three_overdue_items()
+    health = FakeHealth([HealthProblem("deaf-session:delivery-manager", "deaf", NOW)])
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, health=health, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [command] = _owner_commands(bus)
+    assert "The runner knows the cause: deaf-session." in command.question
+    assert command.options[0] == "Keep waiting for the runner's restart"
+    assert "deaf-session" in command.recommendation
+
+
+def test_should_open_the_owner_escalation_when_the_restart_limit_is_reached():
+    # Arrange
+    records = FakeRecords()
+    clock = FakeClock(NOW)
+    health = FakeHealth(
+        [
+            HealthProblem(
+                "session-restart-limit:delivery-manager",
+                "delivery-manager: the runner restarted it 2 times; the last at 2026-12-06T02:00:00; "
+                "the restart limit is reached (blocked-session)",
+                NOW - timedelta(minutes=10),
+            )
+        ]
+    )
+    sessions = (make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid", 1, display_name="ASMODAY"),)
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, health=health, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [command] = _owner_commands(bus)
+    assert command.request_id.startswith("runner:obligation:owner:delivery-manager:")
+    assert "the restart limit is reached (blocked-session)" in command.recommendation
+
+
+def test_should_open_no_second_owner_escalation_when_another_row_is_overdue():
+    # Arrange
+    records, clock, sessions, _ = _three_overdue_items()
+    records.seed(
+        "escalations.jsonl",
+        _opened(
+            "runner:obligation:owner:delivery-manager:item:asmoday-1:escalation",
+            NOW - timedelta(minutes=20),
+        ),
+    )
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert _owner_commands(bus) == []
+
+
+def test_should_name_blocked_session_as_the_cause_when_the_owner_waits_on_a_prompt():
+    # Arrange
+    records, clock, _, _ = _three_overdue_items()
+    sessions = (
+        make_session(
+            "delivery-manager",
+            Role.DELIVERY_MANAGER,
+            "sid",
+            1,
+            display_name="ASMODAY",
+            status=SessionStatus.BLOCKED,
+        ),
+    )
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [command] = _owner_commands(bus)
+    assert "The runner knows the cause: blocked-session." in command.question
+    assert command.options[0] == "Keep waiting for the runner's restart"
+    assert "blocked-session" in command.recommendation
+
+
+def test_should_name_blocked_session_as_the_cause_when_a_waiting_session_has_a_deaf_key():
+    # Arrange: a stale deaf key on a session that now waits on a prompt; the restart uses blocked.
+    records, clock, _, _ = _three_overdue_items()
+    sessions = (
+        make_session(
+            "delivery-manager",
+            Role.DELIVERY_MANAGER,
+            "sid",
+            1,
+            display_name="ASMODAY",
+            status=SessionStatus.WAITING,
+        ),
+    )
+    health = FakeHealth([HealthProblem("deaf-session:delivery-manager", "deaf", NOW)])
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, health=health, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [command] = _owner_commands(bus)
+    assert "The runner knows the cause: blocked-session." in command.question
+
+
+def test_should_name_every_overdue_row_when_one_is_not_due_to_escalate():
+    # Arrange: row A is escalation-due; row B is overdue but still inside its first ring.
+    item_a, item_b = (
+        _unacked_item(NOW - timedelta(minutes=40), item_id="asmoday-a"),
+        _unacked_item(NOW - timedelta(minutes=40), item_id="asmoday-b"),
+    )
+    key_a, key_b = f"item:{item_a.id}", f"item:{item_b.id}"
+    deadline = NOW - timedelta(minutes=30)
+    one_ring = Record.create(
+        "runner",
+        OBLIGATION_RECORD,
+        request_key(key_b, "1"),
+        {
+            "obligation": key_b,
+            "owner": "delivery-manager",
+            "opened_by": item_b.id,
+            "deadline": deadline.isoformat(timespec="seconds").replace("+00:00", "Z"),
+            "action": "rering",
+            "attempt": 1,
+        },
+        NOW - timedelta(minutes=2),
+    )
+    records = FakeRecords(
+        {
+            inbox_log("delivery-manager"): [item_a, item_b],
+            "obligations.jsonl": [*_done_trio(key_a, item_a.id, deadline), one_ring],
+        }
+    )
+    clock = FakeClock(
+        NOW,
+        {NOW - timedelta(minutes=40): timedelta(minutes=40), deadline: timedelta(minutes=30)},
+    )
+    sessions = (make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid", 1, display_name="ASMODAY"),)
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [command] = _owner_commands(bus)
+    assert key_a in command.question
+    assert key_b in command.question
+
+
+def test_should_go_on_with_the_next_marker_when_one_owner_open_fails():
+    # Arrange
+    records = FakeRecords()
+    clock = FakeClock(NOW)
+    health = FakeHealth(
+        [
+            HealthProblem("session-restart-limit:delivery-manager", "limit", NOW),
+            HealthProblem("session-restart-limit:po", "limit", NOW),
+        ]
+    )
+    bus = FakeBus()
+    bus.failures = [FactoryError(ErrorCode.UNKNOWN, "the issue did not open")]
+    target = _target(records, clock, health=health, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    commands = _owner_commands(bus)
+    assert commands[-1].request_id.startswith("runner:obligation:owner:po:")
+
+
+def test_should_offer_a_hand_restart_and_name_the_display_when_the_limit_is_reached():
+    # Arrange
+    records = FakeRecords()
+    clock = FakeClock(NOW)
+    health = FakeHealth(
+        [
+            HealthProblem(
+                "session-restart-limit:delivery-manager",
+                "delivery-manager: the runner restarted it 2 times; the last at 2026-12-06T02:00:00; "
+                "the restart limit is reached (blocked-session)",
+                NOW - timedelta(minutes=10),
+            )
+        ]
+    )
+    sessions = (make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid", 1, display_name="ASMODAY"),)
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, health=health, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [command] = _owner_commands(bus)
+    assert "celestia stop" in command.options[0]
+    assert command.recommendation.startswith("ASMODAY")
+    assert "delivery-manager: the runner" not in command.recommendation
+
+
+def test_should_open_one_owner_escalation_when_a_limit_marker_and_rows_share_the_owner():
+    # Arrange
+    records, clock, sessions, _ = _three_overdue_items()
+    health = FakeHealth(
+        [
+            HealthProblem(
+                "session-restart-limit:delivery-manager",
+                "delivery-manager: the runner restarted it 2 times; the restart limit is reached "
+                "(blocked-session)",
+                NOW,
+            )
+        ]
+    )
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, health=health, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [command] = _owner_commands(bus)
+    assert "overdue row(s)" in command.question
+
+
+def test_should_name_the_overdue_rows_when_the_restart_limit_opens_the_question():
+    # Arrange: the owner has a marker and one overdue row still inside its first ring.
+    item = _unacked_item(NOW - timedelta(minutes=40), item_id="asmoday-a")
+    key = f"item:{item.id}"
+    deadline = NOW - timedelta(minutes=30)
+    one_ring = Record.create(
+        "runner",
+        OBLIGATION_RECORD,
+        request_key(key, "1"),
+        {
+            "obligation": key,
+            "owner": "delivery-manager",
+            "opened_by": item.id,
+            "deadline": deadline.isoformat(timespec="seconds").replace("+00:00", "Z"),
+            "action": "rering",
+            "attempt": 1,
+        },
+        NOW - timedelta(minutes=2),
+    )
+    records = FakeRecords({inbox_log("delivery-manager"): [item], "obligations.jsonl": [one_ring]})
+    clock = FakeClock(
+        NOW,
+        {NOW - timedelta(minutes=40): timedelta(minutes=40), deadline: timedelta(minutes=30)},
+    )
+    health = FakeHealth(
+        [
+            HealthProblem(
+                "session-restart-limit:delivery-manager",
+                "delivery-manager: the runner restarted it 2 times; the restart limit is reached "
+                "(blocked-session)",
+                NOW,
+            )
+        ]
+    )
+    sessions = (make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid", 1, display_name="ASMODAY"),)
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, health=health, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [command] = _owner_commands(bus)
+    assert key in command.question
+
+
+def test_should_not_record_the_escalation_when_an_owner_question_is_already_open():
+    # Arrange
+    records, clock, sessions, _ = _three_overdue_items()
+    records.seed(
+        "escalations.jsonl",
+        _opened("runner:obligation:owner:delivery-manager:old:escalation", NOW - timedelta(minutes=20)),
+    )
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert _owner_commands(bus) == []
+    assert [record for record in _overdue_records(records) if record.fields["action"] == "escalation"] == []
+
+
+def test_should_ignore_a_damaged_escalation_line_when_the_owner_episode_is_read():
+    # Arrange: an opening line whose time does not parse still carries a closed record.
+    records = FakeRecords()
+    damaged = Record(
+        id="01a26000-0000-7000-8000-000000000001",
+        time="not-a-time",
+        agent="runner",
+        kind="escalation.opened",
+        request_id="runner:obligation:owner:delivery-manager:old:escalation",
+        fields={
+            "issue": 161,
+            "escalation_kind": "rescue",
+            "question": "How should the Factory go on?",
+            "context": "context",
+            "options": ["Ring the owner again and keep waiting", "Park the Story"],
+            "recommendation": "Ring again",
+            "default": "The Story stays as it is",
+            "default_safe": True,
+        },
+    )
+    records.seed("escalations.jsonl", damaged)
+    records.seed(
+        "escalations.jsonl",
+        Record.create(
+            "runner",
+            "escalation.closed",
+            "runner:escalation-closed:damaged:owner",
+            {"escalation_id": damaged.id, "outcome": "kept"},
+            NOW,
+        ),
+    )
+    bus = FakeBus()
+    target = _target(records, FakeClock(NOW), bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert bus.commands == []
+
+
+def test_should_reopen_the_owner_question_when_the_closed_line_holds_no_time():
+    # Arrange: the row already spent its escalation, and the closed line's time does not parse.
+    item = _unacked_item(NOW - timedelta(minutes=40), item_id="asmoday-a")
+    key = f"item:{item.id}"
+    deadline = NOW - timedelta(minutes=30)
+    done = _done_trio(key, item.id, deadline)
+    done.append(
+        Record.create(
+            "runner",
+            OBLIGATION_RECORD,
+            request_key(key, "escalation"),
+            {
+                "obligation": key,
+                "owner": "delivery-manager",
+                "opened_by": item.id,
+                "deadline": deadline.isoformat(timespec="seconds").replace("+00:00", "Z"),
+                "action": "escalation",
+                "attempt": 2,
+            },
+            NOW - timedelta(minutes=1),
+        )
+    )
+    damaged = Record(
+        id="01a26000-0000-7000-8000-000000000002",
+        time="not-a-time",
+        agent="runner",
+        kind="escalation.opened",
+        request_id="runner:obligation:owner:delivery-manager:old:escalation",
+        fields={
+            "issue": 161,
+            "escalation_kind": "rescue",
+            "question": "How should the Factory go on?",
+            "context": "context",
+            "options": ["Ring the owner again and keep waiting", "Park the Story"],
+            "recommendation": "Ring again",
+            "default": "The Story stays as it is",
+            "default_safe": True,
+        },
+    )
+    closed = Record.create(
+        "runner",
+        "escalation.closed",
+        "runner:escalation-closed:damaged:owner",
+        {"escalation_id": damaged.id, "outcome": "kept"},
+        NOW,
+    )
+    records = FakeRecords(
+        {
+            inbox_log("delivery-manager"): [item],
+            "obligations.jsonl": done,
+            "escalations.jsonl": [damaged, closed],
+        }
+    )
+    clock = FakeClock(
+        NOW,
+        {NOW - timedelta(minutes=40): timedelta(minutes=40), deadline: timedelta(minutes=30)},
+    )
+    sessions = (make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid", 1, display_name="ASMODAY"),)
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [command] = _owner_commands(bus)
+    assert command.request_id.startswith("runner:obligation:owner:delivery-manager:")
+    assert command.request_id.endswith(f":{damaged.id}:escalation")
+
+
+def test_should_use_the_damaged_close_when_it_is_the_newest():
+    # Arrange: an older parsed close and a newer damaged one; the newest must seed the episode.
+    item = _unacked_item(NOW - timedelta(minutes=40), item_id="asmoday-a")
+    key = f"item:{item.id}"
+    deadline = NOW - timedelta(minutes=30)
+    done = _done_trio(key, item.id, deadline)
+    done.append(
+        Record.create(
+            "runner",
+            OBLIGATION_RECORD,
+            request_key(key, "escalation"),
+            {
+                "obligation": key,
+                "owner": "delivery-manager",
+                "opened_by": item.id,
+                "deadline": deadline.isoformat(timespec="seconds").replace("+00:00", "Z"),
+                "action": "escalation",
+                "attempt": 2,
+            },
+            NOW - timedelta(minutes=1),
+        )
+    )
+    older = _opened("runner:obligation:owner:delivery-manager:old:escalation", NOW - timedelta(minutes=20))
+    damaged = Record(
+        id="01a26000-0000-7000-8000-000000000003",
+        time="not-a-time",
+        agent="runner",
+        kind="escalation.opened",
+        request_id="runner:obligation:owner:delivery-manager:new:escalation",
+        fields={
+            "issue": 162,
+            "escalation_kind": "rescue",
+            "question": "How should the Factory go on?",
+            "context": "context",
+            "options": ["Ring the owner again and keep waiting", "Park the Story"],
+            "recommendation": "Ring again",
+            "default": "The Story stays as it is",
+            "default_safe": True,
+        },
+    )
+    closings = [
+        Record.create(
+            "runner",
+            "escalation.closed",
+            f"runner:escalation-closed:{opened.id}:{number}",
+            {"escalation_id": opened.id, "outcome": "kept"},
+            NOW - timedelta(minutes=10) + timedelta(minutes=number),
+        )
+        for number, opened in enumerate((older, damaged))
+    ]
+    records = FakeRecords(
+        {
+            inbox_log("delivery-manager"): [item],
+            "obligations.jsonl": done,
+            "escalations.jsonl": [older, closings[0], damaged, closings[1]],
+        }
+    )
+    clock = FakeClock(
+        NOW,
+        {NOW - timedelta(minutes=40): timedelta(minutes=40), deadline: timedelta(minutes=30)},
+    )
+    sessions = (make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid", 1, display_name="ASMODAY"),)
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [command] = _owner_commands(bus)
+    assert command.request_id.endswith(f":{damaged.id}:escalation")
+
+
+def test_should_use_the_newest_close_when_a_second_episode_ends():
+    # Arrange: two episodes ask and close; the third must not reuse either key.
+    records, clock, sessions, _ = _three_overdue_items()
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+    ids = []
+    for number in range(2):
+        target.execute(SweepObligationsRequest())
+        [command] = _owner_commands(bus)
+        ids.append(command.request_id)
+        opened = _opened(command.request_id, clock.now())
+        records.seed("escalations.jsonl", opened)
+        records.seed(
+            "escalations.jsonl",
+            Record.create(
+                "runner",
+                "escalation.closed",
+                f"runner:escalation-closed:{opened.id}:{number}",
+                {"escalation_id": opened.id, "outcome": "the User kept it"},
+                clock.now() + timedelta(minutes=1),
+            ),
+        )
+        bus.commands.clear()
+        clock.advance(60)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [third] = _owner_commands(bus)
+    assert third.request_id not in ids
+
+
+def test_should_open_a_new_owner_question_when_the_first_is_closed_and_the_rows_stay_overdue():
+    # Arrange
+    records, clock, sessions, _ = _three_overdue_items()
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+    target.execute(SweepObligationsRequest())
+    [first] = _owner_commands(bus)
+    opened = _opened(first.request_id, NOW)
+    records.seed("escalations.jsonl", opened)
+    records.seed(
+        "escalations.jsonl",
+        Record.create(
+            "runner",
+            "escalation.closed",
+            f"runner:escalation-closed:{opened.id}:owner",
+            {"escalation_id": opened.id, "outcome": "the User kept it"},
+            NOW + timedelta(minutes=1),
+        ),
+    )
+    bus.commands.clear()
+
+    # Act
+    clock.advance(60)
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [second] = _owner_commands(bus)
+    assert second.request_id != first.request_id
+    assert "overdue row(s)" in second.question

@@ -29,6 +29,8 @@ class Escalation:
     pr: int | None = None
     sha: str | None = None
     help_id: str | None = None
+    # The record's idempotency key; an obligation Escalation names its owner inside it (D31).
+    request_id: str = ""
     answer: Record | None = None
     default_used: Record | None = None
     closed: Record | None = None
@@ -60,6 +62,7 @@ class Escalation:
             pr=fields.get("pr") if isinstance(fields.get("pr"), int) else None,
             sha=_text(fields.get("sha")),
             help_id=_text(fields.get("help_id")),
+            request_id=opened.request_id,
             answer=answer,
             default_used=default_used,
             closed=closed,

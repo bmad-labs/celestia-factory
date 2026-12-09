@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -15,24 +16,43 @@ from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.clock_api import ClockApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
-from celestia.shared.domain.entities.obligation import HEALTH, OBLIGATION_RECORD, Obligation
+from celestia.shared.domain.entities.config import TimeoutSettings
+from celestia.shared.domain.entities.escalation import Escalation
+from celestia.shared.domain.entities.obligation import (
+    ESCALATION,
+    HEALTH,
+    OBLIGATION_RECORD,
+    Obligation,
+)
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.escalation_kind import EscalationKind
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
-from celestia.shared.domain.rules.escalation import RUNNER, deadline_text
+from celestia.shared.domain.rules.escalation import (
+    OWNER_ESCALATION_KEY,
+    RUNNER,
+    deadline_text,
+    escalations_from,
+)
 from celestia.shared.domain.rules.health_digest import (
+    BLOCKED_SESSION,
+    DEAF_SESSION,
+    DEAF_SESSION_KEY,
     DELIVERY_MANAGER,
     HEALTH_ITEM,
     OBLIGATION_KEY,
+    RESTART_LIMIT_KEY,
     request_key,
 )
 from celestia.shared.domain.rules.inbox import NOTICE, inbox_log, notice, summary
-from celestia.shared.domain.rules.obligations import open_obligations, overdue_actions
+from celestia.shared.domain.rules.obligations import open_obligations, overdue_actions, overdue_rows
 from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX
+from celestia.shared.domain.rules.restart_limits import stuck_cause
+from celestia.shared.domain.types.health_problem import HealthProblem
 from celestia.shared.files.repositories.obligation_logs import read_obligation_logs
 from celestia.utils.factory_error import FactoryError
 
@@ -40,6 +60,9 @@ logger = logging.getLogger(__name__)
 
 ESCALATIONS = "escalations.jsonl"
 OBLIGATIONS = "obligations.jsonl"
+# The key Story 9.28 writes when the Factory is logged out; read here, never written.
+LOGIN_KEY = "claude-login:"
+CLAUDE_LOGIN = "claude-login"
 SETTLES = {
     "claimed": "move the run on",
     "building": "get a build result at the pushed sha",
@@ -48,6 +71,26 @@ SETTLES = {
     "parked": "move the run on",
     "plan": "open the Plan PR for the next unit",
 }
+
+
+@dataclass(frozen=True)
+class _State:
+    """What one loop read once: the open rows, the overdue ones, the stuck causes and the markers.
+
+    `opened` collects the owner request ids this pass commands, so three rows of one owner ask once.
+    """
+
+    rows: tuple[Obligation, ...]
+    escalating: frozenset[str]
+    overdue: frozenset[str]
+    deaf: frozenset[str]
+    login: frozenset[str]
+    markers: Mapping[str, HealthProblem]
+    sessions: tuple[Session, ...]
+    escalations: tuple[Escalation, ...]
+    closed_at: Mapping[str, str]
+    escalations_unreadable: bool
+    opened: set[str]
 
 
 class SweepObligationsUseCase:
@@ -108,18 +151,93 @@ class SweepObligationsUseCase:
         )
         by_key = {row.key: row for row in obligations}
         done = _done_actions(logs.get(OBLIGATIONS, ()))
+        escalations, unreadable = self._escalations()
+        closed_at = self._closed_at(escalations)
+        reopen = frozenset(
+            owner
+            for owner in closed_at
+            if not any(
+                escalation.is_open and _owner_of(escalation.request_id) == owner for escalation in escalations
+            )
+        )
+        actions = overdue_actions(obligations, done, settings, self._clock, reopen)
+        state = self._state(obligations, actions, sessions, settings, escalations, closed_at, unreadable)
         woken: list[str] = []
-        for action in overdue_actions(obligations, done, settings, self._clock):
+        for action in actions:
             row = by_key.get(action.key)
             if row is None:
                 continue
             try:
-                if self._act(row, action, now, names):
+                if self._act(row, action, now, names, state):
                     woken.append(row.owner)
             except Exception as error:  # noqa: BLE001 -- one row never stops the sweep
                 logger.warning("%s: the obligation action failed: %r", row.key, error)
+        self._ask_limits(state, now, names)
         self._maintain_health(obligations, now, names)
         return ClockResponse(tuple(dict.fromkeys(woken)))
+
+    def _state(
+        self,
+        obligations: Sequence[Obligation],
+        actions: Sequence,
+        sessions: Sequence[Session],
+        settings: TimeoutSettings,
+        escalations: tuple[Escalation, ...],
+        closed_at: Mapping[str, str],
+        unreadable: bool,
+    ) -> _State:
+        """The one read of the health file and the registry's statuses that the owner escalation uses."""
+        problems = self._problems()
+        return _State(
+            rows=tuple(obligations),
+            escalating=frozenset(action.key for action in actions if action.kind == ESCALATION),
+            overdue=overdue_rows(obligations, settings, self._clock),
+            deaf=frozenset(
+                problem.key.removeprefix(DEAF_SESSION_KEY)
+                for problem in problems
+                if problem.key.startswith(DEAF_SESSION_KEY)
+            ),
+            login=frozenset(
+                problem.key.removeprefix(LOGIN_KEY)
+                for problem in problems
+                if problem.key.startswith(LOGIN_KEY)
+            ),
+            markers={
+                problem.key.removeprefix(RESTART_LIMIT_KEY): problem
+                for problem in problems
+                if problem.key.startswith(RESTART_LIMIT_KEY)
+            },
+            sessions=tuple(sessions),
+            escalations=escalations,
+            closed_at=closed_at,
+            escalations_unreadable=unreadable,
+            opened=set(),
+        )
+
+    def _escalations(self) -> tuple[tuple[Escalation, ...], bool]:
+        """Every Escalation the log holds, and whether the read failed; a fault waits for the next loop."""
+        try:
+            return tuple(escalations_from(self._records.records(ESCALATIONS))), False
+        except (FactoryError, KeyError, OSError, ValueError) as error:
+            logger.warning("%s did not read; the owner question waits: %s", ESCALATIONS, error)
+            return (), True
+
+    def _closed_at(self, escalations: Sequence[Escalation]) -> dict[str, str]:
+        """The newest closed obligation question of each owner, as the episode segment it contributes.
+
+        A line whose time does not parse still closes the owner's episode: its record id is a stable,
+        unique segment, so the owner reopens instead of losing the question (D31). The last closed
+        question in the log order is the newest, parsed or not.
+        """
+        closed: dict[str, str] = {}
+        for escalation in escalations:
+            owner = _owner_of(escalation.request_id)
+            if owner is None or escalation.closed is None:
+                continue
+            closed[owner] = (
+                f"{escalation.opened_at:%Y%m%dT%H%M%S}" if escalation.opened_at is not None else escalation.id
+            )
+        return closed
 
     def _plan_present(self) -> bool:
         """True when `staging`'s head holds the plan; a read fault counts as present, so it rings nobody."""
@@ -131,7 +249,7 @@ class SweepObligationsUseCase:
             )
             return True
 
-    def _act(self, row: Obligation, action, now: datetime, names: Mapping[str, str]) -> bool:
+    def _act(self, row: Obligation, action, now: datetime, names: Mapping[str, str], state: _State) -> bool:
         if action.kind == HEALTH:
             self._write_overdue(row, action, now)
             self._health.add(f"{OBLIGATION_KEY}{row.key}", self._health_detail(row, names), now)
@@ -139,7 +257,7 @@ class SweepObligationsUseCase:
         if action.kind == "rering":
             self._ring(row, action, now, names)
             return True
-        self._escalate(row, action, now, names)
+        self._escalate(row, action, now, names, state)
         return False
 
     def _ring(self, row: Obligation, action, now: datetime, names: Mapping[str, str]) -> None:
@@ -171,40 +289,169 @@ class SweepObligationsUseCase:
             fields["story_id"] = row.story_id
         self._records.append(OBLIGATIONS, Record.create(RUNNER, OBLIGATION_RECORD, request_id, fields, now))
 
-    def _escalate(self, row: Obligation, action, now: datetime, names: Mapping[str, str]) -> None:
-        request_id = _record_key(row, "escalation")
-        owner = self._display_name(names, row.owner)
-        awaited = int(self._clock.awake_since(action.deadline).total_seconds // 60)
-        question = (
-            f"{row.story_id or row.key} has waited {awaited} min for {owner} to "
-            f"{self._settles(row)}. How should the Factory go on?"
+    def _escalate(
+        self, row: Obligation, action, now: datetime, names: Mapping[str, str], state: _State
+    ) -> None:
+        """One question per owner: every row of this owner due in this pass is named in the one issue."""
+        rows = sorted(
+            (
+                candidate
+                for candidate in state.rows
+                if candidate.owner == row.owner and candidate.key in state.overdue
+            ),
+            key=lambda candidate: candidate.key,
         )
-        context = (
+        opened = self._ask(
+            row.owner,
+            rows,
+            self._cause(row.owner, state),
+            state.markers.get(row.owner),
+            action,
+            now,
+            names,
+            state,
+        )
+        if opened:
+            # The row's own record says its escalation was asked; an open question that named it counts.
+            self._write_overdue(row, action, now)
+
+    def _ask_limits(self, state: _State, now: datetime, names: Mapping[str, str]) -> None:
+        """A restart-limit marker asks its owner once, naming the owner's rows when it has any (D31)."""
+        escalated = {row.owner for row in state.rows if row.key in state.escalating}
+        for agent, marker in state.markers.items():
+            if agent in escalated:
+                continue
+            rows = sorted(
+                (row for row in state.rows if row.owner == agent and row.key in state.overdue),
+                key=lambda row: row.key,
+            )
+            try:
+                self._ask(agent, rows, self._cause(agent, state), marker, None, now, names, state)
+            except Exception as error:  # noqa: BLE001 -- one owner never stops the sweep
+                logger.warning("%s: the owner question failed: %r", agent, error)
+
+    def _ask(
+        self,
+        owner: str,
+        rows: Sequence[Obligation],
+        cause: str | None,
+        marker: HealthProblem | None,
+        action,
+        now: datetime,
+        names: Mapping[str, str],
+        state: _State,
+    ) -> bool:
+        """Open the owner's one question, unless it is already open; True when this pass asked it."""
+        episode = (
+            f"{rows[0].key[:12]}:{rows[0].opened_at:%Y%m%d%H%M}" if rows else f"{marker.since:%Y-%m-%dT%H}"
+        )
+        closed = state.closed_at.get(owner)
+        if closed is not None:
+            # A new episode after the last question closed needs its own id, or the row set reuses it.
+            episode = f"{episode}:{closed}"
+        request_id = request_key(f"owner:{owner}:{episode}", "escalation")
+        if request_id in state.opened:
+            return True
+        if self._owner_question_open(owner, state):
+            return False
+        state.opened.add(request_id)
+        display = self._display_name(names, owner)
+        self._bus.execute(
+            OpenEscalationCommand(
+                agent_id=RUNNER,
+                role=Role.OPERATIONS_DIRECTOR,
+                request_id=request_id,
+                escalation_kind=EscalationKind.RESCUE,
+                question=self._owner_question(display, rows, cause),
+                context=self._owner_context(display, rows, action),
+                options=self._options(cause, marker),
+                recommendation=self._recommendation(display, cause, marker, action),
+                default="The Story stays as it is and the runner keeps ringing once a loop.",
+                default_safe=True,
+                story_id=rows[0].story_id if rows else None,
+            )
+        )
+        return True
+
+    def _owner_question(self, display: str, rows: Sequence[Obligation], cause: str | None) -> str:
+        """The question names every overdue row the one issue covers, and the cause the runner knows."""
+        if rows:
+            keys = ", ".join(row.key for row in rows)
+            text = f"{display} has {len(rows)} overdue row(s): {keys}."
+        else:
+            text = f"{display} has a session the runner cannot keep alive."
+        if cause is not None:
+            text += f" The runner knows the cause: {cause}."
+        return f"{text} How should the Factory go on?"
+
+    def _owner_context(self, display: str, rows: Sequence[Obligation], action) -> str:
+        if not rows:
+            return f"The runner reached its restart limit for {display}."
+        row = rows[0]
+        attempt = action.attempt if action is not None else 0
+        awaited = int(self._clock.awake_since(action.deadline).total_seconds // 60) if action else 0
+        return (
             f"Opened by record {row.opened_by} at {deadline_text(row.opened_at)}. "
-            f"The runner rang {owner} {action.attempt} time(s). "
+            f"The runner rang {display} {attempt} time(s). "
             f"The row has been overdue for {awaited} minutes."
         )
-        if self._records.find_by_request_id(ESCALATIONS, request_id) is None:
-            self._bus.execute(
-                OpenEscalationCommand(
-                    agent_id=RUNNER,
-                    role=Role.OPERATIONS_DIRECTOR,
-                    request_id=request_id,
-                    escalation_kind=EscalationKind.RESCUE,
-                    question=question,
-                    context=context,
-                    options=(
-                        "Ring the owner again and keep waiting",
-                        "Restart the owner's session",
-                        "Park the Story",
-                    ),
-                    recommendation=f"Restart the owner's session: {action.attempt} rings got no outcome.",
-                    default="The Story stays as it is and the runner keeps ringing once a loop.",
-                    default_safe=True,
-                    story_id=row.story_id,
-                )
+
+    def _options(self, cause: str | None, marker: HealthProblem | None) -> tuple[str, str]:
+        """The User's choices: a hand restart at the cap, the runner's wait while it restarts, or a ring."""
+        if marker is not None:
+            return (
+                "Restart the Factory with `celestia stop` and `celestia start`",
+                "Park the Story",
             )
-        self._write_overdue(row, action, now)
+        if cause is not None:
+            return ("Keep waiting for the runner's restart", "Park the Story")
+        return ("Ring the owner again and keep waiting", "Park the Story")
+
+    def _recommendation(
+        self,
+        display: str,
+        cause: str | None,
+        marker: HealthProblem | None,
+        action,
+    ) -> str:
+        """What the runner already did, or the ring count when it knows no cause."""
+        if marker is not None:
+            return self._limit_text(display, marker)
+        if cause == DEAF_SESSION:
+            return f"The runner restarts {display} when a session is deaf-session."
+        if cause == BLOCKED_SESSION:
+            return f"The runner restarts {display} when a session is blocked-session."
+        if cause == CLAUDE_LOGIN:
+            return "The runner paused the Factory; run celestia login."
+        attempt = action.attempt if action is not None else 0
+        return f"Ring {display} again and keep waiting: {attempt} rings got no outcome."
+
+    def _limit_text(self, display: str, marker: HealthProblem) -> str:
+        """The marker's sentence with the owner's display name, never the raw agent id it was written with."""
+        agent = marker.key.removeprefix(RESTART_LIMIT_KEY)
+        prefix = f"{agent}: "
+        text = marker.message.removeprefix(prefix) if marker.message.startswith(prefix) else marker.message
+        return f"{display}: {text}"
+
+    def _cause(self, owner: str, state: _State) -> str | None:
+        """The cause `stuck_cause` answers for this owner's live session, so question and restart agree."""
+        for session in state.sessions:
+            if session.agent_id != owner:
+                continue
+            cause = stuck_cause(session, state.deaf)
+            if cause is not None:
+                return cause
+        return CLAUDE_LOGIN if owner in state.login else None
+
+    def _owner_question_open(self, owner: str, state: _State) -> bool:
+        """True while an obligation Escalation of this owner is open; a read fault waits for the loop."""
+        if state.escalations_unreadable:
+            return True
+        prefix = f"{OWNER_ESCALATION_KEY}{owner}:"
+        return any(
+            escalation.is_open and escalation.request_id.startswith(prefix)
+            for escalation in state.escalations
+        )
 
     def _maintain_health(
         self, obligations: Iterable[Obligation], now: datetime, names: Mapping[str, str]
@@ -275,6 +522,14 @@ class SweepObligationsUseCase:
 
     def _display_name(self, names: Mapping[str, str], agent_id: str) -> str:
         return names.get(agent_id, agent_id)
+
+
+def _owner_of(request_id: str) -> str | None:
+    """The owner an obligation Escalation's request id names, or None for another question."""
+    if not request_id.startswith(OWNER_ESCALATION_KEY):
+        return None
+    owner = request_id.removeprefix(OWNER_ESCALATION_KEY).split(":", 1)[0]
+    return owner or None
 
 
 def _row_state(key: str) -> str:

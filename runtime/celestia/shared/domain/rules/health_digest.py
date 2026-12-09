@@ -34,8 +34,11 @@ STALE_CLAIM = "stale-claim"
 STAGING_FAILING = "staging-failing"
 DEPENDENCY_CHANGED = "dependency-changed"
 BLOCKED_SESSION = "blocked-session"
+DEAF_SESSION = "deaf-session"
 HUNG_SESSION = "hung-session"
 DEPENDENCY_KEY = "plan:depends-on:"
+DEAF_SESSION_KEY = "deaf-session:"
+RESTART_LIMIT_KEY = "session-restart-limit:"
 DEPENDENCY_UNREADABLE = "plan:depends-on-unreadable"
 HEALTH_PROBLEM = "health-problem"
 CLAUDE_LOGIN = "claude-login"
@@ -309,19 +312,29 @@ def failing_checks(checks: Iterable[CheckRun]) -> tuple[Problem, ...]:
 
 
 def recorded_problems(problems: Iterable[HealthProblem]) -> tuple[Problem, ...]:
-    """Every open problem of `registry/health.json`, except the dependency and obligation keys.
+    """Every open problem of `registry/health.json`, except the keys that carry their own check.
 
     A `plan:depends-on:<id>` key has its own check, an `obligation-overdue` key has its own
-    `obligation-overdue` row, and the `claude-login` key has its own `claude-login` check, so
-    reporting any of them here too would name one problem twice.
+    `obligation-overdue` row, the `claude-login` key has its own `claude-login` check, and a
+    `deaf-session:<agent>` key is the `deaf-session` check, so reporting any of them here too would name one
+    problem twice.
     """
-    return tuple(
-        Problem(CLAUDE_LOGIN if problem.key == CLAUDE_LOGIN else HEALTH_PROBLEM, problem.key, problem.message)
-        for problem in problems
-        if not problem.key.startswith(DEPENDENCY_KEY)
-        and not problem.key.startswith(DEPENDENCY_UNREADABLE)
-        and not problem.key.startswith(OBLIGATION_KEY)
-    )
+    found: list[Problem] = []
+    for problem in problems:
+        if (
+            problem.key.startswith(DEPENDENCY_KEY)
+            or problem.key.startswith(DEPENDENCY_UNREADABLE)
+            or problem.key.startswith(OBLIGATION_KEY)
+        ):
+            continue
+        if problem.key == CLAUDE_LOGIN:
+            found.append(Problem(CLAUDE_LOGIN, problem.key, problem.message))
+            continue
+        if problem.key.startswith(DEAF_SESSION_KEY):
+            found.append(Problem(DEAF_SESSION, problem.key.removeprefix(DEAF_SESSION_KEY), problem.message))
+            continue
+        found.append(Problem(HEALTH_PROBLEM, problem.key, problem.message))
+    return tuple(found)
 
 
 def dependency_subject(key: str) -> str:

@@ -6,7 +6,8 @@ import pytest
 from celestia.shared.domain.entities.config import Profile
 from celestia.shared.domain.entities.fakes import SHA, make_session
 from celestia.shared.domain.enums.role import Role
-from celestia.shared.domain.rules.restart_limits import restart_reason
+from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.restart_limits import restart_reason, stuck_cause, stuck_due
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 DEPLOYED = "f" * 40
@@ -91,3 +92,55 @@ def test_should_read_the_profile_the_session_launched_with_when_the_config_chang
 
     # Assert
     assert result is None
+
+
+def test_should_name_the_deaf_cause_when_the_idle_session_has_the_problem():
+    # Arrange
+    entry = _entry(status=SessionStatus.IDLE)
+
+    # Act
+    result = stuck_cause(entry, frozenset({"po"}))
+
+    # Assert
+    assert result == "deaf-session"
+
+
+@pytest.mark.parametrize("status", [SessionStatus.BLOCKED, SessionStatus.WAITING])
+def test_should_name_the_blocked_cause_when_the_session_waits_on_a_prompt(status):
+    # Arrange
+    entry = _entry(status=status)
+
+    # Act
+    result = stuck_cause(entry, frozenset())
+
+    # Assert
+    assert result == "blocked-session"
+
+
+def test_should_answer_no_cause_when_the_session_is_idle_and_not_deaf():
+    # Arrange
+    entry = _entry(status=SessionStatus.IDLE)
+
+    # Act
+    result = stuck_cause(entry, frozenset({"delivery-manager"}))
+
+    # Assert
+    assert result is None
+
+
+@pytest.mark.parametrize(
+    ("onset", "expected"),
+    [
+        (NOW - timedelta(minutes=10), True),
+        (NOW - timedelta(minutes=11), True),
+        (NOW - timedelta(minutes=9, seconds=59), False),
+        (NOW, False),
+    ],
+    ids=["at-the-minute", "past-the-minute", "under-the-minute", "now"],
+)
+def test_should_answer_due_at_the_minute_when_the_onset_is_old_enough(onset, expected):
+    # Act
+    result = stuck_due(onset, NOW, 10)
+
+    # Assert
+    assert result is expected

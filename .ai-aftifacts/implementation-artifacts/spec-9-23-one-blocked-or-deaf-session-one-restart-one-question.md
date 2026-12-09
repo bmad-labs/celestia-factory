@@ -1,7 +1,7 @@
 ---
 id: '9.23'
 title: 'One blocked or deaf session, one restart, one question'
-status: 'ready-for-dev'
+status: 'in-review'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '19d73797'
@@ -155,4 +155,84 @@ The proposal's probe 1 (`PermissionRequest`) belongs to Story 9.27.
 
 ## Verification
 
-NOT RUN. Pre-build probes 1-2 — NOT RUN. `TC-9.23-01` — NOT RUN.
+Built on the branch `story/9-23-one-blocked-or-deaf-session-one-restart-one-question`, commit
+`c74a1d1bf1a937f48e848a6008ad50b2094034bd` (code and tests), cut from the 9.21 Story head `16bde80f`.
+
+Tests, one red run per AC before its implementation:
+
+| AC | First red | Green |
+| --- | --- | --- |
+| 1 | `test_should_put_the_feedback_survey_off_in_the_agent_environment_when_a_role_session_starts`: `KeyError: 'CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY'` | 123 passed in the three rule files |
+| 2 | `test_should_write_one_deaf_session_problem_when_the_dm_bell_stays_unproven_for_deaf_wake_min`: `TypeError: WakeAgentHandler.__init__() got multiple values for argument 'now'` | 43 passed in `test_wake_agent_handler.py`; 49 in `test_health_digest.py` |
+| 3 | `test_should_restart_the_od_when_it_waited_on_a_prompt_for_blocked_session_restart_min`: `TypeError: RestartOnSignalUseCase.__init__() got multiple values for argument 'now'`; `TimeoutSettings(**{"deaf_wake_min": 4})`: `TypeError: unexpected keyword argument 'deaf_wake_min'` | 32 passed in the restart use case, 23 in `test_restart_limits.py`, 113 in the config tests |
+| 4 | `test_should_open_one_escalation_naming_three_rows_when_asmoday_owns_three_overdue_items`: `ValueError: too many values to unpack (expected 1, got 2)` | 40 passed in the sweep, 152 in the watch and escalation tests |
+
+Gate commands (AGENTS.md 9), from the worktree root:
+
+| Command | Result |
+| --- | --- |
+| `ruff format --check` | 1182 files already formatted |
+| `ruff check` | All checks passed |
+| `pytest` | 7311 passed in 503.16 s |
+| `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
+
+The full suite ran on the Story branch, which holds 9.21 but not 9.27 (`eaf52f60`); the branch merge
+into `feat/epic-9-reliability` re-runs it with 9.27.
+
+`TC-9.23-01` — NOT RUN. The build session ran without the VM. Pre-build probes 1-2 — NOT RUN on
+`factory-lab`; the probe report (`probe-report-2026-12-08-epic-9-followup.md`, probes 2-3) supplies the
+survey control (`feedbackSurveyRate: 1`) and the doorbell timing the build is based on.
+
+### Round 2
+
+Build commit `52bf46e09f0e4135c89a76699db7ae9c899c853f` closes `triage-9-23-r1.md` N1-N12. Key
+lifetime: the `deaf-session` key clears on a proven wake, an ack, a session end and any non-idle status.
+The deaf clock starts at the first attempt. The owner question names every overdue row and the cause
+`stuck_cause` answers. Tests: 49 wake, 38 restart, 46 sweep, 309 in the touched modules. Gates:
+`ruff format --check` 1182 files; `ruff check` clean; `pytest` 7329 passed in 454.60 s; `node --test`
+37 pass. `TC-9.23-01` — NOT RUN.
+
+### Round 3
+
+Build commit `b85442b2bc4172c271af94ec0df8a8fd3b21c0ea`. A closed owner question reopens while its rows
+are still overdue, with a new episode key; the marker question names the rows; a new item set re-arms the
+one-report guard; an unknown `claude agents` status keeps the deaf key; recovery resets the restart
+count, clears an ended session's marker, and retries the start clear after a health fault. Gates:
+`ruff format --check` 1182 files; `ruff check` clean; `pytest` 7339 passed in 443.94 s; `node --test`
+37 pass. `TC-9.23-01` — NOT RUN.
+
+### Round 4
+
+Build commit `b33df5f01b9a1a14680b7a5a59e241aa6e2dab4f`. The restart count resets only on a real
+recovery (a proven wake, an ack, or `blocked_session_restart_min` healthy), so the cap binds across
+`STARTING` ticks; the wake handler rebuilds a deaf key cleared for the same items; a damaged opening
+line is ignored. Gates: `ruff format --check` 1182 files; `ruff check` clean; `pytest` 7343 passed in
+493.18 s; `node --test` 37 pass. `TC-9.23-01` — NOT RUN.
+
+### Round 5
+
+Build commit `86bcc5b28fa26d9268e03fe54fc71ba2142f3d6f`. A `STARTING` tick keeps the deaf key and does
+not count as healthy time, so the deaf restart cap binds; an unparsed closed escalation still reopens its
+owner with the record id as the episode; a `ValueError` from the health read keeps the one-report guard.
+Gates: `ruff format --check` 1182 files; `ruff check` clean; `pytest` 7349 passed in 580.54 s;
+`node --test` 37 pass. `TC-9.23-01` — NOT RUN.
+
+### Round 6
+
+Build commit `7d1a776dde9af4498ce32842b9562a227906e7c7`. A blocked, waiting or booting status keeps the
+deaf key, clock and count; a failed health read changes nothing; the owner episode uses the newest close
+by log order, parsed or damaged. Gates: `ruff format --check` 1182 files; `ruff check` clean; `pytest`
+7353 passed in 522.10 s; `node --test` 37 pass. `TC-9.23-01` — NOT RUN.
+
+### Round 8
+
+Build commit `741127fc0f46f824edf1af5d8afe5637706e959f`. The restart count resets on a `BUSY` status, an
+ack, or confirmed healthy time only, so a new item that clears the deaf key no longer re-arms the cap;
+a restart notice id carries the session's run start. Gates: `ruff format --check` 1182 files;
+`ruff check` clean; `pytest` 7356 passed in 535.18 s; `node --test` 37 pass. `TC-9.23-01` — NOT RUN.
+
+### Round 9
+
+The ended-session reset (gap r7): an ended session clears its restart count and stuck clock, so the next
+session does not inherit them. `ruff format --check` 1182 files; `ruff check` clean; `pytest` 7357 passed in
+519.98 s; `node --test` 37 pass, 0 fail. `TC-9.23-01` — NOT RUN (batched pass).
