@@ -1826,16 +1826,16 @@ def _seed_setup_run(records, sha, *, story_id="4-2", state="validating"):
     )
 
 
-def _seed_setup_push(records, *, story_id="4-2", branch="setup/stack"):
-    """The Dev's `branch.pushed` for the setup Story, which names the branch it pushed."""
+def _seed_setup_push(records, *, story_id="4-2", branch="setup/stack", sha="0" * 40, at=NOW):
+    """The Dev's `branch.pushed` for the setup Story, which names the branch and SHA it pushed."""
     records.append(
         "pushes.jsonl",
         Record.create(
             "lab-1-dev",
             "branch.pushed",
-            f"push:{story_id}",
-            {"story_id": story_id, "branch": branch, "sha": "0" * 40},
-            NOW,
+            f"push:{story_id}:{branch}:{sha[:7]}",
+            {"story_id": story_id, "branch": branch, "sha": sha},
+            at,
         ),
     )
 
@@ -2123,10 +2123,17 @@ class FakeMergedPull:
     It answers a PR only for the base it merged into, so a reader that asks the wrong base sees none.
     """
 
-    def __init__(self, branch="setup/stack", base="main", merged_at="2026-11-03T09:00:00Z"):
+    def __init__(
+        self,
+        branch="setup/stack",
+        base="main",
+        merged_at="2026-11-03T09:00:00Z",
+        head_sha="0" * 40,
+    ):
         self.branch = branch
         self.base = base
         self.merged_at = merged_at
+        self.head_sha = head_sha
         self.asked = []
         self.bases = []
 
@@ -2139,7 +2146,7 @@ class FakeMergedPull:
         return PullRequestState(
             number,
             "https://github.com/acme/shop/pull/7",
-            "0" * 40,
+            self.head_sha,
             self.branch,
             self.base,
             "closed",
@@ -2262,6 +2269,112 @@ def test_should_find_the_merged_setup_pr_when_only_the_push_record_names_its_bra
     assert github.bases == ["main"]
 
 
+def test_should_take_the_merged_pr_when_its_head_branch_was_renamed_after_the_push(tmp_path):
+    # Arrange
+    pushed = "a" * 40
+    origin, first = _setup_origin(
+        tmp_path,
+        subject="Set the stack commands (#7)",
+        sprint_text=_sprint(),
+        merge_commit=True,
+    )
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    _seed_setup_push(records, branch="setup/stack", sha=pushed)
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=tmp_path / "gate",
+        snapshots=FakeSnapshots(
+            {"github-watch.json": {"main_sha": first}, "worktrees.json": _setup_record()}
+        ),
+        plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=FakeMergedPull(branch="setup/renamed", head_sha=pushed),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.MERGED
+
+
+def test_should_take_the_merged_pr_when_a_newer_push_names_another_branch(tmp_path):
+    # Arrange
+    pushed = "a" * 40
+    origin, first = _setup_origin(
+        tmp_path,
+        subject="Set the stack commands (#7)",
+        sprint_text=_sprint(),
+        merge_commit=True,
+    )
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    _seed_setup_push(records, branch="setup/stack", sha=pushed, at=NOW)
+    _seed_setup_push(
+        records,
+        branch="setup/other",
+        sha="b" * 40,
+        at=datetime(2026, 11, 3, 10, 0, tzinfo=UTC),
+    )
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=tmp_path / "gate",
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
+        plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=FakeMergedPull(branch="setup/stack", head_sha=pushed),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.MERGED
+
+
+def test_should_take_the_merged_pr_when_the_worktree_record_is_stale(tmp_path):
+    # Arrange
+    pushed = "a" * 40
+    origin, first = _setup_origin(
+        tmp_path,
+        subject="Set the stack commands (#7)",
+        sprint_text=_sprint(),
+        merge_commit=True,
+    )
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    _seed_setup_push(records, branch="setup/real", sha=pushed)
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=tmp_path / "gate",
+        snapshots=FakeSnapshots(
+            {
+                "github-watch.json": {"main_sha": first},
+                "worktrees.json": _setup_record(branch="setup/stale"),
+            }
+        ),
+        plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=FakeMergedPull(branch="setup/real", head_sha=pushed),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.MERGED
+
+
 def test_should_not_take_another_setup_storys_merged_pr(tmp_path):
     # Arrange
     origin, first = _setup_origin(
@@ -2272,7 +2385,7 @@ def test_should_not_take_another_setup_storys_merged_pr(tmp_path):
     )
     records = FakeRecords()
     _seed_setup_run(records, first)
-    _seed_setup_push(records, branch="setup/stack")
+    _seed_setup_push(records, branch="setup/stack", sha="a" * 40)
     target = _target(
         RecordingGit(),
         records=records,
@@ -2280,7 +2393,7 @@ def test_should_not_take_another_setup_storys_merged_pr(tmp_path):
         gate=tmp_path / "gate",
         snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
         plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
-        github=FakeMergedPull(branch="setup/another"),
+        github=FakeMergedPull(branch="setup/another", head_sha="c" * 40),
     )
 
     # Act

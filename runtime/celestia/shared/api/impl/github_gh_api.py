@@ -370,7 +370,9 @@ class GitHubGhApi:
             moment, number, setup = _merged_into(entry, base)
             if moment is not None and number is not None:
                 merged.append((moment, number, setup))
-        return max(merged, key=lambda item: (item[0], item[2]))[1] if merged else None
+        setup_merges = [item for item in merged if item[2]]
+        candidates = setup_merges or merged
+        return max(candidates, key=lambda item: item[0])[1] if candidates else None
 
     def find_review(self, number: int, sha: str, body: str) -> Review | None:
         """Only the Factory bot's own review of `sha` is ours; a human or Copilot review is ignored."""
