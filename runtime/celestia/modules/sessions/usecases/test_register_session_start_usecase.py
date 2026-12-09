@@ -10,10 +10,12 @@ from celestia.modules.sessions.usecases.register_session_start_usecase import (
     RegisterSessionStartUseCase,
 )
 from celestia.shared.domain.entities.compaction_state import CompactionState
+from celestia.shared.domain.entities.config import TimeoutSettings
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.compaction_phase import CompactionPhase
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.obligations import open_obligations
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
@@ -178,6 +180,33 @@ def test_should_reset_the_turn_state_and_keep_the_outcome_mark_when_a_resumed_se
     # Assert
     [saved] = registry.saved
     assert (saved.turn_blocks, saved.last_stop_at, saved.last_outcome_at) == (0, NOW, started)
+
+
+def test_should_keep_an_item_settled_when_a_resume_reports_its_start():
+    # Arrange: the owner answered with a GitHub write before the resume, so its mark is after the ack.
+    answered = datetime(2026, 11, 2, 9, 30, tzinfo=UTC)
+    target, registry = _case(
+        sessions=[make_session("po", Role.PO, SESSION, 1001, marker="n-1", last_outcome_at=answered)]
+    )
+    item = Record.create(
+        "runner",
+        "inbox.item",
+        "item:1",
+        {"to": "po", "item": "message", "ref": "pr:7", "summary": "Open the PR"},
+        datetime(2026, 11, 2, 9, 0, tzinfo=UTC),
+    )
+    ack = Record.create(
+        "po", "inbox.acked", "ack:1", {"items": [item.id]}, datetime(2026, 11, 2, 9, 10, tzinfo=UTC)
+    )
+    params = {**PARAMS, "source": "resume"}
+
+    # Act
+    target.execute(RegisterSessionStartRequest.from_params(params, CALLER))
+
+    # Assert: the resume kept the mark, so the acked item opens no row and rings nobody.
+    [saved] = registry.saved
+    rows = open_obligations({"agents/po/inbox.jsonl": [item, ack]}, (saved,), TimeoutSettings(), NOW)
+    assert [row.key for row in rows if row.key.startswith("item:")] == []
 
 
 def test_should_keep_the_turn_state_when_a_compaction_reports_the_session():

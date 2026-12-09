@@ -98,7 +98,12 @@ class ReconcileRunsUseCase:
             return ReconcileResponse()
         dispatched: list[str] = []
         for path in self._records.log_paths(RUN_STATES):
-            records = self._records.records(path)
+            try:
+                records = self._records.records(path)
+            except (FactoryError, OSError) as error:
+                # One unreadable run log never stops the pass; the next loop reads it again.
+                logger.warning("%s: the run log did not read: %s", path, error)
+                continue
             run = Run.from_records(records)
             if run.state not in DISPATCHED_STATES or run.lab_id is None:
                 continue
@@ -149,8 +154,21 @@ class ReconcileRunsUseCase:
         now = datetime.now(UTC)
         reason = park_reason(refused)
         path = f"runs/{run.story_id}/state.jsonl"
+        if not self._ring_park(run.story_id, claim_id, reason, now):
+            # The notice is the ring AC 2 asks for; a store that cannot write it leaves the claim so
+            # the next pass dispatches again and parks with the notice.
+            return
         move = park_move(run, after, run.story_id, claim_id, reason, now)
-        if self._records.find_by_request_id(path, move.request_id) is None:
+        try:
+            known = self._records.find_by_request_id(path, move.request_id) is not None
+        except (FactoryError, OSError) as error:
+            logger.warning(
+                "%s: the park record did not read; the claim stays for the retry: %s",
+                run.story_id,
+                error,
+            )
+            return
+        if not known:
             try:
                 self._records.append(path, move)
             except (FactoryError, OSError) as error:
@@ -164,25 +182,31 @@ class ReconcileRunsUseCase:
             self._bus.execute(ParkStoryCommand(run.story_id, str(run.lab_id)))
         except (FactoryError, OSError, LookupError) as error:
             logger.warning("%s: the park after the record was refused: %s", run.story_id, error)
-        self._ring_park(run.story_id, claim_id, reason, now)
 
-    def _ring_park(self, story_id: str, claim_id: str, reason: str, now: datetime) -> None:
-        """One DM `notice` naming the holder, keyed by the claim; a wake fault is logged, never raised."""
+    def _ring_park(self, story_id: str, claim_id: str, reason: str, now: datetime) -> bool:
+        """One DM `notice` naming the holder, keyed by the claim; False when it was not written."""
         item = park_notice(story_id, claim_id, reason, now)
         log = inbox_log(DELIVERY_MANAGER)
-        if self._records.find_by_request_id(log, item.request_id) is not None:
-            return
+        try:
+            if self._records.find_by_request_id(log, item.request_id) is not None:
+                return True
+        except (FactoryError, OSError) as error:
+            logger.warning(
+                "%s: the park notice did not read; the claim stays for the retry: %s", story_id, error
+            )
+            return False
         try:
             written = self._records.append(log, item)
         except (FactoryError, OSError) as error:
             logger.warning("%s: the park notice was not written: %s", story_id, error)
-            return
+            return False
         if written.id != item.id:
-            return
+            return True
         try:
             self._bus.execute(WakeAgentCommand(DELIVERY_MANAGER, NOTICE))
         except Exception as error:  # noqa: BLE001 -- the item is written; the re-wake check rings again
             logger.warning("%s: the park wake failed: %r", story_id, error)
+        return True
 
     def _replay(self) -> None:
         """Re-run every `request.submitted` no outcome names, so a crash loses no privileged action.

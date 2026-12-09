@@ -561,6 +561,145 @@ def test_should_open_the_plan_row_when_the_plan_push_is_before_the_factory_start
     assert [row.key for row in rows] == ["plan:acme-shop"]
 
 
+def test_should_open_the_plan_row_at_the_factory_start_when_an_older_run_pushed_a_plan():
+    # Arrange: an earlier Factory run left a session and a Plan push behind.
+    old = NOW - timedelta(hours=3)
+    current = NOW - timedelta(minutes=20)
+    records = {
+        "agents/po/sessions.jsonl": [
+            _po_session(old, record_id="01a24930-0000-7000-8000-000000000046"),
+            _po_session(current, record_id="01a24930-0000-7000-8000-000000000047"),
+        ],
+        "pushes.jsonl": [_plan_push(old + timedelta(hours=1))],
+    }
+
+    # Act
+    rows = open_obligations(
+        records,
+        (),
+        SETTINGS,
+        NOW,
+        plan_present=False,
+        repo="acme-shop",
+        factory_start=current - timedelta(minutes=1),
+    )
+
+    # Assert
+    [row] = rows
+    assert (row.opened_at, row.deadline) == (current, current + timedelta(minutes=15))
+
+
+def test_should_settle_the_plan_row_when_a_plan_push_comes_after_the_factory_start():
+    # Arrange
+    current = NOW - timedelta(minutes=20)
+    records = {
+        "agents/po/sessions.jsonl": [_po_session(current)],
+        "pushes.jsonl": [_plan_push(current + timedelta(minutes=5))],
+    }
+
+    # Act
+    rows = open_obligations(
+        records,
+        (),
+        SETTINGS,
+        NOW,
+        plan_present=False,
+        repo="acme-shop",
+        factory_start=current - timedelta(minutes=1),
+    )
+
+    # Assert
+    assert rows == ()
+
+
+def test_should_open_a_new_plan_row_when_a_second_factory_run_starts():
+    # Arrange: the first run's plan push settles its own window, not the second run's.
+    first_start = NOW - timedelta(hours=3)
+    second_start = NOW - timedelta(minutes=20)
+    records = {
+        "agents/po/sessions.jsonl": [
+            _po_session(first_start, record_id="01a24930-0000-7000-8000-000000000048"),
+            _po_session(second_start, record_id="01a24930-0000-7000-8000-000000000049"),
+        ],
+        "pushes.jsonl": [_plan_push(first_start + timedelta(hours=1))],
+    }
+
+    # Act
+    first = open_obligations(
+        records,
+        (),
+        SETTINGS,
+        NOW,
+        plan_present=False,
+        repo="acme-shop",
+        factory_start=first_start - timedelta(minutes=1),
+    )
+    second = open_obligations(
+        records,
+        (),
+        SETTINGS,
+        NOW,
+        plan_present=False,
+        repo="acme-shop",
+        factory_start=second_start - timedelta(minutes=1),
+    )
+
+    # Assert
+    assert first == ()
+    [row] = second
+    assert row.opened_at == second_start
+
+
+def test_should_open_the_plan_row_when_a_split_decision_is_before_the_factory_start():
+    # Arrange: a decision from an earlier run does not settle the current window.
+    old = NOW - timedelta(hours=3)
+    current = NOW - timedelta(minutes=20)
+    records = {
+        "agents/po/sessions.jsonl": [
+            _po_session(old, record_id="01a24930-0000-7000-8000-00000000004a"),
+            _po_session(current, record_id="01a24930-0000-7000-8000-00000000004b"),
+        ],
+        "decisions.jsonl": [_split_decision(old + timedelta(hours=1))],
+    }
+
+    # Act
+    rows = open_obligations(
+        records,
+        (),
+        SETTINGS,
+        NOW,
+        plan_present=False,
+        repo="acme-shop",
+        factory_start=current - timedelta(minutes=1),
+    )
+
+    # Assert
+    [row] = rows
+    assert row.opened_at == current
+
+
+def test_should_keep_the_plan_row_open_when_another_decision_subject_is_recorded():
+    # Arrange: only a Plan approval settles the row; a silver or reading answer does not.
+    records = {
+        "agents/po/sessions.jsonl": [_po_session(NOW - timedelta(minutes=20))],
+        "decisions.jsonl": [
+            _record(
+                "po",
+                "decision.recorded",
+                "decision:silver",
+                {"subject": "silver-pr", "decision": "yes"},
+                NOW - timedelta(minutes=5),
+            )
+        ],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+
+    # Assert
+    assert [row.key for row in rows] == ["plan:acme-shop"]
+
+
 def test_should_settle_the_plan_row_when_a_new_epic_decision_is_recorded():
     # Arrange: a Plan approval records `split` or `new-epic` (PLAN_SUBJECTS).
     records = {

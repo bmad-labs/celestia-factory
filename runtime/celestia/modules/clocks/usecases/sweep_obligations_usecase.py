@@ -73,6 +73,7 @@ class SweepObligationsUseCase:
         git: GitApi,
         gate: Path,
         repo_slug: str,
+        factory_start: datetime | None = None,
     ) -> None:
         self._records = records
         self._registry = registry
@@ -83,6 +84,7 @@ class SweepObligationsUseCase:
         self._git = git
         self._gate = gate
         self._repo_slug = repo_slug
+        self._factory_start = factory_start
 
     def execute(self, request: SweepObligationsRequest) -> ClockResponse:
         now = self._clock.now()
@@ -105,6 +107,7 @@ class SweepObligationsUseCase:
             now,
             plan_present=self._plan_present(),
             repo=self._repo_slug,
+            factory_start=self._factory_start,
         )
         by_key = {row.key: row for row in obligations}
         done = _done_actions(logs.get(OBLIGATIONS, ()))
@@ -143,7 +146,7 @@ class SweepObligationsUseCase:
         return False
 
     def _ring(self, row: Obligation, action, now: datetime, names: Mapping[str, str]) -> None:
-        request_id = request_key(row.key, str(action.attempt))
+        request_id = _record_key(row, str(action.attempt))
         path = inbox_log(row.owner)
         if self._records.find_by_request_id(path, request_id) is None:
             item = notice(row.owner, request_id, row.opened_by, self._ring_summary(row, names), now)
@@ -156,7 +159,7 @@ class SweepObligationsUseCase:
 
     def _write_overdue(self, row: Obligation, action, now: datetime) -> None:
         suffix = str(action.attempt) if action.kind == "rering" else action.kind
-        request_id = request_key(row.key, suffix)
+        request_id = _record_key(row, suffix)
         if self._records.find_by_request_id(OBLIGATIONS, request_id) is not None:
             return
         fields: dict[str, object] = {
@@ -172,7 +175,7 @@ class SweepObligationsUseCase:
         self._records.append(OBLIGATIONS, Record.create(RUNNER, OBLIGATION_RECORD, request_id, fields, now))
 
     def _escalate(self, row: Obligation, action, now: datetime, names: Mapping[str, str]) -> None:
-        request_id = request_key(row.key, "escalation")
+        request_id = _record_key(row, "escalation")
         owner = self._display_name(names, row.owner)
         awaited = int(self._clock.awake_since(action.deadline).total_seconds // 60)
         question = (
@@ -209,17 +212,28 @@ class SweepObligationsUseCase:
     def _maintain_health(
         self, obligations: Iterable[Obligation], now: datetime, names: Mapping[str, str]
     ) -> None:
-        """Add a health problem again for an open row that has a health record; remove every stale one."""
-        open_keys = {row.key for row in obligations}
+        """Add a health problem again for an open row that has a health record; remove every stale one.
+
+        Only a health record written at or after the row's opening counts: the plan row keeps its key
+        across Factory runs, so an earlier run's health record must not suppress this opening's ask.
+        """
+        rows = tuple(obligations)
+        open_keys = {row.key for row in rows}
+        opened = {row.key: row.opened_at for row in rows}
         try:
             records = self._records.records(OBLIGATIONS)
         except (FactoryError, OSError, KeyError, ValueError) as error:
             logger.warning("%s did not read; the health problems stay: %s", OBLIGATIONS, error)
             return
         health_keys = {
-            record.fields.get("obligation")
+            key
             for record in records
-            if record.kind == OBLIGATION_RECORD and record.fields.get("action") == HEALTH
+            if record.kind == OBLIGATION_RECORD
+            and record.fields.get("action") == HEALTH
+            and isinstance(key := record.fields.get("obligation"), str)
+            and key in opened
+            and (at := _moment(record.time)) is not None
+            and at >= opened[key]
         }
         for problem in self._problems():
             if not problem.key.startswith(OBLIGATION_KEY):
@@ -227,7 +241,7 @@ class SweepObligationsUseCase:
             key = problem.key.removeprefix(OBLIGATION_KEY)
             if key not in open_keys:
                 self._health.remove(problem.key)
-        for row in obligations:
+        for row in rows:
             if row.key not in health_keys:
                 continue
             self._health.add(f"{OBLIGATION_KEY}{row.key}", self._health_detail(row, names), now)
@@ -273,6 +287,26 @@ def _row_state(key: str) -> str:
         return "plan"
     parts = key.split(":")
     return parts[2] if len(parts) >= 4 else ""
+
+
+def _record_key(row: Obligation, suffix: str) -> str:
+    """The idempotency key of one write; the plan row names its opening, so a new run writes again.
+
+    Every other row key already names the record that opened it, so its suffix alone is unique. The plan
+    row keeps `plan:<repo>` across Factory runs, so the opening joins the suffix.
+    """
+    if row.key.startswith("plan:"):
+        return request_key(row.key, f"{row.opened_at:%Y%m%dT%H%M%SZ}:{suffix}")
+    return request_key(row.key, suffix)
+
+
+def _moment(value: object) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:
+        return None
 
 
 def _done_actions(records: Sequence[Record]) -> dict[str, list[Record]]:

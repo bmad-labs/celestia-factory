@@ -313,7 +313,7 @@ def _validating_logs(deadline_minutes_ago: int = 1) -> dict[str, list[Record]]:
     }
 
 
-def _target(records, clock, sessions=(), health=None, bus=None, git=None, settings=None):
+def _target(records, clock, sessions=(), health=None, bus=None, git=None, settings=None, factory_start=None):
     return SweepObligationsUseCase(
         records,
         FakeRegistry(sessions),
@@ -324,6 +324,7 @@ def _target(records, clock, sessions=(), health=None, bus=None, git=None, settin
         git or FakeGit(),
         Path("/gate"),
         "acme-shop",
+        factory_start,
     )
 
 
@@ -733,6 +734,34 @@ def test_should_name_the_plan_pr_when_the_plan_row_reaches_its_health_record():
 
     # Assert
     assert "open the Plan PR for the next unit" in health.open[f"{OBLIGATION_KEY}{PLAN_KEY}"].message
+
+
+def test_should_ring_a_reopened_plan_row_once_when_a_second_factory_run_starts():
+    # Arrange: run 1 rang at S1; run 2 starts later with a new PO session S2 and no plan.
+    s1 = NOW - timedelta(minutes=50)
+    records = FakeRecords({"agents/po/sessions.jsonl": [_po_session(s1)]})
+    clock1 = FakeClock(NOW, {s1: timedelta(minutes=50)})
+    first = _target(records, clock1, git=FakeGit(tree=()), factory_start=NOW - timedelta(minutes=60))
+
+    first.execute(SweepObligationsRequest())
+
+    s2 = NOW + timedelta(minutes=10)
+    records.paths["agents/po/sessions.jsonl"].append(_po_session(s2))
+    clock2 = FakeClock(NOW + timedelta(minutes=26), {s2: timedelta(minutes=16)})
+    second = _target(records, clock2, git=FakeGit(tree=()), factory_start=NOW + timedelta(minutes=5))
+
+    # Act
+    answer = second.execute(SweepObligationsRequest())
+
+    # Assert
+    rings = [
+        record
+        for record in _overdue_records(records)
+        if record.fields["obligation"] == PLAN_KEY and record.fields["action"] == "rering"
+    ]
+    assert [record.fields["attempt"] for record in rings] == [1, 1]
+    assert len(_inbox(records, "po")) == 2
+    assert answer.to_data() == {"woken": ["po"]}
 
 
 def _unacked_item(at: datetime, item_id: str = "unacked", summary_text: str = "Work waits") -> Record:
