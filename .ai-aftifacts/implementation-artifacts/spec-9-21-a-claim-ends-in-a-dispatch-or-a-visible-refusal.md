@@ -117,7 +117,7 @@ schema change.
   (`modules/clocks/usecases/sweep_obligations_usecase.py:82-97`) computes it with one `git` read of
   `.ai-aftifacts/implementation-artifacts/factory-plan.yaml` at the fetched `origin/staging` of the work clone
   (the same read the claim uses); an unreadable answer counts as present, so a fault never rings the PO.
-- Row (`obligations.md:26`): key `plan:<repo>`, owner `po`, opened at the PO's newest `session.started`
+- Row (`obligations.md:26`): key `plan:<repo>`, owner `po`, opened at the PO's oldest `session.started`
   (the Factory start as the records show it), settled by a `branch.pushed` whose `branch` starts with `plan/`
   or a `decision.recorded` with `subject: split` after that time; deadline `plan_wait_min` after the opening.
   `branch.pushed` lives in `pushes.jsonl`, which `read_obligation_logs` already reads
@@ -140,8 +140,9 @@ needs no change beyond the signature.
 
 ### Design decisions settled before the build
 
-1. "Since the Factory start" (`obligations.md:26`) reads as the PO's newest `session.started` record: the only
-   start time the records hold. A PO restart re-opens the window; that is the safe side.
+1. "Since the Factory start" (`obligations.md:26`) reads as the PO's **oldest** `session.started` record in the
+   current log: the Factory start the records show. A PO restart does not move the deadline, so a PO that restarts
+   faster than `plan_wait_min` is still rung.
 2. AC 3's "or empty" is met by the spec folder path, because the record schema forbids an empty `spec_path`.
 3. A refusal because this Story's own Dev is live does not park (it is J2, covered by AC 1); only a Lab held by
    another Story's live Dev parks (J3, D3).
