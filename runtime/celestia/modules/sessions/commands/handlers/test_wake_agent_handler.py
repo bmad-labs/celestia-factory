@@ -72,8 +72,11 @@ class FakeHealth:
         self.added = []
         self.removed = []
         self.error = error
+        self.problems_error = None
 
     def problems(self):
+        if self.problems_error is not None:
+            raise self.problems_error
         return list(self.open.values())
 
     def add(self, key, message, now):
@@ -638,6 +641,52 @@ def test_should_rebuild_the_deaf_problem_when_the_key_is_cleared_for_the_same_it
 
     # Assert
     assert health.added == ["deaf-session:po", "deaf-session:po"]
+
+
+def test_should_not_write_a_second_problem_when_the_health_read_faults():
+    # Arrange: the problem is open and the one-report guard is set.
+    clock, health = Clock(), FakeHealth()
+    target = _handler(
+        socket=False,
+        doorbell=FakeDoorbell(NO_BELL),
+        tmux=FakeTmux(prompt="❯ half a question"),
+        clock=clock,
+        health=health,
+    )
+    target.execute(WakeAgentCommand("po"))
+    clock.advance(600)
+    target.execute(WakeAgentCommand("po"))
+    health.problems_error = OSError("health did not read")
+
+    # Act
+    clock.advance(600)
+    target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert health.added == ["deaf-session:po"]
+
+
+def test_should_not_write_a_second_problem_when_the_health_read_raises_a_value_error():
+    # Arrange
+    clock, health = Clock(), FakeHealth()
+    target = _handler(
+        socket=False,
+        doorbell=FakeDoorbell(NO_BELL),
+        tmux=FakeTmux(prompt="❯ half a question"),
+        clock=clock,
+        health=health,
+    )
+    target.execute(WakeAgentCommand("po"))
+    clock.advance(600)
+    target.execute(WakeAgentCommand("po"))
+    health.problems_error = ValueError("health.json is not JSON")
+
+    # Act
+    clock.advance(600)
+    target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert health.added == ["deaf-session:po"]
 
 
 def test_should_keep_the_deaf_session_problem_when_the_agent_status_is_unknown():
