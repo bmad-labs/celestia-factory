@@ -227,7 +227,7 @@ class SweepObligationsUseCase:
         closed: dict[str, datetime] = {}
         for escalation in escalations:
             owner = _owner_of(escalation.request_id)
-            if owner is None or escalation.closed is None:
+            if owner is None or escalation.closed is None or escalation.opened_at is None:
                 continue
             closed[owner] = max(closed.get(owner, escalation.opened_at), escalation.opened_at)
         return closed

@@ -95,6 +95,10 @@ class RestartOnSignalUseCase:
         self._stuck_restarts: dict[str, int] = {}
         self._last_restart_at: dict[str, datetime] = {}
         self._limit_written: set[str] = set()
+        # When each non-stuck session last read healthy; the restart count resets only after the wait.
+        self._healthy_since: dict[str, datetime] = {}
+        # The agents that had a deaf key at the previous tick, so a cleared key reads as a recovery.
+        self._deaf_seen: set[str] = set()
         # The markers name the previous Factory start's counter, which this process does not hold.
         self._markers_cleared = False
 
@@ -181,6 +185,10 @@ class RestartOnSignalUseCase:
         for agent in limit_markers - live_ids:
             # A marker whose session ended mid-run would ask the owner for the rest of the health TTL.
             self._clear_limit(agent)
+        for agent in self._deaf_seen - set(deaf_since):
+            # The key went away while its work may still wait: a proven wake or an ack is a recovery.
+            self._reset_restarts(agent)
+        self._deaf_seen = set(deaf_since)
         for entry in sessions:
             if record is not None and record.session(entry.agent_id) is not None:
                 continue
@@ -192,8 +200,10 @@ class RestartOnSignalUseCase:
                 # The Agent acked its work: the wake was answered even though no `WakeAgentCommand` ran.
                 self._clear_deaf(entry.agent_id)
                 deaf_since.pop(entry.agent_id)
+                self._reset_restarts(entry.agent_id)
             cause = stuck_cause(entry, frozenset(deaf_since))
             if cause is not None:
+                self._healthy_since.pop(entry.agent_id, None)
                 if settings is not None:
                     record = self._stuck_step(
                         record, entry, cause, deployed_sha, deaf_since, settings, control, now
@@ -201,6 +211,7 @@ class RestartOnSignalUseCase:
                 continue
             if entry.status is not SessionStatus.IDLE:
                 self._recover(entry)
+                self._settle(entry, now, settings)
                 continue
             try:
                 reason = restart_reason(entry, deployed_sha, self._rss_mb(entry), now)
@@ -209,9 +220,28 @@ class RestartOnSignalUseCase:
                 continue
             if reason is None:
                 self._recover(entry)
+                self._settle(entry, now, settings)
                 continue
             record = self._with_step(record, entry, reason, deployed_sha, now)
         return record
+
+    def _settle(self, entry: Session, now: datetime, settings: TimeoutSettings | None) -> None:
+        """A healthy session resets its restart count only after `blocked_session_restart_min` healthy.
+
+        A tick that merely reads `STARTING` or `IDLE` between two stuck episodes is not a recovery, so
+        the cap still binds; a real recovery gives the session its allowance again (Q3, D31).
+        """
+        if settings is None:
+            return
+        since = self._healthy_since.setdefault(entry.agent_id, now)
+        if stuck_due(since, now, settings.blocked_session_restart_min):
+            self._reset_restarts(entry.agent_id)
+
+    def _reset_restarts(self, agent_id: str) -> None:
+        """The session recovered: its next stuck episode gets the full allowance again."""
+        self._stuck_restarts.pop(agent_id, None)
+        self._stuck_since.pop(agent_id, None)
+        self._healthy_since.pop(agent_id, None)
 
     def _stuck_step(
         self,
@@ -270,10 +300,9 @@ class RestartOnSignalUseCase:
         self._limit_written.add(agent)
 
     def _recover(self, entry: Session) -> None:
-        """A healthy session drops its stuck clock, its restart count, its deaf key and the marker."""
+        """A non-stuck session drops its clock, deaf key and marker; its count resets after `_settle`."""
         agent = entry.agent_id
         self._stuck_since.pop(agent, None)
-        self._stuck_restarts.pop(agent, None)
         self._limit_written.discard(agent)
         self._clear_deaf(agent)
         self._clear_limit(agent)

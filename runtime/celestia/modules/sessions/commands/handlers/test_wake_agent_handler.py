@@ -617,6 +617,29 @@ def test_should_report_again_when_a_new_item_set_replaces_a_cleared_deaf_cycle()
     assert "deaf-session:po" in health.open
 
 
+def test_should_rebuild_the_deaf_problem_when_the_key_is_cleared_for_the_same_items():
+    # Arrange: the runner's recovery clears the key while the same wake stays unproven.
+    clock, health = Clock(), FakeHealth()
+    target = _handler(
+        socket=False,
+        doorbell=FakeDoorbell(NO_BELL),
+        tmux=FakeTmux(prompt="❯ half a question"),
+        clock=clock,
+        health=health,
+    )
+    target.execute(WakeAgentCommand("po"))
+    clock.advance(600)
+    target.execute(WakeAgentCommand("po"))
+    health.remove("deaf-session:po")
+
+    # Act
+    clock.advance(600)
+    target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert health.added == ["deaf-session:po", "deaf-session:po"]
+
+
 def test_should_keep_the_deaf_session_problem_when_the_agent_status_is_unknown():
     # Arrange
     health = FakeHealth()
