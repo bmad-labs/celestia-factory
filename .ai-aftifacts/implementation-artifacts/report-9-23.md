@@ -73,3 +73,38 @@ error code or config schema changed.
 ## UAT
 
 NOT RUN.
+
+## Round 2
+
+Build commit: `52bf46e09f0e4135c89a76699db7ae9c899c853f`, on top of round 1 (`f7381f68`). Closes
+`triage-9-23-r1.md` rows N1–N12. Red-first tests were added, run red, then made green.
+
+| Row | Fix | Test |
+| --- | --- | --- |
+| N1 | `deaf-session:<agent>` clears on a proven wake, on an ack (no unacked item), on a session end (no entry or dead process), and on any non-idle status. `_recover` clears it, and the restart tick drops orphan keys. | `test_should_clear_the_deaf_problem_when_the_agent_acked_every_item`, `test_should_clear_the_deaf_problem_of_a_session_that_has_no_registry_entry`, `test_should_not_restart_a_session_whose_process_is_gone`, `test_should_clear_the_deaf_session_problem_when_the_session_is_no_longer_idle`, `test_should_clear_the_deaf_session_problem_when_the_session_ended` |
+| N2 | The deaf clock starts at the first attempt for an item set, not at a landed rung; the no-rung warning logs once per Agent and item set. | `test_should_write_one_deaf_session_problem_when_no_rung_ever_lands` |
+| N3 | `_ask_limits` wraps each owner in the row loop's `try`, so one refused write never stops the sweep. | `test_should_go_on_with_the_next_marker_when_one_owner_open_fails` |
+| N4 | The owner question groups every overdue row (`overdue_rows`), not only the rows due to escalate. | `test_should_name_every_overdue_row_when_one_is_not_due_to_escalate` |
+| N5 | A `session-restart-limit` marker from a previous Factory start is cleared on the first tick. | `test_should_clear_a_stale_restart_limit_marker_when_the_runner_starts` |
+| N6 | `restart_reason` runs before the cap; a deploy or Profile restart is allowed at the cap and is not counted. | `test_should_take_the_deploy_restart_at_the_cap_when_the_session_runs_an_older_sha` |
+| N7 | A registry entry whose process is not live is skipped, as `blocked_sessions` does (`is_live`, locks and pid command). | `test_should_not_restart_a_session_whose_process_is_gone` |
+| N8 | `_cause` calls `stuck_cause` over the owner's session, so the question names the cause the restart uses. | `test_should_name_blocked_session_as_the_cause_when_a_waiting_session_has_a_deaf_key` |
+| N10 | At the cap the first option is `Restart the Factory with celestia stop and celestia start`; the recommendation is re-rendered with the display name. | `test_should_offer_a_hand_restart_and_name_the_display_when_the_limit_is_reached` |
+| N11 | The gap-lens tests from round 1 are committed with this build. | `test_should_clear_the_deaf_clock_when_other_items_wait`, `test_should_clear_the_deaf_report_when_other_items_wait`, `test_should_clear_the_deaf_session_problem_when_nothing_waits`, `test_should_name_the_last_proven_wake_when_a_later_wake_goes_deaf`, `test_should_name_blocked_session_as_the_cause_when_the_owner_waits_on_a_prompt`, `test_should_open_one_owner_escalation_when_a_limit_marker_and_rows_share_the_owner`, the cap dedupe and marker-time assertions |
+| N12 | The new-episode test seeds an old owner-key episode, not a row key, and asserts the exact new episode id. | `test_should_open_a_new_owner_escalation_when_the_first_is_closed` |
+
+Deviations and notes:
+
+- `RestartOnSignalUseCase` also takes `locks: SessionLockApi` after `process`, for `is_live`. One
+  further constructor deviation; `runner_app.py` passes `sessions.locks`.
+- `_sessions` answers `None` on a registry read fault, so a failed read never clears deaf keys.
+- `_deaf_health` in the restart tests seeds an overdue key; a deaf restart now also needs an unacked
+  item, so the trigger test seeds one. That is the N1 contract, not a weakened assertion.
+- A `deaf-session` key with no live registry entry is dropped on the next tick, which also answers
+  E2's digest side without a digest change.
+- Not changed: E7 (an item-set change drops the row as well as the clock; plan-accepted) and E8 (a hold
+  set mid-shutdown is not read at relaunch; pre-existing for deploy restarts).
+
+Gates, from the worktree root: `ruff format --check` 1182 files already formatted; `ruff check` All
+checks passed; `pytest` 7329 passed in 454.60 s; `node --test "installer/**/test_*.mjs"` 37 pass, 0
+fail.

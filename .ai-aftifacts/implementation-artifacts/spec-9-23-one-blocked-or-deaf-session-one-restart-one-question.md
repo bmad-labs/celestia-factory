@@ -182,3 +182,12 @@ into `feat/epic-9-reliability` re-runs it with 9.27.
 `TC-9.23-01` — NOT RUN. The build session ran without the VM. Pre-build probes 1-2 — NOT RUN on
 `factory-lab`; the probe report (`probe-report-2026-12-08-epic-9-followup.md`, probes 2-3) supplies the
 survey control (`feedbackSurveyRate: 1`) and the doorbell timing the build is based on.
+
+### Round 2
+
+Build commit `52bf46e09f0e4135c89a76699db7ae9c899c853f` closes `triage-9-23-r1.md` N1-N12. Key
+lifetime: the `deaf-session` key clears on a proven wake, an ack, a session end and any non-idle status.
+The deaf clock starts at the first attempt. The owner question names every overdue row and the cause
+`stuck_cause` answers. Tests: 49 wake, 38 restart, 46 sweep, 309 in the touched modules. Gates:
+`ruff format --check` 1182 files; `ruff check` clean; `pytest` 7329 passed in 454.60 s; `node --test`
+37 pass. `TC-9.23-01` — NOT RUN.
