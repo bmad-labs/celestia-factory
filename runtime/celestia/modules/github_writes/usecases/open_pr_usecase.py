@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 
@@ -41,6 +42,8 @@ PROPOSAL = "proposal"
 BLUEPRINT = "blueprint"
 # Where the product repo keeps BMAD's spec skill, so the read-back states the fact the head tree holds.
 BMAD_SKILL = ".claude/skills/bmad-spec/SKILL.md"
+
+logger = logging.getLogger(__name__)
 
 
 class OpenPrUseCase:
@@ -135,26 +138,38 @@ class OpenPrUseCase:
         return PullRequestPresenter(pr.number, pr.url, base)
 
     def _record_pr(self, worktree: Path, number: int) -> None:
-        """Name the Story's PR in its worktree entry, so a later sync can answer for a moved head."""
-        document = self._snapshots.read(WORKTREES)
-        if not isinstance(document, Mapping):
-            return
-        entries = document.get("worktrees")
-        if not isinstance(entries, list):
-            return
-        updated: list[object] = []
-        changed = False
-        for entry in entries:
-            if isinstance(entry, Mapping) and entry.get("path") == str(worktree):
-                if entry.get("pr") != number:
-                    updated.append({**entry, "pr": number})
-                    changed = True
-                else:
-                    updated.append(dict(entry))
-                continue
-            updated.append(entry)
-        if changed:
-            self._snapshots.replace(WORKTREES, {**document, "worktrees": updated})
+        """Name the Story's PR in its worktree entry, so a later sync can answer for a moved head.
+
+        The PR already exists on GitHub, so a store fault is logged and the call still answers; the next
+        sync recovers the merge from the branch or the pushed SHA.
+        """
+        try:
+            document = self._snapshots.read(WORKTREES)
+            if not isinstance(document, Mapping):
+                return
+            entries = document.get("worktrees")
+            if not isinstance(entries, list):
+                return
+            updated: list[object] = []
+            changed = False
+            for entry in entries:
+                if isinstance(entry, Mapping) and entry.get("path") == str(worktree):
+                    if entry.get("pr") != number:
+                        updated.append({**entry, "pr": number})
+                        changed = True
+                    else:
+                        updated.append(dict(entry))
+                    continue
+                updated.append(entry)
+            if changed:
+                self._snapshots.replace(WORKTREES, {**document, "worktrees": updated})
+        except (FactoryError, OSError) as error:
+            logger.warning(
+                "PR %s opened, but %s did not record it; the next sync reads it by branch or SHA: %r",
+                number,
+                WORKTREES,
+                error,
+            )
 
     def _kind(self, kind: str, worktree: Path) -> str:
         """AD-23: the Story kind its worktree records picks the base, never the kind the Agent typed.

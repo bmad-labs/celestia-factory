@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 import pytest
@@ -240,6 +241,38 @@ def test_should_record_the_pr_number_in_the_storys_worktree_entry(tmp_path):
     # Assert
     [entry] = snapshots.read("worktrees.json")["worktrees"]
     assert entry["pr"] == 42
+
+
+def test_should_answer_the_pr_number_when_the_worktree_store_fails_to_record_it(tmp_path, caplog):
+    # Arrange
+    github = FakeGitHub()
+    worktree = tmp_path / "lab-1" / "story-1-2"
+    worktree.mkdir(parents=True)
+    git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/story/1-2-login": "c9"})
+
+    class _UnreadableWorktrees(FakeSnapshots):
+        def read(self, name):
+            if name == "worktrees.json":
+                raise OSError("torn")
+            return super().read(name)
+
+    snapshots = _UnreadableWorktrees()
+    sessions = FakeSessions((make_session("lab-1-dev", Role.DEV, "sid", 4321, display_name="Ganyu"),))
+    target = OpenPrUseCase(github, sessions, git, tmp_path, FakeConfig(), snapshots, _plan(tmp_path))
+    params = {
+        **STORY_PARAMS,
+        "request_id": "lab-1-dev:pr:1-2",
+        "branch": "story/1-2-login",
+        "story_id": "1-2",
+    }
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        result = target.execute(OpenPullRequestRequest.from_params(params, DEV))
+
+    # Assert
+    assert result.pr == 42
+    assert "worktrees.json" in caplog.text
 
 
 def test_should_open_a_blueprint_pr_on_main_with_the_summary_first_when_the_po_asks(tmp_path):
