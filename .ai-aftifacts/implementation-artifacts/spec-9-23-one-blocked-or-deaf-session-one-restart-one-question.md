@@ -230,3 +230,9 @@ Build commit `741127fc0f46f824edf1af5d8afe5637706e959f`. The restart count reset
 ack, or confirmed healthy time only, so a new item that clears the deaf key no longer re-arms the cap;
 a restart notice id carries the session's run start. Gates: `ruff format --check` 1182 files;
 `ruff check` clean; `pytest` 7356 passed in 535.18 s; `node --test` 37 pass. `TC-9.23-01` — NOT RUN.
+
+### Round 9
+
+The ended-session reset (gap r7): an ended session clears its restart count and stuck clock, so the next
+session does not inherit them. `ruff format --check` 1182 files; `ruff check` clean; `pytest` 7357 passed in
+519.98 s; `node --test` 37 pass, 0 fail. `TC-9.23-01` — NOT RUN (batched pass).
