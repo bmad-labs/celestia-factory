@@ -118,12 +118,12 @@ schema change.
   `.ai-aftifacts/implementation-artifacts/factory-plan.yaml` at the fetched `origin/staging` of the work clone
   (the same read the claim uses); an unreadable answer counts as present, so a fault never rings the PO.
 - Row (`obligations.md:26`): key `plan:<repo>`, owner `po`. The window opens at the oldest
-  `session.started` of the PO's current session id: the newest id in the log, or the registry's id after a
-  `/clear` that writes no start (then the clear's `last_stop_at`). A resume or runner restart keeps the
-  window; a PO restart with a new id opens a new one. It is settled by a `branch.pushed` whose `branch`
-  starts with `plan/` or a `decision.recorded` with `subject: split` or `new-epic` after that time;
-  deadline `plan_wait_min` after the opening. `branch.pushed` lives in `pushes.jsonl`, which
-  `read_obligation_logs` already reads (`shared/files/repositories/obligation_logs.py:21`, `FACTORY_LOGS`).
+  `session.started` of the PO's newest session id: a resume or restart keeps that id and the window, a new
+  PO session opens a new one, and a `/clear` writes a `session.started` for its new id at the clear, so the
+  window opens there. It is settled by a `branch.pushed` whose `branch` starts with `plan/` or a
+  `decision.recorded` with `subject: split` or `new-epic` after that time; deadline `plan_wait_min` after
+  the opening. `branch.pushed` lives in `pushes.jsonl`, which `read_obligation_logs` already reads
+  (`shared/files/repositories/obligation_logs.py:21`, `FACTORY_LOGS`).
 - The ring text names the fact only: "No plan exists at `staging`'s head and no Plan branch was pushed since
   <time>." The PO decides what to do (AD-26).
 
@@ -143,10 +143,10 @@ needs no change beyond the signature.
 ### Design decisions settled before the build
 
 1. "Since the Factory start" (`obligations.md:26`) reads as the PO's **current session**: the oldest
-   `session.started` whose `session_id` is the newest one in the log. A resume or a runner restart keeps
-   the same session id and the same window; a PO restart with a new session id opens a new one; a
-   `/clear` rebinds the registry id without a written start, so the sweep passes that id and the registry's
-   `last_stop_at` and the window opens at the clear. An earlier session's push or decision cannot settle it.
+   `session.started` whose `session_id` is the newest one in the log. A resume or a restart keeps the same
+   session id and the same window; a new PO session id opens a new one; a `/clear` writes a
+   `session.started` for its new id at the clear, so the window opens at the clear. An earlier session's
+   push or decision cannot settle it.
 2. AC 3's "or empty" is met by the spec folder path, because the record schema forbids an empty `spec_path`.
 3. A refusal because this Story's own Dev is live does not park (it is J2, covered by AC 1); only a Lab held by
    another Story's live Dev parks (J3, D3).
@@ -168,12 +168,15 @@ needs no change beyond the signature.
 
 ## Verification
 
-Round 5 head `de84834e`; four gates in `AGENTS.md` section 9 order, 2026-12-09:
+Round 6 head `0b55a1c1`; four gates in `AGENTS.md` section 9 order, 2026-12-09:
 
 1. `ruff format --check` — `1182 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7276 passed in 474.61s`.
+3. `pytest` — `7279 passed in 455.31s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+Round 5 head `de84834e`; gates were `1182 files`, `All checks passed!`, `7276 passed in 474.61s`,
+`37 pass`.
 
 Round 4 head `e3bf3366`; gates were `1182 files`, `All checks passed!`, `7271 passed in 459.55s`,
 `37 pass`.
@@ -236,5 +239,10 @@ Round 5 red evidence:
   `test_should_park_on_the_next_pass_when_the_park_move_append_fails`.
 - Folded notice: dropping the early `return True` sent a second wake and failed both
   `test_should_park_when_the_notice_append_folds_an_existing_item` tests.
+
+Round 6 red evidence:
+
+- Clear record: removing `_record_clear` failed `test_should_write_a_session_started_record_for_the_clear_session_id`.
+- Anchor: using the oldest start overall failed the clear-start, stop/start, newest-id and sweep-clear tests.
 
 UAT `TC-9.21-01`: NOT RUN.
