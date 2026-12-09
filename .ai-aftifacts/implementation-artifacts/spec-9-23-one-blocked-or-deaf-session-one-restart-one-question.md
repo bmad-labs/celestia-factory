@@ -200,3 +200,11 @@ one-report guard; an unknown `claude agents` status keeps the deaf key; recovery
 count, clears an ended session's marker, and retries the start clear after a health fault. Gates:
 `ruff format --check` 1182 files; `ruff check` clean; `pytest` 7339 passed in 443.94 s; `node --test`
 37 pass. `TC-9.23-01` — NOT RUN.
+
+### Round 4
+
+Build commit `b33df5f01b9a1a14680b7a5a59e241aa6e2dab4f`. The restart count resets only on a real
+recovery (a proven wake, an ack, or `blocked_session_restart_min` healthy), so the cap binds across
+`STARTING` ticks; the wake handler rebuilds a deaf key cleared for the same items; a damaged opening
+line is ignored. Gates: `ruff format --check` 1182 files; `ruff check` clean; `pytest` 7343 passed in
+493.18 s; `node --test` 37 pass. `TC-9.23-01` — NOT RUN.
