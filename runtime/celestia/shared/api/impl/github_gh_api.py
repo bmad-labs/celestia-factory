@@ -353,8 +353,8 @@ class GitHubGhApi:
             if _factory_run(run, slug)
         )
 
-    def pull_for_commit(self, sha: str) -> int | None:
-        """The PR a merged commit came from, into `staging`; a sync push lists none, and a 404 is none.
+    def pull_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> int | None:
+        """The PR a merged commit came from, into `base`; a sync push lists none, and a 404 is none.
 
         The list also holds open and release PRs, so a merge time and the base branch pick the entry; a
         commit with more than one merged PR answers the newest merge.
@@ -367,7 +367,7 @@ class GitHubGhApi:
             raise
         merged: list[tuple[datetime, int]] = []
         for entry in answer if isinstance(answer, list) else []:
-            moment, number = _merged_into_staging(entry)
+            moment, number = _merged_into(entry, base)
             if moment is not None and number is not None:
                 merged.append((moment, number))
         return max(merged)[1] if merged else None
@@ -771,15 +771,15 @@ def _factory_run(run: Any, slug: str) -> bool:
     )
 
 
-def _merged_into_staging(entry: Any) -> tuple[datetime | None, int | None]:
-    """One associated PR as `(merged_at, number)`, only when it merged into `staging`."""
+def _merged_into(entry: Any, base: str) -> tuple[datetime | None, int | None]:
+    """One associated PR as `(merged_at, number)`, only when it merged into `base`."""
     if not isinstance(entry, dict):
         return None, None
-    base = entry.get("base")
-    ref = base.get("ref") if isinstance(base, dict) else None
+    base_entry = entry.get("base")
+    ref = base_entry.get("ref") if isinstance(base_entry, dict) else None
     merged_at = entry.get("merged_at")
     number = _optional_integer(entry, "number")
-    if ref != STAGING_BRANCH or not isinstance(merged_at, str) or not merged_at or number is None:
+    if ref != base or not isinstance(merged_at, str) or not merged_at or number is None:
         return None, None
     try:
         moment = datetime.fromisoformat(merged_at)

@@ -32,7 +32,7 @@ from celestia.modules.sessions.commands.wake_agent_command import WakeAgentComma
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.config.fakes import install_config
 from celestia.shared.config.load_config import load_config
-from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
+from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH, STAGING_BRANCH
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.rules.inbox import NOTICE, inbox_log, notice, summary
 from celestia.shared.domain.types.github_objects import CheckRun
@@ -697,6 +697,28 @@ def test_should_grade_the_origin_staging_tip_when_the_gate_head_is_older(tmp_pat
     assert record.fields["sha"] == STAGING_SHA
     assert github.looked_up == [STAGING_SHA]
     assert github.checked == [STAGING_SHA]
+
+
+def test_should_ask_for_the_staging_base_when_the_readiness_grade_reads_the_pull(tmp_path):
+    # Arrange
+    class _BaseRecordingGitHub(FakeStagingGitHub):
+        def pull_for_commit(self, sha, base=None):
+            self.looked_up.append(sha)
+            self.bases.append(base)
+            return self.pull
+
+    github = _BaseRecordingGitHub(checks=GREEN)
+    target, records, _git, _bus = make_staging_readiness(_loop_tree(tmp_path), github)
+    _seed_grade(records, "silver")
+    staging_result(records, "HS-01")
+    staging_result(records, "HS-02")
+
+    # Act
+    target.execute_loop()
+
+    # Assert
+    assert github.looked_up == [STAGING_SHA]
+    assert github.bases == [STAGING_BRANCH]
 
 
 def test_should_treat_an_offset_less_merge_time_as_utc(tmp_path, caplog):
