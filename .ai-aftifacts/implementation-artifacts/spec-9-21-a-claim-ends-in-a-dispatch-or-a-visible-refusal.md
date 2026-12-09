@@ -246,3 +246,5 @@ Round 6 red evidence:
 - Anchor: using the oldest start overall failed the clear-start, stop/start, newest-id and sweep-clear tests.
 
 UAT `TC-9.21-01`: NOT RUN.
+
+UAT: the standalone case was not run in the batched pass; the RETRO-9-05 journey (`tests/uat/run/2026-12-10-01/`, verdict PASS) exercises this Story's shapes. The journey had 0 `turn.ended` with `next: unsettled` and no silent gap over 566 s.

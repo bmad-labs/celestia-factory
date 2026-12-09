@@ -119,3 +119,5 @@ The refusal now names the Story's `done`, the gate the sync writes, not its merg
 
 `TC-9.24-01` is NOT RUN. It runs on `factory-lab`, after Story 9.26 and after the installer deploys the new
 skill text.
+
+UAT: the standalone case was not run in the batched pass; the RETRO-9-05 journey (`tests/uat/run/2026-12-10-01/`, verdict PASS) exercises this Story's shapes. The journey's plan listed every setup Story as a dependency of its unit's feature Stories.

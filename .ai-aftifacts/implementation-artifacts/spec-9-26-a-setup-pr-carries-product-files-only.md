@@ -253,3 +253,5 @@ Gates at `68c60e1f`, in `AGENTS.md` section 9 order:
 2. `ruff check` — `All checks passed!`.
 3. `pytest` — `7487 passed in 501.13s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+UAT: `TC-9.26-01` — S1 PASS and S3 PASS; S2 FAIL at `tests/uat/run/2026-12-09-10/` because the setup Story's `done` came from a hand commit (finding #191: `pull_for_commit` only accepted a PR based on `staging`). #191 is fixed (`eefc290e`) and the RETRO-9-05 journey (`tests/uat/run/2026-12-10-01/`, PASS) shows every setup PR merged into `main` reaching `done` from the sync, with no `CF609`.

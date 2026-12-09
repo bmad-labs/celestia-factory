@@ -114,3 +114,5 @@ the unit tests measure.
 
 Reported, not edited: `shared-domain.md:49` no longer describes the silent root case. It joins the
 epic-close correct-course batch.
+
+UAT: the standalone case was not run in the batched pass; the RETRO-9-05 journey (`tests/uat/run/2026-12-10-01/`, verdict PASS) exercises this Story's shapes. The journey's Silver showcases (PR #198, #204) each read as one block.

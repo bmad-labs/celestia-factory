@@ -157,3 +157,5 @@ lone surrogate still keys the notice; a bool `pr` prints no number. The counts a
 
 **UAT: NOT RUN.** `tests/uat/testcases/TC-9.22-01-the-pr-an-agent-opened-is-a-fact.md` now holds Scenarios
 1-4, including Scenario 4 (the sender ring). The case needs `factory-lab`; this build ran no VM.
+
+UAT: the standalone case was not run in the batched pass; the RETRO-9-05 journey (`tests/uat/run/2026-12-10-01/`, verdict PASS) exercises this Story's shapes. The journey saw every Agent-opened PR and both plan amendments (#199, #206).
