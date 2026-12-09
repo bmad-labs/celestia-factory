@@ -140,9 +140,9 @@ needs no change beyond the signature.
 
 ### Design decisions settled before the build
 
-1. "Since the Factory start" (`obligations.md:26`) reads as the PO's **oldest** `session.started` record in the
-   current log: the Factory start the records show. A PO restart does not move the deadline, so a PO that restarts
-   faster than `plan_wait_min` is still rung.
+1. "Since the Factory start" (`obligations.md:26`) reads as the **Factory start the runner passes** to the
+   sweep: the oldest PO `session.started` at or after it. A resume does not move the deadline, and an
+   earlier Factory run's session or push cannot anchor or settle the row.
 2. AC 3's "or empty" is met by the spec folder path, because the record schema forbids an empty `spec_path`.
 3. A refusal because this Story's own Dev is live does not park (it is J2, covered by AC 1); only a Lab held by
    another Story's live Dev parks (J3, D3).
@@ -164,14 +164,16 @@ needs no change beyond the signature.
 
 ## Verification
 
-Round 2 head `2f14f683`; four gates in `AGENTS.md` section 9 order, 2026-12-09:
+Round 3 head `df491f35`; four gates in `AGENTS.md` section 9 order, 2026-12-09:
 
 1. `ruff format --check` — `1182 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7250 passed in 468.96s`.
+3. `pytest` — `7264 passed in 486.24s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
 
-Round-1 gates at `6485271c` were `1181 files`, `All checks passed!`, `7239 passed`, `37 pass`.
+Round 2 head `2f14f683`; gates were `1182 files`, `All checks passed!`, `7250 passed in 468.96s`,
+`37 pass`. Round-1 gates at `6485271c` were `1181 files`, `All checks passed!`, `7239 passed`,
+`37 pass`.
 
 Red evidence before the code:
 
@@ -197,5 +199,14 @@ Round 2 red evidence before the fixes:
   store is full` out of `execute` instead of leaving the run claimed.
 - A10: the same test with `raise DispatchHeld` reverted to `raise FactoryError` failed with the plain
   `FactoryError` type, so the assertion separates the two.
+
+Round 3 red evidence:
+
+- E1: dropping the `factory_start` filter failed four tests, including
+  `test_should_open_the_plan_row_at_the_factory_start_when_an_older_run_pushed_a_plan`.
+- M3: dropping the opening from the plan row's write key failed
+  `test_should_ring_a_reopened_plan_row_once_when_a_second_factory_run_starts`.
+- E2/E3: the read-fault and notice-fault tests failed against the move-first code; the notice append
+  fault left the run parked with no DM item.
 
 UAT `TC-9.21-01`: NOT RUN.

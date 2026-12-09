@@ -176,3 +176,48 @@ On `2f14f683`:
 - UAT `TC-9.21-01` is NOT RUN; no VM in this round.
 - Spec decision 1 (newest start) is stale after A1 (oldest). One line for the leader or the
   epic-close correct-course.
+
+## Round 3
+
+Head `df491f35` on `story/9-21-a-claim-ends-in-a-dispatch-or-a-visible-refusal`. No merge, no push.
+Rows come from `review-9-21-edge-r2.md`, the leader's M3 row, and the gap-r2 rows.
+
+| Row | Result | Change |
+| --- | --- | --- |
+| E1 | DONE | The sweep takes `factory_start` (the runner's own start, `RUNNER_STARTED_AT`) and passes it to `open_obligations`. The plan row opens at the oldest PO `session.started` at or after it; a push or split decision before it does not settle. |
+| E2 | DONE | Each run-log read in the reconcile loop is caught per record; a fault skips that Story and the next loop retries. Every park `find_by_request_id` is guarded in both use cases; a fault logs and leaves the claim. |
+| E3 | DONE | The keyed DM notice and wake are written before the park move. A notice fault leaves the run claimed, so the next reconcile re-dispatches and retries; a move fault finds the notice and writes no duplicate. |
+| E4 | ACCEPTED | The runner's park writes no cost reading. The next move's cumulative reading carries the delta; attribution, not the total, is off. Not changed. |
+| E5 | ACCEPTED | A PO `session.started` with no readable time opens no row, silently. The current-start filter can also skip it; recorded, not changed. |
+| E6 | DONE | The `RESET_SOURCES` comment now says a resume keeps the outcome mark and only `/clear` clears it. |
+| E7 | DONE | `test_should_keep_the_plan_row_open_when_another_decision_subject_is_recorded` pins a `silver-pr` answer not settling the plan row. |
+| M3 | DONE | `overdue_actions` and `_maintain_health` count only rings and health rows at or after the row's `opened_at`; the plan row's write key also names its opening. Run 1 rings, a restart opens a new row, run 2 rings again exactly once. |
+| gap 1 | DONE | Failing-store tests cover the notice append, the two reconcile lookups, and the story-side park lookups; each asserts the retry writes the park and one notice. |
+| gap 2 | DONE | `test_should_open_the_plan_row_when_a_split_decision_is_before_the_factory_start` covers the decisions `at >= since` guard. |
+| gap 3 | DONE | The A6 test seeds the keyed park record before its claim, so the state is claimed and the request-id guard is the branch that runs. |
+| gap 4 | DONE | `test_should_keep_an_item_settled_when_a_resume_reports_its_start` runs the real resume use case, then `open_obligations` over the saved session and an acked item: no row, no ring. |
+
+### Decisions and open
+
+- **The Factory start is the runner process start** (`RUNNER_STARTED_AT`), the only start time the runner
+  records today. That fixes a new runner over a persistent `.factory`. If a court is restarted inside one
+  runner process, this boundary is older than the new court; `control.start` would have to record its
+  own start for that case. Reported, not built.
+- **Plan writes name their opening** (`_record_key`): only the `plan:` row needs it, because its key is
+  shared across runs. Other rows already name the record that opened them.
+- **A4's test changed with E3:** a failed park move now leaves the DM notice written (the ring is not
+  lost), so it asserts one item beside the claimed run.
+
+### Gates (AGENTS.md section 9, in order)
+
+On `df491f35`:
+
+1. `ruff format --check` — `1182 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7264 passed in 486.24s`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+### Open
+
+- UAT `TC-9.21-01` is NOT RUN; no VM in this round.
+- E4 and E5 are accepted as low, recorded above.
