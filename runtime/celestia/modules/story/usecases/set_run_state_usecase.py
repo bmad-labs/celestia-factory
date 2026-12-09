@@ -237,8 +237,21 @@ class SetRunStateUseCase:
             logger.warning("%s: the park move was refused: %s", request.story_id, error)
             return
         reason = park_reason(refused)
+        if not self._ring_park(request.story_id, claim_id, reason):
+            # The ring is half of AC 2; a store that cannot write it leaves the claim so the next
+            # reconcile dispatches again and parks with it.
+            return
         move = park_move(run, after, request.story_id, claim_id, reason, self._now())
-        if self._records.find_by_request_id(path, move.request_id) is None:
+        try:
+            known = self._records.find_by_request_id(path, move.request_id) is not None
+        except (FactoryError, OSError) as error:
+            logger.warning(
+                "%s: the park record did not read; the claim stays for the retry: %s",
+                request.story_id,
+                error,
+            )
+            return
+        if not known:
             try:
                 self._records.append(path, move)
             except (FactoryError, OSError) as error:
@@ -250,25 +263,33 @@ class SetRunStateUseCase:
                 return
         if after.lab_id is not None:
             self._park(request.story_id, after.lab_id)
-        self._ring_park(request.story_id, claim_id, reason)
 
-    def _ring_park(self, story_id: str, claim_id: str, reason: str) -> None:
-        """One DM `notice` naming the holder, keyed by the claim; a wake fault is logged, never raised."""
+    def _ring_park(self, story_id: str, claim_id: str, reason: str) -> bool:
+        """One DM `notice` naming the holder, keyed by the claim; False when it was not written."""
         item = park_notice(story_id, claim_id, reason, self._now())
         log = inbox_log(DELIVERY_MANAGER)
-        if self._records.find_by_request_id(log, item.request_id) is not None:
-            return
+        try:
+            if self._records.find_by_request_id(log, item.request_id) is not None:
+                return True
+        except (FactoryError, OSError) as error:
+            logger.warning(
+                "%s: the park notice did not read; the claim stays for the retry: %s",
+                story_id,
+                error,
+            )
+            return False
         try:
             written = self._records.append(log, item)
         except (FactoryError, OSError) as error:
             logger.warning("%s: the park notice was not written: %s", story_id, error)
-            return
+            return False
         if written.id != item.id:
-            return
+            return True
         try:
             self._bus.execute(WakeAgentCommand(DELIVERY_MANAGER, NOTICE))
         except Exception as error:  # noqa: BLE001 -- the item is written; the re-wake check rings again
             logger.warning("%s: the park wake failed: %r", story_id, error)
+        return True
 
     def _park(self, story_id: str, lab_id: str) -> None:
         """Send the park after its record; a refusal is logged and never raised (D2).

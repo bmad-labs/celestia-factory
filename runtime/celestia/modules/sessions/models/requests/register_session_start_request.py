@@ -6,7 +6,8 @@ from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 SOURCES = ("startup", "resume", "clear", "compact")
-# A new or resumed process starts a new turn, so its registry entry holds no last-stop or outcome.
+# A startup or resume starts a new turn, so its registry entry holds no last-stop mark. A resume keeps
+# the last outcome mark; only `/clear` starts a new session and clears it.
 RESET_SOURCES = ("startup", "resume")
 # A resume continues the same session: the turn resets but the last outcome mark survives.
 SOURCE_RESUME = "resume"

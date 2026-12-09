@@ -484,19 +484,34 @@ def test_should_not_park_when_the_storys_own_dev_is_live(tmp_path, caplog):
     assert "sid-1 holds Story 4-2" in caplog.text
 
 
-def test_should_write_one_park_when_the_same_claim_is_dispatched_again(tmp_path):
-    # Arrange: the caller's request-id dedupe is bypassed, so the park's own guard must hold.
+def test_should_write_one_park_when_the_keyed_park_record_precedes_the_claim(tmp_path):
+    # Arrange: a crash left the keyed park record before its claim; the request-id guard must hold.
     refused = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-3"
     bus = AnsweringBus(DispatchPresenter(STORY, False, refused=refused))
     world = _world(tmp_path, bus=bus)
-    claim = _seed_run(world, STORY, "claimed", LAB)
+    path = f"runs/{STORY}/state.jsonl"
+    claim = Record.create(
+        "delivery-manager",
+        "run.state-changed",
+        "seed:claim",
+        {"story_id": STORY, "from": None, "to": "claimed", "lab_id": LAB, "sha": STAGING},
+        NOW,
+    )
+    stale = Record.create(
+        "runner",
+        "run.state-changed",
+        f"runner:park:{STORY}:{claim.id}",
+        {"story_id": STORY, "from": "claimed", "to": "parked", "lab_id": LAB},
+        NOW,
+    )
+    world.records.append(path, stale)
+    world.records.append(path, claim)
 
     # Act
     world.target._dispatch(_request(), claim.id)
-    world.target._dispatch(_request(), claim.id)
 
     # Assert
-    assert [record.fields["to"] for record in _state_records(world)] == ["claimed", "parked"]
+    assert [record.fields["to"] for record in _state_records(world)] == ["parked", "claimed"]
     assert len(_dm_items(world)) == 1
 
 
@@ -512,19 +527,18 @@ def test_should_not_park_when_the_dispatch_answers_a_done_spec(tmp_path):
     assert _dm_items(world) == []
 
 
-class FailingSecondAppend:
-    """The store, with the second append of one log refused once, as a full disk leaves it."""
+class FaultyStore:
+    """The store with selected lookups and appends refused once, as a torn store leaves it."""
 
-    def __init__(self, inner, path):
+    def __init__(self, inner, find_faults=None, append_faults=None):
         self._inner = inner
-        self._path = path
-        self._calls = 0
+        self.find_faults = {path: list(errors) for path, errors in (find_faults or {}).items()}
+        self.append_faults = {path: list(errors) for path, errors in (append_faults or {}).items()}
 
     def append(self, path, record):
-        if path == self._path:
-            self._calls += 1
-            if self._calls == 2:
-                raise OSError("the store is full")
+        pending = self.append_faults.get(path)
+        if pending:
+            raise pending.pop(0)
         return self._inner.append(path, record)
 
     def records(self, path):
@@ -534,31 +548,98 @@ class FailingSecondAppend:
         return self._inner.tail(path, count)
 
     def find_by_request_id(self, path, request_id):
+        pending = self.find_faults.get(path)
+        if pending:
+            raise pending.pop(0)
         return self._inner.find_by_request_id(path, request_id)
 
     def log_paths(self, pattern):
         return self._inner.log_paths(pattern)
 
 
-def test_should_leave_the_claim_for_the_retry_when_the_park_write_fails(tmp_path, caplog):
-    # Arrange: the park move is the second append of the state log; the store refuses it once.
-    refused = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-3"
+def _faulty_world(tmp_path, refused, **faults):
     inner = JsonlRecordRepository(
         tmp_path / "factory", FileWriteJournal(tmp_path / "journal.txt"), JsonschemaValidator(), lambda: NOW
     )
-    records = FailingSecondAppend(inner, f"runs/{STORY}/state.jsonl")
-    world = _world(
+    records = FaultyStore(inner, **faults)
+    return _world(
         tmp_path, bus=AnsweringBus(DispatchPresenter(STORY, False, refused=refused)), records=records
     )
 
+
+def test_should_leave_the_claim_for_the_retry_when_the_park_write_fails(tmp_path, caplog):
+    # Arrange: the store refuses the park move once, after the DM notice was written.
+    refused = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-3"
+    world = _faulty_world(tmp_path, refused)
+    claim = _seed_run(world, STORY, "claimed", LAB)
+    world.records.append_faults[f"runs/{STORY}/state.jsonl"] = [OSError("the store is full")]
+
     # Act
     with caplog.at_level(logging.WARNING):
-        world.target.execute(_request())
+        world.target._dispatch(_request(), claim.id)
+
+    # Assert: the ring is kept and the claim stays for the retry.
+    assert [record.fields["to"] for record in _state_records(world)] == ["claimed"]
+    assert len(_dm_items(world)) == 1
+    assert "the store is full" in caplog.text
+
+
+def test_should_leave_the_claim_when_the_park_record_cannot_be_read(tmp_path, caplog):
+    # Arrange: the DM notice is written, then the state lookup fails; the retry parks once.
+    refused = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-3"
+    world = _faulty_world(
+        tmp_path, refused, find_faults={f"runs/{STORY}/state.jsonl": [OSError("the index is torn")]}
+    )
+    claim = _seed_run(world, STORY, "claimed", LAB)
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        world.target._dispatch(_request(), claim.id)
+    world.target._dispatch(_request(), claim.id)
 
     # Assert
-    assert [record.fields["to"] for record in _state_records(world)] == ["claimed"]
-    assert _dm_items(world) == []
-    assert "the store is full" in caplog.text
+    assert [record.fields["to"] for record in _state_records(world)] == ["claimed", "parked"]
+    assert len(_dm_items(world)) == 1
+    assert "the index is torn" in caplog.text
+
+
+def test_should_leave_the_claim_when_the_park_notice_cannot_be_read(tmp_path, caplog):
+    # Arrange: the DM inbox lookup fails; nothing is written, and the next dispatch writes both.
+    refused = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-3"
+    world = _faulty_world(
+        tmp_path,
+        refused,
+        find_faults={"agents/delivery-manager/inbox.jsonl": [OSError("the inbox is torn")]},
+    )
+    claim = _seed_run(world, STORY, "claimed", LAB)
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        world.target._dispatch(_request(), claim.id)
+    world.target._dispatch(_request(), claim.id)
+
+    # Assert
+    assert [record.fields["to"] for record in _state_records(world)] == ["claimed", "parked"]
+    assert len(_dm_items(world)) == 1
+    assert "the inbox is torn" in caplog.text
+
+
+def test_should_leave_the_claim_when_the_park_notice_append_fails(tmp_path, caplog):
+    # Arrange: the notice write fails once, so the move is not written and the claim stays.
+    refused = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-3"
+    world = _faulty_world(tmp_path, refused)
+    claim = _seed_run(world, STORY, "claimed", LAB)
+    world.records.append_faults["agents/delivery-manager/inbox.jsonl"] = [OSError("the disk is full")]
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        world.target._dispatch(_request(), claim.id)
+    world.target._dispatch(_request(), claim.id)
+
+    # Assert
+    assert [record.fields["to"] for record in _state_records(world)] == ["claimed", "parked"]
+    assert len(_dm_items(world)) == 1
+    assert "the disk is full" in caplog.text
 
 
 def test_should_send_no_dispatch_when_a_later_move_follows_the_claim(tmp_path):

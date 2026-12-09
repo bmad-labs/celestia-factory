@@ -39,20 +39,43 @@ class DispatchBus(FakeBus):
         return answer if isinstance(answer, DispatchPresenter) else DispatchPresenter(command.story_id, True)
 
 
+REFUSED = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-4"
+
+
+class HoldingBus(DispatchBus):
+    """A dispatch answered by a live Dev on another Story, as the handler answers `CF602`."""
+
+    def execute(self, command):
+        super().execute(command)
+        if isinstance(command, DispatchStoryCommand):
+            return DispatchPresenter(STORY, False, refused=REFUSED)
+
+
 class WindowRecords(FakeRecords):
     """`FakeRecords` that answers the run logs `log_paths` names and the records of one path."""
 
     def __init__(self, runs=None):
         super().__init__()
         self.runs = dict(runs or {})
+        self.record_faults: dict[str, list[Exception]] = {}
+        self.find_faults: dict[str, list[Exception]] = {}
 
     def log_paths(self, pattern):
         return list(self.runs)
 
     def records(self, path):
+        pending = self.record_faults.get(path)
+        if pending:
+            raise pending.pop(0)
         if path == REQUESTS_LOG:
             return super().records(path)
         return list(self.runs.get(path, ()))
+
+    def find_by_request_id(self, path, request_id):
+        pending = self.find_faults.get(path)
+        if pending:
+            raise pending.pop(0)
+        return super().find_by_request_id(path, request_id)
 
 
 @dataclass
@@ -367,14 +390,6 @@ def test_should_count_nothing_when_the_handler_answers_none_for_a_refused_dispat
 
 def test_should_park_a_claimed_run_when_the_dispatch_answers_a_refusal():
     # Arrange: the reconcile retry sees the same refusal the claim path would have seen.
-    refused = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-4"
-
-    class HoldingBus(DispatchBus):
-        def execute(self, command):
-            super().execute(command)
-            if isinstance(command, DispatchStoryCommand):
-                return DispatchPresenter(STORY, False, refused=refused)
-
     seed = _run(STORY, "claimed")
     case = _case({f"runs/{STORY}/state.jsonl": [seed]}, bus=HoldingBus())
 
@@ -385,12 +400,99 @@ def test_should_park_a_claimed_run_when_the_dispatch_answers_a_refusal():
     parked = next(record for path, record in case.records.appended if path == f"runs/{STORY}/state.jsonl")
     item = next(record for path, record in case.records.appended if path.endswith("inbox.jsonl"))
     assert (parked.fields["from"], parked.fields["to"]) == ("claimed", "parked")
-    assert parked.fields["reason"] == f"the dispatch was refused: {refused}"
+    assert parked.fields["reason"] == f"the dispatch was refused: {REFUSED}"
     assert parked.request_id == f"runner:park:{STORY}:{seed.id}"
     assert (item.request_id, item.fields["item"]) == (f"runner:park-item:{STORY}:{seed.id}", "notice")
     assert ParkStoryCommand(STORY, LAB) in case.bus.commands
     assert WakeAgentCommand("delivery-manager", "notice") in case.bus.commands
     assert answer.to_data() == {"dispatched": []}
+
+
+def test_should_keep_the_next_story_when_a_run_log_does_not_read(caplog):
+    # Arrange: one run log is torn; the other Story still dispatches in the same pass.
+    runs = {
+        f"runs/{STORY}/state.jsonl": [_run(STORY, "claimed")],
+        f"runs/{OTHER}/state.jsonl": [_run(OTHER, "claimed")],
+    }
+    case = _case(runs)
+    case.records.record_faults[f"runs/{STORY}/state.jsonl"] = [OSError("the log is torn")]
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        answer = case.run()
+
+    # Assert
+    assert [command.story_id for command in case.bus.commands] == [OTHER]
+    assert answer.to_data() == {"dispatched": [OTHER]}
+    assert "the log is torn" in caplog.text
+
+
+def test_should_leave_the_claim_when_the_park_record_cannot_be_read(caplog):
+    # Arrange: the notice is written, then the state lookup fails; the next pass parks once.
+    seed = _run(STORY, "claimed")
+    case = _case({f"runs/{STORY}/state.jsonl": [seed]}, bus=HoldingBus())
+    case.records.find_faults[f"runs/{STORY}/state.jsonl"] = [OSError("the index is torn")]
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        first = case.run()
+    second = case.run()
+
+    # Assert
+    moves = [
+        record
+        for path, record in case.records.appended
+        if path == f"runs/{STORY}/state.jsonl" and record.fields.get("to") == "parked"
+    ]
+    items = [record for path, record in case.records.appended if path.endswith("inbox.jsonl")]
+    assert first.to_data() == {"dispatched": []}
+    assert (len(moves), len(items)) == (1, 1)
+    assert second.to_data() == {"dispatched": []}
+    assert "the index is torn" in caplog.text
+
+
+def test_should_leave_the_claim_when_the_park_notice_cannot_be_read(caplog):
+    # Arrange: the DM inbox lookup fails; nothing is written, and the next pass writes both.
+    seed = _run(STORY, "claimed")
+    case = _case({f"runs/{STORY}/state.jsonl": [seed]}, bus=HoldingBus())
+    case.records.find_faults["agents/delivery-manager/inbox.jsonl"] = [OSError("the inbox is torn")]
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        case.run()
+    case.run()
+
+    # Assert
+    moves = [
+        record
+        for path, record in case.records.appended
+        if path == f"runs/{STORY}/state.jsonl" and record.fields.get("to") == "parked"
+    ]
+    items = [record for path, record in case.records.appended if path.endswith("inbox.jsonl")]
+    assert (len(moves), len(items)) == (1, 1)
+    assert "the inbox is torn" in caplog.text
+
+
+def test_should_park_on_the_next_pass_when_the_notice_append_fails(caplog):
+    # Arrange: the notice write is the first park write; a failed write leaves the run claimed.
+    seed = _run(STORY, "claimed")
+    case = _case({f"runs/{STORY}/state.jsonl": [seed]}, bus=HoldingBus())
+    case.records.failures["agents/delivery-manager/inbox.jsonl"] = [OSError("the disk is full")]
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        case.run()
+    case.run()
+
+    # Assert
+    moves = [
+        record
+        for path, record in case.records.appended
+        if path == f"runs/{STORY}/state.jsonl" and record.fields.get("to") == "parked"
+    ]
+    items = [record for path, record in case.records.appended if path.endswith("inbox.jsonl")]
+    assert (len(moves), len(items)) == (1, 1)
+    assert "the disk is full" in caplog.text
 
 
 def test_should_dispatch_every_claimed_story_when_two_hold_no_session():

@@ -74,13 +74,16 @@ def open_obligations(
     now: datetime,
     plan_present: bool = True,
     repo: str = "",
+    factory_start: datetime | None = None,
 ) -> tuple[Obligation, ...]:
     """Every obligation still open in `records_by_log`, one per open piece of work (AC 1).
 
     Item rows and run rows come from their opening records, and the building row from the newest
     `branch.pushed` of a Story whose `sha` has no `run.build-result`. The `plan:` row opens only when the
-    caller read no plan at `staging`'s head. A settled row is absent. `now` is kept for the signature; no
-    key, owner or deadline reads it, so two calls over the same records agree.
+    caller read no plan at `staging`'s head, at the oldest PO start at or after `factory_start`; that start
+    is the current Factory run, so an earlier run's session and push cannot anchor or settle it. A settled
+    row is absent. `now` is kept for the signature; no key, owner or deadline reads it, so two calls over
+    the same records agree.
     """
     entries = tuple(sessions)
     rows: list[Obligation] = [
@@ -89,7 +92,7 @@ def open_obligations(
         *_building_rows(records_by_log, settings),
     ]
     if not plan_present:
-        rows.extend(_plan_rows(records_by_log, settings, repo))
+        rows.extend(_plan_rows(records_by_log, settings, repo, factory_start))
     return _with_unsettled_turns(tuple(rows), records_by_log)
 
 
@@ -109,7 +112,11 @@ def overdue_actions(
     for row in obligations:
         if not _overdue(row, settings, clock):
             continue
-        done = tuple(done_actions.get(row.key, ()))
+        done = tuple(
+            record
+            for record in done_actions.get(row.key, ())
+            if (at := _moment(record.time)) is not None and at >= row.opened_at
+        )
         rings = [record for record in done if record.fields.get("action") == RERING]
         health_done = any(record.fields.get("action") == HEALTH for record in done)
         deadline = row.deadline
@@ -470,9 +477,16 @@ def _building_rows(
 
 
 def _plan_rows(
-    records_by_log: Mapping[str, Sequence[Record]], settings: TimeoutSettings, repo: str
+    records_by_log: Mapping[str, Sequence[Record]],
+    settings: TimeoutSettings,
+    repo: str,
+    factory_start: datetime | None,
 ) -> list[Obligation]:
-    """One row for a repo with no plan at `staging`'s head and no Plan push since the PO first started."""
+    """One row for a repo with no plan at `staging`'s head and no Plan push since the current start.
+
+    The start is the oldest PO `session.started` at or after `factory_start`, so a resume does not move
+    the deadline and an earlier Factory run's session does not anchor it.
+    """
     starts = [
         (moment, record)
         for path, records in records_by_log.items()
@@ -480,6 +494,8 @@ def _plan_rows(
         for record in records
         if record.kind == "session.started" and (moment := _moment(record.time)) is not None
     ]
+    if factory_start is not None:
+        starts = [(moment, record) for moment, record in starts if moment >= factory_start]
     if not starts:
         return []
     opened_at, opened = min(starts, key=lambda pair: pair[0])
