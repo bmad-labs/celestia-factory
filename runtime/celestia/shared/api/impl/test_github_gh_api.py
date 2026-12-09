@@ -723,6 +723,35 @@ def test_should_choose_the_newest_merge_when_two_prs_merged_into_staging():
     assert number == 42
 
 
+def test_should_prefer_the_setup_head_when_two_merged_prs_share_a_merge_time():
+    # Arrange
+    answer = json.dumps(
+        [
+            {
+                "number": 40,
+                "state": "closed",
+                "merged_at": "2026-11-02T08:55:00Z",
+                "base": {"ref": "main"},
+                "head": {"ref": "setup/stack"},
+            },
+            {
+                "number": 41,
+                "state": "closed",
+                "merged_at": "2026-11-02T08:55:00Z",
+                "base": {"ref": "main"},
+                "head": {"ref": "story/4-2"},
+            },
+        ]
+    )
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    number = target.pull_for_commit("abc123", base="main")
+
+    # Assert
+    assert number == 40
+
+
 def test_should_answer_no_pr_when_github_answers_404_to_the_commit_read():
     # Arrange
     mock_run = FakeRun((1, "", "HTTP 404: Not Found"))

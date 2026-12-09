@@ -13,7 +13,7 @@ from typing import Any
 
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.github_api import ReviewLineRefused
-from celestia.shared.domain.constants.branches import STAGING_BRANCH
+from celestia.shared.domain.constants.branches import SETUP_BRANCH_PREFIX, STAGING_BRANCH
 from celestia.shared.domain.constants.timings import (
     GITHUB_CALL_TIMEOUT,
     GITHUB_RATE_LIMIT_WAIT,
@@ -365,12 +365,12 @@ class GitHubGhApi:
             if error.error_code is ErrorCode.GITHUB_REJECTED and _not_found(error.message):
                 return None
             raise
-        merged: list[tuple[datetime, int]] = []
+        merged: list[tuple[datetime, int, bool]] = []
         for entry in answer if isinstance(answer, list) else []:
-            moment, number = _merged_into(entry, base)
+            moment, number, setup = _merged_into(entry, base)
             if moment is not None and number is not None:
-                merged.append((moment, number))
-        return max(merged)[1] if merged else None
+                merged.append((moment, number, setup))
+        return max(merged, key=lambda item: (item[0], item[2]))[1] if merged else None
 
     def find_review(self, number: int, sha: str, body: str) -> Review | None:
         """Only the Factory bot's own review of `sha` is ours; a human or Copilot review is ignored."""
@@ -771,23 +771,25 @@ def _factory_run(run: Any, slug: str) -> bool:
     )
 
 
-def _merged_into(entry: Any, base: str) -> tuple[datetime | None, int | None]:
-    """One associated PR as `(merged_at, number)`, only when it merged into `base`."""
+def _merged_into(entry: Any, base: str) -> tuple[datetime | None, int | None, bool]:
+    """One associated PR as `(merged_at, number, setup_head)`, only when it merged into `base`."""
     if not isinstance(entry, dict):
-        return None, None
+        return None, None, False
     base_entry = entry.get("base")
     ref = base_entry.get("ref") if isinstance(base_entry, dict) else None
+    head = entry.get("head")
+    head_ref = head.get("ref") if isinstance(head, dict) else None
     merged_at = entry.get("merged_at")
     number = _optional_integer(entry, "number")
     if ref != base or not isinstance(merged_at, str) or not merged_at or number is None:
-        return None, None
+        return None, None, False
     try:
         moment = datetime.fromisoformat(merged_at)
     except ValueError:
-        return None, None
+        return None, None, False
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=UTC)
-    return moment, number
+    return moment, number, isinstance(head_ref, str) and head_ref.startswith(SETUP_BRANCH_PREFIX)
 
 
 def _user_login(entry: Any) -> str:
