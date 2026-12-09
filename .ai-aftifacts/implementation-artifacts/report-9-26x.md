@@ -126,3 +126,41 @@ New tests:
 2. `ruff check` — `All checks passed!`.
 3. `pytest` — `7481 passed in 487.99s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+## Round 4 (blind r3)
+
+Fix at `7055654a`, after the blind review of `417af1f0`. Five new tests ran red (`5 failed`) before
+the code. Per the verifier note, the shared-SHA test seeds the same SHA for Stories 4-2 and 4-3, so the
+union mutant that accepts any Story's pushed SHA dies: the test failed against that union before the
+ownership map landed.
+
+- **Build `pushed: sha → Story id` from every Story's push records.** `_pushed_refs` drops a SHA that
+  more than one Story pushed. A merged PR closes Story S only when its head equals S's branch, or its
+  head SHA is one only S pushed. `test_should_close_neither_story_when_two_stories_record_one_sha`
+  covers the shared SHA.
+- **Every merged candidate, not one.** `GitHubApi.merged_pulls_for_commit(sha, base)` returns all
+  base-filtered merged PRs; the handler reads and checks each. `pull_for_commit` keeps the readiness
+  grade's single answer. `test_should_check_every_merged_pull_when_one_names_the_story` has a foreign
+  PR 8 and the Story's PR 7 on one commit.
+- **Low — record the Story's PR number at `agent.pr.open`.** `OpenPrUseCase` writes `pr` into the
+  Story's `worktrees.json` entry (new or existing PR), and `setup_pulls` reads it. The sync closes on
+  that number before the commit proofs, so a rename plus an unrecorded force-push cannot strand the
+  Story. Tests: `test_should_record_the_pr_number_in_the_storys_worktree_entry` and
+  `test_should_close_on_the_recorded_pr_when_no_branch_or_sha_matches`.
+
+New tests:
+
+| Test | File |
+| --- | --- |
+| `test_should_close_neither_story_when_two_stories_record_one_sha` | `modules/delivery/commands/handlers/test_sync_staging_handler.py` |
+| `test_should_check_every_merged_pull_when_one_names_the_story` | same |
+| `test_should_close_on_the_recorded_pr_when_no_branch_or_sha_matches` | same |
+| `test_should_record_the_pr_number_in_the_storys_worktree_entry` | `modules/github_writes/usecases/test_open_pr_usecase.py` |
+| `test_should_answer_every_merged_pull_into_the_base_when_a_commit_lists_two` | `shared/api/impl/test_github_gh_api.py` |
+
+## Gates at `7055654a`
+
+1. `ruff format --check` — `1186 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7486 passed in 488.73s`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
