@@ -203,3 +203,11 @@ The proven-wake reset test now uses a `BUSY` tick, which is the reset the row ke
 
 Gates, from the worktree root: `ruff format --check` 1182 files already formatted; `ruff check` All
 checks passed; `pytest` 7356 passed in 535.18 s; `node --test "installer/**/test_*.mjs"` 37 pass, 0 fail.
+
+## Round 9
+
+Build commit: `550c653f01fac8e8a3a38ab04c27e926b1b1ed1c`. A session that ends (no registry entry, or a dead process) clears its
+restart count and clock with its deaf key, so the next session of the same Agent starts a fresh episode;
+`test_should_reset_the_restart_count_when_a_session_ends` is red at the old head (cap 1 leaves the marker
+and no step) and green after. Gates: `ruff format --check` 1182 files; `ruff check` clean; `pytest` 7357
+passed in 541.23 s; `node --test` 37 pass.
