@@ -163,6 +163,9 @@ class RestartOnSignalUseCase:
         now = self._now()
         settings = self._settings()
         problems = self._health_problems()
+        if problems is None:
+            # A health read that failed says nothing about a recovery: no key, clock or count changes.
+            return record
         deaf_since = {
             problem.key.removeprefix(DEAF_SESSION_KEY): problem.since
             for problem in problems
@@ -307,11 +310,11 @@ class RestartOnSignalUseCase:
     def _recover(self, entry: Session) -> None:
         """A non-stuck session drops its clock and marker; a booting one keeps its deaf key (D31)."""
         agent = entry.agent_id
-        self._stuck_since.pop(agent, None)
-        self._limit_written.discard(agent)
         if entry.status is not SessionStatus.STARTING:
-            # A restarted session boots as `STARTING`; its deaf key is the episode the cap counts.
+            # A restarted session boots as `STARTING`; its clock and deaf key are the same episode.
+            self._stuck_since.pop(agent, None)
             self._clear_deaf(agent)
+        self._limit_written.discard(agent)
         self._clear_limit(agent)
 
     def _clear_limit(self, agent_id: str) -> None:
@@ -367,13 +370,13 @@ class RestartOnSignalUseCase:
             logger.warning("factory.toml did not read; the stuck-session restart waits: %s", error)
             return None
 
-    def _health_problems(self) -> tuple[HealthProblem, ...]:
-        """The open health problems; a read fault counts none and the next tick reads again."""
+    def _health_problems(self) -> tuple[HealthProblem, ...] | None:
+        """The open health problems; None when the read failed, so nothing reads as cleared."""
         try:
             return tuple(self._health.problems())
         except (FactoryError, KeyError, OSError, ValueError) as error:
-            logger.warning("registry/health.json did not read; no stuck session is counted: %s", error)
-            return ()
+            logger.warning("registry/health.json did not read; the stuck state waits: %s", error)
+            return None
 
     def _control(self) -> ControlState:
         """The User's switches; a `control.json` that does not read counts the Factory as running."""

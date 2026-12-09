@@ -226,24 +226,17 @@ class SweepObligationsUseCase:
         """The newest closed obligation question of each owner, as the episode segment it contributes.
 
         A line whose time does not parse still closes the owner's episode: its record id is a stable,
-        unique segment, so the owner reopens instead of losing the question (D31).
+        unique segment, so the owner reopens instead of losing the question (D31). The last closed
+        question in the log order is the newest, parsed or not.
         """
-        newest: dict[str, tuple[datetime, str]] = {}
-        unparsed: dict[str, str] = {}
+        closed: dict[str, str] = {}
         for escalation in escalations:
             owner = _owner_of(escalation.request_id)
             if owner is None or escalation.closed is None:
                 continue
-            if escalation.opened_at is None:
-                unparsed[owner] = escalation.id
-                continue
-            segment = f"{escalation.opened_at:%Y%m%dT%H%M%S}"
-            current = newest.get(owner)
-            if current is None or escalation.opened_at >= current[0]:
-                newest[owner] = (escalation.opened_at, segment)
-        closed = {owner: segment for owner, (_, segment) in newest.items()}
-        for owner, segment in unparsed.items():
-            closed.setdefault(owner, segment)
+            closed[owner] = (
+                f"{escalation.opened_at:%Y%m%dT%H%M%S}" if escalation.opened_at is not None else escalation.id
+            )
         return closed
 
     def _plan_present(self) -> bool:

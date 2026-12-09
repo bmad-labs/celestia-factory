@@ -1030,6 +1030,8 @@ def test_should_hit_the_cap_on_the_second_deaf_episode_when_boot_tick_keeps_the_
     target._registry.registered = [_session(status=SessionStatus.IDLE)]
     clock.advance(1)
     target.execute(RestartSessionsRequest())
+    clock.advance(10)
+    target.execute(RestartSessionsRequest())
     bus = FakeBus()
     sweep = SweepObligationsUseCase(
         FakeRecords(),
@@ -1049,6 +1051,96 @@ def test_should_hit_the_cap_on_the_second_deaf_episode_when_boot_tick_keeps_the_
     keys = {problem.key for problem in health.problems()}
     assert "session-restart-limit:po" in keys
     assert [command for command in bus.commands if command.__class__.__name__ == "OpenEscalationCommand"]
+
+
+def test_should_not_count_a_lingering_boot_as_healthy_time():
+    # Arrange: the session was restarted once, then sits in STARTING.
+    clock = Clock()
+    target, _, health = _target(
+        [_session(status=SessionStatus.BLOCKED)],
+        clock=clock,
+        config=TimeoutSettings(session_restart_cap=1),
+    )
+    target.execute(RestartSessionsRequest())
+    clock.advance(10)
+    target.execute(RestartSessionsRequest())
+    target._stop.clear()
+    target._registry.registered = [_session(status=SessionStatus.STARTING)]
+
+    # Act
+    for _ in range(11):
+        clock.advance(1)
+        target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert target._stuck_restarts == {"po": 1}
+    assert health.added.count("session-restart-limit:po") == 0
+
+
+def test_should_keep_the_stuck_clock_across_a_boot_tick():
+    # Arrange: one deaf restart, then the session boots and returns idle two minutes later.
+    records = FakeRecords()
+    records.append(
+        inbox_log("po"),
+        Record.create("runner", "inbox.item", "runner:item:1", {"to": "po", "item": "message"}, NOW),
+    )
+    health = FakeHealth()
+    health.add("deaf-session:po", "po is idle", NOW - timedelta(minutes=10))
+    clock = Clock()
+    target, _, _ = _target(
+        [_session(status=SessionStatus.IDLE)],
+        health=health,
+        records=records,
+        clock=clock,
+        config=TimeoutSettings(session_restart_cap=2),
+    )
+    target.execute(RestartSessionsRequest())
+    target._stop.clear()
+    target._registry.registered = [_session(status=SessionStatus.STARTING)]
+    clock.advance(1)
+    target.execute(RestartSessionsRequest())
+
+    # Act
+    target._registry.registered = [_session(status=SessionStatus.IDLE)]
+    clock.advance(1)
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert target._stop.read() is None
+    assert target._stuck_restarts == {"po": 1}
+
+
+def test_should_not_count_a_health_read_fault_as_a_recovery():
+    # Arrange: one deaf restart, then the health file does not read for one tick.
+    records = FakeRecords()
+    records.append(
+        inbox_log("po"),
+        Record.create("runner", "inbox.item", "runner:item:1", {"to": "po", "item": "message"}, NOW),
+    )
+    health = FlakyHealth()
+    health.add("deaf-session:po", "po is idle", NOW - timedelta(minutes=10))
+    health.fail = False
+    clock = Clock()
+    target, _, _ = _target(
+        [_session(status=SessionStatus.IDLE)],
+        health=health,
+        records=records,
+        clock=clock,
+        config=TimeoutSettings(session_restart_cap=1),
+    )
+    target.execute(RestartSessionsRequest())
+    target._stop.clear()
+
+    # Act
+    health.fail = True
+    clock.advance(1)
+    target.execute(RestartSessionsRequest())
+    clock.advance(9)
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    assert target._stop.read() is None
+    assert "session-restart-limit:po" in {problem.key for problem in health.problems()}
 
 
 def test_should_not_restart_a_dead_session_that_still_has_an_unacked_item():
