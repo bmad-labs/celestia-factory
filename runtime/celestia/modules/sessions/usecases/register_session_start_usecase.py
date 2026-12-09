@@ -1,6 +1,8 @@
+import logging
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
+from pathlib import Path
 
 from celestia.modules.sessions.models.presenters.session_start_presenter import SessionStartPresenter
 from celestia.modules.sessions.models.requests.register_session_start_request import (
@@ -18,12 +20,16 @@ from celestia.shared.domain.repositories.compaction_state_repository import Comp
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.rules import compaction
-from celestia.shared.domain.rules.record_files import record_source
+from celestia.shared.domain.rules.record_files import agent_dir, record_source
 from celestia.shared.domain.rules.session_marker import marker_allows
+from celestia.shared.domain.rules.transcript_path import transcript_path
+from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 HANDOVER = "handover"
+
+logger = logging.getLogger(__name__)
 
 
 class RegisterSessionStartUseCase:
@@ -41,11 +47,13 @@ class RegisterSessionStartUseCase:
         records: RecordRepository,
         states: CompactionStateRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        home: FactoryHome | None = None,
     ) -> None:
         self._registry = registry
         self._records = records
         self._states = states
         self._now = now
+        self._home = home
 
     def execute(self, request: RegisterSessionStartRequest) -> SessionStartPresenter:
         entry = self._entry(request.session_id)
@@ -75,8 +83,49 @@ class RegisterSessionStartUseCase:
                     turn_blocks=0,
                 )
             )
+            self._record_clear(bound, request)
             return SessionStartPresenter.allow()
         raise FactoryError(ErrorCode.SESSION_NOT_FACTORY)
+
+    def _record_clear(self, bound: Session, request: RegisterSessionStartRequest) -> None:
+        """Write the clear's `session.started` for the new id, so the plan window opens at the clear.
+
+        The registry rebind alone leaves the sessions log on the old id; a push from the cleared turn then
+        falls outside the new window. A best-effort record: the clear already happened, so a fault is logged.
+        """
+        if bound.profile is None:
+            logger.warning(
+                "%s: a clear reports no profile; no session.started for %s",
+                bound.agent_id,
+                request.session_id,
+            )
+            return
+        config = self._home.claude_config if self._home is not None else Path.home() / ".claude"
+        fields = {
+            "agent_id": bound.agent_id,
+            "session_id": request.session_id,
+            "resumed": False,
+            "display_name": bound.display_name,
+            "cwd": request.cwd,
+            "model": bound.profile.model,
+            "effort": bound.profile.effort,
+            "autocompact_window": bound.profile.autocompact_window,
+            "runtime_sha": bound.runtime_sha,
+            "transcript": str(transcript_path(config, Path(request.cwd), request.session_id)),
+        }
+        if bound.story_id is not None:
+            fields["story_id"] = bound.story_id
+        record = Record.create(
+            "runner",
+            "session.started",
+            f"runner:session:{request.session_id}:clear",
+            fields,
+            self._now(),
+        )
+        try:
+            self._records.append(f"{agent_dir(bound.agent_id)}/sessions.jsonl", record)
+        except Exception as error:  # noqa: BLE001 -- the clear happened; its record is best effort
+            logger.warning("%s: the clear's session.started was not written: %r", bound.agent_id, error)
 
     def _entry(self, session_id: str | None) -> Session | None:
         return next(

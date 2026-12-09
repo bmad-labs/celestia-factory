@@ -98,7 +98,6 @@ class SweepObligationsUseCase:
             logger.warning("registry/sessions.json did not read; the sweep waits: %s", error)
             return ClockResponse(())
         names = {session.agent_id: session.display_name for session in sessions}
-        po = next((session for session in sessions if session.agent_id == Role.PO.value), None)
         obligations = open_obligations(
             logs,
             sessions,
@@ -106,8 +105,6 @@ class SweepObligationsUseCase:
             now,
             plan_present=self._plan_present(),
             repo=self._repo_slug,
-            po_session_id=po.session_id if po is not None else None,
-            po_started_at=(po.last_stop_at or po.started_at) if po is not None else None,
         )
         by_key = {row.key: row for row in obligations}
         done = _done_actions(logs.get(OBLIGATIONS, ()))
