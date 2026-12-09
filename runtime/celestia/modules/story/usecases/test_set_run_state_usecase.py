@@ -512,6 +512,55 @@ def test_should_not_park_when_the_dispatch_answers_a_done_spec(tmp_path):
     assert _dm_items(world) == []
 
 
+class FailingSecondAppend:
+    """The store, with the second append of one log refused once, as a full disk leaves it."""
+
+    def __init__(self, inner, path):
+        self._inner = inner
+        self._path = path
+        self._calls = 0
+
+    def append(self, path, record):
+        if path == self._path:
+            self._calls += 1
+            if self._calls == 2:
+                raise OSError("the store is full")
+        return self._inner.append(path, record)
+
+    def records(self, path):
+        return self._inner.records(path)
+
+    def tail(self, path, count):
+        return self._inner.tail(path, count)
+
+    def find_by_request_id(self, path, request_id):
+        return self._inner.find_by_request_id(path, request_id)
+
+    def log_paths(self, pattern):
+        return self._inner.log_paths(pattern)
+
+
+def test_should_leave_the_claim_for_the_retry_when_the_park_write_fails(tmp_path, caplog):
+    # Arrange: the park move is the second append of the state log; the store refuses it once.
+    refused = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-3"
+    inner = JsonlRecordRepository(
+        tmp_path / "factory", FileWriteJournal(tmp_path / "journal.txt"), JsonschemaValidator(), lambda: NOW
+    )
+    records = FailingSecondAppend(inner, f"runs/{STORY}/state.jsonl")
+    world = _world(
+        tmp_path, bus=AnsweringBus(DispatchPresenter(STORY, False, refused=refused)), records=records
+    )
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        world.target.execute(_request())
+
+    # Assert
+    assert [record.fields["to"] for record in _state_records(world)] == ["claimed"]
+    assert _dm_items(world) == []
+    assert "the store is full" in caplog.text
+
+
 def test_should_send_no_dispatch_when_a_later_move_follows_the_claim(tmp_path):
     # Arrange
     world = _world(tmp_path)

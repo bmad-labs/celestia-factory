@@ -5,10 +5,12 @@ from pathlib import Path
 
 from celestia.modules.control.usecases.fakes import FakeBus, FakeLocks, FakeSnapshots
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
+from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
 from celestia.modules.delivery.models.presenters.dispatch_presenter import DispatchPresenter
 from celestia.modules.delivery.usecases.fakes import FakeRecords
 from celestia.modules.delivery.usecases.reconcile_runs_usecase import ReconcileRunsUseCase
 from celestia.modules.publishing.usecases.fakes import FakeGit
+from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeRegistry
 from celestia.shared.domain.constants.requests import DONE, REQUESTS_LOG, SUBMITTED
 from celestia.shared.domain.entities.fakes import make_session
@@ -361,6 +363,34 @@ def test_should_count_nothing_when_the_handler_answers_none_for_a_refused_dispat
 
     # Assert
     assert (len(case.bus.commands), answer.to_data()) == (1, {"dispatched": []})
+
+
+def test_should_park_a_claimed_run_when_the_dispatch_answers_a_refusal():
+    # Arrange: the reconcile retry sees the same refusal the claim path would have seen.
+    refused = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-4"
+
+    class HoldingBus(DispatchBus):
+        def execute(self, command):
+            super().execute(command)
+            if isinstance(command, DispatchStoryCommand):
+                return DispatchPresenter(STORY, False, refused=refused)
+
+    seed = _run(STORY, "claimed")
+    case = _case({f"runs/{STORY}/state.jsonl": [seed]}, bus=HoldingBus())
+
+    # Act
+    answer = case.run()
+
+    # Assert
+    parked = next(record for path, record in case.records.appended if path == f"runs/{STORY}/state.jsonl")
+    item = next(record for path, record in case.records.appended if path.endswith("inbox.jsonl"))
+    assert (parked.fields["from"], parked.fields["to"]) == ("claimed", "parked")
+    assert parked.fields["reason"] == f"the dispatch was refused: {refused}"
+    assert parked.request_id == f"runner:park:{STORY}:{seed.id}"
+    assert (item.request_id, item.fields["item"]) == (f"runner:park-item:{STORY}:{seed.id}", "notice")
+    assert ParkStoryCommand(STORY, LAB) in case.bus.commands
+    assert WakeAgentCommand("delivery-manager", "notice") in case.bus.commands
+    assert answer.to_data() == {"dispatched": []}
 
 
 def test_should_dispatch_every_claimed_story_when_two_hold_no_session():
