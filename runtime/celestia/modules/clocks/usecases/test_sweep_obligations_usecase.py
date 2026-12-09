@@ -1862,6 +1862,79 @@ def test_should_reopen_the_owner_question_when_the_closed_line_holds_no_time():
     assert command.request_id.endswith(f":{damaged.id}:escalation")
 
 
+def test_should_use_the_damaged_close_when_it_is_the_newest():
+    # Arrange: an older parsed close and a newer damaged one; the newest must seed the episode.
+    item = _unacked_item(NOW - timedelta(minutes=40), item_id="asmoday-a")
+    key = f"item:{item.id}"
+    deadline = NOW - timedelta(minutes=30)
+    done = _done_trio(key, item.id, deadline)
+    done.append(
+        Record.create(
+            "runner",
+            OBLIGATION_RECORD,
+            request_key(key, "escalation"),
+            {
+                "obligation": key,
+                "owner": "delivery-manager",
+                "opened_by": item.id,
+                "deadline": deadline.isoformat(timespec="seconds").replace("+00:00", "Z"),
+                "action": "escalation",
+                "attempt": 2,
+            },
+            NOW - timedelta(minutes=1),
+        )
+    )
+    older = _opened("runner:obligation:owner:delivery-manager:old:escalation", NOW - timedelta(minutes=20))
+    damaged = Record(
+        id="01a26000-0000-7000-8000-000000000003",
+        time="not-a-time",
+        agent="runner",
+        kind="escalation.opened",
+        request_id="runner:obligation:owner:delivery-manager:new:escalation",
+        fields={
+            "issue": 162,
+            "escalation_kind": "rescue",
+            "question": "How should the Factory go on?",
+            "context": "context",
+            "options": ["Ring the owner again and keep waiting", "Park the Story"],
+            "recommendation": "Ring again",
+            "default": "The Story stays as it is",
+            "default_safe": True,
+        },
+    )
+    closings = [
+        Record.create(
+            "runner",
+            "escalation.closed",
+            f"runner:escalation-closed:{opened.id}:{number}",
+            {"escalation_id": opened.id, "outcome": "kept"},
+            NOW - timedelta(minutes=10) + timedelta(minutes=number),
+        )
+        for number, opened in enumerate((older, damaged))
+    ]
+    records = FakeRecords(
+        {
+            inbox_log("delivery-manager"): [item],
+            "obligations.jsonl": done,
+            "escalations.jsonl": [older, closings[0], damaged, closings[1]],
+        }
+    )
+    clock = FakeClock(
+        NOW,
+        {NOW - timedelta(minutes=40): timedelta(minutes=40), deadline: timedelta(minutes=30)},
+    )
+    sessions = (make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid", 1, display_name="ASMODAY"),)
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [command] = _owner_commands(bus)
+    assert command.request_id.endswith(f":{damaged.id}:escalation")
+
+
 def test_should_use_the_newest_close_when_a_second_episode_ends():
     # Arrange: two episodes ask and close; the third must not reuse either key.
     records, clock, sessions, _ = _three_overdue_items()

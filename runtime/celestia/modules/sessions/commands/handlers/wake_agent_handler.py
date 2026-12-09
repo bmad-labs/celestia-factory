@@ -128,10 +128,8 @@ class WakeAgentHandler:
             self._forget(entry.agent_id)
             return WakePresenter(entry.agent_id)
         if status != SessionStatus.IDLE:
+            # A blocked, waiting or booting session is not a recovery: the key and its clock stay.
             logger.debug("%s: status %s, no wake", entry.agent_id, status)
-            if status is not None:
-                # A known blocked or waiting session is not deaf; an unread status keeps the evidence.
-                self._forget(entry.agent_id)
             return WakePresenter(entry.agent_id, state.wake_id if state is not None else None)
         control = self._control()
         kinds = self._kinds(waiting)
