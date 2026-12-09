@@ -163,12 +163,14 @@ needs no change beyond the signature.
 
 ## Verification
 
-Gates at `6485271c`, in `AGENTS.md` section 9 order, 2026-12-09:
+Round 2 head `2f14f683`; four gates in `AGENTS.md` section 9 order, 2026-12-09:
 
-1. `ruff format --check` — `1181 files already formatted`.
+1. `ruff format --check` — `1182 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7239 passed in 586.79s`.
+3. `pytest` — `7250 passed in 468.96s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+Round-1 gates at `6485271c` were `1181 files`, `All checks passed!`, `7239 passed`, `37 pass`.
 
 Red evidence before the code:
 
@@ -180,5 +182,19 @@ Red evidence before the code:
 - AC 3: collection failed with `ImportError: cannot import name 'spec_folder_hint'`.
 - AC 4: the sync answer read `main and staging agree at <main>`, and the refresh test found no file at
   `gate/merge`.
+
+Round 2 red evidence before the fixes:
+
+- A1/A8: `test_should_open_the_plan_row_at_the_oldest_po_session_when_the_po_restarted` and
+  `test_should_settle_the_plan_row_when_a_new_epic_decision_is_recorded` failed; the row used the
+  newest session and settled only on `split`.
+- A3: the resume tests failed with `assert (0, NOW, started) == (0, NOW, None)`: the outcome mark was
+  cleared.
+- A2: `test_should_park_a_claimed_run_when_the_dispatch_answers_a_refusal` failed: the reconcile
+  dropped the refused answer, so no park and no DM notice.
+- A4: `test_should_leave_the_claim_for_the_retry_when_the_park_write_fails` raised `OSError: the
+  store is full` out of `execute` instead of leaving the run claimed.
+- A10: the same test with `raise DispatchHeld` reverted to `raise FactoryError` failed with the plain
+  `FactoryError` type, so the assertion separates the two.
 
 UAT `TC-9.21-01`: NOT RUN.
