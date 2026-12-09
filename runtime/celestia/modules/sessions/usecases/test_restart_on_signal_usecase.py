@@ -1226,6 +1226,40 @@ def test_should_write_a_notice_for_each_restart_of_one_session():
     assert notices[0].request_id != notices[1].request_id
 
 
+def test_should_reset_the_restart_count_when_a_session_ends():
+    # Arrange: cap 1, one deaf restart, then the session ends.
+    records = FakeRecords()
+    records.append(
+        inbox_log("po"),
+        Record.create("runner", "inbox.item", "runner:item:1", {"to": "po", "item": "message"}, NOW),
+    )
+    health = FakeHealth()
+    health.add("deaf-session:po", "po is idle", NOW - timedelta(minutes=10))
+    clock = Clock()
+    target, _, _ = _target(
+        [_session(status=SessionStatus.IDLE)],
+        health=health,
+        records=records,
+        clock=clock,
+        config=TimeoutSettings(session_restart_cap=1),
+    )
+    target.execute(RestartSessionsRequest())
+    target._stop.clear()
+
+    # Act: the session ends, then a new session of the same Agent is blocked.
+    target._registry.registered = []
+    target.execute(RestartSessionsRequest())
+    target._registry.registered = [_session(status=SessionStatus.BLOCKED)]
+    target.execute(RestartSessionsRequest())
+    clock.advance(10)
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    [step] = target._stop.read().sessions
+    assert step.end_reason == "signal-restart"
+    assert health.added.count("session-restart-limit:po") == 0
+
+
 def test_should_not_restart_a_dead_session_that_still_has_an_unacked_item():
     # Arrange
     records = FakeRecords()
