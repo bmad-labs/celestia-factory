@@ -164,3 +164,26 @@ New tests:
 2. `ruff check` — `All checks passed!`.
 3. `pytest` — `7486 passed in 488.73s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+## Round 4 follow-up (blind r4 M2)
+
+Fix at `68c60e1f`. `OpenPrUseCase._record_pr` reads and replaces `worktrees.json` after `gh pr create`.
+A store fault there now logs `PR <n> opened, but worktrees.json did not record it; the next sync reads
+it by branch or SHA` and the call still answers the PR number. Before, the `OSError` escaped as an
+unknown answer after the PR existed, so a retry repeated the open.
+
+Blind M1 (two Stories naming one `setup/<slug>`) is not a defect: `plan_check` refuses a duplicate setup
+slug with `CF610`, so the shape is unreachable. The attribution is unchanged for it.
+
+Test, red before the guard:
+
+| Test | File |
+| --- | --- |
+| `test_should_answer_the_pr_number_when_the_worktree_store_fails_to_record_it` | `modules/github_writes/usecases/test_open_pr_usecase.py` |
+
+## Gates at `68c60e1f`
+
+1. `ruff format --check` — `1186 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7487 passed in 501.13s`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
