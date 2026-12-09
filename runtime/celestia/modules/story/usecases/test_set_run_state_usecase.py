@@ -484,34 +484,58 @@ def test_should_not_park_when_the_storys_own_dev_is_live(tmp_path, caplog):
     assert "sid-1 holds Story 4-2" in caplog.text
 
 
+class AnsweringFindStore:
+    """The store whose park lookup answers a record the log does not hold, as a stale index may."""
+
+    def __init__(self, inner, answer):
+        self._inner = inner
+        self._answer = answer
+        self.find_calls = 0
+
+    def append(self, path, record):
+        return self._inner.append(path, record)
+
+    def records(self, path):
+        return self._inner.records(path)
+
+    def tail(self, path, count):
+        return self._inner.tail(path, count)
+
+    def find_by_request_id(self, path, request_id):
+        if path == f"runs/{STORY}/state.jsonl" and request_id.startswith("runner:park:"):
+            self.find_calls += 1
+            return self._answer
+        return self._inner.find_by_request_id(path, request_id)
+
+    def log_paths(self, pattern):
+        return self._inner.log_paths(pattern)
+
+
 def test_should_write_one_park_when_the_keyed_park_record_precedes_the_claim(tmp_path):
-    # Arrange: a crash left the keyed park record before its claim; the request-id guard must hold.
+    # Arrange: the lookup answers an existing record, so the guard must skip the second append.
     refused = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-3"
-    bus = AnsweringBus(DispatchPresenter(STORY, False, refused=refused))
-    world = _world(tmp_path, bus=bus)
-    path = f"runs/{STORY}/state.jsonl"
-    claim = Record.create(
-        "delivery-manager",
-        "run.state-changed",
-        "seed:claim",
-        {"story_id": STORY, "from": None, "to": "claimed", "lab_id": LAB, "sha": STAGING},
-        NOW,
+    inner = JsonlRecordRepository(
+        tmp_path / "factory", FileWriteJournal(tmp_path / "journal.txt"), JsonschemaValidator(), lambda: NOW
     )
-    stale = Record.create(
+    answer = Record.create(
         "runner",
         "run.state-changed",
-        f"runner:park:{STORY}:{claim.id}",
+        "stale:park",
         {"story_id": STORY, "from": "claimed", "to": "parked", "lab_id": LAB},
         NOW,
     )
-    world.records.append(path, stale)
-    world.records.append(path, claim)
+    records = AnsweringFindStore(inner, answer)
+    world = _world(
+        tmp_path, bus=AnsweringBus(DispatchPresenter(STORY, False, refused=refused)), records=records
+    )
+    claim = _seed_run(world, STORY, "claimed", LAB)
 
     # Act
     world.target._dispatch(_request(), claim.id)
 
-    # Assert
-    assert [record.fields["to"] for record in _state_records(world)] == ["parked", "claimed"]
+    # Assert: the guard was reached, and no second state move was written.
+    assert records.find_calls == 1
+    assert [record.fields["to"] for record in _state_records(world)] == ["claimed"]
     assert len(_dm_items(world)) == 1
 
 

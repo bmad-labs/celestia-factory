@@ -73,7 +73,6 @@ class SweepObligationsUseCase:
         git: GitApi,
         gate: Path,
         repo_slug: str,
-        factory_start: datetime | None = None,
     ) -> None:
         self._records = records
         self._registry = registry
@@ -84,7 +83,6 @@ class SweepObligationsUseCase:
         self._git = git
         self._gate = gate
         self._repo_slug = repo_slug
-        self._factory_start = factory_start
 
     def execute(self, request: SweepObligationsRequest) -> ClockResponse:
         now = self._clock.now()
@@ -107,7 +105,6 @@ class SweepObligationsUseCase:
             now,
             plan_present=self._plan_present(),
             repo=self._repo_slug,
-            factory_start=self._factory_start,
         )
         by_key = {row.key: row for row in obligations}
         done = _done_actions(logs.get(OBLIGATIONS, ()))
@@ -218,7 +215,6 @@ class SweepObligationsUseCase:
         across Factory runs, so an earlier run's health record must not suppress this opening's ask.
         """
         rows = tuple(obligations)
-        open_keys = {row.key for row in rows}
         opened = {row.key: row.opened_at for row in rows}
         try:
             records = self._records.records(OBLIGATIONS)
@@ -239,7 +235,9 @@ class SweepObligationsUseCase:
             if not problem.key.startswith(OBLIGATION_KEY):
                 continue
             key = problem.key.removeprefix(OBLIGATION_KEY)
-            if key not in open_keys:
+            # A problem is kept only by a health record of the current opening; an earlier opening's
+            # problem is stale even while the row is open again.
+            if key not in health_keys:
                 self._health.remove(problem.key)
         for row in rows:
             if row.key not in health_keys:

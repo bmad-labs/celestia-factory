@@ -496,6 +496,53 @@ def test_should_run_the_registered_obligation_sweep_without_a_wiring_error(tmp_p
     target.executor.shutdown()
 
 
+def test_should_ring_the_current_po_session_from_the_registered_sweep(tmp_path):
+    # Arrange: the log holds an earlier PO session and the current one; no plan is at staging.
+    home = FactoryHome(tmp_path / "h")
+    log = home.factory_root / "agents" / "po" / "sessions.jsonl"
+    log.parent.mkdir(parents=True)
+    log.write_text(
+        "\n".join(
+            json.dumps(record)
+            for record in (
+                {
+                    "id": "01a24930-0000-7000-8000-0000000000a1",
+                    "time": "2026-11-02T08:30:00.000Z",
+                    "agent": "po",
+                    "kind": "session.started",
+                    "request_id": "runner:session:a:start",
+                    "session_id": "sid-a",
+                },
+                {
+                    "id": "01a24930-0000-7000-8000-0000000000b2",
+                    "time": "2026-11-02T08:40:00.000Z",
+                    "agent": "po",
+                    "kind": "session.started",
+                    "request_id": "runner:session:b:start",
+                    "session_id": "sid-b",
+                },
+            )
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), _outside())
+    [entry] = [entry for entry in target.timers["loop"].entries if entry.name == "clocks.sweep-obligations"]
+
+    # Act
+    answer = entry.run()
+
+    # Assert: the row opens at the current session, with no start passed by the runner.
+    [ring] = [
+        json.loads(line)
+        for line in (home.factory_root / "obligations.jsonl").read_text(encoding="utf-8").splitlines()
+        if json.loads(line)["obligation"] == "plan:acme-shop"
+    ]
+    assert ring["opened_by"] == "01a24930-0000-7000-8000-0000000000b2"
+    assert answer.to_data() == {"woken": ["po"]}
+    target.executor.shutdown()
+
+
 def test_should_close_config_problem_and_problems_of_unregistered_entries_when_config_is_valid(tmp_path):
     # Arrange
     home = FactoryHome(tmp_path / "h")
