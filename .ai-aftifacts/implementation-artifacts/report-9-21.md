@@ -221,3 +221,35 @@ On `df491f35`:
 
 - UAT `TC-9.21-01` is NOT RUN; no VM in this round.
 - E4 and E5 are accepted as low, recorded above.
+
+## Round 4
+
+Head `e3bf3366` on `story/9-21-a-claim-ends-in-a-dispatch-or-a-visible-refusal`. No merge, no push.
+Rows come from the gap-r3 batch and the blind-r3 M1 correction.
+
+| Row | Result | Change |
+| --- | --- | --- |
+| Anchor (M1) | DONE | The plan window is the oldest `session.started` of the PO's newest `session_id`. A resume or runner restart keeps the id and the window; a PO restart with a new id opens a new window; an earlier session's push or decision does not settle. `RUNNER_STARTED_AT` and the caller-supplied start are gone. |
+| wiring test | DONE | Reworked to the new anchor: `test_should_ring_the_current_po_session_from_the_registered_sweep` seeds an old session A and the current B, runs the registered `clocks.sweep-obligations` entry, and asserts the ring names B. There is no runner value left to drop. |
+| Escalation key | DONE | `_escalate` already used `_record_key`; `test_should_open_a_second_plan_escalation_when_a_new_session_reopens_the_row` pins two openings, two escalation records and two distinct commands. |
+| A6 guard | DONE | The test now answers the park lookup with an existing record (`AnsweringFindStore`); `if not known:` → `if True:` writes a second move and fails. |
+| health opening | DONE | `_maintain_health` keeps a problem only while a health record of the current opening exists, so an earlier opening's problem is removed on a new window. Pinned by `test_should_remove_an_older_runs_plan_health_problem_on_a_new_opening`. |
+| read guard | DONE | The per-record read catches `KeyError` and `ValueError` too; a parametrized test keeps the next Story dispatching. |
+| move-append guard | DONE | A reconcile test fails the park-move append once and asserts the next pass writes exactly one move and one notice. The story-side guard had the same test since round 3. |
+| dedupe hit | DONE | The notice-found `return True` is exercised by the park-record read-fault retry test (one notice, one move); recorded here rather than adding a separate case. |
+
+The anchor mutation (oldest start overall) fails three rule tests; the A6 `if True:` mutation fails its
+test. Both restored after the probe.
+
+### Gates (AGENTS.md section 9, in order)
+
+On `e3bf3366`:
+
+1. `ruff format --check` — `1182 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7271 passed in 459.55s`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+### Open
+
+- UAT `TC-9.21-01` is NOT RUN; no VM in this round.
