@@ -109,3 +109,70 @@ On the committed tree `6485271c`:
   `merge/` worktree* half stays open.
 - UAT `TC-9.21-01` was NOT RUN. The harness needs the live court on `factory-lab`; this build did not
   start the VM.
+
+## Round 2
+
+Head `2f14f683` on `story/9-21-a-claim-ends-in-a-dispatch-or-a-visible-refusal`, after `85113efd`
+(the previous builder's tests), `294af895`, `60e6304b` and `2f14f683`. No merge, no push. The triage
+rows come from `triage-9-21-r1.md`.
+
+Round-2 footprint: 7 product files, one new (`shared/domain/rules/refused_park.py`); 11 test files
+(the round-1 test commit plus this round). The round-1 footprint line above overcounts by one: the
+range changed 16 product files (1 new, 1 deleted), not 15.
+
+| Row | Result | Change |
+| --- | --- | --- |
+| A1 | DONE | `_plan_rows` opens at the oldest PO `session.started` in the current log (`min`, not `max`). Two tests: the oldest opens the row, and a restart after the deadline still rings. |
+| A2 | DONE | `ReconcileRunsUseCase` reads `refused` and parks a `claimed` run through the same `runner:park:<story>:<claim>` and `runner:park-item:` keys, then `ParkStoryCommand` and the DM wake. |
+| A3 | DONE | A resume resets the turn but keeps `last_outcome_at`; `LaunchSessionHandler` carries the mark into the resumed registry entry. `/clear` still clears it. |
+| A4 | DONE | Both park appends are guarded; a store fault on the move logs and leaves the run `claimed`, so the next reconcile parks. |
+| A5 | DONE | The blocked result test asserts its reason again (and the path holds no `*`). |
+| A6 | DONE | The park test drives `_dispatch` twice for one claim, so the second call reaches the park's own guard; renamed to say so. |
+| A7 | DONE | The refresh fault was already logged; a new test pins the log and the accepted merge. A claim-after-merge test proves the first claim reads the refreshed `gate/merge` (no `CF411`). |
+| A8 | DONE | Plan approval reads `PLAN_SUBJECTS` (`split`, `new-epic`) and the canonical `DECISION` / `DECISIONS_LOG` from `rules/decision.py`; no duplicate literals. |
+| A9 | DONE | Closed in round 1: the `deadline=None` fixture is a real deadline. |
+| A10 | DONE | The Lab-held test asserts `DispatchHeld`. Reverting the raise to `FactoryError` makes it fail. |
+| A11 | DONE | Replay asserts the refreshed tree; the split-decision loader test (round 1); the plan-window negative cases are the A1 tests; a runner test runs the registered `clocks.sweep-obligations` entry; a health-record test pins `open the Plan PR for the next unit`. |
+
+**Not fixed:** blind M1 (a plan read fault counts as present) remains the approved spec decision; it
+logs and never rings the PO. Recorded, not changed.
+
+### Red → green
+
+- A1/A8 red: the oldest-session and `new-epic` tests failed with the row anchored on the newest start
+  and settled only by `split`.
+- A2 red: no park record and no DM notice after a refused reconcile dispatch.
+- A3 red: `(0, NOW, started) == (0, NOW, None)` — the resume cleared the mark.
+- A4 red: `OSError: the store is full` escaped `execute`.
+- A10 red: with `raise FactoryError` the test failed on the type; restored afterwards.
+
+A5–A7 and A11 are verification gaps: their tests were green at once because the round-1 code was
+correct. The replay-refresh and A10 tests were shown to go red by a mutation, then restored.
+
+### Decisions and deviations
+
+- **A1 supersedes plan Q2 / spec decision 1.** The code now opens the row at the oldest
+  `session.started`, the Factory start the design names (`obligations.md:26`), not the newest. The
+  spec's settled decision 1 still says "newest"; it is stale and needs the leader's correction.
+- **A8 imports the canonical constants** from `rules/decision.py` (M5), instead of declaring
+  `DECISION`, `SPLIT` and a new `PLAN_SUBJECTS` in `obligations.py` as plan task 8 worded.
+- **A2 shares the record builders and keys, not the write loop.** `rules/refused_park.py` owns the
+  move/notice shape and both keys; each use case keeps its own append-and-wake sequence because no
+  shared write layer exists without a new design row. Smell check: Duplicated Code accepted for that
+  reason; the keys cannot drift.
+- **A7 needed no product edit.** `_refresh_plan_tree` already logged its refusal; this round pins it.
+
+### Gates (AGENTS.md section 9, in order)
+
+On `2f14f683`:
+
+1. `ruff format --check` — `1182 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7250 passed in 468.96s`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+### Open
+
+- UAT `TC-9.21-01` is NOT RUN; no VM in this round.
+- Spec decision 1 (newest start) is stale after A1 (oldest). One line for the leader or the
+  epic-close correct-course.
