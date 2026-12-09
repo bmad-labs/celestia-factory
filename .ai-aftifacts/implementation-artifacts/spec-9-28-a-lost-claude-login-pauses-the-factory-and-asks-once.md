@@ -190,3 +190,5 @@ plan states. The `help` close command that Z7 asks for has no design row; the pr
 Reported, not edited (epic-close correct-course): `hooks.md:38` still marks `error` `[ASSUMPTION]`;
 `modules.md:143` omits `escalation.opened`/`escalation.closed` from metering Writes;
 `obligations.md:87` names a `claude-login` sweep cause that 9.23/AD-26 owns.
+
+UAT: the standalone case was not run in the batched pass; the RETRO-9-05 journey (`tests/uat/run/2026-12-10-01/`, verdict PASS) exercises this Story's shapes. The journey's login stayed valid; the login-loss path is unit-proven only.

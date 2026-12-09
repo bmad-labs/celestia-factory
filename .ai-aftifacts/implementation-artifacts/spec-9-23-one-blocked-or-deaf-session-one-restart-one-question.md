@@ -236,3 +236,5 @@ a restart notice id carries the session's run start. Gates: `ruff format --check
 The ended-session reset (gap r7): an ended session clears its restart count and stuck clock, so the next
 session does not inherit them. `ruff format --check` 1182 files; `ruff check` clean; `pytest` 7357 passed in
 519.98 s; `node --test` 37 pass, 0 fail. `TC-9.23-01` — NOT RUN (batched pass).
+
+UAT: the standalone case was not run in the batched pass; the RETRO-9-05 journey (`tests/uat/run/2026-12-10-01/`, verdict PASS) exercises this Story's shapes. The journey logged 0 `reached no rung` and no pane prompt.

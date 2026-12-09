@@ -167,3 +167,5 @@ Round 4 base `4bfba790`; round 3 head `1286e150`; round 2 head `eaf52f60`; round
   check under `acceptEdits` are pinned.
 - Pre-existing user changes not made here: `tests/uat/testcases/TC-9.27-01-…md` and the two modified
   review records in the tree belong to other sessions and are not part of this Story's commits.
+
+UAT: the standalone case was not run in the batched pass; the RETRO-9-05 journey (`tests/uat/run/2026-12-10-01/`, verdict PASS) exercises this Story's shapes. The journey had no pane prompt; the one Protected write was denied with a reason and a `guard.alert`.
