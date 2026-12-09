@@ -191,9 +191,15 @@ class WakeAgentHandler:
         return started[1] if started is not None and started[0] == item_ids else now
 
     def _report_deaf(self, entry: Session, first_sent_at: datetime, now: datetime) -> None:
-        """One `deaf-session` problem per cycle: the session is idle and its wake stays unproven (D31)."""
+        """One `deaf-session` problem per cycle: the session is idle and its wake stays unproven (D31).
+
+        A key another runner part cleared while the same items still wait is rebuilt, so a recovery that
+        was not the wake's own does not leave the session silent.
+        """
         if entry.agent_id in self._reported:
-            return
+            if self._problem_open(entry.agent_id):
+                return
+            self._reported.discard(entry.agent_id)
         if now - first_sent_at < timedelta(minutes=self._deaf_wake_min()):
             return
         minutes = int((now - first_sent_at).total_seconds() // 60)
@@ -205,6 +211,14 @@ class WakeAgentHandler:
             logger.warning("%s: the deaf-session problem did not write: %r", entry.agent_id, error)
             return
         self._reported.add(entry.agent_id)
+
+    def _problem_open(self, agent_id: str) -> bool:
+        """True while the deaf key is still in `registry/health.json`; a read fault keeps the guard."""
+        try:
+            return any(problem.key == f"{DEAF_SESSION_KEY}{agent_id}" for problem in self._health.problems())
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the health problems did not read: %r", agent_id, error)
+            return True
 
     def _deaf_wake_min(self) -> int:
         """`deaf_wake_min`; a config that does not read keeps the default, so a wake still reports."""

@@ -5,6 +5,10 @@ from types import SimpleNamespace
 
 import pytest
 
+from celestia.modules.clocks.models.requests.sweep_obligations_request import (
+    SweepObligationsRequest,
+)
+from celestia.modules.clocks.usecases.sweep_obligations_usecase import SweepObligationsUseCase
 from celestia.modules.control.usecases.fakes import FakeBus, FakeHealth, FakeLocks, FakeSnapshots
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.models.requests.restart_sessions_request import RestartSessionsRequest
@@ -36,6 +40,7 @@ from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.rules.shutdown_notice import shutdown_notice
+from celestia.shared.domain.types.awake_duration import AwakeDuration
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -794,7 +799,9 @@ def test_should_give_a_recovered_session_a_second_restart_episode():
     target._stop.clear()
     target._registry.registered = [_session(status=SessionStatus.IDLE)]
 
-    # Act
+    # Act: a real recovery lasts `blocked_session_restart_min` before the session is stuck again.
+    target.execute(RestartSessionsRequest())
+    clock.advance(10)
     target.execute(RestartSessionsRequest())
     target._registry.registered = [_session(status=SessionStatus.BLOCKED)]
     target.execute(RestartSessionsRequest())
@@ -820,6 +827,24 @@ def test_should_clear_the_restart_limit_marker_of_a_session_that_ended_mid_run()
 
     # Assert
     assert health.problems() == []
+
+
+class SweepClock:
+    """The sweep's clock: the current moment and the awake time since a moment."""
+
+    def __init__(self, at):
+        self.at = at
+
+    def now(self):
+        return self.at
+
+    def awake_since(self, moment):
+        return AwakeDuration((self.at - moment).total_seconds())
+
+
+class SweepGit:
+    def ls_tree(self, path, ref):
+        return ()
 
 
 class FlakyHealth(FakeHealth):
@@ -850,6 +875,59 @@ def test_should_clear_the_restart_markers_after_a_health_read_fault():
     assert health.problems() == []
 
 
+def test_should_hit_the_cap_when_a_starting_tick_sits_between_two_stuck_episodes():
+    # Arrange
+    clock = Clock()
+    target, _, health = _target(
+        [_session(status=SessionStatus.BLOCKED)],
+        clock=clock,
+        config=TimeoutSettings(session_restart_cap=2),
+    )
+    target.execute(RestartSessionsRequest())
+    clock.advance(10)
+    target.execute(RestartSessionsRequest())
+    target._stop.clear()
+    target._registry.registered = [_session(status=SessionStatus.STARTING)]
+    clock.advance(1)
+    target.execute(RestartSessionsRequest())
+    target._registry.registered = [_session(status=SessionStatus.BLOCKED)]
+    clock.advance(10)
+    target.execute(RestartSessionsRequest())
+    clock.advance(10)
+    target.execute(RestartSessionsRequest())
+    target._stop.clear()
+    target._registry.registered = [_session(status=SessionStatus.STARTING)]
+    clock.advance(1)
+    target.execute(RestartSessionsRequest())
+    target._registry.registered = [_session(status=SessionStatus.BLOCKED)]
+    clock.advance(10)
+    target.execute(RestartSessionsRequest())
+
+    # Act: the third stuck episode reaches the cap.
+    clock.advance(10)
+    target.execute(RestartSessionsRequest())
+    bus = FakeBus()
+    sweep = SweepObligationsUseCase(
+        FakeRecords(),
+        FakeRegistry([_session(status=SessionStatus.BLOCKED)]),
+        health,
+        FakeConfig(TimeoutSettings()),
+        bus,
+        SweepClock(clock.at),
+        SweepGit(),
+        Path("/gate"),
+        "acme-shop",
+    )
+    sweep.execute(SweepObligationsRequest())
+
+    # Assert
+    assert target._stop.read() is None
+    [problem] = health.problems()
+    assert problem.key == "session-restart-limit:po"
+    assert "restarted it 2 times" in problem.message
+    assert [command for command in bus.commands if command.__class__.__name__ == "OpenEscalationCommand"]
+
+
 def test_should_not_restart_a_dead_session_that_still_has_an_unacked_item():
     # Arrange
     records = FakeRecords()
@@ -874,6 +952,7 @@ def test_should_not_restart_a_dead_session_that_still_has_an_unacked_item():
 
     # Assert
     assert target._stop.read() is None
+    assert health.problems() == []
 
 
 def test_should_clear_the_deaf_key_when_a_busy_session_is_working_again():

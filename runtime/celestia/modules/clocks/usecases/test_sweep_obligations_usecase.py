@@ -1751,6 +1751,80 @@ def test_should_not_record_the_escalation_when_an_owner_question_is_already_open
     assert [record for record in _overdue_records(records) if record.fields["action"] == "escalation"] == []
 
 
+def test_should_ignore_a_damaged_escalation_line_when_the_owner_episode_is_read():
+    # Arrange: an opening line whose time does not parse still carries a closed record.
+    records = FakeRecords()
+    damaged = Record(
+        id="01a26000-0000-7000-8000-000000000001",
+        time="not-a-time",
+        agent="runner",
+        kind="escalation.opened",
+        request_id="runner:obligation:owner:delivery-manager:old:escalation",
+        fields={
+            "issue": 161,
+            "escalation_kind": "rescue",
+            "question": "How should the Factory go on?",
+            "context": "context",
+            "options": ["Ring the owner again and keep waiting", "Park the Story"],
+            "recommendation": "Ring again",
+            "default": "The Story stays as it is",
+            "default_safe": True,
+        },
+    )
+    records.seed("escalations.jsonl", damaged)
+    records.seed(
+        "escalations.jsonl",
+        Record.create(
+            "runner",
+            "escalation.closed",
+            "runner:escalation-closed:damaged:owner",
+            {"escalation_id": damaged.id, "outcome": "kept"},
+            NOW,
+        ),
+    )
+    bus = FakeBus()
+    target = _target(records, FakeClock(NOW), bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert bus.commands == []
+
+
+def test_should_use_the_newest_close_when_a_second_episode_ends():
+    # Arrange: two episodes ask and close; the third must not reuse either key.
+    records, clock, sessions, _ = _three_overdue_items()
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+    ids = []
+    for number in range(2):
+        target.execute(SweepObligationsRequest())
+        [command] = _owner_commands(bus)
+        ids.append(command.request_id)
+        opened = _opened(command.request_id, clock.now())
+        records.seed("escalations.jsonl", opened)
+        records.seed(
+            "escalations.jsonl",
+            Record.create(
+                "runner",
+                "escalation.closed",
+                f"runner:escalation-closed:{opened.id}:{number}",
+                {"escalation_id": opened.id, "outcome": "the User kept it"},
+                clock.now() + timedelta(minutes=1),
+            ),
+        )
+        bus.commands.clear()
+        clock.advance(60)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [third] = _owner_commands(bus)
+    assert third.request_id not in ids
+
+
 def test_should_open_a_new_owner_question_when_the_first_is_closed_and_the_rows_stay_overdue():
     # Arrange
     records, clock, sessions, _ = _three_overdue_items()
