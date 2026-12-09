@@ -59,3 +59,40 @@ In `AGENTS.md` section 9 order:
 The UAT case was not re-run: this fix was built without the VM, as the task required. The next batched
 UAT pass must show a Setup PR merged into `main` by a merge commit reaching `done`/`merged` with no
 recorded branch.
+
+## Round 2 (blind review)
+
+Fix at `a40a383c`, after the blind review of `49ff55c5`. Tests were written first; the red run failed
+on the foreign-Setup, unreadable-worktrees and already-merged rows (`3 failed`). The tie test uses a
+lower PR number for the Setup head, so the old `max` order fails it too.
+
+- **High — another Story's Setup PR could close this one.** The `setup/` prefix fallback is gone.
+  `_write_setup_done` takes the Story's branch from `worktrees.json`, or from the newest
+  `branch.pushed` keyed by the Story id when that file has no entry, and `_merged_pr` requires the PR
+  head to equal it. No recorded branch closes nothing.
+- **Medium — an unreadable `worktrees.json` sent every Story to the fallback.** `_write_setup_done`
+  reads `load_worktrees`' `readable` flag and skips the PR proof for that sync when it is False.
+- **Medium — a tied merge time hid the Setup PR.** `pull_for_commit` orders merged PRs by merge time,
+  then prefers a `setup/` head when two share the time.
+- **Medium/low — a `merged` Story was probed again, and the docstring claimed a `setup/` head named the
+  Story.** `_merged_pr` returns None for a run already `merged`; the docstring now names the push record
+  as the source of the branch.
+
+New tests:
+
+| Test | File |
+| --- | --- |
+| `test_should_find_the_merged_setup_pr_when_only_the_push_record_names_its_branch` | `modules/delivery/commands/handlers/test_sync_staging_handler.py` |
+| `test_should_not_take_another_setup_storys_merged_pr` | same |
+| `test_should_not_take_a_merged_pr_whose_head_is_not_a_setup_branch` | same |
+| `test_should_not_take_a_closed_unmerged_pr_as_the_setup_merge` | same |
+| `test_should_skip_the_merged_pr_probe_when_worktrees_json_did_not_read` | same |
+| `test_should_skip_the_merged_pr_probe_when_the_run_is_already_merged` | same |
+| `test_should_prefer_the_setup_head_when_two_merged_prs_share_a_merge_time` | `shared/api/impl/test_github_gh_api.py` |
+
+## Gates at `a40a383c`
+
+1. `ruff format --check` — `1186 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7478 passed in 542.22s`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
