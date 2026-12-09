@@ -612,11 +612,72 @@ def test_should_keep_the_plan_window_when_a_resume_reports_the_same_session():
     }
 
     # Act
-    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+    rows = open_obligations(
+        records,
+        (),
+        SETTINGS,
+        NOW,
+        plan_present=False,
+        repo="acme-shop",
+        po_session_id="sid-po",
+        po_started_at=NOW - timedelta(minutes=5),
+    )
 
     # Assert
     [row] = rows
     assert row.opened_at == oldest
+
+
+def test_should_open_the_plan_row_at_the_clear_when_the_new_session_has_no_start():
+    # Arrange: `/clear` rebinds the registry id without writing a session.started; a pre-clear push.
+    old = NOW - timedelta(hours=3)
+    clear = NOW - timedelta(minutes=20)
+    records = {
+        "agents/po/sessions.jsonl": [_po_session(old, session_id="sid-a")],
+        "pushes.jsonl": [_plan_push(old + timedelta(hours=1))],
+    }
+
+    # Act
+    rows = open_obligations(
+        records,
+        (),
+        SETTINGS,
+        NOW,
+        plan_present=False,
+        repo="acme-shop",
+        po_session_id="sid-b",
+        po_started_at=clear,
+    )
+
+    # Assert
+    [row] = rows
+    assert (row.opened_at, row.deadline) == (clear, clear + timedelta(minutes=15))
+    assert row.opened_by == records["agents/po/sessions.jsonl"][0].id
+
+
+def test_should_settle_the_plan_row_when_a_push_comes_after_the_clear():
+    # Arrange: the clear opens the window; a push after it settles that window.
+    old = NOW - timedelta(hours=3)
+    clear = NOW - timedelta(minutes=20)
+    records = {
+        "agents/po/sessions.jsonl": [_po_session(old, session_id="sid-a")],
+        "pushes.jsonl": [_plan_push(clear + timedelta(minutes=5))],
+    }
+
+    # Act
+    rows = open_obligations(
+        records,
+        (),
+        SETTINGS,
+        NOW,
+        plan_present=False,
+        repo="acme-shop",
+        po_session_id="sid-b",
+        po_started_at=clear,
+    )
+
+    # Assert
+    assert rows == ()
 
 
 def test_should_open_a_new_plan_row_when_a_second_factory_run_starts():

@@ -602,10 +602,18 @@ def test_should_leave_the_claim_for_the_retry_when_the_park_write_fails(tmp_path
     with caplog.at_level(logging.WARNING):
         world.target._dispatch(_request(), claim.id)
 
-    # Assert: the ring is kept and the claim stays for the retry.
+    # Assert: no park command for a move that was not written, and the claim stays for the retry.
     assert [record.fields["to"] for record in _state_records(world)] == ["claimed"]
     assert len(_dm_items(world)) == 1
+    assert ParkStoryCommand(STORY, LAB) not in world.bus.commands
     assert "the store is full" in caplog.text
+
+    # Act: the next dispatch writes the move and sends the park once.
+    world.target._dispatch(_request(), claim.id)
+
+    # Assert
+    assert [record.fields["to"] for record in _state_records(world)] == ["claimed", "parked"]
+    assert world.bus.commands.count(ParkStoryCommand(STORY, LAB)) == 1
 
 
 def test_should_leave_the_claim_when_the_park_record_cannot_be_read(tmp_path, caplog):
@@ -664,6 +672,61 @@ def test_should_leave_the_claim_when_the_park_notice_append_fails(tmp_path, capl
     assert [record.fields["to"] for record in _state_records(world)] == ["claimed", "parked"]
     assert len(_dm_items(world)) == 1
     assert "the disk is full" in caplog.text
+
+
+class FoldingNoticeStore:
+    """The store whose notice lookup misses and whose append folds an existing record, as a retry does."""
+
+    def __init__(self, inner, folded):
+        self._inner = inner
+        self._folded = folded
+
+    def append(self, path, record):
+        if path == "agents/delivery-manager/inbox.jsonl":
+            return self._folded
+        return self._inner.append(path, record)
+
+    def records(self, path):
+        return self._inner.records(path)
+
+    def tail(self, path, count):
+        return self._inner.tail(path, count)
+
+    def find_by_request_id(self, path, request_id):
+        if path == "agents/delivery-manager/inbox.jsonl":
+            return None
+        return self._inner.find_by_request_id(path, request_id)
+
+    def log_paths(self, pattern):
+        return self._inner.log_paths(pattern)
+
+
+def test_should_park_when_the_notice_append_folds_an_existing_item(tmp_path):
+    # Arrange: the lookup misses but the store folds the keyed notice, so it is already written.
+    refused = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-3"
+    inner = JsonlRecordRepository(
+        tmp_path / "factory", FileWriteJournal(tmp_path / "journal.txt"), JsonschemaValidator(), lambda: NOW
+    )
+    folded = Record.create(
+        "runner",
+        "inbox.item",
+        "already:written",
+        {"to": "delivery-manager", "item": "notice", "ref": "claim", "summary": "already rung"},
+        NOW,
+    )
+    records = FoldingNoticeStore(inner, folded)
+    world = _world(
+        tmp_path, bus=AnsweringBus(DispatchPresenter(STORY, False, refused=refused)), records=records
+    )
+    claim = _seed_run(world, STORY, "claimed", LAB)
+
+    # Act
+    world.target._dispatch(_request(), claim.id)
+
+    # Assert: the park proceeds and no second wake is sent for the folded notice.
+    assert [record.fields["to"] for record in _state_records(world)] == ["claimed", "parked"]
+    assert ParkStoryCommand(STORY, LAB) in world.bus.commands
+    assert WakeAgentCommand("delivery-manager", "notice") not in world.bus.commands
 
 
 def test_should_send_no_dispatch_when_a_later_move_follows_the_claim(tmp_path):

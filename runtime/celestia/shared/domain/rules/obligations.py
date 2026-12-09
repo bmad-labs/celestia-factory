@@ -74,15 +74,18 @@ def open_obligations(
     now: datetime,
     plan_present: bool = True,
     repo: str = "",
+    po_session_id: str | None = None,
+    po_started_at: datetime | None = None,
 ) -> tuple[Obligation, ...]:
     """Every obligation still open in `records_by_log`, one per open piece of work (AC 1).
 
     Item rows and run rows come from their opening records, and the building row from the newest
     `branch.pushed` of a Story whose `sha` has no `run.build-result`. The `plan:` row opens only when the
     caller read no plan at `staging`'s head, at the oldest start of the PO's current session; a PO restart
-    with a new session id opens a new window, and a resume or runner restart keeps it. A settled row is
-    absent. `now` is kept for the signature; no key, owner or deadline reads it, so two calls over the same
-    records agree.
+    with a new session id opens a new window, and a resume or runner restart keeps it. `po_session_id` is
+    the registry's current PO id, so a `/clear` that rebinds it without a `session.started` opens at
+    `po_started_at` instead. A settled row is absent. `now` is kept for the signature; no key, owner or
+    deadline reads it, so two calls over the same records agree.
     """
     entries = tuple(sessions)
     rows: list[Obligation] = [
@@ -91,7 +94,7 @@ def open_obligations(
         *_building_rows(records_by_log, settings),
     ]
     if not plan_present:
-        rows.extend(_plan_rows(records_by_log, settings, repo))
+        rows.extend(_plan_rows(records_by_log, settings, repo, po_session_id, po_started_at))
     return _with_unsettled_turns(tuple(rows), records_by_log)
 
 
@@ -479,13 +482,17 @@ def _plan_rows(
     records_by_log: Mapping[str, Sequence[Record]],
     settings: TimeoutSettings,
     repo: str,
+    po_session_id: str | None,
+    po_started_at: datetime | None,
 ) -> list[Obligation]:
     """One row for a repo with no plan at `staging`'s head and no Plan push since the current session.
 
-    The window opens at the oldest `session.started` of the PO's newest session id: a resume keeps its
+    The window opens at the oldest `session.started` of the PO's current session id: a resume keeps its
     session id, so a resume or a runner restart does not move the deadline, while a PO restart with a new
-    session id opens a new window. An earlier run's session and push cannot anchor or settle it. A start
-    with no readable time or no session id is dropped, as a legacy or hand-edited line.
+    session id opens a new window. A `/clear` rebinds the registry id without writing a `session.started`,
+    so an id with no logged start opens at `po_started_at` (the registry's stop time) and names the newest
+    start record. An earlier run's session and push cannot anchor or settle it. A start with no readable
+    time or no session id is dropped, as a legacy or hand-edited line.
     """
     starts = [
         (moment, record)
@@ -499,10 +506,20 @@ def _plan_rows(
     ]
     if not starts:
         return []
-    newest_at = max(moment for moment, _ in starts)
-    current = next(record for moment, record in reversed(starts) if moment == newest_at).fields["session_id"]
+    current = po_session_id
+    if not current:
+        newest_at = max(moment for moment, _ in starts)
+        current = next(record for moment, record in reversed(starts) if moment == newest_at).fields[
+            "session_id"
+        ]
     window = [(moment, record) for moment, record in starts if record.fields["session_id"] == current]
-    opened_at, opened = min(window, key=lambda pair: pair[0])
+    if window:
+        opened_at, opened = min(window, key=lambda pair: pair[0])
+    elif po_started_at is not None:
+        opened_at = po_started_at
+        opened = max(starts, key=lambda pair: pair[0])[1]
+    else:
+        return []
     if _plan_settled(records_by_log, opened_at):
         return []
     return [
