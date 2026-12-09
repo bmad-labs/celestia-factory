@@ -182,3 +182,10 @@ survives the boot.
 
 Gates, from the worktree root: `ruff format --check` 1182 files already formatted; `ruff check` All
 checks passed; `pytest` 7353 passed in 522.10 s; `node --test "installer/**/test_*.mjs"` 37 pass, 0 fail.
+
+## Round 7
+
+Build commit: `d8189842d0ad00f29998c59e90f7321b2318489e`. Pins the keep-key rule for a `blocked` status
+(`test_should_keep_the_deaf_key_when_the_session_is_blocked`): the key stays and the restart count is not
+reset; red with the blocked-branch `_forget` restored. Gates: `ruff format --check` 1182 files;
+`ruff check` clean; `pytest` 7354 passed in 490.99 s; `node --test` 37 pass.
