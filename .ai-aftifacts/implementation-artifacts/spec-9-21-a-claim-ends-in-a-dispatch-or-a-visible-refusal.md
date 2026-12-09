@@ -140,9 +140,10 @@ needs no change beyond the signature.
 
 ### Design decisions settled before the build
 
-1. "Since the Factory start" (`obligations.md:26`) reads as the **Factory start the runner passes** to the
-   sweep: the oldest PO `session.started` at or after it. A resume does not move the deadline, and an
-   earlier Factory run's session or push cannot anchor or settle the row.
+1. "Since the Factory start" (`obligations.md:26`) reads as the PO's **current session**: the oldest
+   `session.started` whose `session_id` is the newest one in the log. A resume or a runner restart keeps
+   the same session id and the same window; a PO restart with a new session id opens a new one; an
+   earlier session's push or decision cannot settle it.
 2. AC 3's "or empty" is met by the spec folder path, because the record schema forbids an empty `spec_path`.
 3. A refusal because this Story's own Dev is live does not park (it is J2, covered by AC 1); only a Lab held by
    another Story's live Dev parks (J3, D3).
@@ -164,12 +165,15 @@ needs no change beyond the signature.
 
 ## Verification
 
-Round 3 head `df491f35`; four gates in `AGENTS.md` section 9 order, 2026-12-09:
+Round 4 head `e3bf3366`; four gates in `AGENTS.md` section 9 order, 2026-12-09:
 
 1. `ruff format --check` — `1182 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7264 passed in 486.24s`.
+3. `pytest` — `7271 passed in 459.55s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+Round 3 head `df491f35`; gates were `1182 files`, `All checks passed!`, `7264 passed in 486.24s`,
+`37 pass`.
 
 Round 2 head `2f14f683`; gates were `1182 files`, `All checks passed!`, `7250 passed in 468.96s`,
 `37 pass`. Round-1 gates at `6485271c` were `1181 files`, `All checks passed!`, `7239 passed`,
@@ -208,5 +212,13 @@ Round 3 red evidence:
   `test_should_ring_a_reopened_plan_row_once_when_a_second_factory_run_starts`.
 - E2/E3: the read-fault and notice-fault tests failed against the move-first code; the notice append
   fault left the run parked with no DM item.
+
+Round 4 red evidence:
+
+- Anchor: dropping the session-id window (oldest start overall) failed
+  `test_should_open_a_new_plan_window_when_the_po_restarts_with_a_new_session_id`,
+  `test_should_open_a_new_plan_row_when_a_second_factory_run_starts`, and the split-decision case.
+- A6: `if not known:` → `if True:` failed
+  `test_should_write_one_park_when_the_keyed_park_record_precedes_the_claim`.
 
 UAT `TC-9.21-01`: NOT RUN.
