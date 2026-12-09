@@ -43,15 +43,14 @@ def quick_unit(story_id: str) -> str:
     return f"spec-{story_id.split('.', 1)[0]}"
 
 
-def spec_hint(story_id: str) -> str:
-    """The file pattern a Story's spec should match, relative to the tree's root.
+def spec_folder_hint(story_id: str) -> str:
+    """The folder a Story's spec lives in, relative to the tree's root: a real path, never a glob.
 
     A caller with no plan cannot name the Story's flow, but the id does: a quick-flow id holds a dot.
     """
     if "." in story_id:
-        folder = spec_folder(QUICK_FLOW, quick_unit(story_id)).as_posix()
-        return f"{folder}/{spec_pattern(QUICK_FLOW, story_id)}"
-    return f"{PROJECT_SPECS}/{spec_pattern(PROJECT_FLOW, story_id)}"
+        return spec_folder(QUICK_FLOW, quick_unit(story_id)).as_posix()
+    return spec_folder(PROJECT_FLOW, story_id).as_posix()
 
 
 def spec_paths(found: Iterable[str], story_id: str) -> tuple[str, ...]:

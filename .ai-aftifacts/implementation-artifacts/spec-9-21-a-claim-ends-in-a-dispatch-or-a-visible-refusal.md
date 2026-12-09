@@ -1,7 +1,7 @@
 ---
 id: '9.21'
 title: 'A claim ends in a dispatch or a visible refusal'
-status: 'ready-for-dev'
+status: 'in-review'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '19d73797'
@@ -117,10 +117,12 @@ schema change.
   (`modules/clocks/usecases/sweep_obligations_usecase.py:82-97`) computes it with one `git` read of
   `.ai-aftifacts/implementation-artifacts/factory-plan.yaml` at the fetched `origin/staging` of the work clone
   (the same read the claim uses); an unreadable answer counts as present, so a fault never rings the PO.
-- Row (`obligations.md:26`): key `plan:<repo>`, owner `po`, opened at the PO's newest `session.started`
-  (the Factory start as the records show it), settled by a `branch.pushed` whose `branch` starts with `plan/`
-  or a `decision.recorded` with `subject: split` after that time; deadline `plan_wait_min` after the opening.
-  `branch.pushed` lives in `pushes.jsonl`, which `read_obligation_logs` already reads
+- Row (`obligations.md:26`): key `plan:<repo>`, owner `po`. The window opens at the oldest
+  `session.started` of the PO's newest session id: a resume or restart keeps that id and the window, a new
+  PO session opens a new one, and a `/clear` writes a `session.started` for its new id at the clear, so the
+  window opens there. It is settled by a `branch.pushed` whose `branch` starts with `plan/` or a
+  `decision.recorded` with `subject: split` or `new-epic` after that time; deadline `plan_wait_min` after
+  the opening. `branch.pushed` lives in `pushes.jsonl`, which `read_obligation_logs` already reads
   (`shared/files/repositories/obligation_logs.py:21`, `FACTORY_LOGS`).
 - The ring text names the fact only: "No plan exists at `staging`'s head and no Plan branch was pushed since
   <time>." The PO decides what to do (AD-26).
@@ -140,8 +142,11 @@ needs no change beyond the signature.
 
 ### Design decisions settled before the build
 
-1. "Since the Factory start" (`obligations.md:26`) reads as the PO's newest `session.started` record: the only
-   start time the records hold. A PO restart re-opens the window; that is the safe side.
+1. "Since the Factory start" (`obligations.md:26`) reads as the PO's **current session**: the oldest
+   `session.started` whose `session_id` is the newest one in the log. A resume or a restart keeps the same
+   session id and the same window; a new PO session id opens a new one; a `/clear` writes a
+   `session.started` for its new id at the clear, so the window opens at the clear. An earlier session's
+   push or decision cannot settle it.
 2. AC 3's "or empty" is met by the spec folder path, because the record schema forbids an empty `spec_path`.
 3. A refusal because this Story's own Dev is live does not park (it is J2, covered by AC 1); only a Lab held by
    another Story's live Dev parks (J3, D3).
@@ -163,4 +168,81 @@ needs no change beyond the signature.
 
 ## Verification
 
-NOT RUN. `TC-9.21-01` — NOT RUN.
+Round 6 head `0b55a1c1`; four gates in `AGENTS.md` section 9 order, 2026-12-09:
+
+1. `ruff format --check` — `1182 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7279 passed in 455.31s`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+Round 5 head `de84834e`; gates were `1182 files`, `All checks passed!`, `7276 passed in 474.61s`,
+`37 pass`.
+
+Round 4 head `e3bf3366`; gates were `1182 files`, `All checks passed!`, `7271 passed in 459.55s`,
+`37 pass`.
+
+Round 3 head `df491f35`; gates were `1182 files`, `All checks passed!`, `7264 passed in 486.24s`,
+`37 pass`.
+
+Round 2 head `2f14f683`; gates were `1182 files`, `All checks passed!`, `7250 passed in 468.96s`,
+`37 pass`. Round-1 gates at `6485271c` were `1181 files`, `All checks passed!`, `7239 passed`,
+`37 pass`.
+
+Red evidence before the code:
+
+- AC 1: `test_should_mark_the_claimed_row_overdue_when_todo_cli_1_waited_claim_wait_min_after_20_27_00`
+  failed with `FAILED …test_obligations.py…`, and the config test failed with
+  `AttributeError: 'TimeoutSettings' object has no attribute 'claim_wait_min'`.
+- AC 2: `test_should_park_todo_cli_3_naming_todo_cli_2_when_the_lab_dev_is_live` failed with
+  `ValueError: not enough values to unpack (expected 2, got 1)` — one state record, no park.
+- AC 3: collection failed with `ImportError: cannot import name 'spec_folder_hint'`.
+- AC 4: the sync answer read `main and staging agree at <main>`, and the refresh test found no file at
+  `gate/merge`.
+
+Round 2 red evidence before the fixes:
+
+- A1/A8: `test_should_open_the_plan_row_at_the_oldest_po_session_when_the_po_restarted` and
+  `test_should_settle_the_plan_row_when_a_new_epic_decision_is_recorded` failed; the row used the
+  newest session and settled only on `split`.
+- A3: the resume tests failed with `assert (0, NOW, started) == (0, NOW, None)`: the outcome mark was
+  cleared.
+- A2: `test_should_park_a_claimed_run_when_the_dispatch_answers_a_refusal` failed: the reconcile
+  dropped the refused answer, so no park and no DM notice.
+- A4: `test_should_leave_the_claim_for_the_retry_when_the_park_write_fails` raised `OSError: the
+  store is full` out of `execute` instead of leaving the run claimed.
+- A10: the same test with `raise DispatchHeld` reverted to `raise FactoryError` failed with the plain
+  `FactoryError` type, so the assertion separates the two.
+
+Round 3 red evidence:
+
+- E1: dropping the `factory_start` filter failed four tests, including
+  `test_should_open_the_plan_row_at_the_factory_start_when_an_older_run_pushed_a_plan`.
+- M3: dropping the opening from the plan row's write key failed
+  `test_should_ring_a_reopened_plan_row_once_when_a_second_factory_run_starts`.
+- E2/E3: the read-fault and notice-fault tests failed against the move-first code; the notice append
+  fault left the run parked with no DM item.
+
+Round 4 red evidence:
+
+- Anchor: dropping the session-id window (oldest start overall) failed
+  `test_should_open_a_new_plan_window_when_the_po_restarts_with_a_new_session_id`,
+  `test_should_open_a_new_plan_row_when_a_second_factory_run_starts`, and the split-decision case.
+- A6: `if not known:` → `if True:` failed
+  `test_should_write_one_park_when_the_keyed_park_record_precedes_the_claim`.
+
+Round 5 red evidence:
+
+- `/clear`: ignoring the registry id failed `test_should_open_the_plan_row_at_the_clear_when_the_new_session_has_no_start`
+  and `test_should_ring_the_po_when_a_clear_starts_a_new_session_id`.
+- Failed park-move append: `return` → `pass` sent the park command and failed both
+  `test_should_leave_the_claim_for_the_retry_when_the_park_write_fails` and
+  `test_should_park_on_the_next_pass_when_the_park_move_append_fails`.
+- Folded notice: dropping the early `return True` sent a second wake and failed both
+  `test_should_park_when_the_notice_append_folds_an_existing_item` tests.
+
+Round 6 red evidence:
+
+- Clear record: removing `_record_clear` failed `test_should_write_a_session_started_record_for_the_clear_session_id`.
+- Anchor: using the oldest start overall failed the clear-start, stop/start, newest-id and sweep-clear tests.
+
+UAT `TC-9.21-01`: NOT RUN.

@@ -14,17 +14,15 @@ OBLIGATION_RECORD = "obligation.overdue"
 class Obligation:
     """One piece of open work the records name: its owner, its opening record and its deadline.
 
-    `deadline` is None only for the `claimed` row, whose clock is the count of consecutive refused
-    dispatches rather than minutes. `story_id` is set when the row is about one Story.
+    `story_id` is set when the row is about one Story.
     """
 
     key: str
     owner: str
     opened_by: str
     opened_at: datetime
-    deadline: datetime | None
+    deadline: datetime
     story_id: str | None = None
-    refusals: int = 0
     settled_by: tuple[str, ...] = ()
     summary: str = ""
     item_kind: str | None = None

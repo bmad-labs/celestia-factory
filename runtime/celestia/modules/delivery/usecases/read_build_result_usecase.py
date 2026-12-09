@@ -52,7 +52,7 @@ from celestia.shared.domain.rules.setup_worktree import (
 from celestia.shared.domain.rules.story_spec import (
     PROJECT_SPECS,
     QUICK_SPECS,
-    spec_hint,
+    spec_folder_hint,
     spec_paths,
     spec_status,
 )
@@ -473,7 +473,7 @@ class ReadBuildResultUseCase:
             else self._committed_specs(worktree, head, story_id)
         )
         paths = tuple(path for path, _ in specs)
-        spec_path = paths[0] if paths else spec_hint(story_id)
+        spec_path = paths[0] if paths else spec_folder_hint(story_id)
         outcome = build_outcome(
             spec_status(specs[0][1]) if specs else None,
             head,
