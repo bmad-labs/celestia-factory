@@ -97,8 +97,6 @@ class RestartOnSignalUseCase:
         self._limit_written: set[str] = set()
         # When each non-stuck session last read healthy; the restart count resets only after the wait.
         self._healthy_since: dict[str, datetime] = {}
-        # The agents that had a deaf key at the previous tick, so a cleared key reads as a recovery.
-        self._deaf_seen: set[str] = set()
         # The markers name the previous Factory start's counter, which this process does not hold.
         self._markers_cleared = False
 
@@ -188,10 +186,6 @@ class RestartOnSignalUseCase:
         for agent in limit_markers - live_ids:
             # A marker whose session ended mid-run would ask the owner for the rest of the health TTL.
             self._clear_limit(agent)
-        for agent in self._deaf_seen - set(deaf_since):
-            # The key went away while its work may still wait: a proven wake or an ack is a recovery.
-            self._reset_restarts(agent)
-        self._deaf_seen = set(deaf_since)
         for entry in sessions:
             if record is not None and record.session(entry.agent_id) is not None:
                 continue
@@ -214,6 +208,9 @@ class RestartOnSignalUseCase:
                     )
                 continue
             if entry.status is not SessionStatus.IDLE:
+                if entry.status is SessionStatus.BUSY:
+                    # A busy Agent proved its wake: only this status resets the count without the wait.
+                    self._reset_restarts(entry.agent_id)
                 self._recover(entry)
                 self._settle(entry, now, settings)
                 continue
@@ -401,8 +398,14 @@ class RestartOnSignalUseCase:
             if record is not None
             else Shutdown(stopping=True, started_at=now, sessions=(step,), mode=ShutdownMode.RESTART)
         )
-        # The session id keeps one restart's notices apart from an earlier restart of another session.
-        self._notify(entry, f"runner:notice:restart:{entry.session_id}", deployed_sha, reason, now)
+        # The session id and its run keep one restart's notices apart from another restart's.
+        self._notify(
+            entry,
+            f"runner:notice:restart:{entry.session_id}:{entry.started_at:%Y%m%dT%H%M%S}",
+            deployed_sha,
+            reason,
+            now,
+        )
         logger.info("%s: restarts at its next safe point (%s)", entry.agent_id, reason)
         return record
 

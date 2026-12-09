@@ -928,7 +928,7 @@ def test_should_hit_the_cap_when_a_starting_tick_sits_between_two_stuck_episodes
     assert [command for command in bus.commands if command.__class__.__name__ == "OpenEscalationCommand"]
 
 
-def test_should_reset_the_restart_count_when_a_proven_wake_clears_the_deaf_key():
+def test_should_reset_the_restart_count_when_a_proven_wake_shows_the_agent_busy():
     # Arrange
     records = FakeRecords()
     records.append(
@@ -947,10 +947,11 @@ def test_should_reset_the_restart_count_when_a_proven_wake_clears_the_deaf_key()
     )
     target.execute(RestartSessionsRequest())
     target._stop.clear()
-    health.remove("deaf-session:po")
 
     # Act: the wake proved itself, then a new unproven cycle starts.
+    target._registry.registered = [_session(status=SessionStatus.BUSY)]
     target.execute(RestartSessionsRequest())
+    target._registry.registered = [_session(status=SessionStatus.IDLE)]
     health.add("deaf-session:po", "po is idle", clock.at - timedelta(minutes=10))
     target.execute(RestartSessionsRequest())
 
@@ -1141,6 +1142,88 @@ def test_should_not_count_a_health_read_fault_as_a_recovery():
     # Assert
     assert target._stop.read() is None
     assert "session-restart-limit:po" in {problem.key for problem in health.problems()}
+
+
+def test_should_not_restart_again_when_a_new_item_clears_the_deaf_key():
+    # Arrange: cap 1, one deaf restart, then a new item makes the handler drop the key.
+    records = FakeRecords()
+    records.append(
+        inbox_log("po"),
+        Record.create("runner", "inbox.item", "runner:item:1", {"to": "po", "item": "message"}, NOW),
+    )
+    health = FakeHealth()
+    health.add("deaf-session:po", "po is idle", NOW - timedelta(minutes=10))
+    clock = Clock()
+    target, _, _ = _target(
+        [_session(status=SessionStatus.IDLE)],
+        health=health,
+        records=records,
+        clock=clock,
+        config=TimeoutSettings(session_restart_cap=1),
+    )
+    target.execute(RestartSessionsRequest())
+    target._stop.clear()
+    health.remove("deaf-session:po")
+    records.append(
+        inbox_log("po"),
+        Record.create("runner", "inbox.item", "runner:item:2", {"to": "po", "item": "message"}, NOW),
+    )
+
+    # Act: the new cycle stays unproven, so its own clock runs and the cap still counts the first restart.
+    target.execute(RestartSessionsRequest())
+    health.add("deaf-session:po", "po is idle", clock.at - timedelta(minutes=10))
+    target.execute(RestartSessionsRequest())
+    bus = FakeBus()
+    sweep = SweepObligationsUseCase(
+        FakeRecords(),
+        FakeRegistry([_session(status=SessionStatus.IDLE)]),
+        health,
+        FakeConfig(TimeoutSettings()),
+        bus,
+        SweepClock(clock.at),
+        SweepGit(),
+        Path("/gate"),
+        "acme-shop",
+    )
+    sweep.execute(SweepObligationsRequest())
+
+    # Assert
+    assert target._stop.read() is None
+    assert "session-restart-limit:po" in {problem.key for problem in health.problems()}
+    assert [command for command in bus.commands if command.__class__.__name__ == "OpenEscalationCommand"]
+
+
+def test_should_write_a_notice_for_each_restart_of_one_session():
+    # Arrange
+    records = FakeRecords()
+    records.append(
+        inbox_log("po"),
+        Record.create("runner", "inbox.item", "runner:item:1", {"to": "po", "item": "message"}, NOW),
+    )
+    health = FakeHealth()
+    health.add("deaf-session:po", "po is idle", NOW - timedelta(minutes=10))
+    clock = Clock()
+    target, _, _ = _target(
+        [_session(status=SessionStatus.IDLE)],
+        health=health,
+        records=records,
+        clock=clock,
+        config=TimeoutSettings(session_restart_cap=5),
+    )
+    target.execute(RestartSessionsRequest())
+    target._stop.clear()
+
+    # Act: the session resumed with a new run, then goes deaf again.
+    target._registry.registered = [
+        _session(status=SessionStatus.IDLE, started_at=NOW + timedelta(minutes=10))
+    ]
+    clock.advance(10)
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    notices = [record for record in records.records(inbox_log("po")) if record.fields.get("item") == "notice"]
+    assert len(notices) == 2
+    assert notices[0].request_id != notices[1].request_id
 
 
 def test_should_not_restart_a_dead_session_that_still_has_an_unacked_item():
