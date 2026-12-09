@@ -282,3 +282,31 @@ On `de84834e`:
 ### Open
 
 - UAT `TC-9.21-01` is NOT RUN; no VM in this round.
+
+## Round 6
+
+Head `0b55a1c1` on `story/9-21-a-claim-ends-in-a-dispatch-or-a-visible-refusal`. No merge, no push.
+Rows come from blind-r5 M1 and gap-r5 M2.
+
+| Row | Result | Change |
+| --- | --- | --- |
+| clear record | DONE | The clear branch of `RegisterSessionStartUseCase` appends a `session.started` for the new id at clear time, beside the registry rebind, with the entry's profile/runtime and the request's cwd. A missing profile logs and skips the record; a write fault is logged, never fails the hook. |
+| anchor | DONE | The window is the oldest `session.started` of the newest PO session id. A resume or restart keeps the id; a new session id opens a new one; the clear start opens the window at the clear. |
+| `last_stop_at` path | DONE | Removed from `_plan_rows`, `open_obligations` and the sweep; the registry PO lookup is gone. |
+| tests | DONE | Clear start opens and rings (rule + sweep); a push in the cleared turn settles; a stop/start with the same id keeps the window; a new PO id opens a new window; the newest-id test seeds two starts and asserts the newer wins; the clear write itself is pinned by a use-case test. |
+
+Mutations proved each: removing `_record_clear` failed the write test; oldest-start-overall failed the
+clear, stop/start, newest-id and sweep-clear tests. Both restored.
+
+### Gates (AGENTS.md section 9, in order)
+
+On `0b55a1c1`:
+
+1. `ruff format --check` — `1182 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7279 passed in 455.31s`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+### Open
+
+- UAT `TC-9.21-01` is NOT RUN; no VM in this round.
