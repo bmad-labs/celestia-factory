@@ -218,7 +218,8 @@ The fix is at `7055654a`:
 - `SyncStagingHandler._merged_pr` builds `pushed: sha → Story id` from every `branch.pushed` record. It
   closes a Story on its recorded PR number (written at `agent.pr.open`), or on a merged PR whose head
   equals the Story's branch (from `worktrees.json` or its newest push), or whose head SHA is one only
-  that Story pushed. A SHA shared by two Stories names neither.
+  that Story pushed. A SHA shared by two Stories names neither. The PR-number write is best-effort: a
+  store fault is logged and the open still answers the PR number, so the next sync recovers it.
 - A `worktrees.json` read fault (`readable` False) skips the PR proof for that sync. A Story already
   `merged` skips the probe.
 
@@ -241,13 +242,14 @@ Tests, written and run red before the fix:
 | `test_should_take_the_merged_pr_when_a_newer_push_names_another_branch` | same |
 | `test_should_take_the_merged_pr_when_the_worktree_record_is_stale` | same |
 | `test_should_record_the_pr_number_in_the_storys_worktree_entry` | `modules/github_writes/usecases/test_open_pr_usecase.py` |
+| `test_should_answer_the_pr_number_when_the_worktree_store_fails_to_record_it` | same |
 | `test_should_answer_every_merged_pull_into_the_base_when_a_commit_lists_two` | `shared/api/impl/test_github_gh_api.py` |
 | `test_should_choose_the_setup_head_over_a_later_pr_when_both_name_the_commit` | same |
 | `test_should_ask_for_the_staging_base_when_the_readiness_grade_reads_the_pull` | `modules/delivery/usecases/test_grade_readiness_usecase.py` |
 
-Gates at `7055654a`, in `AGENTS.md` section 9 order:
+Gates at `68c60e1f`, in `AGENTS.md` section 9 order:
 
 1. `ruff format --check` — `1186 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7486 passed in 488.73s`.
+3. `pytest` — `7487 passed in 501.13s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
