@@ -723,14 +723,14 @@ def test_should_choose_the_newest_merge_when_two_prs_merged_into_staging():
     assert number == 42
 
 
-def test_should_prefer_the_setup_head_when_two_merged_prs_share_a_merge_time():
+def test_should_choose_the_setup_head_over_a_later_pr_when_both_name_the_commit():
     # Arrange
     answer = json.dumps(
         [
             {
                 "number": 40,
                 "state": "closed",
-                "merged_at": "2026-11-02T08:55:00Z",
+                "merged_at": "2026-11-02T08:50:00Z",
                 "base": {"ref": "main"},
                 "head": {"ref": "setup/stack"},
             },

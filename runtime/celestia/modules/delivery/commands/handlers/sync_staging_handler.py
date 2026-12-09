@@ -316,18 +316,19 @@ class SyncStagingHandler:
             return ()
         document, readable, _ = load_worktrees(self._snapshots)
         branches = setup_branches(document)
-        pushed = self._pushed_branches() if readable else {}
+        pushed = self._pushed_refs() if readable else {}
         merged: list[tuple[str, int | None]] = []
         for story in stories:
             if story.kind != SETUP:
                 continue
             found = any(mentions_story(subject, story.id) for subject in subjects)
-            branch = branches.get(story.id) or pushed.get(story.id)
+            pushed_branch, pushed_shas = pushed.get(story.id, (None, frozenset()))
+            branch = branches.get(story.id) or pushed_branch
             pr = None
             if not found and branch is not None:
                 found = self._branch_content_merged(branch)
             if not found and branch is not None:
-                pr = self._merged_pr(story.id, branch, head)
+                pr = self._merged_pr(story.id, branch, pushed_shas, head)
                 found = pr is not None
             if found:
                 self._done_on(merge, story.id)
@@ -365,8 +366,8 @@ class SyncStagingHandler:
             logger.warning("the setup branch %s did not read: %r", branch, error)
             return False
 
-    def _pushed_branches(self) -> dict[str, str]:
-        """The newest `branch.pushed` branch of each Story, keyed by Story id; a read fault answers none."""
+    def _pushed_refs(self) -> dict[str, tuple[str | None, frozenset[str]]]:
+        """Each Story's newest `branch.pushed` branch and every SHA it pushed; a read fault answers none."""
         path = record_source(PUSHES)
         if path is None:
             return {}
@@ -375,28 +376,37 @@ class SyncStagingHandler:
         except (FactoryError, OSError) as error:
             logger.warning("pushes.jsonl did not read; no setup PR proof this sync: %r", error)
             return {}
-        newest: dict[str, tuple[datetime, str]] = {}
+        newest: dict[str, tuple[str, str]] = {}
+        shas: dict[str, set[str]] = {}
         for record in records:
             if record.kind != BRANCH_PUSHED:
                 continue
             story_id = record.fields.get("story_id")
-            branch = record.fields.get("branch")
             if not isinstance(story_id, str) or not story_id:
                 continue
+            sha = record.fields.get("sha")
+            if isinstance(sha, str) and sha:
+                shas.setdefault(story_id, set()).add(sha)
+            branch = record.fields.get("branch")
             if not isinstance(branch, str) or not branch:
                 continue
             if story_id not in newest or record.time > newest[story_id][0]:
                 newest[story_id] = (record.time, branch)
-        return {story_id: branch for story_id, (_, branch) in newest.items()}
+        refs: dict[str, tuple[str | None, frozenset[str]]] = {}
+        for story_id in set(newest) | set(shas):
+            branch = newest[story_id][1] if story_id in newest else None
+            refs[story_id] = (branch, frozenset(shas.get(story_id, ())))
+        return refs
 
-    def _merged_pr(self, story_id: str, branch: str, head: str) -> int | None:
-        """The merged PR into `main` whose head is the Story's recorded branch, or None.
+    def _merged_pr(self, story_id: str, branch: str, pushed_shas: frozenset[str], head: str) -> int | None:
+        """The merged PR into `main` that brought this Story's work, or None.
 
         A Setup PR targets `main`, never `staging`, so the proof asks for `main`. The branch comes from
-        `worktrees.json`, or the newest `branch.pushed` for the Story when that file holds no entry; a
-        `setup/` head alone names no Story. The proof survives a deleted head branch, because GitHub
-        still names the PR of a merge commit. A Story already `merged` needs no probe. The range starts
-        at the claim's `main` SHA, so no commit before this Story can match.
+        `worktrees.json`, or the newest `branch.pushed` for the Story when that file holds no entry. A PR
+        also answers when its head SHA is one the Story pushed, so a renamed head, a newer push of another
+        branch, or a stale worktree entry does not hide the merge. The proof survives a deleted head
+        branch, because GitHub still names the PR of a merge commit. A Story already `merged` needs no
+        probe. The commit range starts at the run's last `sha`, the branch tip at `validating`.
         """
         if self._github is None:
             return None
@@ -412,7 +422,9 @@ class SyncStagingHandler:
                 if number is None:
                     continue
                 state = self._github.read_pr(number)
-                if state.merged_at is not None and state.head_branch == branch:
+                if state.merged_at is None:
+                    continue
+                if state.head_branch == branch or state.head_sha in pushed_shas:
                     return number
         except (FactoryError, OSError) as error:
             logger.warning("Story %s: the merged PR did not read: %r", story_id, error)
