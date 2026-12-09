@@ -6,6 +6,7 @@ import pytest
 
 from celestia.modules.control.usecases.fakes import FakeBus, FakeLocks
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
+from celestia.modules.delivery.models.dispatch_held import DispatchHeld
 from celestia.modules.delivery.usecases.dispatch_story_usecase import TRASH, DispatchStoryUseCase
 from celestia.modules.delivery.usecases.refresh_worktrees_usecase import RefreshWorktreesUseCase
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
@@ -831,7 +832,7 @@ def test_should_refuse_before_any_git_step_when_the_lab_dev_holds_another_story(
     act = lambda: world.target.execute(_claim())
 
     # Assert
-    with pytest.raises(FactoryError) as raised:
+    with pytest.raises(DispatchHeld) as raised:
         act()
     assert raised.value.error_code is ErrorCode.SESSION_RUNNING
     assert "4-9" in raised.value.message and STORY in raised.value.message

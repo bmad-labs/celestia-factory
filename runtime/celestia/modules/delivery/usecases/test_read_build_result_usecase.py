@@ -2103,6 +2103,8 @@ def test_should_write_the_spec_folder_not_a_glob_when_no_spec_file_matches_todo_
         "blocked",
         ".ai-aftifacts/specs/spec-todo-cli/stories",
     )
+    assert result.fields["reason"] == (f"Story {quick} has no spec at HEAD {HEAD[:12]}: the build wrote none")
+    assert "*" not in result.fields["spec_path"]
 
 
 def test_should_write_a_blocked_result_when_the_worktree_has_no_head(tmp_path):

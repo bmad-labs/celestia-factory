@@ -693,6 +693,48 @@ def test_should_count_the_plan_as_present_when_the_git_read_fails():
     assert _inbox(records, "po") == []
 
 
+def test_should_ring_the_po_when_the_po_restarted_after_the_plan_deadline():
+    # Arrange: the row opens at the oldest start, so a later resume does not move its deadline.
+    oldest = NOW - timedelta(minutes=40)
+    records = FakeRecords(
+        {
+            "agents/po/sessions.jsonl": [
+                _po_session(oldest),
+                _po_session(NOW - timedelta(minutes=5)),
+            ]
+        }
+    )
+    clock = FakeClock(NOW, {oldest: timedelta(minutes=40)})
+    target = _target(records, clock, git=FakeGit(tree=()))
+
+    # Act
+    answer = target.execute(SweepObligationsRequest())
+
+    # Assert
+    [overdue] = [record for record in _overdue_records(records) if record.fields["obligation"] == PLAN_KEY]
+    assert (overdue.fields["owner"], overdue.fields["action"]) == ("po", "rering")
+    assert answer.to_data() == {"woken": ["po"]}
+
+
+def test_should_name_the_plan_pr_when_the_plan_row_reaches_its_health_record():
+    # Arrange: the cap of two rings is spent, so the next pass writes the health problem naming the ask.
+    start = NOW - timedelta(minutes=20)
+    records = FakeRecords({"agents/po/sessions.jsonl": [_po_session(start)]})
+    clock = FakeClock(NOW, {start: timedelta(minutes=20)})
+    health = FakeHealth()
+    target = _target(records, clock, health=health, git=FakeGit(tree=()))
+    target.execute(SweepObligationsRequest())
+    clock.advance(60)
+    target.execute(SweepObligationsRequest())
+    clock.advance(60)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert "open the Plan PR for the next unit" in health.open[f"{OBLIGATION_KEY}{PLAN_KEY}"].message
+
+
 def _unacked_item(at: datetime, item_id: str = "unacked", summary_text: str = "Work waits") -> Record:
     return Record.create(
         "runner",

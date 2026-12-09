@@ -482,6 +482,20 @@ def test_should_register_publishing_entries_when_config_is_valid(tmp_path, timer
     )
 
 
+def test_should_run_the_registered_obligation_sweep_without_a_wiring_error(tmp_path):
+    # Arrange: the sweep takes git, gate and slug positionally, so a swap fails here, not on a live loop.
+    home = FactoryHome(tmp_path / "h")
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), _outside())
+
+    # Act
+    [entry] = [entry for entry in target.timers["loop"].entries if entry.name == "clocks.sweep-obligations"]
+    answer = entry.run()
+
+    # Assert
+    assert answer.to_data() == {"woken": []}
+    target.executor.shutdown()
+
+
 def test_should_close_config_problem_and_problems_of_unregistered_entries_when_config_is_valid(tmp_path):
     # Arrange
     home = FactoryHome(tmp_path / "h")

@@ -484,16 +484,16 @@ def test_should_not_park_when_the_storys_own_dev_is_live(tmp_path, caplog):
     assert "sid-1 holds Story 4-2" in caplog.text
 
 
-def test_should_write_one_park_when_the_claim_is_replayed(tmp_path):
-    # Arrange
-    bus = AnsweringBus(
-        DispatchPresenter(STORY, False, refused="Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-3")
-    )
+def test_should_write_one_park_when_the_same_claim_is_dispatched_again(tmp_path):
+    # Arrange: the caller's request-id dedupe is bypassed, so the park's own guard must hold.
+    refused = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-3"
+    bus = AnsweringBus(DispatchPresenter(STORY, False, refused=refused))
     world = _world(tmp_path, bus=bus)
+    claim = _seed_run(world, STORY, "claimed", LAB)
 
     # Act
-    world.target.execute(_request())
-    world.target.execute(_request())
+    world.target._dispatch(_request(), claim.id)
+    world.target._dispatch(_request(), claim.id)
 
     # Assert
     assert [record.fields["to"] for record in _state_records(world)] == ["claimed", "parked"]
