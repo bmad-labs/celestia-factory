@@ -1,9 +1,9 @@
 ---
 id: '9.28'
 title: 'A lost Claude login pauses the Factory and asks once'
-status: 'in-review'
+status: 'done'
 epic: '9'
-review_loop_iteration: 0
+review_loop_iteration: 6
 baseline_commit: '19d73797'
 deferred: []
 ---

@@ -1,9 +1,9 @@
 ---
 id: '9.23'
 title: 'One blocked or deaf session, one restart, one question'
-status: 'in-review'
+status: 'done'
 epic: '9'
-review_loop_iteration: 0
+review_loop_iteration: 7
 baseline_commit: '19d73797'
 deferred: []
 ---

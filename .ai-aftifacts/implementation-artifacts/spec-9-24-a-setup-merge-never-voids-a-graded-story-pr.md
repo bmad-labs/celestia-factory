@@ -1,9 +1,9 @@
 ---
 id: '9.24'
 title: 'A Setup merge never voids a graded Story PR'
-status: 'in-review'
+status: 'done'
 epic: '9'
-review_loop_iteration: 0
+review_loop_iteration: 2
 baseline_commit: '19d73797'
 deferred: []
 ---
