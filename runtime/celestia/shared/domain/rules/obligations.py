@@ -48,6 +48,8 @@ DECISIONS = "decisions.jsonl"
 BRANCH_PUSHED = "branch.pushed"
 DECISION = "decision.recorded"
 SPLIT = "split"
+NEW_EPIC = "new-epic"
+PLAN_SUBJECTS = frozenset({SPLIT, NEW_EPIC})
 PLAN_PREFIX = PLAN_BRANCH_PREFIX
 BUILD_RESULT = "run.build-result"
 HOLDOUT_RESULT = "holdout.result"
@@ -62,7 +64,10 @@ SETTLED_BY: Mapping[str, tuple[str, ...]] = {
     "reviewing": ("a review.verdict at its sha", "a run.state-changed move"),
     "grading": ("a run.state-changed move",),
     "parked": ("a run.state-changed move", "an Escalation on the Story"),
-    "plan": ("a branch.pushed on a plan/ branch", "a decision.recorded with subject split"),
+    "plan": (
+        "a branch.pushed on a plan/ branch",
+        f"a decision.recorded with subject {SPLIT} or {NEW_EPIC}",
+    ),
 }
 
 
@@ -471,7 +476,7 @@ def _building_rows(
 def _plan_rows(
     records_by_log: Mapping[str, Sequence[Record]], settings: TimeoutSettings, repo: str
 ) -> list[Obligation]:
-    """One row for a repo with no plan at `staging`'s head and no Plan push since the PO last started."""
+    """One row for a repo with no plan at `staging`'s head and no Plan push since the PO first started."""
     starts = [
         (moment, record)
         for path, records in records_by_log.items()
@@ -481,7 +486,7 @@ def _plan_rows(
     ]
     if not starts:
         return []
-    opened_at, opened = max(starts, key=lambda pair: pair[0])
+    opened_at, opened = min(starts, key=lambda pair: pair[0])
     if _plan_settled(records_by_log, opened_at):
         return []
     return [
@@ -509,7 +514,7 @@ def _plan_settled(records_by_log: Mapping[str, Sequence[Record]], since: datetim
             if at is not None and at >= since:
                 return True
     for record in records_by_log.get(DECISIONS, ()):
-        if record.kind == DECISION and record.fields.get("subject") == SPLIT:
+        if record.kind == DECISION and record.fields.get("subject") in PLAN_SUBJECTS:
             at = _moment(record.time)
             if at is not None and at >= since:
                 return True

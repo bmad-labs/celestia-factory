@@ -400,5 +400,6 @@ class LaunchSessionHandler:
                     compactions=registered.compactions,
                     compactions_unplanned=registered.compactions_unplanned,
                     holdout_read=registered.holdout_read,
+                    last_outcome_at=registered.last_outcome_at,
                 )
         return session
