@@ -200,3 +200,36 @@ every claim (seven-day Claude window at 90%, `claims-stopped`, reason `plan`), s
 Run folder `tests/uat/run/2026-12-08-04/` holds the evidence (`02-budget.json`, `05-issue-168.json`,
 `01-status-auth.txt`); the report is `uat-9-26-run1.md`. The User lifted the budget block on 2026-12-09 and the
 case is re-run in the batched UAT pass.
+
+### Setup merge proof (UAT run `2026-12-09-10`, scenario 2)
+
+The UAT showed the remaining hole. A Setup PR targets `main` and the User merged it with a normal merge
+commit. The sync's merged-PR probe accepted only a PR whose **base** was `staging`, and
+`SyncStagingHandler._merged_pr` asked only when `worktrees.json` still held the Story's branch. With no
+`done` and no `merged`, the Story stayed `validating` and held the Lab.
+
+The fix is at `204bbfad`:
+
+- `GitHubApi.pull_for_commit(sha, base=STAGING_BRANCH)` takes the PR's base. The default keeps the
+  readiness grade on `staging`; `GitHubGhApi` filters the associated PRs by that base.
+- `SyncStagingHandler._merged_pr` asks with `base=MAIN_BRANCH` for every Setup Story, recorded branch or
+  not. It accepts a merged PR whose head is the recorded branch, or whose head starts with `setup/` when
+  no branch is recorded. `_write_setup_done` no longer skips the probe when the branch is absent.
+
+Tests, written and run red before the fix:
+
+| Test | File |
+| --- | --- |
+| `test_should_write_one_done_and_merged_when_a_setup_pr_merged_into_main_with_a_merge_commit` | `modules/delivery/commands/handlers/test_sync_staging_handler.py` |
+| `test_should_find_the_merged_setup_pr_when_no_branch_is_recorded` | same |
+| `test_should_not_take_a_merged_pr_into_staging_for_a_setup_story` | same |
+| `test_should_ask_for_the_staging_base_when_the_readiness_grade_reads_the_pull` | `modules/delivery/usecases/test_grade_readiness_usecase.py` |
+
+Red: `4 failed` on the missing `base` argument and on the missing `done`/`merged`. Green: `4 passed`.
+
+Gates at `204bbfad`, in `AGENTS.md` section 9 order:
+
+1. `ruff format --check` — `1186 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7472 passed in 518.59s`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
