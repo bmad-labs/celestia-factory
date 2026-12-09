@@ -82,7 +82,7 @@ def test_should_put_the_feedback_survey_off_in_the_agent_environment_when_a_role
     login = {}
 
     # Act
-    result = session_environment(login, HOME, "po", Role.PO)
+    result = session_environment(login, HOME, "po", Role.PO, HOME / "work" / "po")
 
     # Assert
     assert result["CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY"] == "1"
