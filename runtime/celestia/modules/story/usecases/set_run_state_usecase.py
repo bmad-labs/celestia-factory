@@ -36,6 +36,7 @@ from celestia.shared.domain.rules.escalation import ESCALATION_LOG, escalations_
 from celestia.shared.domain.rules.inbox import NOTICE, inbox_log, notice, summary
 from celestia.shared.domain.rules.plan_lookahead import last_story_of_unit, next_unit_request_id
 from celestia.shared.domain.rules.record_files import record_source
+from celestia.shared.domain.rules.refused_park import park_move, park_notice, park_reason
 from celestia.shared.domain.rules.review_packet import review_packet, review_refusal
 from celestia.shared.domain.types.github_objects import CheckRun
 from celestia.utils.error_codes import ErrorCode
@@ -235,32 +236,33 @@ class SetRunStateUseCase:
         except RunMoveRefused as error:
             logger.warning("%s: the park move was refused: %s", request.story_id, error)
             return
-        reason = f"the dispatch was refused: {refused}"
-        move_id = f"runner:park:{request.story_id}:{claim_id}"
-        if self._records.find_by_request_id(path, move_id) is None:
-            fields: dict[str, Any] = {
-                "story_id": request.story_id,
-                "from": str(run.state),
-                "to": str(after.state),
-                "lab_loop": after.lab_loop,
-                "review_cycle": after.review_cycle,
-                "reason": reason,
-            }
-            if after.lab_id is not None:
-                fields["lab_id"] = after.lab_id
-            self._records.append(path, Record.create(RUNNER, STATE_CHANGED, move_id, fields, self._now()))
+        reason = park_reason(refused)
+        move = park_move(run, after, request.story_id, claim_id, reason, self._now())
+        if self._records.find_by_request_id(path, move.request_id) is None:
+            try:
+                self._records.append(path, move)
+            except (FactoryError, OSError) as error:
+                logger.warning(
+                    "%s: the park move was not written; the claim stays for the retry: %s",
+                    request.story_id,
+                    error,
+                )
+                return
         if after.lab_id is not None:
             self._park(request.story_id, after.lab_id)
         self._ring_park(request.story_id, claim_id, reason)
 
     def _ring_park(self, story_id: str, claim_id: str, reason: str) -> None:
         """One DM `notice` naming the holder, keyed by the claim; a wake fault is logged, never raised."""
-        request_id = f"runner:park-item:{story_id}:{claim_id}"
+        item = park_notice(story_id, claim_id, reason, self._now())
         log = inbox_log(DELIVERY_MANAGER)
-        if self._records.find_by_request_id(log, request_id) is not None:
+        if self._records.find_by_request_id(log, item.request_id) is not None:
             return
-        item = notice(DELIVERY_MANAGER, request_id, claim_id, summary(reason), self._now())
-        written = self._records.append(log, item)
+        try:
+            written = self._records.append(log, item)
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the park notice was not written: %s", story_id, error)
+            return
         if written.id != item.id:
             return
         try:
