@@ -182,6 +182,7 @@ class RestartOnSignalUseCase:
         for agent in [name for name in deaf_since if name not in live_ids]:
             # A session that ended kept its key; the next entry with this id must not inherit it.
             self._clear_deaf(agent)
+            self._reset_restarts(agent)
             deaf_since.pop(agent)
         for agent in limit_markers - live_ids:
             # A marker whose session ended mid-run would ask the owner for the rest of the health TTL.
@@ -190,8 +191,9 @@ class RestartOnSignalUseCase:
             if record is not None and record.session(entry.agent_id) is not None:
                 continue
             if not self._live(entry):
-                # A session that ended itself keeps its last status; it needs no restart.
+                # A session that ended itself keeps its last status; it needs no restart and no count.
                 self._clear_deaf(entry.agent_id)
+                self._reset_restarts(entry.agent_id)
                 continue
             if entry.agent_id in deaf_since and not self._waiting_items(entry.agent_id):
                 # The Agent acked its work: the wake was answered even though no `WakeAgentCommand` ran.
