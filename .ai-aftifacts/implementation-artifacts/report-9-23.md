@@ -147,3 +147,20 @@ episode, which is the new recovery rule.
 
 Gates, from the worktree root: `ruff format --check` 1182 files already formatted; `ruff check` All
 checks passed; `pytest` 7343 passed in 493.18 s; `node --test "installer/**/test_*.mjs"` 37 pass, 0 fail.
+
+## Round 5
+
+Build commit: `86bcc5b28fa26d9268e03fe54fc71ba2142f3d6f`, on top of the round-4 head (`f22cd4ea`). Closes
+blind-r4 plus the three gap-r4 pins. Every test ran red on its mutant, then green at the head.
+
+| Row | Fix | Test / red on mutant |
+| --- | --- | --- |
+| High | A `STARTING` tick neither clears the deaf key (`_recover`) nor counts as healthy time (`_settle`), so the deaf restart count survives a relaunch and the cap binds. | `test_should_hit_the_cap_on_the_second_deaf_episode_when_boot_tick_keeps_the_key`: with the boot tick clear restored, no `session-restart-limit` marker and no question. |
+| Medium | A closed line whose `opened_at` does not parse still contributes its record id as the episode segment, so `reopen` keeps the owner and the overdue rows ask again. | `test_should_reopen_the_owner_question_when_the_closed_line_holds_no_time`: no command when the unparsed close is dropped. |
+| Low | `_problem_open` catches `ValueError` too, so a damaged health read keeps the one-report guard. | `test_should_not_write_a_second_problem_when_the_health_read_raises_a_value_error`: `ValueError` escaped the wake command. |
+| Pin 1 | The proven-wake reset (`_deaf_seen` diff) is pinned. | `test_should_reset_the_restart_count_when_a_proven_wake_clears_the_deaf_key`: the second episode hits the cap and no step exists. |
+| Pin 2 | The ack reset is pinned; the test acks every waiting item, including the restart notice. | `test_should_reset_the_restart_count_when_the_agent_acks_its_work`. |
+| Pin 3 | The fault guard's `True` is pinned. | `test_should_not_write_a_second_problem_when_the_health_read_faults`: with `False`, a second problem is written. |
+
+Gates, from the worktree root: `ruff format --check` 1182 files already formatted; `ruff check` All
+checks passed; `pytest` 7349 passed in 580.54 s; `node --test "installer/**/test_*.mjs"` 37 pass, 0 fail.
