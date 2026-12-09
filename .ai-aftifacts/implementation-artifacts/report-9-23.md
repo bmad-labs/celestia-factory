@@ -173,7 +173,7 @@ STARTING pin from gap r5. Every fix ran red on its mutant, then green at the hea
 | Row | Fix | Test / red on mutant |
 | --- | --- | --- |
 | High | A blocked, waiting or booting status is the stuck condition: the wake handler keeps the deaf key, and `_health_problems` answers `None` on a fault so the tick changes no key, clock or count. | `test_should_keep_the_deaf_session_problem_when_the_session_waits_on_a_prompt`; `test_should_not_count_a_health_read_fault_as_a_recovery` (fault restarts again and writes no marker). |
-| High | The owner episode uses the last closed question in log order, parsed or not; a damaged newer close contributes its record id. | `test_should_use_the_damaged_close_when_it_is_the_newest`: the older parsed segment wins and the id does not end with the damaged id. |
+| High | The owner episode uses the last closed question in log order, parsed or not; a damaged newer close contributes its record id. | `test_should_use_the_damaged_close_when_it_is_the_newest`: with the older parsed close winning, the id ends with the wrong segment and the test fails. |
 | Medium | `_recover` keeps `_stuck_since` across a `STARTING` tick, so the next deaf attempt waits `blocked_session_restart_min` from the restart. | `test_should_keep_the_stuck_clock_across_a_boot_tick`: the idle tick two minutes later restarts again. |
 | Pin | The `_settle` `STARTING` early return is pinned. | `test_should_not_count_a_lingering_boot_as_healthy_time`: `{} == {'po': 1}` with the early return removed. |
 
@@ -189,3 +189,17 @@ Build commit: `d8189842d0ad00f29998c59e90f7321b2318489e`. Pins the keep-key rule
 (`test_should_keep_the_deaf_key_when_the_session_is_blocked`): the key stays and the restart count is not
 reset; red with the blocked-branch `_forget` restored. Gates: `ruff format --check` 1182 files;
 `ruff check` clean; `pytest` 7354 passed in 490.99 s; `node --test` 37 pass.
+
+## Round 8
+
+Build commit: `741127fc0f46f824edf1af5d8afe5637706e959f`, on top of `b298d4a1`. Closes blind-r6.
+
+| Row | Fix | Test / red on mutant |
+| --- | --- | --- |
+| High | The `_deaf_seen` difference is deleted; the restart count resets on a `BUSY` status, an ack, or `blocked_session_restart_min` of healthy time, so a new item that clears the key re-arms nothing. | `test_should_not_restart_again_when_a_new_item_clears_the_deaf_key`: with the difference restored, a second `signal-restart` step appears. |
+| Medium | The restart notice id carries `entry.started_at`, so two restarts of one session write two notices. | `test_should_write_a_notice_for_each_restart_of_one_session`: `1 == 2` notices with the session id alone. |
+
+The proven-wake reset test now uses a `BUSY` tick, which is the reset the row keeps.
+
+Gates, from the worktree root: `ruff format --check` 1182 files already formatted; `ruff check` All
+checks passed; `pytest` 7356 passed in 535.18 s; `node --test "installer/**/test_*.mjs"` 37 pass, 0 fail.
