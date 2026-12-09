@@ -615,6 +615,33 @@ def _po_session(at: datetime) -> Record:
     )
 
 
+def _split_decision(at: datetime) -> Record:
+    """A Plan approval record, as the PO's skill writes it after the User splits a unit."""
+    return Record.create(
+        "po", "decision.recorded", f"decision:split:{at.isoformat()}", {"subject": "split"}, at
+    )
+
+
+def test_should_settle_the_plan_row_when_the_sweep_reads_a_split_decision():
+    # Arrange: no acked item waits, so only the loader's always-read decides whether the split is seen.
+    records = FakeRecords(
+        {
+            "agents/po/sessions.jsonl": [_po_session(NOW - timedelta(minutes=20))],
+            "decisions.jsonl": [_split_decision(NOW - timedelta(minutes=5))],
+        }
+    )
+    clock = FakeClock(NOW, {NOW - timedelta(minutes=20): timedelta(minutes=20)})
+    target = _target(records, clock, git=FakeGit(tree=()))
+
+    # Act
+    answer = target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert [record for record in _overdue_records(records) if record.fields["obligation"] == PLAN_KEY] == []
+    assert _inbox(records, "po") == []
+    assert answer.to_data() == {"woken": []}
+
+
 def test_should_open_the_plan_row_when_the_staging_tree_holds_no_plan():
     # Arrange: no `factory-plan.yaml` at staging's head, no `plan/` push, and a PO session 20 min old.
     records = FakeRecords(

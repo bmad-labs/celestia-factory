@@ -529,6 +529,60 @@ def test_should_open_a_plan_row_for_the_po_when_no_plan_exists_and_no_plan_branc
     )
 
 
+def test_should_open_the_plan_row_at_the_oldest_po_session_when_the_po_restarted():
+    # Arrange: a resume writes one more `session.started`; the Factory start is the first in the log.
+    oldest = _po_session(NOW - timedelta(minutes=40), record_id="01a24930-0000-7000-8000-000000000044")
+    newest = _po_session(NOW - timedelta(minutes=5), record_id="01a24930-0000-7000-8000-000000000045")
+    records = {"agents/po/sessions.jsonl": [oldest, newest]}
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+
+    # Assert
+    [row] = rows
+    assert (row.opened_by, row.opened_at, row.deadline) == (
+        oldest.id,
+        NOW - timedelta(minutes=40),
+        NOW - timedelta(minutes=25),
+    )
+
+
+def test_should_open_the_plan_row_when_the_plan_push_is_before_the_factory_start():
+    # Arrange: a push from an earlier court does not settle the current window.
+    records = {
+        "agents/po/sessions.jsonl": [_po_session(NOW - timedelta(minutes=20))],
+        "pushes.jsonl": [_plan_push(NOW - timedelta(minutes=50))],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+
+    # Assert
+    assert [row.key for row in rows] == ["plan:acme-shop"]
+
+
+def test_should_settle_the_plan_row_when_a_new_epic_decision_is_recorded():
+    # Arrange: a Plan approval records `split` or `new-epic` (PLAN_SUBJECTS).
+    records = {
+        "agents/po/sessions.jsonl": [_po_session(NOW - timedelta(minutes=20))],
+        "decisions.jsonl": [
+            _record(
+                "po",
+                "decision.recorded",
+                "decision:new-epic",
+                {"subject": "new-epic", "decision": "yes"},
+                NOW - timedelta(minutes=5),
+            )
+        ],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+
+    # Assert
+    assert rows == ()
+
+
 def test_should_settle_the_plan_row_when_a_plan_branch_is_pushed():
     # Arrange
     records = {

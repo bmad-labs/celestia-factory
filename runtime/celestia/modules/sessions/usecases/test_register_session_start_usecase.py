@@ -153,7 +153,7 @@ def test_should_clear_the_turn_blocks_when_a_clear_report_rebinds_the_session():
     assert (saved.turn_blocks, saved.last_stop_at, saved.last_outcome_at) == (0, NOW, None)
 
 
-def test_should_reset_the_turn_state_when_a_resumed_session_reports_its_start():
+def test_should_reset_the_turn_state_and_keep_the_outcome_mark_when_a_resumed_session_reports_its_start():
     # Arrange
     started = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
     target, registry = _case(
@@ -177,7 +177,7 @@ def test_should_reset_the_turn_state_when_a_resumed_session_reports_its_start():
 
     # Assert
     [saved] = registry.saved
-    assert (saved.turn_blocks, saved.last_stop_at, saved.last_outcome_at) == (0, NOW, None)
+    assert (saved.turn_blocks, saved.last_stop_at, saved.last_outcome_at) == (0, NOW, started)
 
 
 def test_should_keep_the_turn_state_when_a_compaction_reports_the_session():

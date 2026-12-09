@@ -507,8 +507,17 @@ def test_should_resume_with_the_same_flags_keep_compaction_counts_and_record_a_r
 ):
     # Arrange
     launcher = Launcher(tmp_path, config)
+    marked = datetime(2026, 11, 2, 8, 55, tzinfo=UTC)
     launcher.registry.save(
-        make_session("po", Role.PO, SESSION, 100, compactions=2, status=SessionStatus.DOWN)
+        make_session(
+            "po",
+            Role.PO,
+            SESSION,
+            100,
+            compactions=2,
+            status=SessionStatus.DOWN,
+            last_outcome_at=marked,
+        )
     )
 
     # Act
@@ -522,6 +531,7 @@ def test_should_resume_with_the_same_flags_keep_compaction_counts_and_record_a_r
     ]
     [session] = launcher.registry.sessions()
     assert (session.pid, session.compactions, session.status) == (48211, 2, SessionStatus.STARTING)
+    assert session.last_outcome_at == marked
     [record] = launcher.records.tail("agents/po/sessions.jsonl", 5)
     assert record.request_id == f"runner:session:{SESSION}:resume:n-1"
     assert record.fields["resumed"] is True
