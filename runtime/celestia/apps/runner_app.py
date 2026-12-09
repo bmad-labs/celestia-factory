@@ -639,7 +639,7 @@ def build_runner(
         outside.clock(records),
     )
     sessions_controller = SessionsController(
-        RegisterSessionStartUseCase(sessions.registry, records, compaction_states),
+        RegisterSessionStartUseCase(sessions.registry, records, compaction_states, home=home),
         refresh_status,
         recover_after_sleep,
         advance_stop,

@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 
@@ -10,7 +11,7 @@ from celestia.modules.sessions.usecases.register_session_start_usecase import (
     RegisterSessionStartUseCase,
 )
 from celestia.shared.domain.entities.compaction_state import CompactionState
-from celestia.shared.domain.entities.config import TimeoutSettings
+from celestia.shared.domain.entities.config import Profile, TimeoutSettings
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.compaction_phase import CompactionPhase
@@ -18,11 +19,24 @@ from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.obligations import open_obligations
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
 CWD = "/Users/u/.celestia/acme-shop/work/po"
+PROFILE = Profile(
+    model="sonnet",
+    effort="high",
+    autocompact_window=200000,
+    active_compact_at=0.8,
+    active_compact_idle_min=5,
+    active_compact_idle_min_tokens=50000,
+    late_checkpoint_at=0.9,
+    checkpoint_wait_min=5,
+    max_compactions=3,
+    max_rss_mb=4096,
+)
 SOCKET = "/private/tmp/claude-501/msg-48211.sock"
 PARAMS = {
     "session_id": SESSION,
@@ -61,7 +75,13 @@ def _compaction_case(marker="n-1", socket=None, sessions=None, checkpoints=(), s
         records.append(record_source("handover", agent_id="po"), checkpoint)
     compaction_states = FakeCompactionStates(states)
     return (
-        RegisterSessionStartUseCase(registry, records, compaction_states, now=lambda: NOW),
+        RegisterSessionStartUseCase(
+            registry,
+            records,
+            compaction_states,
+            now=lambda: NOW,
+            home=FactoryHome(Path("/factory")),
+        ),
         registry,
         compaction_states,
     )
@@ -138,6 +158,7 @@ def test_should_clear_the_turn_blocks_when_a_clear_report_rebinds_the_session():
                 turn_blocks=5,
                 last_stop_at=started,
                 last_outcome_at=started,
+                profile=PROFILE,
             )
         ]
     )
@@ -153,6 +174,36 @@ def test_should_clear_the_turn_blocks_when_a_clear_report_rebinds_the_session():
     # Assert
     [saved] = registry.saved
     assert (saved.turn_blocks, saved.last_stop_at, saved.last_outcome_at) == (0, NOW, None)
+
+
+def test_should_write_a_session_started_record_for_the_clear_session_id():
+    # Arrange: the clear rebinds the id; the sessions log must gain a start for the new id.
+    bound = make_session("po", Role.PO, SESSION, 1001, marker="n-1", profile=PROFILE)
+    registry = FakeRegistry([bound])
+    records = FakeRecords()
+    target = RegisterSessionStartUseCase(
+        registry,
+        records,
+        FakeCompactionStates(),
+        now=lambda: NOW,
+        home=FactoryHome(Path("/factory")),
+    )
+    new = "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e"
+    params = {**PARAMS, "session_id": new, "source": "clear"}
+
+    # Act
+    target.execute(RegisterSessionStartRequest.from_params(params, CALLER))
+
+    # Assert
+    [record] = records.records("agents/po/sessions.jsonl")
+    assert (record.kind, record.fields["session_id"], record.fields["agent_id"]) == (
+        "session.started",
+        new,
+        "po",
+    )
+    assert record.fields["resumed"] is False
+    assert (record.fields["cwd"], record.fields["model"]) == (CWD, "sonnet")
+    assert record.request_id == f"runner:session:{new}:clear"
 
 
 def test_should_reset_the_turn_state_and_keep_the_outcome_mark_when_a_resumed_session_reports_its_start():
