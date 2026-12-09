@@ -100,7 +100,7 @@ class ReconcileRunsUseCase:
         for path in self._records.log_paths(RUN_STATES):
             try:
                 records = self._records.records(path)
-            except (FactoryError, OSError) as error:
+            except (FactoryError, OSError, KeyError, ValueError) as error:
                 # One unreadable run log never stops the pass; the next loop reads it again.
                 logger.warning("%s: the run log did not read: %s", path, error)
                 continue

@@ -3,6 +3,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
+
 from celestia.modules.control.usecases.fakes import FakeBus, FakeLocks, FakeSnapshots
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
@@ -425,6 +427,47 @@ def test_should_keep_the_next_story_when_a_run_log_does_not_read(caplog):
     assert [command.story_id for command in case.bus.commands] == [OTHER]
     assert answer.to_data() == {"dispatched": [OTHER]}
     assert "the log is torn" in caplog.text
+
+
+@pytest.mark.parametrize("fault", [KeyError("no such log"), ValueError("a bad index")])
+def test_should_keep_the_next_story_when_the_run_log_raises_a_value_fault(fault, caplog):
+    # Arrange: the store answers a non-OS fault; the pass skips that Story and keeps going.
+    runs = {
+        f"runs/{STORY}/state.jsonl": [_run(STORY, "claimed")],
+        f"runs/{OTHER}/state.jsonl": [_run(OTHER, "claimed")],
+    }
+    case = _case(runs)
+    case.records.record_faults[f"runs/{STORY}/state.jsonl"] = [fault]
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        answer = case.run()
+
+    # Assert
+    assert [command.story_id for command in case.bus.commands] == [OTHER]
+    assert answer.to_data() == {"dispatched": [OTHER]}
+
+
+def test_should_park_on_the_next_pass_when_the_park_move_append_fails(caplog):
+    # Arrange: the notice lands, the park move append fails once; the next pass writes the move.
+    seed = _run(STORY, "claimed")
+    case = _case({f"runs/{STORY}/state.jsonl": [seed]}, bus=HoldingBus())
+    case.records.failures[f"runs/{STORY}/state.jsonl"] = [OSError("the disk is full")]
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        case.run()
+    case.run()
+
+    # Assert
+    moves = [
+        record
+        for path, record in case.records.appended
+        if path == f"runs/{STORY}/state.jsonl" and record.fields.get("to") == "parked"
+    ]
+    items = [record for path, record in case.records.appended if path.endswith("inbox.jsonl")]
+    assert (len(moves), len(items)) == (1, 1)
+    assert "the disk is full" in caplog.text
 
 
 def test_should_leave_the_claim_when_the_park_record_cannot_be_read(caplog):

@@ -74,16 +74,15 @@ def open_obligations(
     now: datetime,
     plan_present: bool = True,
     repo: str = "",
-    factory_start: datetime | None = None,
 ) -> tuple[Obligation, ...]:
     """Every obligation still open in `records_by_log`, one per open piece of work (AC 1).
 
     Item rows and run rows come from their opening records, and the building row from the newest
     `branch.pushed` of a Story whose `sha` has no `run.build-result`. The `plan:` row opens only when the
-    caller read no plan at `staging`'s head, at the oldest PO start at or after `factory_start`; that start
-    is the current Factory run, so an earlier run's session and push cannot anchor or settle it. A settled
-    row is absent. `now` is kept for the signature; no key, owner or deadline reads it, so two calls over
-    the same records agree.
+    caller read no plan at `staging`'s head, at the oldest start of the PO's current session; a PO restart
+    with a new session id opens a new window, and a resume or runner restart keeps it. A settled row is
+    absent. `now` is kept for the signature; no key, owner or deadline reads it, so two calls over the same
+    records agree.
     """
     entries = tuple(sessions)
     rows: list[Obligation] = [
@@ -92,7 +91,7 @@ def open_obligations(
         *_building_rows(records_by_log, settings),
     ]
     if not plan_present:
-        rows.extend(_plan_rows(records_by_log, settings, repo, factory_start))
+        rows.extend(_plan_rows(records_by_log, settings, repo))
     return _with_unsettled_turns(tuple(rows), records_by_log)
 
 
@@ -480,25 +479,30 @@ def _plan_rows(
     records_by_log: Mapping[str, Sequence[Record]],
     settings: TimeoutSettings,
     repo: str,
-    factory_start: datetime | None,
 ) -> list[Obligation]:
-    """One row for a repo with no plan at `staging`'s head and no Plan push since the current start.
+    """One row for a repo with no plan at `staging`'s head and no Plan push since the current session.
 
-    The start is the oldest PO `session.started` at or after `factory_start`, so a resume does not move
-    the deadline and an earlier Factory run's session does not anchor it.
+    The window opens at the oldest `session.started` of the PO's newest session id: a resume keeps its
+    session id, so a resume or a runner restart does not move the deadline, while a PO restart with a new
+    session id opens a new window. An earlier run's session and push cannot anchor or settle it. A start
+    with no readable time or no session id is dropped, as a legacy or hand-edited line.
     """
     starts = [
         (moment, record)
         for path, records in records_by_log.items()
         if _agent_of(path, "sessions.jsonl") == Role.PO.value
         for record in records
-        if record.kind == "session.started" and (moment := _moment(record.time)) is not None
+        if record.kind == "session.started"
+        and isinstance(record.fields.get("session_id"), str)
+        and record.fields["session_id"]
+        and (moment := _moment(record.time)) is not None
     ]
-    if factory_start is not None:
-        starts = [(moment, record) for moment, record in starts if moment >= factory_start]
     if not starts:
         return []
-    opened_at, opened = min(starts, key=lambda pair: pair[0])
+    newest_at = max(moment for moment, _ in starts)
+    current = next(record for moment, record in reversed(starts) if moment == newest_at).fields["session_id"]
+    window = [(moment, record) for moment, record in starts if record.fields["session_id"] == current]
+    opened_at, opened = min(window, key=lambda pair: pair[0])
     if _plan_settled(records_by_log, opened_at):
         return []
     return [

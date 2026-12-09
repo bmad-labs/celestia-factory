@@ -303,8 +303,6 @@ from celestia.utils.factory_error import FactoryError
 
 CONFIG_PROBLEM = "config"
 PUBLISHING_PREFIX = "publishing."
-# The runner's own start is the current Factory run, so the plan row cannot anchor to an earlier run.
-RUNNER_STARTED_AT = datetime.now(UTC)
 
 logger = logging.getLogger("celestia.runner")
 
@@ -670,7 +668,6 @@ def build_runner(
         outside.git,
         home.gate,
         repo.slug,
-        RUNNER_STARTED_AT,
     )
     run_health_digest = RunHealthDigestUseCase(
         records,
