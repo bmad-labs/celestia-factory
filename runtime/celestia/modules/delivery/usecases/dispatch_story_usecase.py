@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
+from celestia.modules.delivery.models.dispatch_held import DispatchHeld
 from celestia.modules.delivery.models.presenters.dispatch_presenter import DispatchPresenter
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.shared.bus.command_bus import CommandBus
@@ -188,7 +189,7 @@ class DispatchStoryUseCase:
         held = live_lab_dev(sessions, f"{command.lab_id}-{DEV_AGENT}", self._locks, self._process)
         if held is not None:
             holder = f"Story {held.story_id}" if held.story_id is not None else "no Story"
-            raise FactoryError(
+            raise DispatchHeld(
                 ErrorCode.SESSION_RUNNING,
                 f"Lab {command.lab_id} holds a live Dev Agent session {held.session_id} on {holder}; "
                 f"wait for it to end before dispatching {command.story_id}",

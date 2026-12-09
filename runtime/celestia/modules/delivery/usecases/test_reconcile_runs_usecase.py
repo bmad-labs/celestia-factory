@@ -3,12 +3,16 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
+
 from celestia.modules.control.usecases.fakes import FakeBus, FakeLocks, FakeSnapshots
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
+from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
 from celestia.modules.delivery.models.presenters.dispatch_presenter import DispatchPresenter
 from celestia.modules.delivery.usecases.fakes import FakeRecords
 from celestia.modules.delivery.usecases.reconcile_runs_usecase import ReconcileRunsUseCase
 from celestia.modules.publishing.usecases.fakes import FakeGit
+from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeRegistry
 from celestia.shared.domain.constants.requests import DONE, REQUESTS_LOG, SUBMITTED
 from celestia.shared.domain.entities.fakes import make_session
@@ -37,20 +41,43 @@ class DispatchBus(FakeBus):
         return answer if isinstance(answer, DispatchPresenter) else DispatchPresenter(command.story_id, True)
 
 
+REFUSED = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-4"
+
+
+class HoldingBus(DispatchBus):
+    """A dispatch answered by a live Dev on another Story, as the handler answers `CF602`."""
+
+    def execute(self, command):
+        super().execute(command)
+        if isinstance(command, DispatchStoryCommand):
+            return DispatchPresenter(STORY, False, refused=REFUSED)
+
+
 class WindowRecords(FakeRecords):
     """`FakeRecords` that answers the run logs `log_paths` names and the records of one path."""
 
     def __init__(self, runs=None):
         super().__init__()
         self.runs = dict(runs or {})
+        self.record_faults: dict[str, list[Exception]] = {}
+        self.find_faults: dict[str, list[Exception]] = {}
 
     def log_paths(self, pattern):
         return list(self.runs)
 
     def records(self, path):
+        pending = self.record_faults.get(path)
+        if pending:
+            raise pending.pop(0)
         if path == REQUESTS_LOG:
             return super().records(path)
         return list(self.runs.get(path, ()))
+
+    def find_by_request_id(self, path, request_id):
+        pending = self.find_faults.get(path)
+        if pending:
+            raise pending.pop(0)
+        return super().find_by_request_id(path, request_id)
 
 
 @dataclass
@@ -114,8 +141,9 @@ def _case(
     home=None,
     requests=(),
     execute_request=None,
+    records=None,
 ):
-    records = WindowRecords(runs)
+    records = records or WindowRecords(runs)
     for record in requests:
         records.paths.setdefault(REQUESTS_LOG, []).append(record)
     if registry_error is not None:
@@ -361,6 +389,205 @@ def test_should_count_nothing_when_the_handler_answers_none_for_a_refused_dispat
 
     # Assert
     assert (len(case.bus.commands), answer.to_data()) == (1, {"dispatched": []})
+
+
+def test_should_park_a_claimed_run_when_the_dispatch_answers_a_refusal():
+    # Arrange: the reconcile retry sees the same refusal the claim path would have seen.
+    seed = _run(STORY, "claimed")
+    case = _case({f"runs/{STORY}/state.jsonl": [seed]}, bus=HoldingBus())
+
+    # Act
+    answer = case.run()
+
+    # Assert
+    parked = next(record for path, record in case.records.appended if path == f"runs/{STORY}/state.jsonl")
+    item = next(record for path, record in case.records.appended if path.endswith("inbox.jsonl"))
+    assert (parked.fields["from"], parked.fields["to"]) == ("claimed", "parked")
+    assert parked.fields["reason"] == f"the dispatch was refused: {REFUSED}"
+    assert parked.request_id == f"runner:park:{STORY}:{seed.id}"
+    assert (item.request_id, item.fields["item"]) == (f"runner:park-item:{STORY}:{seed.id}", "notice")
+    assert ParkStoryCommand(STORY, LAB) in case.bus.commands
+    assert WakeAgentCommand("delivery-manager", "notice") in case.bus.commands
+    assert answer.to_data() == {"dispatched": []}
+
+
+def test_should_keep_the_next_story_when_a_run_log_does_not_read(caplog):
+    # Arrange: one run log is torn; the other Story still dispatches in the same pass.
+    runs = {
+        f"runs/{STORY}/state.jsonl": [_run(STORY, "claimed")],
+        f"runs/{OTHER}/state.jsonl": [_run(OTHER, "claimed")],
+    }
+    case = _case(runs)
+    case.records.record_faults[f"runs/{STORY}/state.jsonl"] = [OSError("the log is torn")]
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        answer = case.run()
+
+    # Assert
+    assert [command.story_id for command in case.bus.commands] == [OTHER]
+    assert answer.to_data() == {"dispatched": [OTHER]}
+    assert "the log is torn" in caplog.text
+
+
+@pytest.mark.parametrize("fault", [KeyError("no such log"), ValueError("a bad index")])
+def test_should_keep_the_next_story_when_the_run_log_raises_a_value_fault(fault, caplog):
+    # Arrange: the store answers a non-OS fault; the pass skips that Story and keeps going.
+    runs = {
+        f"runs/{STORY}/state.jsonl": [_run(STORY, "claimed")],
+        f"runs/{OTHER}/state.jsonl": [_run(OTHER, "claimed")],
+    }
+    case = _case(runs)
+    case.records.record_faults[f"runs/{STORY}/state.jsonl"] = [fault]
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        answer = case.run()
+
+    # Assert
+    assert [command.story_id for command in case.bus.commands] == [OTHER]
+    assert answer.to_data() == {"dispatched": [OTHER]}
+
+
+def test_should_park_on_the_next_pass_when_the_park_move_append_fails(caplog):
+    # Arrange: the notice lands, the park move append fails once; the next pass writes the move.
+    seed = _run(STORY, "claimed")
+    case = _case({f"runs/{STORY}/state.jsonl": [seed]}, bus=HoldingBus())
+    case.records.failures[f"runs/{STORY}/state.jsonl"] = [OSError("the disk is full")]
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        case.run()
+
+    # Assert: no park command for a move that was not written.
+    assert ParkStoryCommand(STORY, LAB) not in case.bus.commands
+
+    # Act: the next pass writes the move and sends the park once.
+    case.run()
+
+    # Assert
+    moves = [
+        record
+        for path, record in case.records.appended
+        if path == f"runs/{STORY}/state.jsonl" and record.fields.get("to") == "parked"
+    ]
+    items = [record for path, record in case.records.appended if path.endswith("inbox.jsonl")]
+    assert (len(moves), len(items)) == (1, 1)
+    assert case.bus.commands.count(ParkStoryCommand(STORY, LAB)) == 1
+    assert "the disk is full" in caplog.text
+
+
+class FoldingNoticeStore(WindowRecords):
+    """The window store whose notice lookup misses and whose append folds an existing record."""
+
+    def __init__(self, runs, folded):
+        super().__init__(runs)
+        self._folded = folded
+
+    def append(self, path, record):
+        if path == "agents/delivery-manager/inbox.jsonl":
+            return self._folded
+        return super().append(path, record)
+
+    def find_by_request_id(self, path, request_id):
+        if path == "agents/delivery-manager/inbox.jsonl":
+            return None
+        return super().find_by_request_id(path, request_id)
+
+
+def test_should_park_when_the_notice_append_folds_an_existing_item():
+    # Arrange: the lookup misses but the store folds the keyed notice, so it is already written.
+    folded = Record.create(
+        "runner",
+        "inbox.item",
+        "already:written",
+        {"to": "delivery-manager", "item": "notice", "ref": "claim", "summary": "already rung"},
+        datetime(2026, 11, 3, 8, 0, tzinfo=UTC),
+    )
+    runs = {f"runs/{STORY}/state.jsonl": [_run(STORY, "claimed")]}
+    records = FoldingNoticeStore(runs, folded)
+    case = _case(runs, bus=HoldingBus(), records=records)
+
+    # Act
+    case.run()
+
+    # Assert: the park proceeds and no second wake is sent for the folded notice.
+    moves = [
+        record
+        for path, record in records.appended
+        if path == f"runs/{STORY}/state.jsonl" and record.fields.get("to") == "parked"
+    ]
+    assert len(moves) == 1
+    assert ParkStoryCommand(STORY, LAB) in case.bus.commands
+    assert WakeAgentCommand("delivery-manager", "notice") not in case.bus.commands
+
+
+def test_should_leave_the_claim_when_the_park_record_cannot_be_read(caplog):
+    # Arrange: the notice is written, then the state lookup fails; the next pass parks once.
+    seed = _run(STORY, "claimed")
+    case = _case({f"runs/{STORY}/state.jsonl": [seed]}, bus=HoldingBus())
+    case.records.find_faults[f"runs/{STORY}/state.jsonl"] = [OSError("the index is torn")]
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        first = case.run()
+    second = case.run()
+
+    # Assert
+    moves = [
+        record
+        for path, record in case.records.appended
+        if path == f"runs/{STORY}/state.jsonl" and record.fields.get("to") == "parked"
+    ]
+    items = [record for path, record in case.records.appended if path.endswith("inbox.jsonl")]
+    assert first.to_data() == {"dispatched": []}
+    assert (len(moves), len(items)) == (1, 1)
+    assert second.to_data() == {"dispatched": []}
+    assert "the index is torn" in caplog.text
+
+
+def test_should_leave_the_claim_when_the_park_notice_cannot_be_read(caplog):
+    # Arrange: the DM inbox lookup fails; nothing is written, and the next pass writes both.
+    seed = _run(STORY, "claimed")
+    case = _case({f"runs/{STORY}/state.jsonl": [seed]}, bus=HoldingBus())
+    case.records.find_faults["agents/delivery-manager/inbox.jsonl"] = [OSError("the inbox is torn")]
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        case.run()
+    case.run()
+
+    # Assert
+    moves = [
+        record
+        for path, record in case.records.appended
+        if path == f"runs/{STORY}/state.jsonl" and record.fields.get("to") == "parked"
+    ]
+    items = [record for path, record in case.records.appended if path.endswith("inbox.jsonl")]
+    assert (len(moves), len(items)) == (1, 1)
+    assert "the inbox is torn" in caplog.text
+
+
+def test_should_park_on_the_next_pass_when_the_notice_append_fails(caplog):
+    # Arrange: the notice write is the first park write; a failed write leaves the run claimed.
+    seed = _run(STORY, "claimed")
+    case = _case({f"runs/{STORY}/state.jsonl": [seed]}, bus=HoldingBus())
+    case.records.failures["agents/delivery-manager/inbox.jsonl"] = [OSError("the disk is full")]
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        case.run()
+    case.run()
+
+    # Assert
+    moves = [
+        record
+        for path, record in case.records.appended
+        if path == f"runs/{STORY}/state.jsonl" and record.fields.get("to") == "parked"
+    ]
+    items = [record for path, record in case.records.appended if path.endswith("inbox.jsonl")]
+    assert (len(moves), len(items)) == (1, 1)
+    assert "the disk is full" in caplog.text
 
 
 def test_should_dispatch_every_claimed_story_when_two_hold_no_session():

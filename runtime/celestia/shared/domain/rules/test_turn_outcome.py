@@ -1,6 +1,6 @@
 """Story 9.19: the outcome set and the words the Stop contract answers with (FR-34, AD-26)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from celestia.shared.domain.entities.obligation import Obligation
 from celestia.shared.domain.entities.record import Record
@@ -69,7 +69,7 @@ def _row(key: str, summary: str = "", settled_by: tuple[str, ...] = ()) -> Oblig
         owner="delivery-manager",
         opened_by="opened",
         opened_at=NOW,
-        deadline=None,
+        deadline=NOW + timedelta(minutes=10),
         settled_by=settled_by or ("the owner's outcome after its ack",),
         summary=summary,
     )

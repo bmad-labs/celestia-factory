@@ -53,10 +53,21 @@ CANON_MOVES = [
     (RunState.GRADING, RunState.MERGED, ("runner",)),
     (RunState.PARKED, RunState.MERGED, ("runner",)),
     (RunState.MERGING, RunState.CLAIMED, (DM_ROLE,)),
-    (RunState.CLAIMED, RunState.PARKED, (DM_ROLE,)),
+    (RunState.CLAIMED, RunState.PARKED, (DM_ROLE, "runner")),
     (RunState.VALIDATING, RunState.PARKED, (DM_ROLE,)),
     (RunState.REVIEWING, RunState.PARKED, (DM_ROLE,)),
 ]
+
+
+def test_should_allow_the_runner_to_park_a_claimed_run():
+    # Arrange
+    target = Run(STORY, RunState.CLAIMED, LAB)
+
+    # Act
+    moved = target.move(RunState.PARKED, "runner")
+
+    # Assert
+    assert moved.state is RunState.PARKED
 
 
 def test_should_hold_every_canon_move_when_the_table_is_read():

@@ -36,6 +36,7 @@ from celestia.shared.domain.rules.escalation import ESCALATION_LOG, escalations_
 from celestia.shared.domain.rules.inbox import NOTICE, inbox_log, notice, summary
 from celestia.shared.domain.rules.plan_lookahead import last_story_of_unit, next_unit_request_id
 from celestia.shared.domain.rules.record_files import record_source
+from celestia.shared.domain.rules.refused_park import park_move, park_notice, park_reason
 from celestia.shared.domain.rules.review_packet import review_packet, review_refusal
 from celestia.shared.domain.types.github_objects import CheckRun
 from celestia.utils.error_codes import ErrorCode
@@ -131,7 +132,7 @@ class SetRunStateUseCase:
         self._cost(request, record)
         if request.to is CLAIM:
             self._look_ahead(request.story_id)
-            self._dispatch(request)
+            self._dispatch(request, record.id)
         elif request.to is PARKED:
             if after.lab_id is not None:
                 self._park(request.story_id, after.lab_id)
@@ -198,16 +199,97 @@ class SetRunStateUseCase:
                 "%s: the cost reading after the %s move was not taken: %s", request.story_id, state, error
             )
 
-    def _dispatch(self, request: SetRunStateRequest) -> None:
+    def _dispatch(self, request: SetRunStateRequest, claim_id: str) -> None:
         """Send the Story's dispatch after its claim record; a refusal is the loop's to retry (D2).
 
         The record is written first, so the claim is a fact the Delivery Manager can see; answering an
-        error for a move that happened would be a lie, and `ReconcileRunsUseCase` retries the dispatch.
+        error for a move that happened would be a lie, and `ReconcileRunsUseCase` retries the dispatch. A
+        refusal because another Story's live Dev holds the Lab answers the holder's name, and the runner
+        parks the claim (D31); every other refusal leaves it for the deadline.
         """
         try:
-            self._bus.execute(DispatchStoryCommand(request.story_id, str(request.lab_id)))
+            answer = self._bus.execute(DispatchStoryCommand(request.story_id, str(request.lab_id)))
         except (FactoryError, OSError, LookupError) as error:
             logger.warning("%s: the dispatch after the claim was refused: %s", request.story_id, error)
+            return
+        refused = getattr(answer, "refused", None)
+        if refused:
+            self._park_refused_claim(request, claim_id, str(refused))
+
+    def _park_refused_claim(self, request: SetRunStateRequest, claim_id: str, refused: str) -> None:
+        """Write the runner's `claimed` → `parked` move, the DM notice and the wake, once per claim.
+
+        The park is a fact AD-6 already gives the runner, and the Delivery Manager decides the next step
+        (AD-26, no routing). Every write is keyed by this claim, so a replay writes nothing twice; a run
+        that has already moved needs no park.
+        """
+        path = record_source(RUN_STATE, story_id=request.story_id)
+        try:
+            run = Run.from_records(self._records.records(path))
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the run did not read for the park: %s", request.story_id, error)
+            return
+        if run.state is not CLAIM:
+            return
+        try:
+            after = run.move(PARKED, RUNNER)
+        except RunMoveRefused as error:
+            logger.warning("%s: the park move was refused: %s", request.story_id, error)
+            return
+        reason = park_reason(refused)
+        if not self._ring_park(request.story_id, claim_id, reason):
+            # The ring is half of AC 2; a store that cannot write it leaves the claim so the next
+            # reconcile dispatches again and parks with it.
+            return
+        move = park_move(run, after, request.story_id, claim_id, reason, self._now())
+        try:
+            known = self._records.find_by_request_id(path, move.request_id) is not None
+        except (FactoryError, OSError) as error:
+            logger.warning(
+                "%s: the park record did not read; the claim stays for the retry: %s",
+                request.story_id,
+                error,
+            )
+            return
+        if not known:
+            try:
+                self._records.append(path, move)
+            except (FactoryError, OSError) as error:
+                logger.warning(
+                    "%s: the park move was not written; the claim stays for the retry: %s",
+                    request.story_id,
+                    error,
+                )
+                return
+        if after.lab_id is not None:
+            self._park(request.story_id, after.lab_id)
+
+    def _ring_park(self, story_id: str, claim_id: str, reason: str) -> bool:
+        """One DM `notice` naming the holder, keyed by the claim; False when it was not written."""
+        item = park_notice(story_id, claim_id, reason, self._now())
+        log = inbox_log(DELIVERY_MANAGER)
+        try:
+            if self._records.find_by_request_id(log, item.request_id) is not None:
+                return True
+        except (FactoryError, OSError) as error:
+            logger.warning(
+                "%s: the park notice did not read; the claim stays for the retry: %s",
+                story_id,
+                error,
+            )
+            return False
+        try:
+            written = self._records.append(log, item)
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the park notice was not written: %s", story_id, error)
+            return False
+        if written.id != item.id:
+            return True
+        try:
+            self._bus.execute(WakeAgentCommand(DELIVERY_MANAGER, NOTICE))
+        except Exception as error:  # noqa: BLE001 -- the item is written; the re-wake check rings again
+            logger.warning("%s: the park wake failed: %r", story_id, error)
+        return True
 
     def _park(self, story_id: str, lab_id: str) -> None:
         """Send the park after its record; a refusal is logged and never raised (D2).

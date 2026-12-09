@@ -1,7 +1,7 @@
 """FR-17, AD-26: the record logs the obligation projection reads, loaded once per caller.
 
 `record_globs` names the files, so the generated catalog stays the one path truth. The sweep and the
-turn check read the same eleven families; one copy here keeps them from drifting (D-19-1).
+turn check read the same twelve families; one copy here keeps them from drifting (D-19-1).
 """
 
 import logging
@@ -15,12 +15,13 @@ from celestia.shared.domain.rules.inbox import ACKED, ITEM, NOTICE
 from celestia.shared.domain.rules.record_files import record_globs
 from celestia.utils.factory_error import FactoryError
 
-# Item rows and turn records name their owner's folder; the run rows come from the Story files.
-AGENT_LOGS = ("inbox", "turns")
+# Item rows and turn records name their owner's folder; the run rows come from the Story files. The PO's
+# `session.started` records open the `plan:` row, so they are read every loop.
+AGENT_LOGS = ("inbox", "turns", "sessions")
 STORY_LOGS = ("run-state", "holdouts")
-FACTORY_LOGS = ("pushes", "escalations", "obligations")
+FACTORY_LOGS = ("pushes", "escalations", "obligations", "decisions")
 # Read only when some acked item may still wait for an outcome (the sweep's own guard).
-OUTCOME_LOGS = ("requests", "help", "decisions", "channel")
+OUTCOME_LOGS = ("requests", "help", "channel")
 
 logger = logging.getLogger(__name__)
 

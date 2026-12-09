@@ -31,7 +31,9 @@ from celestia.modules.sessions.commands.epic_restart_command import EpicRestartC
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
-from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeStops
+from celestia.modules.sessions.usecases.fakes import FakeEpicRestarts, FakeProcess, FakeStops
+from celestia.modules.story.models.requests.set_run_state_request import SetRunStateRequest
+from celestia.modules.story.usecases.set_run_state_usecase import SetRunStateUseCase
 from celestia.modules.talk.commands.ensure_lab_channel_command import EnsureLabChannelCommand
 from celestia.modules.talk.commands.handlers.ensure_lab_channel_handler import (
     EnsureLabChannelHandler,
@@ -194,6 +196,27 @@ class PlanPushingGitHub(FakeGitHub):
     def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
         super().merge_pr(number, sha, subject)
         push_change(self.origin, "staging", PLAN_INDEX, self.plan_text, self.scratch)
+
+
+class LandingGitHub(FakeGitHub):
+    """The merge lands every head file on `staging` in one commit, as GitHub's squash merge does."""
+
+    def __init__(self, state, origin, files, scratch):
+        super().__init__(state)
+        self.origin = origin
+        self.files = tuple(files)
+        self.scratch = scratch
+
+    def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
+        super().merge_pr(number, sha, subject)
+        run_git("clone", "--quiet", str(self.origin), str(self.scratch))
+        run_git("checkout", "--quiet", "staging", cwd=self.scratch)
+        for path, text in self.files:
+            (self.scratch / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.scratch / path).write_text(text, encoding="utf-8")
+        run_git("add", "--all", cwd=self.scratch)
+        run_git("commit", "--quiet", "-m", "merge the plan PR", cwd=self.scratch)
+        run_git("push", "--quiet", "origin", "staging", cwd=self.scratch)
 
 
 def _comment_key(body: str) -> str | None:
@@ -1213,6 +1236,132 @@ def test_should_merge_with_no_decision_record_when_the_verdict_approves_a_change
     assert run_git("rev-list", "--count", f"{world.head}..plan/epic-3", cwd=world.origin).strip() == "0"
 
 
+def test_should_refresh_the_plan_tree_when_a_plan_pr_merges(tmp_path):
+    # Arrange: J5's claim read `gate/merge`, which only the board sync refreshed.
+    spec_text = "---\ntitle: Export invoices\nstatus: ready-for-dev\n---\n"
+    files = [(PLAN_INDEX, REVISED_PLAN), (QUICK_SPEC, spec_text)]
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, APPROVED_PLAN),
+        head_files=files,
+        make_github=lambda state: LandingGitHub(state, tmp_path / "origin.git", files, tmp_path / "landed"),
+    )
+    _seed_plan_verdict(world, world.head)
+    handler = SyncStagingHandler(
+        world.git,
+        FakeAppToken(),
+        str(world.origin),
+        world.gate,
+        world.records,
+        world.snapshots,
+        world.health,
+        world.bus,
+        YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+    world.bus.register(SyncStagingCommand, handler.execute)
+
+    # Act
+    result = world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert result.to_data()["state"] == "accepted"
+    assert world.git.file_at(world.gate / "merge", "HEAD", QUICK_SPEC) == spec_text
+
+
+def test_should_send_no_plan_tree_refresh_when_the_merge_is_refused(tmp_path):
+    # Arrange: a refused merge changed nothing, so the tree is not touched.
+    world = _world(tmp_path)
+    _seed_decision(world.records, sha="8" * 40)
+    refreshes = []
+    world.bus.register(SyncStagingCommand, refreshes.append)
+
+    # Act
+    result = world.target.execute(_request(sha=world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF401"
+    assert refreshes == []
+
+
+def test_should_log_and_keep_the_merge_when_the_plan_tree_refresh_is_refused(tmp_path, caplog):
+    # Arrange: a refresh fault is maintenance, so the merge still answers accepted.
+    files = [(PLAN_INDEX, REVISED_PLAN)]
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, APPROVED_PLAN),
+        head_files=files,
+        make_github=lambda state: LandingGitHub(state, tmp_path / "origin.git", files, tmp_path / "landed"),
+    )
+    _seed_plan_verdict(world, world.head)
+
+    def refuse(command):
+        raise FactoryError(ErrorCode.UNKNOWN, "the fetch was refused")
+
+    world.bus.register(SyncStagingCommand, refuse)
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        result = world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert result.to_data()["state"] == "accepted"
+    assert "the fetch was refused" in caplog.text
+
+
+def test_should_claim_the_merged_story_after_the_plan_pr_merge(tmp_path):
+    # Arrange: J5's first claim reads gate/merge, which the merge must have refreshed.
+    spec_text = "---\ntitle: Export invoices\nstatus: ready-for-dev\n---\n"
+    files = [(PLAN_INDEX, REVISED_PLAN), (QUICK_SPEC, spec_text)]
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, APPROVED_PLAN),
+        head_files=files,
+        make_github=lambda state: LandingGitHub(state, tmp_path / "origin.git", files, tmp_path / "landed"),
+    )
+    _seed_plan_verdict(world, world.head)
+    handler = SyncStagingHandler(
+        world.git,
+        FakeAppToken(),
+        str(world.origin),
+        world.gate,
+        world.records,
+        world.snapshots,
+        world.health,
+        world.bus,
+        YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+    world.bus.register(SyncStagingCommand, handler.execute)
+    target = SetRunStateUseCase(
+        world.git,
+        world.gate,
+        YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
+        world.records,
+        world.snapshots,
+        world.bus,
+        world.github,
+        FakeEpicRestarts(),
+        lambda: NOW,
+    )
+    claim = SetRunStateRequest.from_params(
+        {
+            "request_id": "delivery-manager:run:3-1:claimed",
+            "story_id": "3-1",
+            "to": "claimed",
+            "lab_id": "lab-1",
+        },
+        Caller("delivery-manager", Role.DELIVERY_MANAGER),
+    )
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+    presented = target.execute(claim)
+
+    # Assert
+    assert presented.to_data()["to"] == "claimed"
+    [move] = world.records.records("runs/3-1/state.jsonl")
+    assert move.fields["sha"]
+
+
 def test_should_open_one_health_problem_when_a_storys_depends_on_changed_in_the_plan(tmp_path):
     # Arrange
     world = _world(
@@ -1750,12 +1899,28 @@ def test_should_reconcile_the_blueprint_drift_when_the_plan_merge_is_replayed(tm
         state="MERGED",
         merged_at="2026-11-02T08:59:00Z",
     )
+    handler = SyncStagingHandler(
+        world.git,
+        FakeAppToken(),
+        str(world.origin),
+        world.gate,
+        world.records,
+        world.snapshots,
+        world.health,
+        world.bus,
+        YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+    world.bus.register(SyncStagingCommand, handler.execute)
 
     # Act
     world.target.execute(_request(sha=world.head, work_unit="epic-5"))
 
     # Assert
     assert "blueprint:drift" not in world.health.open
+    # The replay heals a crash between the merge and the refresh: the new tree holds the merged plan.
+    assert world.git.file_at(world.gate / "merge", "HEAD", PLAN_INDEX) == _grade_plan(
+        section_hash(BLUEPRINT_TEXT, "login")
+    )
 
 
 def test_should_keep_the_live_drift_when_a_replay_names_an_older_sha(tmp_path):
@@ -6513,9 +6678,23 @@ def test_should_run_the_sync_again_when_the_delivery_manager_requests_sync_stagi
     assert len(calls) == 2
     done = _records_of(world.records, "request.done")
     assert [record.fields["action"] for record in done] == ["sync-staging", "sync-staging"]
-    assert first.to_data()["outcome"].startswith("main and staging agree at ")
+    assert first.to_data()["outcome"].startswith("main at ")
     assert retried.to_data()["outcome"] == first.to_data()["outcome"]
-    assert again.to_data()["outcome"].startswith("main and staging agree at ")
+    assert again.to_data()["outcome"].startswith("main at ")
+
+
+def test_should_name_main_and_staging_heads_when_sync_staging_answers(tmp_path):
+    # Arrange: J5 read a staging head the answer never named.
+    world = _world(tmp_path)
+    world.bus.register(SyncStagingCommand, lambda command: None)
+    main = run_git("rev-parse", "main", cwd=world.origin).strip()
+    staging = run_git("rev-parse", "staging", cwd=world.origin).strip()
+
+    # Act
+    outcome = world.target.execute(_sync_request()).to_data()["outcome"]
+
+    # Assert
+    assert outcome == f"main at {main[:12]}, staging at {staging[:12]}"
 
 
 def test_should_grade_bronze_when_a_setup_pr_carries_sprint_status(tmp_path):

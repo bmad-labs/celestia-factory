@@ -120,6 +120,31 @@ def _claimed(story: str = STORY, at: datetime = NOW - timedelta(minutes=30)) -> 
     return _move(story, "claimed", at, "01a24930-0000-7000-8000-000000000001")
 
 
+def _po_session(
+    at: datetime,
+    record_id: str = "01a24930-0000-7000-8000-000000000041",
+    session_id: str = "sid-po",
+) -> Record:
+    return _record("po", "session.started", f"po:session:{record_id}", {"session_id": session_id}, at)
+
+
+def _plan_push(at: datetime, record_id: str = "01a24930-0000-7000-8000-000000000042") -> Record:
+    return Record(
+        id=record_id,
+        time=at.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+        agent="po",
+        kind="branch.pushed",
+        request_id=f"push:{record_id}",
+        fields={"branch": "plan/epic-4", "sha": SHA},
+    )
+
+
+def _split_decision(at: datetime, record_id: str = "01a24930-0000-7000-8000-000000000043") -> Record:
+    return _record(
+        "po", "decision.recorded", f"decision:{record_id}", {"subject": "split", "decision": "yes"}, at
+    )
+
+
 def test_should_open_an_item_obligation_for_the_recipient_when_an_inbox_item_is_written():
     # Arrange
     item = _item(DEV, NOW)
@@ -306,19 +331,34 @@ def test_should_derive_the_same_keys_and_deadlines_from_the_same_records():
     assert first == second
 
 
-def test_should_mark_the_claimed_row_overdue_when_the_refusals_reach_the_cap():
-    # Arrange
-    records = {f"runs/{STORY}/state.jsonl": [_claimed()]}
-    clock = FakeClock(NOW, {NOW - timedelta(minutes=30): timedelta(minutes=30)})
+def test_should_mark_the_claimed_row_overdue_when_todo_cli_1_waited_claim_wait_min_after_20_27_00():
+    # Arrange: J2's claim at 20:27:00 with no building move; 11 awake minutes is past the 10-minute wait.
+    opened_at = NOW - timedelta(minutes=11)
+    records = {f"runs/{STORY}/state.jsonl": [_claimed(at=opened_at)]}
+    clock = FakeClock(NOW, {opened_at: timedelta(minutes=11)})
 
     # Act
-    rows = open_obligations(records, (), SETTINGS, NOW, refused_dispatches={STORY: 3})
+    rows = open_obligations(records, (), SETTINGS, NOW)
     actions = overdue_actions(rows, {}, SETTINGS, clock)
 
     # Assert
     [row] = rows
-    assert [action.kind for action in actions] == ["rering"]
-    assert row.owner == "delivery-manager"
+    assert (row.owner, row.deadline) == ("delivery-manager", opened_at + timedelta(minutes=10))
+    assert [(action.kind, action.attempt) for action in actions] == [("rering", 1)]
+
+
+def test_should_build_the_same_claimed_deadline_when_the_records_are_read_twice():
+    # Arrange: a restart reads the same claim record; no clock or refusal count changes the deadline.
+    records = {f"runs/{STORY}/state.jsonl": [_claimed()]}
+
+    # Act
+    first = open_obligations(records, (), SETTINGS, NOW)
+    second = open_obligations(records, (), SETTINGS, NOW + timedelta(hours=2))
+
+    # Assert
+    assert first == second
+    [row] = first
+    assert row.deadline == NOW - timedelta(minutes=20)
 
 
 def test_should_ring_again_when_a_row_is_overdue_and_below_the_cap():
@@ -469,6 +509,378 @@ def test_should_make_every_owned_row_overdue_when_the_session_turn_ended_unsettl
     assert all(row.deadline == NOW + timedelta(minutes=1) for row in owned_rows)
     assert foreign_row.deadline == NOW + timedelta(minutes=10)
     assert {action.key for action in actions} == {row.key for row in owned_rows}
+
+
+def test_should_open_a_plan_row_for_the_po_when_no_plan_exists_and_no_plan_branch_was_pushed():
+    # Arrange
+    session = _po_session(NOW - timedelta(minutes=20))
+    records = {"agents/po/sessions.jsonl": [session]}
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+
+    # Assert
+    [row] = rows
+    assert (row.key, row.owner, row.opened_by, row.opened_at) == (
+        "plan:acme-shop",
+        "po",
+        session.id,
+        NOW - timedelta(minutes=20),
+    )
+    assert row.deadline == NOW - timedelta(minutes=5)
+    assert row.summary == (
+        "No plan exists at `staging`'s head and no Plan branch was pushed since 2026-12-06T02:40Z."
+    )
+
+
+def test_should_open_the_plan_row_at_the_oldest_po_session_when_the_po_restarted():
+    # Arrange: a resume writes one more `session.started`; the Factory start is the first in the log.
+    oldest = _po_session(NOW - timedelta(minutes=40), record_id="01a24930-0000-7000-8000-000000000044")
+    newest = _po_session(NOW - timedelta(minutes=5), record_id="01a24930-0000-7000-8000-000000000045")
+    records = {"agents/po/sessions.jsonl": [oldest, newest]}
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+
+    # Assert
+    [row] = rows
+    assert (row.opened_by, row.opened_at, row.deadline) == (
+        oldest.id,
+        NOW - timedelta(minutes=40),
+        NOW - timedelta(minutes=25),
+    )
+
+
+def test_should_open_the_plan_row_when_the_plan_push_is_before_the_current_session():
+    # Arrange: a push before the current PO session does not settle its window.
+    records = {
+        "agents/po/sessions.jsonl": [_po_session(NOW - timedelta(minutes=20))],
+        "pushes.jsonl": [_plan_push(NOW - timedelta(minutes=50))],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+
+    # Assert
+    assert [row.key for row in rows] == ["plan:acme-shop"]
+
+
+def test_should_open_a_new_plan_window_when_the_po_restarts_with_a_new_session_id():
+    # Arrange: an earlier PO session and its Plan push are behind the current session.
+    old = NOW - timedelta(hours=3)
+    current = NOW - timedelta(minutes=20)
+    records = {
+        "agents/po/sessions.jsonl": [
+            _po_session(old, record_id="01a24930-0000-7000-8000-000000000046", session_id="sid-a"),
+            _po_session(current, record_id="01a24930-0000-7000-8000-000000000047", session_id="sid-b"),
+        ],
+        "pushes.jsonl": [_plan_push(old + timedelta(hours=1))],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+
+    # Assert
+    [row] = rows
+    assert (row.opened_at, row.deadline) == (current, current + timedelta(minutes=15))
+
+
+def test_should_settle_the_plan_row_when_a_plan_push_comes_after_the_current_session():
+    # Arrange
+    current = NOW - timedelta(minutes=20)
+    records = {
+        "agents/po/sessions.jsonl": [_po_session(current)],
+        "pushes.jsonl": [_plan_push(current + timedelta(minutes=5))],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+
+    # Assert
+    assert rows == ()
+
+
+def test_should_keep_the_plan_window_when_a_resume_reports_the_same_session():
+    # Arrange: a resume keeps its session id, so the oldest start of that id is the window.
+    oldest = NOW - timedelta(minutes=40)
+    records = {
+        "agents/po/sessions.jsonl": [
+            _po_session(oldest, record_id="01a24930-0000-7000-8000-00000000004c"),
+            _po_session(NOW - timedelta(minutes=5), record_id="01a24930-0000-7000-8000-00000000004d"),
+        ],
+        "pushes.jsonl": [_plan_push(oldest - timedelta(minutes=10))],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+
+    # Assert
+    [row] = rows
+    assert row.opened_at == oldest
+
+
+def test_should_open_the_plan_row_at_the_clear_start():
+    # Arrange: the clear writes a start for the new id; a push before it does not settle the window.
+    old = NOW - timedelta(hours=3)
+    clear = NOW - timedelta(minutes=20)
+    clear_start = _po_session(clear, record_id="01a24930-0000-7000-8000-000000000050", session_id="sid-b")
+    records = {
+        "agents/po/sessions.jsonl": [
+            _po_session(old, session_id="sid-a"),
+            clear_start,
+        ],
+        "pushes.jsonl": [_plan_push(old + timedelta(hours=1))],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+
+    # Assert
+    [row] = rows
+    assert (row.opened_at, row.deadline) == (clear, clear + timedelta(minutes=15))
+    assert row.opened_by == clear_start.id
+
+
+def test_should_settle_the_plan_row_when_a_push_comes_after_the_clear():
+    # Arrange: the clear opens the window; a push in the cleared turn settles that window.
+    old = NOW - timedelta(hours=3)
+    clear = NOW - timedelta(minutes=20)
+    records = {
+        "agents/po/sessions.jsonl": [
+            _po_session(old, session_id="sid-a"),
+            _po_session(clear, session_id="sid-b"),
+        ],
+        "pushes.jsonl": [_plan_push(clear + timedelta(minutes=5))],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+
+    # Assert
+    assert rows == ()
+
+
+def test_should_keep_the_clear_window_when_a_stop_and_start_reports_the_same_session():
+    # Arrange: a stop/start resumes the clear's id; its oldest start is still the clear.
+    old = NOW - timedelta(hours=3)
+    clear = NOW - timedelta(minutes=20)
+    records = {
+        "agents/po/sessions.jsonl": [
+            _po_session(old, session_id="sid-a"),
+            _po_session(clear, record_id="01a24930-0000-7000-8000-000000000051", session_id="sid-b"),
+            _po_session(
+                NOW - timedelta(minutes=5),
+                record_id="01a24930-0000-7000-8000-000000000052",
+                session_id="sid-b",
+            ),
+        ],
+        "pushes.jsonl": [_plan_push(old + timedelta(hours=1))],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+
+    # Assert
+    [row] = rows
+    assert row.opened_at == clear
+
+
+def test_should_choose_the_newest_po_session_id_when_the_log_holds_two():
+    # Arrange: two PO starts with different ids; the newer id is the current session.
+    older = _po_session(
+        NOW - timedelta(minutes=40), record_id="01a24930-0000-7000-8000-000000000053", session_id="sid-a"
+    )
+    newer = _po_session(
+        NOW - timedelta(minutes=20), record_id="01a24930-0000-7000-8000-000000000054", session_id="sid-b"
+    )
+    records = {"agents/po/sessions.jsonl": [older, newer]}
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+
+    # Assert
+    [row] = rows
+    assert (row.opened_at, row.opened_by) == (NOW - timedelta(minutes=20), newer.id)
+
+
+def test_should_open_a_new_plan_row_when_a_second_factory_run_starts():
+    # Arrange: the first run's plan push settles its own session, not the second run's.
+    first_start = NOW - timedelta(hours=3)
+    second_start = NOW - timedelta(minutes=20)
+    records = {
+        "agents/po/sessions.jsonl": [
+            _po_session(first_start, record_id="01a24930-0000-7000-8000-000000000048", session_id="sid-a"),
+            _po_session(second_start, record_id="01a24930-0000-7000-8000-000000000049", session_id="sid-b"),
+        ],
+        "pushes.jsonl": [_plan_push(first_start + timedelta(hours=1))],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+
+    # Assert
+    [row] = rows
+    assert row.opened_at == second_start
+
+
+def test_should_open_the_plan_row_when_a_split_decision_is_before_the_current_session():
+    # Arrange: a decision from an earlier session does not settle the current window.
+    old = NOW - timedelta(hours=3)
+    current = NOW - timedelta(minutes=20)
+    records = {
+        "agents/po/sessions.jsonl": [
+            _po_session(old, record_id="01a24930-0000-7000-8000-00000000004a", session_id="sid-a"),
+            _po_session(current, record_id="01a24930-0000-7000-8000-00000000004b", session_id="sid-b"),
+        ],
+        "decisions.jsonl": [_split_decision(old + timedelta(hours=1))],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+
+    # Assert
+    [row] = rows
+    assert row.opened_at == current
+
+
+def test_should_keep_the_plan_row_open_when_another_decision_subject_is_recorded():
+    # Arrange: only a Plan approval settles the row; a silver or reading answer does not.
+    records = {
+        "agents/po/sessions.jsonl": [_po_session(NOW - timedelta(minutes=20))],
+        "decisions.jsonl": [
+            _record(
+                "po",
+                "decision.recorded",
+                "decision:silver",
+                {"subject": "silver-pr", "decision": "yes"},
+                NOW - timedelta(minutes=5),
+            )
+        ],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+
+    # Assert
+    assert [row.key for row in rows] == ["plan:acme-shop"]
+
+
+def test_should_settle_the_plan_row_when_a_new_epic_decision_is_recorded():
+    # Arrange: a Plan approval records `split` or `new-epic` (PLAN_SUBJECTS).
+    records = {
+        "agents/po/sessions.jsonl": [_po_session(NOW - timedelta(minutes=20))],
+        "decisions.jsonl": [
+            _record(
+                "po",
+                "decision.recorded",
+                "decision:new-epic",
+                {"subject": "new-epic", "decision": "yes"},
+                NOW - timedelta(minutes=5),
+            )
+        ],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False, repo="acme-shop")
+
+    # Assert
+    assert rows == ()
+
+
+def test_should_settle_the_plan_row_when_a_plan_branch_is_pushed():
+    # Arrange
+    records = {
+        "agents/po/sessions.jsonl": [_po_session(NOW - timedelta(minutes=20))],
+        "pushes.jsonl": [_plan_push(NOW - timedelta(minutes=5))],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False)
+
+    # Assert
+    assert rows == ()
+
+
+def test_should_settle_the_plan_row_when_a_split_decision_is_recorded():
+    # Arrange
+    records = {
+        "agents/po/sessions.jsonl": [_po_session(NOW - timedelta(minutes=20))],
+        "decisions.jsonl": [_split_decision(NOW - timedelta(minutes=5))],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False)
+
+    # Assert
+    assert rows == ()
+
+
+def test_should_open_no_plan_row_when_the_plan_is_present():
+    # Arrange
+    records = {"agents/po/sessions.jsonl": [_po_session(NOW - timedelta(minutes=20))]}
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=True)
+
+    # Assert
+    assert rows == ()
+
+
+def test_should_open_no_plan_row_when_no_po_session_started():
+    # Arrange
+    records = {"pushes.jsonl": []}
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, plan_present=False)
+
+    # Assert
+    assert rows == ()
+
+
+def test_should_settle_an_item_when_the_owner_marked_an_outcome_after_the_ack():
+    # Arrange: `pr open` writes no `.factory` record; the registry mark is the outcome (A3).
+    item = _item(DEV, NOW)
+    acked_at = NOW + timedelta(minutes=1)
+    records = {"agents/lab-1-dev/inbox.jsonl": [item, _ack(DEV, item.id, acked_at)]}
+    sessions = (
+        make_session(
+            DEV,
+            Role.DEV,
+            "sid",
+            1,
+            status=SessionStatus.IDLE,
+            last_outcome_at=acked_at + timedelta(minutes=1),
+        ),
+    )
+
+    # Act
+    rows = open_obligations(records, sessions, SETTINGS, NOW + timedelta(minutes=3))
+
+    # Assert
+    assert rows == ()
+
+
+def test_should_keep_an_item_open_when_the_outcome_mark_is_before_the_ack():
+    # Arrange
+    item = _item(DEV, NOW)
+    acked_at = NOW + timedelta(minutes=2)
+    records = {"agents/lab-1-dev/inbox.jsonl": [item, _ack(DEV, item.id, acked_at)]}
+    sessions = (
+        make_session(
+            DEV,
+            Role.DEV,
+            "sid",
+            1,
+            status=SessionStatus.IDLE,
+            last_outcome_at=acked_at - timedelta(minutes=1),
+        ),
+    )
+
+    # Act
+    rows = open_obligations(records, sessions, SETTINGS, NOW + timedelta(minutes=3))
+
+    # Assert
+    assert [row.key for row in rows] == [f"item:{item.id}"]
 
 
 def _obligation(opened_at: datetime, deadline: datetime):
@@ -660,6 +1072,7 @@ def test_should_carry_the_settling_records_of_each_row_kind():
     # Arrange
     records = {
         "agents/lab-1-dev/inbox.jsonl": [_item(DEV, NOW)],
+        "agents/po/sessions.jsonl": [_po_session(NOW - timedelta(minutes=20))],
         "runs/1-2/state.jsonl": [
             _move("1-2", "claimed", NOW - timedelta(minutes=30), "01a24930-0000-7000-8000-000000000031")
         ],
@@ -687,11 +1100,16 @@ def test_should_carry_the_settling_records_of_each_row_kind():
     sessions = (make_session(VALIDATOR, Role.VALIDATOR, "sid", 1, status=SessionStatus.IDLE),)
 
     # Act
-    rows = open_obligations(records, sessions, SETTINGS, NOW)
+    rows = open_obligations(records, sessions, SETTINGS, NOW, plan_present=False)
 
     # Assert
     by_state = {
-        "item" if row.key.startswith("item:") else row.key.split(":")[2]: row.settled_by for row in rows
+        "item"
+        if row.key.startswith("item:")
+        else "plan"
+        if row.key.startswith("plan:")
+        else row.key.split(":")[2]: row.settled_by
+        for row in rows
     }
     assert by_state == dict(SETTLED_BY)
 
