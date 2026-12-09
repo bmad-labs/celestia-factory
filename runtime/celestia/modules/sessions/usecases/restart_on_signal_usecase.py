@@ -8,6 +8,8 @@ from celestia.modules.sessions.usecases.notices import send_notice
 from celestia.modules.sessions.usecases.relaunch import RelaunchSession
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.process_api import ProcessApi
+from celestia.shared.domain.entities.config import TimeoutSettings
+from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.entities.shutdown import (
     Relaunch,
@@ -17,18 +19,27 @@ from celestia.shared.domain.entities.shutdown import (
     ShutdownPhase,
 )
 from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.runtime_repository import RuntimeRepository
+from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
+from celestia.shared.domain.rules.health_digest import DEAF_SESSION_KEY, RESTART_LIMIT_KEY
 from celestia.shared.domain.rules.inbox import notice
-from celestia.shared.domain.rules.restart_limits import restart_reason
+from celestia.shared.domain.rules.restart_limits import (
+    SIGNAL_RESTART,
+    restart_reason,
+    stuck_cause,
+    stuck_due,
+)
 from celestia.shared.domain.rules.shutdown_notice import shutdown_notice
 from celestia.shared.domain.types.session_verdict import EndReason
 from celestia.utils.factory_error import FactoryError
 
 RESTART_PROBLEM = "restart"
+CONTROL = "control.json"
 # A launch refused while the killed process is still listed succeeds on the next tick; three in a row is
 # a session that cannot come back, and the User has to see it.
 RELAUNCH_ATTEMPTS = 3
@@ -57,6 +68,8 @@ class RestartOnSignalUseCase:
         records: RecordRepository,
         bus: CommandBus,
         health: HealthProblemRepository,
+        snapshots: SnapshotRepository,
+        config: ConfigRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._registry = registry
@@ -67,9 +80,16 @@ class RestartOnSignalUseCase:
         self._records = records
         self._bus = bus
         self._health = health
+        self._snapshots = snapshots
+        self._config = config
         self._now = now
         self._attempts: dict[str, int] = {}
         self._deploy_misses = 0
+        # The stuck-session clock, its restarts per Factory start, and the one limit marker (D31).
+        self._stuck_since: dict[str, datetime] = {}
+        self._stuck_restarts: dict[str, int] = {}
+        self._last_restart_at: dict[str, datetime] = {}
+        self._limit_written: set[str] = set()
 
     def execute(self, request: RestartSessionsRequest) -> TickResponse:
         deployed = self._runtime.deployed()
@@ -122,12 +142,28 @@ class RestartOnSignalUseCase:
         self._stop.clear()
 
     def _add_due(self, record: Shutdown | None, deployed_sha: str) -> Shutdown | None:
-        """One step per idle session whose cause is due; a session already in a step waits for it."""
+        """One step per session whose cause is due; a session already in a step waits for it.
+
+        A stuck session — blocked on a pane prompt, or idle with an unproven wake — restarts through the
+        same step once its cause lasted `blocked_session_restart_min`, inside the `hold`, the pause, and
+        `session_restart_cap` (AD-1, D31). The deploy and Profile causes keep their `IDLE` filter.
+        """
         now = self._now()
+        settings = self._settings()
+        deaf_since = self._deaf_since()
+        control = self._control()
         for entry in self._sessions():
             if record is not None and record.session(entry.agent_id) is not None:
                 continue
+            cause = stuck_cause(entry, frozenset(deaf_since))
+            if cause is not None:
+                if settings is not None:
+                    record = self._stuck_step(
+                        record, entry, cause, deployed_sha, deaf_since, settings, control, now
+                    )
+                continue
             if entry.status is not SessionStatus.IDLE:
+                self._recover(entry)
                 continue
             try:
                 reason = restart_reason(entry, deployed_sha, self._rss_mb(entry), now)
@@ -135,9 +171,101 @@ class RestartOnSignalUseCase:
                 logger.warning("%s: the restart check waits for the next tick: %r", entry.agent_id, error)
                 continue
             if reason is None:
+                self._recover(entry)
                 continue
             record = self._with_step(record, entry, reason, deployed_sha, now)
         return record
+
+    def _stuck_step(
+        self,
+        record: Shutdown | None,
+        entry: Session,
+        cause: str,
+        deployed_sha: str,
+        deaf_since: dict[str, datetime],
+        settings: TimeoutSettings,
+        control: ControlState,
+        now: datetime,
+    ) -> Shutdown | None:
+        """One step for a stuck session once its cause is old enough, or the one limit marker at the cap."""
+        agent = entry.agent_id
+        onset = self._stuck_since.setdefault(agent, deaf_since.get(agent, now))
+        if not stuck_due(onset, now, settings.blocked_session_restart_min):
+            return record
+        if control.paused or control.is_held(agent):
+            logger.debug("%s: stuck (%s) but the Factory holds it; no restart", agent, cause)
+            return record
+        if self._stuck_restarts.get(agent, 0) >= settings.session_restart_cap:
+            self._write_limit(entry, cause, settings.session_restart_cap, now)
+            return record
+        try:
+            reason = restart_reason(entry, deployed_sha, self._rss_mb(entry), now)
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the restart check waits for the next tick: %r", agent, error)
+            return record
+        record = self._with_step(record, entry, reason or SIGNAL_RESTART, deployed_sha, now)
+        if reason is None:
+            self._stuck_restarts[agent] = self._stuck_restarts.get(agent, 0) + 1
+        self._stuck_since[agent] = now
+        self._last_restart_at[agent] = now
+        return record
+
+    def _write_limit(self, entry: Session, cause: str, cap: int, now: datetime) -> None:
+        """At the cap one health problem says so; the sweep opens the owner's one question (Task 7)."""
+        agent = entry.agent_id
+        if agent in self._limit_written:
+            return
+        last = self._last_restart_at.get(agent)
+        at = last.isoformat(timespec="seconds") if last is not None else "none"
+        message = (
+            f"{agent}: the runner restarted it {cap} times; the last at {at}; "
+            f"the restart limit is reached ({cause})"
+        )
+        try:
+            self._health.add(f"{RESTART_LIMIT_KEY}{agent}", message, now)
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the restart-limit problem did not write: %r", agent, error)
+            return
+        self._limit_written.add(agent)
+
+    def _recover(self, entry: Session) -> None:
+        """A healthy session drops its stuck clock and a stale restart-limit marker."""
+        agent = entry.agent_id
+        self._stuck_since.pop(agent, None)
+        self._limit_written.discard(agent)
+        try:
+            self._health.remove(f"{RESTART_LIMIT_KEY}{agent}")
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the restart-limit problem did not clear: %r", agent, error)
+
+    def _settings(self) -> TimeoutSettings | None:
+        """The waits the stuck path reads; a config that does not read waits for the next tick."""
+        try:
+            return self._config.load().factory.timeouts
+        except (AttributeError, FactoryError, KeyError, OSError, TypeError, ValueError) as error:
+            logger.warning("factory.toml did not read; the stuck-session restart waits: %s", error)
+            return None
+
+    def _deaf_since(self) -> dict[str, datetime]:
+        """Each agent with an open `deaf-session` problem, and when it opened; a read fault counts none."""
+        try:
+            problems = self._health.problems()
+        except (FactoryError, KeyError, OSError, ValueError) as error:
+            logger.warning("registry/health.json did not read; no deaf session is counted: %s", error)
+            return {}
+        return {
+            problem.key.removeprefix(DEAF_SESSION_KEY): problem.since
+            for problem in problems
+            if problem.key.startswith(DEAF_SESSION_KEY)
+        }
+
+    def _control(self) -> ControlState:
+        """The User's switches; a `control.json` that does not read counts the Factory as running."""
+        try:
+            return ControlState.from_document(self._snapshots.read(CONTROL))
+        except (OSError, ValueError) as error:
+            logger.warning("%s did not read, the Factory counts as running: %r", CONTROL, error)
+            return ControlState()
 
     def _with_step(
         self, record: Shutdown | None, entry: Session, reason: EndReason, deployed_sha: str, now: datetime

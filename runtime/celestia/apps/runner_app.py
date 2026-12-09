@@ -623,6 +623,8 @@ def build_runner(
         records,
         bus,
         health,
+        snapshots,
+        config_repository,
     )
     # One store each for the tick and for the hooks: `meter/<session_id>.state.json` (D23).
     compaction_states = JsonCompactionStateRepository(home.meter)
@@ -1016,6 +1018,7 @@ def _command_handlers(
             snapshots,
             UnixSocketMessagingApi(),
             FileDoorbell(home.doorbells),
+            health,
         ),
         PauseFactoryHandler: PauseFactoryHandler(pause),
         ResumeFactoryHandler: ResumeFactoryHandler(resume),

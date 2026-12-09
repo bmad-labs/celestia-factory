@@ -523,6 +523,29 @@ def test_should_report_every_health_problem_with_its_key_as_the_subject():
     assert found == (Problem(HEALTH_PROBLEM, "sync:main-staging", "main does not merge into staging"),)
 
 
+def test_should_report_a_deaf_session_problem_as_the_deaf_session_check():
+    # Arrange
+    open_problems = [
+        HealthProblem(
+            "deaf-session:delivery-manager",
+            "delivery-manager is idle; its wake w-4 is still unproven after 10 minutes",
+            NOW,
+        )
+    ]
+
+    # Act
+    found = recorded_problems(open_problems)
+
+    # Assert
+    assert found == (
+        Problem(
+            "deaf-session",
+            "delivery-manager",
+            "delivery-manager is idle; its wake w-4 is still unproven after 10 minutes",
+        ),
+    )
+
+
 def test_should_report_dependency_changed_when_a_plan_dependency_problem_is_open():
     # Arrange
     open_problems = [HealthProblem(f"{DEPENDENCY_KEY}6-6:aaaaaaaaaaaa", "Story 6-6 depends_on changed", NOW)]

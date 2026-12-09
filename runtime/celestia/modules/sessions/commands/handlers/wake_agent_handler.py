@@ -11,16 +11,19 @@ from celestia.shared.domain.apis.doorbell_api import DoorbellApi
 from celestia.shared.domain.apis.messaging_api import MessagingApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
 from celestia.shared.domain.constants.timings import WAKE_PROOF_WINDOW
+from celestia.shared.domain.entities.config import TimeoutSettings
 from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
+from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.doorbell import carried_line
 from celestia.shared.domain.rules.doorbell import line as doorbell_line
+from celestia.shared.domain.rules.health_digest import DEAF_SESSION_KEY
 from celestia.shared.domain.rules.inbox import inbox_log, unacked
 from celestia.shared.domain.rules.send_keys_gate import may_type_keys
 from celestia.shared.domain.rules.session_message import user_turn_line
@@ -44,6 +47,8 @@ class WakeState:
     rung: str
     item_ids: frozenset[str]
     sent_at: datetime
+    # The first rung that landed for this wake and item set; the deaf clock runs from here.
+    first_sent_at: datetime
 
 
 class WakeAgentHandler:
@@ -69,6 +74,7 @@ class WakeAgentHandler:
         snapshots: SnapshotRepository,
         messaging: MessagingApi,
         doorbell: DoorbellApi,
+        health: HealthProblemRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         proof_window: timedelta | None = None,
     ) -> None:
@@ -80,12 +86,20 @@ class WakeAgentHandler:
         self._snapshots = snapshots
         self._messaging = messaging
         self._doorbell = doorbell
+        self._health = health
         self._now = now
         self._proof_window = proof_window if proof_window is not None else WAKE_PROOF_WINDOW
         # Wake ids are counted per Agent in runner memory: the MVP has no ledger (AD-12).
         self._wakes: dict[str, int] = {}
         # One wake in flight per Agent; the tick drives it, so nothing waits here.
         self._states: dict[str, WakeState] = {}
+        # The deaf clock of a wake that went back to its first rung, born again with the same items.
+        self._started: dict[str, tuple[frozenset[str], datetime]] = {}
+        # The last wake the handler proved, and the one health write per deaf cycle (D31).
+        self._last_proven: dict[str, str] = {}
+        self._reported: set[str] = set()
+        # A wake that reached no rung logs once, not on every tick of its ladder.
+        self._no_rung_logged: set[str] = set()
 
     def execute(self, command: WakeAgentCommand) -> WakePresenter:
         entry = self._entry(command.agent_id)
@@ -110,6 +124,7 @@ class WakeAgentHandler:
             return self._done(entry.agent_id, state)
         if not waiting:
             self._states.pop(entry.agent_id, None)
+            self._forget(entry.agent_id)
             return WakePresenter(entry.agent_id)
         if status != SessionStatus.IDLE:
             logger.debug("%s: status %s, no wake", entry.agent_id, status)
@@ -124,12 +139,17 @@ class WakeAgentHandler:
         if state is not None and state.item_ids != item_ids:
             # Other work waits now, so this wake is about other items: start again.
             self._states.pop(entry.agent_id, None)
+            self._forget(entry.agent_id)
             state = None
-        if state is not None and self._now() - state.sent_at < self._proof_window:
+        now = self._now()
+        first_sent_at = self._first_sent(entry.agent_id, state, item_ids, now)
+        self._report_deaf(entry, first_sent_at, now)
+        if state is not None and now - state.sent_at < self._proof_window:
             return WakePresenter(entry.agent_id, state.wake_id)
         wake_id = state.wake_id if state is not None else self._next_wake_id(entry.agent_id)
         start = RUNGS.index(state.rung) + 1 if state is not None else 0
         if start == len(RUNGS):
+            self._started[entry.agent_id] = (state.item_ids, state.first_sent_at)
             self._states.pop(entry.agent_id)
             logger.warning(
                 "%s: wake %s stayed unproven after its last rung; the next tick starts again",
@@ -140,14 +160,66 @@ class WakeAgentHandler:
         line = doorbell_line(wake_id)
         for rung in RUNGS[start:]:
             if self._send(rung, entry, line, control):
-                self._states[entry.agent_id] = WakeState(wake_id, rung, item_ids, self._now())
+                self._states[entry.agent_id] = WakeState(wake_id, rung, item_ids, now, first_sent_at)
                 return WakePresenter(entry.agent_id, wake_id, rung)
-        logger.warning("%s: wake %s reached no rung", entry.agent_id, wake_id)
+        if wake_id not in self._no_rung_logged:
+            self._no_rung_logged.add(wake_id)
+            logger.warning("%s: wake %s reached no rung", entry.agent_id, wake_id)
         return WakePresenter(entry.agent_id, wake_id)
+
+    def _first_sent(
+        self,
+        agent_id: str,
+        state: WakeState | None,
+        item_ids: frozenset[str],
+        now: datetime,
+    ) -> datetime:
+        """When this wake's deaf clock started: its first landed rung, or now for a new item set."""
+        if state is not None:
+            return state.first_sent_at
+        started = self._started.get(agent_id)
+        return started[1] if started is not None and started[0] == item_ids else now
+
+    def _report_deaf(self, entry: Session, first_sent_at: datetime, now: datetime) -> None:
+        """One `deaf-session` problem per cycle: the session is idle and its wake stays unproven (D31)."""
+        if entry.agent_id in self._reported:
+            return
+        if now - first_sent_at < timedelta(minutes=self._deaf_wake_min()):
+            return
+        minutes = int((now - first_sent_at).total_seconds() // 60)
+        last = self._last_proven.get(entry.agent_id, "none")
+        message = f"{entry.agent_id} is idle; its wake {last} is still unproven after {minutes} minutes"
+        try:
+            self._health.add(f"{DEAF_SESSION_KEY}{entry.agent_id}", message, now)
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the deaf-session problem did not write: %r", entry.agent_id, error)
+            return
+        self._reported.add(entry.agent_id)
+
+    def _deaf_wake_min(self) -> int:
+        """`deaf_wake_min`; a config that does not read keeps the default, so a wake still reports."""
+        try:
+            return self._config.load().factory.timeouts.deaf_wake_min
+        except (AttributeError, FactoryError, KeyError, OSError, TypeError, ValueError) as error:
+            logger.warning("factory.toml did not read; the deaf wait keeps its default: %r", error)
+            return TimeoutSettings().deaf_wake_min
+
+    def _forget(self, agent_id: str) -> None:
+        """A proven wake, no waiting item, or other work ends the deaf cycle and clears its problem."""
+        self._started.pop(agent_id, None)
+        self._reported.discard(agent_id)
+        self._no_rung_logged.clear()
+        try:
+            self._health.remove(f"{DEAF_SESSION_KEY}{agent_id}")
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the deaf-session problem did not clear: %r", agent_id, error)
 
     def _done(self, agent_id: str, state: WakeState | None) -> WakePresenter:
         """The rung that landed was proven: forget the wake, and this call sends nothing."""
         self._states.pop(agent_id, None)
+        if state is not None:
+            self._last_proven[agent_id] = state.wake_id
+        self._forget(agent_id)
         return WakePresenter(agent_id, state.wake_id if state is not None else None)
 
     def _send(self, rung: str, entry: Session, line: str, control: ControlState) -> bool:

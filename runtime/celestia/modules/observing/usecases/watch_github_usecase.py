@@ -21,9 +21,9 @@ from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepo
 from celestia.shared.domain.rules.escalation import (
     ESCALATION_LOG,
     ISSUE_CLOSED,
-    answered_by,
     closed_record,
     escalations_from,
+    reply_target,
     silver_escalations,
 )
 from celestia.shared.domain.rules.github_watch import (
@@ -172,10 +172,10 @@ class WatchGitHubUseCase:
                 failure = failure or error
                 continue
             fresh = new_comments(comments, login, since)
-            # A runner-opened Escalation's answer belongs to the DM, never to the id `runner`.
-            reader = answered_by(escalation.opener)
+            # An obligation Escalation's answer belongs to its owner; any other runner question to the DM.
+            reader = reply_target(escalation.opener, escalation.request_id)
             for comment in fresh:
-                item = self._append_item(escalation.issue, comment, reader, now)
+                item = self._append_item(escalation.issue, comment, reader, now, escalation.request_id)
                 if item is None:
                     continue
                 items.append(item)
@@ -441,7 +441,14 @@ class WatchGitHubUseCase:
                 raise
             return kept
 
-    def _append_item(self, issue: int, comment: IssueComment, opener: str, now: datetime) -> Record | None:
+    def _append_item(
+        self,
+        issue: int,
+        comment: IssueComment,
+        opener: str,
+        now: datetime,
+        request_id: str = "",
+    ) -> Record | None:
         """Write the opener's item; None when this call wrote nothing new, so a retry rings nobody twice.
 
         The first item for a comment wins, even when the User edited the body since: the item is the
@@ -449,7 +456,7 @@ class WatchGitHubUseCase:
         cursor at the comment's whole second re-lists it, the changed `text` answers `CF104`, and the
         raise stops the whole watch before the cursor moves.
         """
-        item = reply_item(issue, comment, opener, now)
+        item = reply_item(issue, comment, opener, now, request_id)
         if self._records.find_by_request_id(inbox_log(opener), item.request_id) is not None:
             return None
         written = self._records.append(inbox_log(opener), item)
