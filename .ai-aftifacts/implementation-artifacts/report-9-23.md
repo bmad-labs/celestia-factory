@@ -128,3 +128,22 @@ F1-F5, gap-r2 M1-M2 and blind-r2 rows 1-2. Every fix ran red on its mutant, then
 
 Gates, from the worktree root: `ruff format --check` 1182 files already formatted; `ruff check` All
 checks passed; `pytest` 7339 passed in 443.94 s; `node --test "installer/**/test_*.mjs"` 37 pass, 0 fail.
+
+## Round 4
+
+Build commit: `b33df5f01b9a1a14680b7a5a59e241aa6e2dab4f`, on top of round 3 (`254bc6a6`). Closes
+blind-r3 and gap-r3, plus the two pins.
+
+| Row | Fix | Test / red on mutant |
+| --- | --- | --- |
+| High | `_settle` resets `_stuck_restarts` only after `blocked_session_restart_min` healthy, or when the deaf key disappears (proven wake or ack); a `STARTING` tick is not a recovery. | `test_should_hit_the_cap_when_a_starting_tick_sits_between_two_stuck_episodes`: with an immediate reset the third episode restarts and no marker opens. |
+| Medium | `_report_deaf` rebuilds when the key is absent while the same items still wait. | `test_should_rebuild_the_deaf_problem_when_the_key_is_cleared_for_the_same_items`: `['deaf-session:po']`. |
+| Low | `_closed_at` skips an opening line whose `opened_at` did not parse. | `test_should_ignore_a_damaged_escalation_line_when_the_owner_episode_is_read`: `TypeError: '>' not supported ... NoneType`. |
+| Pin 1 | The dead-session test asserts the liveness branch cleared the deaf key. | `assert health.problems() == []` red when `_clear_deaf` leaves the branch. |
+| Pin 2 | Two closes: the third question differs from both, so the newest close is the one used. | `test_should_use_the_newest_close_when_a_second_episode_ends`: with `min` the third id equals the second. |
+
+The round-2 second-episode test now waits `blocked_session_restart_min` while healthy before the next
+episode, which is the new recovery rule.
+
+Gates, from the worktree root: `ruff format --check` 1182 files already formatted; `ruff check` All
+checks passed; `pytest` 7343 passed in 493.18 s; `node --test "installer/**/test_*.mjs"` 37 pass, 0 fail.
