@@ -63,6 +63,7 @@ def test_should_set_factory_variables_over_the_login_env_and_put_bin_first_on_pa
         "LANG": "en_US.UTF-8",
         "CLAUDE_CONFIG_DIR": f"{HOME}/claude",
         "CLAUDE_CODE_RETRY_WATCHDOG": "1",
+        "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1",
         "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "0",
         "DISABLE_UPDATES": "1",
         "DISABLE_AUTOUPDATER": "1",
@@ -72,6 +73,17 @@ def test_should_set_factory_variables_over_the_login_env_and_put_bin_first_on_pa
         "GH_CONFIG_DIR": f"{HOME}/gh",
         "PATH": f"{HOME}/bin:/opt/homebrew/bin:/usr/bin",
     }
+
+
+def test_should_put_the_feedback_survey_off_in_the_agent_environment_when_a_role_session_starts():
+    # Arrange
+    login = {}
+
+    # Act
+    result = session_environment(login, HOME, "po", Role.PO)
+
+    # Assert
+    assert result["CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY"] == "1"
 
 
 def test_should_put_only_bin_on_path_when_the_login_env_has_no_path():

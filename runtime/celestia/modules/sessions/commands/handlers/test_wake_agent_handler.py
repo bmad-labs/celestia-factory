@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -11,6 +12,7 @@ from celestia.modules.sessions.commands.handlers.wake_agent_handler import (
 )
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.modules.sessions.usecases.fakes import FakeRecords, FakeRegistry, FakeTmux
+from celestia.shared.domain.entities.config import TimeoutSettings
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
@@ -18,6 +20,7 @@ from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.doorbell import checkpoint_message, line
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.types.agent_status import AgentStatus
+from celestia.shared.domain.types.health_problem import HealthProblem
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -50,6 +53,7 @@ class Clock:
 class FakeConfig:
     class Factory:
         claude_code_version = "2.1.308"
+        timeouts = TimeoutSettings()
 
     factory = Factory()
     error = None
@@ -58,6 +62,29 @@ class FakeConfig:
         if self.error is not None:
             raise self.error
         return self
+
+
+class FakeHealth:
+    """The open problems by key, as `registry/health.json` holds them."""
+
+    def __init__(self, error=None):
+        self.open = {}
+        self.added = []
+        self.removed = []
+        self.error = error
+
+    def problems(self):
+        return list(self.open.values())
+
+    def add(self, key, message, now):
+        if self.error is not None:
+            raise self.error
+        self.added.append(key)
+        self.open[key] = HealthProblem(key, message, now)
+
+    def remove(self, key):
+        self.removed.append(key)
+        self.open.pop(key, None)
 
 
 class FakeAgents:
@@ -165,6 +192,7 @@ def _handler(
     token=None,
     sessions=None,
     clock=None,
+    health=None,
 ):
     entry = make_session(
         "po",
@@ -186,6 +214,7 @@ def _handler(
         snapshots or FakeSnapshots(control),
         messaging or FakeMessaging(),
         doorbell or FakeDoorbell(),
+        health or FakeHealth(),
         now=clock or Clock(),
     )
 
@@ -309,6 +338,129 @@ def test_should_type_nothing_when_the_quiet_guard_blocks_the_keys(case):
     assert (first.step, second.step) == (BELL, None)
     assert doorbell.rung == [("po", line("w-1"))]
     assert (tmux.typed, tmux.enters) == ([], 0)
+
+
+def test_should_write_one_deaf_session_problem_when_the_dm_bell_stays_unproven_for_deaf_wake_min():
+    # Arrange
+    clock, health = Clock(), FakeHealth()
+    target = _handler(
+        messaging=FakeMessaging(REFUSED_SOCKET),
+        doorbell=FakeDoorbell(),
+        tmux=FakeTmux(prompt="❯ half a question"),
+        clock=clock,
+        health=health,
+    )
+
+    # Act
+    target.execute(WakeAgentCommand("po"))
+    clock.advance(11)
+    target.execute(WakeAgentCommand("po"))
+    clock.advance(600)
+    target.execute(WakeAgentCommand("po"))
+    target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert health.added == ["deaf-session:po"]
+    problem = health.open["deaf-session:po"]
+    assert problem.message == "po is idle; its wake none is still unproven after 10 minutes"
+
+
+def test_should_clear_the_deaf_session_problem_when_a_wake_is_proven():
+    # Arrange
+    clock, health = Clock(), FakeHealth()
+    records = _records()
+    target = _handler(
+        messaging=FakeMessaging(REFUSED_SOCKET),
+        doorbell=FakeDoorbell(),
+        tmux=FakeTmux(prompt="❯ half a question"),
+        records=records,
+        clock=clock,
+        health=health,
+    )
+    target.execute(WakeAgentCommand("po"))
+    clock.advance(611)
+    target.execute(WakeAgentCommand("po"))
+
+    # Act
+    _ack(records, *records.records(inbox_log("po")))
+    target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert health.removed == ["deaf-session:po"]
+    assert health.open == {}
+
+
+def test_should_log_reached_no_rung_once_per_wake_when_the_keys_rung_stays_shut(caplog):
+    # Arrange
+    clock = Clock()
+    target = _handler(
+        messaging=FakeMessaging(REFUSED_SOCKET),
+        doorbell=FakeDoorbell(),
+        tmux=FakeTmux(prompt="❯ half a question"),
+        clock=clock,
+    )
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        target.execute(WakeAgentCommand("po"))
+        for _ in range(4):
+            clock.advance(11)
+            target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert caplog.text.count("wake w-1 reached no rung") == 1
+
+
+def test_should_keep_the_deaf_clock_when_the_last_rung_starts_the_wake_again():
+    # Arrange
+    clock, health = Clock(), FakeHealth()
+    target = _handler(
+        socket=False,
+        doorbell=FakeDoorbell(NO_BELL),
+        tmux=FakeTmux(),
+        clock=clock,
+        health=health,
+    )
+
+    # Act
+    target.execute(WakeAgentCommand("po"))
+    clock.advance(11)
+    target.execute(WakeAgentCommand("po"))
+    clock.advance(360)
+    target.execute(WakeAgentCommand("po"))
+    clock.advance(240)
+    target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert health.added == ["deaf-session:po"]
+
+
+def test_should_clear_the_deaf_clock_when_other_items_wait():
+    # Arrange
+    clock, health = Clock(), FakeHealth()
+    records = _records()
+    target = _handler(
+        messaging=FakeMessaging(REFUSED_SOCKET),
+        doorbell=FakeDoorbell(),
+        tmux=FakeTmux(prompt="❯ half a question"),
+        records=records,
+        clock=clock,
+        health=health,
+    )
+    target.execute(WakeAgentCommand("po"))
+    clock.advance(360)
+
+    # Act
+    records.append(
+        inbox_log("po"),
+        Record.create("architect", "inbox.item", "architect:inbox:item-9", {**ITEM}, NOW),
+    )
+    target.execute(WakeAgentCommand("po"))
+    clock.advance(300)
+    target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert health.added == []
 
 
 def test_should_type_nothing_when_the_agent_is_held():

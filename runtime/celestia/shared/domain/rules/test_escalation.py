@@ -17,6 +17,7 @@ from celestia.shared.domain.rules.escalation import (
     issue_url,
     may_escalate,
     opened_record,
+    reply_target,
     same_ask,
     silver_escalations,
 )
@@ -51,6 +52,27 @@ def _opened(**extra) -> Record:
         **extra,
     }
     return Record.create("delivery-manager", "escalation.opened", "dm:escalation:1", fields, NOW)
+
+
+def test_should_read_the_owner_from_the_obligation_request_key():
+    # Act
+    owner = reply_target("runner", "runner:obligation:owner:operations-director:item:asmoday-1:escalation")
+    runner = reply_target("runner", "runner:escalation:1")
+    agent = reply_target("delivery-manager", "dm:escalation:1")
+
+    # Assert
+    assert (owner, runner, agent) == ("operations-director", "delivery-manager", "delivery-manager")
+
+
+def test_should_keep_the_request_id_when_the_escalation_is_rebuilt():
+    # Arrange
+    opened = _opened()
+
+    # Act
+    escalation = escalations_from([opened])[0]
+
+    # Assert
+    assert escalation.request_id == "dm:escalation:1"
 
 
 def test_should_keep_the_issue_title_on_one_line_when_the_question_is_short():

@@ -156,6 +156,29 @@ def test_should_write_one_user_reply_item_and_wake_the_opener_when_the_user_comm
     assert woken == [(WakeAgentCommand(OPENER, "user-reply"), 1)]
 
 
+def test_should_write_the_owner_item_when_the_user_answers_an_obligation_escalation(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_escalation(
+        records,
+        opener="runner",
+        request_id="runner:obligation:owner:operations-director:item:asmoday-1:escalation",
+    )
+    github = FakeGitHub(comments={ISSUE: (_comment(),)})
+    woken = []
+    target = _target(records, github, woken=woken)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    items = records.records(inbox_log("operations-director"))
+    assert [(item.fields["to"], item.fields["item"]) for item in items] == [
+        ("operations-director", "user-reply")
+    ]
+    assert woken == [(WakeAgentCommand("operations-director", "user-reply"), 1)]
+
+
 def test_should_move_the_cursor_and_write_the_design_document_when_a_comment_is_reported(tmp_path):
     # Arrange
     records = _records(tmp_path)
