@@ -7,6 +7,7 @@ from celestia.modules.sessions.models.requests.register_session_start_request im
     RESET_SOURCES,
     SOURCE_CLEAR,
     SOURCE_COMPACT,
+    SOURCE_RESUME,
     RegisterSessionStartRequest,
 )
 from celestia.shared.domain.entities.compaction_state import CompactionState
@@ -56,6 +57,7 @@ class RegisterSessionStartUseCase:
                 request.messaging_socket,
                 request.messaging_token,
                 reset_turn=request.source in RESET_SOURCES,
+                keep_outcome=request.source == SOURCE_RESUME,
             )
             self._restore_step(request, entry)
             return SessionStartPresenter.allow()
@@ -88,6 +90,7 @@ class RegisterSessionStartUseCase:
         messaging_socket: str | None,
         messaging_token: str | None,
         reset_turn: bool = False,
+        keep_outcome: bool = False,
     ) -> None:
         if entry is None:
             return
@@ -97,7 +100,9 @@ class RegisterSessionStartUseCase:
         ):
             changes = {"messaging_socket": messaging_socket, "messaging_token": messaging_token}
         if reset_turn and (entry.turn_blocks or entry.last_stop_at or entry.last_outcome_at):
-            changes |= {"last_stop_at": self._now(), "last_outcome_at": None, "turn_blocks": 0}
+            changes |= {"last_stop_at": self._now(), "turn_blocks": 0}
+            if not keep_outcome:
+                changes["last_outcome_at"] = None
         if changes:
             self._registry.save(replace(entry, **changes))
 
