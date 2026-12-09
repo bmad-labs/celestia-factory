@@ -6877,8 +6877,11 @@ class _MergedSetupPull:
             state, state="MERGED", merged_at="2026-11-02T09:00:00Z", head_branch="setup/stack"
         )
 
-    def pull_for_commit(self, sha):
+    def pull_for_commit(self, sha, base="staging"):
         return 7
+
+    def merged_pulls_for_commit(self, sha, base="staging"):
+        return (7,)
 
     def read_pr(self, number):
         return self.state

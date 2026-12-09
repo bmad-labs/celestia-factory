@@ -18,6 +18,7 @@ from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.constants.branches import (
+    MAIN_BRANCH,
     MERGE_WORKTREE,
     REMOTE_MAIN_BRANCH,
     REMOTE_STAGING_BRANCH,
@@ -42,6 +43,7 @@ from celestia.shared.domain.rules.setup_worktree import (
     load_worktrees,
     mentions_story,
     setup_branches,
+    setup_pulls,
 )
 from celestia.shared.domain.rules.story_spec import spec_paths, spec_status
 from celestia.utils.error_codes import ErrorCode
@@ -54,6 +56,8 @@ SETUP = "setup"
 DONE = "done"
 HEAD = "HEAD"
 RUN_STATE = "run-state"
+PUSHES = "pushes"
+BRANCH_PUSHED = "branch.pushed"
 
 logger = logging.getLogger(__name__)
 
@@ -311,19 +315,22 @@ class SyncStagingHandler:
         except (FactoryError, OSError) as error:
             logger.warning("no Setup Story `done` is written; the plan or history did not read: %r", error)
             return ()
-        document, _, _ = load_worktrees(self._snapshots)
+        document, readable, _ = load_worktrees(self._snapshots)
         branches = setup_branches(document)
+        pulls = setup_pulls(document)
+        pushed = self._pushed_refs() if readable else {}
         merged: list[tuple[str, int | None]] = []
         for story in stories:
             if story.kind != SETUP:
                 continue
             found = any(mentions_story(subject, story.id) for subject in subjects)
-            branch = branches.get(story.id)
+            pushed_branch, pushed_shas = pushed.get(story.id, (None, frozenset()))
+            branch = branches.get(story.id) or pushed_branch
             pr = None
             if not found and branch is not None:
                 found = self._branch_content_merged(branch)
             if not found and branch is not None:
-                pr = self._merged_pr(story.id, branch, head)
+                pr = self._merged_pr(story.id, branch, pushed_shas, pulls.get(story.id), head)
                 found = pr is not None
             if found:
                 self._done_on(merge, story.id)
@@ -361,25 +368,85 @@ class SyncStagingHandler:
             logger.warning("the setup branch %s did not read: %r", branch, error)
             return False
 
-    def _merged_pr(self, story_id: str, branch: str, head: str) -> int | None:
-        """The merged PR whose head branch is the Story's that brought its commit to `main`, or None.
+    def _pushed_refs(self) -> dict[str, tuple[str | None, frozenset[str]]]:
+        """Each Story's newest `branch.pushed` branch and every SHA it pushed; a read fault answers none."""
+        path = record_source(PUSHES)
+        if path is None:
+            return {}
+        try:
+            records = self._records.records(path)
+        except (FactoryError, OSError) as error:
+            logger.warning("pushes.jsonl did not read; no setup PR proof this sync: %r", error)
+            return {}
+        newest: dict[str, tuple[str, str]] = {}
+        shas: dict[str, set[str]] = {}
+        for record in records:
+            if record.kind != BRANCH_PUSHED:
+                continue
+            story_id = record.fields.get("story_id")
+            if not isinstance(story_id, str) or not story_id:
+                continue
+            sha = record.fields.get("sha")
+            if isinstance(sha, str) and sha:
+                shas.setdefault(story_id, set()).add(sha)
+            branch = record.fields.get("branch")
+            if not isinstance(branch, str) or not branch:
+                continue
+            if story_id not in newest or record.time > newest[story_id][0]:
+                newest[story_id] = (record.time, branch)
+        refs: dict[str, tuple[str | None, frozenset[str]]] = {}
+        owners: dict[str, set[str]] = {}
+        for story_id, story_shas in shas.items():
+            for sha in story_shas:
+                owners.setdefault(sha, set()).add(story_id)
+        for story_id in set(newest) | set(shas):
+            branch = newest[story_id][1] if story_id in newest else None
+            unique = frozenset(sha for sha in shas.get(story_id, ()) if len(owners[sha]) == 1)
+            refs[story_id] = (branch, unique)
+        return refs
 
-        This is the proof that survives a deleted head branch: GitHub still names the PR of a squash
-        commit. The range starts at the claim's `main` SHA, so no commit before this Story can match.
+    def _merged_pr(
+        self,
+        story_id: str,
+        branch: str,
+        pushed_shas: frozenset[str],
+        recorded_pr: int | None,
+        head: str,
+    ) -> int | None:
+        """The merged PR into `main` that brought this Story's work, or None.
+
+        A Setup PR targets `main`, never `staging`. The Story's own recorded PR number, written at
+        `agent.pr.open`, is the proof a rename and an unrecorded force-push cannot erase. Otherwise the
+        commit's merged PRs are checked: the branch comes from `worktrees.json`, or the newest
+        `branch.pushed` for the Story when that file holds no entry, and a PR answers when its head is
+        that branch, or when its head SHA is one only this Story pushed, so a shared SHA names none. The
+        commit range starts at the run's last `sha`, the branch tip at `validating`. A Story already
+        `merged` needs no probe.
         """
         if self._github is None:
             return None
-        sha = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id))).sha
-        if sha is None:
+        run = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id)))
+        if run.state is RunState.MERGED:
             return None
         try:
+            if recorded_pr is not None:
+                state = self._github.read_pr(recorded_pr)
+                if state.merged_at is not None and state.base_branch == MAIN_BRANCH:
+                    return recorded_pr
+            sha = run.sha
+            if sha is None:
+                return None
+            seen: set[int] = set()
             for commit in self._git.commit_ids(self._gate, sha, head):
-                number = self._github.pull_for_commit(commit)
-                if number is None:
-                    continue
-                state = self._github.read_pr(number)
-                if state.merged_at is not None and state.head_branch == branch:
-                    return number
+                for number in self._github.merged_pulls_for_commit(commit, base=MAIN_BRANCH):
+                    if number in seen:
+                        continue
+                    seen.add(number)
+                    state = self._github.read_pr(number)
+                    if state.merged_at is None:
+                        continue
+                    if state.head_branch == branch or state.head_sha in pushed_shas:
+                        return number
         except (FactoryError, OSError) as error:
             logger.warning("Story %s: the merged PR did not read: %r", story_id, error)
         return None

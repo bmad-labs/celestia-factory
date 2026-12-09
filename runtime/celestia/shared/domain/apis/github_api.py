@@ -1,5 +1,6 @@
 from typing import Protocol
 
+from celestia.shared.domain.constants.branches import STAGING_BRANCH
 from celestia.shared.domain.types.board import BoardField, BoardProject
 from celestia.shared.domain.types.github_objects import (
     CheckRun,
@@ -112,8 +113,16 @@ class GitHubApi(Protocol):
         """`gh api repos/<r>/commits/<sha>/check-runs --paginate`: the CI checks of one SHA."""
         ...
 
-    def pull_for_commit(self, sha: str) -> int | None:
-        """`gh api repos/<r>/commits/<sha>/pulls`: the PR the commit came from; None when it names none."""
+    def pull_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> int | None:
+        """`gh api repos/<r>/commits/<sha>/pulls`: the PR the commit came from into `base`; None when none.
+
+        `base` is the branch the PR merged into. The readiness grade reads `staging`; a Setup Story reads
+        `main`, because its PR never targets `staging`.
+        """
+        ...
+
+    def merged_pulls_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> tuple[int, ...]:
+        """Every merged PR the commit came from into `base`, so a caller checks each for attribution."""
         ...
 
     def find_review(self, number: int, sha: str, body: str) -> Review | None:

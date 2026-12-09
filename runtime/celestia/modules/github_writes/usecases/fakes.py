@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 
+from celestia.shared.domain.constants.branches import STAGING_BRANCH
 from celestia.shared.domain.types.github_objects import (
     Comment,
     Issue,
@@ -83,9 +84,13 @@ class FakeGitHub:
         """The CI checks the review gate reads; a test seeds them, and none means no check ran."""
         return self.checks
 
-    def pull_for_commit(self, sha: str) -> int | None:
+    def pull_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> int | None:
         """The merge PR the readiness loop reads; a test seeds one, and None means a sync push."""
         return self.pull
+
+    def merged_pulls_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> tuple[int, ...]:
+        """Every merged PR a test seeds; None means a sync push."""
+        return () if self.pull is None else (self.pull,)
 
     def read_pr(self, number: int) -> PullRequestState:
         return PullRequestState(
