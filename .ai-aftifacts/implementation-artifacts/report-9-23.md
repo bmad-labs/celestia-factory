@@ -164,3 +164,21 @@ blind-r4 plus the three gap-r4 pins. Every test ran red on its mutant, then gree
 
 Gates, from the worktree root: `ruff format --check` 1182 files already formatted; `ruff check` All
 checks passed; `pytest` 7349 passed in 580.54 s; `node --test "installer/**/test_*.mjs"` 37 pass, 0 fail.
+
+## Round 6
+
+Build commit: `7d1a776dde9af4498ce32842b9562a227906e7c7`, on top of `f42ac561`. Closes blind-r5 plus the
+STARTING pin from gap r5. Every fix ran red on its mutant, then green at the head.
+
+| Row | Fix | Test / red on mutant |
+| --- | --- | --- |
+| High | A blocked, waiting or booting status is the stuck condition: the wake handler keeps the deaf key, and `_health_problems` answers `None` on a fault so the tick changes no key, clock or count. | `test_should_keep_the_deaf_session_problem_when_the_session_waits_on_a_prompt`; `test_should_not_count_a_health_read_fault_as_a_recovery` (fault restarts again and writes no marker). |
+| High | The owner episode uses the last closed question in log order, parsed or not; a damaged newer close contributes its record id. | `test_should_use_the_damaged_close_when_it_is_the_newest`: the older parsed segment wins and the id does not end with the damaged id. |
+| Medium | `_recover` keeps `_stuck_since` across a `STARTING` tick, so the next deaf attempt waits `blocked_session_restart_min` from the restart. | `test_should_keep_the_stuck_clock_across_a_boot_tick`: the idle tick two minutes later restarts again. |
+| Pin | The `_settle` `STARTING` early return is pinned. | `test_should_not_count_a_lingering_boot_as_healthy_time`: `{} == {'po': 1}` with the early return removed. |
+
+The round-5 deaf-cap test now advances `blocked_session_restart_min` after the idle tick, because the clock
+survives the boot.
+
+Gates, from the worktree root: `ruff format --check` 1182 files already formatted; `ruff check` All
+checks passed; `pytest` 7353 passed in 522.10 s; `node --test "installer/**/test_*.mjs"` 37 pass, 0 fail.

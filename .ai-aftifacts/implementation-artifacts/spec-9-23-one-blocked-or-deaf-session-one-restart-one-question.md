@@ -216,3 +216,10 @@ not count as healthy time, so the deaf restart cap binds; an unparsed closed esc
 owner with the record id as the episode; a `ValueError` from the health read keeps the one-report guard.
 Gates: `ruff format --check` 1182 files; `ruff check` clean; `pytest` 7349 passed in 580.54 s;
 `node --test` 37 pass. `TC-9.23-01` — NOT RUN.
+
+### Round 6
+
+Build commit `7d1a776dde9af4498ce32842b9562a227906e7c7`. A blocked, waiting or booting status keeps the
+deaf key, clock and count; a failed health read changes nothing; the owner episode uses the newest close
+by log order, parsed or damaged. Gates: `ruff format --check` 1182 files; `ruff check` clean; `pytest`
+7353 passed in 522.10 s; `node --test` 37 pass. `TC-9.23-01` — NOT RUN.
