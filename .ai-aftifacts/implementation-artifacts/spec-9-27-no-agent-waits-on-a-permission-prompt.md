@@ -1,9 +1,9 @@
 ---
 id: '9.27'
 title: 'No Agent waits on a permission prompt'
-status: 'in-review'
+status: 'done'
 epic: '9'
-review_loop_iteration: 0
+review_loop_iteration: 3
 baseline_commit: '19d73797'
 deferred: []
 ---

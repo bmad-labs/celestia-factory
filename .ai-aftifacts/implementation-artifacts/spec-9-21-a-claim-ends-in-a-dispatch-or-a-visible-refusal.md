@@ -1,9 +1,9 @@
 ---
 id: '9.21'
 title: 'A claim ends in a dispatch or a visible refusal'
-status: 'in-review'
+status: 'done'
 epic: '9'
-review_loop_iteration: 0
+review_loop_iteration: 6
 baseline_commit: '19d73797'
 deferred: []
 ---

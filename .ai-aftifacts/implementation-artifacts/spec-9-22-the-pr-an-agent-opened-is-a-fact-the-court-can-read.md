@@ -1,9 +1,9 @@
 ---
 id: '9.22'
 title: 'The PR an Agent opened is a fact the court can read'
-status: 'in-review'
+status: 'done'
 epic: '9'
-review_loop_iteration: 0
+review_loop_iteration: 2
 baseline_commit: '19d73797'
 deferred: []
 ---
