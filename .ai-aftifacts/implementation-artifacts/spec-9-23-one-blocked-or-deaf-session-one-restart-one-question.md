@@ -1,7 +1,7 @@
 ---
 id: '9.23'
 title: 'One blocked or deaf session, one restart, one question'
-status: 'ready-for-dev'
+status: 'in-review'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '19d73797'
@@ -155,4 +155,30 @@ The proposal's probe 1 (`PermissionRequest`) belongs to Story 9.27.
 
 ## Verification
 
-NOT RUN. Pre-build probes 1-2 — NOT RUN. `TC-9.23-01` — NOT RUN.
+Built on the branch `story/9-23-one-blocked-or-deaf-session-one-restart-one-question`, commit
+`c74a1d1bf1a937f48e848a6008ad50b2094034bd` (code and tests), cut from the 9.21 Story head `16bde80f`.
+
+Tests, one red run per AC before its implementation:
+
+| AC | First red | Green |
+| --- | --- | --- |
+| 1 | `test_should_put_the_feedback_survey_off_in_the_agent_environment_when_a_role_session_starts`: `KeyError: 'CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY'` | 123 passed in the three rule files |
+| 2 | `test_should_write_one_deaf_session_problem_when_the_dm_bell_stays_unproven_for_deaf_wake_min`: `TypeError: WakeAgentHandler.__init__() got multiple values for argument 'now'` | 43 passed in `test_wake_agent_handler.py`; 49 in `test_health_digest.py` |
+| 3 | `test_should_restart_the_od_when_it_waited_on_a_prompt_for_blocked_session_restart_min`: `TypeError: RestartOnSignalUseCase.__init__() got multiple values for argument 'now'`; `TimeoutSettings(**{"deaf_wake_min": 4})`: `TypeError: unexpected keyword argument 'deaf_wake_min'` | 32 passed in the restart use case, 23 in `test_restart_limits.py`, 113 in the config tests |
+| 4 | `test_should_open_one_escalation_naming_three_rows_when_asmoday_owns_three_overdue_items`: `ValueError: too many values to unpack (expected 1, got 2)` | 40 passed in the sweep, 152 in the watch and escalation tests |
+
+Gate commands (AGENTS.md 9), from the worktree root:
+
+| Command | Result |
+| --- | --- |
+| `ruff format --check` | 1182 files already formatted |
+| `ruff check` | All checks passed |
+| `pytest` | 7311 passed in 503.16 s |
+| `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
+
+The full suite ran on the Story branch, which holds 9.21 but not 9.27 (`eaf52f60`); the branch merge
+into `feat/epic-9-reliability` re-runs it with 9.27.
+
+`TC-9.23-01` — NOT RUN. The build session ran without the VM. Pre-build probes 1-2 — NOT RUN on
+`factory-lab`; the probe report (`probe-report-2026-12-08-epic-9-followup.md`, probes 2-3) supplies the
+survey control (`feedbackSurveyRate: 1`) and the doorbell timing the build is based on.
