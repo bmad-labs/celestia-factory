@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 
 from celestia.modules.github_writes.models.presenters.pull_request_presenter import PullRequestPresenter
@@ -27,6 +27,7 @@ from celestia.shared.domain.rules.proposal import cost_proposal, proposal_proble
 from celestia.shared.domain.rules.read_back import read_back
 from celestia.shared.domain.rules.setup_worktree import (
     SETUP,
+    WORKTREES,
     load_worktrees,
     recorded_setup_branch,
 )
@@ -103,6 +104,8 @@ class OpenPrUseCase:
                 # A retried N7 open returns the PR the first call made; the assign happens only at open,
                 # so the User is added here too. `assign` is idempotent (AD-16).
                 self._github.assign(existing.number, self._config.load().factory.user_github_login)
+            if request.story_id is not None:
+                self._record_pr(worktree, existing.number)
             return PullRequestPresenter(existing.number, existing.url, base)
         key = outside_action_key("pr", request.story_id or request.branch, request.request_id)
         display_name = display_name_of(request.agent_id, self._sessions.sessions())
@@ -127,7 +130,31 @@ class OpenPrUseCase:
                 ),
             )
         )
+        if request.story_id is not None:
+            self._record_pr(worktree, pr.number)
         return PullRequestPresenter(pr.number, pr.url, base)
+
+    def _record_pr(self, worktree: Path, number: int) -> None:
+        """Name the Story's PR in its worktree entry, so a later sync can answer for a moved head."""
+        document = self._snapshots.read(WORKTREES)
+        if not isinstance(document, Mapping):
+            return
+        entries = document.get("worktrees")
+        if not isinstance(entries, list):
+            return
+        updated: list[object] = []
+        changed = False
+        for entry in entries:
+            if isinstance(entry, Mapping) and entry.get("path") == str(worktree):
+                if entry.get("pr") != number:
+                    updated.append({**entry, "pr": number})
+                    changed = True
+                else:
+                    updated.append(dict(entry))
+                continue
+            updated.append(entry)
+        if changed:
+            self._snapshots.replace(WORKTREES, {**document, "worktrees": updated})
 
     def _kind(self, kind: str, worktree: Path) -> str:
         """AD-23: the Story kind its worktree records picks the base, never the kind the Agent typed.

@@ -121,6 +121,10 @@ class GitHubApi(Protocol):
         """
         ...
 
+    def merged_pulls_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> tuple[int, ...]:
+        """Every merged PR the commit came from into `base`, so a caller checks each for attribution."""
+        ...
+
     def find_review(self, number: int, sha: str, body: str) -> Review | None:
         """The Factory's own review of `sha` whose body is `body`, so a retried verdict posts no second.
 
