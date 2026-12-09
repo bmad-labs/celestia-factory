@@ -88,7 +88,7 @@ class _State:
     markers: Mapping[str, HealthProblem]
     sessions: tuple[Session, ...]
     escalations: tuple[Escalation, ...]
-    closed_at: Mapping[str, datetime]
+    closed_at: Mapping[str, str]
     escalations_unreadable: bool
     opened: set[str]
 
@@ -183,7 +183,7 @@ class SweepObligationsUseCase:
         sessions: Sequence[Session],
         settings: TimeoutSettings,
         escalations: tuple[Escalation, ...],
-        closed_at: Mapping[str, datetime],
+        closed_at: Mapping[str, str],
         unreadable: bool,
     ) -> _State:
         """The one read of the health file and the registry's statuses that the owner escalation uses."""
@@ -222,14 +222,28 @@ class SweepObligationsUseCase:
             logger.warning("%s did not read; the owner question waits: %s", ESCALATIONS, error)
             return (), True
 
-    def _closed_at(self, escalations: Sequence[Escalation]) -> dict[str, datetime]:
-        """The newest closed obligation question of each owner, so a new episode gets a new id."""
-        closed: dict[str, datetime] = {}
+    def _closed_at(self, escalations: Sequence[Escalation]) -> dict[str, str]:
+        """The newest closed obligation question of each owner, as the episode segment it contributes.
+
+        A line whose time does not parse still closes the owner's episode: its record id is a stable,
+        unique segment, so the owner reopens instead of losing the question (D31).
+        """
+        newest: dict[str, tuple[datetime, str]] = {}
+        unparsed: dict[str, str] = {}
         for escalation in escalations:
             owner = _owner_of(escalation.request_id)
-            if owner is None or escalation.closed is None or escalation.opened_at is None:
+            if owner is None or escalation.closed is None:
                 continue
-            closed[owner] = max(closed.get(owner, escalation.opened_at), escalation.opened_at)
+            if escalation.opened_at is None:
+                unparsed[owner] = escalation.id
+                continue
+            segment = f"{escalation.opened_at:%Y%m%dT%H%M%S}"
+            current = newest.get(owner)
+            if current is None or escalation.opened_at >= current[0]:
+                newest[owner] = (escalation.opened_at, segment)
+        closed = {owner: segment for owner, (_, segment) in newest.items()}
+        for owner, segment in unparsed.items():
+            closed.setdefault(owner, segment)
         return closed
 
     def _plan_present(self) -> bool:
@@ -341,7 +355,7 @@ class SweepObligationsUseCase:
         closed = state.closed_at.get(owner)
         if closed is not None:
             # A new episode after the last question closed needs its own id, or the row set reuses it.
-            episode = f"{episode}:{closed:%Y%m%dT%H%M%S}"
+            episode = f"{episode}:{closed}"
         request_id = request_key(f"owner:{owner}:{episode}", "escalation")
         if request_id in state.opened:
             return True

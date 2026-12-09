@@ -201,6 +201,7 @@ class RestartOnSignalUseCase:
                 self._clear_deaf(entry.agent_id)
                 deaf_since.pop(entry.agent_id)
                 self._reset_restarts(entry.agent_id)
+
             cause = stuck_cause(entry, frozenset(deaf_since))
             if cause is not None:
                 self._healthy_since.pop(entry.agent_id, None)
@@ -229,9 +230,13 @@ class RestartOnSignalUseCase:
         """A healthy session resets its restart count only after `blocked_session_restart_min` healthy.
 
         A tick that merely reads `STARTING` or `IDLE` between two stuck episodes is not a recovery, so
-        the cap still binds; a real recovery gives the session its allowance again (Q3, D31).
+        the cap still binds; a real recovery gives the session its allowance again (Q3, D31). A booting
+        session is not healthy yet: its timer starts when it leaves `STARTING`.
         """
         if settings is None:
+            return
+        if entry.status is SessionStatus.STARTING:
+            self._healthy_since.pop(entry.agent_id, None)
             return
         since = self._healthy_since.setdefault(entry.agent_id, now)
         if stuck_due(since, now, settings.blocked_session_restart_min):
@@ -300,11 +305,13 @@ class RestartOnSignalUseCase:
         self._limit_written.add(agent)
 
     def _recover(self, entry: Session) -> None:
-        """A non-stuck session drops its clock, deaf key and marker; its count resets after `_settle`."""
+        """A non-stuck session drops its clock and marker; a booting one keeps its deaf key (D31)."""
         agent = entry.agent_id
         self._stuck_since.pop(agent, None)
         self._limit_written.discard(agent)
-        self._clear_deaf(agent)
+        if entry.status is not SessionStatus.STARTING:
+            # A restarted session boots as `STARTING`; its deaf key is the episode the cap counts.
+            self._clear_deaf(agent)
         self._clear_limit(agent)
 
     def _clear_limit(self, agent_id: str) -> None:

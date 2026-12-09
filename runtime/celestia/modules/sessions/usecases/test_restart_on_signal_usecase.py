@@ -38,7 +38,7 @@ from celestia.shared.domain.entities.shutdown import (
 )
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
-from celestia.shared.domain.rules.inbox import inbox_log
+from celestia.shared.domain.rules.inbox import inbox_log, unacked
 from celestia.shared.domain.rules.shutdown_notice import shutdown_notice
 from celestia.shared.domain.types.awake_duration import AwakeDuration
 from celestia.shared.domain.types.factory_home import FactoryHome
@@ -925,6 +925,129 @@ def test_should_hit_the_cap_when_a_starting_tick_sits_between_two_stuck_episodes
     [problem] = health.problems()
     assert problem.key == "session-restart-limit:po"
     assert "restarted it 2 times" in problem.message
+    assert [command for command in bus.commands if command.__class__.__name__ == "OpenEscalationCommand"]
+
+
+def test_should_reset_the_restart_count_when_a_proven_wake_clears_the_deaf_key():
+    # Arrange
+    records = FakeRecords()
+    records.append(
+        inbox_log("po"),
+        Record.create("runner", "inbox.item", "runner:item:1", {"to": "po", "item": "message"}, NOW),
+    )
+    health = FakeHealth()
+    health.add("deaf-session:po", "po is idle", NOW - timedelta(minutes=10))
+    clock = Clock()
+    target, _, _ = _target(
+        [_session(status=SessionStatus.IDLE)],
+        health=health,
+        records=records,
+        clock=clock,
+        config=TimeoutSettings(session_restart_cap=1),
+    )
+    target.execute(RestartSessionsRequest())
+    target._stop.clear()
+    health.remove("deaf-session:po")
+
+    # Act: the wake proved itself, then a new unproven cycle starts.
+    target.execute(RestartSessionsRequest())
+    health.add("deaf-session:po", "po is idle", clock.at - timedelta(minutes=10))
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    [step] = target._stop.read().sessions
+    assert step.end_reason == "signal-restart"
+    assert health.added.count("session-restart-limit:po") == 0
+
+
+def test_should_reset_the_restart_count_when_the_agent_acks_its_work():
+    # Arrange
+    records = FakeRecords()
+    item = Record.create("runner", "inbox.item", "runner:item:1", {"to": "po", "item": "message"}, NOW)
+    records.append(inbox_log("po"), item)
+    health = FakeHealth()
+    health.add("deaf-session:po", "po is idle", NOW - timedelta(minutes=10))
+    clock = Clock()
+    target, _, _ = _target(
+        [_session(status=SessionStatus.IDLE)],
+        health=health,
+        records=records,
+        clock=clock,
+        config=TimeoutSettings(session_restart_cap=1),
+    )
+    target.execute(RestartSessionsRequest())
+    target._stop.clear()
+    records.append(
+        inbox_log("po"),
+        Record.create(
+            "po",
+            "inbox.acked",
+            "po:ack:1",
+            {"items": [record.id for record in unacked(records.records(inbox_log("po")))]},
+            clock.at,
+        ),
+    )
+
+    # Act: the ack clears the deaf key, then new work goes unproven.
+    target.execute(RestartSessionsRequest())
+    records.append(
+        inbox_log("po"),
+        Record.create("runner", "inbox.item", "runner:item:2", {"to": "po", "item": "message"}, NOW),
+    )
+    health.add("deaf-session:po", "po is idle", clock.at - timedelta(minutes=10))
+    target.execute(RestartSessionsRequest())
+
+    # Assert
+    [step] = target._stop.read().sessions
+    assert step.end_reason == "signal-restart"
+    assert health.added.count("session-restart-limit:po") == 0
+
+
+def test_should_hit_the_cap_on_the_second_deaf_episode_when_boot_tick_keeps_the_key():
+    # Arrange: cap 1, a deaf session restarted once, then it boots as STARTING.
+    records = FakeRecords()
+    records.append(
+        inbox_log("po"),
+        Record.create("runner", "inbox.item", "runner:item:1", {"to": "po", "item": "message"}, NOW),
+    )
+    health = FakeHealth()
+    health.add("deaf-session:po", "po is idle", NOW - timedelta(minutes=10))
+    clock = Clock()
+    target, _, _ = _target(
+        [_session(status=SessionStatus.IDLE)],
+        health=health,
+        records=records,
+        clock=clock,
+        config=TimeoutSettings(session_restart_cap=1),
+    )
+    target.execute(RestartSessionsRequest())
+    target._stop.clear()
+    target._registry.registered = [_session(status=SessionStatus.STARTING)]
+    clock.advance(1)
+    target.execute(RestartSessionsRequest())
+
+    # Act: the session is idle again while the deaf key still stands.
+    target._registry.registered = [_session(status=SessionStatus.IDLE)]
+    clock.advance(1)
+    target.execute(RestartSessionsRequest())
+    bus = FakeBus()
+    sweep = SweepObligationsUseCase(
+        FakeRecords(),
+        FakeRegistry([_session(status=SessionStatus.IDLE)]),
+        health,
+        FakeConfig(TimeoutSettings()),
+        bus,
+        SweepClock(clock.at),
+        SweepGit(),
+        Path("/gate"),
+        "acme-shop",
+    )
+    sweep.execute(SweepObligationsRequest())
+
+    # Assert
+    assert target._stop.read() is None
+    keys = {problem.key for problem in health.problems()}
+    assert "session-restart-limit:po" in keys
     assert [command for command in bus.commands if command.__class__.__name__ == "OpenEscalationCommand"]
 
 

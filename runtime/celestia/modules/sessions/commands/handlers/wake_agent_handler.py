@@ -216,7 +216,7 @@ class WakeAgentHandler:
         """True while the deaf key is still in `registry/health.json`; a read fault keeps the guard."""
         try:
             return any(problem.key == f"{DEAF_SESSION_KEY}{agent_id}" for problem in self._health.problems())
-        except (FactoryError, OSError) as error:
+        except (FactoryError, OSError, ValueError) as error:
             logger.warning("%s: the health problems did not read: %r", agent_id, error)
             return True
 
