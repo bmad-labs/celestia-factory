@@ -17,6 +17,7 @@ from celestia.shared.domain.apis.clock_api import ClockApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
 from celestia.shared.domain.entities.config import TimeoutSettings
+from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.obligation import (
     ESCALATION,
     HEALTH,
@@ -86,6 +87,9 @@ class _State:
     login: frozenset[str]
     markers: Mapping[str, HealthProblem]
     sessions: tuple[Session, ...]
+    escalations: tuple[Escalation, ...]
+    closed_at: Mapping[str, datetime]
+    escalations_unreadable: bool
     opened: set[str]
 
 
@@ -147,8 +151,17 @@ class SweepObligationsUseCase:
         )
         by_key = {row.key: row for row in obligations}
         done = _done_actions(logs.get(OBLIGATIONS, ()))
-        actions = overdue_actions(obligations, done, settings, self._clock)
-        state = self._state(obligations, actions, sessions, settings)
+        escalations, unreadable = self._escalations()
+        closed_at = self._closed_at(escalations)
+        reopen = frozenset(
+            owner
+            for owner in closed_at
+            if not any(
+                escalation.is_open and _owner_of(escalation.request_id) == owner for escalation in escalations
+            )
+        )
+        actions = overdue_actions(obligations, done, settings, self._clock, reopen)
+        state = self._state(obligations, actions, sessions, settings, escalations, closed_at, unreadable)
         woken: list[str] = []
         for action in actions:
             row = by_key.get(action.key)
@@ -169,6 +182,9 @@ class SweepObligationsUseCase:
         actions: Sequence,
         sessions: Sequence[Session],
         settings: TimeoutSettings,
+        escalations: tuple[Escalation, ...],
+        closed_at: Mapping[str, datetime],
+        unreadable: bool,
     ) -> _State:
         """The one read of the health file and the registry's statuses that the owner escalation uses."""
         problems = self._problems()
@@ -192,8 +208,29 @@ class SweepObligationsUseCase:
                 if problem.key.startswith(RESTART_LIMIT_KEY)
             },
             sessions=tuple(sessions),
+            escalations=escalations,
+            closed_at=closed_at,
+            escalations_unreadable=unreadable,
             opened=set(),
         )
+
+    def _escalations(self) -> tuple[tuple[Escalation, ...], bool]:
+        """Every Escalation the log holds, and whether the read failed; a fault waits for the next loop."""
+        try:
+            return tuple(escalations_from(self._records.records(ESCALATIONS))), False
+        except (FactoryError, KeyError, OSError, ValueError) as error:
+            logger.warning("%s did not read; the owner question waits: %s", ESCALATIONS, error)
+            return (), True
+
+    def _closed_at(self, escalations: Sequence[Escalation]) -> dict[str, datetime]:
+        """The newest closed obligation question of each owner, so a new episode gets a new id."""
+        closed: dict[str, datetime] = {}
+        for escalation in escalations:
+            owner = _owner_of(escalation.request_id)
+            if owner is None or escalation.closed is None:
+                continue
+            closed[owner] = max(closed.get(owner, escalation.opened_at), escalation.opened_at)
+        return closed
 
     def _plan_present(self) -> bool:
         """True when `staging`'s head holds the plan; a read fault counts as present, so it rings nobody."""
@@ -257,7 +294,7 @@ class SweepObligationsUseCase:
             ),
             key=lambda candidate: candidate.key,
         )
-        self._ask(
+        opened = self._ask(
             row.owner,
             rows,
             self._cause(row.owner, state),
@@ -267,16 +304,22 @@ class SweepObligationsUseCase:
             names,
             state,
         )
-        self._write_overdue(row, action, now)
+        if opened:
+            # The row's own record says its escalation was asked; an open question that named it counts.
+            self._write_overdue(row, action, now)
 
     def _ask_limits(self, state: _State, now: datetime, names: Mapping[str, str]) -> None:
-        """A restart-limit marker with no overdue row still asks its owner once (D31)."""
+        """A restart-limit marker asks its owner once, naming the owner's rows when it has any (D31)."""
         escalated = {row.owner for row in state.rows if row.key in state.escalating}
         for agent, marker in state.markers.items():
             if agent in escalated:
                 continue
+            rows = sorted(
+                (row for row in state.rows if row.owner == agent and row.key in state.overdue),
+                key=lambda row: row.key,
+            )
             try:
-                self._ask(agent, (), self._cause(agent, state), marker, None, now, names, state)
+                self._ask(agent, rows, self._cause(agent, state), marker, None, now, names, state)
             except Exception as error:  # noqa: BLE001 -- one owner never stops the sweep
                 logger.warning("%s: the owner question failed: %r", agent, error)
 
@@ -290,14 +333,20 @@ class SweepObligationsUseCase:
         now: datetime,
         names: Mapping[str, str],
         state: _State,
-    ) -> None:
-        """Open the owner's one question, unless one is already open or this pass already asked it."""
+    ) -> bool:
+        """Open the owner's one question, unless it is already open; True when this pass asked it."""
         episode = (
             f"{rows[0].key[:12]}:{rows[0].opened_at:%Y%m%d%H%M}" if rows else f"{marker.since:%Y-%m-%dT%H}"
         )
+        closed = state.closed_at.get(owner)
+        if closed is not None:
+            # A new episode after the last question closed needs its own id, or the row set reuses it.
+            episode = f"{episode}:{closed:%Y%m%dT%H%M%S}"
         request_id = request_key(f"owner:{owner}:{episode}", "escalation")
-        if request_id in state.opened or self._owner_question_open(owner):
-            return
+        if request_id in state.opened:
+            return True
+        if self._owner_question_open(owner, state):
+            return False
         state.opened.add(request_id)
         display = self._display_name(names, owner)
         self._bus.execute(
@@ -315,6 +364,7 @@ class SweepObligationsUseCase:
                 story_id=rows[0].story_id if rows else None,
             )
         )
+        return True
 
     def _owner_question(self, display: str, rows: Sequence[Obligation], cause: str | None) -> str:
         """The question names every overdue row the one issue covers, and the cause the runner knows."""
@@ -386,17 +436,14 @@ class SweepObligationsUseCase:
                 return cause
         return CLAUDE_LOGIN if owner in state.login else None
 
-    def _owner_question_open(self, owner: str) -> bool:
+    def _owner_question_open(self, owner: str, state: _State) -> bool:
         """True while an obligation Escalation of this owner is open; a read fault waits for the loop."""
-        prefix = f"{OWNER_ESCALATION_KEY}{owner}:"
-        try:
-            records = self._records.records(ESCALATIONS)
-        except (FactoryError, KeyError, OSError, ValueError) as error:
-            logger.warning("%s did not read; the owner question waits: %s", ESCALATIONS, error)
+        if state.escalations_unreadable:
             return True
+        prefix = f"{OWNER_ESCALATION_KEY}{owner}:"
         return any(
             escalation.is_open and escalation.request_id.startswith(prefix)
-            for escalation in escalations_from(records)
+            for escalation in state.escalations
         )
 
     def _maintain_health(
@@ -468,6 +515,14 @@ class SweepObligationsUseCase:
 
     def _display_name(self, names: Mapping[str, str], agent_id: str) -> str:
         return names.get(agent_id, agent_id)
+
+
+def _owner_of(request_id: str) -> str | None:
+    """The owner an obligation Escalation's request id names, or None for another question."""
+    if not request_id.startswith(OWNER_ESCALATION_KEY):
+        return None
+    owner = request_id.removeprefix(OWNER_ESCALATION_KEY).split(":", 1)[0]
+    return owner or None
 
 
 def _row_state(key: str) -> str:

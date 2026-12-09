@@ -586,6 +586,51 @@ def test_should_write_one_deaf_session_problem_when_no_rung_ever_lands(caplog):
     assert caplog.text.count("reached no rung") == 1
 
 
+def test_should_report_again_when_a_new_item_set_replaces_a_cleared_deaf_cycle():
+    # Arrange: set A fails every rung, reports, and the runner clears the key.
+    clock, health = Clock(), FakeHealth()
+    records = _records()
+    target = _handler(
+        socket=False,
+        doorbell=FakeDoorbell(NO_BELL),
+        tmux=FakeTmux(prompt="❯ half a question"),
+        records=records,
+        clock=clock,
+        health=health,
+    )
+    target.execute(WakeAgentCommand("po"))
+    clock.advance(600)
+    target.execute(WakeAgentCommand("po"))
+    health.remove("deaf-session:po")
+
+    # Act: set B arrives and stays unproven past `deaf_wake_min`.
+    records.append(
+        inbox_log("po"),
+        Record.create("architect", "inbox.item", "architect:inbox:item-9", {**ITEM}, NOW),
+    )
+    target.execute(WakeAgentCommand("po"))
+    clock.advance(600)
+    target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert health.added == ["deaf-session:po", "deaf-session:po"]
+    assert "deaf-session:po" in health.open
+
+
+def test_should_keep_the_deaf_session_problem_when_the_agent_status_is_unknown():
+    # Arrange
+    health = FakeHealth()
+    health.add("deaf-session:po", "po is idle", NOW)
+    target = _handler(agents=FakeAgents(None), health=health)
+
+    # Act
+    target.execute(WakeAgentCommand("po"))
+
+    # Assert
+    assert health.open != {}
+    assert health.removed == []
+
+
 def test_should_type_nothing_when_the_agent_is_held():
     # Arrange
     tmux = FakeTmux()

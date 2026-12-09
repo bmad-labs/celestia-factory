@@ -37,6 +37,7 @@ from celestia.shared.domain.rules.restart_limits import (
     stuck_due,
 )
 from celestia.shared.domain.rules.shutdown_notice import shutdown_notice
+from celestia.shared.domain.types.health_problem import HealthProblem
 from celestia.shared.domain.types.session_verdict import EndReason
 from celestia.utils.factory_error import FactoryError
 
@@ -157,7 +158,17 @@ class RestartOnSignalUseCase:
         """
         now = self._now()
         settings = self._settings()
-        deaf_since = self._deaf_since()
+        problems = self._health_problems()
+        deaf_since = {
+            problem.key.removeprefix(DEAF_SESSION_KEY): problem.since
+            for problem in problems
+            if problem.key.startswith(DEAF_SESSION_KEY)
+        }
+        limit_markers = {
+            problem.key.removeprefix(RESTART_LIMIT_KEY)
+            for problem in problems
+            if problem.key.startswith(RESTART_LIMIT_KEY)
+        }
         control = self._control()
         sessions = self._sessions()
         if sessions is None:
@@ -167,6 +178,9 @@ class RestartOnSignalUseCase:
             # A session that ended kept its key; the next entry with this id must not inherit it.
             self._clear_deaf(agent)
             deaf_since.pop(agent)
+        for agent in limit_markers - live_ids:
+            # A marker whose session ended mid-run would ask the owner for the rest of the health TTL.
+            self._clear_limit(agent)
         for entry in sessions:
             if record is not None and record.session(entry.agent_id) is not None:
                 continue
@@ -256,15 +270,21 @@ class RestartOnSignalUseCase:
         self._limit_written.add(agent)
 
     def _recover(self, entry: Session) -> None:
-        """A healthy session drops its stuck clock, its deaf key and a stale restart-limit marker."""
+        """A healthy session drops its stuck clock, its restart count, its deaf key and the marker."""
         agent = entry.agent_id
         self._stuck_since.pop(agent, None)
+        self._stuck_restarts.pop(agent, None)
         self._limit_written.discard(agent)
         self._clear_deaf(agent)
+        self._clear_limit(agent)
+
+    def _clear_limit(self, agent_id: str) -> None:
+        """The restart limit is not in force for this session: drop its marker and its written flag."""
+        self._limit_written.discard(agent_id)
         try:
-            self._health.remove(f"{RESTART_LIMIT_KEY}{agent}")
+            self._health.remove(f"{RESTART_LIMIT_KEY}{agent_id}")
         except (FactoryError, OSError) as error:
-            logger.warning("%s: the restart-limit problem did not clear: %r", agent, error)
+            logger.warning("%s: the restart-limit problem did not clear: %r", agent_id, error)
 
     def _clear_deaf(self, agent_id: str) -> None:
         """The session is not deaf: no unacked work, no live process, guarded, or no longer idle."""
@@ -277,12 +297,12 @@ class RestartOnSignalUseCase:
         """This process holds no restart count, so a marker from the previous Factory start is stale."""
         if self._markers_cleared:
             return
-        self._markers_cleared = True
         try:
             problems = self._health.problems()
         except (FactoryError, KeyError, OSError, ValueError) as error:
             logger.warning("registry/health.json did not read; the restart markers stay: %s", error)
             return
+        self._markers_cleared = True
         for problem in problems:
             if problem.key.startswith(RESTART_LIMIT_KEY):
                 self._write(lambda key=problem.key: self._health.remove(key))
@@ -311,18 +331,13 @@ class RestartOnSignalUseCase:
             logger.warning("factory.toml did not read; the stuck-session restart waits: %s", error)
             return None
 
-    def _deaf_since(self) -> dict[str, datetime]:
-        """Each agent with an open `deaf-session` problem, and when it opened; a read fault counts none."""
+    def _health_problems(self) -> tuple[HealthProblem, ...]:
+        """The open health problems; a read fault counts none and the next tick reads again."""
         try:
-            problems = self._health.problems()
+            return tuple(self._health.problems())
         except (FactoryError, KeyError, OSError, ValueError) as error:
-            logger.warning("registry/health.json did not read; no deaf session is counted: %s", error)
-            return {}
-        return {
-            problem.key.removeprefix(DEAF_SESSION_KEY): problem.since
-            for problem in problems
-            if problem.key.startswith(DEAF_SESSION_KEY)
-        }
+            logger.warning("registry/health.json did not read; no stuck session is counted: %s", error)
+            return ()
 
     def _control(self) -> ControlState:
         """The User's switches; a `control.json` that does not read counts the Factory as running."""

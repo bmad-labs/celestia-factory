@@ -429,6 +429,45 @@ def test_should_escalate_once_when_escalate_after_min_passed():
     assert [(action.kind, action.attempt) for action in actions] == [("escalation", 2)]
 
 
+def test_should_offer_the_escalation_again_when_the_owner_question_closed():
+    # Arrange
+    opened_at = NOW - timedelta(minutes=90)
+    row = _obligation(opened_at, NOW - timedelta(minutes=60))
+    clock = FakeClock(
+        NOW,
+        {
+            opened_at: timedelta(minutes=90),
+            NOW - timedelta(minutes=60): timedelta(minutes=60),
+        },
+    )
+    done = {
+        row.key: [
+            _record(
+                "runner", "obligation.overdue", "ring:1", {"action": "rering"}, NOW - timedelta(minutes=3)
+            ),
+            _record(
+                "runner", "obligation.overdue", "ring:2", {"action": "rering"}, NOW - timedelta(minutes=2)
+            ),
+            _record(
+                "runner", "obligation.overdue", "health", {"action": "health"}, NOW - timedelta(minutes=2)
+            ),
+            _record(
+                "runner",
+                "obligation.overdue",
+                "escalation",
+                {"action": "escalation"},
+                NOW - timedelta(minutes=1),
+            ),
+        ]
+    }
+
+    # Act
+    actions = overdue_actions((row,), done, SETTINGS, clock, frozenset({row.owner}))
+
+    # Assert
+    assert [(action.kind, action.attempt) for action in actions] == [("escalation", 2)]
+
+
 def test_should_not_count_sleep_toward_a_deadline():
     # Arrange
     opened_at = NOW - timedelta(minutes=30)
