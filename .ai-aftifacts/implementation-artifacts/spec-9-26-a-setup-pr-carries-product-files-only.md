@@ -208,15 +208,16 @@ commit. The sync's merged-PR probe accepted only a PR whose **base** was `stagin
 `SyncStagingHandler._merged_pr` asked only when `worktrees.json` still held the Story's branch. With no
 `done` and no `merged`, the Story stayed `validating` and held the Lab.
 
-The fix is at `a40a383c`:
+The fix is at `41fcad2b`:
 
 - `GitHubApi.pull_for_commit(sha, base=STAGING_BRANCH)` takes the PR's base. The default keeps the
-  readiness grade on `staging`; `GitHubGhApi` filters the associated PRs by that base, and at one merge
-  time prefers a `setup/` head.
+  readiness grade on `staging`; `GitHubGhApi` filters the associated PRs by that base, and prefers a
+  `setup/` head before choosing the newest merge.
 - `SyncStagingHandler._merged_pr` asks with `base=MAIN_BRANCH`. The Story's own branch comes from
-  `worktrees.json`, or the newest `branch.pushed` for the Story when that file holds no entry; a PR
-  closes the Story only when its head equals that branch. No recorded branch closes nothing, so another
-  Story's Setup PR cannot answer for this one.
+  `worktrees.json`, or the newest `branch.pushed` for the Story when that file holds no entry. A PR
+  closes the Story when its head equals that branch, or when its head SHA is one the Story pushed, so a
+  renamed head, a newer push of another branch, or a stale worktree entry does not hide the merge. No
+  recorded branch closes nothing, so another Story's Setup PR cannot answer for this one.
 - A `worktrees.json` read fault (`readable` False) skips the PR proof for that sync. A Story already
   `merged` skips the probe.
 
@@ -232,12 +233,15 @@ Tests, written and run red before the fix:
 | `test_should_not_take_a_merged_pr_into_staging_for_a_setup_story` | same |
 | `test_should_skip_the_merged_pr_probe_when_worktrees_json_did_not_read` | same |
 | `test_should_skip_the_merged_pr_probe_when_the_run_is_already_merged` | same |
-| `test_should_prefer_the_setup_head_when_two_merged_prs_share_a_merge_time` | `shared/api/impl/test_github_gh_api.py` |
+| `test_should_take_the_merged_pr_when_its_head_branch_was_renamed_after_the_push` | same |
+| `test_should_take_the_merged_pr_when_a_newer_push_names_another_branch` | same |
+| `test_should_take_the_merged_pr_when_the_worktree_record_is_stale` | same |
+| `test_should_choose_the_setup_head_over_a_later_pr_when_both_name_the_commit` | `shared/api/impl/test_github_gh_api.py` |
 | `test_should_ask_for_the_staging_base_when_the_readiness_grade_reads_the_pull` | `modules/delivery/usecases/test_grade_readiness_usecase.py` |
 
-Gates at `a40a383c`, in `AGENTS.md` section 9 order:
+Gates at `41fcad2b`, in `AGENTS.md` section 9 order:
 
 1. `ruff format --check` — `1186 files already formatted`.
 2. `ruff check` — `All checks passed!`.
-3. `pytest` — `7478 passed in 542.22s`.
+3. `pytest` — `7481 passed in 487.99s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.

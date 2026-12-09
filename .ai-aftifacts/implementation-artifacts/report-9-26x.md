@@ -96,3 +96,33 @@ New tests:
 2. `ruff check` — `All checks passed!`.
 3. `pytest` — `7478 passed in 542.22s`.
 4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
+
+## Round 3 (blind r2)
+
+Fix at `41fcad2b`, after the blind review of `f157bb21`. The four new rows ran red (`4 failed`) before
+the code.
+
+- **Medium — a branch-name mismatch left a merged Story `validating`.** `_merged_pr` also accepts the PR
+  when `state.head_sha` is one of the SHAs in the Story's `branch.pushed` records. Three tests cover a
+  renamed PR head, a newer push of another branch, and a stale `worktrees.json` entry.
+- **Medium — a later non-setup PR still won.** `pull_for_commit` filters to `setup/` heads before it
+  chooses the newest merge, so an earlier Setup PR answers for the commit even when another PR merged
+  later. The test uses distinct merge times.
+- **Lows — the pushed-time annotation and the docstring.** The map is annotated with the record's `str`
+  time, and the docstring now says the range starts at the run's `sha`, the branch tip at `validating`.
+
+New tests:
+
+| Test | File |
+| --- | --- |
+| `test_should_take_the_merged_pr_when_its_head_branch_was_renamed_after_the_push` | `modules/delivery/commands/handlers/test_sync_staging_handler.py` |
+| `test_should_take_the_merged_pr_when_a_newer_push_names_another_branch` | same |
+| `test_should_take_the_merged_pr_when_the_worktree_record_is_stale` | same |
+| `test_should_choose_the_setup_head_over_a_later_pr_when_both_name_the_commit` | `shared/api/impl/test_github_gh_api.py` |
+
+## Gates at `41fcad2b`
+
+1. `ruff format --check` — `1186 files already formatted`.
+2. `ruff check` — `All checks passed!`.
+3. `pytest` — `7481 passed in 487.99s`.
+4. `node --test "installer/**/test_*.mjs"` — `37 pass`, `0 fail`.
