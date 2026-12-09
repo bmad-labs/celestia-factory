@@ -842,6 +842,38 @@ def test_should_open_a_second_plan_escalation_when_a_new_session_reopens_the_row
     assert commands[0].request_id != commands[1].request_id
 
 
+def test_should_ring_the_po_when_a_clear_starts_a_new_session_id():
+    # Arrange: `/clear` rebinds the registry id; only the pre-clear session has a logged start.
+    old = NOW - timedelta(hours=3)
+    clear = NOW - timedelta(minutes=20)
+    pre_clear_push = Record.create(
+        "po",
+        "branch.pushed",
+        "push:pre-clear",
+        {"branch": "plan/epic-4", "sha": SHA},
+        old + timedelta(hours=1),
+    )
+    records = FakeRecords(
+        {
+            "agents/po/sessions.jsonl": [_po_session(old, session_id="sid-a")],
+            "pushes.jsonl": [pre_clear_push],
+        }
+    )
+    po = make_session("po", Role.PO, "sid-b", 1001, last_stop_at=clear)
+    clock = FakeClock(NOW, {clear: timedelta(minutes=20)})
+    target = _target(records, clock, sessions=[po], git=FakeGit(tree=()))
+
+    # Act
+    answer = target.execute(SweepObligationsRequest())
+
+    # Assert
+    [overdue] = [record for record in _overdue_records(records) if record.fields["obligation"] == PLAN_KEY]
+    assert (overdue.fields["owner"], overdue.fields["action"]) == ("po", "rering")
+    assert overdue.fields["opened_by"] == records.paths["agents/po/sessions.jsonl"][0].id
+    assert len(_inbox(records, "po")) == 1
+    assert answer.to_data() == {"woken": ["po"]}
+
+
 def _unacked_item(at: datetime, item_id: str = "unacked", summary_text: str = "Work waits") -> Record:
     return Record.create(
         "runner",

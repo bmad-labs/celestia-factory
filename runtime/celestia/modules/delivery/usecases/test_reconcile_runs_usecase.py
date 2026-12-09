@@ -141,8 +141,9 @@ def _case(
     home=None,
     requests=(),
     execute_request=None,
+    records=None,
 ):
-    records = WindowRecords(runs)
+    records = records or WindowRecords(runs)
     for record in requests:
         records.paths.setdefault(REQUESTS_LOG, []).append(record)
     if registry_error is not None:
@@ -457,6 +458,11 @@ def test_should_park_on_the_next_pass_when_the_park_move_append_fails(caplog):
     # Act
     with caplog.at_level(logging.WARNING):
         case.run()
+
+    # Assert: no park command for a move that was not written.
+    assert ParkStoryCommand(STORY, LAB) not in case.bus.commands
+
+    # Act: the next pass writes the move and sends the park once.
     case.run()
 
     # Assert
@@ -467,7 +473,53 @@ def test_should_park_on_the_next_pass_when_the_park_move_append_fails(caplog):
     ]
     items = [record for path, record in case.records.appended if path.endswith("inbox.jsonl")]
     assert (len(moves), len(items)) == (1, 1)
+    assert case.bus.commands.count(ParkStoryCommand(STORY, LAB)) == 1
     assert "the disk is full" in caplog.text
+
+
+class FoldingNoticeStore(WindowRecords):
+    """The window store whose notice lookup misses and whose append folds an existing record."""
+
+    def __init__(self, runs, folded):
+        super().__init__(runs)
+        self._folded = folded
+
+    def append(self, path, record):
+        if path == "agents/delivery-manager/inbox.jsonl":
+            return self._folded
+        return super().append(path, record)
+
+    def find_by_request_id(self, path, request_id):
+        if path == "agents/delivery-manager/inbox.jsonl":
+            return None
+        return super().find_by_request_id(path, request_id)
+
+
+def test_should_park_when_the_notice_append_folds_an_existing_item():
+    # Arrange: the lookup misses but the store folds the keyed notice, so it is already written.
+    folded = Record.create(
+        "runner",
+        "inbox.item",
+        "already:written",
+        {"to": "delivery-manager", "item": "notice", "ref": "claim", "summary": "already rung"},
+        datetime(2026, 11, 3, 8, 0, tzinfo=UTC),
+    )
+    runs = {f"runs/{STORY}/state.jsonl": [_run(STORY, "claimed")]}
+    records = FoldingNoticeStore(runs, folded)
+    case = _case(runs, bus=HoldingBus(), records=records)
+
+    # Act
+    case.run()
+
+    # Assert: the park proceeds and no second wake is sent for the folded notice.
+    moves = [
+        record
+        for path, record in records.appended
+        if path == f"runs/{STORY}/state.jsonl" and record.fields.get("to") == "parked"
+    ]
+    assert len(moves) == 1
+    assert ParkStoryCommand(STORY, LAB) in case.bus.commands
+    assert WakeAgentCommand("delivery-manager", "notice") not in case.bus.commands
 
 
 def test_should_leave_the_claim_when_the_park_record_cannot_be_read(caplog):
