@@ -223,3 +223,10 @@ Build commit `7d1a776dde9af4498ce32842b9562a227906e7c7`. A blocked, waiting or b
 deaf key, clock and count; a failed health read changes nothing; the owner episode uses the newest close
 by log order, parsed or damaged. Gates: `ruff format --check` 1182 files; `ruff check` clean; `pytest`
 7353 passed in 522.10 s; `node --test` 37 pass. `TC-9.23-01` — NOT RUN.
+
+### Round 8
+
+Build commit `741127fc0f46f824edf1af5d8afe5637706e959f`. The restart count resets on a `BUSY` status, an
+ack, or confirmed healthy time only, so a new item that clears the deaf key no longer re-arms the cap;
+a restart notice id carries the session's run start. Gates: `ruff format --check` 1182 files;
+`ruff check` clean; `pytest` 7356 passed in 535.18 s; `node --test` 37 pass. `TC-9.23-01` — NOT RUN.
