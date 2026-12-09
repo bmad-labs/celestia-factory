@@ -31,7 +31,9 @@ from celestia.modules.sessions.commands.epic_restart_command import EpicRestartC
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
-from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeStops
+from celestia.modules.sessions.usecases.fakes import FakeEpicRestarts, FakeProcess, FakeStops
+from celestia.modules.story.models.requests.set_run_state_request import SetRunStateRequest
+from celestia.modules.story.usecases.set_run_state_usecase import SetRunStateUseCase
 from celestia.modules.talk.commands.ensure_lab_channel_command import EnsureLabChannelCommand
 from celestia.modules.talk.commands.handlers.ensure_lab_channel_handler import (
     EnsureLabChannelHandler,
@@ -1281,6 +1283,85 @@ def test_should_send_no_plan_tree_refresh_when_the_merge_is_refused(tmp_path):
     assert refreshes == []
 
 
+def test_should_log_and_keep_the_merge_when_the_plan_tree_refresh_is_refused(tmp_path, caplog):
+    # Arrange: a refresh fault is maintenance, so the merge still answers accepted.
+    files = [(PLAN_INDEX, REVISED_PLAN)]
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, APPROVED_PLAN),
+        head_files=files,
+        make_github=lambda state: LandingGitHub(state, tmp_path / "origin.git", files, tmp_path / "landed"),
+    )
+    _seed_plan_verdict(world, world.head)
+
+    def refuse(command):
+        raise FactoryError(ErrorCode.UNKNOWN, "the fetch was refused")
+
+    world.bus.register(SyncStagingCommand, refuse)
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        result = world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert result.to_data()["state"] == "accepted"
+    assert "the fetch was refused" in caplog.text
+
+
+def test_should_claim_the_merged_story_after_the_plan_pr_merge(tmp_path):
+    # Arrange: J5's first claim reads gate/merge, which the merge must have refreshed.
+    spec_text = "---\ntitle: Export invoices\nstatus: ready-for-dev\n---\n"
+    files = [(PLAN_INDEX, REVISED_PLAN), (QUICK_SPEC, spec_text)]
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, APPROVED_PLAN),
+        head_files=files,
+        make_github=lambda state: LandingGitHub(state, tmp_path / "origin.git", files, tmp_path / "landed"),
+    )
+    _seed_plan_verdict(world, world.head)
+    handler = SyncStagingHandler(
+        world.git,
+        FakeAppToken(),
+        str(world.origin),
+        world.gate,
+        world.records,
+        world.snapshots,
+        world.health,
+        world.bus,
+        YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+    world.bus.register(SyncStagingCommand, handler.execute)
+    target = SetRunStateUseCase(
+        world.git,
+        world.gate,
+        YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
+        world.records,
+        world.snapshots,
+        world.bus,
+        world.github,
+        FakeEpicRestarts(),
+        lambda: NOW,
+    )
+    claim = SetRunStateRequest.from_params(
+        {
+            "request_id": "delivery-manager:run:3-1:claimed",
+            "story_id": "3-1",
+            "to": "claimed",
+            "lab_id": "lab-1",
+        },
+        Caller("delivery-manager", Role.DELIVERY_MANAGER),
+    )
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+    presented = target.execute(claim)
+
+    # Assert
+    assert presented.to_data()["to"] == "claimed"
+    [move] = world.records.records("runs/3-1/state.jsonl")
+    assert move.fields["sha"]
+
+
 def test_should_open_one_health_problem_when_a_storys_depends_on_changed_in_the_plan(tmp_path):
     # Arrange
     world = _world(
@@ -1818,12 +1899,28 @@ def test_should_reconcile_the_blueprint_drift_when_the_plan_merge_is_replayed(tm
         state="MERGED",
         merged_at="2026-11-02T08:59:00Z",
     )
+    handler = SyncStagingHandler(
+        world.git,
+        FakeAppToken(),
+        str(world.origin),
+        world.gate,
+        world.records,
+        world.snapshots,
+        world.health,
+        world.bus,
+        YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+    world.bus.register(SyncStagingCommand, handler.execute)
 
     # Act
     world.target.execute(_request(sha=world.head, work_unit="epic-5"))
 
     # Assert
     assert "blueprint:drift" not in world.health.open
+    # The replay heals a crash between the merge and the refresh: the new tree holds the merged plan.
+    assert world.git.file_at(world.gate / "merge", "HEAD", PLAN_INDEX) == _grade_plan(
+        section_hash(BLUEPRINT_TEXT, "login")
+    )
 
 
 def test_should_keep_the_live_drift_when_a_replay_names_an_older_sha(tmp_path):

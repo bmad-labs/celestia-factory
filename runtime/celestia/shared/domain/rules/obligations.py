@@ -28,6 +28,7 @@ from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.decision import DECISION, DECISIONS_LOG, PLAN_SUBJECTS
 from celestia.shared.domain.rules.escalation import escalations_from
 from celestia.shared.domain.rules.health_digest import (
     DELIVERY_MANAGER,
@@ -44,12 +45,7 @@ logger = logging.getLogger(__name__)
 
 PUSHES = "pushes.jsonl"
 ESCALATIONS = "escalations.jsonl"
-DECISIONS = "decisions.jsonl"
 BRANCH_PUSHED = "branch.pushed"
-DECISION = "decision.recorded"
-SPLIT = "split"
-NEW_EPIC = "new-epic"
-PLAN_SUBJECTS = frozenset({SPLIT, NEW_EPIC})
 PLAN_PREFIX = PLAN_BRANCH_PREFIX
 BUILD_RESULT = "run.build-result"
 HOLDOUT_RESULT = "holdout.result"
@@ -66,7 +62,7 @@ SETTLED_BY: Mapping[str, tuple[str, ...]] = {
     "parked": ("a run.state-changed move", "an Escalation on the Story"),
     "plan": (
         "a branch.pushed on a plan/ branch",
-        f"a decision.recorded with subject {SPLIT} or {NEW_EPIC}",
+        f"a decision.recorded with subject {' or '.join(PLAN_SUBJECTS)}",
     ),
 }
 
@@ -513,7 +509,7 @@ def _plan_settled(records_by_log: Mapping[str, Sequence[Record]], since: datetim
             at = _moment(record.time)
             if at is not None and at >= since:
                 return True
-    for record in records_by_log.get(DECISIONS, ()):
+    for record in records_by_log.get(DECISIONS_LOG, ()):
         if record.kind == DECISION and record.fields.get("subject") in PLAN_SUBJECTS:
             at = _moment(record.time)
             if at is not None and at >= since:
