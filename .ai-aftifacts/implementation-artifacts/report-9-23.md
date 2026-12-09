@@ -108,3 +108,23 @@ Deviations and notes:
 Gates, from the worktree root: `ruff format --check` 1182 files already formatted; `ruff check` All
 checks passed; `pytest` 7329 passed in 454.60 s; `node --test "installer/**/test_*.mjs"` 37 pass, 0
 fail.
+
+## Round 3
+
+Build commit: `b85442b2bc4172c271af94ec0df8a8fd3b21c0ea`, on top of round 2 (`a831ee26`). Closes edge-r2
+F1-F5, gap-r2 M1-M2 and blind-r2 rows 1-2. Every fix ran red on its mutant, then green at the head.
+
+| Row | Fix | Test / red on mutant |
+| --- | --- | --- |
+| F1 | A new item set re-arms `_reported`, so the key a restart cleared is rebuilt. | `test_should_report_again_when_a_new_item_set_replaces_a_cleared_deaf_cycle`: `['deaf-session:po'] == [..., ...]` |
+| F2 | `_recover` resets `_stuck_restarts`, so a recovered session gets a second episode. | `test_should_give_a_recovered_session_a_second_restart_episode`: `NoneType.sessions` |
+| F3 | `_ask_limits` names the owner's overdue rows; `_ask` returns whether it asked, and a row records its escalation only then. | `test_should_name_the_overdue_rows_when_the_restart_limit_opens_the_question`; `test_should_not_record_the_escalation_when_an_owner_question_is_already_open` |
+| F4 | A marker whose Agent is not in the registry is cleared on the tick. | `test_should_clear_the_restart_limit_marker_of_a_session_that_ended_mid_run` |
+| F5 | `_markers_cleared` is set after the read, so one fault does not disable the start clear. | `test_should_clear_the_restart_markers_after_a_health_read_fault` |
+| M1 | The liveness guard is pinned with one unacked item. | `test_should_not_restart_a_dead_session_that_still_has_an_unacked_item`: a `signal-restart` step when the guard is removed |
+| M2 | The `_clear_deaf` in `_recover` is pinned with a busy session and an unacked item. | `test_should_clear_the_deaf_key_when_a_busy_session_is_working_again` |
+| blind 1 | A closed owner question reopens: `overdue_actions` takes a `reopen` set, and the episode carries the close time. | `test_should_open_a_new_owner_question_when_the_first_is_closed_and_the_rows_stay_overdue`: no second command; `test_should_offer_the_escalation_again_when_the_owner_question_closed` |
+| blind 2 | Only a known non-idle status clears the deaf key; an unknown `claude agents` status keeps it. | `test_should_keep_the_deaf_session_problem_when_the_agent_status_is_unknown` |
+
+Gates, from the worktree root: `ruff format --check` 1182 files already formatted; `ruff check` All
+checks passed; `pytest` 7339 passed in 443.94 s; `node --test "installer/**/test_*.mjs"` 37 pass, 0 fail.

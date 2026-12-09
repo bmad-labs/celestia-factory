@@ -191,3 +191,12 @@ The deaf clock starts at the first attempt. The owner question names every overd
 `stuck_cause` answers. Tests: 49 wake, 38 restart, 46 sweep, 309 in the touched modules. Gates:
 `ruff format --check` 1182 files; `ruff check` clean; `pytest` 7329 passed in 454.60 s; `node --test`
 37 pass. `TC-9.23-01` — NOT RUN.
+
+### Round 3
+
+Build commit `b85442b2bc4172c271af94ec0df8a8fd3b21c0ea`. A closed owner question reopens while its rows
+are still overdue, with a new episode key; the marker question names the rows; a new item set re-arms the
+one-report guard; an unknown `claude agents` status keeps the deaf key; recovery resets the restart
+count, clears an ended session's marker, and retries the start clear after a health fault. Gates:
+`ruff format --check` 1182 files; `ruff check` clean; `pytest` 7339 passed in 443.94 s; `node --test`
+37 pass. `TC-9.23-01` — NOT RUN.
