@@ -49,6 +49,9 @@ class TimeoutSettings:
     escalate_after_min: int = 30
     claim_wait_min: int = 10
     plan_wait_min: int = 15
+    deaf_wake_min: int = 10
+    blocked_session_restart_min: int = 10
+    session_restart_cap: int = 2
 
 
 @dataclass(frozen=True)

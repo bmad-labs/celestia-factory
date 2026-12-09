@@ -434,6 +434,18 @@ def test_should_hide_the_commit_trailer_when_any_role_settings_file_renders(temp
     assert result["attribution"] == {"commit": "", "pr": "", "sessionUrl": False}
 
 
+@pytest.mark.parametrize("template", sorted(TEMPLATES.glob("*.json")), ids=lambda path: path.stem)
+def test_should_disable_the_feedback_survey_when_any_role_settings_render(template):
+    # Arrange
+    text = template.read_text()
+
+    # Act
+    result = render_settings(text, HOME, "n-1", template.stem, template.stem)
+
+    # Assert
+    assert result["env"]["CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY"] == "1"
+
+
 @pytest.mark.parametrize("role", (*SHARED_ROLES, Role.VALIDATOR))
 def test_should_hold_a_permission_request_hook_when_any_role_settings_render(role):
     # Arrange

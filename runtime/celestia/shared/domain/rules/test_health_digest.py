@@ -18,6 +18,7 @@ from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.health_digest import (
     BLOCKED_SESSION,
     CLAUDE_LOGIN,
+    DEAF_SESSION,
     DELIVERY_MANAGER,
     DEPENDENCY_CHANGED,
     DEPENDENCY_KEY,
@@ -549,6 +550,29 @@ def test_should_not_report_the_claude_login_key_as_a_health_problem():
     assert found == (
         Problem(CLAUDE_LOGIN, "claude-login", "Claude Code is not logged in"),
         Problem(HEALTH_PROBLEM, "sync:main-staging", "main does not merge into staging"),
+    )
+
+
+def test_should_report_a_deaf_session_problem_as_the_deaf_session_check():
+    # Arrange
+    open_problems = [
+        HealthProblem(
+            "deaf-session:delivery-manager",
+            "delivery-manager is idle; its wake w-4 is still unproven after 10 minutes",
+            NOW,
+        )
+    ]
+
+    # Act
+    found = recorded_problems(open_problems)
+
+    # Assert
+    assert found == (
+        Problem(
+            DEAF_SESSION,
+            "delivery-manager",
+            "delivery-manager is idle; its wake w-4 is still unproven after 10 minutes",
+        ),
     )
 
 

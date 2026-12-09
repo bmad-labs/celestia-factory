@@ -26,6 +26,8 @@ RUNNER = "runner"
 DELIVERY_MANAGER = "delivery-manager"
 # The runner's login Escalation offers this choice: the User keeps the Factory paused until they resume.
 KEEP_PAUSED_OPTION = "Leave the Factory paused"
+# An obligation Escalation names its owner in its request id, so the answer can reach that owner (D31).
+OWNER_ESCALATION_KEY = "runner:obligation:owner:"
 # The outcome the watch writes when the User closed the issue by hand: the question ended unanswered.
 ISSUE_CLOSED = "issue closed on GitHub"
 # A GitHub issue title is read in the list, so the question is cut to one line the User sees whole.
@@ -76,6 +78,20 @@ def answered_by(opener: str) -> str:
     holds the id `runner`: an item for that id lands in a log nobody reads. The DM acts on the answer.
     """
     return DELIVERY_MANAGER if opener == RUNNER else opener
+
+
+def reply_target(opener: str, request_id: str) -> str:
+    """The Agent the User's answer reaches: the owner an obligation Escalation names, else `answered_by`.
+
+    The sweep keys an owner's question `runner:obligation:owner:<owner>:<episode>:escalation`, so the
+    owner is the first segment after the prefix and holds no colon. A question whose id is not that shape
+    keeps the old route, because the owner cannot be read from it.
+    """
+    if request_id.startswith(OWNER_ESCALATION_KEY):
+        owner = request_id.removeprefix(OWNER_ESCALATION_KEY).split(":", 1)[0]
+        if owner:
+            return owner
+    return answered_by(opener)
 
 
 def deadline_after(now: datetime, hours: int | None) -> datetime:

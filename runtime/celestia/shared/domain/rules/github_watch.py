@@ -13,7 +13,7 @@ from typing import Any
 
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
-from celestia.shared.domain.rules.escalation import answered_by
+from celestia.shared.domain.rules.escalation import reply_target
 from celestia.shared.domain.rules.inbox import ITEM, RUNNER, SUMMARY_LIMIT, summary
 from celestia.shared.domain.types.github_objects import IssueComment, PullReview, UserIssue
 
@@ -183,15 +183,16 @@ def silver_last_seen(
     )
 
 
-def reply_item(issue: int, comment: IssueComment, opener: str, now: datetime) -> Record:
+def reply_item(issue: int, comment: IssueComment, opener: str, now: datetime, request_id: str = "") -> Record:
     """One `inbox.item` of `user-reply`: the User's words in `text`, the comment link in `ref`.
 
     The request id names the comment, so a loop that re-reads it writes no second item. An edited body
-    keeps the same id, so the edit is no new item either. A question the runner asked goes to the DM: no
-    Agent holds the id `runner` (`answered_by`).
+    keeps the same id, so the edit is no new item either. An obligation Escalation's answer goes to its
+    owner, read from the escalation's `request_id`; any other runner question goes to the DM, because no
+    Agent holds the id `runner` (`answered_by`, D31).
     """
     fields = {
-        "to": answered_by(opener),
+        "to": reply_target(opener, request_id),
         "item": USER_REPLY,
         "ref": comment.url,
         "summary": summary(REPLY_HINT.format(issue=issue)),
