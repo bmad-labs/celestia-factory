@@ -9,7 +9,7 @@ from celestia.modules.delivery.usecases.grade_readiness_usecase import (
     GradeReadinessUseCase,
 )
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
-from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
+from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH, STAGING_BRANCH
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.types.github_objects import CheckRun, PullRequestState
 from celestia.shared.files.repositories.file_blueprint_repository import FileBlueprintRepository
@@ -106,14 +106,23 @@ class FakeStagingGitHub:
     read_error: Exception | None = None
     head: str = STAGING_SHA
     looked_up: list[str] = field(default_factory=list)
+    bases: list[str] = field(default_factory=list)
     checked: list[str] = field(default_factory=list)
     read: list[int] = field(default_factory=list)
 
-    def pull_for_commit(self, sha: str) -> int | None:
+    def pull_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> int | None:
         self.looked_up.append(sha)
+        self.bases.append(base)
         if self.pull_error is not None:
             raise self.pull_error
         return self.pull
+
+    def merged_pulls_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> tuple[int, ...]:
+        self.looked_up.append(sha)
+        self.bases.append(base)
+        if self.pull_error is not None:
+            raise self.pull_error
+        return () if self.pull is None else (self.pull,)
 
     def read_pr(self, number: int) -> PullRequestState:
         self.read.append(number)

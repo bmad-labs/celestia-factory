@@ -5,6 +5,7 @@ and decide when a digest is due. A problem is `(check, subject)`: the pair dedup
 later digest what is new.
 """
 
+import hashlib
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime
@@ -33,15 +34,23 @@ STALE_CLAIM = "stale-claim"
 STAGING_FAILING = "staging-failing"
 DEPENDENCY_CHANGED = "dependency-changed"
 BLOCKED_SESSION = "blocked-session"
+DEAF_SESSION = "deaf-session"
 HUNG_SESSION = "hung-session"
 DEPENDENCY_KEY = "plan:depends-on:"
+DEAF_SESSION_KEY = "deaf-session:"
+RESTART_LIMIT_KEY = "session-restart-limit:"
 DEPENDENCY_UNREADABLE = "plan:depends-on-unreadable"
 HEALTH_PROBLEM = "health-problem"
+CLAUDE_LOGIN = "claude-login"
+OBLIGATION_OVERDUE = "obligation-overdue"
+OBLIGATION_KEY = "runner:obligation:"
+REQUEST_ID_LIMIT = 128
 HEALTH_ITEM = "health"
 MESSAGE_ITEM = "message"
 RUNNER = "runner"
 EARLY_DIGEST_PREFIX = f"{RUNNER}:health-early:"
 DELIVERY_MANAGER = Role.DELIVERY_MANAGER.value
+OPERATIONS_DIRECTOR = Role.OPERATIONS_DIRECTOR.value
 DEV_AGENT = Role.DEV.value
 VALIDATOR_AGENT = Role.VALIDATOR.value
 BUILD_RESULT = "run.build-result"
@@ -303,15 +312,29 @@ def failing_checks(checks: Iterable[CheckRun]) -> tuple[Problem, ...]:
 
 
 def recorded_problems(problems: Iterable[HealthProblem]) -> tuple[Problem, ...]:
-    """Every open problem of `registry/health.json`, except the plan dependency keys.
+    """Every open problem of `registry/health.json`, except the keys that carry their own check.
 
-    A `plan:depends-on:<id>` key has its own check, so reporting it here too would name one problem twice.
+    A `plan:depends-on:<id>` key has its own check, an `obligation-overdue` key has its own
+    `obligation-overdue` row, the `claude-login` key has its own `claude-login` check, and a
+    `deaf-session:<agent>` key is the `deaf-session` check, so reporting any of them here too would name one
+    problem twice.
     """
-    return tuple(
-        Problem(HEALTH_PROBLEM, problem.key, problem.message)
-        for problem in problems
-        if not problem.key.startswith(DEPENDENCY_KEY) and not problem.key.startswith(DEPENDENCY_UNREADABLE)
-    )
+    found: list[Problem] = []
+    for problem in problems:
+        if (
+            problem.key.startswith(DEPENDENCY_KEY)
+            or problem.key.startswith(DEPENDENCY_UNREADABLE)
+            or problem.key.startswith(OBLIGATION_KEY)
+        ):
+            continue
+        if problem.key == CLAUDE_LOGIN:
+            found.append(Problem(CLAUDE_LOGIN, problem.key, problem.message))
+            continue
+        if problem.key.startswith(DEAF_SESSION_KEY):
+            found.append(Problem(DEAF_SESSION, problem.key.removeprefix(DEAF_SESSION_KEY), problem.message))
+            continue
+        found.append(Problem(HEALTH_PROBLEM, problem.key, problem.message))
+    return tuple(found)
 
 
 def dependency_subject(key: str) -> str:
@@ -415,6 +438,51 @@ def digest_item(problems: Sequence[Problem], digest: Record, now: datetime) -> R
     text = "Health digest found " + "; ".join(f"{problem.check} {problem.subject}" for problem in problems)
     fields = {"to": DELIVERY_MANAGER, "item": HEALTH_ITEM, "ref": digest.id, "summary": summary(text)}
     return Record.create(RUNNER, ITEM, f"{RUNNER}:health-item:{digest.id}", fields, now)
+
+
+def digest_items(
+    problems: Sequence[Problem], digest: Record, now: datetime, to_operations: Iterable[str]
+) -> tuple[Record, ...]:
+    """The digest's items: one for the Delivery Manager, and one per DM-owned obligation for the OD.
+
+    Every problem not addressed to operations rides the DM's single item, as before. A DM-owned obligation
+    gets its own item in the Operations Director's inbox, keyed by the obligation key and the digest, so a
+    replay writes it once and a stalled DM never holds its own reminder.
+    """
+    operations = frozenset(to_operations)
+    delivered = [problem for problem in problems if problem.subject not in operations]
+    items: list[Record] = []
+    if delivered:
+        items.append(digest_item(delivered, digest, now))
+    subjects = dict.fromkeys(problem.subject for problem in problems if problem.subject in operations)
+    for subject in subjects:
+        named = [problem for problem in problems if problem.subject == subject]
+        text = "Health digest found " + "; ".join(f"{problem.check} {problem.subject}" for problem in named)
+        fields = {
+            "to": OPERATIONS_DIRECTOR,
+            "item": HEALTH_ITEM,
+            "ref": digest.id,
+            "summary": summary(text),
+        }
+        request_id = request_key(subject, f"health-item:{digest.id}")
+        items.append(Record.create(RUNNER, ITEM, request_id, fields, now))
+    return tuple(items)
+
+
+def request_key(key: str, suffix: str) -> str:
+    """The idempotency key of one obligation write, never longer than the schema's 128 characters.
+
+    The full obligation key stays in the record's `obligation` field. When the readable key would exceed
+    the request-id limit, a 32-character SHA-256 of the key and suffix stands in for both, so the id is
+    deterministic and a retry computes the same one.
+    """
+    readable = f"{OBLIGATION_KEY}{key}:{suffix}"
+    if len(readable) <= REQUEST_ID_LIMIT:
+        return readable
+    digest = hashlib.sha256(f"{key}:{suffix}".encode()).hexdigest()[:32]
+    shortened = f"{OBLIGATION_KEY}{digest}"
+    assert len(shortened) <= REQUEST_ID_LIMIT
+    return shortened
 
 
 def _live_agent(

@@ -9,6 +9,7 @@ from celestia.modules.control.usecases.fakes import FakeBus
 from celestia.modules.delivery.commands.announce_retro_command import AnnounceRetroCommand
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
 from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
+from celestia.modules.delivery.models.presenters.dispatch_presenter import DispatchPresenter
 from celestia.modules.metering.commands.record_run_cost_command import RecordRunCostCommand
 from celestia.modules.metering.models.requests.record_run_cost_request import RecordRunCostRequest
 from celestia.modules.metering.usecases.fakes import FakeMeters
@@ -123,6 +124,32 @@ class FakeChecks:
     def check_runs(self, sha):
         self.asked.append(sha)
         return self.checks
+
+
+class AnsweringBus(FakeBus):
+    """A bus whose dispatch answers one presenter; every other command answers nothing."""
+
+    def __init__(self, answer) -> None:
+        super().__init__()
+        self.answer = answer
+
+    def execute(self, command):
+        super().execute(command)
+        return self.answer if isinstance(command, DispatchStoryCommand) else None
+
+
+class RaisingDispatchBus(FakeBus):
+    """A bus whose dispatch raises one error; every other command answers as `FakeBus` does."""
+
+    def __init__(self, error: Exception) -> None:
+        super().__init__()
+        self.error = error
+
+    def execute(self, command):
+        if isinstance(command, DispatchStoryCommand):
+            self.commands.append(command)
+            raise self.error
+        return super().execute(command)
 
 
 @dataclass
@@ -416,6 +443,290 @@ def test_should_keep_the_claim_and_not_raise_when_the_dispatch_is_refused(tmp_pa
     # Assert
     assert (presented.to_data()["to"], len(_state_records(world))) == ("claimed", 1)
     assert "settings/dev.json is missing" in caplog.text
+
+
+def test_should_park_todo_cli_3_naming_todo_cli_2_when_the_lab_dev_is_live(tmp_path):
+    # Arrange: J3's shape: 4-2 is claimed while the Lab's Dev is live on another Story.
+    refused = (
+        "Lab lab-1 holds a live Dev Agent session sid-2 on Story todo-cli.2; "
+        "wait for it to end before dispatching 4-2"
+    )
+    bus = AnsweringBus(DispatchPresenter(STORY, False, refused=refused))
+    world = _world(tmp_path, bus=bus)
+
+    # Act
+    world.target.execute(_request())
+
+    # Assert
+    claim, park = _state_records(world)
+    assert (park.agent, park.fields["from"], park.fields["to"]) == ("runner", "claimed", "parked")
+    assert park.fields["reason"] == f"the dispatch was refused: {refused}"
+    assert park.request_id == f"runner:park:{STORY}:{claim.id}"
+    [item] = _dm_items(world)
+    assert (item.request_id, item.fields["item"]) == (f"runner:park-item:{STORY}:{claim.id}", "notice")
+    assert "todo-cli.2" in item.fields["summary"]
+    assert ParkStoryCommand(STORY, LAB) in world.bus.commands
+    assert WakeAgentCommand("delivery-manager", "notice") in world.bus.commands
+
+
+def test_should_not_park_when_the_storys_own_dev_is_live(tmp_path, caplog):
+    # Arrange: J2's CF602 is this Story's own Dev; the claim waits for the deadline, no park (D3).
+    refused = FactoryError(ErrorCode.SESSION_RUNNING, "a live Dev Agent session sid-1 holds Story 4-2")
+    world = _world(tmp_path, bus=RaisingDispatchBus(refused))
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        world.target.execute(_request())
+
+    # Assert
+    assert len(_state_records(world)) == 1
+    assert (_dm_items(world), _wakes(world)) == ([], [])
+    assert "sid-1 holds Story 4-2" in caplog.text
+
+
+class AnsweringFindStore:
+    """The store whose park lookup answers a record the log does not hold, as a stale index may."""
+
+    def __init__(self, inner, answer):
+        self._inner = inner
+        self._answer = answer
+        self.find_calls = 0
+
+    def append(self, path, record):
+        return self._inner.append(path, record)
+
+    def records(self, path):
+        return self._inner.records(path)
+
+    def tail(self, path, count):
+        return self._inner.tail(path, count)
+
+    def find_by_request_id(self, path, request_id):
+        if path == f"runs/{STORY}/state.jsonl" and request_id.startswith("runner:park:"):
+            self.find_calls += 1
+            return self._answer
+        return self._inner.find_by_request_id(path, request_id)
+
+    def log_paths(self, pattern):
+        return self._inner.log_paths(pattern)
+
+
+def test_should_write_one_park_when_the_keyed_park_record_precedes_the_claim(tmp_path):
+    # Arrange: the lookup answers an existing record, so the guard must skip the second append.
+    refused = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-3"
+    inner = JsonlRecordRepository(
+        tmp_path / "factory", FileWriteJournal(tmp_path / "journal.txt"), JsonschemaValidator(), lambda: NOW
+    )
+    answer = Record.create(
+        "runner",
+        "run.state-changed",
+        "stale:park",
+        {"story_id": STORY, "from": "claimed", "to": "parked", "lab_id": LAB},
+        NOW,
+    )
+    records = AnsweringFindStore(inner, answer)
+    world = _world(
+        tmp_path, bus=AnsweringBus(DispatchPresenter(STORY, False, refused=refused)), records=records
+    )
+    claim = _seed_run(world, STORY, "claimed", LAB)
+
+    # Act
+    world.target._dispatch(_request(), claim.id)
+
+    # Assert: the guard was reached, and no second state move was written.
+    assert records.find_calls == 1
+    assert [record.fields["to"] for record in _state_records(world)] == ["claimed"]
+    assert len(_dm_items(world)) == 1
+
+
+def test_should_not_park_when_the_dispatch_answers_a_done_spec(tmp_path):
+    # Arrange: a `done` spec answers `dispatched=False` with no refusal, so nothing parks (contradiction 2).
+    world = _world(tmp_path, bus=AnsweringBus(DispatchPresenter(STORY, False)))
+
+    # Act
+    world.target.execute(_request())
+
+    # Assert
+    assert len(_state_records(world)) == 1
+    assert _dm_items(world) == []
+
+
+class FaultyStore:
+    """The store with selected lookups and appends refused once, as a torn store leaves it."""
+
+    def __init__(self, inner, find_faults=None, append_faults=None):
+        self._inner = inner
+        self.find_faults = {path: list(errors) for path, errors in (find_faults or {}).items()}
+        self.append_faults = {path: list(errors) for path, errors in (append_faults or {}).items()}
+
+    def append(self, path, record):
+        pending = self.append_faults.get(path)
+        if pending:
+            raise pending.pop(0)
+        return self._inner.append(path, record)
+
+    def records(self, path):
+        return self._inner.records(path)
+
+    def tail(self, path, count):
+        return self._inner.tail(path, count)
+
+    def find_by_request_id(self, path, request_id):
+        pending = self.find_faults.get(path)
+        if pending:
+            raise pending.pop(0)
+        return self._inner.find_by_request_id(path, request_id)
+
+    def log_paths(self, pattern):
+        return self._inner.log_paths(pattern)
+
+
+def _faulty_world(tmp_path, refused, **faults):
+    inner = JsonlRecordRepository(
+        tmp_path / "factory", FileWriteJournal(tmp_path / "journal.txt"), JsonschemaValidator(), lambda: NOW
+    )
+    records = FaultyStore(inner, **faults)
+    return _world(
+        tmp_path, bus=AnsweringBus(DispatchPresenter(STORY, False, refused=refused)), records=records
+    )
+
+
+def test_should_leave_the_claim_for_the_retry_when_the_park_write_fails(tmp_path, caplog):
+    # Arrange: the store refuses the park move once, after the DM notice was written.
+    refused = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-3"
+    world = _faulty_world(tmp_path, refused)
+    claim = _seed_run(world, STORY, "claimed", LAB)
+    world.records.append_faults[f"runs/{STORY}/state.jsonl"] = [OSError("the store is full")]
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        world.target._dispatch(_request(), claim.id)
+
+    # Assert: no park command for a move that was not written, and the claim stays for the retry.
+    assert [record.fields["to"] for record in _state_records(world)] == ["claimed"]
+    assert len(_dm_items(world)) == 1
+    assert ParkStoryCommand(STORY, LAB) not in world.bus.commands
+    assert "the store is full" in caplog.text
+
+    # Act: the next dispatch writes the move and sends the park once.
+    world.target._dispatch(_request(), claim.id)
+
+    # Assert
+    assert [record.fields["to"] for record in _state_records(world)] == ["claimed", "parked"]
+    assert world.bus.commands.count(ParkStoryCommand(STORY, LAB)) == 1
+
+
+def test_should_leave_the_claim_when_the_park_record_cannot_be_read(tmp_path, caplog):
+    # Arrange: the DM notice is written, then the state lookup fails; the retry parks once.
+    refused = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-3"
+    world = _faulty_world(
+        tmp_path, refused, find_faults={f"runs/{STORY}/state.jsonl": [OSError("the index is torn")]}
+    )
+    claim = _seed_run(world, STORY, "claimed", LAB)
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        world.target._dispatch(_request(), claim.id)
+    world.target._dispatch(_request(), claim.id)
+
+    # Assert
+    assert [record.fields["to"] for record in _state_records(world)] == ["claimed", "parked"]
+    assert len(_dm_items(world)) == 1
+    assert "the index is torn" in caplog.text
+
+
+def test_should_leave_the_claim_when_the_park_notice_cannot_be_read(tmp_path, caplog):
+    # Arrange: the DM inbox lookup fails; nothing is written, and the next dispatch writes both.
+    refused = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-3"
+    world = _faulty_world(
+        tmp_path,
+        refused,
+        find_faults={"agents/delivery-manager/inbox.jsonl": [OSError("the inbox is torn")]},
+    )
+    claim = _seed_run(world, STORY, "claimed", LAB)
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        world.target._dispatch(_request(), claim.id)
+    world.target._dispatch(_request(), claim.id)
+
+    # Assert
+    assert [record.fields["to"] for record in _state_records(world)] == ["claimed", "parked"]
+    assert len(_dm_items(world)) == 1
+    assert "the inbox is torn" in caplog.text
+
+
+def test_should_leave_the_claim_when_the_park_notice_append_fails(tmp_path, caplog):
+    # Arrange: the notice write fails once, so the move is not written and the claim stays.
+    refused = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-3"
+    world = _faulty_world(tmp_path, refused)
+    claim = _seed_run(world, STORY, "claimed", LAB)
+    world.records.append_faults["agents/delivery-manager/inbox.jsonl"] = [OSError("the disk is full")]
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        world.target._dispatch(_request(), claim.id)
+    world.target._dispatch(_request(), claim.id)
+
+    # Assert
+    assert [record.fields["to"] for record in _state_records(world)] == ["claimed", "parked"]
+    assert len(_dm_items(world)) == 1
+    assert "the disk is full" in caplog.text
+
+
+class FoldingNoticeStore:
+    """The store whose notice lookup misses and whose append folds an existing record, as a retry does."""
+
+    def __init__(self, inner, folded):
+        self._inner = inner
+        self._folded = folded
+
+    def append(self, path, record):
+        if path == "agents/delivery-manager/inbox.jsonl":
+            return self._folded
+        return self._inner.append(path, record)
+
+    def records(self, path):
+        return self._inner.records(path)
+
+    def tail(self, path, count):
+        return self._inner.tail(path, count)
+
+    def find_by_request_id(self, path, request_id):
+        if path == "agents/delivery-manager/inbox.jsonl":
+            return None
+        return self._inner.find_by_request_id(path, request_id)
+
+    def log_paths(self, pattern):
+        return self._inner.log_paths(pattern)
+
+
+def test_should_park_when_the_notice_append_folds_an_existing_item(tmp_path):
+    # Arrange: the lookup misses but the store folds the keyed notice, so it is already written.
+    refused = "Lab lab-1 holds a live Dev Agent session sid-2 on Story 4-3"
+    inner = JsonlRecordRepository(
+        tmp_path / "factory", FileWriteJournal(tmp_path / "journal.txt"), JsonschemaValidator(), lambda: NOW
+    )
+    folded = Record.create(
+        "runner",
+        "inbox.item",
+        "already:written",
+        {"to": "delivery-manager", "item": "notice", "ref": "claim", "summary": "already rung"},
+        NOW,
+    )
+    records = FoldingNoticeStore(inner, folded)
+    world = _world(
+        tmp_path, bus=AnsweringBus(DispatchPresenter(STORY, False, refused=refused)), records=records
+    )
+    claim = _seed_run(world, STORY, "claimed", LAB)
+
+    # Act
+    world.target._dispatch(_request(), claim.id)
+
+    # Assert: the park proceeds and no second wake is sent for the folded notice.
+    assert [record.fields["to"] for record in _state_records(world)] == ["claimed", "parked"]
+    assert ParkStoryCommand(STORY, LAB) in world.bus.commands
+    assert WakeAgentCommand("delivery-manager", "notice") not in world.bus.commands
 
 
 def test_should_send_no_dispatch_when_a_later_move_follows_the_claim(tmp_path):
@@ -1894,6 +2205,14 @@ def _claim(story_id, request_id="delivery-manager:run:4-3:claimed:1"):
 def _po_items(world):
     return [
         record for record in world.records.records("agents/po/inbox.jsonl") if record.kind == "inbox.item"
+    ]
+
+
+def _dm_items(world):
+    return [
+        record
+        for record in world.records.records("agents/delivery-manager/inbox.jsonl")
+        if record.kind == "inbox.item"
     ]
 
 

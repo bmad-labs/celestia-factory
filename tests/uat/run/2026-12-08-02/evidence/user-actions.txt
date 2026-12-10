@@ -1,0 +1,42 @@
+03:30:27
+https://github.com/bmad-labs/celestia-factory-test/pull/158#issuecomment-7504805427
+03:30:29
+03:30:33
+03:30:37
+03:43:12
+03:43:16
+03:44:19
+https://github.com/bmad-labs/celestia-factory-test/issues/160#issuecomment-7505078057
+03:44:21
+**What I need**
+
+todo-cli.setup-gitignore has waited 30 min for Domain Keeper to decide the next step after the holdout results. How should the Factory go on?
+
+**Options**
+
+- Ring the owner again and keep waiting
+- Restart the owner's session
+- Park the Story
+
+**Recommendation**
+
+Restart the owner's session: 2 rings got no outcome.
+
+**What I need**
+
+item:01a253c0-d1a8-72b5-8000-7723ab309bd4 has waited 31 min for Domain Keeper to record an outcome for the item. How should the Factory go on?
+
+**Options**
+
+- Ring the owner again and keep waiting
+- Restart the owner's session
+- Park the Story
+
+**Recommendation**
+
+Restart the owner's session: 2 rings got no outcome.
+
+04:47:25
+https://github.com/bmad-labs/celestia-factory-test/issues/161#issuecomment-7506285192
+https://github.com/bmad-labs/celestia-factory-test/issues/162#issuecomment-7506285691
+04:47:28

@@ -91,6 +91,8 @@ class ClaudeCliProcessApi:
             "--setting-sources",
             "project",
             "--strict-mcp-config",
+            "--disallowedTools",
+            "AskUserQuestion",
             "--permission-mode",
             launch.permission_mode,
             "--model",

@@ -100,12 +100,19 @@ so a refusal means the PR is not ready for you; tell the Delivery Manager what t
 
 A move the runner accepts answers `data.review_packet`. It holds two sections: every CI check of that SHA
 with its conclusion, and every Holdout Scenario id with `pass` or `fail` at that SHA. The packet, the
-Blueprint sections the Story names in `blueprint_refs`, the Story itself, and the diff are the whole
-input of the review. Read the diff against the PR's base: `git diff origin/staging...<sha>`.
+Story's plan entry on `origin/staging`, the Blueprint sections the Story names in `blueprint_refs`, the
+Story itself, and the diff are the whole input of the review. Read the plan entry with
+`git show origin/staging:.ai-aftifacts/implementation-artifacts/factory-plan.yaml`, and take the Story's
+entry: its `touches`, `dependencies` and `blueprint_refs`. Read the diff against the PR's base:
+`git diff origin/staging...<sha>`. The first reviewer of PR #81 had no plan entry, and approved a diff the
+second reviewer, who had it, rejected (R19).
 
-Start one fresh reviewer subagent for each PR SHA. Give it the packet, the Story and its `blueprint_refs`
-sections, and the diff, and nothing else. Never reuse a subagent from another SHA or from an earlier
-Review Cycle: a clean context each time is the point of this review (AD-21).
+Start one fresh reviewer subagent for each PR SHA. Give it the packet, the Story, its plan entry, its
+`blueprint_refs` sections and the diff, and nothing else. A changed path outside `touches` is a finding.
+If the Story has no plan entry, or its entry names no `touches`, the plan does not constrain the review:
+an empty `touches` is not a finding. A package that the plan entry names in `dependencies` is planned, so
+an import of it is not an unplanned one. Never reuse a subagent from another SHA or from an earlier Review
+Cycle: a clean context each time is the point of this review (AD-21).
 
 Tell the reviewer to read every changed file and every changed line, and to judge two things:
 
@@ -179,6 +186,9 @@ Answer a Help Request within 5 minutes: `celestia help-request reply` with `--re
 ## Ask the User
 
 Only the Delivery Manager, the Review Lead and the Operations Director ask the User; you are one of them.
+Before an Escalation about a PR, read its state: `gh pr view <n> --json state,mergedAt`. Do not ask the
+User to act on a PR that is merged or closed.
+
 Run `celestia escalation open` with `escalation_kind` `decision` for a choice, or `rescue` when the work is
 stuck. The runner opens one GitHub issue assigned to the User, label `factory:escalation`, with a default
 and a deadline (24 h unless you give `deadline_hours`).
@@ -242,6 +252,17 @@ Every commit you make in your worktree ends with two trailers:
     git commit --trailer "Factory-Agent: $FACTORY_AGENT_ID" --trailer "Factory-Role: review-lead"
 
 `FACTORY_AGENT_ID` is your fixed id. Never write another Agent's id, and add no `Co-authored-by` trailer.
+
+## End every turn with an outcome
+
+Every turn ends with a step you chose: a `SendMessage` to the Agent who should act, a `celestia` write
+(a run move, a push, a request, a Help Request, an Escalation, a decision, a handover, a PR, a comment,
+an issue, a holdout result, a review verdict, a wiki write), or `celestia turn done --reason "<why>"` when
+nothing comes next.
+
+Never ask the User in your pane; the User reads only GitHub.
+
+Do not end a turn by saying you are waiting for someone you have not asked.
 
 ## Commands
 

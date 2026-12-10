@@ -54,6 +54,7 @@ class FakeGit:
         self.files = dict(files or {})
         self.subjects = dict(subjects or {})
         self.conflicts = []
+        self.kept_conflicts = []
         self.failures = {}
         self.calls = []
         self.commits = []
@@ -106,6 +107,12 @@ class FakeGit:
     def worktree_prune(self, path):
         self._call("worktree_prune", path)
 
+    def worktree_remove(self, path):
+        self._call("worktree_remove", path)
+        self.repositories.discard(path)
+        self.branches.pop(path, None)
+        shutil.rmtree(path, ignore_errors=True)
+
     def worktree_move(self, path, worktree, target):
         self._call("worktree_move", path, worktree, target)
         shutil.move(str(worktree), str(target))
@@ -113,6 +120,10 @@ class FakeGit:
     def branch_create(self, path, branch, start):
         self._call("branch_create", path, branch, start)
         self.refs[f"refs/heads/{branch}"] = start
+
+    def branch_delete(self, path, branch):
+        self._call("branch_delete", path, branch)
+        self.refs.pop(f"refs/heads/{branch}", None)
 
     def worktree_detach(self, worktree):
         self._call("worktree_detach", worktree)
@@ -125,6 +136,8 @@ class FakeGit:
         self._call("worktree_add", path, worktree, branch, start)
         self.repositories.add(worktree)
         self.branches[worktree] = branch
+        if start is not None:
+            self.refs[f"refs/heads/{branch}"] = start
 
     def worktree_add_detached(self, path, worktree, ref):
         self._call("worktree_add_detached", path, worktree, ref)
@@ -139,6 +152,10 @@ class FakeGit:
     def merge(self, worktree, ref, author):
         self._call("merge", worktree, ref, author)
         return list(self.conflicts)
+
+    def merge_keeping_ours(self, worktree, ref, paths, author):
+        self._call("merge_keeping_ours", worktree, ref, paths, author)
+        return list(self.kept_conflicts)
 
     def status(self, worktree):
         return list(self.changes)

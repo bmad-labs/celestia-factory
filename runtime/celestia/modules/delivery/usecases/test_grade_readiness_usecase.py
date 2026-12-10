@@ -1,3 +1,5 @@
+import hashlib
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -30,7 +32,7 @@ from celestia.modules.sessions.commands.wake_agent_command import WakeAgentComma
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.config.fakes import install_config
 from celestia.shared.config.load_config import load_config
-from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
+from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH, STAGING_BRANCH
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.rules.inbox import NOTICE, inbox_log, notice, summary
 from celestia.shared.domain.types.github_objects import CheckRun
@@ -40,6 +42,15 @@ from celestia.shared.files.repositories.jsonl_record_repository import JsonlReco
 from celestia.shared.files.repositories.schema_files import bundled_schema
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
+
+
+def _readiness_id(trigger: str, fields: dict) -> str:
+    """The content-hashed id the use case writes for one grade."""
+    digest = hashlib.sha256(
+        json.dumps(dict(fields), sort_keys=True, default=str).encode("utf-8")
+    ).hexdigest()[:12]
+    return f"runner:readiness:{trigger}:{STAGING_SHA[:12]}:{digest}"
+
 
 OTHER_BLUEPRINT = "docs/blueprint"
 OTHER_BLUEPRINT_FILES = tuple(name.replace(BLUEPRINT, OTHER_BLUEPRINT) for name in BLUEPRINT_FILES)
@@ -64,7 +75,7 @@ def test_should_write_silver_with_the_gold_checks_failed_when_the_repo_is_ready(
     # Assert
     [(path, record)] = records.appended
     assert (path, record.kind, record.agent) == (READINESS_LOG, "grade.readiness", "runner")
-    assert record.request_id == f"runner:readiness:start:{STAGING_SHA[:12]}"
+    assert record.request_id == _readiness_id("start", record.fields)
     assert record.fields == {
         "sha": STAGING_SHA,
         "grade": "silver",
@@ -175,7 +186,7 @@ def test_should_write_the_previous_grade_and_the_merge_pr_when_the_trigger_is_a_
 
     # Assert
     [record] = records.paths[READINESS_LOG]
-    assert record.request_id == f"runner:readiness:merge:{STAGING_SHA[:12]}"
+    assert record.request_id == _readiness_id("merge", record.fields)
     assert record.fields["trigger"] == "merge"
     assert (record.fields["previous"], record.fields["merge_pr"]) == ("gold", 42)
 
@@ -189,9 +200,33 @@ def test_should_use_the_same_request_id_when_the_same_sha_is_graded_at_start_twi
     target.execute(GradeReadinessRequest("start"))
 
     # Assert
-    assert [record.request_id for record in records.paths[READINESS_LOG]] == [
-        f"runner:readiness:start:{STAGING_SHA[:12]}"
-    ]
+    [record] = records.paths[READINESS_LOG]
+    assert record.request_id == _readiness_id("start", record.fields)
+
+
+def test_should_write_two_grades_when_a_check_flips_at_the_same_sha(tmp_path):
+    # Arrange
+    github = FakeStagingGitHub(checks=GREEN)
+    target, records, _git, _bus = make_staging_readiness(_loop_tree(tmp_path), github)
+
+    # Act
+    target.execute(GradeReadinessRequest("start"))
+    github.checks = FAILED
+    target.execute(GradeReadinessRequest("start"))
+
+    # Assert
+    [first, second] = records.paths[READINESS_LOG]
+    assert first.request_id != second.request_id
+    assert (first.fields["sha"], second.fields["sha"]) == (STAGING_SHA, STAGING_SHA)
+    assert "ci-green" not in first.fields["failed_checks"]
+    assert "ci-green" in second.fields["failed_checks"]
+
+    # Act the same content again
+    target.execute(GradeReadinessRequest("start"))
+
+    # Assert
+    assert records.paths[READINESS_LOG] == [first, second]
+    assert second.request_id == _readiness_id("start", second.fields)
 
 
 def test_should_refuse_cf604_and_write_nothing_when_staging_has_no_commit(tmp_path):
@@ -453,10 +488,9 @@ def test_should_write_one_record_when_the_same_tip_is_graded_twice(tmp_path):
     target.execute_loop()
 
     # Assert
-    assert [record.request_id for record in records.paths[READINESS_LOG]] == [
-        "runner:readiness:start:prior",
-        f"runner:readiness:merge:{STAGING_SHA[:12]}",
-    ]
+    [start, merge] = records.paths[READINESS_LOG]
+    assert start.request_id == "runner:readiness:start:prior"
+    assert merge.request_id == _readiness_id("merge", merge.fields)
     assert len(github.looked_up) == 1
 
 
@@ -620,7 +654,7 @@ def test_should_force_the_grade_and_warn_when_the_merge_time_is_missing(tmp_path
     # Assert
     assert len(records.paths[READINESS_LOG]) == 2
     record = records.paths[READINESS_LOG][-1]
-    assert record.request_id == f"runner:readiness:merge:{STAGING_SHA[:12]}:forced"
+    assert record.request_id == f"{_readiness_id('merge', record.fields)}:forced"
     assert (record.fields["grade"], record.fields["failed_checks"]) == ("silver", ["ci-green"])
     assert "no usable merged_at anchor" in caplog.text
     assert bus.commands == []
@@ -663,6 +697,28 @@ def test_should_grade_the_origin_staging_tip_when_the_gate_head_is_older(tmp_pat
     assert record.fields["sha"] == STAGING_SHA
     assert github.looked_up == [STAGING_SHA]
     assert github.checked == [STAGING_SHA]
+
+
+def test_should_ask_for_the_staging_base_when_the_readiness_grade_reads_the_pull(tmp_path):
+    # Arrange
+    class _BaseRecordingGitHub(FakeStagingGitHub):
+        def pull_for_commit(self, sha, base=None):
+            self.looked_up.append(sha)
+            self.bases.append(base)
+            return self.pull
+
+    github = _BaseRecordingGitHub(checks=GREEN)
+    target, records, _git, _bus = make_staging_readiness(_loop_tree(tmp_path), github)
+    _seed_grade(records, "silver")
+    staging_result(records, "HS-01")
+    staging_result(records, "HS-02")
+
+    # Act
+    target.execute_loop()
+
+    # Assert
+    assert github.looked_up == [STAGING_SHA]
+    assert github.bases == [STAGING_BRANCH]
 
 
 def test_should_treat_an_offset_less_merge_time_as_utc(tmp_path, caplog):
@@ -714,7 +770,7 @@ def test_should_write_gold_at_start_when_the_wired_checks_and_holdouts_pass(tmp_
     # Assert
     record = records.paths[READINESS_LOG][-1]
     assert presenter.grade == "gold"
-    assert record.request_id == f"runner:readiness:start:{STAGING_SHA[:12]}"
+    assert record.request_id == _readiness_id("start", record.fields)
     assert record.fields["failed_checks"] == []
 
 
@@ -1097,11 +1153,10 @@ def test_should_append_the_settled_grade_after_a_forced_one(tmp_path):
     target.execute_loop()
 
     # Assert
-    assert [record.request_id for record in records.paths[READINESS_LOG]] == [
-        "runner:readiness:start:prior",
-        f"runner:readiness:merge:{STAGING_SHA[:12]}:forced",
-        f"runner:readiness:merge:{STAGING_SHA[:12]}",
-    ]
+    [start, forced, settled] = records.paths[READINESS_LOG]
+    assert start.request_id == "runner:readiness:start:prior"
+    assert forced.request_id == f"{_readiness_id('merge', forced.fields)}:forced"
+    assert settled.request_id == _readiness_id("merge", settled.fields)
     assert records.paths[READINESS_LOG][-1].fields["grade"] == "gold"
 
 

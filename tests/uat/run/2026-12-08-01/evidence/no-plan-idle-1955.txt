@@ -1,0 +1,12 @@
+== Mon  7 Dec 2026 19:53:23 UTC
+-- health digest records
+{"id":"01a2520a-4c9c-74db-99e8-f4f3ac4dac39","time":"2026-12-07T19:45:35.225Z","agent":"runner","kind":"health.digest","request_id":"runner:health:2026-12-07T19:45:35.225033","ok":true,"problems":[]}
+-- obligation ledger files
+/Users/admin/.celestia/bmad-labs-celestia-factory-test/gate/state/.factory/health.jsonl
+-- every record file and its newest line time
+2026-12-07T19:45:09.697Z agents/architect/turns.jsonl
+2026-12-07T19:45:09.745Z agents/review-lead/turns.jsonl
+2026-12-07T19:45:35.225Z health.jsonl
+2026-12-07T19:45:44.190Z agents/operations-director/inbox.jsonl
+2026-12-07T19:46:35.990Z agents/operations-director/diary/entries.jsonl
+2026-12-07T19:46:36.866Z agents/operations-director/turns.jsonl

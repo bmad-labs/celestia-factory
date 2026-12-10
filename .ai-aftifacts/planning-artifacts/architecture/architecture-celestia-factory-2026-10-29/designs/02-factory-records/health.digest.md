@@ -25,7 +25,7 @@
 | **P_HEALTH** |  |  |  | The 15-minute health digest (FR-27) |
 | `ok` |  | boolean | Yes |  |
 | `problems` |  | array of object | Yes |  |
-|  | `check` | string | Yes | Values: `stuck-lab`, `stale-claim`, `dependency-changed`, `staging-failing`, `blocked-session`, `hung-session`, `health-problem`, `stuck-review`, `obligation-overdue` |
+|  | `check` | string | Yes | Values: `stuck-lab`, `stale-claim`, `dependency-changed`, `staging-failing`, `blocked-session`, `hung-session`, `health-problem`, `stuck-review`, `obligation-overdue`, `deaf-session`, `claude-login` |
 |  | `subject` | string | Yes |  |
 |  | `detail` | string | Yes |  |
 

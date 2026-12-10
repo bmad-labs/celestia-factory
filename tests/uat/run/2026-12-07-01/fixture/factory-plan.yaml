@@ -1,0 +1,121 @@
+version: 1
+work_units:
+  - id: spec-todo-cli
+    approved_by: 01a2492f-a214-72fe-8d29-fbfaeb7b845f
+    flow: quick
+    path: .ai-aftifacts/specs/spec-todo-cli/SPEC.md
+    reason: Three small commands on one local file, one package and one design; no Epic needed.
+stories:
+  - id: todo-cli.fix-94
+    unit: spec-todo-cli
+    title: "fix: README examples do not match what the app prints (#94)"
+    kind: fix
+    depends_on: []
+    touches: ["README.md"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-1-add-a-task
+        sha256: b1c3f830af44bda2dce8da550fdc967eb6cf85fbb0399c6cf0819aa016cfda30
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-3-complete-a-task
+        sha256: d607191fe44bf60c727d6480cedf375b248bb274469cfa60b8fef71719363d71
+      - doc: .ai-aftifacts/planning-artifacts/design/design.md
+        anchor: commands
+        sha256: 6bebf5c808c57020f4e808801791727c9ede013a9e7071040847d3810a3244d8
+  - id: todo-cli.setup-pr-template
+    unit: spec-todo-cli
+    title: Add .github/pull_request_template.md
+    kind: setup
+    depends_on: []
+    touches: [".github/pull_request_template.md"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/intent/intent.md
+        anchor: outcome
+        sha256: a6cdaf887a8c84daa926a7bf43bcc9727ac5f754344132d2b732d57240204726
+  - id: todo-cli.1
+    unit: spec-todo-cli
+    title: Add a task with `todo add`, on the package scaffold and the JSON store
+    kind: feature
+    depends_on: []
+    touches: ["pyproject.toml", "uv.lock", "main.py", ".jscpd.json", "todo/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-1-add-a-task
+        sha256: b1c3f830af44bda2dce8da550fdc967eb6cf85fbb0399c6cf0819aa016cfda30
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: nfr-1
+        sha256: f998a328caa07e93db195fd74317fe6ee06e0135ea113004e4fcd0884e3a326f
+      - doc: .ai-aftifacts/planning-artifacts/architecture/architecture.md
+        anchor: architecture--todo-cli
+        sha256: dbaf750c2f7ed85f14361722df1a2be1898b4be181fe4dfd8d579aba2f44212f
+      - doc: .ai-aftifacts/planning-artifacts/design/design.md
+        anchor: modules
+        sha256: 41e30acf3996841033a883e0984d4736f0e57e2d077e3ca8345a4a0229fd661c
+      - doc: .ai-aftifacts/planning-artifacts/design/design.md
+        anchor: tests
+        sha256: 128aa52bb4ef5d01e2b14b1d1a2023460d374caf5c8ea9222e55df41708892d5
+  - id: todo-cli.2
+    unit: spec-todo-cli
+    title: List tasks with `todo list`
+    kind: feature
+    depends_on: ["todo-cli.1"]
+    touches: ["todo/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-2-list-tasks
+        sha256: efe14e5384d5849b58d7b20a6ebba799c0aafae99d000a3847787d44f5626a92
+      - doc: .ai-aftifacts/planning-artifacts/design/design.md
+        anchor: commands
+        sha256: 6bebf5c808c57020f4e808801791727c9ede013a9e7071040847d3810a3244d8
+  - id: todo-cli.3
+    unit: spec-todo-cli
+    title: Complete a task with `todo done <n>`
+    kind: feature
+    depends_on: ["todo-cli.2"]
+    touches: ["todo/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-3-complete-a-task
+        sha256: d607191fe44bf60c727d6480cedf375b248bb274469cfa60b8fef71719363d71
+      - doc: .ai-aftifacts/planning-artifacts/design/design.md
+        anchor: commands
+        sha256: 6bebf5c808c57020f4e808801791727c9ede013a9e7071040847d3810a3244d8
+  - id: todo-cli.4
+    unit: spec-todo-cli
+    title: Print the task count with `todo count`
+    kind: feature
+    depends_on: []
+    touches: ["todo/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-2-list-tasks
+        sha256: efe14e5384d5849b58d7b20a6ebba799c0aafae99d000a3847787d44f5626a92
+      - doc: .ai-aftifacts/planning-artifacts/design/design.md
+        anchor: commands
+        sha256: 6bebf5c808c57020f4e808801791727c9ede013a9e7071040847d3810a3244d8
+  - id: todo-cli.5
+    unit: spec-todo-cli
+    title: Remove every task with `todo clear`
+    kind: feature
+    depends_on: []
+    touches: ["todo/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-1-add-a-task
+        sha256: b1c3f830af44bda2dce8da550fdc967eb6cf85fbb0399c6cf0819aa016cfda30
+      - doc: .ai-aftifacts/planning-artifacts/design/design.md
+        anchor: commands
+        sha256: 6bebf5c808c57020f4e808801791727c9ede013a9e7071040847d3810a3244d8
+  - id: todo-cli.6
+    unit: spec-todo-cli
+    title: Print total and done counts with `todo stats`
+    kind: feature
+    depends_on: []
+    touches: ["todo/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-3-complete-a-task
+        sha256: d607191fe44bf60c727d6480cedf375b248bb274469cfa60b8fef71719363d71
+      - doc: .ai-aftifacts/planning-artifacts/design/design.md
+        anchor: commands
+        sha256: 6bebf5c808c57020f4e808801791727c9ede013a9e7071040847d3810a3244d8

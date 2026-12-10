@@ -32,7 +32,9 @@
               "hung-session",
               "health-problem",
               "stuck-review",
-              "obligation-overdue"
+              "obligation-overdue",
+              "deaf-session",
+              "claude-login"
             ]
           },
           "subject": {

@@ -3,6 +3,7 @@
   "disableAllHooks": false,
   "crossSessionInbound": "accept",
   "cleanupPeriodDays": 30,
+  "attribution": { "commit": "", "pr": "", "sessionUrl": false },
   "statusLine": {
     "type": "command",
     "command": "{{home}}/bin/celestia-statusline",
@@ -30,6 +31,7 @@
     "DISABLE_UPDATES": "1",
     "DISABLE_AUTOUPDATER": "1",
     "CLAUDE_CODE_RETRY_WATCHDOG": "1",
+    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1",
     "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "0",
     "GH_CONFIG_DIR": "{{home}}/gh"
   },
@@ -63,6 +65,17 @@
           {
             "type": "command",
             "command": "{{home}}/bin/celestia-hook pre-tool-use",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{{home}}/bin/celestia-hook permission-request",
             "timeout": 5
           }
         ]
@@ -109,7 +122,7 @@
           {
             "type": "command",
             "command": "{{home}}/bin/celestia-hook stop",
-            "timeout": 5
+            "timeout": 10
           }
         ]
       }

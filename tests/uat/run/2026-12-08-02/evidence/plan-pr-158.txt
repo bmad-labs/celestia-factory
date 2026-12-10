@@ -1,0 +1,48 @@
+2026-12-08T03:27:43Z
+["thuantan2060"]
+true
+**[Nahida · PO]**
+
+**What I understood**
+
+Build the Todo CLI from the PRD (FR-1 to FR-3, NFR-1) as one quick-flow work unit, `spec-todo-cli`, with six Stories: three setup Stories that fix the failed readiness checks (gitignore, README, PR template), then add, list and done. It is one small, self-contained requirement, so it needs no Epic.
+
+**The question**
+
+Do you approve this split? Reply on this PR in plain words: "yes", "no", or what to change.
+
+- **Work unit `spec-todo-cli`**, quick flow. Path: `.ai-aftifacts/specs/spec-todo-cli/SPEC.md`. `SPEC.md` and `.memlog.md` come from the `bmad-spec` skill installed in this repo at `.claude/skills/bmad-spec/`, run headless; I wrote `stories.yaml` and the story specs.
+- **Stories, in build order:**
+  1. `todo-cli.setup-gitignore` (setup): a Python `.gitignore` that also ignores `tasks.json`.
+  2. `todo-cli.setup-readme` (setup): `README.md`, what the app does and how to run it.
+  3. `todo-cli.setup-pr-template` (setup): `.github/pull_request_template.md`.
+  4. `todo-cli.1` (feature): add a task, stored in `tasks.json` (`todo/store.py`, `todo/cli.py`, `main.py`, `pyproject.toml`).
+  5. `todo-cli.2` (feature): list every task in the order added. Depends on 4.
+  6. `todo-cli.3` (feature): complete a task by its number. Depends on 5.
+
+The three setup PRs target `main`, and only you merge them. Stories 5 and 6 both change `todo/cli.py`, so they run one after the other.
+
+**Gaps I found**
+
+- Blueprint PR #157 (Architect, pending) fixes where the task file lives and how numbers work: `tasks.json` beside `todo/`, a number is the 1-based position and never changes, and `done -1` must not complete the last task. The Stories build to it through `invoke_dev_with`, but cite only the merged Blueprint. When #157 merges I re-check the hashes and open a Plan PR for any Story that drifts.
+- `app_start_command` is `uv run main.py`, but `architecture.md` names only a `todo` console entry point. Story 4 adds both, so neither breaks:
+  ```python
+  # main.py
+  sys.exit(todo.cli.main(sys.argv[1:]))
+  ```
+- Open on purpose (Architect): the wording of the unknown-number message, and what `done` does on a task that is already complete. Story 6's spec lists both as an open question for the Dev.
+- Dev dependency: `pytest` (Story 4). The runtime stays standard library only.
+- The feature Stories do not wait on the setup Stories with `depends_on`: a merged setup Story stays `in-review` until the `main` → `staging` sync writes its `done`, and that would hold back every feature Story.
+- Blueprint PR #156 (Glossary) is also waiting for your merge; no Story depends on it.
+
+**The spec**
+
+- `.ai-aftifacts/specs/spec-todo-cli/SPEC.md`
+
+`bmad-spec` comes from `.claude/skills/bmad-spec/` in this repo, and the PR already holds the `SPEC.md` it wrote.
+
+**Always review**
+
+The Blueprint names no always-review areas. You can add some in `factory.toml` (`always_review`).
+
+<!-- factory-agent=po; key=pr:plan/todo-cli:e320a2f47712 -->

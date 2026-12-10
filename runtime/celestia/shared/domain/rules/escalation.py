@@ -12,6 +12,7 @@ from typing import Any
 from celestia.shared.domain.constants.timings import ESCALATION_DEFAULT_DEADLINE
 from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.enums.escalation_kind import EscalationKind
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.github_repo import GitHubRepo
 
@@ -23,6 +24,12 @@ CLOSED = "escalation.closed"
 ESCALATION_LABEL = "factory:escalation"
 RUNNER = "runner"
 DELIVERY_MANAGER = "delivery-manager"
+# The runner's login Escalation offers this choice: the User keeps the Factory paused until they resume.
+KEEP_PAUSED_OPTION = "Leave the Factory paused"
+# An obligation Escalation names its owner in its request id, so the answer can reach that owner (D31).
+OWNER_ESCALATION_KEY = "runner:obligation:owner:"
+# The outcome the watch writes when the User closed the issue by hand: the question ended unanswered.
+ISSUE_CLOSED = "issue closed on GitHub"
 # A GitHub issue title is read in the list, so the question is cut to one line the User sees whole.
 QUESTION_TITLE_LIMIT = 120
 ELLIPSIS = "…"
@@ -73,6 +80,20 @@ def answered_by(opener: str) -> str:
     return DELIVERY_MANAGER if opener == RUNNER else opener
 
 
+def reply_target(opener: str, request_id: str) -> str:
+    """The Agent the User's answer reaches: the owner an obligation Escalation names, else `answered_by`.
+
+    The sweep keys an owner's question `runner:obligation:owner:<owner>:<episode>:escalation`, so the
+    owner is the first segment after the prefix and holds no colon. A question whose id is not that shape
+    keeps the old route, because the owner cannot be read from it.
+    """
+    if request_id.startswith(OWNER_ESCALATION_KEY):
+        owner = request_id.removeprefix(OWNER_ESCALATION_KEY).split(":", 1)[0]
+        if owner:
+            return owner
+    return answered_by(opener)
+
+
 def deadline_after(now: datetime, hours: int | None) -> datetime:
     """The deadline `hours` after `now`; the design's 24 h when the call states none (FR-17)."""
     length = ESCALATION_DEFAULT_DEADLINE if hours is None else timedelta(hours=hours)
@@ -109,6 +130,20 @@ def escalations_from(records: Sequence[Record]) -> tuple[Escalation, ...]:
         except KeyError, TypeError, ValueError:
             continue
     return tuple(found)
+
+
+def silver_escalations(records: Sequence[Record], pr: int) -> tuple[Escalation, ...]:
+    """Every `silver-review` Escalation the runner opened for this PR, closed or not, oldest first.
+
+    The runner closes what it opened: an Agent's Silver Escalation stays with its opener (`answered_by`).
+    """
+    return tuple(
+        escalation
+        for escalation in escalations_from(records)
+        if escalation.escalation_kind == EscalationKind.SILVER_REVIEW
+        and escalation.pr == pr
+        and escalation.opener == RUNNER
+    )
 
 
 def deadline_text(moment: datetime) -> str:

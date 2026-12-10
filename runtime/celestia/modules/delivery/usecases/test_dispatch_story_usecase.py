@@ -6,7 +6,9 @@ import pytest
 
 from celestia.modules.control.usecases.fakes import FakeBus, FakeLocks
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
+from celestia.modules.delivery.models.dispatch_held import DispatchHeld
 from celestia.modules.delivery.usecases.dispatch_story_usecase import TRASH, DispatchStoryUseCase
+from celestia.modules.delivery.usecases.refresh_worktrees_usecase import RefreshWorktreesUseCase
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeRegistry
 from celestia.shared.api.impl.git_cli_api import GitCliApi
@@ -37,6 +39,8 @@ IMPLEMENTATION = ".ai-aftifacts/implementation-artifacts"
 CONTEXT = f"{IMPLEMENTATION}/epic-4-context.md"
 OTHER_CONTEXT = f"{IMPLEMENTATION}/epic-5-context.md"
 SPEC = f"{IMPLEMENTATION}/spec-4-3-dispatch-a-fresh-agent.md"
+QUICK_UNIT_SPEC = ".ai-aftifacts/specs/spec-add-login/SPEC.md"
+QUICK_STORY_SPEC = ".ai-aftifacts/specs/spec-add-login/stories/1-set-the-toolchain.md"
 
 
 class FakePlan:
@@ -79,11 +83,11 @@ class CheckingOutGit(FakeGit):
 
     def __init__(self, files=(), **options):
         super().__init__(**options)
-        self.files = list(files)
+        self.checkout_files = list(files)
 
     def worktree_add(self, path, worktree, branch, start):
         super().worktree_add(path, worktree, branch, start)
-        for name in self.files:
+        for name in self.checkout_files:
             file = worktree / name
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text("x\n", encoding="utf-8")
@@ -244,6 +248,89 @@ def test_should_copy_the_plan_spec_untracked_when_a_setup_story_is_dispatched(tm
     assert (world.worktree / SPEC).read_text() == text
     assert SPEC in run_git("ls-files", "--others", "--exclude-standard", cwd=world.worktree).splitlines()
     assert SPEC not in run_git("ls-tree", "-r", "--name-only", "HEAD", cwd=world.worktree).splitlines()
+
+
+def test_should_copy_the_unit_spec_untracked_when_a_setup_story_dispatches(tmp_path):
+    # Arrange: `staging` holds the Story spec and the quick unit's `SPEC.md`; `main` holds neither.
+    origin = make_origin(tmp_path)
+    main = run_git("rev-parse", "main", cwd=origin).strip()
+    story_spec = "---\nstatus: 'ready-for-dev'\n---\n\n# Set the toolchain\n"
+    unit_spec = "# Login spec\n\nThe unit design.\n"
+    push_change(origin, "staging", QUICK_STORY_SPEC, story_spec, tmp_path / "story-spec", start="main")
+    push_change(origin, "staging", QUICK_UNIT_SPEC, unit_spec, tmp_path / "unit-spec", start="main")
+    story = _story(story_id="add-login.1", unit="spec-add-login", kind="setup")
+    world = _world(
+        tmp_path,
+        stories=[story],
+        flow="quick",
+        unit_path=QUICK_UNIT_SPEC,
+        git=GitCliApi(),
+        claim=main,
+    )
+    world.git.clone(str(origin), world.home.work, "token")
+    worktree = world.home.work / LAB / "story-add-login.1"
+
+    # Act
+    world.target.execute(DispatchStoryCommand("add-login.1", LAB))
+
+    # Assert
+    assert (worktree / QUICK_UNIT_SPEC).read_text() == unit_spec
+    others = run_git("ls-files", "--others", "--exclude-standard", cwd=worktree).splitlines()
+    assert QUICK_UNIT_SPEC in others
+    assert QUICK_UNIT_SPEC not in run_git("ls-tree", "-r", "--name-only", "HEAD", cwd=worktree).splitlines()
+
+
+def test_should_copy_the_unit_spec_when_the_story_spec_is_missing(tmp_path):
+    # Arrange: `staging` holds the unit's `SPEC.md`, but no Story spec for it.
+    origin = make_origin(tmp_path)
+    main = run_git("rev-parse", "main", cwd=origin).strip()
+    unit_spec = "# Login spec\n\nThe unit design.\n"
+    push_change(origin, "staging", QUICK_UNIT_SPEC, unit_spec, tmp_path / "unit-spec", start="main")
+    story = _story(story_id="add-login.1", unit="spec-add-login", kind="setup")
+    world = _world(
+        tmp_path,
+        stories=[story],
+        flow="quick",
+        unit_path=QUICK_UNIT_SPEC,
+        git=GitCliApi(),
+        claim=main,
+    )
+    world.git.clone(str(origin), world.home.work, "token")
+    worktree = world.home.work / LAB / "story-add-login.1"
+
+    # Act
+    world.target.execute(DispatchStoryCommand("add-login.1", LAB))
+
+    # Assert
+    assert (worktree / QUICK_UNIT_SPEC).read_text() == unit_spec
+
+
+def test_should_keep_an_existing_unit_spec_when_the_dispatch_reruns(tmp_path):
+    # Arrange: the Dev already edited the unit spec in a reused setup worktree.
+    branch = f"setup/{TITLE.casefold().replace(' ', '-')}"
+    git = CheckingOutGit(files=(CONTEXT,), refs={"HEAD": SHA, "refs/remotes/origin/main": SHA})
+    world = _world(tmp_path, stories=[_story(kind="setup")], unit_path=EPICS, git=git)
+    world.worktree.mkdir(parents=True)
+    (world.worktree / ".git").write_text("gitdir: elsewhere\n")
+    git.branches[world.worktree] = branch
+    world.snapshots.replace(
+        "worktrees.json",
+        {"worktrees": [{"path": str(world.worktree), "kind": "setup", "story_id": STORY, "branch": branch}]},
+    )
+    edited = "# The Epic, as the Dev edited it\n"
+    unit_file = world.worktree / EPICS
+    unit_file.parent.mkdir(parents=True)
+    unit_file.write_text(edited, encoding="utf-8")
+    git.files = {
+        f"origin/staging:{SPEC}": "---\nstatus: 'ready-for-dev'\n---\n",
+        f"origin/staging:{EPICS}": "# The Epic from staging\n",
+    }
+
+    # Act
+    world.target.execute(_claim())
+
+    # Assert
+    assert unit_file.read_text() == edited
 
 
 def test_should_not_copy_the_plan_spec_when_the_story_is_a_feature(tmp_path):
@@ -715,6 +802,177 @@ def test_should_keep_both_trashes_when_two_leftovers_move_in_one_second(tmp_path
         SHA,
     ) in world.git.calls
     assert ("worktree_detach", second) in world.git.calls
+
+
+def test_should_leave_no_branch_and_no_worktree_when_the_launch_is_refused_for_a_live_name(tmp_path):
+    # Arrange
+    git = CheckingOutGit(files=(CONTEXT,), refs={"HEAD": SHA, "refs/remotes/origin/main": SHA})
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git)
+    branch = f"setup/{TITLE.casefold().replace(' ', '-')}"
+    world.bus.failures = [FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Xiangling")]
+
+    # Act
+    act = lambda: world.target.execute(_claim())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.NAME_TAKEN
+    assert f"refs/heads/{branch}" not in world.git.refs
+    assert world.worktree.exists() is False
+    assert _worktrees(world) is None
+
+
+def test_should_refuse_before_any_git_step_when_the_lab_dev_holds_another_story(tmp_path):
+    # Arrange
+    session = make_session("lab-1-dev", Role.DEV, "s-dev", 48211, story_id="4-9")
+    world = _world(tmp_path, sessions=[session], locks=FakeLocks(held={"s-dev"}))
+
+    # Act
+    act = lambda: world.target.execute(_claim())
+
+    # Assert
+    with pytest.raises(DispatchHeld) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.SESSION_RUNNING
+    assert "4-9" in raised.value.message and STORY in raised.value.message
+    assert (world.git.calls, world.bus.commands) == ([], [])
+
+
+def test_should_dispatch_the_setup_story_when_the_lab_dev_has_ended(tmp_path):
+    # Arrange
+    session = make_session("lab-1-dev", Role.DEV, "s-dev", 48211, story_id="4-9")
+    git = CheckingOutGit(files=(CONTEXT,), refs={"HEAD": SHA, "refs/remotes/origin/main": SHA})
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git, sessions=[session])
+
+    # Act
+    presented = world.target.execute(_claim())
+
+    # Assert
+    assert presented.to_data()["dispatched"] is True
+
+
+def test_should_delete_a_recorded_branch_when_its_worktree_was_absent_and_the_launch_fails(tmp_path):
+    # Arrange: the branch and its record predate this attempt, but the folder is gone.
+    branch = f"setup/{TITLE.casefold().replace(' ', '-')}"
+    git = CheckingOutGit(
+        files=(CONTEXT,),
+        refs={"HEAD": SHA, "refs/remotes/origin/main": SHA, f"refs/heads/{branch}": OTHER_SHA},
+    )
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git)
+    world.snapshots.replace(
+        "worktrees.json",
+        {"worktrees": [{"path": str(world.worktree), "kind": "setup", "story_id": STORY, "branch": branch}]},
+    )
+    world.bus.failures = [FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Xiangling")]
+
+    # Act
+    act = lambda: world.target.execute(_claim())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.NAME_TAKEN
+    assert ("worktree_remove", world.worktree) in world.git.calls
+    assert f"refs/heads/{branch}" not in world.git.refs
+    RefreshWorktreesUseCase(world.git, world.snapshots, world.records).execute()
+    presented = world.target.execute(_claim())
+    assert presented.to_data()["dispatched"] is True
+
+
+def test_should_keep_the_record_when_the_worktree_removal_fails(tmp_path):
+    # Arrange: a new branch whose Story record already exists; the removal refuses.
+    branch = f"setup/{TITLE.casefold().replace(' ', '-')}"
+    git = CheckingOutGit(files=(CONTEXT,), refs={"HEAD": SHA, "refs/remotes/origin/main": SHA})
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git)
+    world.snapshots.replace(
+        "worktrees.json",
+        {"worktrees": [{"path": str(world.worktree), "kind": "setup", "story_id": STORY, "branch": branch}]},
+    )
+    git.failures["worktree_remove"] = [FactoryError(ErrorCode.UNKNOWN, "the worktree is locked")]
+    world.bus.failures = [FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Xiangling")]
+
+    # Act
+    act = lambda: world.target.execute(_claim())
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    assert f"refs/heads/{branch}" in world.git.refs
+    [entry] = _worktrees(world)["worktrees"]
+    assert entry["branch"] == branch
+
+
+def test_should_dispatch_the_setup_story_again_when_a_reused_launch_fails_once(tmp_path):
+    # Arrange: the branch, its record and its worktree all predate this attempt.
+    branch = f"setup/{TITLE.casefold().replace(' ', '-')}"
+    git = CheckingOutGit(files=(CONTEXT,), refs={"HEAD": SHA, "refs/remotes/origin/main": SHA})
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git)
+    world.worktree.mkdir(parents=True)
+    (world.worktree / ".git").write_text("gitdir: elsewhere\n")
+    git.branches[world.worktree] = branch
+    world.snapshots.replace(
+        "worktrees.json",
+        {"worktrees": [{"path": str(world.worktree), "kind": "setup", "story_id": STORY, "branch": branch}]},
+    )
+    world.bus.failures = [FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Xiangling")]
+
+    # Act
+    act = lambda: world.target.execute(_claim())
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    [entry] = _worktrees(world)["worktrees"]
+    assert entry["branch"] == branch
+    presented = world.target.execute(_claim())
+    assert presented.to_data()["dispatched"] is True
+
+
+def test_should_delete_the_branch_when_worktree_add_fails_after_creating_it(tmp_path):
+    # Arrange: git creates the ref and then refuses the folder.
+    class PartialAddGit(CheckingOutGit):
+        def worktree_add(self, path, worktree, branch, start):
+            self._call("worktree_add", path, worktree, branch, start)
+            if start is not None:
+                self.refs[f"refs/heads/{branch}"] = start
+            raise FactoryError(ErrorCode.UNKNOWN, "the disk is full")
+
+    branch = f"setup/{TITLE.casefold().replace(' ', '-')}"
+    git = PartialAddGit(files=(CONTEXT,), refs={"HEAD": SHA, "refs/remotes/origin/main": SHA})
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=git)
+
+    # Act
+    act = lambda: world.target.execute(_claim())
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    assert f"refs/heads/{branch}" not in world.git.refs
+    assert ("worktree_remove", world.worktree) in world.git.calls
+    assert ("branch_delete", world.home.work, branch) in world.git.calls
+
+
+def test_should_remove_the_setup_worktree_when_the_launch_fails_after_the_spec_copy(tmp_path):
+    # Arrange
+    origin = make_origin(tmp_path)
+    main = run_git("rev-parse", "main", cwd=origin).strip()
+    text = "---\nstatus: 'ready-for-dev'\n---\n\n# Set the toolchain\n"
+    push_change(origin, "staging", SPEC, text, tmp_path / "staging-change", start="main")
+    world = _world(tmp_path, stories=[_story(kind="setup")], git=GitCliApi(), claim=main)
+    world.git.clone(str(origin), world.home.work, "token")
+    branch = f"setup/{TITLE.casefold().replace(' ', '-')}"
+    world.bus.failures = [FactoryError(ErrorCode.NAME_TAKEN, "Another live session is named Xiangling")]
+
+    # Act
+    act = lambda: world.target.execute(_claim())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.NAME_TAKEN
+    assert (world.worktree / SPEC).exists() is False
+    assert run_git("branch", "--list", branch, cwd=world.home.work).strip() == ""
 
 
 def test_should_refuse_cf602_naming_the_session_when_a_live_dev_holds_the_story(tmp_path):

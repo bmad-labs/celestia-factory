@@ -3,30 +3,53 @@ from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 
+from celestia.modules.control.commands.pause_factory_command import PauseFactoryCommand
 from celestia.modules.control.commands.resume_factory_command import ResumeFactoryCommand
+from celestia.modules.help.usecases.close_escalation_usecase import CloseEscalationUseCase
 from celestia.modules.metering.models.requests.sum_meters_request import SumMetersRequest
 from celestia.modules.metering.models.responses.meter_response import MeterResponse
 from celestia.modules.metering.usecases.cost_inputs import newest_starts, session_starts
+from celestia.modules.metering.usecases.handle_rate_limit_usecase import (
+    DIGEST,
+    NOTICE,
+    NOTICE_LOGIN,
+    OUTAGE_KEY,
+    REASON_LOGIN,
+    SCOPE,
+    SCOPE_LOGIN,
+)
 from celestia.modules.metering.usecases.handle_rate_limit_usecase import REASON as RATE_LIMIT_REASON
 from celestia.modules.metering.usecases.notices import send_notice
 from celestia.shared.bus.command_bus import CommandBus
+from celestia.shared.domain.apis.claude_auth_api import ClaudeAuthApi
 from celestia.shared.domain.constants.limits import (
     CLAIM_STOP_SHARE,
     COST_HISTORY_DAYS,
     METER_READING_MAX_AGE,
 )
 from celestia.shared.domain.entities.budget import Budget
-from celestia.shared.domain.entities.control import ControlState
+from celestia.shared.domain.entities.control import (
+    BUDGET_PAUSE_REASON,
+    LOGIN_RESUMED,
+    LOGIN_RUNNING,
+    LOGIN_STAYS_PAUSED,
+    ControlState,
+    ResumeDecision,
+)
 from celestia.shared.domain.entities.meter import MeterBaseline, MeterReading, MeterState, RateWindow
 from celestia.shared.domain.enums.budget_guard import BudgetGuard
 from celestia.shared.domain.enums.budget_guard_reason import BudgetGuardReason
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
+from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.meter_repository import MeterRepository
 from celestia.shared.domain.repositories.meter_state_repository import MeterStateRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.budget_guard import spend_guard, spend_guard_reason
+from celestia.shared.domain.rules.escalation import CLOSED, ESCALATION_LOG, OPENED
+from celestia.shared.domain.rules.health_digest import CLAUDE_LOGIN
+from celestia.shared.domain.types.auth_status import AuthStatus
 from celestia.utils.factory_error import FactoryError
 
 # `.factory/` names, as `06-data-modeling/` writes them.
@@ -37,6 +60,8 @@ DELIVERY_MANAGER = "delivery-manager"
 GUARD_NOTICE = (
     "The budget guard is on: ask the User once today to raise the budget, or to wait (safe default)."
 )
+BUDGET_SCOPE = "budget"
+BUDGET_NOTICE = "The daily budget is spent: finish your current step, then wait for the next day or the User."
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +87,9 @@ class SumMetersUseCase:
         registry: RegistryRepository,
         records: RecordRepository,
         bus: CommandBus,
+        auth: ClaudeAuthApi,
+        health: HealthProblemRepository,
+        close_escalation: CloseEscalationUseCase,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._meters = meters
@@ -71,6 +99,9 @@ class SumMetersUseCase:
         self._registry = registry
         self._records = records
         self._bus = bus
+        self._auth = auth
+        self._health = health
+        self._close_escalation = close_escalation
         self._now = now
 
     def execute(self, request: SumMetersRequest) -> MeterResponse:
@@ -104,7 +135,9 @@ class SumMetersUseCase:
         self._write(stored, budget)
         noticed = self._notice_finish_step(budget, now, today)
         self._notice_guard(budget, now, today)
-        resumed = self._release_rate_limit(budget, stored)
+        login_known, login_status = self._login_state()
+        resumed = self._release_rate_limit(budget, stored, login_known, login_status)
+        resumed = self._release_claude_login(budget, now, login_known, login_status, resumed) or resumed
         return MeterResponse(spent_usd, str(guard), noticed, resumed)
 
     def _line(self, stored: Budget | None, today: str) -> float | None:
@@ -319,13 +352,34 @@ class SumMetersUseCase:
         except Exception as error:  # noqa: BLE001 -- one notice never stops the meter pass
             logger.warning("the budget guard notice to the DM failed: %r", error)
 
-    def _release_rate_limit(self, budget: Budget, stored: Budget | None) -> bool:
-        """After the reset, the pause the rate limit took ends through `control.resume` (AD-13)."""
+    def _release_rate_limit(
+        self,
+        budget: Budget,
+        stored: Budget | None,
+        login_known: bool,
+        login_status: AuthStatus | None,
+    ) -> bool:
+        """After the reset, the pause the rate limit took ends through `control.resume` (AD-13).
+
+        A lost login holds it instead: the plan wait hands its pause to the login reason, and the
+        Factory stays paused so a reset never wakes Agents into failing turns (N4).
+        """
         if stored is None or stored.guard is not BudgetGuard.RATE_LIMITED:
             return False
         if budget.guard is BudgetGuard.RATE_LIMITED:
             return False
-        if not self._paused_for_rate_limit():
+        state = self._paused_state()
+        if state is None or not state.paused or state.pause_reason != RATE_LIMIT_REASON:
+            return False
+        if not login_known:
+            login_status = self._auth_status()
+        decision = state.resume_decision(RATE_LIMIT_REASON, budget.guard, login_status)
+        if decision.relabel_login:
+            self._bus.execute(
+                PauseFactoryCommand(SCOPE_LOGIN, REASON_LOGIN, NOTICE_LOGIN, replace_existing=True)
+            )
+            return False
+        if not decision.resume:
             return False
         try:
             self._bus.execute(ResumeFactoryCommand())
@@ -334,11 +388,112 @@ class SumMetersUseCase:
             return False
         return True
 
-    def _paused_for_rate_limit(self) -> bool:
-        """True only for the pause this module took: a User pause keeps its own reason."""
+    def _release_claude_login(
+        self,
+        budget: Budget,
+        now: datetime,
+        login_known: bool,
+        login_status: AuthStatus | None,
+        resumed_before: bool,
+    ) -> bool:
+        """A login that is back ends the pause it took, closes its Escalation and removes its problem.
+
+        The auth state is read once per tick, and only while an outage shows: the `claude-login`
+        problem, the login pause, or an open login Escalation. The cleanup happens whatever ended the
+        pause, so a manual resume still closes the Escalation. A guard that holds keeps the pause and
+        takes its own reason, so the status names the guard. The close comment is chosen from the state
+        the tick leaves, including a resume an earlier release made. A failed GitHub write is logged and
+        never blocks the resume.
+        """
+        if not login_known or login_status is None or not login_status.logged_in:
+            return False
+        state = self._paused_state()
+        decision = (
+            state.resume_decision(REASON_LOGIN, budget.guard, login_status)
+            if state is not None
+            else ResumeDecision(False, True, False, None, LOGIN_STAYS_PAUSED)
+        )
+        if decision.relabel_reason is not None:
+            scope = SCOPE if decision.relabel_reason != BUDGET_PAUSE_REASON else BUDGET_SCOPE
+            notice = NOTICE if decision.relabel_reason != BUDGET_PAUSE_REASON else BUDGET_NOTICE
+            self._bus.execute(
+                PauseFactoryCommand(scope, decision.relabel_reason, notice, replace_existing=True)
+            )
+        if state is not None and not state.paused:
+            outcome = LOGIN_RUNNING
+        else:
+            resumed = decision.resume or resumed_before
+            outcome = LOGIN_RESUMED if resumed else decision.outcome
+        if decision.cleanup:
+            key = self._open_login_request_id() or f"{OUTAGE_KEY}{self._outage_start(now):{DIGEST}}"
+            try:
+                self._close_escalation.close_resolved(key, f"{key}:closed", outcome)
+            except (FactoryError, OSError) as error:
+                logger.warning("the login Escalation did not close; the Factory resumes anyway: %r", error)
+            try:
+                self._health.remove(CLAUDE_LOGIN)
+            except (FactoryError, OSError) as error:
+                logger.warning("the claude-login health problem was not removed: %r", error)
+        if not decision.resume:
+            return False
         try:
-            state = ControlState.from_document(self._snapshots.read(CONTROL))
+            self._bus.execute(ResumeFactoryCommand())
+        except Exception as error:  # noqa: BLE001 -- the next tick tries again
+            logger.warning("the Factory was not resumed after the login: %r", error)
+            return False
+        return True
+
+    def _login_state(self) -> tuple[bool, AuthStatus | None]:
+        """Whether a login outage shows, and the one auth read of this tick when it does."""
+        if not self._login_outage_open():
+            return False, None
+        return True, self._auth_status()
+
+    def _auth_status(self) -> AuthStatus | None:
+        """One `claude auth status` read; None when it does not read, and the pause then stays."""
+        try:
+            return self._auth.status(self._config.load().factory.claude_code_version)
+        except (FactoryError, OSError, ValueError) as error:
+            logger.warning("the login state did not read; the pause stays: %r", error)
+            return None
+
+    def _login_outage_open(self) -> bool:
+        """True while the login outage shows in the health file, the pause, or the Escalation log."""
+        if any(problem.key == CLAUDE_LOGIN for problem in self._health.problems()):
+            return True
+        state = self._paused_state()
+        if state is not None and state.paused and state.pause_reason == REASON_LOGIN:
+            return True
+        return self._open_login_request_id() is not None
+
+    def _open_login_request_id(self) -> str | None:
+        """The request id of the one open login Escalation the runner opened, if it did."""
+        opened = {
+            record.id: record
+            for record in self._records.records(ESCALATION_LOG)
+            if record.kind == OPENED and record.request_id.startswith(OUTAGE_KEY)
+        }
+        closed = {
+            record.fields.get("escalation_id")
+            for record in self._records.records(ESCALATION_LOG)
+            if record.kind == CLOSED
+        }
+        return next((record.request_id for key, record in opened.items() if key not in closed), None)
+
+    def _paused_state(self) -> ControlState | None:
+        """`control.json` as a state, or None when it does not read."""
+        try:
+            return ControlState.from_document(self._snapshots.read(CONTROL))
         except (OSError, ValueError) as error:
             logger.warning("%s did not read: %r", CONTROL, error)
-            return False
-        return state.paused and state.pause_reason == RATE_LIMIT_REASON
+            return None
+
+    def _outage_start(self, now: datetime) -> datetime:
+        """When the login outage began: the health problem's `since`, else the login pause, else `now`."""
+        for problem in self._health.problems():
+            if problem.key == CLAUDE_LOGIN:
+                return problem.since
+        state = self._paused_state()
+        if state is not None and state.paused and state.pause_reason == REASON_LOGIN:
+            return state.paused_at or now
+        return now

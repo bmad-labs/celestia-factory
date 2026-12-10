@@ -1,0 +1,501 @@
+<!doctype html>
+<!--
+  Review pack — Story 9.16 Release report docs and the sync sequence, 2026-12-07.
+  Built from .agents/skills/bmad-leader/assets/review-pack.template.html.
+  Diagrams are ASCII inside <pre>: the running model is DeepSeek V4.1, not Opus 5.5
+  (references/review-pack.md, "Diagram rules").
+  All four clauses are detail edits under RD-11 and the canon state table, so no card carries the
+  "your decision" badge and no review row has a select.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Story 9.16 Release docs — review pack</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1160px; padding: 40px 24px 90px;
+         font: 15.5px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+         color: #1c1c1c; background: #fcfcfb; }
+  header { border-bottom: 2px solid #1c1c1c; padding-bottom: 16px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.015em; }
+  h2 { font-size: 20px; margin: 54px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #ddd; }
+  h3 { font-size: 16.5px; margin: 28px 0 6px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 6px 0 16px; padding-left: 24px; }
+  li { margin-bottom: 6px; }
+  .meta { color: #5d5d5d; font-size: 13.5px; }
+  .badge { display: inline-block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+           padding: 2px 8px; border-radius: 999px; border: 1px solid; margin-left: 8px; vertical-align: 3px; }
+  .badge.done { color: #0a7d32; border-color: #0a7d32; background: #eef7f0; }
+  .badge.open { color: #8a6a00; border-color: #8a6a00; background: #faf5e6; }
+  .badge.need { color: #8a2b00; border-color: #8a2b00; background: #fdf0e8; }
+  .v-ok { color: #0a7d32; font-weight: 600; }
+  .v-watch { color: #8a2b00; font-weight: 600; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+         font-size: 12.5px; background: #f1f1ee; padding: 1px 4px; border-radius: 4px; }
+  pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px; line-height: 1.45; background: #fff; border: 1px solid #e3e3e0;
+        border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 8px 0 14px; }
+  .del { color: #b3122b; }
+  .add { color: #0a7d32; }
+  .chg { color: #7a5800; }
+  .note { color: #6b6b6b; }
+  strong.hl { background: #fbf3cf; padding: 0 2px; }
+  .nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; margin: 18px 0 0; }
+  .nav a { color: #1a4f8a; text-decoration: none; }
+  .nav a:hover { text-decoration: underline; }
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; margin: 14px 0 0; font-size: 13px;
+            background: #fff; border: 1px solid #e3e3e0; border-radius: 8px; padding: 10px 14px; }
+  .card { background: #fff; border: 1px solid #e3e3e0; border-radius: 10px; padding: 18px 20px;
+          margin: 16px 0; }
+  .card h3 { margin-top: 0; }
+  .card dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; margin: 10px 0 0; }
+  .card dt { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #6f6f6f;
+             padding-top: 2px; }
+  .card dd { margin: 0 0 6px; }
+  .card .diagram { margin: 14px 0 0; }
+  .card .pair pre { font-size: 11.5px; padding: 10px 12px; }
+  .review { display: flex; gap: 22px; align-items: center; flex-wrap: wrap;
+            border-top: 1px solid #ececea; margin-top: 14px; padding-top: 11px; font-size: 13px; }
+  .review label { display: flex; gap: 7px; align-items: center; }
+  .review input[type="checkbox"] { width: 15px; height: 15px; accent-color: #0a7d32; }
+  .progress { font-size: 13.5px; color: #4a4a4a; margin: 2px 0 0; }
+  .scroll { overflow-x: auto; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 11px; border-bottom: 1px solid #ececea; }
+  th { background: #f4f4f1; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: #4a4a4a; }
+  tbody tr:last-child td { border-bottom: none; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0 20px; }
+  .pair pre { margin: 0; min-width: 0; }
+  .label { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #6f6f6f;
+           margin: 0 0 5px; }
+  .term { border-bottom: 1px dotted #8a8a8a; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tip); position: absolute; left: 0; top: 1.55em; z-index: 20;
+    width: max-content; max-width: 330px; white-space: normal;
+    background: #23231f; color: #f6f6f2; font-size: 12.5px; line-height: 1.45;
+    padding: 8px 10px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .term:hover::before, .term:focus::before {
+    content: ""; position: absolute; left: 10px; top: 1.05em; z-index: 21;
+    border: 6px solid transparent; border-bottom-color: #23231f; }
+  table .term:hover::after { left: auto; right: 0; }
+  details { margin: 18px 0; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; padding: 0 16px; }
+  summary { cursor: pointer; padding: 13px 0; font-weight: 600; font-size: 14px; }
+  details[open] summary { border-bottom: 1px solid #ececea; margin-bottom: 14px; }
+  footer { margin-top: 50px; padding-top: 14px; border-top: 1px solid #ddd; font-size: 12px; color: #777; }
+  @media print { body { background: #fff; } .nav { display: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Story 9.16 Release report docs and the sync sequence</h1>
+  <p class="meta">Celestia Factory · 2026-12-07 · 4 clauses · source tree <code>8f6a00d2</code></p>
+  <nav class="nav">
+    <a href="#overview">Overview</a>
+    <a href="#purpose">Purpose</a>
+    <a href="#behaviour">Behaviour changes</a>
+    <a href="#documents">Document-only changes</a>
+    <a href="#impact">Impact</a>
+    <a href="#process">Process before and after</a>
+    <a href="#enables">What it enables</a>
+    <a href="#decisions">Decisions</a>
+    <a href="#appendix">Full clause list</a>
+  </nav>
+  <div class="legend">
+    <span><b class="del">red</b> — before only, removed</span>
+    <span><b class="add">green</b> — after only, added</span>
+    <span><b class="chg">amber</b> — changed in place</span>
+    <span><strong class="hl">highlighted</strong> — the deciding fact</span>
+    <span><span class="badge open">detail</span> — an edit already decided; no answer needed</span>
+    <span><b class="v-ok">green word</b> / <b class="v-watch">amber word</b> — no effect / effect, in the Impact table</span>
+  </div>
+</header>
+
+<h2 id="overview">1. Overview</h2>
+<table>
+  <tbody>
+    <tr><td style="width:170px"><b>Scope</b></td><td><b>4 clauses</b>: 0 approval, 4 detail. <b>0 applied</b>, <b>4 proposed</b>.</td></tr>
+    <tr><td><b>Reason</b></td><td>Story 9.16 changes two behaviors the design package does not describe: the <span class="term" data-tip="The notice the runner writes to the Delivery Manager when a work unit's feature and fix Stories are done on staging (FR-13).">Release report</span> condition, and the setup Story's <code>merged</code> run-state write during the <code>main</code> → <code>staging</code> sync.</td></tr>
+    <tr><td><b>Effect on the user's work</b></td><td><b class="v-ok">No change.</b> Same commands, same court, same GitHub surface. The behavior is decided in RD-11 and the canon state table.</td></tr>
+    <tr><td><b>Status</b></td><td>C1–C4 <span class="badge open">detail, no answer needed</span></td></tr>
+  </tbody>
+</table>
+
+<h2 id="purpose">2. Purpose</h2>
+
+<p>The design documents are read as <span class="term" data-tip="The design package is the build contract. Agents follow it as their task description.">instructions</span> by three readers:</p>
+<ul>
+  <li>the <b><span class="term" data-tip="The Agent that writes the product's code from these documents.">builder Agent</span></b>, which decides what to implement and what to leave alone;</li>
+  <li>the <b><span class="term" data-tip="The Agent that picks the next Story to build and tracks each Epic's progress.">planner Agent</span></b>, which plans the next Story;</li>
+  <li>the <b>tests</b>, which check what a sentence promises.</li>
+</ul>
+
+<p>A missing sentence causes one fault: the reader has <b>no answer</b> and must infer one. Two readers infer differently.</p>
+
+<table>
+  <thead><tr><th style="width:220px">Fault</th><th>Consequence</th><th style="width:320px">Example in this batch</th></tr></thead>
+  <tbody>
+    <tr><td><b>A document names no use case that runs</b></td>
+        <td>A later builder sees <b>no owner</b> for the behavior and can build it again under another name.</td>
+        <td>C2: <code>AnnounceReleaseUseCase</code> runs on every <code>loop</code> tick, yet <code>modules.md</code> has no row for it.</td></tr>
+    <tr><td><b>A diagram omits an edge the state table carries</b></td>
+        <td>The reader sees <b>one way into a state</b> and misses the other six.</td>
+        <td>C4: the sequence draws <code>merging→merged</code> but not the setup sync's <code>…→merged</code>.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="behaviour">3. Behaviour changes</h2>
+
+<p class="progress">Reviewed <span id="reviewed">0</span> of 4</p>
+
+<div class="card" id="item-c1">
+  <h3>3.1 The pipeline README names the Release report condition <span class="badge open">clause C1</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>09-story-pipeline/README.md:1-18</code> describes the life of one Story and never mentions the Release report. No reader learns that a setup Story does not hold it.</dd>
+    <dt>After</dt><dd>One paragraph after the Gold-PR line: the report waits for the unit's <span class="add">feature and fix Stories only</span>, and the notice <span class="add">names each open setup Story and its PR</span>. The retro keeps its own trigger.</dd>
+    <dt>Reason</dt><dd><strong class="hl">RD-11 already states this behavior</strong> (<code>reliability-decisions.md:113-117</code>), and the Story spec asks both documents to name it (<code>spec:188-189</code>). The design package cannot be read as the contract without it.</dd>
+    <dt>Observed by</dt><dd><b>The builder</b>, who reads the pipeline page first, and <b>the planner</b>, who checks whether a Story's behavior is described.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>09-story-pipeline/README.md
+
+Lane 1 · Build
+Lane 2 · Review and merge
+A Gold PR skips "User review".
+Each dashed box is an exit.
+…
+Every step's owner is in
+obligations.md.
+
+<span class="del">│ Release report: absent</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>09-story-pipeline/README.md
+
+Lane 1 · Build
+Lane 2 · Review and merge
+A Gold PR skips "User review".
+
+<span class="add">The Release report waits for the</span>
+<span class="add">unit's feature and fix Stories</span>
+<span class="add">only; a setup Story does not</span>
+<span class="add">hold it. Name each open setup</span>
+<span class="add">Story and its PR (FR-13, RD-11).</span>
+
+Each dashed box is an exit.
+…</pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c1-done"> Reviewed</label>
+    <span>Decision <span class="badge open">detail — no answer needed</span></span>
+  </div>
+</div>
+
+<div class="card" id="item-c2">
+  <h3>3.2 <code>modules.md</code> names the release use case <span class="badge open">clause C2</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>01-project-structure/modules.md:171-186</code> lists the <code>delivery</code> use cases. It has <span class="del">no <code>AnnounceReleaseUseCase</code> row</span>, though the class runs at <code>announce_release_usecase.py:24</code> and its entry is <code>delivery.release</code> (<code>delivery_module.py:29</code>).</dd>
+    <dt>After</dt><dd>One row after <code>AnnounceRetroUseCase</code>: the trigger, the <span class="add">feature-and-fix condition</span>, the notice key <code>runner:release:&lt;unit&gt;:&lt;story_count&gt;</code>, and <span class="add">each open setup Story with its PR</span>.</dd>
+    <dt>Reason</dt><dd><strong class="hl">The use case exists and runs; only the design row is missing.</strong> Story 6.1 built it on FR-13 (<code>epics.md:1824-1839</code>), and RD-11 fixes the condition.</dd>
+    <dt>Observed by</dt><dd><b>The builder</b>, who looks for the use case that writes the notice, and <b>the planner</b>, who checks module ownership.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>delivery use cases
+
+ExecuteRequestUseCase
+  grade | merge
+  sync-staging
+  lab-create
+ReadBuildResultUseCase
+AnnounceSetupReadyUseCase
+ReconcileRunsUseCase
+DispatchStoryUseCase
+GradeReadinessUseCase
+AnnounceRetroUseCase
+<span class="del">(end of table)</span>
+
+<span class="del">Who writes the Release notice?</span>
+<span class="del">→ no row answers</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>delivery use cases
+
+ExecuteRequestUseCase
+  grade | merge
+  sync-staging
+  lab-create
+ReadBuildResultUseCase
+AnnounceSetupReadyUseCase
+ReconcileRunsUseCase
+DispatchStoryUseCase
+GradeReadinessUseCase
+AnnounceRetroUseCase
+<span class="add">AnnounceReleaseUseCase</span>
+
+<span class="add">Who writes the Release notice?</span>
+<span class="add">→ AnnounceReleaseUseCase, on loop</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c2-done"> Reviewed</label>
+    <span>Decision <span class="badge open">detail — no answer needed</span></span>
+  </div>
+</div>
+
+<div class="card" id="item-c3">
+  <h3>3.3 The Writes cell names the Release notice <span class="badge open">clause C3</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>modules.md:169</code> lists the <code>delivery</code> writes. The DM notice list ends at <span class="del">"retrospective due"</span>.</dd>
+    <dt>After</dt><dd><span class="add">"…, Release report"</span> joins the list.</dd>
+    <dt>Reason</dt><dd>C2's row writes an <code>inbox.item</code> to the Delivery Manager. <strong class="hl">Leaving it out keeps a contradiction inside one section.</strong></dd>
+    <dt>Observed by</dt><dd><b>The builder</b>, who reads the Writes cell as the module's complete write list.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>inbox.item
+  (PO and DM notices:
+   main moved,
+   Blueprint drift,
+   <span class="del">retrospective due)</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>inbox.item
+  (PO and DM notices:
+   main moved,
+   Blueprint drift,
+   retrospective due,
+   <span class="add">Release report)</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c3-done"> Reviewed</label>
+    <span>Decision <span class="badge open">detail — no answer needed</span></span>
+  </div>
+</div>
+
+<div class="card" id="item-c4">
+  <h3>3.4 The sequence shows the setup sync's <code>merged</code> write <span class="badge open">clause C4</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>07-sequences/03-grade-and-merge.puml</code> draws <span class="chg"><code>run.state-changed merging→merged</code> at <code>:100</code></span> only. No section shows the <code>main</code> → <code>staging</code> sync, which writes <code>merged</code> for a setup Story.</dd>
+    <dt>After</dt><dd>A <code>SyncStagingHandler</code> participant and one section: <span class="add"><code>append run.state-changed …→merged (a setup Story only)</code></span>, with a note naming the status-only <code>done</code> and the one-record rule.</dd>
+    <dt>Reason</dt><dd><strong class="hl">The canon state table already carries the six setup edges</strong> (<code>designs/README.md:180</code>, <code>run-states.puml:29-35</code>), and AD-7 makes the sync the writer. The diagram lags. The Story spec asks for the diagram edit at <code>:99-100</code>.</dd>
+    <dt>Observed by</dt><dd><b>The builder</b>, who reads the diagram as the two ways a run reaches <code>merged</code>, and <b>the User</b>, who reads it to follow a setup Story.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>Merge (one PR at a time)
+ER ──▶ REPO : merging→merged
+ER ──▶ AFTER : cost, board, wiki
+DM ──▶ GH   : board status
+
+<span class="del">(nothing else writes merged)</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>Merge (one PR at a time)
+ER ──▶ REPO : merging→merged
+ER ──▶ AFTER : cost, board, wiki
+DM ──▶ GH   : board status
+
+<span class="add">main → staging sync</span>
+<span class="add">SSH ─▶ REPO : …→merged</span>
+<span class="add">            (setup only)</span>
+<span class="add">note: after the status-only done</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c4-done"> Reviewed</label>
+    <span>Decision <span class="badge open">detail — no answer needed</span></span>
+  </div>
+</div>
+
+<h2 id="documents">4. Document-only changes</h2>
+
+<p>Four clauses, four files (one is rendered). <b>No decision is needed from you in this batch</b>; the rows state what each edit does and what each check does.</p>
+
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Stated before</th><th>Actual</th><th>Effect if unchanged</th></tr></thead>
+  <tbody>
+    <tr><td>C1</td><td><code>09-story-pipeline/README.md:11</code><br>the pipeline page</td>
+        <td><span class="del">no mention of the Release report</span></td>
+        <td><span class="add">one paragraph: feature and fix Stories only; name each open setup Story and its PR</span></td>
+        <td><b>The page a builder reads first omits the condition the Story builds.</b></td></tr>
+    <tr><td>C2</td><td><code>01-project-structure/modules.md:186</code><br>the delivery use-case table</td>
+        <td><span class="del">the table ends at <code>AnnounceRetroUseCase</code></span></td>
+        <td><span class="add">one <code>AnnounceReleaseUseCase</code> row with the condition and the key</span></td>
+        <td><b>A running use case has no design owner.</b></td></tr>
+    <tr><td>C3</td><td><code>01-project-structure/modules.md:169</code><br>the delivery Writes cell</td>
+        <td><span class="del">DM notices end at "retrospective due"</span></td>
+        <td><span class="add">"Release report" joins the list</span></td>
+        <td><b>The write list contradicts the row C2 adds.</b></td></tr>
+    <tr><td>C4</td><td><code>07-sequences/03-grade-and-merge.puml</code> and <code>.svg</code><br>the one-picture sequence</td>
+        <td><span class="del">one edge into <code>merged</code>: the merge</span></td>
+        <td><span class="add">a sync section with the setup <code>…→merged</code> write; SVG regenerated</span></td>
+        <td><b>The diagram hides six approved edges.</b></td></tr>
+    <tr><td>—</td><td><code>designs/README.md:180</code><br>the run-state table</td>
+        <td>already holds the six setup <code>→ merged</code> rows</td>
+        <td><span class="add">no edit</span></td>
+        <td><b class="v-ok">None.</b> It is C4's boundary.</td></tr>
+    <tr><td>—</td><td><code>tools/check_states.py</code><br>the state check</td>
+        <td>compares the canon tables with <code>06-data-modeling/*-states.puml</code></td>
+        <td><span class="add">no edit: no state edge changes</span></td>
+        <td><b class="v-ok">None.</b> Same edge set before and after.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="impact">5. Impact</h2>
+
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:200px">Area</th><th>Impact</th></tr></thead>
+  <tbody>
+    <tr><td>User's work</td><td><b class="v-ok">No change.</b> Same commands, same court, same GitHub surface.</td></tr>
+    <tr><td>Intent and PRD</td><td><b class="v-ok">No clause.</b> FR-13 and FR-1 already state this behavior.</td></tr>
+    <tr><td>Architecture</td><td><span class="v-watch">4 clauses.</span> Two documents and one diagram. AD-7, AD-11 and RD-11 are unchanged and are the source of every clause.</td></tr>
+    <tr><td>Agent behaviour</td><td><b class="v-ok">No change.</b> The runner already runs <code>delivery.release</code>; C2 only names it. The 9.16 code implements AC 1 and AC 5 as decided.</td></tr>
+    <tr><td>Stored data</td><td><b class="v-ok">No change.</b> No record kind, field or schema. <code>merged</code> is already a run state.</td></tr>
+    <tr><td>Rollback</td><td><b class="v-ok">One commit.</b> Revert two documents and one diagram; re-render the SVG.</td></tr>
+    <tr><td>If not applied</td><td><span class="v-watch">The design package stays behind the code.</span> A later reader rebuilds the release use case or misses the sync's <code>merged</code> write.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="process">6. Process before and after</h2>
+
+<h3>6.1 A work unit's release, and a setup Story's merge</h3>
+<p>Two complete flows. The left is what the documents say today. The right is what they say after the batch. Both use the same steps; colour marks the difference.</p>
+<div class="pair">
+  <div><p class="label">Before</p><pre>Unit's feature Stories done
+   │
+   ▼
+<span class="del">release waits for every Story?</span>
+<span class="del">→ design silent</span>
+   │
+   ▼
+announce use case runs
+   │
+   ▼
+<span class="del">no row names it</span>
+
+Setup PR merged to main
+   │
+   ▼
+sync writes status-only done
+   │
+   ▼
+<span class="del">run stays validating</span>
+<span class="del">→ or merged, per AC 1</span>
+<span class="del">→ sequence silent</span></pre></div>
+  <div><p class="label">After</p><pre>Unit's feature Stories done
+   │
+   ▼
+<span class="add">release fires (setup open too)</span>
+   │
+   ▼
+<span class="add">notice names each open setup</span>
+<span class="add">Story and its PR</span>
+   │
+   ▼
+<span class="add">modules.md names the use case</span>
+
+Setup PR merged to main
+   │
+   ▼
+sync writes status-only done
+   │
+   ▼
+<span class="add">sync writes run state merged</span>
+<span class="add">→ drawn in 03-grade-and-merge</span>
+<span class="add">→ six edges in the state table</span></pre></div>
+</div>
+
+<h3>6.2 How the batch is applied</h3>
+<pre>PROPOSAL          EDIT SOURCES          REGENERATE        VERIFY               COMMIT
+4 clauses ──────▶ 2 docs + 1 puml  ───▶ plantuml    ───▶ check_states  ───▶ 1 commit,
+with before/                           03-grade-and-     4 repo gates         then 9.16 build
+after + reason                         merge.svg</pre>
+
+<h2 id="enables">7. What it enables</h2>
+<div class="scroll">
+<table>
+  <thead><tr><th>Story</th><th>Requires</th><th>Without the clause</th></tr></thead>
+  <tbody>
+    <tr><td><b>9.16</b> A setup Story ends when the User merges it</td><td>Clauses C1–C4</td><td>The build and its tests still pass: no test reads these documents. The design package disagrees with the code the Story ships, and the next reader has no owner for the release notice and no second edge into <code>merged</code>.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="decisions">8. Decisions</h2>
+<p><b>No decision is needed from you.</b> All four clauses are detail edits. RD-11 states the release condition, and <code>designs/README.md:180</code> with <code>run-states.puml:29-35</code> states the six setup <code>→ merged</code> edges. The build leader records approval and applies the batch with the 9.16 build.</p>
+<p class="note">One open preference, not a decision: C4 puts the sync section in <code>03-grade-and-merge.puml</code> because the Story spec names that file. If you prefer one diagram per action, the same section belongs in <code>00-overview</code> §6.</p>
+
+<h2 id="appendix">Appendix — full clause list</h2>
+<details>
+<summary>4 clauses with path, line, before, after, change and reason</summary>
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
+  <tbody>
+    <tr><td>C1</td><td><code>designs/09-story-pipeline/README.md:11</code> — after the Gold-PR line</td>
+        <td><span class="del">the page never mentions the Release report</span></td>
+        <td><span class="add">one paragraph: feature and fix Stories only; each open setup Story and its PR; retro unchanged</span></td>
+        <td>Add one paragraph</td><td><strong class="hl">RD-11 states it; the Story spec asks for it.</strong> FR-13.</td></tr>
+    <tr><td>C2</td><td><code>designs/01-project-structure/modules.md:186</code> — the delivery use-case table</td>
+        <td><span class="del">last row is <code>AnnounceRetroUseCase</code></span></td>
+        <td><span class="add">new <code>AnnounceReleaseUseCase</code> row: loop entry, key, condition, open setup Story and PR</span></td>
+        <td>Add one row</td><td><strong class="hl">The use case runs in code but has no design row.</strong> Story 6.1, RD-11.</td></tr>
+    <tr><td>C3</td><td><code>designs/01-project-structure/modules.md:169</code> — the delivery Writes cell</td>
+        <td><span class="del">"…, retrospective due)"</span></td>
+        <td><span class="add">"…, retrospective due, Release report)"</span></td>
+        <td>Add two words</td><td>The row C2 adds writes an <code>inbox.item</code>; the cell must list it.</td></tr>
+    <tr><td>C4</td><td><code>designs/07-sequences/03-grade-and-merge.puml:11-12,113-114</code> and its SVG</td>
+        <td><span class="del">no sync participant; only <code>merging→merged</code></span></td>
+        <td><span class="add"><code>SyncStagingHandler</code>; a sync section with <code>…→merged</code> for a setup Story</span></td>
+        <td>Add one participant and one section</td><td><strong class="hl">The state table carries six setup edges; the diagram lags.</strong> AD-7, R14.</td></tr>
+  </tbody>
+</table>
+</div>
+</details>
+
+<footer>Sources: <code>spec-9-16-a-setup-story-ends-when-the-user-merges-it.md</code>, <code>plan-9-16.md</code>, <code>designs/README.md:180</code>, <code>run-states.puml:29-35</code>, <code>09-story-pipeline/README.md</code>, <code>01-project-structure/modules.md</code>, <code>03-grade-and-merge.puml</code>, <code>release_report.py</code>, <code>announce_release_usecase.py</code>, <code>sync_staging_handler.py</code>, <code>reliability-decisions.md</code> RD-11. Colour marks the difference; layout is unchanged.</footer>
+
+<script>
+(function () {
+  var KEY = 'review-pack-celestia-factory-2026-12-07-916-release-docs';
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { state = {}; }
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.review input[type="checkbox"]'));
+  var counter = document.getElementById('reviewed');
+  function refresh() { if (counter) counter.textContent = boxes.filter(function (b) { return b.checked; }).length; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} refresh(); }
+  boxes.forEach(function (b) {
+    b.checked = !!state[b.dataset.key];
+    b.addEventListener('change', function () { state[b.dataset.key] = b.checked; save(); });
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>

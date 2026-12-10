@@ -1,7 +1,7 @@
 ---
 id: '9.16'
 title: 'A setup Story ends when the User merges it'
-status: 'ready-for-dev'
+status: 'done'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '8f6a00d2'
@@ -207,4 +207,48 @@ outside call goes through a fake of its `shared/domain/apis/` interface.
 
 ## Verification
 
-Not built.
+Built on `feat/epic-9-reliability`. Gates, in order:
+
+- `ruff format --check`: `1176 files already formatted`.
+- `ruff check`: `All checks passed!`.
+- `pytest`: `6989 passed`.
+- `node --test "installer/**/test_*.mjs"`: `37` pass.
+
+Round 2 fixes (`triage-9-16-r2.md`, `report-builder-9-16-fix2.md`): the cleanup deletes a branch whose
+worktree it removed unless another Story records it, with the real refresh between dispatches; the
+notice keeps `N setup Stories (and N more)` before long ids; a lost `merged` append is retried on a
+later sync from the status-only `done`; a failed worktree removal keeps the record; the partial
+`worktree_add`, slug, docstring and closed-PR message lows are fixed; the untouched-branch test proves
+the moved `main` landed.
+
+Round 1 fixes (`triage-9-16-r1.md`, `report-builder-9-16-fix1.md`): an untouched setup branch is no
+longer a merge; a failed launch removes its worktree and keeps only an owned branch and record; R14's
+`spec done` + run `validating` pair is tested; the notice names two open setup Stories and `and N more`;
+the unit spec copies even when the Story spec is missing; a post-push append fault keeps the sync; the
+cheap lows are fixed. R1-16-7's cost/board/retro difference is recorded in the fix report as accepted.
+
+Mutants in an exported copy, each red, then the copy removed:
+
+- Drop `branch_delete` in the refused dispatch → the leftover-branch test finds
+  `refs/heads/setup/…` still in the fake.
+- Move `_write_merged_states` before the push → the push-failure test finds the run `merged`.
+- Count every Story in `ready_units` → the setup-open test answers `[]`.
+
+Design: the approved detail corrections C1–C4
+(`sprint-change-proposal-2026-12-07-9-16-release-docs.md`) are applied;
+`03-grade-and-merge.svg` is re-rendered (17 activate / 17 deactivate), and `check_states.py` reports
+25 / 4 / 5 edges. No design gap remains.
+
+AC 2 deviation: a merged PR from the Story's recorded `setup/` branch writes the single `merged` move.
+The canon has the six `… → merged` rows and no setup `… → merging` row, so no `merging` record is
+invented.
+
+Verifier: **PASS** at `44ed3f86` on a pristine archive. Four gates pass (ruff format 1176; ruff check;
+pytest `6989 passed`; node `37 pass`); the keep-branch, notice-count and lost-`merged` mutants are red.
+Design is C1–C4 only; `check_states.py` 25/25, 4/4, 5/5.
+
+UAT `TC-9.16-01`: **PASS via the final journey** (`2026-12-08-01`). Three setup PRs merged to `main`
+(#140, #143, #144); each `main → staging` sync moved the run to `merged` and wrote the status-only
+`done`; Lab 1 was not deadlocked by a parked Story; the Release issue #153 fired. The unit `SPEC.md`
+copy is unit-proven; the journey's J4 `CF402` after each setup merge is a separate follow-up.
+AC 4's unit-spec copy is proven by the unit test; AC 2's single-`merged` deviation is above.

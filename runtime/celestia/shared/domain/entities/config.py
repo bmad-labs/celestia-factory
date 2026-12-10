@@ -31,11 +31,27 @@ def _is_kind(value: object, kinds: tuple[type, ...]) -> bool:
 
 @dataclass(frozen=True)
 class TimeoutSettings:
-    """RD-1's three waits, in minutes; a `[timeouts]` key the file omits keeps its default."""
+    """The waits the runner reports, in minutes; a `[timeouts]` key the file omits keeps its default."""
 
     busy_no_progress_min: int = 5
     build_pr_wait_min: int = 15
     metric_reading_stale_min: int = 5
+    item_outcome_wait_min: int = 10
+    review_wait_min: int = 10
+    build_result_wait_min: int = 10
+    # Nothing reads this after the time deadline replaced the count, but the shipped schema still names it,
+    # and `TimeoutSettings(**timeouts)` refuses a `[timeouts]` key it does not hold (D31, correct-course).
+    dispatch_refusal_loops: int = 3
+    review_verdict_wait_min: int = 30
+    grade_wait_min: int = 10
+    parked_wait_min: int = 30
+    rering_cap: int = 2
+    escalate_after_min: int = 30
+    claim_wait_min: int = 10
+    plan_wait_min: int = 15
+    deaf_wake_min: int = 10
+    blocked_session_restart_min: int = 10
+    session_restart_cap: int = 2
 
 
 @dataclass(frozen=True)
@@ -50,6 +66,7 @@ class FactorySettings:
     board_project_number: int
     claude_code_version: str
     max_labs: int = 5
+    board_owner: str | None = None
     active_term_set: str = "teyvat"
     always_review: tuple[str, ...] = ()
     open_iterm_on_start: bool = True

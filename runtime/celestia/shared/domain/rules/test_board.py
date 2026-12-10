@@ -9,6 +9,7 @@ from celestia.shared.domain.rules.board import (
     belongs_to_board,
     board_is_behind,
     board_is_missing,
+    board_owner_of,
     cache_synced_at,
     issue_body,
     last_plan_merge,
@@ -427,3 +428,25 @@ def test_should_recognise_only_the_projectv2_absence_when_a_board_read_fails(mes
 
     # Assert
     assert answer is expected
+
+
+def test_should_answer_the_login_when_board_owner_is_none():
+    # Arrange
+    owner, login = None, "tannt"
+
+    # Act
+    answer = board_owner_of(owner, login)
+
+    # Assert
+    assert answer == "tannt"
+
+
+def test_should_answer_the_org_when_board_owner_is_set():
+    # Arrange
+    owner, login = "bmad-labs", "tannt"
+
+    # Act
+    answer = board_owner_of(owner, login)
+
+    # Assert
+    assert answer == "bmad-labs"

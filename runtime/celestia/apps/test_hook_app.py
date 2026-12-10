@@ -23,6 +23,7 @@ from celestia.shared.files.repositories.json_compaction_state_repository import 
     JsonCompactionStateRepository,
 )
 from celestia.shared.files.repositories.json_registry_repository import JsonRegistryRepository
+from celestia.utils.error_codes import ErrorCode
 
 SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
 CWD = "/Users/u/.celestia/acme-shop/work/review-lead"
@@ -39,7 +40,11 @@ SESSION_START = {
     "hook_event_name": "SessionStart",
     "source": "startup",
 }
-ENVIRONMENT = {"FACTORY_AGENT_ID": "review-lead", "FACTORY_ROLE": "review-lead"}
+ENVIRONMENT = {
+    "FACTORY_AGENT_ID": "review-lead",
+    "FACTORY_ROLE": "review-lead",
+    "FACTORY_WORKTREE": CWD,
+}
 CONFIG = (
     'budget_usd_per_day = 25\nuser_priorities_path = "docs/priorities.md"\nfactory_wiki_path = "docs/wiki/"\n'
 )
@@ -47,31 +52,41 @@ OK = {"status": "ok", "code": "CF000", "message": "Done", "data": {"recorded": 1
 
 
 @contextmanager
-def stub_runner(socket_path: Path, answer=None):
-    """Accepts one call on the home's socket and answers with `result`; records every call."""
+def stub_runner(socket_path: Path, answer=None, answers=None):
+    """Accepts calls on the home's socket and answers by method; records every call."""
     listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     listener.bind(str(socket_path))
     listener.listen(1)
+    listener.settimeout(0.1)
     calls: list[dict] = []
+    done = threading.Event()
 
     def serve():
-        connection, _ = listener.accept()
-        with connection:
-            data = b""
-            while b"\n" not in data:
-                chunk = connection.recv(65536)
-                if not chunk:
-                    return
-                data += chunk
-            calls.append(json.loads(data.split(b"\n")[0]))
-            reply = answer if answer is not None else OK
-            connection.sendall((json.dumps({"jsonrpc": "2.0", "id": 1, "result": reply}) + "\n").encode())
+        while not done.is_set():
+            try:
+                connection, _ = listener.accept()
+            except TimeoutError:
+                continue
+            with connection:
+                data = b""
+                while b"\n" not in data:
+                    chunk = connection.recv(65536)
+                    if not chunk:
+                        break
+                    data += chunk
+                if not data:
+                    continue
+                request = json.loads(data.split(b"\n")[0])
+                calls.append(request)
+                reply = (answers or {}).get(request["method"], answer if answer is not None else OK)
+                connection.sendall((json.dumps({"jsonrpc": "2.0", "id": 1, "result": reply}) + "\n").encode())
 
     thread = threading.Thread(target=serve, daemon=True)
     thread.start()
     try:
         yield calls
     finally:
+        done.set()
         thread.join(5)
         listener.close()
 
@@ -131,7 +146,7 @@ def test_should_allow_a_config_write_when_the_worktree_is_on_a_setup_branch(home
         "cwd": str(worktree),
         "tool_input": {"file_path": str(worktree / ".factory-runtime" / "config" / "factory.toml")},
     }
-    environment = {"FACTORY_AGENT_ID": "dev-1", "FACTORY_ROLE": "dev"}
+    environment = {"FACTORY_AGENT_ID": "dev-1", "FACTORY_ROLE": "dev", "FACTORY_WORKTREE": str(worktree)}
 
     # Act
     exit_code, stdout, calls = _main("pre-tool-use", hook_input, home, environment, with_runner=False)
@@ -148,7 +163,7 @@ def test_should_deny_a_config_write_and_report_it_when_the_worktree_is_on_a_stor
         "cwd": str(worktree),
         "tool_input": {"file_path": str(worktree / ".factory-runtime" / "config" / "factory.toml")},
     }
-    environment = {"FACTORY_AGENT_ID": "dev-1", "FACTORY_ROLE": "dev"}
+    environment = {"FACTORY_AGENT_ID": "dev-1", "FACTORY_ROLE": "dev", "FACTORY_WORKTREE": str(worktree)}
 
     # Act
     exit_code, stdout, _ = _main("pre-tool-use", hook_input, home, environment, with_runner=False)
@@ -479,9 +494,34 @@ def test_should_ask_the_runner_to_read_the_build_result_when_the_dev_agent_pane_
     exit_code, stdout, calls = _main("stop", hook_input, home, environment)
 
     # Assert
-    [(method, params)] = [(call["method"], call["params"]) for call in calls]
+    methods = [call["method"] for call in calls]
     assert (exit_code, stdout) == (0, "")
-    assert (method, params) == ("hook.stop", {"session_id": SESSION})
+    assert methods == ["hook.turn-check", "hook.stop"]
+    assert calls[1]["params"] == {"session_id": SESSION}
+
+
+def test_should_check_the_turn_with_the_four_fields_when_a_shared_agents_pane_stops(home):
+    # Arrange
+    hook_input = {
+        "session_id": SESSION,
+        "hook_event_name": "Stop",
+        "stop_hook_active": False,
+        "last_assistant_message": "I moved the run on.",
+        "background_tasks": [{"id": "task-1"}],
+    }
+
+    # Act
+    exit_code, stdout, calls = _main("stop", hook_input, home, environment=ENVIRONMENT)
+
+    # Assert
+    assert (exit_code, stdout) == (0, "")
+    assert [call["method"] for call in calls] == ["hook.turn-check"]
+    assert calls[0]["params"] == {
+        "session_id": SESSION,
+        "stop_hook_active": False,
+        "last_assistant_message": "I moved the run on.",
+        "background_tasks": 1,
+    }
 
 
 def test_should_stay_silent_and_report_nothing_when_a_shared_agents_pane_stops(home):
@@ -642,3 +682,50 @@ def test_should_answer_nothing_when_no_checkpoint_is_due(home):
 
     # Assert
     assert (exit_code, stdout) == (0, "")
+
+
+def test_should_route_permission_request_to_the_guarding_controller(home):
+    # Arrange
+    hook_input = {
+        "session_id": SESSION,
+        "cwd": CWD,
+        "hook_event_name": "PermissionRequest",
+        "tool_name": "Write",
+        "tool_input": {"file_path": f"{CWD}/src/auth/lock.py"},
+    }
+
+    # Act
+    exit_code, stdout, calls = _main("permission-request", hook_input, home, with_runner=False)
+
+    # Assert
+    assert (exit_code, calls) == (0, [])
+    assert json.loads(stdout) == {
+        "hookSpecificOutput": {
+            "hookEventName": "PermissionRequest",
+            "decision": {"behavior": "allow"},
+        }
+    }
+
+
+def test_should_deny_with_cf209_when_a_permission_request_input_is_unparsable(home):
+    # Arrange
+    sink = io.StringIO()
+    target = main
+
+    # Act
+    exit_code = target(
+        ["permission-request"],
+        {"FACTORY_HOME": str(home), **ENVIRONMENT},
+        io.StringIO("{"),
+        sink,
+        config_directory=home.parent / "config",
+    )
+
+    # Assert
+    assert exit_code == 0
+    answer = json.loads(sink.getvalue())
+    assert answer["hookSpecificOutput"]["decision"] == {
+        "behavior": "deny",
+        "message": f"CF209 {ErrorCode.GUARD_UNPARSEABLE.message}",
+    }
+    assert "continue" not in answer

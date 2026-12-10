@@ -218,6 +218,8 @@ def test_should_open_the_factory_tab_register_the_pane_pid_and_record_the_start_
         "--setting-sources",
         "project",
         "--strict-mcp-config",
+        "--disallowedTools",
+        "AskUserQuestion",
         "--permission-mode",
         "acceptEdits",
         "--model",
@@ -261,6 +263,7 @@ def test_should_open_the_factory_tab_register_the_pane_pid_and_record_the_start_
     assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
     assert environment["LANG"] == "C"
     assert environment["CLAUDE_CONFIG_DIR"] == str(home.claude_config)
+    assert environment["FACTORY_WORKTREE"] == str(cwd)
     assert environment["PATH"] == f"{home.bin}:/opt/homebrew/bin:/usr/bin"
     assert "GITHUB_TOKEN" not in environment
     assert launcher.registry.sessions() == [
@@ -505,8 +508,17 @@ def test_should_resume_with_the_same_flags_keep_compaction_counts_and_record_a_r
 ):
     # Arrange
     launcher = Launcher(tmp_path, config)
+    marked = datetime(2026, 11, 2, 8, 55, tzinfo=UTC)
     launcher.registry.save(
-        make_session("po", Role.PO, SESSION, 100, compactions=2, status=SessionStatus.DOWN)
+        make_session(
+            "po",
+            Role.PO,
+            SESSION,
+            100,
+            compactions=2,
+            status=SessionStatus.DOWN,
+            last_outcome_at=marked,
+        )
     )
 
     # Act
@@ -520,6 +532,7 @@ def test_should_resume_with_the_same_flags_keep_compaction_counts_and_record_a_r
     ]
     [session] = launcher.registry.sessions()
     assert (session.pid, session.compactions, session.status) == (48211, 2, SessionStatus.STARTING)
+    assert session.last_outcome_at == marked
     [record] = launcher.records.tail("agents/po/sessions.jsonl", 5)
     assert record.request_id == f"runner:session:{SESSION}:resume:n-1"
     assert record.fields["resumed"] is True

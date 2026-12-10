@@ -1,9 +1,11 @@
+import logging
 import shutil
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
+from celestia.modules.delivery.models.dispatch_held import DispatchHeld
 from celestia.modules.delivery.models.presenters.dispatch_presenter import DispatchPresenter
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.shared.bus.command_bus import CommandBus
@@ -26,7 +28,7 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.dispatch_prompt import dispatch_prompt
-from celestia.shared.domain.rules.live_session import live_dev_session
+from celestia.shared.domain.rules.live_session import live_dev_session, live_lab_dev
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.setup_worktree import (
     load_worktrees,
@@ -56,6 +58,8 @@ SETUP = "setup"
 EPIC_CONTEXT = "epic-*-context.md"
 DEV_AGENT = "dev"
 HEAD = "HEAD"
+
+logger = logging.getLogger(__name__)
 
 
 class DispatchStoryUseCase:
@@ -130,16 +134,34 @@ class DispatchStoryUseCase:
             return DispatchPresenter(command.story_id, False)
         if not reuse and specs:
             slug = spec_slug(specs[0], unit.flow, story.id)
+        created = None
+        new_branch = False
+        owned = False
+        if not reuse:
+            candidate = intended if setup else story_branch(command.story_id, slug)
+            new_branch = self._branch_missing(candidate)
+            owned = candidate == recorded if setup else branch_is_ours(command.story_id, candidate)
+        keep_record = reuse or (not setup and owned and not new_branch)
         try:
             if not reuse:
                 branch = self._worktree(command, story, worktree, slug, intended)
+                created = branch
             if setup:
-                self._copy_setup_spec(worktree, story)
+                self._copy_setup_spec(worktree, unit, story)
             self._touch_context(worktree)
             self._launch(command, story, unit, worktree)
         except FactoryError, OSError:
             # Any entry from an earlier attempt may name a path this dispatch has just trashed.
-            self._forget_worktree(command, worktree, _worktree_kind(story.kind), document)
+            if created is not None:
+                delete_branch = (
+                    not self._other_story_owns(story.id, created, document)
+                    if setup
+                    else new_branch or not owned
+                )
+                if not self._remove_created(worktree, created, delete_branch):
+                    keep_record = True
+            if not keep_record:
+                self._forget_worktree(command, worktree, _worktree_kind(story.kind), document)
             raise
         self._record_worktree(command, story, worktree, branch, document, readable, replaceable)
         return DispatchPresenter(command.story_id, True, str(worktree), branch)
@@ -163,6 +185,14 @@ class DispatchStoryUseCase:
             raise FactoryError(
                 ErrorCode.SESSION_RUNNING,
                 f"a live Dev Agent session {session.session_id} holds Story {command.story_id}",
+            )
+        held = live_lab_dev(sessions, f"{command.lab_id}-{DEV_AGENT}", self._locks, self._process)
+        if held is not None:
+            holder = f"Story {held.story_id}" if held.story_id is not None else "no Story"
+            raise DispatchHeld(
+                ErrorCode.SESSION_RUNNING,
+                f"Lab {command.lab_id} holds a live Dev Agent session {held.session_id} on {holder}; "
+                f"wait for it to end before dispatching {command.story_id}",
             )
 
     def _check_setup_branch(
@@ -301,11 +331,52 @@ class DispatchStoryUseCase:
         start = None
         if self._branch_missing(branch):
             start = self._main_start() if setup else self._start(command.story_id)
-        self._git.worktree_add(self._home.work, worktree, branch, start)
+        try:
+            self._git.worktree_add(self._home.work, worktree, branch, start)
+        except FactoryError, OSError:
+            # `worktree add -b` may create the ref and then fail. The outer cleanup never saw a branch
+            # it could name, so remove any worktree git registered, then drop the branch this call made.
+            if start is not None:
+                try:
+                    self._git.worktree_remove(worktree)
+                except (FactoryError, OSError) as error:
+                    logger.warning("%s: the partial worktree was not removed: %r", worktree, error)
+                else:
+                    try:
+                        self._git.branch_delete(self._home.work, branch)
+                    except (FactoryError, OSError) as error:
+                        logger.warning("%s: the partial branch was not deleted: %r", branch, error)
+            raise
         return branch
 
     def _branch_missing(self, branch: str) -> bool:
         return self._git.ref_sha(self._home.work, f"refs/heads/{branch}") is None
+
+    def _remove_created(self, worktree: Path, branch: str, delete_branch: bool) -> bool:
+        """Drop the worktree this attempt made, then its branch when no other Story owns it (R11).
+
+        True when the worktree is gone. A removal that fails keeps the branch and its record: git cannot
+        delete a branch a worktree still holds, and an unrecorded branch would answer `CF610` forever.
+        The call is best effort; a failure is logged and never hides the launch error.
+        """
+        try:
+            self._git.worktree_remove(worktree)
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the refused worktree was not removed: %r", worktree, error)
+            return False
+        if delete_branch:
+            try:
+                self._git.branch_delete(self._home.work, branch)
+            except (FactoryError, OSError) as error:
+                logger.warning("%s: the refused branch was not deleted: %r", branch, error)
+        return True
+
+    def _other_story_owns(self, story_id: str, branch: str, document: dict | None) -> bool:
+        """True when another Story's `worktrees.json` entry records this exact setup branch."""
+        return any(
+            other_id != story_id and other_branch == branch
+            for other_id, other_branch in setup_branches(document).items()
+        )
 
     def _start(self, story_id: str) -> str:
         """The claim's start commit; a Story with no claim record has nothing to branch from."""
@@ -327,20 +398,25 @@ class DispatchStoryUseCase:
             )
         return sha
 
-    def _copy_setup_spec(self, worktree: Path, story: Story) -> None:
-        """Copy the plan tree's Story spec into a setup worktree as an untracked file (AD-23, J13).
+    def _copy_setup_spec(self, worktree: Path, unit: WorkUnit, story: Story) -> None:
+        """Copy the plan tree's Story and unit specs into a setup worktree as untracked files (AD-23, J13).
 
         A setup Story branches from `main`, where its spec does not exist; the plan tree (`staging`) holds
         it. The Dev reads and flips it there, and the setup PR carries product files only, so no commit of
-        this dispatch ever adds the file.
+        this dispatch ever adds the file. The unit's own spec (a quick unit's `SPEC.md`, or the Epic file a
+        project-flow unit names) is copied the same way, so the Dev never starts without its design.
         """
         found = spec_paths(self._git.ls_tree(self._home.work, REMOTE_STAGING_BRANCH), story.id)
-        if len(found) != 1:
-            return
-        target = worktree / found[0]
+        self._copy_staging_file(worktree, unit.path)
+        if len(found) == 1:
+            self._copy_staging_file(worktree, found[0])
+
+    def _copy_staging_file(self, worktree: Path, path: str) -> None:
+        """Write one `staging` file into the worktree untracked; an existing file keeps the Dev's edit."""
+        target = worktree / path
         if target.exists():
             return
-        text = self._git.file_at(self._home.work, REMOTE_STAGING_BRANCH, found[0])
+        text = self._git.file_at(self._home.work, REMOTE_STAGING_BRANCH, path)
         if text is None:
             return
         target.parent.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,7 @@
+  failing its checks, and the board
+  notice is still open.
+
+✻ Sautéed for 59s · done 4:37 AM
+
+● How is Claude doing this session?
+  (optional)

@@ -46,8 +46,8 @@ SCHEMA_GLOBS = ("**/migrations/**", "**/schema.sql", "**/*.schema.json")
 
 _NUMBER = re.compile(r"\d+")
 _REQUIREMENT = re.compile(r"^([A-Za-z0-9][A-Za-z0-9_.-]*)")
-_GO_REQUIRE = re.compile(r"^\s*([^\s()]+)\s+v(\d+)")
-_PEP508_VERSION = re.compile(r"[=~!<>]=?\s*v?(\d+)")
+_GO_REQUIRE = re.compile(r"^\s*([^\s()]+)\s+v(\d[^\s]*)")
+_PEP508_VERSION = re.compile(r"[=~!<>]=?\s*v?(\d[^\s,;]*)")
 _YAML_PACKAGE = re.compile(
     r"^\s{0,4}/?(@?[A-Za-z0-9][A-Za-z0-9_.-]*(?:/[A-Za-z0-9][A-Za-z0-9_.-]*)?)@(\d[^:\s]*):"
 )
@@ -60,10 +60,17 @@ _GLOB_CHARS = frozenset("*?[")
 
 @dataclass(frozen=True)
 class RiskFlag:
-    """One reason a PR is Silver: the flag's name and the path a reader opens."""
+    """One reason a PR is Silver: the flag's name, the path a reader opens, and the package it names.
+
+    `subject` is the package and version an unplanned dependency adds (`ruff 0.17.3`); `licence` is the
+    licence the lock file names for it, or None when no manifest here holds one. The record keeps
+    `{flag, path}`; the subject and the licence live in memory for the Silver text.
+    """
 
     flag: str
     path: str
+    subject: str = ""
+    licence: str | None = None
 
 
 def always_review_flags(paths: Iterable[str], globs: Iterable[str]) -> tuple[RiskFlag, ...]:
@@ -99,19 +106,69 @@ def dependency_flags(
         for name, version in head.items():
             if name not in base:
                 if _package_name(name) not in named:
-                    found.append(RiskFlag(UNPLANNED_DEPENDENCY, path))
+                    subject = f"{name} {version}" if version else name
+                    found.append(
+                        RiskFlag(
+                            UNPLANNED_DEPENDENCY,
+                            path,
+                            subject,
+                            _licence(path, head_text, name),
+                        )
+                    )
                 continue
             if _first_number(version) > _first_number(base[name]):
                 found.append(RiskFlag(MAJOR_UPGRADE, path))
     return tuple(found)
 
 
-def _package_name(name: str) -> str:
-    """A package name as npm and Go compare it: case-folded, with runs of `-` and `_` as one `-`.
+def _licence(path: str, text: str, name: str) -> str | None:
+    """The licence the lock file names for one package, or None (AC 3's measured limit).
 
-    A dot stays distinct: `a.b` is not the package `a-b`.
+    Only `package-lock.json` holds one in this stack: v1 under `dependencies[name].license`, v2/v3 under
+    `packages["node_modules/<name>"].license`. A `pyproject.toml`, a `uv.lock` or a `go.mod` names none,
+    and the runner makes no registry call.
     """
-    return re.sub(r"[-_]+", "-", name).casefold()
+    if PurePosixPath(path).name != "package-lock.json":
+        return None
+    try:
+        document = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(document, Mapping):
+        return None
+    packages = document.get("packages")
+    if isinstance(packages, Mapping):
+        for key, entry in packages.items():
+            if not isinstance(key, str) or not isinstance(entry, Mapping):
+                continue
+            # A nested dependency sits at `node_modules/a/node_modules/<name>`.
+            if key != f"node_modules/{name}" and not key.endswith(f"/node_modules/{name}"):
+                continue
+            if isinstance(entry.get("license"), str):
+                return str(entry["license"])
+    dependencies = document.get("dependencies")
+    if isinstance(dependencies, Mapping):
+        entry = dependencies.get(name)
+        if isinstance(entry, Mapping) and isinstance(entry.get("license"), str):
+            return str(entry["license"])
+    return None
+
+
+def _package_name(name: str) -> str:
+    """A package name as npm, PyPI and Go compare it, without a version: case-folded, `_` as `-`.
+
+    A plan entry may be written as the manifest names it (`ruff==0.17.3`, `ruff 0.17.3`,
+    `left-pad@^1.2.0`), so the version and a pip extra are dropped before the comparison. A dot stays
+    distinct: `a.b` is not the package `a-b`.
+    """
+    bare = name.strip().split("[", 1)[0]
+    bare = re.split(r"==|>=|<=|~=|!=|>|<|=|\s", bare, maxsplit=1)[0]
+    if bare.startswith("@"):
+        scope, _, rest = bare.partition("/")
+        bare = f"{scope}/{rest.split('@', 1)[0]}"
+    else:
+        bare = bare.split("@", 1)[0]
+    return re.sub(r"[-_]+", "-", bare).casefold()
 
 
 def finding_flags(
@@ -158,9 +215,13 @@ def quality_flags(
 
 
 def risk_flags(*groups: Iterable[RiskFlag]) -> tuple[RiskFlag, ...]:
-    """Every group's flags, deduplicated and sorted by `(flag, path)` so one input set has one answer."""
-    unique = {(flag.flag, flag.path) for group in groups for flag in group}
-    return tuple(RiskFlag(flag, path) for flag, path in sorted(unique))
+    """Every group's flags, deduplicated and sorted, so one input set has one answer.
+
+    The key is `(flag, path, subject)`: one manifest that adds three packages raises three flags, each
+    naming its own package, and a flag repeated across groups collapses to one.
+    """
+    unique = {(flag.flag, flag.path, flag.subject): flag for group in groups for flag in group}
+    return tuple(unique[key] for key in sorted(unique))
 
 
 def _dependencies(path: str, text: str) -> dict[str, str | None]:
@@ -295,18 +356,32 @@ def _lock_dependencies(entries: Mapping[str, object], found: dict[str, str | Non
 
 
 def _toml_packages(text: str) -> dict[str, str | None]:
-    """`poetry.lock` and `uv.lock`: one `[[package]]` table per dependency."""
+    """`poetry.lock` and `uv.lock`: one `[[package]]` table per dependency, never the project itself."""
     document = tomllib.loads(text)
     packages = document.get("package")
     if not isinstance(packages, list):
         return {}
-    return {
-        str(entry["name"]): str(entry["version"])
-        for entry in packages
-        if isinstance(entry, Mapping)
-        and isinstance(entry.get("name"), str)
-        and isinstance(entry.get("version"), str)
-    }
+    found: dict[str, str | None] = {}
+    for entry in packages:
+        if not isinstance(entry, Mapping):
+            continue
+        name, version = entry.get("name"), entry.get("version")
+        if not isinstance(name, str) or _is_project_root(entry):
+            continue
+        if isinstance(version, (int, float)):
+            version = str(version)
+        elif not isinstance(version, str):
+            continue
+        found[name] = version
+    return found
+
+
+def _is_project_root(entry: Mapping[str, object]) -> bool:
+    """A `uv.lock` row that is the product's own package: `source = { editable = "." }` or `{ virtual = "." }`."""
+    source = entry.get("source")
+    if not isinstance(source, Mapping):
+        return False
+    return source.get("editable") == "." or source.get("virtual") == "."
 
 
 def _yaml_lock(text: str, name: str) -> dict[str, str | None]:

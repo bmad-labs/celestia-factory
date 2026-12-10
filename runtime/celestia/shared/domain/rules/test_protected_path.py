@@ -3,7 +3,13 @@ from pathlib import Path
 import pytest
 
 from celestia.shared.domain.enums.role import Role
-from celestia.shared.domain.rules.protected_path import inside_worktree, may_write, story_pr_offenders
+from celestia.shared.domain.rules.protected_path import (
+    inside_worktree,
+    is_own_scratchpad,
+    may_write,
+    setup_pr_offenders,
+    story_pr_offenders,
+)
 from celestia.shared.domain.rules.story_spec import spec_folder, spec_pattern
 from celestia.shared.domain.rules.story_worktree import story_branch, story_worktree
 
@@ -130,6 +136,56 @@ def test_should_answer_whether_the_path_is_inside_the_worktree_when_it_is_checke
 
     # Assert
     assert result is expected
+
+
+SCRATCHPAD_ROOT = Path("/private/tmp/claude-501")
+SCRATCHPAD_CWD = Path("/Users/admin/.celestia/bmad-labs/work/operations-director")
+SESSION = "b44ce126-d1a5-4465-898a-43a8c562a7ea"
+SCRATCHPAD_SLUG = "-Users-admin--celestia-bmad-labs-work-operations-director"
+
+
+def test_should_allow_a_write_when_the_path_is_the_sessions_own_scratchpad():
+    # Arrange
+    path = SCRATCHPAD_ROOT / SCRATCHPAD_SLUG / SESSION / "scratchpad" / "report-2026-12-06.md"
+
+    # Act
+    result = is_own_scratchpad(path, SCRATCHPAD_CWD, SESSION, SCRATCHPAD_ROOT)
+
+    # Assert
+    assert result is True
+
+
+def test_should_allow_a_nested_write_when_it_stays_under_the_sessions_scratchpad():
+    # Arrange
+    path = SCRATCHPAD_ROOT / SCRATCHPAD_SLUG / SESSION / "scratchpad" / "sub" / "deep.md"
+
+    # Act
+    result = is_own_scratchpad(path, SCRATCHPAD_CWD, SESSION, SCRATCHPAD_ROOT)
+
+    # Assert
+    assert result is True
+
+
+def test_should_refuse_a_nested_write_when_the_scratchpad_belongs_to_another_session():
+    # Arrange
+    path = SCRATCHPAD_ROOT / SCRATCHPAD_SLUG / ("0" * 8) / "scratchpad" / "sub" / "deep.md"
+
+    # Act
+    result = is_own_scratchpad(path, SCRATCHPAD_CWD, SESSION, SCRATCHPAD_ROOT)
+
+    # Assert
+    assert result is False
+
+
+def test_should_refuse_a_write_when_the_scratchpad_belongs_to_another_session():
+    # Arrange
+    path = SCRATCHPAD_ROOT / SCRATCHPAD_SLUG / ("0" * 8) / "scratchpad" / "report-2026-12-06.md"
+
+    # Act
+    result = is_own_scratchpad(path, SCRATCHPAD_CWD, SESSION, SCRATCHPAD_ROOT)
+
+    # Assert
+    assert result is False
 
 
 @pytest.mark.parametrize(
@@ -697,3 +753,115 @@ def test_should_refuse_the_storys_own_spec_when_a_setup_pr_carries_it():
 
     # Assert
     assert offenders == (spec,)
+
+
+def test_should_name_each_ticket_tree_path_when_setup_offenders_are_read():
+    # Arrange
+    paths = (
+        ".ai-aftifacts/specs/spec-todo-cli/stories/setup-gitignore-python-and-task-file.md",
+        ".ai-aftifacts/implementation-artifacts/spec-4-2-x.md",
+        "epics.md",
+        ".ai-aftifacts/implementation-artifacts/sprint-status.yaml",
+        "../escape.md",
+    )
+
+    # Act
+    offenders = setup_pr_offenders(paths)
+
+    # Assert
+    assert offenders == paths
+
+
+def test_should_keep_a_product_file_out_when_setup_offenders_are_read():
+    # Arrange
+    paths = ("config/stack.toml", ".github/workflows/ci.yml", ".gitignore")
+
+    # Act
+    offenders = setup_pr_offenders(paths)
+
+    # Assert
+    assert offenders == ()
+
+
+def _slug(cwd: Path) -> str:
+    return "".join(character if character.isalnum() else "-" for character in str(cwd))
+
+
+def test_should_allow_a_write_when_the_cwd_holds_an_underscore():
+    # Arrange
+    cwd = Path("/Users/admin/acme_shop/work/review-lead")
+    path = SCRATCHPAD_ROOT / "-Users-admin-acme-shop-work-review-lead" / SESSION / "scratchpad" / "report.md"
+
+    # Act
+    result = is_own_scratchpad(path, cwd, SESSION, SCRATCHPAD_ROOT)
+
+    # Assert
+    assert result is True
+
+
+def test_should_allow_a_write_when_the_cwd_slug_passes_the_length_limit():
+    # Arrange
+    cwd = Path("/" + "a" * 250)
+    folder = ("-" + "a" * 249)[:200] + "-k3j5h2"
+    path = SCRATCHPAD_ROOT / folder / SESSION / "scratchpad" / "report.md"
+
+    # Act
+    result = is_own_scratchpad(path, cwd, SESSION, SCRATCHPAD_ROOT)
+
+    # Assert
+    assert result is True
+
+
+def test_should_refuse_a_write_when_a_long_cwd_slug_differs_before_the_cut():
+    # Arrange
+    cwd = Path("/" + "b" * 250)
+    folder = ("-" + "a" * 199) + "-k3j5h2"
+    path = SCRATCHPAD_ROOT / folder / SESSION / "scratchpad" / "report.md"
+
+    # Act
+    result = is_own_scratchpad(path, cwd, SESSION, SCRATCHPAD_ROOT)
+
+    # Assert
+    assert result is False
+
+
+def test_should_refuse_a_write_when_the_scratchpad_root_names_another_uid(tmp_path):
+    # Arrange
+    path = tmp_path / "claude-0" / SCRATCHPAD_SLUG / SESSION / "scratchpad" / "report.md"
+
+    # Act
+    result = is_own_scratchpad(path, SCRATCHPAD_CWD, SESSION, tmp_path / "claude-501")
+
+    # Assert
+    assert result is False
+
+
+def test_should_refuse_a_write_when_the_scratchpad_folder_is_the_target(tmp_path):
+    # Arrange
+    root = tmp_path / "claude-501"
+    cwd = tmp_path / "work" / "lab"
+    scratch = root / _slug(cwd) / SESSION / "scratchpad"
+
+    # Act
+    result = is_own_scratchpad(scratch, cwd, SESSION, root)
+
+    # Assert
+    assert result is False
+
+
+def test_should_refuse_a_write_when_a_scratchpad_symlink_points_outside(tmp_path):
+    # Arrange
+    root = tmp_path / "claude-501"
+    cwd = tmp_path / "work" / "lab"
+    scratch = root / _slug(cwd) / SESSION / "scratchpad"
+    scratch.mkdir(parents=True)
+    outside = tmp_path / "outside.txt"
+    outside.write_text("x\n", encoding="utf-8")
+    link = scratch / "report.md"
+    link.symlink_to(outside)
+
+    # Act
+    result = is_own_scratchpad(link, cwd, SESSION, root)
+
+    # Assert
+    assert result is False

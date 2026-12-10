@@ -620,7 +620,7 @@ def test_should_launch_the_dev_when_a_sent_back_story_is_reclaimed_after_a_refus
             FakeProcess(),
             bus,
             home,
-        )
+        ),
     )
     target = ReconcileRunsUseCase(
         records,

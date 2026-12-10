@@ -17,6 +17,8 @@ class DispatchPresenter:
     path: str | None = None
     branch: str | None = None
     message: str = ErrorCode.OK.message
+    # The holder's name when a live Dev session refused the dispatch; the runner parks the claim.
+    refused: str | None = None
 
     def to_data(self) -> dict[str, Any]:
         data: dict[str, Any] = {"story_id": self.story_id, "dispatched": self.dispatched}

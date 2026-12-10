@@ -2563,7 +2563,7 @@
     },
     {
       "name": "agent.push",
-      "summary": "Push your own worktree branch to GitHub with the Factory identity.",
+      "summary": "Push your own worktree branch to GitHub with the Factory identity, and write one branch.pushed record.",
       "paramStructure": "by-name",
       "params": [
         {

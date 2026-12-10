@@ -19,6 +19,7 @@ from celestia.shared.domain.rules.escalation import (
 )
 from celestia.shared.domain.rules.github_writes import (
     body_for,
+    comment_once,
     display_name_of,
     outside_action_key,
 )
@@ -64,7 +65,11 @@ class OpenEscalationUseCase:
                 "Only the Delivery Manager, the Review Lead and the Operations Director ask the User",
             )
         key = outside_action_key("escalation", request.agent_id, request.request_id)
-        issue = self._github.find_issue(key) or self._open_issue(request, ask, key)
+        issue = (
+            self._comment_issue(request, ask)
+            if request.issue is not None
+            else self._github.find_issue(key) or self._open_issue(request, ask, key)
+        )
         record = self._records.append(
             ESCALATION_LOG,
             opened_record(
@@ -92,6 +97,26 @@ class OpenEscalationUseCase:
                 assignee=self._config.load().factory.user_github_login,
             )
         )
+
+    def _comment_issue(self, request: OpenEscalationRequest, ask: EscalationAsk) -> Issue:
+        """The issue the command names, with the new question as one comment keyed by its request id (AC 2).
+
+        One Silver PR asks one question: a new SHA comments the new context on the open Escalation's
+        issue instead of opening another. `comment_once` finds the first comment of a retry, so a replay
+        writes no second one.
+        """
+        display_name = display_name_of(request.agent_id, self._sessions.sessions())
+        comment_once(
+            self._github,
+            request.issue,
+            "issue",
+            ask.body(),
+            display_name,
+            request.role,
+            request.agent_id,
+            request.request_id,
+        )
+        return Issue(request.issue, issue_url(self._repo, request.issue))
 
     def _answer_again(
         self, earlier: Record, request: OpenEscalationRequest, ask: EscalationAsk

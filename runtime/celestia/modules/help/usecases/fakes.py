@@ -49,6 +49,7 @@ class FakeGitHub:
 
     existing_issue: Issue | None = None
     existing_comment: Comment | None = None
+    close_error: Exception | None = None
     lookups: list[str] = field(default_factory=list)
     opened: list[NewIssue] = field(default_factory=list)
     closed: list[int] = field(default_factory=list)
@@ -64,6 +65,8 @@ class FakeGitHub:
         return ISSUE
 
     def close_issue(self, number: int) -> None:
+        if self.close_error is not None:
+            raise self.close_error
         self.closed.append(number)
 
     def find_comment(self, number: int, key: str, review_thread: bool) -> Comment | None:

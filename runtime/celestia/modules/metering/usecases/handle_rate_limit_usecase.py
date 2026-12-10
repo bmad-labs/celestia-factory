@@ -4,23 +4,52 @@ from dataclasses import replace
 from datetime import UTC, datetime
 
 from celestia.modules.control.commands.pause_factory_command import PauseFactoryCommand
+from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
 from celestia.modules.metering.models.requests.handle_rate_limit_request import HandleRateLimitRequest
 from celestia.modules.metering.models.responses.meter_response import MeterResponse
 from celestia.shared.bus.command_bus import CommandBus
+from celestia.shared.domain.apis.claude_auth_api import ClaudeAuthApi
 from celestia.shared.domain.entities.budget import Budget
+from celestia.shared.domain.entities.control import (
+    DEFAULT_PAUSE_REASON,
+    LOGIN_PAUSE_REASON,
+    PLAN_PAUSE_REASON,
+    ControlState,
+)
 from celestia.shared.domain.entities.meter import moment_of
 from celestia.shared.domain.enums.budget_guard import BudgetGuard
 from celestia.shared.domain.enums.budget_guard_reason import BudgetGuardReason
+from celestia.shared.domain.enums.escalation_kind import EscalationKind
+from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
+from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.meter_repository import MeterRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
+from celestia.shared.domain.rules.escalation import KEEP_PAUSED_OPTION, RUNNER
+from celestia.shared.domain.rules.health_digest import CLAUDE_LOGIN
 from celestia.utils.factory_error import FactoryError
 
 RATE_LIMIT = "rate_limit"
+AUTHENTICATION_FAILED = "authentication_failed"
 SCOPE = "rate-limit"
-REASON = "The plan rate limit was reached; the Factory waits for the reset."
+REASON = PLAN_PAUSE_REASON
 NOTICE = "The plan rate limit is reached: finish your current step, then wait for the reset."
+SCOPE_LOGIN = "claude-login"
+REASON_LOGIN = LOGIN_PAUSE_REASON
+NOTICE_LOGIN = "The Factory's Claude Code login is gone: finish your current step, then wait for the login."
+LOGIN_QUESTION = "The Factory's Claude Code login is gone. Run `celestia login`."
+LOGIN_CONTEXT = (
+    "A turn ended with `authentication_failed` and `claude auth status` answered `loggedIn: false`, "
+    "so every turn fails until the User logs in again."
+)
+LOGIN_OPTION = "I ran `celestia login`"
+LOGIN_KEEP = KEEP_PAUSED_OPTION
+LOGIN_RECOMMENDATION = "Run `celestia login`, open the URL it prints, then `celestia login --code <code>`."
+LOGIN_DEFAULT = "The Factory stays paused."
+OUTAGE_KEY = "runner:claude-login:"
+DIGEST = "%Y-%m-%dT%H:%M"
 BUDGET = "budget.json"
+CONTROL = "control.json"
 
 logger = logging.getLogger(__name__)
 
@@ -30,8 +59,9 @@ class HandleRateLimitUseCase:
 
     On `rate_limit` the Factory pauses every Agent until the earliest `resets_at` it knows, from the
     hook or from the meter readings. The wait's end is recorded in `budget.json` so the meter pass can
-    resume the Factory after it. Any other failure is only logged: the runner never treats it as an
-    exit and never touches the pause.
+    resume the Factory after it. On `authentication_failed` the login is read: a lost login pauses the
+    Factory, writes one health problem and asks the User once (AD-13, AD-25). Any other failure is only
+    logged: the runner never treats it as an exit and never touches the pause.
     """
 
     def __init__(
@@ -40,15 +70,21 @@ class HandleRateLimitUseCase:
         meters: MeterRepository,
         snapshots: SnapshotRepository,
         config: ConfigRepository,
+        auth: ClaudeAuthApi,
+        health: HealthProblemRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._bus = bus
         self._meters = meters
         self._snapshots = snapshots
         self._config = config
+        self._auth = auth
+        self._health = health
         self._now = now
 
     def execute(self, request: HandleRateLimitRequest) -> MeterResponse:
+        if request.error == AUTHENTICATION_FAILED:
+            return self._login_lost(request.session_id)
         if request.error != RATE_LIMIT:
             logger.warning(
                 "%s: the turn failed with %r; not a plan limit, so nothing pauses",
@@ -62,6 +98,69 @@ class HandleRateLimitUseCase:
         self._bus.execute(PauseFactoryCommand(SCOPE, REASON, NOTICE))
         self._record(until, now)
         return MeterResponse(guard=str(BudgetGuard.RATE_LIMITED))
+
+    def _login_lost(self, session_id: str) -> MeterResponse:
+        """A failed turn reads the login: only a real logout pauses, and one outage asks once."""
+        now = self._now()
+        try:
+            status = self._auth.status(self._config.load().factory.claude_code_version)
+        except (FactoryError, OSError, ValueError) as error:
+            logger.warning(
+                "%s: the turn failed with %r but the login state did not read; nothing pauses: %r",
+                session_id,
+                AUTHENTICATION_FAILED,
+                error,
+            )
+            return MeterResponse()
+        if status.logged_in:
+            logger.warning(
+                "%s: the turn failed with %r but the login is present; nothing pauses",
+                session_id,
+                AUTHENTICATION_FAILED,
+            )
+            return MeterResponse()
+        started = self._outage_start(now)
+        state = self._control()
+        if state is None or not state.paused:
+            self._bus.execute(PauseFactoryCommand(SCOPE_LOGIN, REASON_LOGIN, NOTICE_LOGIN))
+        elif state.pause_reason not in (REASON_LOGIN, DEFAULT_PAUSE_REASON):
+            # The login loss outranks a plan pause in the words; the User's own reason outranks both.
+            self._bus.execute(
+                PauseFactoryCommand(SCOPE_LOGIN, REASON_LOGIN, NOTICE_LOGIN, replace_existing=True)
+            )
+        self._health.add(CLAUDE_LOGIN, REASON_LOGIN, started)
+        self._bus.execute(
+            OpenEscalationCommand(
+                agent_id=RUNNER,
+                role=Role.OPERATIONS_DIRECTOR,
+                request_id=f"{OUTAGE_KEY}{started:{DIGEST}}",
+                escalation_kind=EscalationKind.RESCUE,
+                question=LOGIN_QUESTION,
+                context=LOGIN_CONTEXT,
+                options=(LOGIN_OPTION, LOGIN_KEEP),
+                recommendation=LOGIN_RECOMMENDATION,
+                default=LOGIN_DEFAULT,
+                default_safe=True,
+            )
+        )
+        return MeterResponse()
+
+    def _outage_start(self, now: datetime) -> datetime:
+        """When this outage began: the health problem's `since`, the login pause, else `now`."""
+        for problem in self._health.problems():
+            if problem.key == CLAUDE_LOGIN:
+                return problem.since
+        state = self._control()
+        if state is not None and state.paused and state.pause_reason == REASON_LOGIN:
+            return state.paused_at or now
+        return now
+
+    def _control(self) -> ControlState | None:
+        try:
+            return ControlState.from_document(self._snapshots.read(CONTROL))
+        except (OSError, ValueError) as error:
+            logger.warning("%s did not read: %r", CONTROL, error)
+            return None
 
     def _earliest_reset(self, now: datetime) -> datetime | None:
         """The earliest plan window reset still ahead, across every reading the runner can see."""

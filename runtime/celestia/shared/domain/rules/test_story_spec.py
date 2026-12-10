@@ -8,7 +8,7 @@ from celestia.shared.domain.rules.story_spec import (
     frontmatter_lines,
     quick_unit,
     spec_folder,
-    spec_hint,
+    spec_folder_hint,
     spec_paths,
     spec_pattern,
     spec_problem,
@@ -128,21 +128,21 @@ def test_should_name_the_quick_unit_when_the_story_id_holds_a_dot(story_id, unit
 
 
 @pytest.mark.parametrize(
-    ("story_id", "hint"),
+    ("story_id", "folder"),
     [
-        ("4-5", f"{PROJECT_SPECS}/spec-4-5-*.md"),
-        ("add-login.1", f"{QUICK_SPECS}/{QUICK_UNIT}/stories/1-*.md"),
+        ("4-5", PROJECT_SPECS),
+        ("add-login.1", f"{QUICK_SPECS}/{QUICK_UNIT}/stories"),
     ],
 )
-def test_should_name_the_spec_pattern_when_a_missing_spec_is_named(story_id, hint):
+def test_should_name_the_spec_folder_when_a_missing_spec_is_named(story_id, folder):
     # Arrange
     given = story_id
 
     # Act
-    answer = spec_hint(given)
+    answer = spec_folder_hint(given)
 
     # Assert
-    assert answer == hint
+    assert answer == folder
 
 
 def test_should_name_both_files_when_two_specs_carry_the_story_prefix():

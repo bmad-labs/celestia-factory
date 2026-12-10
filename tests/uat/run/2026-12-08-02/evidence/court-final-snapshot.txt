@@ -1,0 +1,84 @@
+== 05:15:58 UTC
+-- Agents
+   Nahida idle 1690
+   Zhongli idle 1725
+   Domain Keeper idle 1766
+   Neuvillette idle 1839
+   Asmoday waiting 1920
+   Jean idle 14142
+-- open PRs
+-- open issues
+   #162 item:01a253c0-d1a8-72b5-8000-7723ab309bd4 has waited 31 min for Domain Keeper to record an
+   #161 todo-cli.setup-gitignore has waited 30 min for Domain Keeper to decide the next step after
+   #160 May I merge main into staging? It refused on conflicting paths.
+-- newest records
+   03:40:59 runner health.digest  | 
+   03:40:59 runner inbox.item health | Health digest found staging-failing factory-quality; staging-failing factory-quality/types
+   03:43:23 delivery-manager escalation.opened  | 
+   03:44:34 runner inbox.item user-reply | The User replied on Escalation issue 160. Read the comment, then record the decision.
+   03:49:09 runner obligation.overdue rering | 
+   03:49:09 runner inbox.item notice | Overdue for Domain Keeper: decide the next step after the holdout results for todo-cli.set
+   03:50:20 runner obligation.overdue rering | 
+   03:50:20 runner inbox.item notice | Overdue for Domain Keeper: decide the next step after the holdout results for todo-cli.set
+   03:51:30 runner obligation.overdue health | 
+   03:51:30 runner health.digest  | 
+   03:51:30 runner inbox.item health | Health digest found obligation-overdue run:todo-cli.setup-gitignore:validating:01a253bb-81
+   03:54:57 runner obligation.overdue rering | 
+   03:54:57 runner inbox.item notice | Overdue for Domain Keeper: The User replied on Escalation issue 160. Read the comment, the
+   03:56:08 runner obligation.overdue rering | 
+   03:56:08 runner inbox.item notice | Overdue for Domain Keeper: The User replied on Escalation issue 160. Read the comment, the
+   03:56:08 runner health.digest  | 
+   03:56:08 runner inbox.item health | Health digest found health-problem sync:main-staging
+   03:57:20 runner obligation.overdue health | 
+   03:57:20 runner health.digest  | 
+   03:57:20 runner inbox.item health | Health digest found obligation-overdue item:01a253c0-d1a8-72b5-8000-7723ab309bd4
+   04:04:20 runner grade.readiness  | 
+   04:12:04 runner health.digest  | 
+   04:19:54 runner obligation.overdue escalation | 
+   04:19:54 runner escalation.opened  | 
+   04:25:38 runner obligation.overdue escalation | 
+   04:25:38 runner escalation.opened  | 
+   04:28:03 runner health.digest  | 
+   04:36:18 operations-director inbox.acked  | 
+   04:36:46 runner channel.message ['delivery-manager'] | Domain Keeper (they/them): you have two overdue obligations and the runner has escalated b
+   04:36:46 runner inbox.item message | Direct message from operations-director: Domain Keeper (they/them): you have two overdue o
+   04:36:48 delivery-manager inbox.acked  | 
+   04:36:53 operations-director diary.journal  | 04:2x: Two health digests (01a253c7, 01a253cc) say Domain Keeper has not acted since 03:39
+   04:36:53 operations-director turn.ended  | 
+   04:37:00 delivery-manager escalation.answered  | 
+   04:37:00 delivery-manager decision.recorded  | 
+   04:37:02 delivery-manager request.submitted sync-staging | 
+   04:37:02 runner request.refused sync-staging | 
+   04:37:02 runner inbox.item request-outcome | main does not merge into staging: both changed .ai-aftifacts/specs/spec-todo-cli/stories/s
+   04:37:10 delivery-manager inbox.acked  | 
+   04:37:26 delivery-manager request.submitted grade | 
+   04:37:26 runner request.refused grade | 
+   04:37:26 runner inbox.item request-outcome | PR 159 is merged; only an open PR grades
+   04:37:35 delivery-manager inbox.acked  | 
+   04:37:41 runner channel.message ['operations-director'] | Domain Keeper (they/them) to Asmoday (they/them): I read my inbox and acted. Two things no
+   04:37:41 runner inbox.item message | Direct message from delivery-manager: Domain Keeper (they/them) to Asmoday (they/them): I 
+   04:37:42 delivery-manager turn.ended  | 
+   04:40:58 runner health.digest  | 
+   04:40:58 runner inbox.item health | Health digest found blocked-session operations-director
+   04:43:19 runner health.digest  | 
+   04:43:19 runner inbox.item health | Health digest found health-problem compaction:po
+   04:47:58 runner obligation.overdue rering | 
+   04:47:58 runner inbox.item notice | Overdue for Asmoday: Direct message from delivery-manager: Domain Keeper (they/them) to As
+   04:47:58 runner inbox.item user-reply | The User replied on Escalation issue 161. Read the comment, then record the decision.
+   04:47:58 runner inbox.item user-reply | The User replied on Escalation issue 162. Read the comment, then record the decision.
+   04:49:08 runner obligation.overdue rering | 
+   04:49:08 runner inbox.item notice | Overdue for Asmoday: Direct message from delivery-manager: Domain Keeper (they/them) to As
+   04:50:20 runner obligation.overdue health | 
+   04:50:20 runner health.digest  | 
+   04:50:20 runner inbox.item health | Health digest found obligation-overdue item:01a253f1-710b-7287-997e-c001aa146e2f
+   05:15:48 runner runner.sleep 2026-12-08T05:15:48Z | 
+-- unread inbox items
+   delivery-manager 04:40:58 health Health digest found blocked-session operations-director
+   delivery-manager 04:43:19 health Health digest found health-problem compaction:po
+   delivery-manager 04:47:58 user-reply The User replied on Escalation issue 161. Read the comment, then record the deci
+   delivery-manager 04:47:58 user-reply The User replied on Escalation issue 162. Read the comment, then record the deci
+   delivery-manager 04:50:20 health Health digest found obligation-overdue item:01a253f1-710b-7287-997e-c001aa146e2f
+   operations-director 04:37:41 message Direct message from delivery-manager: Domain Keeper (they/them) to Asmoday (they
+   operations-director 04:47:58 notice Overdue for Asmoday: Direct message from delivery-manager: Domain Keeper (they/t
+   operations-director 04:49:08 notice Overdue for Asmoday: Direct message from delivery-manager: Domain Keeper (they/t
+-- celestia calls older than 120 s

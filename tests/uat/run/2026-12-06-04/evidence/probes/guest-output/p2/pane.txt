@@ -1,0 +1,24 @@
+
+ ▐▛███▛█   Claude Code v2.1.308
+▝▜██████▀  Opus 5.5 · Claude Team
+ ▝▝   ▝▝   /private/tmp/probe-cwd
+
+
+❯ Use the AskUserQuestion tool to ask me to pick red or blue.
+
+⏺ I can't use the AskUserQuestion tool here. It isn't available in this session,
+  and searching for it returned nothing.
+
+  So I'll ask here instead: red or blue?
+
+✻ Worked for 3s · done 3:31 PM
+
+
+
+
+
+                                        ✔ Update installed · Restart to update
+────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

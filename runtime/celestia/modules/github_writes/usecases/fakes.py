@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 
+from celestia.shared.domain.constants.branches import STAGING_BRANCH
 from celestia.shared.domain.types.github_objects import (
     Comment,
     Issue,
@@ -38,6 +39,7 @@ class FakeGitHub:
     created_labels: list[str] = field(default_factory=list)
     lookups: list[tuple] = field(default_factory=list)
     pulled: list[NewPullRequest] = field(default_factory=list)
+    assigned: list[tuple[int, str]] = field(default_factory=list)
     closed: list[int] = field(default_factory=list)
     commented: list[tuple[int, str, int | None]] = field(default_factory=list)
     issued: list[NewIssue] = field(default_factory=list)
@@ -55,6 +57,9 @@ class FakeGitHub:
     def open_pr(self, request: NewPullRequest) -> PullRequest:
         self.pulled.append(request)
         return PR
+
+    def assign(self, number: int, login: str) -> None:
+        self.assigned.append((number, login))
 
     def find_comment(self, number: int, key: str, review_thread: bool) -> Comment | None:
         self.lookups.append(("comment", number, key, review_thread))
@@ -79,9 +84,13 @@ class FakeGitHub:
         """The CI checks the review gate reads; a test seeds them, and none means no check ran."""
         return self.checks
 
-    def pull_for_commit(self, sha: str) -> int | None:
+    def pull_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> int | None:
         """The merge PR the readiness loop reads; a test seeds one, and None means a sync push."""
         return self.pull
+
+    def merged_pulls_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> tuple[int, ...]:
+        """Every merged PR a test seeds; None means a sync push."""
+        return () if self.pull is None else (self.pull,)
 
     def read_pr(self, number: int) -> PullRequestState:
         return PullRequestState(
@@ -159,6 +168,7 @@ class FakeConfig:
         return SimpleNamespace(
             factory=SimpleNamespace(
                 user_github_login=self.login,
+                board_owner=None,
                 always_review=self.always_review,
                 board_project_number=self.project_number,
             )

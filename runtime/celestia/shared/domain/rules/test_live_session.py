@@ -1,6 +1,6 @@
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.enums.role import Role
-from celestia.shared.domain.rules.live_session import is_live, live_dev_session
+from celestia.shared.domain.rules.live_session import is_live, live_dev_session, live_lab_dev
 
 SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
 PID = 48211
@@ -104,6 +104,19 @@ def test_should_name_the_live_dev_session_when_it_holds_the_story():
 
     # Assert
     assert answer is session
+
+
+def test_should_find_the_lab_dev_when_it_holds_another_story():
+    # Arrange
+    locks = FakeLocks(held={SESSION})
+    process = FakeProcess()
+    other = make_session("lab-1-dev", Role.DEV, SESSION, PID, story_id="4-4")
+
+    # Act
+    answer = live_lab_dev([other], "lab-1-dev", locks, process)
+
+    # Assert
+    assert answer is other
 
 
 def test_should_answer_none_when_another_roles_session_holds_the_story():

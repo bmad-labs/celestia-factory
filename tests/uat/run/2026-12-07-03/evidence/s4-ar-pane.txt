@@ -1,0 +1,8 @@
+⏺ I ended the turn with celestia turn done and the reason "UAT 9.19 s4: no
+  work". The command succeeded.
+
+✻ Churned for 5s · done 12:42 AM
+
+────────────────────────────────────────────────────────────────────── Zhongli ─
+❯ 
+────────────────────────────────────────────────────────────────────────────────

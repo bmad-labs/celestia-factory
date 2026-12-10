@@ -1,0 +1,24 @@
+
+⏺ The FileChanged hook has now sent "probe 6" and "probe 7". Like the earlier
+  probes, they ask for nothing, so I've taken no action. If these weren't meant
+  to be sent, the hook is probably set up in a settings.json file under hooks
+  (it can block every time I try to finish). The /hooks command shows where it's
+  defined so you can remove or change it.
+
+✻ Worked for 2s · done 3:32 PM
+
+⏺ Stop hook feedback
+
+⏺ Stop hook feedback
+
+⏺ Stop hook feedback
+
+⏺ Probes 8–10 arrived from the FileChanged hook. None of them asks for anything,
+  so I've taken no action and won't until you send a message.
+
+✻ Churned for 1s · done 3:32 PM
+                                        ✔ Update installed · Restart to update
+────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

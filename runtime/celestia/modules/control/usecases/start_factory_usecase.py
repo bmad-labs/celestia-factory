@@ -218,9 +218,10 @@ class StartFactoryUseCase:
             )
         if not check.optional_missing:
             return ""
+        pronoun = "it" if list(check.optional_missing) == ["spec"] else "them"
         warning = (
             f" Warning: the Blueprint has no {' and no '.join(check.optional_missing)}; "
-            "the Factory goes on without them."
+            f"the Factory goes on without {pronoun}."
         )
         logger.warning("start on %s:%s", blueprint, warning)
         return warning

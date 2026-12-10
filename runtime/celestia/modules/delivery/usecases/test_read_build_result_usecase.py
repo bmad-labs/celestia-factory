@@ -17,6 +17,7 @@ from celestia.modules.control.usecases.fakes import FakeBus, FakeLocks
 from celestia.modules.control.usecases.fakes import FakeSnapshots as NamedSnapshots
 from celestia.modules.delivery.usecases.fakes import FakeRecords
 from celestia.modules.delivery.usecases.read_build_result_usecase import ReadBuildResultUseCase
+from celestia.modules.metering.commands.record_run_cost_command import RecordRunCostCommand
 from celestia.modules.observing.usecases.fakes import FakeSnapshots
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
@@ -25,6 +26,7 @@ from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeRegistry
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.build_result import IN_REVIEW, BuildOutcome
 from celestia.shared.domain.types.awake_duration import AwakeDuration
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import PullRequest, PullRequestState
@@ -39,6 +41,10 @@ VALIDATOR_ID = "lab-1-validator"
 SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
 BASELINE = "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567"
 HEAD = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+# J1, from run `2026-12-08-01`: PR #137 opened at this head, and the result named no number.
+RUN_PR = "31754492fb4f0e47e9d4caf351d63e4dd9a5c104"
+RUN_PR_NUMBER = 137
+FLIP = "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d"
 NOW = datetime(2026, 11, 3, 8, 0, tzinfo=UTC)
 BRANCH = f"story/{STORY}-build"
 ARTIFACTS = ".ai-aftifacts/implementation-artifacts"
@@ -49,6 +55,14 @@ SETUP_STORY = "todo-cli.setup"
 SETUP_BRANCH = "setup/add-the-toolchain"
 SETUP_SPEC = ".ai-aftifacts/specs/spec-todo-cli/stories/setup-toolchain.md"
 RUN_SETUP = f"runs/{SETUP_STORY}/state.jsonl"
+PUSHES_LOG = "pushes.jsonl"
+BRANCH_PUSHED = "branch.pushed"
+# R21, from run `2026-12-06-03`: the claim at 03:26:28 named `9ce1277…`, the Dev pushed `2fde47a…` at
+# 03:27:41 without a `building` move, and the run stayed `claimed` until the operator nudge.
+CLAIM_SHA = "9ce1277a4b6c8d0e2f405162738495a6b7c8d9e0"
+PUSHED = "2fde47a1b2c3d4e5f60718293a4b5c6d7e8f9012"
+# A commit the Dev made and never pushed: the claimed read must take the pushed head, not `git` HEAD.
+GIT_HEAD = "7e6d5c4b3a29182736455463728190a0b1c2d3e4"
 SESSIONS_LOG = f"labs/{LAB}/agents/{DEV_ID}/sessions.jsonl"
 DM_INBOX = "agents/delivery-manager/inbox.jsonl"
 VALIDATOR_INBOX = f"labs/{LAB}/agents/{VALIDATOR_ID}/inbox.jsonl"
@@ -128,33 +142,57 @@ class ReadGit(FakeGit):
         return self.branch
 
 
+class CountingGit(ReadGit):
+    """`ReadGit` that records every ref it reads, so a pass that reads no head is visible."""
+
+    def __init__(self, branch: str = BRANCH, **given):
+        super().__init__(branch, **given)
+        self.refs_read: list[str] = []
+
+    def ref_sha(self, worktree, ref):
+        self.refs_read.append(ref)
+        return super().ref_sha(worktree, ref)
+
+
 class WindowRecords(FakeRecords):
     """`FakeRecords` that answers the run logs `log_paths` names and the records of one path."""
 
-    def __init__(self, runs=None):
+    def __init__(self, runs=None, pushes=()):
         super().__init__()
         self.runs = dict(runs or {})
+        self.pushes = list(pushes)
+        self.push_reads = 0
         self.paths.update({path: list(records) for path, records in self.runs.items()})
 
     def log_paths(self, pattern):
         return list(self.runs)
 
     def records(self, path):
+        if path == PUSHES_LOG:
+            self.push_reads += 1
+            return list(self.pushes)
         return list(self.paths.get(path, ()))
 
 
 class RetryRecords(WindowRecords):
-    """A store that raises `CF104` on a repeated id and answers the log as the first read saw it."""
+    """A store with the real request-id contract that answers the log as the first read saw it."""
 
-    def __init__(self, runs=None):
-        super().__init__(runs)
+    def __init__(self, runs=None, pushes=()):
+        super().__init__(runs, pushes)
         self.seen = {path: list(records) for path, records in self.runs.items()}
+        self.appends = 0
 
     def records(self, path):
+        if path == PUSHES_LOG:
+            return list(self.pushes)
         return list(self.seen.get(path, ()))
 
     def append(self, path, record):
-        if self._first.get((path, record.request_id)) is not None:
+        self.appends += 1
+        first = self._first.get((path, record.request_id))
+        if first is not None:
+            if first.same_content(record):
+                return first
             raise FactoryError(ErrorCode.REQUEST_ID_REUSED, f"{path}: {record.request_id} was reused")
         return super().append(path, record)
 
@@ -170,13 +208,26 @@ class Case:
         return [record for record in self.records.paths[path] if record.kind == RESULT]
 
 
-def _move(state, story_id=STORY, lab_id=LAB, sha=None, lab_loop=None):
+def _move(state, story_id=STORY, lab_id=LAB, sha=None, lab_loop=None, review_cycle=None, when=NOW):
     fields = {"story_id": story_id, "from": None, "to": state, "lab_id": lab_id}
     if sha is not None:
         fields["sha"] = sha
     if lab_loop is not None:
         fields["lab_loop"] = lab_loop
-    return Record.create("delivery-manager", "run.state-changed", f"seed:{story_id}:{state}", fields, NOW)
+    if review_cycle is not None:
+        fields["review_cycle"] = review_cycle
+    return Record.create("delivery-manager", "run.state-changed", f"seed:{story_id}:{state}", fields, when)
+
+
+def _push(sha, story_id=STORY, branch=BRANCH, when=NOW):
+    """One `branch.pushed`: Story 9.20's record of a successful push, which names the head (R21)."""
+    return Record.create(
+        DEV_ID,
+        BRANCH_PUSHED,
+        f"push:{story_id}:{sha}",
+        {"branch": branch, "sha": sha, "story_id": story_id},
+        when,
+    )
 
 
 def _worktree(tmp_path, story_id=STORY, lab_id=LAB, status="in-review", names=(SPEC,), evidence=()):
@@ -229,8 +280,9 @@ def _case(
     names=(SPEC,),
     evidence=(),
     snapshots=None,
+    records=None,
 ):
-    records = WindowRecords(runs)
+    records = records or WindowRecords(runs)
     bus = FakeBus()
     current = now or (lambda: NOW)
     target = ReadBuildResultUseCase(
@@ -263,12 +315,65 @@ def _session_started(session_id=SESSION, story_id=STORY):
     )
 
 
+def _worktree_root(tmp_path, story_id=STORY, lab_id=LAB):
+    """The worktree path `dispatch` records for a Story, as `_worktree` builds it."""
+    return tmp_path / "home" / "work" / lab_id / f"story-{story_id}"
+
+
+def _worktrees(tmp_path, story_id=STORY, lab_id=LAB, branch=BRANCH, kind="story"):
+    """`worktrees.json` with this Story's one recorded worktree entry."""
+    return FakeSnapshots(
+        {
+            "worktrees": [
+                {
+                    "path": str(_worktree_root(tmp_path, story_id, lab_id)),
+                    "kind": kind,
+                    "story_id": story_id,
+                    "branch": branch,
+                    "head": PUSHED,
+                    "dirty": False,
+                }
+            ]
+        }
+    )
+
+
+def _claim_id(case, path=RUN_LOG):
+    """The newest claim move's record id: the attempt's half of the runner's keys."""
+    claims = [
+        record
+        for record in case.records.paths[path]
+        if record.kind == "run.state-changed" and record.fields.get("to") == "claimed"
+    ]
+    return claims[-1].id
+
+
 def _dev(tmp_path, runs=None, **changes):
     """The hook path's usual state: a Dev Agent session over a `building` run and a flipped spec."""
     session = make_session(DEV_ID, Role.DEV, SESSION, 48211, story_id=STORY)
     runs = runs or {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building")]}
     case = _case(tmp_path, runs, sessions=[session], **changes)
     case.records.paths[SESSIONS_LOG] = [_session_started()]
+    return case
+
+
+def _claimed(tmp_path, pushes=None, runs=None, git=None, github=None, snapshots=None, **changes):
+    """R21's state: a re-dispatched `claimed` run, its live Dev, and the head that Dev pushed."""
+    session = make_session(DEV_ID, Role.DEV, SESSION, 48211, story_id=STORY)
+    runs = runs or {RUN_LOG: [_move("claimed", sha=CLAIM_SHA, when=NOW)]}
+    case = _case(
+        tmp_path,
+        runs,
+        sessions=[session],
+        locks=FakeLocks(held={SESSION}),
+        git=git or _read_git(head=PUSHED, branch=BRANCH),
+        github=github or FakeBuildGitHub(head=PUSHED),
+        snapshots=snapshots or _worktrees(tmp_path),
+        **changes,
+    )
+    case.records.pushes = list(
+        pushes if pushes is not None else [_push(PUSHED, when=NOW + timedelta(minutes=1))]
+    )
     return case
 
 
@@ -282,13 +387,118 @@ def test_should_write_one_in_review_result_when_the_dev_agent_stops(tmp_path):
 
     # Assert
     [result] = case.results()
-    assert result.request_id == f"runner:build:{STORY}:{HEAD[:12]}:0"
+    assert result.request_id == f"runner:build:{STORY}:{HEAD[:12]}:{_claim_id(case)}"
     assert result.fields["status"] == "in-review"
     assert result.fields["spec_path"] == SPEC
     assert (result.fields["head"], result.fields["baseline_revision"]) == (HEAD, BASELINE)
     assert result.fields["dirty"] is False
     assert "reason" not in result.fields
     assert answer.to_data() == {}
+
+
+def test_should_write_pr_137_when_the_build_result_for_31754492_is_in_review(tmp_path):
+    # Arrange: J1's PR #137 opened at the pushed head, and the result must name its number.
+    case = _dev(
+        tmp_path,
+        git=_read_git(head=RUN_PR),
+        github=FakeBuildGitHub(pull=RUN_PR_NUMBER, head=RUN_PR),
+    )
+
+    # Act
+    case.target.execute(SESSION)
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["head"]) == ("in-review", RUN_PR)
+    assert result.fields["pr"] == RUN_PR_NUMBER
+
+
+def test_should_write_no_pr_when_the_result_is_blocked(tmp_path):
+    # Arrange: a blocked result names a reason, never a PR.
+    case = _dev(tmp_path, status="blocked")
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert "pr" not in result.fields
+
+
+def test_should_keep_the_record_key_when_the_pr_is_added(tmp_path):
+    # Arrange: the number follows the head and the claim; the key must not move.
+    case = _dev(
+        tmp_path,
+        git=_read_git(head=RUN_PR),
+        github=FakeBuildGitHub(pull=RUN_PR_NUMBER, head=RUN_PR),
+    )
+
+    # Act
+    case.target.execute(SESSION)
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert result.request_id == f"runner:build:{STORY}:{RUN_PR[:12]}:{_claim_id(case)}"
+
+
+def test_should_name_the_pr_in_the_dm_item_when_the_result_is_in_review(tmp_path):
+    # Arrange
+    case = _dev(
+        tmp_path,
+        git=_read_git(head=RUN_PR),
+        github=FakeBuildGitHub(pull=RUN_PR_NUMBER, head=RUN_PR),
+    )
+
+    # Act
+    case.target.execute(SESSION)
+    case.target.execute_loop()
+
+    # Assert
+    [item] = case.records.paths[DM_INBOX]
+    assert item.fields["summary"] == f"Story {STORY} build result: in-review at PR #{RUN_PR_NUMBER}"
+
+
+def test_should_write_blocked_when_the_spec_reads_done_and_the_dev_is_gone(tmp_path):
+    # Arrange: a run that really ended at `done`, whose Dev session no longer holds the lock.
+    case = _dev(tmp_path, status="done")
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], "no flip to in-review" in result.fields["reason"]) == (
+        "blocked",
+        True,
+    )
+
+
+def test_should_write_one_in_review_result_when_done_is_followed_by_the_flip_commit(tmp_path):
+    # Arrange: the override's first commit reads `done` while its Dev session is still live (R23).
+    session = make_session(DEV_ID, Role.DEV, SESSION, 48211, story_id=STORY)
+    git = _read_git(head=HEAD, files=_files(head=HEAD, status="done"))
+    case = _case(
+        tmp_path,
+        {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building")]},
+        sessions=[session],
+        locks=FakeLocks(held=(SESSION,)),
+        git=git,
+        github=FakeBuildGitHub(head=FLIP),
+    )
+
+    # Act: the hook reads the `done` commit, the flip lands, and the loop reads it.
+    case.target.execute(SESSION)
+    git.refs["HEAD"] = FLIP
+    git.refs[f"origin/{BRANCH}"] = FLIP
+    git.files.update(_files(head=FLIP, status="in-review"))
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["head"]) == ("in-review", FLIP)
+    assert all("no flip to in-review" not in record.fields.get("reason", "") for record in case.results())
 
 
 def test_should_read_the_setup_spec_from_the_worktree_when_the_flip_is_uncommitted(tmp_path):
@@ -547,7 +757,7 @@ def test_should_ring_the_dm_with_one_build_result_item_when_the_result_is_writte
     # Assert
     [item] = case.records.paths[DM_INBOX]
     assert (item.fields["to"], item.fields["item"]) == ("delivery-manager", "build-result")
-    assert item.fields["summary"] == f"Story {STORY} build result: in-review"
+    assert item.fields["summary"] == f"Story {STORY} build result: in-review at PR #42"
     assert item.fields["ref"] == case.results()[0].id
 
 
@@ -1075,6 +1285,51 @@ def test_should_ring_the_dm_and_the_validator_once_when_the_pr_appears_for_a_rec
     ]
 
 
+def test_should_name_the_proved_pr_when_a_record_written_before_the_field_is_rung_late(tmp_path):
+    # Arrange: a record from before 9.22 holds no `pr`; the late ring still knows the number it proved.
+    result = Record.create(
+        "runner",
+        RESULT,
+        f"runner:build:{STORY}:{HEAD[:12]}:0",
+        {"story_id": STORY, "status": "in-review", "head": HEAD},
+        NOW,
+    )
+    github = FakeBuildGitHub(pull=None)
+    case = _case(
+        tmp_path,
+        {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building"), result]},
+        github=github,
+    )
+
+    # Act
+    case.target.execute_loop()
+    github.pull = 42
+    case.target.execute_loop()
+
+    # Assert
+    [item] = case.records.paths[DM_INBOX]
+    assert item.fields["summary"] == f"Story {STORY} build result: in-review at PR #42"
+
+
+def test_should_leave_the_pr_out_when_the_record_holds_a_bool(tmp_path):
+    # Arrange: `True` is an `int` in Python; a bool is not a PR number and must not print as `#True`.
+    result = Record.create(
+        "runner",
+        RESULT,
+        f"runner:build:{STORY}:{HEAD[:12]}:0",
+        {"story_id": STORY, "status": "in-review", "head": HEAD, "pr": True},
+        NOW,
+    )
+    case = _case(tmp_path, {RUN_LOG: []})
+
+    # Act
+    case.target._ring(STORY, LAB, result, BuildOutcome(IN_REVIEW))
+
+    # Assert
+    [item] = case.records.paths[DM_INBOX]
+    assert item.fields["summary"] == f"Story {STORY} build result: in-review"
+
+
 def test_should_not_ring_the_validator_when_the_recorded_head_is_blocked(tmp_path):
     # Arrange
     result = Record.create(
@@ -1257,6 +1512,543 @@ def test_should_answer_the_first_record_when_a_retry_writes_the_same_result(tmp_
     assert (len(records.paths[RUN_LOG]), bus.commands) == (written, rung)
 
 
+def test_should_write_an_in_review_result_when_a_claimed_run_with_a_live_dev_pushed_2fde47a(tmp_path):
+    # Arrange: the run stalled for 24 minutes because no `building` move reached the log (R21).
+    case = _claimed(tmp_path)
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["head"]) == ("in-review", PUSHED)
+    assert result.fields["baseline_revision"] == CLAIM_SHA
+    assert len(case.records.paths[DM_INBOX]) == 1
+
+
+def test_should_ring_the_dm_when_a_claimed_runs_head_is_read(tmp_path):
+    # Arrange
+    case = _claimed(tmp_path)
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [item] = case.records.paths[DM_INBOX]
+    assert (item.fields["to"], item.fields["item"]) == ("delivery-manager", "build-result")
+    assert any(
+        WakeAgentCommand("delivery-manager", "build-result") == command for command in case.bus.commands
+    )
+
+
+def test_should_write_a_blocked_result_on_the_stop_hook_when_a_claimed_runs_dev_pushed(tmp_path):
+    # Arrange: the Stop hook reads the same pushed head, but it never proves a PR.
+    case = _claimed(
+        tmp_path,
+        git=_read_git(head=PUSHED, branch=BRANCH, files=_files(status="blocked")),
+        status="blocked",
+    )
+
+    # Act
+    case.target.execute(SESSION)
+
+    # Assert
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["head"]) == ("blocked", PUSHED)
+
+
+def test_should_write_nothing_when_a_claimed_run_has_no_live_dev(tmp_path):
+    # Arrange: the Dev session is gone, so `ReconcileRunsUseCase` re-dispatches the run instead.
+    session = make_session(DEV_ID, Role.DEV, SESSION, 48211, story_id=STORY)
+    runs = {RUN_LOG: [_move("claimed", sha=CLAIM_SHA, when=NOW)]}
+    case = _case(tmp_path, runs, sessions=[session], git=_read_git(head=PUSHED))
+    case.records.pushes = [_push(PUSHED, when=NOW + timedelta(minutes=1))]
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    assert (case.results(), case.records.paths.get(DM_INBOX, [])) == ([], [])
+
+
+def test_should_write_nothing_when_the_claimed_head_already_has_a_result(tmp_path):
+    # Arrange: the move append failed after the result, so the run stayed `claimed` at the read head.
+    result = Record.create(
+        "runner",
+        RESULT,
+        f"runner:build:{STORY}:{PUSHED[:12]}:0",
+        {"story_id": STORY, "status": "in-review", "head": PUSHED},
+        NOW + timedelta(minutes=2),
+    )
+    runs = {RUN_LOG: [_move("claimed", sha=CLAIM_SHA, when=NOW), result]}
+    case = _claimed(tmp_path, runs=runs)
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    assert case.results() == [result]
+
+
+def test_should_read_the_baseline_of_the_newest_claim_when_the_story_was_redispatched(tmp_path):
+    # Arrange: the first attempt started at `0496f85…`; the send-back claimed again at `9ce1277…`.
+    first = "0496f85a1b2c3d4e5f60718293a4b5c6d7e8f901"
+    runs = {
+        RUN_LOG: [
+            _move("claimed", sha=first, when=NOW),
+            _move("building", when=NOW + timedelta(minutes=1)),
+            _move("claimed", sha=CLAIM_SHA, when=NOW + timedelta(minutes=2)),
+        ]
+    }
+    case = _claimed(tmp_path, runs=runs, pushes=[_push(PUSHED, when=NOW + timedelta(minutes=3))])
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert result.fields["baseline_revision"] == CLAIM_SHA
+
+
+def test_should_write_nothing_when_the_newest_push_is_not_after_the_claim(tmp_path):
+    # Arrange: at 03:26:28 the newest push was still the attempt's before it, `3f5ea07…`.
+    case = _claimed(tmp_path, pushes=[_push(PUSHED, when=NOW - timedelta(minutes=1))])
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    assert (case.results(), case.records.paths.get(DM_INBOX, [])) == ([], [])
+
+
+def _pushed_move(case):
+    return [
+        record
+        for record in case.records.paths[RUN_LOG]
+        if record.kind == "run.state-changed" and record.request_id.startswith("runner:building:")
+    ]
+
+
+def test_should_write_the_building_move_keyed_on_the_head_when_a_live_dev_pushed_from_claimed(tmp_path):
+    # Arrange
+    case = _claimed(tmp_path)
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [move] = _pushed_move(case)
+    [result] = case.results()
+    assert move.request_id == f"runner:building:{STORY}:{PUSHED}:{_claim_id(case)}"
+    assert (move.agent, move.fields["from"], move.fields["to"]) == ("runner", "claimed", "building")
+    assert (move.fields["sha"], move.fields["lab_id"]) == (PUSHED, LAB)
+    assert case.records.paths[RUN_LOG].index(move) < case.records.paths[RUN_LOG].index(result)
+
+
+def test_should_write_one_building_move_when_the_loop_runs_again(tmp_path):
+    # Arrange
+    case = _claimed(tmp_path)
+
+    # Act
+    case.target.execute_loop()
+    case.target.execute_loop()
+
+    # Assert
+    assert (len(_pushed_move(case)), len(case.results())) == (1, 1)
+
+
+def test_should_not_write_a_building_move_when_the_run_is_already_building(tmp_path):
+    # Arrange
+    runs = {RUN_LOG: [_move("claimed", sha=CLAIM_SHA), _move("building")]}
+    case = _dev(tmp_path, runs=runs)
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    assert _pushed_move(case) == []
+
+
+def test_should_keep_the_read_when_the_building_move_cannot_write(tmp_path):
+    # Arrange: a missing move must not hide a result.
+    case = _claimed(tmp_path)
+    case.records.failures[RUN_LOG] = [FactoryError(ErrorCode.RECORD_UNKNOWN, "the log is full")]
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    assert (_pushed_move(case), [result.fields["head"] for result in case.results()]) == ([], [PUSHED])
+
+
+def test_should_skip_a_push_of_another_branch_when_the_claimed_head_is_read(tmp_path):
+    # Arrange: the Dev pushed a side branch that carries the Story id; only the Story's branch counts.
+    case = _claimed(
+        tmp_path,
+        pushes=[_push(PUSHED, branch=f"story/{STORY}-alt", when=NOW + timedelta(minutes=1))],
+    )
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    assert (_pushed_move(case), case.results()) == ([], [])
+
+
+def test_should_read_the_recorded_setup_branch_when_a_claimed_setup_run_pushed(tmp_path):
+    # Arrange: a setup Story owns only the `setup/<slug>` branch its worktrees record (R1-15-2).
+    worktree = _worktree(tmp_path, SETUP_STORY, status="in-review", names=(SETUP_SPEC,))
+    snapshots = FakeSnapshots(
+        {
+            "worktrees": [
+                {
+                    "path": str(worktree),
+                    "kind": "setup",
+                    "story_id": SETUP_STORY,
+                    "branch": SETUP_BRANCH,
+                    "head": PUSHED,
+                    "dirty": True,
+                }
+            ]
+        }
+    )
+    git = ReadGit(
+        branch=SETUP_BRANCH,
+        refs={"HEAD": PUSHED, f"origin/{SETUP_BRANCH}": PUSHED},
+        changed=("pyproject.toml",),
+        files={},
+        changes=["?? .ai-aftifacts"],
+    )
+    session = make_session(DEV_ID, Role.DEV, SESSION, 48211, story_id=SETUP_STORY)
+    case = _case(
+        tmp_path,
+        {RUN_SETUP: [_move("claimed", story_id=SETUP_STORY, sha=CLAIM_SHA, when=NOW)]},
+        sessions=[session],
+        locks=FakeLocks(held={SESSION}),
+        git=git,
+        github=FakeBuildGitHub(head=PUSHED),
+        snapshots=snapshots,
+        story_id=SETUP_STORY,
+        names=(SETUP_SPEC,),
+    )
+    case.records.pushes = [
+        _push(PUSHED, story_id=SETUP_STORY, branch=SETUP_BRANCH, when=NOW + timedelta(minutes=1))
+    ]
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results(RUN_SETUP)
+    assert result.fields["head"] == PUSHED
+
+
+def test_should_prove_the_recorded_branch_when_the_worktree_sits_on_a_side_branch(tmp_path):
+    # Arrange: the Dev pushed the Story branch and then checked out a side branch (R3).
+    alt = f"story/{STORY}-alt"
+    git = ReadGit(
+        branch=alt,
+        refs={"HEAD": PUSHED, f"origin/{BRANCH}": PUSHED, f"origin/{alt}": "0" * 40},
+        changed=(SPEC,),
+        files=_files(head=PUSHED),
+    )
+    github = FakeBuildGitHub(head=PUSHED)
+    case = _claimed(tmp_path, git=git, github=github)
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert: the proof asks for the Story PR, not the side branch, so the result is `in-review`.
+    [result] = case.results()
+    assert (result.fields["status"], result.fields["head"]) == ("in-review", PUSHED)
+    assert github.looked_up == [BRANCH]
+
+
+def test_should_warn_and_read_the_live_branch_when_the_worktrees_record_has_no_entry(tmp_path, caplog):
+    # Arrange: the record lost the Story's entry; the read must not stall in silence (R3).
+    case = _claimed(tmp_path, snapshots=FakeSnapshots({}))
+
+    # Act
+    with caplog.at_level("WARNING"):
+        case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert result.fields["head"] == PUSHED
+    assert any("names no branch" in record.message for record in caplog.records)
+
+
+def test_should_read_the_pushed_head_when_the_worktree_head_is_ahead_of_it(tmp_path):
+    # Arrange: an unpushed commit is not a head a PR can carry; the push record names the read (R1-15-10).
+    case = _claimed(
+        tmp_path,
+        git=_read_git(head=GIT_HEAD, branch=BRANCH, remote=PUSHED, files=_files(head=PUSHED)),
+    )
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert result.fields["head"] == PUSHED
+
+
+def test_should_ignore_a_live_dev_entry_that_names_no_story(tmp_path, caplog):
+    # Arrange: the Lab's Dev entry names no Story, so it is not this Story's Dev (R1-15-3).
+    session = make_session(DEV_ID, Role.DEV, SESSION, 48211)
+    result = Record.create(
+        "runner",
+        RESULT,
+        f"runner:build:{STORY}:{PUSHED[:12]}:0:0",
+        {"story_id": STORY, "status": "in-review", "head": PUSHED},
+        NOW + timedelta(minutes=2),
+    )
+    runs = {RUN_LOG: [_move("claimed", sha=CLAIM_SHA, when=NOW), result]}
+    case = _case(
+        tmp_path,
+        runs,
+        sessions=[session],
+        locks=FakeLocks(held={SESSION}),
+        git=_read_git(head=GIT_HEAD, branch=BRANCH, remote=PUSHED, files=_files(head=PUSHED)),
+    )
+    case.records.pushes = [_push(PUSHED, when=NOW + timedelta(minutes=1))]
+
+    # Act
+    with caplog.at_level("WARNING"):
+        case.target.execute_loop()
+        case.target.execute_loop()
+
+    # Assert: no stop on that session, and one line explains the wait (R2-15-5).
+    assert case.bus.commands == []
+    assert len([record for record in caplog.records if "names no Story" in record.message]) == 1
+
+
+def test_should_write_a_new_result_when_a_send_back_push_repeats_the_head(tmp_path):
+    # Arrange: a Review Cycle send-back and a no-op push at the head already read (R1-15-1).
+    first = "0496f85a1b2c3d4e5f60718293a4b5c6d7e8f901"
+    earlier = Record.create(
+        "runner",
+        RESULT,
+        f"runner:build:{STORY}:{PUSHED[:12]}:0",
+        {"story_id": STORY, "status": "in-review", "head": PUSHED, "baseline_revision": first},
+        NOW,
+    )
+    runs = {
+        RUN_LOG: [
+            _move("claimed", sha=first, when=NOW),
+            _move("building", when=NOW + timedelta(minutes=1)),
+            earlier,
+            _move("reviewing", when=NOW + timedelta(minutes=2)),
+            _move("claimed", sha=CLAIM_SHA, review_cycle=1, when=NOW + timedelta(minutes=3)),
+        ]
+    }
+    case = _claimed(tmp_path, runs=runs, pushes=[_push(PUSHED, when=NOW + timedelta(minutes=4))])
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [move] = _pushed_move(case)
+    results = case.results()
+    assert move.request_id == f"runner:building:{STORY}:{PUSHED}:{_claim_id(case)}"
+    assert [result.fields["baseline_revision"] for result in results] == [first, CLAIM_SHA]
+    assert len(case.records.paths[DM_INBOX]) == 1
+
+
+def test_should_take_a_cost_reading_after_the_building_move(tmp_path):
+    # Arrange: AD-13 gives every run state a reading, the runner's own move included (R1-15-6).
+    case = _claimed(tmp_path)
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [cost] = [command for command in case.bus.commands if isinstance(command, RecordRunCostCommand)]
+    assert (cost.story_id, cost.state, cost.request_id) == (
+        STORY,
+        "building",
+        f"runner:building:{STORY}:{PUSHED}:{_claim_id(case)}",
+    )
+
+
+def test_should_answer_one_move_and_one_result_when_the_store_replays_the_same_ids(tmp_path):
+    # Arrange: the store answers a repeated id with the first record when its content matches.
+    records = RetryRecords({RUN_LOG: [_move("claimed", sha=CLAIM_SHA, when=NOW)]})
+    records.pushes = [_push(PUSHED, when=NOW + timedelta(minutes=1))]
+    case = _case(
+        tmp_path,
+        {RUN_LOG: [_move("claimed", sha=CLAIM_SHA, when=NOW)]},
+        sessions=[make_session(DEV_ID, Role.DEV, SESSION, 48211, story_id=STORY)],
+        locks=FakeLocks(held={SESSION}),
+        git=_read_git(head=GIT_HEAD, branch=BRANCH, remote=PUSHED, files=_files(head=PUSHED)),
+        github=FakeBuildGitHub(head=PUSHED),
+        snapshots=_worktrees(tmp_path),
+        records=records,
+    )
+
+    # Act
+    case.target.execute_loop()
+    case.target.execute_loop()
+
+    # Assert: the second pass re-attempted the move and the result, and the store kept the first of each
+    # (four appends on the first pass, two on the replay).
+    assert (len(_pushed_move(case)), len(case.results())) == (1, 1)
+    assert records.appends == 6
+
+
+def test_should_keep_the_read_when_the_cost_reading_fails(tmp_path):
+    # Arrange: the handler that takes the reading is not registered; the move and the read stand.
+    case = _claimed(tmp_path)
+    case.bus.failures = [LookupError("no handler")]
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [result] = case.results()
+    assert result.fields["head"] == PUSHED
+
+
+def test_should_read_nothing_when_the_worktree_branch_is_another_storys(tmp_path):
+    # Arrange: the recorded branch names Story 4-6, so it is not this Story's own branch (R2-15-4).
+    other_branch = f"story/{OTHER}-build"
+    case = _claimed(
+        tmp_path,
+        snapshots=_worktrees(tmp_path, branch=other_branch),
+        pushes=[_push(PUSHED, branch=other_branch, when=NOW + timedelta(minutes=1))],
+    )
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    assert (_pushed_move(case), case.results()) == ([], [])
+
+
+def test_should_keep_the_recorded_branch_when_the_worktree_moved_to_a_side_branch(tmp_path, caplog):
+    # Arrange: the Dev switched the worktree to `story/4-5-alt` and pushed it; the record still says the
+    # Story's branch, so the alt push is not the Story's head (R2-15-1, R2-15-7).
+    alt = f"story/{STORY}-alt"
+    case = _claimed(
+        tmp_path,
+        git=_read_git(head=PUSHED, branch=alt),
+        pushes=[_push(PUSHED, branch=alt, when=NOW + timedelta(minutes=1))],
+    )
+
+    # Act
+    with caplog.at_level("WARNING"):
+        case.target.execute_loop()
+
+    # Assert
+    assert (_pushed_move(case), case.results()) == ([], [])
+    assert any("is not the Story's branch" in record.message for record in caplog.records)
+
+
+def test_should_write_a_new_result_when_a_parked_run_is_claimed_again_at_the_same_head(tmp_path):
+    # Arrange: `parked → claimed` raises neither counter, so only the claim id separates the attempts.
+    first = "0496f85a1b2c3d4e5f60718293a4b5c6d7e8f901"
+    earlier = Record.create(
+        "runner",
+        RESULT,
+        f"runner:build:{STORY}:{PUSHED[:12]}:0:0",
+        {"story_id": STORY, "status": "in-review", "head": PUSHED, "baseline_revision": first},
+        NOW,
+    )
+    runs = {
+        RUN_LOG: [
+            _move("claimed", sha=first, when=NOW),
+            _move("building", when=NOW + timedelta(minutes=1)),
+            earlier,
+            _move("parked", when=NOW + timedelta(minutes=2)),
+            _move("claimed", sha=CLAIM_SHA, when=NOW + timedelta(minutes=3)),
+        ]
+    }
+    case = _claimed(tmp_path, runs=runs, pushes=[_push(PUSHED, when=NOW + timedelta(minutes=4))])
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [move] = _pushed_move(case)
+    results = case.results()
+    assert move.request_id == f"runner:building:{STORY}:{PUSHED}:{_claim_id(case)}"
+    assert [result.fields["baseline_revision"] for result in results] == [first, CLAIM_SHA]
+    assert len(case.records.paths[DM_INBOX]) == 1
+
+
+def test_should_write_a_new_result_when_a_merging_run_is_claimed_again_at_the_same_head(tmp_path):
+    # Arrange: `merging → claimed` raises neither counter either (R2-15-2).
+    first = "0496f85a1b2c3d4e5f60718293a4b5c6d7e8f901"
+    earlier = Record.create(
+        "runner",
+        RESULT,
+        f"runner:build:{STORY}:{PUSHED[:12]}:0:0",
+        {"story_id": STORY, "status": "in-review", "head": PUSHED, "baseline_revision": first},
+        NOW,
+    )
+    runs = {
+        RUN_LOG: [
+            _move("claimed", sha=first, when=NOW),
+            _move("building", when=NOW + timedelta(minutes=1)),
+            earlier,
+            _move("validating", when=NOW + timedelta(minutes=2)),
+            _move("reviewing", when=NOW + timedelta(minutes=3)),
+            _move("grading", when=NOW + timedelta(minutes=4)),
+            _move("merging", when=NOW + timedelta(minutes=5)),
+            _move("claimed", sha=CLAIM_SHA, when=NOW + timedelta(minutes=6)),
+        ]
+    }
+    case = _claimed(tmp_path, runs=runs, pushes=[_push(PUSHED, when=NOW + timedelta(minutes=7))])
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    [move] = _pushed_move(case)
+    assert move.request_id == f"runner:building:{STORY}:{PUSHED}:{_claim_id(case)}"
+    assert [result.fields["baseline_revision"] for result in case.results()] == [first, CLAIM_SHA]
+    assert len(case.records.paths[DM_INBOX]) == 1
+
+
+def test_should_read_no_git_head_when_a_parked_run_has_no_live_dev(tmp_path):
+    # Arrange: a parked run is neither read nor retried, so it must cost no `git rev-parse` (R1-15-10).
+    git = CountingGit(
+        refs={"HEAD": HEAD},
+        files=_files(head=HEAD),
+        changed=(SPEC,),
+    )
+    runs = {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building"), _move("parked")]}
+    case = _case(tmp_path, runs, git=git)
+
+    # Act
+    case.target.execute_loop()
+
+    # Assert
+    assert (git.refs_read, case.results()) == ([], [])
+
+
+def test_should_read_no_push_log_when_the_hook_reads_a_building_run(tmp_path):
+    # Arrange: the Stop hook has a 2 s budget and a `building` read never uses the pushes (R1-15-5).
+    case = _dev(tmp_path)
+
+    # Act
+    case.target.execute(SESSION)
+
+    # Assert
+    assert case.records.push_reads == 0
+
+
+def test_should_read_the_push_log_once_when_the_hook_reads_a_claimed_run(tmp_path):
+    # Arrange
+    case = _claimed(tmp_path)
+
+    # Act
+    case.target.execute(SESSION)
+
+    # Assert
+    assert case.records.push_reads == 1
+
+
 def test_should_write_nothing_when_the_session_is_not_a_dev_agent(tmp_path):
     # Arrange
     validator = make_session("lab-1-validator", Role.VALIDATOR, SESSION, 48211, story_id=STORY)
@@ -1408,21 +2200,24 @@ def test_should_read_again_on_the_loop_when_the_worktree_head_moved_past_the_res
     assert [result.fields["head"] for result in case.results()] == [BASELINE, HEAD]
 
 
-def test_should_write_a_blocked_result_when_the_worktree_holds_no_spec(tmp_path):
-    # Arrange
-    runs = {RUN_LOG: [_move("claimed", sha=BASELINE), _move("building")]}
-    case = _case(tmp_path, runs, names=(), git=_read_git(files={}))
+def test_should_write_the_spec_folder_not_a_glob_when_no_spec_file_matches_todo_cli_3(tmp_path):
+    # Arrange: J3's made-up `blocked` result named the glob `3-*.md`; the record schema forbids empty.
+    quick = "todo-cli.3"
+    run_log = f"runs/{quick}/state.jsonl"
+    runs = {run_log: [_move("claimed", story_id=quick, sha=BASELINE), _move("building", story_id=quick)]}
+    case = _case(tmp_path, runs, story_id=quick, names=(), git=_read_git(files={}))
 
     # Act
     case.target.execute_loop()
 
     # Assert
-    [result] = case.results()
+    [result] = case.results(run_log)
     assert (result.fields["status"], result.fields["spec_path"]) == (
         "blocked",
-        f"{ARTIFACTS}/spec-{STORY}-*.md",
+        ".ai-aftifacts/specs/spec-todo-cli/stories",
     )
-    assert result.fields["reason"] == f"Story {STORY} has no spec at HEAD {HEAD[:12]}: the build wrote none"
+    assert result.fields["reason"] == (f"Story {quick} has no spec at HEAD {HEAD[:12]}: the build wrote none")
+    assert "*" not in result.fields["spec_path"]
 
 
 def test_should_write_a_blocked_result_when_the_worktree_has_no_head(tmp_path):

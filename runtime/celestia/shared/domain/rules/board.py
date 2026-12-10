@@ -71,6 +71,11 @@ def board_is_behind(synced_at: str | None, last_plan_merge_time: datetime | None
     return synced is None or synced < last_plan_merge_time
 
 
+def board_owner_of(owner: str | None, login: str) -> str:
+    """The board's owner: `board_owner` when it names one, else the User's login (RD-7)."""
+    return owner or login
+
+
 def belongs_to_board(document: Mapping[str, Any] | None, owner: str, project_number: int) -> bool:
     """True when the cache names this board: its owner and project number are the configured ones.
 

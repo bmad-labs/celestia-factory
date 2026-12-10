@@ -101,8 +101,8 @@ A pane stays after its session ends, with one line that says what happened.
 
 - Since the session's last `Stop`: a successful `celestia` write call, a `channel.message` from its
   `SendMessage`, or `turn.ended` `next: none` from `celestia turn done --reason`. The runner marks each in the
-  session's registry entry, because `push`, `pr open`, `comment` and `issue open` leave no `.factory` record.
-  The Agent chooses which; the runner judges only that one exists (AD-26).
+  session's registry entry, because `pr open`, `comment` and `issue open` leave no `.factory` record; `push`
+  writes `branch.pushed`. The Agent chooses which; the runner judges only that one exists (AD-26).
 
 ### RD-15 Eight blocks per turn, counted by the runner
 

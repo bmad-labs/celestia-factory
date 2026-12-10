@@ -18,14 +18,17 @@ from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.constants.branches import (
+    MAIN_BRANCH,
     MERGE_WORKTREE,
     REMOTE_MAIN_BRANCH,
     REMOTE_STAGING_BRANCH,
     STAGING_BRANCH,
 )
-from celestia.shared.domain.entities.run import Run
+from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.run import STATE_CHANGED, Run, RunMoveRefused
 from celestia.shared.domain.enums.escalation_kind import EscalationKind
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.plan_repository import PlanRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
@@ -34,11 +37,13 @@ from celestia.shared.domain.rules import done_commit
 from celestia.shared.domain.rules.blueprint_drift import Drift
 from celestia.shared.domain.rules.github_watch import main_cursor, watch_snapshot
 from celestia.shared.domain.rules.inbox import NOTICE, RUNNER, inbox_log, notice, summary
+from celestia.shared.domain.rules.protected_path import setup_pr_offenders
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.setup_worktree import (
     load_worktrees,
     mentions_story,
     setup_branches,
+    setup_pulls,
 )
 from celestia.shared.domain.rules.story_spec import spec_paths, spec_status
 from celestia.utils.error_codes import ErrorCode
@@ -51,6 +56,8 @@ SETUP = "setup"
 DONE = "done"
 HEAD = "HEAD"
 RUN_STATE = "run-state"
+PUSHES = "pushes"
+BRANCH_PUSHED = "branch.pushed"
 
 logger = logging.getLogger(__name__)
 
@@ -210,21 +217,47 @@ class SyncStagingHandler:
             self._git.worktree_prune(self._gate)
             self._git.worktree_add_detached(self._gate, merge, base)
         conflicts = self._git.merge(merge, REMOTE_MAIN_BRANCH, self._app_token.identity())
-        if conflicts:
-            self._ask_to_merge(head, staging_sha, conflicts)
+        ticket = setup_pr_offenders(conflicts)
+        product = [path for path in conflicts if path not in ticket]
+        if product:
+            # A product-file conflict is never the runner's to resolve (git.md:42): one Escalation.
+            # A Ticket Tree path in the same merge still stays `staging`'s, and the message says so,
+            # because a plain hand merge would take `main`'s side for it.
+            self._ask_to_merge(head, staging_sha, product, ticket)
+            detail = f"a product file conflicts ({', '.join(product)})"
+            if ticket:
+                detail += f"; {', '.join(ticket)} stays staging's"
             raise FactoryError(
                 ErrorCode.STAGING_CONFLICT,
-                f"main does not merge into staging: both changed {', '.join(conflicts)}; "
-                "merge main into staging by hand, push staging, and start again",
+                f"main does not merge into staging: {detail}; merge main into staging by hand, push "
+                "staging, and start again",
             )
+        if ticket:
+            # A Ticket Tree conflict settles by keeping `staging`'s side, so the merge and the Setup
+            # Story's `done` still reach `staging` in this one sync (AD-6, AD-7).
+            left = self._git.merge_keeping_ours(merge, REMOTE_MAIN_BRANCH, ticket, self._app_token.identity())
+            if left:
+                self._refuse_unsettled(head, staging_sha, left)
         # AD-6, AD-7: a Setup Story merged to `main` gets its status-only `done` in this same sync, so
         # one push carries the merge and the `done`.
-        self._write_setup_done(merge, head, staging_sha)
+        merged = self._write_setup_done(merge, head, staging_sha)
         if self._git.ref_sha(merge, HEAD) != staging_sha:
             with_token(self._app_token, lambda token: self._git.push(merge, STAGING_BRANCH, token))
+        self._write_merged_states(merged, self._git.ref_sha(merge, HEAD) or head)
         return head
 
-    def _ask_to_merge(self, head: str, staging_sha: str | None, conflicts: list[str]) -> None:
+    def _refuse_unsettled(self, head: str, staging_sha: str | None, paths: list[str]) -> None:
+        """AD-7: one Escalation, then `CF609` naming the Ticket Tree paths the keep-ours merge left."""
+        self._ask_to_merge(head, staging_sha, paths)
+        raise FactoryError(
+            ErrorCode.STAGING_CONFLICT,
+            f"main does not merge into staging: Ticket Tree paths could not be settled ({', '.join(paths)}); "
+            "merge main into staging by hand, push staging, and start again",
+        )
+
+    def _ask_to_merge(
+        self, head: str, staging_sha: str | None, conflicts: list[str], kept: list[str] = ()
+    ) -> None:
         """AD-7: one `decision` Escalation naming the paths a refused sync could not merge.
 
         Its request id names both heads, so a second refusal for the same heads finds the first issue.
@@ -232,8 +265,13 @@ class SyncStagingHandler:
         """
         context = (
             f"`main` at {head} and `staging` at {staging_sha or 'no branch'} both changed: "
-            f"{', '.join(conflicts)}. `staging` did not move."
+            f"{', '.join(conflicts)}. The merge was aborted, so `staging` did not move."
         )
+        recommendation = "merge main into staging by hand"
+        if kept:
+            context += f" `staging` still holds its side of: {', '.join(kept)}."
+            recommendation += f", keep `staging`'s version of {', '.join(kept)}"
+        recommendation += ", push staging, then ask `celestia request sync-staging` again"
         try:
             self._bus.execute(
                 OpenEscalationCommand(
@@ -244,10 +282,7 @@ class SyncStagingHandler:
                     question="May I merge main into staging? It refused on conflicting paths.",
                     context=context,
                     options=("I merged main into staging by hand", "Leave staging behind main"),
-                    recommendation=(
-                        "merge main into staging by hand, push staging, then ask "
-                        "`celestia request sync-staging` again"
-                    ),
+                    recommendation=recommendation,
                     default="staging stays behind main, and the next sync refuses again.",
                     default_safe=True,
                 )
@@ -255,44 +290,60 @@ class SyncStagingHandler:
         except Exception as error:  # noqa: BLE001 -- the refusal stands; the next loop reports it again
             logger.warning("the sync-conflict Escalation was not opened: %r", error)
 
-    def _write_setup_done(self, merge: Path, head: str, staging_sha: str | None) -> None:
+    def _write_setup_done(
+        self, merge: Path, head: str, staging_sha: str | None
+    ) -> tuple[tuple[str, int | None], ...]:
         """Write each Setup Story merged to `main` its status-only `done` before the one push.
 
         Two facts prove one merge, never a coincidence. A squash subject in this sync's own commits
         (`staging_sha..head`) that starts with the Story id and a canonical separator names the Story,
         whether the title used a colon or a space (`github.md:74`). And the branch `worktrees.json`
         records for the Story must hold, in `main`, exactly the content it changed: that survives a
-        retry after a refused sync and a hand-merge, where this sync's commit range is empty. A Story
-        whose spec is already `done`, or that has no readable spec, writes nothing.
+        retry after a refused sync and a squash merge, where this sync's commit range is empty. It does
+        not prove a normal or hand merge, whose branch tip is already in `main`; the merged-PR proof
+        decides there. A Story whose spec is already `done`, or that has no readable spec, writes no
+        `done` commit but still answers its merge, so the run can leave `validating` or `parked` for
+        `merged`.
+
+        Each answer is `(story_id, pr)`: the PR number when the merged-PR probe found one, else None.
         """
         try:
             stories = self._plan.stories()
             if not any(story.kind == SETUP for story in stories):
-                return
+                return ()
             subjects = self._git.commit_subjects(self._gate, staging_sha, head)
         except (FactoryError, OSError) as error:
             logger.warning("no Setup Story `done` is written; the plan or history did not read: %r", error)
-            return
-        document, _, _ = load_worktrees(self._snapshots)
+            return ()
+        document, readable, _ = load_worktrees(self._snapshots)
         branches = setup_branches(document)
+        pulls = setup_pulls(document)
+        pushed = self._pushed_refs() if readable else {}
+        merged: list[tuple[str, int | None]] = []
         for story in stories:
             if story.kind != SETUP:
                 continue
-            merged = any(mentions_story(subject, story.id) for subject in subjects)
-            branch = branches.get(story.id)
-            if not merged and branch is not None:
-                merged = self._branch_content_merged(branch)
-            if not merged and branch is not None:
-                merged = self._merged_pr(story.id, branch, head)
-            if merged:
+            found = any(mentions_story(subject, story.id) for subject in subjects)
+            pushed_branch, pushed_shas = pushed.get(story.id, (None, frozenset()))
+            branch = branches.get(story.id) or pushed_branch
+            pr = None
+            if not found and branch is not None:
+                found = self._branch_content_merged(branch)
+            if not found and branch is not None:
+                pr = self._merged_pr(story.id, branch, pushed_shas, pulls.get(story.id), head)
+                found = pr is not None
+            if found:
                 self._done_on(merge, story.id)
+                merged.append((story.id, pr))
+        return tuple(merged)
 
     def _branch_content_merged(self, branch: str) -> bool:
         """True when `main` holds, at every path the branch changed, the branch tip's content.
 
         A squash merge keeps no branch commit in `main`'s history, so the content is the proof. A branch
         that is absent, or whose files differ, is not merged; a read fault answers False and the next
-        sync or the request retry reads again.
+        sync or the request retry reads again. A branch whose tip is already in `main`'s history answers
+        False too: that is also an untouched branch created at `main`, so the merged-PR proof decides.
         """
         try:
             tip = self._git.ref_sha(self._gate, f"refs/remotes/origin/{branch}")
@@ -302,8 +353,9 @@ class SyncStagingHandler:
             if base is None:
                 return False
             if base == tip:
-                # The branch tip is an ancestor of `main`: a normal merge, not only a squash.
-                return True
+                # True for a normal merge, but also for a branch created at `main` with no commit of its
+                # own. The content cannot tell those apart, so only the merged-PR proof may close it.
+                return False
             changed = self._git.changed_paths(self._gate, base, tip)
             if not changed:
                 return False
@@ -316,28 +368,170 @@ class SyncStagingHandler:
             logger.warning("the setup branch %s did not read: %r", branch, error)
             return False
 
-    def _merged_pr(self, story_id: str, branch: str, head: str) -> bool:
-        """True when a merged PR whose head branch is the Story's brought its commit to `main`.
+    def _pushed_refs(self) -> dict[str, tuple[str | None, frozenset[str]]]:
+        """Each Story's newest `branch.pushed` branch and every SHA it pushed; a read fault answers none."""
+        path = record_source(PUSHES)
+        if path is None:
+            return {}
+        try:
+            records = self._records.records(path)
+        except (FactoryError, OSError) as error:
+            logger.warning("pushes.jsonl did not read; no setup PR proof this sync: %r", error)
+            return {}
+        newest: dict[str, tuple[str, str]] = {}
+        shas: dict[str, set[str]] = {}
+        for record in records:
+            if record.kind != BRANCH_PUSHED:
+                continue
+            story_id = record.fields.get("story_id")
+            if not isinstance(story_id, str) or not story_id:
+                continue
+            sha = record.fields.get("sha")
+            if isinstance(sha, str) and sha:
+                shas.setdefault(story_id, set()).add(sha)
+            branch = record.fields.get("branch")
+            if not isinstance(branch, str) or not branch:
+                continue
+            if story_id not in newest or record.time > newest[story_id][0]:
+                newest[story_id] = (record.time, branch)
+        refs: dict[str, tuple[str | None, frozenset[str]]] = {}
+        owners: dict[str, set[str]] = {}
+        for story_id, story_shas in shas.items():
+            for sha in story_shas:
+                owners.setdefault(sha, set()).add(story_id)
+        for story_id in set(newest) | set(shas):
+            branch = newest[story_id][1] if story_id in newest else None
+            unique = frozenset(sha for sha in shas.get(story_id, ()) if len(owners[sha]) == 1)
+            refs[story_id] = (branch, unique)
+        return refs
 
-        This is the proof that survives a deleted head branch: GitHub still names the PR of a squash
-        commit. The range starts at the claim's `main` SHA, so no commit before this Story can match.
+    def _merged_pr(
+        self,
+        story_id: str,
+        branch: str,
+        pushed_shas: frozenset[str],
+        recorded_pr: int | None,
+        head: str,
+    ) -> int | None:
+        """The merged PR into `main` that brought this Story's work, or None.
+
+        A Setup PR targets `main`, never `staging`. The Story's own recorded PR number, written at
+        `agent.pr.open`, is the proof a rename and an unrecorded force-push cannot erase. Otherwise the
+        commit's merged PRs are checked: the branch comes from `worktrees.json`, or the newest
+        `branch.pushed` for the Story when that file holds no entry, and a PR answers when its head is
+        that branch, or when its head SHA is one only this Story pushed, so a shared SHA names none. The
+        commit range starts at the run's last `sha`, the branch tip at `validating`. A Story already
+        `merged` needs no probe.
         """
         if self._github is None:
-            return False
-        sha = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id))).sha
-        if sha is None:
-            return False
+            return None
+        run = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id)))
+        if run.state is RunState.MERGED:
+            return None
         try:
+            if recorded_pr is not None:
+                state = self._github.read_pr(recorded_pr)
+                if state.merged_at is not None and state.base_branch == MAIN_BRANCH:
+                    return recorded_pr
+            sha = run.sha
+            if sha is None:
+                return None
+            seen: set[int] = set()
             for commit in self._git.commit_ids(self._gate, sha, head):
-                number = self._github.pull_for_commit(commit)
-                if number is None:
-                    continue
-                state = self._github.read_pr(number)
-                if state.merged_at is not None and state.head_branch == branch:
-                    return True
+                for number in self._github.merged_pulls_for_commit(commit, base=MAIN_BRANCH):
+                    if number in seen:
+                        continue
+                    seen.add(number)
+                    state = self._github.read_pr(number)
+                    if state.merged_at is None:
+                        continue
+                    if state.head_branch == branch or state.head_sha in pushed_shas:
+                        return number
         except (FactoryError, OSError) as error:
             logger.warning("Story %s: the merged PR did not read: %r", story_id, error)
-        return False
+        return None
+
+    def _write_merged_states(self, merged: tuple[tuple[str, int | None], ...], sha: str) -> None:
+        """Move each merged Setup Story's run to `merged`, after the push that carries the `done` (AD-7).
+
+        The record is written after the push, so the log never claims a merge that `staging` does not
+        hold. Besides this sync's own proof, a Story whose status-only `done` is already on `staging`
+        retries the write: an append that failed after an earlier push leaves the spec `done` and the run
+        open, and the next sync closes it. A Story with no run, or one already `merged`, writes nothing;
+        a refused move is logged and skipped, so one bad run never fails the sync. A replay finds the run
+        already `merged` and writes no second record; the key also names the pushed SHA for a reader.
+        """
+        candidates = dict(merged)
+        self._add_done_setup_stories(candidates)
+        for story_id, pr in candidates.items():
+            run = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id)))
+            if run.state is None or run.state is RunState.MERGED:
+                continue
+            try:
+                moved = run.move(RunState.MERGED, RUNNER)
+            except RunMoveRefused as refused:
+                logger.warning("Story %s: its run did not move to merged (%s)", story_id, refused.code)
+                continue
+            fields: dict[str, object] = {
+                "story_id": story_id,
+                "from": str(run.state),
+                "to": str(moved.state),
+                "lab_loop": moved.lab_loop,
+                "review_cycle": moved.review_cycle,
+                "sha": sha,
+            }
+            if moved.lab_id is not None:
+                fields["lab_id"] = moved.lab_id
+            if pr is not None:
+                fields["pr"] = pr
+            try:
+                self._records.append(
+                    record_source(RUN_STATE, story_id=story_id),
+                    Record.create(
+                        RUNNER,
+                        STATE_CHANGED,
+                        f"runner:setup-merged:{story_id}:{sha[:12]}",
+                        fields,
+                        self._now(),
+                    ),
+                )
+            except (FactoryError, OSError) as error:
+                # The push already landed; a lost record must not turn a successful sync into a refusal.
+                # The next sync finds the spec `done` and writes the same key again.
+                logger.warning("Story %s: the merged state did not write: %r", story_id, error)
+
+    def _add_done_setup_stories(self, candidates: dict[str, int | None]) -> None:
+        """Add a setup Story whose `done` is on this sync's tree while its run is not `merged`.
+
+        `done` is the status-only commit the sync writes after the User merged the Setup PR, so it is the
+        merge fact a lost `merged` append leaves behind (R14). The scan reads the merged worktree, so it
+        runs only after a successful sync; a Story with no single readable spec is skipped.
+        """
+        try:
+            stories = [story for story in self._plan.stories() if story.kind == SETUP]
+            if not stories:
+                return
+            merge = self._gate / MERGE_WORKTREE
+            tree = self._git.ls_tree(merge, HEAD)
+        except (FactoryError, OSError) as error:
+            logger.warning("the merged setup states did not read: %r", error)
+            return
+        for story in stories:
+            if story.id in candidates:
+                continue
+            paths = spec_paths(tree, story.id)
+            if len(paths) != 1:
+                continue
+            try:
+                if spec_status(self._git.file_at(merge, HEAD, paths[0])) != DONE:
+                    continue
+            except (FactoryError, OSError) as error:
+                logger.warning("Story %s: its spec did not read: %r", story.id, error)
+                continue
+            run = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story.id)))
+            if run.state is None or run.state is RunState.MERGED:
+                continue
+            candidates[story.id] = run.pr
 
     def _done_on(self, merge: Path, story_id: str) -> None:
         """One status-only `done` commit for one Story on the merge worktree; a spec that cannot be

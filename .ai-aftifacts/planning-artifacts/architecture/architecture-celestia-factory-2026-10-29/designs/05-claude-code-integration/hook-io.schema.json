@@ -15,6 +15,7 @@
         "SessionStart",
         "CwdChanged",
         "PreToolUse",
+        "PermissionRequest",
         "PostToolUse",
         "Stop",
         "PreCompact",
@@ -144,6 +145,42 @@
             "$ref": "#/$defs/preToolUseDeny"
           }
         }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "PermissionRequest"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "input": {
+            "required": [
+              "tool_name",
+              "tool_input"
+            ],
+            "properties": {
+              "tool_name": {
+                "type": "string"
+              },
+              "tool_input": {
+                "type": "object"
+              }
+            }
+          },
+          "exit_code": {
+            "const": 0
+          },
+          "stdout": {
+            "$ref": "#/$defs/permissionDecision"
+          }
+        },
+        "required": [
+          "stdout"
+        ]
       }
     },
     {
@@ -381,6 +418,62 @@
               },
               "minItems": 1,
               "maxItems": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "permissionDecision": {
+      "description": "PermissionRequest answer from the Factory guard: allow when protected_path allows the Role's write, deny with the guard's code and message otherwise. A prompt never reaches the pane (D7)",
+      "type": "object",
+      "required": [
+        "hookSpecificOutput"
+      ],
+      "properties": {
+        "hookSpecificOutput": {
+          "type": "object",
+          "required": [
+            "hookEventName",
+            "decision"
+          ],
+          "properties": {
+            "hookEventName": {
+              "const": "PermissionRequest"
+            },
+            "decision": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "behavior"
+                  ],
+                  "properties": {
+                    "behavior": {
+                      "const": "allow"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "behavior",
+                    "message"
+                  ],
+                  "properties": {
+                    "behavior": {
+                      "const": "deny"
+                    },
+                    "message": {
+                      "type": "string",
+                      "pattern": "^CF2[0-9]{2} "
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
             }
           },
           "additionalProperties": false

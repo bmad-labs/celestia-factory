@@ -1,7 +1,7 @@
 ---
 id: '9.20'
 title: 'Every obligation has an owner and a deadline'
-status: 'ready-for-dev'
+status: 'done'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '91952ac2'
@@ -100,7 +100,8 @@ visible.
   - Skip `notice` items that need no answer: an item whose `item` is `notice` or `health` settles on its ack
     alone. Write that rule in the docstring, so a stop notice never asks for an outcome.
 - **Run rows.**
-  - Read `runs/*/state.jsonl` (the glob is in `run_health_digest_usecase.py:67`).
+  - Read `runs/*/state.jsonl` (the glob is in `run_health_digest_usecase.py:67`) and `pushes.jsonl` for the
+    `branch.pushed` records the building row opens on.
   - The newest `run.state-changed` of a Story opens `run:<story>:<state>:<record id>`, with the owner and
     the deadline from the table in `obligations.md:19-25`.
   - Read the owner Role from that table, not from `RUN_STATE_MOVES` (`shared/domain/entities/run.py:21-41`).
@@ -111,9 +112,9 @@ visible.
     writes one record (`record_holdout_result_usecase.py:47-61`), so use "the Validator's session status is
     `idle` and at least one result names the SHA" as "all results are in".
   - Then the Delivery Manager owns it, with the deadline `last result + review_wait_min`. This is the R10 row.
-- **Building row (R21).** A pushed Story head with no `run.build-result` at that head opens
-  `run:<story>:building:<push record id>`, owned by the Lab's Dev, with the deadline
-  `push + build_result_wait_min`. The push is the `celestia push` record for the Story branch.
+- **Building row (R21).** The newest `branch.pushed` record whose `story_id` is the Story, with no
+  `run.build-result` at its `sha`, opens `run:<story>:building:<push record id>`, owned by the Lab's Dev,
+  with the deadline `push time + build_result_wait_min`. A newer push of the Story supersedes the row.
 - **Claimed row.**
   - The deadline counts refused dispatches, not minutes. The runner logs a refused dispatch every loop
     (`dispatch_story_handler.py`, "the dispatch was refused and the next loop retries it").
@@ -236,4 +237,32 @@ waits" today; correct it.
 
 ## Verification
 
-Not built.
+Built at `e657bb36` (code `e3e5c2b3`). The four gates pass: ruff format `1159 files already
+formatted`; ruff check `All checks passed!`; pytest `6845 passed`; `node --test "installer/**/test_*.mjs"`
+`37 passed`. The design renders pass: 44 records, 25 catalog names, 49 API methods.
+`check_records_negative.py` reports `492` cases and `0` wrongly accepted; `validate_json.py` on
+`02-factory-records` is `BAD 0`.
+
+Design: the approved `branch.pushed` proposal (R1-16 wording is detail). The payload schemas
+`P_OBLIGATION_OVERDUE` and `P_TURN_ENDED` dropped `additionalProperties: false`; the design's own
+boundary (`02-factory-records/README.md:90-91`, `unevaluatedProperties: false`) makes that a detail
+correction, recorded in `sprint-change-proposal-2026-12-07-payload-envelope-schemas.md`. The six
+pre-existing `validate_json` failures are gone.
+
+UAT:
+- `tests/uat/run/2026-12-07-01` — FAIL on D1 (the sweep wrote the health-check name `obligation-overdue`
+  as a record kind; the real store refused every write) and BLOCKED on D2 (`grade.readiness` request-id
+  collision on a restart at the same `staging` SHA). Both are fixed at `78671b30`; D3 (the ring omitted
+  the Story) was a stale runtime and is covered by the exact `todo-cli.4` test.
+- `tests/uat/run/2026-12-07-02` — **scenario 4 PASS**: the full seeded item row wrote `rering` 1,
+  `rering` 2, `health`, then `escalation` at deadline + 6 min, one `obligation-overdue` problem, one
+  Operations Director item whose `ref` is the digest, and issue #113. The validating row on
+  `todo-cli.4` wrote two `rering` records at its real deadline and the DM then settled it to
+  `reviewing`; the ring summary named `todo-cli.4` once. **Scenarios 1–3 NOT RUN**: the three fixture
+  Stories (`count`/`clear`/`stats`) are outside the product Blueprint's scope, so the Review Lead sent
+  the PR back, the PO dropped the three Stories and the DM parked `todo-cli.4`; the harness also lost a
+  quote in the holdout wait. Missing for a full local pass: three in-scope Stories and a quote-safe
+  case. The final journey (RETRO-9-05) proves the validating-row health/Escalation path with real
+  in-scope Stories.
+- Verifier verdict: PASS. Fix reports: `report-builder-9-20-fix4.md`,
+  `report-builder-9-20-uatfix.md`.

@@ -33,7 +33,7 @@ def _prose(text: str) -> str:
         "`git diff origin/staging...<sha>`",
         "one fresh reviewer subagent for each PR SHA",
         "Never reuse a subagent",
-        "Give it the packet, the Story and its `blueprint_refs` sections, and the diff, and nothing else",
+        "Give it the packet, the Story, its plan entry, its `blueprint_refs` sections and the diff, and nothing else",
         "every changed file and every changed line",
         "**Blueprint fit.**",
         "**Maintainability.**",
@@ -53,6 +53,41 @@ def test_should_name_the_clause_when_the_review_lead_reads_the_review_section(wo
 
     # Assert
     assert missing is False
+
+
+def test_should_give_the_reviewer_the_plan_entry_when_a_story_pr_is_reviewed():
+    # Arrange
+    prose = _prose(section(SECTION, REVIEW_LEAD_SKILL))
+
+    # Act
+    missing = [
+        wording
+        for wording in (
+            "`git show origin/staging:.ai-aftifacts/implementation-artifacts/factory-plan.yaml`",
+            "`touches`",
+            "`dependencies`",
+            "`blueprint_refs`",
+        )
+        if wording not in prose
+    ]
+
+    # Assert
+    assert missing == []
+
+
+def test_should_name_a_path_outside_touches_as_a_finding_when_the_skill_briefs_the_reviewer():
+    # Arrange
+    prose = _prose(section(SECTION, REVIEW_LEAD_SKILL))
+
+    # Act
+    sentences = (
+        "A changed path outside `touches` is a finding.",
+        "an empty `touches` is not a finding",
+        "A package that the plan entry names in `dependencies` is planned",
+    )
+
+    # Assert
+    assert [sentence for sentence in sentences if sentence not in prose] == []
 
 
 def test_should_place_the_review_section_after_the_lab_work_section_when_the_skill_is_read():

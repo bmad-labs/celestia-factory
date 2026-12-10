@@ -224,8 +224,8 @@ class ErrorCode(Enum):
         "CF609",
         Status.REFUSED,
         (
-            "`main` does not merge into `staging` without a conflict; the message names the files; "
-            "merge `main` into `staging` by hand, push `staging`, and start again"
+            "`main` does not merge into `staging`: a product file conflicts; the message names the files; "
+            "merge by hand, push `staging`, and start again"
         ),
     )
     PLAN_INVALID = (

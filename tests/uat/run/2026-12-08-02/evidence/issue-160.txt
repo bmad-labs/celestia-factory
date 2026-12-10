@@ -1,0 +1,27 @@
+2026-12-08T03:43:25Z
+["thuantan2060"]
+["factory:escalation"]
+**[Domain Keeper · Delivery Manager]**
+
+**What happened**
+
+`main` at 2fcbcd567804f536914dcad454a36dfc12087780 and `staging` at 642a6b514af4ff39c92c044dbe9473171796e8e9 both changed: .ai-aftifacts/specs/spec-todo-cli/stories/setup-gitignore-python-and-task-file.md. `staging` did not move.
+
+**What I need**
+
+May I merge main into staging? It refused on conflicting paths.
+
+**Options**
+
+- I merged main into staging by hand
+- Leave staging behind main
+
+**Recommendation**
+
+merge main into staging by hand, push staging, then ask `celestia request sync-staging` again
+
+**Default if you do not answer by 2026-12-09T03:43:23Z**
+
+staging stays behind main, and the next sync refuses again. (safe: the Factory uses it)
+
+<!-- factory-agent=delivery-manager; key=escalation:delivery-manager:bfea12507f59 -->

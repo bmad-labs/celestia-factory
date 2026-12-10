@@ -1,10 +1,13 @@
 import logging
 from dataclasses import replace
+from datetime import UTC, datetime
 
 from celestia.modules.delivery.commands.dispatch_story_command import DispatchStoryCommand
+from celestia.modules.delivery.commands.park_story_command import ParkStoryCommand
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.delivery.models.responses.reconcile_response import ReconcileResponse
 from celestia.modules.delivery.usecases.execute_request_usecase import BUILT_ACTIONS, ExecuteRequestUseCase
+from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.process_api import ProcessApi
@@ -12,7 +15,7 @@ from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.requests import DONE, REFUSED, REQUESTS_LOG, SUBMITTED
 from celestia.shared.domain.entities.config import name_of
 from celestia.shared.domain.entities.control import CONTROL, ControlState
-from celestia.shared.domain.entities.run import Run
+from celestia.shared.domain.entities.run import RUNNER, Run, RunMoveRefused
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.run_state import RunState
@@ -20,7 +23,9 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.build_result import has_result
+from celestia.shared.domain.rules.inbox import NOTICE, inbox_log
 from celestia.shared.domain.rules.live_session import live_dev_session
+from celestia.shared.domain.rules.refused_park import park_move, park_notice, park_reason
 from celestia.shared.domain.rules.story_worktree import story_worktree
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.factory_home import FactoryHome
@@ -30,8 +35,10 @@ from celestia.utils.factory_error import FactoryError
 logger = logging.getLogger(__name__)
 
 RUN_STATES = "runs/*/state.jsonl"
+STATE_CHANGED = "run.state-changed"
 DEV_AGENT = "dev"
 HEAD = "HEAD"
+DELIVERY_MANAGER = "delivery-manager"
 # A claim starts the dispatch; the Dev Agent's boot moves the run to `building`. Both need a live session.
 DISPATCHED_STATES = (RunState.CLAIMED, RunState.BUILDING)
 # The fields `ExecuteRequestRequest` takes back from a `request.submitted` record, in its own order.
@@ -91,7 +98,12 @@ class ReconcileRunsUseCase:
             return ReconcileResponse()
         dispatched: list[str] = []
         for path in self._records.log_paths(RUN_STATES):
-            records = self._records.records(path)
+            try:
+                records = self._records.records(path)
+            except (FactoryError, OSError, KeyError, ValueError) as error:
+                # One unreadable run log never stops the pass; the next loop reads it again.
+                logger.warning("%s: the run log did not read: %s", path, error)
+                continue
             run = Run.from_records(records)
             if run.state not in DISPATCHED_STATES or run.lab_id is None:
                 continue
@@ -110,12 +122,91 @@ class ReconcileRunsUseCase:
                 # One Story never stops the pass; the next loop sees the same claim and tries again.
                 logger.warning("%s: the re-dispatch was refused: %s", run.story_id, error)
                 continue
-            if answer is None or not getattr(answer, "dispatched", False):
-                # The handler logs its refusal and answers None, or a `done` spec answers False.
+            if answer is None:
+                continue
+            refused = getattr(answer, "refused", None)
+            if refused:
+                self._park_refused(run, records, str(refused))
+                continue
+            if not getattr(answer, "dispatched", False):
+                # A `done` spec answers False with no refusal; it parks nothing.
                 continue
             dispatched.append(run.story_id)
         self._replay()
         return ReconcileResponse(tuple(dispatched))
+
+    def _park_refused(self, run: Run, records, refused: str) -> None:
+        """Park a claim whose dispatch a live session refused, once per claim (AC 2, D31).
+
+        Only a claim parks: the canon table gives a `building` run's park to the Delivery Manager. A
+        store fault on the park move leaves the run claimed, so the next loop dispatches and parks again.
+        """
+        if run.state is not RunState.CLAIMED or run.lab_id is None:
+            return
+        claim_id = _newest_move_id(records)
+        if claim_id is None:
+            return
+        try:
+            after = run.move(RunState.PARKED, RUNNER)
+        except RunMoveRefused as error:
+            logger.warning("%s: the park move was refused: %s", run.story_id, error)
+            return
+        now = datetime.now(UTC)
+        reason = park_reason(refused)
+        path = f"runs/{run.story_id}/state.jsonl"
+        if not self._ring_park(run.story_id, claim_id, reason, now):
+            # The notice is the ring AC 2 asks for; a store that cannot write it leaves the claim so
+            # the next pass dispatches again and parks with the notice.
+            return
+        move = park_move(run, after, run.story_id, claim_id, reason, now)
+        try:
+            known = self._records.find_by_request_id(path, move.request_id) is not None
+        except (FactoryError, OSError) as error:
+            logger.warning(
+                "%s: the park record did not read; the claim stays for the retry: %s",
+                run.story_id,
+                error,
+            )
+            return
+        if not known:
+            try:
+                self._records.append(path, move)
+            except (FactoryError, OSError) as error:
+                logger.warning(
+                    "%s: the park move was not written; the claim stays for the retry: %s",
+                    run.story_id,
+                    error,
+                )
+                return
+        try:
+            self._bus.execute(ParkStoryCommand(run.story_id, str(run.lab_id)))
+        except (FactoryError, OSError, LookupError) as error:
+            logger.warning("%s: the park after the record was refused: %s", run.story_id, error)
+
+    def _ring_park(self, story_id: str, claim_id: str, reason: str, now: datetime) -> bool:
+        """One DM `notice` naming the holder, keyed by the claim; False when it was not written."""
+        item = park_notice(story_id, claim_id, reason, now)
+        log = inbox_log(DELIVERY_MANAGER)
+        try:
+            if self._records.find_by_request_id(log, item.request_id) is not None:
+                return True
+        except (FactoryError, OSError) as error:
+            logger.warning(
+                "%s: the park notice did not read; the claim stays for the retry: %s", story_id, error
+            )
+            return False
+        try:
+            written = self._records.append(log, item)
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the park notice was not written: %s", story_id, error)
+            return False
+        if written.id != item.id:
+            return True
+        try:
+            self._bus.execute(WakeAgentCommand(DELIVERY_MANAGER, NOTICE))
+        except Exception as error:  # noqa: BLE001 -- the item is written; the re-wake check rings again
+            logger.warning("%s: the park wake failed: %r", story_id, error)
+        return True
 
     def _replay(self) -> None:
         """Re-run every `request.submitted` no outcome names, so a crash loses no privileged action.
@@ -171,6 +262,12 @@ class ReconcileRunsUseCase:
         except (FactoryError, OSError) as error:
             logger.warning("the registry did not read, no Story is dispatched again: %s", error)
             return None
+
+
+def _newest_move_id(records) -> str | None:
+    """The id of the state log's newest move, which is the claim the park is keyed by."""
+    moves = [record for record in records if record.kind == STATE_CHANGED]
+    return moves[-1].id if moves else None
 
 
 def _request_from(record) -> ExecuteRequestRequest:

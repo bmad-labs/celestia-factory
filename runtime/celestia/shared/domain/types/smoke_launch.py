@@ -35,6 +35,8 @@ class SmokeLaunch:
             "--setting-sources",
             "project",
             "--strict-mcp-config",
+            "--disallowedTools",
+            "AskUserQuestion",
             "--permission-mode",
             self.permission_mode,
         ]

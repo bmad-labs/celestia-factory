@@ -27,8 +27,11 @@ from celestia.shared.api.impl.git_test_repos import make_origin, push_change, ru
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.bus.command_bus import CommandBus
+from celestia.shared.domain.constants.branches import STAGING_BRANCH
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.enums.escalation_kind import EscalationKind
+from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.rules.blueprint_section import section_hash
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.types.github_objects import PullRequestState
@@ -145,8 +148,58 @@ def test_should_raise_cf609_naming_the_files_and_push_nothing_when_the_merge_con
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.STAGING_CONFLICT
-    assert "both changed src/app.py, README.md" in raised.value.message
+    assert "a product file conflicts (src/app.py, README.md)" in raised.value.message
     assert not any(call[0] == "push" for call in mock_git.calls)
+
+
+def test_should_open_one_escalation_when_a_product_file_conflicts():
+    # Arrange
+    mock_git = FakeGit(repositories={GATE, MERGE}, refs={MAIN_REF: "m1", STAGING_REF: "s1", "HEAD": "s1"})
+    mock_git.conflicts = ["README.md"]
+    escalations = []
+    target = _target(mock_git, escalations=escalations)
+
+    # Act
+    act = lambda: target.execute(SyncStagingCommand())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.STAGING_CONFLICT
+    assert len(escalations) == 1
+    assert not any(call[0] == "merge_keeping_ours" for call in mock_git.calls)
+
+
+def test_should_open_one_escalation_when_ticket_tree_and_product_files_both_conflict():
+    # Arrange
+    mock_git = FakeGit(repositories={GATE, MERGE}, refs={MAIN_REF: "m1", STAGING_REF: "s1", "HEAD": "s1"})
+    mock_git.conflicts = [SETUP_SPEC, "README.md"]
+    escalations = []
+    target = _target(mock_git, escalations=escalations)
+
+    # Act
+    act = lambda: target.execute(SyncStagingCommand())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.STAGING_CONFLICT
+    assert raised.value.message == (
+        "main does not merge into staging: a product file conflicts (README.md); "
+        f"{SETUP_SPEC} stays staging's; merge main into staging by hand, push staging, and start again"
+    )
+    assert len(escalations) == 1
+    [ask] = escalations
+    assert ask.context == (
+        f"`main` at m1 and `staging` at s1 both changed: README.md. The merge was aborted, so "
+        f"`staging` did not move. `staging` still holds its side of: {SETUP_SPEC}."
+    )
+    assert ask.recommendation == (
+        f"merge main into staging by hand, keep `staging`'s version of {SETUP_SPEC}, push staging, "
+        "then ask `celestia request sync-staging` again"
+    )
+    assert "takes `main`'s product change" not in ask.context
+    assert not any(call[0] == "merge_keeping_ours" for call in mock_git.calls)
 
 
 def test_should_renew_the_token_once_when_github_refuses_the_push():
@@ -1311,6 +1364,21 @@ stories:
 """
 SETUP_SPEC = ".ai-aftifacts/implementation-artifacts/spec-4-2-set-the-stack-commands.md"
 SETUP_SPRINT = ".ai-aftifacts/implementation-artifacts/sprint-status.yaml"
+TWO_SETUP_PLAN = (
+    SETUP_PLAN
+    + """\
+  - id: 4-3
+    unit: epic-4
+    title: Set another stack command
+    kind: setup
+    depends_on: []
+    touches: ["config/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd-shop/prd.md
+        anchor: fr-1
+        sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+"""
+)
 
 
 def _setup_spec(status="ready-for-dev"):
@@ -1340,8 +1408,11 @@ def _setup_origin(
     sprint_text=None,
     subject="4-2: Set the stack commands (#7)",
     plan=SETUP_PLAN,
+    pr_spec=None,
+    pr_extra=None,
+    merge_commit=False,
 ):
-    """An origin where `staging` holds the setup Story and `main` holds its squash-merged PR."""
+    """An origin where `staging` holds the setup Story and `main` holds its merged PR."""
     origin = make_origin(tmp_path)
     first = run_git("rev-parse", "main", cwd=origin).strip()
     push_change(origin, "staging", PLAN_PATH, plan, tmp_path / "plan")
@@ -1353,12 +1424,21 @@ def _setup_origin(
     run_git("checkout", "--quiet", "-b", "setup/stack", "origin/main", cwd=scratch)
     (scratch / "config").mkdir()
     (scratch / "config" / "stack.toml").write_text("python\n")
-    run_git("add", "config/stack.toml", cwd=scratch)
+    if pr_spec is not None:
+        (scratch / SETUP_SPEC).parent.mkdir(parents=True)
+        (scratch / SETUP_SPEC).write_text(pr_spec)
+    for path, text in (pr_extra or {}).items():
+        (scratch / path).parent.mkdir(parents=True, exist_ok=True)
+        (scratch / path).write_text(text)
+    run_git("add", "--all", cwd=scratch)
     run_git("commit", "--quiet", "-m", subject, cwd=scratch)
     run_git("push", "--quiet", "origin", "setup/stack", cwd=scratch)
     run_git("checkout", "--quiet", "main", cwd=scratch)
-    run_git("merge", "--quiet", "--squash", "setup/stack", cwd=scratch)
-    run_git("commit", "--quiet", "-m", subject, cwd=scratch)
+    if merge_commit:
+        run_git("merge", "--quiet", "--no-ff", "-m", subject, "setup/stack", cwd=scratch)
+    else:
+        run_git("merge", "--quiet", "--squash", "setup/stack", cwd=scratch)
+        run_git("commit", "--quiet", "-m", subject, cwd=scratch)
     run_git("push", "--quiet", "origin", "main", cwd=scratch)
     return origin, first
 
@@ -1408,6 +1488,87 @@ def test_should_write_the_setup_storys_status_only_done_when_main_holds_its_merg
     assert "4-2-set-the-stack-commands: done" in run_git("show", f"staging:{SETUP_SPRINT}", cwd=origin)
     assert run_git("log", "-1", "--format=%s", "staging", cwd=origin).strip() == "4-2: done"
     assert git.pushes == ["staging"]
+
+
+def test_should_merge_and_write_done_when_only_ticket_tree_paths_conflict(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(
+        tmp_path,
+        sprint_text=_sprint(),
+        pr_spec=_setup_spec() + "\n## Implementation Notes\n\nWrite the .gitignore.\n",
+        pr_extra={".gitignore": "*.pyc\n"},
+    )
+    gate = tmp_path / "gate"
+    git = RecordingGit()
+    escalations = []
+    target = _target(
+        git,
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+        escalations=escalations,
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    staging_spec = run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    assert "## Implementation Notes" not in staging_spec
+    assert "status: done" in staging_spec
+    assert run_git("show", "staging:.gitignore", cwd=origin) == "*.pyc\n"
+    assert run_git("log", "-1", "--format=%s", "staging", cwd=origin).strip() == "4-2: done"
+    assert SETUP_SPEC in run_git("log", "-1", "--format=%s", "staging~1", cwd=origin)
+    assert escalations == []
+
+
+def test_should_merge_and_write_done_when_the_only_conflict_is_a_non_ascii_ticket_tree_path(tmp_path):
+    # Arrange
+    non_ascii = ".ai-aftifacts/specs/spec-todo-cli/stories/café-setup.md"
+    origin, first = _setup_origin(tmp_path, sprint_text=_sprint(), pr_extra={non_ascii: "main side\n"})
+    push_change(origin, "staging", non_ascii, "staging side\n", tmp_path / "staging-non-ascii")
+    gate = tmp_path / "gate"
+    git = RecordingGit()
+    escalations = []
+    target = _target(
+        git,
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+        escalations=escalations,
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert run_git("show", f"staging:{non_ascii}", cwd=origin) == "staging side\n"
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    assert escalations == []
+
+
+def test_should_refuse_cf609_when_the_ticket_tree_merge_leaves_a_conflict():
+    # Arrange
+    mock_git = FakeGit(repositories={GATE, MERGE}, refs={MAIN_REF: "m1", STAGING_REF: "s1", "HEAD": "s1"})
+    mock_git.conflicts = [SETUP_SPEC]
+    mock_git.kept_conflicts = [SETUP_SPEC]
+    escalations = []
+    target = _target(mock_git, escalations=escalations)
+
+    # Act
+    act = lambda: target.execute(SyncStagingCommand())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.STAGING_CONFLICT
+    assert len(escalations) == 1
+    assert SETUP_SPEC in escalations[0].context
+    assert "Ticket Tree paths could not be settled" in raised.value.message
+    assert SETUP_SPEC in raised.value.message
+    assert not any(call[0] in ("push", "commit_all") for call in mock_git.calls)
 
 
 def test_should_write_no_done_when_main_moved_without_the_setup_storys_merged_pr(tmp_path):
@@ -1477,19 +1638,18 @@ def _quick_spec(status="ready-for-dev"):
     return f"---\ntitle: Set the stack commands\nstatus: {status}\n---\n\n# Set the stack commands\n"
 
 
-def _setup_record(branch="setup/stack", story_id="4-2"):
-    return {
-        "worktrees": [
-            {
-                "path": f"/home/work/lab-1/story-{story_id}",
-                "kind": "setup",
-                "story_id": story_id,
-                "branch": branch,
-                "head": "0" * 40,
-                "dirty": False,
-            }
-        ]
+def _setup_record(branch="setup/stack", story_id="4-2", pr=None):
+    entry = {
+        "path": f"/home/work/lab-1/story-{story_id}",
+        "kind": "setup",
+        "story_id": story_id,
+        "branch": branch,
+        "head": "0" * 40,
+        "dirty": False,
     }
+    if pr is not None:
+        entry["pr"] = pr
+    return {"worktrees": [entry]}
 
 
 def _merge_setup_to_main(origin, tmp_path, *, subject="4-2: Set the stack commands (#7)"):
@@ -1515,6 +1675,7 @@ def test_should_write_the_setup_done_on_the_retry_after_a_refused_sync(tmp_path)
     push_change(origin, "staging", SETUP_SPEC, _setup_spec(), tmp_path / "spec")
     push_change(origin, "staging", SETUP_SPRINT, _sprint(), tmp_path / "sprint")
     push_change(origin, "staging", "config/stack.toml", "staging\n", tmp_path / "conflict")
+    start = run_git("rev-parse", "main", cwd=origin).strip()
     _merge_setup_to_main(origin, tmp_path)
     main_now = run_git("rev-parse", "main", cwd=origin).strip()
     gate = tmp_path / "gate"
@@ -1535,14 +1696,18 @@ def test_should_write_the_setup_done_on_the_retry_after_a_refused_sync(tmp_path)
     run_git("push", "--quiet", "origin", "staging", cwd=hand)
     gate2 = tmp_path / "gate2"
     git = RecordingGit()
+    records = FakeRecords()
+    _seed_setup_run(records, start)
     retry = _target(
         git,
+        records=records,
         origin_url=str(origin),
         gate=gate2,
         snapshots=FakeSnapshots(
             {"github-watch.json": {"main_sha": main_now}, "worktrees.json": _setup_record()}
         ),
         plan=YamlPlanRepository(gate2 / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=FakeMergedPull(),
     )
 
     # Act
@@ -1661,6 +1826,207 @@ def test_should_merge_without_a_done_when_the_main_history_does_not_read(tmp_pat
     assert git.pushes == ["staging"]
 
 
+def _seed_setup_run(records, sha, *, story_id="4-2", state="validating"):
+    """The setup Story's run at `state`, as the Lab left it before the User merged its PR."""
+    records.append(
+        f"runs/{story_id}/state.jsonl",
+        Record.create(
+            "delivery-manager",
+            "run.state-changed",
+            f"seed:{story_id}",
+            {"story_id": story_id, "from": None, "to": state, "lab_id": "lab-1", "sha": sha},
+            NOW,
+        ),
+    )
+
+
+def _seed_setup_push(records, *, story_id="4-2", branch="setup/stack", sha="0" * 40, at=NOW):
+    """The Dev's `branch.pushed` for the setup Story, which names the branch and SHA it pushed."""
+    records.append(
+        "pushes.jsonl",
+        Record.create(
+            "lab-1-dev",
+            "branch.pushed",
+            f"push:{story_id}:{branch}:{sha[:7]}",
+            {"story_id": story_id, "branch": branch, "sha": sha},
+            at,
+        ),
+    )
+
+
+def _sync_with_records(tmp_path, origin, first, records, *, snapshots=None, github=None):
+    gate = tmp_path / "gate"
+    return _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=snapshots or FakeSnapshots({"github-watch.json": {"main_sha": first}}),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=github,
+    )
+
+
+def test_should_write_the_merged_run_state_when_the_sync_writes_a_setup_done(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(tmp_path, sprint_text=_sprint())
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    target = _sync_with_records(tmp_path, origin, first, records)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    records_written = records.records("runs/4-2/state.jsonl")
+    run = Run.from_records(records_written)
+    assert run.state is RunState.MERGED
+    [moved] = [record for record in records_written if record.fields.get("to") == "merged"]
+    assert moved.agent == "runner"
+    assert moved.fields["sha"] == run_git("rev-parse", "staging", cwd=origin).strip()
+
+
+def test_should_write_no_second_merged_record_when_the_same_sync_runs_again(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(tmp_path, sprint_text=_sprint())
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    target = _sync_with_records(tmp_path, origin, first, records)
+
+    # Act
+    target.execute(SyncStagingCommand())
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    merged = [
+        record for record in records.records("runs/4-2/state.jsonl") if record.fields.get("to") == "merged"
+    ]
+    assert len(merged) == 1
+
+
+def test_should_write_no_merged_record_when_the_push_fails(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(tmp_path, sprint_text=_sprint())
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+
+    class RefusingPush(RecordingGit):
+        def push(self, worktree, branch, token):
+            raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "the remote is down")
+
+    gate = tmp_path / "gate"
+    target = _target(
+        RefusingPush(),
+        records=records,
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+
+    # Act
+    act = lambda: target.execute(SyncStagingCommand())
+
+    # Assert
+    with pytest.raises(FactoryError):
+        act()
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.VALIDATING
+
+
+def test_should_move_a_parked_setup_story_to_merged_when_its_pr_merged_to_main(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(tmp_path, sprint_text=_sprint())
+    records = FakeRecords()
+    _seed_setup_run(records, first, state="parked")
+    target = _sync_with_records(tmp_path, origin, first, records)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.MERGED
+
+
+def test_should_write_nothing_when_an_untouched_setup_branch_stays_at_main(tmp_path):
+    # Arrange: the setup branch has no commit of its own, and `main` then moves for another reason.
+    origin = make_origin(tmp_path)
+    first = run_git("rev-parse", "main", cwd=origin).strip()
+    push_change(origin, "staging", PLAN_PATH, SETUP_PLAN, tmp_path / "plan")
+    push_change(origin, "staging", SETUP_SPEC, _setup_spec(), tmp_path / "spec")
+    scratch = tmp_path / "untouched"
+    run_git("clone", "--quiet", str(origin), str(scratch))
+    run_git("checkout", "--quiet", "-b", "setup/stack", "origin/main", cwd=scratch)
+    run_git("push", "--quiet", "origin", "setup/stack", cwd=scratch)
+    push_change(origin, "main", "other.txt", "another Story\n", tmp_path / "unrelated")
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    gate = tmp_path / "gate"
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=gate,
+        snapshots=FakeSnapshots(
+            {"github-watch.json": {"main_sha": first}, "worktrees.json": _setup_record()}
+        ),
+        plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: ready-for-dev" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    assert "other.txt" in run_git("ls-tree", "-r", "--name-only", "staging", cwd=origin)
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.VALIDATING
+
+
+def test_should_write_the_merged_run_state_when_the_setup_spec_already_says_done(tmp_path):
+    # Arrange: R14's pair — an earlier sync wrote `done`, the run stayed at `validating`.
+    origin, first = _setup_origin(tmp_path, spec_status="done", sprint_text=_sprint("done"))
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    target = _sync_with_records(tmp_path, origin, first, records)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.MERGED
+
+
+def test_should_write_the_lost_merged_state_on_the_next_sync(tmp_path):
+    # Arrange: the first sync writes `done` and pushes, then its merged append fails.
+    origin, first = _setup_origin(tmp_path, sprint_text=_sprint())
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    records.failures["runs/4-2/state.jsonl"] = [
+        FactoryError(ErrorCode.LOCK_TIMEOUT, "the state log did not open")
+    ]
+    snapshots = FakeSnapshots({"github-watch.json": {"main_sha": first}})
+    target = _sync_with_records(tmp_path, origin, first, records, snapshots=snapshots)
+
+    # Act
+    target.execute(SyncStagingCommand())
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.VALIDATING
+    target.execute(SyncStagingCommand())
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.MERGED
+    merged = [
+        record for record in records.records("runs/4-2/state.jsonl") if record.fields.get("to") == "merged"
+    ]
+    assert len(merged) == 1
+
+
 def test_should_write_the_setup_done_when_the_squash_subject_has_no_colon(tmp_path):
     # Arrange
     origin, first = _setup_origin(tmp_path, subject="4-2 Set the stack commands (#7)", sprint_text=_sprint())
@@ -1689,14 +2055,18 @@ def test_should_write_the_setup_done_when_the_plan_title_changed_after_the_pr(tm
         tmp_path, subject="Set the stack commands (#7)", plan=edited, sprint_text=_sprint()
     )
     gate = tmp_path / "gate"
+    records = FakeRecords()
+    _seed_setup_run(records, first)
     target = _target(
         RecordingGit(),
+        records=records,
         origin_url=str(origin),
         gate=gate,
         snapshots=FakeSnapshots(
             {"github-watch.json": {"main_sha": first}, "worktrees.json": _setup_record()}
         ),
         plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=FakeMergedPull(),
     )
 
     # Act
@@ -1762,25 +2132,44 @@ def test_should_merge_and_write_done_when_worktrees_json_is_malformed(tmp_path, 
 
 
 class FakeMergedPull:
-    """GitHub's answer after a squash merge whose head branch GitHub then deleted."""
+    """GitHub's answer after a merge whose head branch GitHub then deleted.
 
-    def __init__(self, branch="setup/stack"):
+    It answers a PR only for the base it merged into, so a reader that asks the wrong base sees none.
+    """
+
+    def __init__(
+        self,
+        branch="setup/stack",
+        base="main",
+        merged_at="2026-11-03T09:00:00Z",
+        head_sha="0" * 40,
+    ):
         self.branch = branch
+        self.base = base
+        self.merged_at = merged_at
+        self.head_sha = head_sha
         self.asked = []
+        self.bases = []
 
-    def pull_for_commit(self, sha):
+    def pull_for_commit(self, sha, base=STAGING_BRANCH):
         self.asked.append(sha)
-        return 7
+        self.bases.append(base)
+        return 7 if base == self.base else None
+
+    def merged_pulls_for_commit(self, sha, base=STAGING_BRANCH):
+        self.asked.append(sha)
+        self.bases.append(base)
+        return (7,) if base == self.base else ()
 
     def read_pr(self, number):
         return PullRequestState(
             number,
             "https://github.com/acme/shop/pull/7",
-            "0" * 40,
+            self.head_sha,
             self.branch,
-            "main",
+            self.base,
             "closed",
-            "2026-11-03T09:00:00Z",
+            self.merged_at,
             "4-2: Set the stack commands (#7)",
         )
 
@@ -1821,3 +2210,523 @@ def test_should_write_the_setup_done_when_the_merged_branch_was_deleted(tmp_path
 
     # Assert
     assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    [moved] = [
+        record for record in records.records("runs/4-2/state.jsonl") if record.fields.get("to") == "merged"
+    ]
+    assert moved.fields["pr"] == 7
+
+
+def test_should_write_one_done_and_merged_when_a_setup_pr_merged_into_main_with_a_merge_commit(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(
+        tmp_path,
+        subject="Set the stack commands (#7)",
+        sprint_text=_sprint(),
+        merge_commit=True,
+    )
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    github = FakeMergedPull()
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=tmp_path / "gate",
+        snapshots=FakeSnapshots(
+            {"github-watch.json": {"main_sha": first}, "worktrees.json": _setup_record()}
+        ),
+        plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=github,
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    done = [
+        line
+        for line in run_git("log", "--format=%s", "staging", cwd=origin).splitlines()
+        if line == "4-2: done"
+    ]
+    assert len(done) == 1
+    [moved] = [
+        record for record in records.records("runs/4-2/state.jsonl") if record.fields.get("to") == "merged"
+    ]
+    assert moved.fields["pr"] == 7
+    assert github.bases == ["main"]
+
+
+def test_should_find_the_merged_setup_pr_when_only_the_push_record_names_its_branch(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(
+        tmp_path,
+        subject="Set the stack commands (#7)",
+        sprint_text=_sprint(),
+        merge_commit=True,
+    )
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    _seed_setup_push(records)
+    github = FakeMergedPull()
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=tmp_path / "gate",
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
+        plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=github,
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.MERGED
+    assert github.bases == ["main"]
+
+
+def test_should_take_the_merged_pr_when_its_head_branch_was_renamed_after_the_push(tmp_path):
+    # Arrange
+    pushed = "a" * 40
+    origin, first = _setup_origin(
+        tmp_path,
+        subject="Set the stack commands (#7)",
+        sprint_text=_sprint(),
+        merge_commit=True,
+    )
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    _seed_setup_push(records, branch="setup/stack", sha=pushed)
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=tmp_path / "gate",
+        snapshots=FakeSnapshots(
+            {"github-watch.json": {"main_sha": first}, "worktrees.json": _setup_record()}
+        ),
+        plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=FakeMergedPull(branch="setup/renamed", head_sha=pushed),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.MERGED
+
+
+def test_should_take_the_merged_pr_when_a_newer_push_names_another_branch(tmp_path):
+    # Arrange
+    pushed = "a" * 40
+    origin, first = _setup_origin(
+        tmp_path,
+        subject="Set the stack commands (#7)",
+        sprint_text=_sprint(),
+        merge_commit=True,
+    )
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    _seed_setup_push(records, branch="setup/stack", sha=pushed, at=NOW)
+    _seed_setup_push(
+        records,
+        branch="setup/other",
+        sha="b" * 40,
+        at=datetime(2026, 11, 3, 10, 0, tzinfo=UTC),
+    )
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=tmp_path / "gate",
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
+        plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=FakeMergedPull(branch="setup/stack", head_sha=pushed),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.MERGED
+
+
+def test_should_take_the_merged_pr_when_the_worktree_record_is_stale(tmp_path):
+    # Arrange
+    pushed = "a" * 40
+    origin, first = _setup_origin(
+        tmp_path,
+        subject="Set the stack commands (#7)",
+        sprint_text=_sprint(),
+        merge_commit=True,
+    )
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    _seed_setup_push(records, branch="setup/real", sha=pushed)
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=tmp_path / "gate",
+        snapshots=FakeSnapshots(
+            {
+                "github-watch.json": {"main_sha": first},
+                "worktrees.json": _setup_record(branch="setup/stale"),
+            }
+        ),
+        plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=FakeMergedPull(branch="setup/real", head_sha=pushed),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.MERGED
+
+
+def test_should_not_take_another_setup_storys_merged_pr(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(
+        tmp_path,
+        subject="Set the stack commands (#7)",
+        sprint_text=_sprint(),
+        merge_commit=True,
+    )
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    _seed_setup_push(records, branch="setup/stack", sha="a" * 40)
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=tmp_path / "gate",
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
+        plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=FakeMergedPull(branch="setup/another", head_sha="c" * 40),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: ready-for-dev" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    assert not [
+        record for record in records.records("runs/4-2/state.jsonl") if record.fields.get("to") == "merged"
+    ]
+
+
+def test_should_close_neither_story_when_two_stories_record_one_sha(tmp_path):
+    # Arrange
+    shared = "a" * 40
+    origin, first = _setup_origin(
+        tmp_path,
+        subject="Set the stack commands (#7)",
+        sprint_text=_sprint(),
+        merge_commit=True,
+        plan=TWO_SETUP_PLAN,
+    )
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    _seed_setup_run(records, first, story_id="4-3")
+    _seed_setup_push(records, branch="setup/stack", sha=shared)
+    _seed_setup_push(records, story_id="4-3", branch="setup/another", sha=shared)
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=tmp_path / "gate",
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
+        plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=FakeMergedPull(branch="setup/foreign", head_sha=shared),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    for story_id in ("4-2", "4-3"):
+        assert not [
+            record
+            for record in records.records(f"runs/{story_id}/state.jsonl")
+            if record.fields.get("to") == "merged"
+        ]
+
+
+def test_should_check_every_merged_pull_when_one_names_the_story(tmp_path):
+    # Arrange
+    class _TwoPulls:
+        def __init__(self):
+            self.read = []
+
+        def merged_pulls_for_commit(self, sha, base=STAGING_BRANCH):
+            return (8, 7)
+
+        def pull_for_commit(self, sha, base=STAGING_BRANCH):
+            return 8
+
+        def read_pr(self, number):
+            self.read.append(number)
+            head = "setup/foreign" if number == 8 else "setup/stack"
+            return PullRequestState(
+                number,
+                f"https://github.com/acme/shop/pull/{number}",
+                "0" * 40,
+                head,
+                "main",
+                "closed",
+                "2026-11-03T09:00:00Z",
+                "Set the stack commands",
+            )
+
+    origin, first = _setup_origin(
+        tmp_path,
+        subject="Set the stack commands (#7)",
+        sprint_text=_sprint(),
+        merge_commit=True,
+    )
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    github = _TwoPulls()
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=tmp_path / "gate",
+        snapshots=FakeSnapshots(
+            {"github-watch.json": {"main_sha": first}, "worktrees.json": _setup_record()}
+        ),
+        plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=github,
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    assert 7 in github.read
+
+
+def test_should_close_on_the_recorded_pr_when_no_branch_or_sha_matches(tmp_path):
+    # Arrange
+    class _OwnNumber:
+        def merged_pulls_for_commit(self, sha, base=STAGING_BRANCH):
+            return ()
+
+        def pull_for_commit(self, sha, base=STAGING_BRANCH):
+            return 7
+
+        def read_pr(self, number):
+            return PullRequestState(
+                number,
+                "https://github.com/acme/shop/pull/7",
+                "b" * 40,
+                "setup/renamed",
+                "main",
+                "closed",
+                "2026-11-03T09:00:00Z",
+                "Set the stack commands",
+            )
+
+    origin, first = _setup_origin(
+        tmp_path,
+        subject="Set the stack commands (#7)",
+        sprint_text=_sprint(),
+        merge_commit=True,
+    )
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    _seed_setup_push(records, branch="setup/stack", sha="a" * 40)
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=tmp_path / "gate",
+        snapshots=FakeSnapshots(
+            {
+                "github-watch.json": {"main_sha": first},
+                "worktrees.json": _setup_record(pr=7),
+            }
+        ),
+        plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=_OwnNumber(),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: done" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    run = Run.from_records(records.records("runs/4-2/state.jsonl"))
+    assert run.state is RunState.MERGED
+
+
+def test_should_not_take_a_merged_pr_whose_head_is_not_a_setup_branch(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(
+        tmp_path,
+        subject="Set the stack commands (#7)",
+        sprint_text=_sprint(),
+        merge_commit=True,
+    )
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=tmp_path / "gate",
+        snapshots=FakeSnapshots(
+            {"github-watch.json": {"main_sha": first}, "worktrees.json": _setup_record()}
+        ),
+        plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=FakeMergedPull(branch="story/4-2"),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: ready-for-dev" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    assert not [
+        record for record in records.records("runs/4-2/state.jsonl") if record.fields.get("to") == "merged"
+    ]
+
+
+def test_should_not_take_a_closed_unmerged_pr_as_the_setup_merge(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(
+        tmp_path,
+        subject="Set the stack commands (#7)",
+        sprint_text=_sprint(),
+        merge_commit=True,
+    )
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=tmp_path / "gate",
+        snapshots=FakeSnapshots(
+            {"github-watch.json": {"main_sha": first}, "worktrees.json": _setup_record()}
+        ),
+        plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=FakeMergedPull(merged_at=None),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: ready-for-dev" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    assert not [
+        record for record in records.records("runs/4-2/state.jsonl") if record.fields.get("to") == "merged"
+    ]
+
+
+def test_should_skip_the_merged_pr_probe_when_worktrees_json_did_not_read(tmp_path):
+    # Arrange
+    class _UnreadableWorktrees(FakeSnapshots):
+        def read(self, name):
+            if name == "worktrees.json":
+                raise OSError("torn")
+            return super().read(name)
+
+    origin, first = _setup_origin(
+        tmp_path,
+        subject="Set the stack commands (#7)",
+        sprint_text=_sprint(),
+        merge_commit=True,
+    )
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    _seed_setup_push(records)
+    github = FakeMergedPull()
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=tmp_path / "gate",
+        snapshots=_UnreadableWorktrees({"github-watch.json": {"main_sha": first}}),
+        plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=github,
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: ready-for-dev" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    assert github.asked == []
+
+
+def test_should_skip_the_merged_pr_probe_when_the_run_is_already_merged(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(
+        tmp_path,
+        subject="Set the stack commands (#7)",
+        sprint_text=_sprint(),
+        merge_commit=True,
+    )
+    records = FakeRecords()
+    _seed_setup_run(records, first, state="merged")
+    _seed_setup_push(records)
+    github = FakeMergedPull()
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=tmp_path / "gate",
+        snapshots=FakeSnapshots({"github-watch.json": {"main_sha": first}}),
+        plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=github,
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert github.asked == []
+
+
+def test_should_not_take_a_merged_pr_into_staging_for_a_setup_story(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(
+        tmp_path,
+        subject="Set the stack commands (#7)",
+        sprint_text=_sprint(),
+        merge_commit=True,
+    )
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=tmp_path / "gate",
+        snapshots=FakeSnapshots(
+            {"github-watch.json": {"main_sha": first}, "worktrees.json": _setup_record()}
+        ),
+        plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=FakeMergedPull(base="staging"),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert "status: ready-for-dev" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    assert not [
+        record for record in records.records("runs/4-2/state.jsonl") if record.fields.get("to") == "merged"
+    ]

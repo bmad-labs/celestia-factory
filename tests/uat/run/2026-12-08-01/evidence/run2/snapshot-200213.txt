@@ -1,0 +1,42 @@
+== 20:02:21 UTC
+-- Agents
+   Nahida busy 11089
+   Zhongli idle 11127
+   Domain Keeper idle 11188
+   Neuvillette idle 11252
+   Asmoday idle 11318
+-- open PRs
+To get started with GitHub CLI, please run:  gh auth login
+Alternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token.
+-- open issues
+To get started with GitHub CLI, please run:  gh auth login
+Alternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token.
+-- newest records
+   19:57:53 runner session.started  | 
+   19:57:53 runner session.started  | 
+   19:58:04 delivery-manager turn.ended  | 
+   19:58:14 architect turn.ended  | 
+   19:58:15 review-lead turn.ended  | 
+   19:58:16 operations-director turn.ended  | 
+   19:58:20 po turn.ended  | 
+   19:58:43 runner health.digest  | 
+   19:58:43 runner inbox.item health | Health digest found staging-failing factory-quality; staging-failing factory-quality/types
+   19:58:50 runner inbox.item daily-review | Daily review for 2026-12-07: write reports/2026-12-07.md from the day's records.
+   19:58:50 delivery-manager inbox.acked  | 
+   19:58:52 operations-director inbox.acked  | 
+   19:59:01 runner channel.message ['po'] | Staging fails every factory-quality check, and the repo has no plan or Stories yet.  The h
+   19:59:01 runner inbox.item message | Direct message from delivery-manager: Staging fails every factory-quality check, and the r
+   19:59:03 delivery-manager turn.ended  | 
+   19:59:46 operations-director memory.added  | 2026-12-07 first boot of all five Factory Agents cost $26.19 total with no Story work (OD 
+   19:59:49 operations-director turn.ended  | 
+   20:01:25 po guard.alert  | 
+   20:01:31 po guard.alert  | 
+   20:01:37 po guard.alert  | 
+   20:01:42 po guard.alert  | 
+   20:01:54 po guard.alert  | 
+   20:02:01 po guard.alert  | 
+   20:02:06 po guard.alert  | 
+   20:02:12 po guard.alert  | 
+-- unread inbox items
+   po 19:59:01 message Direct message from delivery-manager: Staging fails every factory-quality check,
+-- celestia calls older than 120 s

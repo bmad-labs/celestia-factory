@@ -1217,7 +1217,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
     {
         "command": "celestia push",
         "method": "agent.push",
-        "description": "Push your own worktree branch to GitHub with the Factory identity.",
+        "description": "Push your own worktree branch to GitHub with the Factory identity, and write one branch.pushed record.",
         "roles": (
             "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),

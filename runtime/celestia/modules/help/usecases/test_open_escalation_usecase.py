@@ -1,9 +1,11 @@
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 
 import pytest
 
 from celestia.modules.help.models.requests.open_escalation_request import OpenEscalationRequest
 from celestia.modules.help.usecases.fakes import (
+    COMMENT,
     ISSUE,
     FakeConfig,
     FakeGitHub,
@@ -15,6 +17,7 @@ from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.escalation import ESCALATION_LOG, escalations_from
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.github_objects import Comment
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -126,6 +129,76 @@ def test_should_carry_the_pr_and_the_sha_when_a_silver_review_asks(tmp_path):
     [escalation] = escalations_from(records.records(ESCALATION_LOG))
     assert escalation.escalation_kind == "silver-review"
     assert escalation.sha == "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d"
+
+
+@dataclass
+class _CommentThenRefuse(FakeGitHub):
+    """The comment lands, then the call fails before the record: the crash a retry must survive."""
+
+    refusals: int = 1
+    keys: list[str] = field(default_factory=list)
+
+    def find_comment(self, number: int, key: str, review_thread: bool) -> Comment | None:
+        return COMMENT if key in self.keys else super().find_comment(number, key, review_thread)
+
+    def comment(self, number: int, body: str, in_reply_to: int | None = None) -> Comment:
+        posted = super().comment(number, body, in_reply_to)
+        self.keys.append(body.rsplit("key=", 1)[1].split(" -->")[0].strip())
+        if self.refusals > 0:
+            self.refusals -= 1
+            raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "the comment read back failed")
+        return posted
+
+
+def _request(**changes) -> OpenEscalationRequest:
+    return replace(OpenEscalationRequest.from_params(PARAMS, DM), **changes)
+
+
+def test_should_open_no_new_issue_when_the_command_names_an_issue(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    github = FakeGitHub()
+    target = _target(records, github)
+
+    # Act
+    result = target.execute(_request(issue=77))
+
+    # Assert
+    assert github.opened == []
+    assert [number for number, _ in github.commented] == [77]
+    [record] = records.records(ESCALATION_LOG)
+    assert record.fields["issue"] == 77
+    assert result.to_data()["issue"] == 77
+
+
+def test_should_comment_the_question_once_when_the_same_command_is_retried(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    github = _CommentThenRefuse()
+    target = _target(records, github)
+    request = _request(issue=77)
+
+    # Act
+    act = lambda: target.execute(request)
+    with pytest.raises(FactoryError):
+        act()
+    target.execute(request)
+
+    # Assert
+    assert len(github.commented) == 1
+    [record] = records.records(ESCALATION_LOG)
+    assert record.fields["issue"] == 77
+
+
+def test_should_ignore_an_issue_an_agent_names_when_the_request_is_read():
+    # Arrange
+    params = {**PARAMS, "issue": 77}
+
+    # Act
+    request = OpenEscalationRequest.from_params(params, DM)
+
+    # Assert
+    assert request.issue is None
 
 
 def test_should_refuse_a_role_that_cannot_ask_the_user_when_a_dev_opens_one(tmp_path):

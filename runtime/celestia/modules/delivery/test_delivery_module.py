@@ -39,6 +39,11 @@ class StubRelease:
         pass
 
 
+class StubSetupReady:
+    def execute_loop(self) -> None:
+        pass
+
+
 def _controller() -> DeliveryController:
     return DeliveryController(
         StubRequest(),
@@ -47,6 +52,7 @@ def _controller() -> DeliveryController:
         StubWorktrees(),
         StubReadiness(),
         StubRelease(),
+        StubSetupReady(),
     )
 
 
@@ -74,6 +80,7 @@ def test_should_hold_the_refresh_first_on_the_loop_when_the_module_is_read():
         "loop": {
             "delivery.worktrees": controller.worktrees,
             "delivery.build-result": controller.build_result,
+            "delivery.setup-ready": controller.setup_ready,
             "delivery.reconcile": controller.loop,
             "delivery.readiness": controller.readiness,
             "delivery.release": controller.release,

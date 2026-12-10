@@ -79,6 +79,9 @@ def _session(entry: dict) -> Session:
         profile=Profile.from_document(entry.get("profile")),
         story_id=_text_or_none(entry.get("story_id")),
         holdout_read=entry.get("holdout_read") is True,
+        last_stop_at=_moment_or_none(entry.get("last_stop_at")),
+        last_outcome_at=_moment_or_none(entry.get("last_outcome_at")),
+        turn_blocks=_integer_or_zero(entry.get("turn_blocks")),
     )
 
 
@@ -107,6 +110,12 @@ def _entry(session: Session) -> dict[str, Any]:
         entry["story_id"] = session.story_id
     if session.holdout_read:
         entry["holdout_read"] = True
+    if session.last_stop_at is not None:
+        entry["last_stop_at"] = _moment(session.last_stop_at)
+    if session.last_outcome_at is not None:
+        entry["last_outcome_at"] = _moment(session.last_outcome_at)
+    if session.turn_blocks != 0:
+        entry["turn_blocks"] = session.turn_blocks
     return entry
 
 
@@ -125,5 +134,30 @@ def _integer(value: Any) -> int:
     return value
 
 
+def _integer_or_zero(value: Any) -> int:
+    """A turn-state count that a file from before Story 9.19 does not hold."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
+
+
+def _moment_or_none(value: Any) -> datetime | None:
+    """A turn-state moment that a file from before Story 9.19 does not hold."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        logger.warning("a registry turn moment is not a string: %r", value)
+        return None
+    try:
+        moment = datetime.fromisoformat(value)
+    except ValueError:
+        logger.warning("a registry turn moment did not parse: %r", value)
+        return None
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
+
+
 def _date(moment: datetime) -> str:
     return moment.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _moment(moment: datetime) -> str:
+    """A turn moment keeps its milliseconds: a stop and an outcome can land in the same second (R1-19-7)."""
+    return moment.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")

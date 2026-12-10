@@ -1,0 +1,1 @@
+{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"python3 /tmp/probe-9-19/p3/hook.py session-start /tmp/probe-9-19/p3 /tmp/probe-9-19/p3/bell.txt","timeout":10}]}],"FileChanged":[{"hooks":[{"type":"command","command":"python3 /tmp/probe-9-19/p3/hook.py file-changed /tmp/probe-9-19/p3 /tmp/probe-9-19/p3/bell.txt","asyncRewake":true,"timeout":30}]}]}}

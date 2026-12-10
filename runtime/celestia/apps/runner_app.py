@@ -32,6 +32,7 @@ from celestia.modules.clocks.usecases.apply_escalation_deadlines_usecase import 
 from celestia.modules.clocks.usecases.archive_stale_health_usecase import ArchiveStaleHealthUseCase
 from celestia.modules.clocks.usecases.rewake_inboxes_usecase import RewakeInboxesUseCase
 from celestia.modules.clocks.usecases.run_health_digest_usecase import RunHealthDigestUseCase
+from celestia.modules.clocks.usecases.sweep_obligations_usecase import SweepObligationsUseCase
 from celestia.modules.control import control_module
 from celestia.modules.control.commands import COMMAND_HANDLERS as CONTROL_COMMAND_HANDLERS
 from celestia.modules.control.commands.handlers.pause_factory_handler import PauseFactoryHandler
@@ -62,6 +63,7 @@ from celestia.modules.delivery.commands.handlers.sync_staging_handler import Syn
 from celestia.modules.delivery.delivery_controller import DeliveryController
 from celestia.modules.delivery.usecases.announce_release_usecase import AnnounceReleaseUseCase
 from celestia.modules.delivery.usecases.announce_retro_usecase import AnnounceRetroUseCase
+from celestia.modules.delivery.usecases.announce_setup_ready_usecase import AnnounceSetupReadyUseCase
 from celestia.modules.delivery.usecases.dispatch_story_usecase import DispatchStoryUseCase
 from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRequestUseCase
 from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeReadinessUseCase
@@ -147,10 +149,13 @@ from celestia.modules.sessions.commands.handlers.stop_session_handler import Sto
 from celestia.modules.sessions.commands.handlers.wake_agent_handler import WakeAgentHandler
 from celestia.modules.sessions.sessions_controller import SessionsController
 from celestia.modules.sessions.usecases.advance_stop_usecase import AdvanceStopUseCase
+from celestia.modules.sessions.usecases.check_turn_outcome_usecase import CheckTurnOutcomeUseCase
 from celestia.modules.sessions.usecases.compact_session_usecase import CompactSessionUseCase
 from celestia.modules.sessions.usecases.confirm_final_save_usecase import ConfirmFinalSaveUseCase
 from celestia.modules.sessions.usecases.count_compaction_usecase import CountCompactionUseCase
+from celestia.modules.sessions.usecases.end_turn_usecase import EndTurnUseCase
 from celestia.modules.sessions.usecases.epic_restart_usecase import EpicRestartUseCase
+from celestia.modules.sessions.usecases.note_turn_outcome_usecase import NoteTurnOutcomeUseCase
 from celestia.modules.sessions.usecases.recover_after_sleep_usecase import RecoverAfterSleepUseCase
 from celestia.modules.sessions.usecases.refresh_session_status_usecase import (
     RefreshSessionStatusUseCase,
@@ -245,6 +250,7 @@ from celestia.shared.domain.constants.timings import (
 from celestia.shared.domain.entities.config import Config
 from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
+from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.wiki_repository import WikiRepository
 from celestia.shared.domain.repositories.write_journal import WriteJournal
@@ -517,6 +523,7 @@ def build_runner(
             config_repository,
             github,
             wiki_files,
+            health,
             bus,
         )
         for timer, named in publishing_module.timer_entries(publishing).items():
@@ -612,10 +619,13 @@ def build_runner(
         stop,
         runtime,
         outside.process,
+        sessions.locks,
         RelaunchSession(bus, home, sessions.claude_config),
         records,
         bus,
         health,
+        snapshots,
+        config_repository,
     )
     # One store each for the tick and for the hooks: `meter/<session_id>.state.json` (D23).
     compaction_states = JsonCompactionStateRepository(home.meter)
@@ -632,7 +642,7 @@ def build_runner(
         outside.clock(records),
     )
     sessions_controller = SessionsController(
-        RegisterSessionStartUseCase(sessions.registry, records, compaction_states),
+        RegisterSessionStartUseCase(sessions.registry, records, compaction_states, home=home),
         refresh_status,
         recover_after_sleep,
         advance_stop,
@@ -641,6 +651,9 @@ def build_runner(
         restart_on_signal,
         compact_session,
         epic_restart,
+        check_turn=CheckTurnOutcomeUseCase(records, sessions.registry, config_repository),
+        end_turn=EndTurnUseCase(records),
+        note_outcome=NoteTurnOutcomeUseCase(sessions.registry),
     )
     for timer, named in sessions_module.timer_entries(sessions_controller).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -648,6 +661,17 @@ def build_runner(
     rewake = RewakeInboxesUseCase(sessions.registry, records, bus)
     advance_help = AdvanceHelpClocksUseCase(records, bus, outside.clock(records))
     apply_deadlines = ApplyEscalationDeadlinesUseCase(records, bus, outside.clock(records))
+    sweep_obligations = SweepObligationsUseCase(
+        records,
+        sessions.registry,
+        health,
+        config_repository,
+        bus,
+        outside.clock(records),
+        outside.git,
+        home.gate,
+        repo.slug,
+    )
     run_health_digest = RunHealthDigestUseCase(
         records,
         sessions.registry,
@@ -665,7 +689,7 @@ def build_runner(
     )
     archive_stale_health = ArchiveStaleHealthUseCase(health, records, outside.clock(records))
     for timer, named in clocks_module.timer_entries(
-        rewake, advance_help, apply_deadlines, run_health_digest, archive_stale_health
+        rewake, advance_help, apply_deadlines, sweep_obligations, run_health_digest, archive_stale_health
     ).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     _close_problems_of_unregistered_entries(health, entries)
@@ -690,8 +714,18 @@ def build_runner(
     )
     for timer, named in control_module.timer_entries(control).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
+    close_escalation = CloseEscalationUseCase(github, records, repo)
     metering = _metering_controller(
-        home, outside, config_repository, sessions, records, snapshots, bus, meters
+        home,
+        outside,
+        config_repository,
+        sessions,
+        records,
+        snapshots,
+        bus,
+        meters,
+        health,
+        close_escalation,
     )
     for timer, named in metering_module.timer_entries(metering).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -711,11 +745,11 @@ def build_runner(
         ReplyHelpUseCase(records, bus),
         MoveHelpUpUseCase(records, bus),
         OpenEscalationUseCase(github, records, sessions.registry, config_repository, repo),
-        CloseEscalationUseCase(github, records, repo),
-        RecordDecisionUseCase(github, records, sessions.registry),
+        close_escalation,
+        RecordDecisionUseCase(github, records, sessions.registry, bus),
     )
     github_writes = GithubWritesController(
-        PushOwnBranchUseCase(outside.git, app_token, home.work, snapshots),
+        PushOwnBranchUseCase(outside.git, app_token, home.work, records, snapshots),
         OpenPrUseCase(
             github, sessions.registry, outside.git, home.work, config_repository, snapshots, merge_plan
         ),
@@ -780,6 +814,7 @@ def build_runner(
         refresh_worktrees,
         grade_readiness,
         announce_release,
+        AnnounceSetupReadyUseCase(records, sessions.registry, merge_plan, config_repository, github),
     )
     for timer, named in delivery_module.timer_entries(delivery).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -851,6 +886,7 @@ def build_runner(
         home.runner_lock,
         JsonschemaValidator(),
         control_module.READ_ONLY_METHODS,
+        on_outcome=sessions_controller.note_outcome,
     )
     intervals = {
         "tick": RUNNER_TICK_INTERVAL,
@@ -952,7 +988,7 @@ def _command_handlers(
                 outside.process,
                 bus,
                 home,
-            )
+            ),
         ),
         GradeReadinessHandler: GradeReadinessHandler(grade_readiness),
         ParkStoryHandler: ParkStoryHandler(ParkStoryUseCase(snapshots, sessions.registry, bus)),
@@ -993,6 +1029,7 @@ def _command_handlers(
             snapshots,
             UnixSocketMessagingApi(),
             FileDoorbell(home.doorbells),
+            health,
         ),
         PauseFactoryHandler: PauseFactoryHandler(pause),
         ResumeFactoryHandler: ResumeFactoryHandler(resume),
@@ -1134,6 +1171,8 @@ def _metering_controller(
     snapshots: JsonSnapshotRepository,
     bus: CommandBus,
     meters: FileMeterRepository,
+    health: HealthProblemRepository,
+    close_escalation: CloseEscalationUseCase,
 ) -> MeteringController:
     """The `tick` meter pass and `hook.stop-failure` (AD-13)."""
     return MeteringController(
@@ -1145,8 +1184,11 @@ def _metering_controller(
             sessions.registry,
             records,
             bus,
+            outside.auth,
+            health,
+            close_escalation,
         ),
-        HandleRateLimitUseCase(bus, meters, snapshots, config),
+        HandleRateLimitUseCase(bus, meters, snapshots, config, outside.auth, health),
     )
 
 
@@ -1204,12 +1246,13 @@ def _publishing_controller(
     config: ConfigRepository,
     github: GitHubApi,
     wiki: WikiRepository,
+    health: HealthProblemRepository,
     bus: CommandBus,
 ) -> PublishingController:
     return PublishingController(
         PrepareStateUseCase(outside.git, app_token, repo, home.gate),
         PublishWikiUseCase(wiki, JsonWikiPublishRepository(home.wiki_publish_file), bus),
-        SyncBoardUseCase(records, snapshots, config, bus),
+        SyncBoardUseCase(records, snapshots, config, health, bus),
         CommitStateUseCase(
             outside.git,
             app_token,
