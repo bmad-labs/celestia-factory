@@ -201,13 +201,51 @@ def _result(status="in-review", request_id="runner:build:4-5:3f9a1c2b7d4e", head
 )
 def test_should_answer_the_row_outcome_when_the_facts_are_read(facts, expected):
     # Arrange
-    given = {"spec_paths": SPECS} | facts
+    given = {"spec_paths": SPECS, "dev_live": False} | facts
 
     # Act
     outcome = build_outcome(story_id=STORY, **given)
 
     # Assert
     assert outcome == expected
+
+
+def test_should_write_no_result_when_the_spec_reads_done_and_the_dev_is_live():
+    # Arrange
+    given = {
+        "spec_status": "done",
+        "head": HEAD,
+        "baseline": BASELINE,
+        "changed": CHANGED,
+        "spec_paths": SPECS,
+        "story_id": STORY,
+        "dev_live": True,
+    }
+
+    # Act
+    outcome = build_outcome(**given)
+
+    # Assert
+    assert outcome is None
+
+
+def test_should_write_blocked_when_the_spec_reads_done_and_no_dev_is_live():
+    # Arrange
+    given = {
+        "spec_status": "done",
+        "head": HEAD,
+        "baseline": BASELINE,
+        "changed": CHANGED,
+        "spec_paths": SPECS,
+        "story_id": STORY,
+        "dev_live": False,
+    }
+
+    # Act
+    outcome = build_outcome(**given)
+
+    # Assert
+    assert outcome == BuildOutcome(BLOCKED, "status stayed done: no flip to in-review")
 
 
 def test_should_read_the_claim_sha_when_a_later_move_names_its_own():

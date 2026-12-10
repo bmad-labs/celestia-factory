@@ -27,12 +27,20 @@ UNIT = "epic-4"
 LAB = "lab-1"
 
 
-def _story(story_id="4-2", *, unit=UNIT, depends_on=(), touches=("src/story/**",), status="ready-for-dev"):
+def _story(
+    story_id="4-2",
+    *,
+    unit=UNIT,
+    depends_on=(),
+    touches=("src/story/**",),
+    status="ready-for-dev",
+    kind="feature",
+):
     return Story(
         id=story_id,
         unit=unit,
         title="Claim the next ready Story",
-        kind="feature",
+        kind=kind,
         depends_on=tuple(depends_on),
         touches=tuple(touches),
         blueprint_refs=(),
@@ -177,6 +185,23 @@ def test_should_refuse_cf413_naming_the_dependency_when_it_is_not_done():
     assert (refusal.code, "4-1" in refusal.detail) == (STORY_NOT_READY, True)
 
 
+def test_should_refuse_todo_cli_1_when_its_setup_story_is_in_review():
+    # Arrange
+    setup = _story("todo-cli.setup", kind="setup", status="in-review")
+    feature = _story("todo-cli.1", depends_on=("todo-cli.setup",))
+    plan = (setup, feature)
+    expected = (
+        STORY_NOT_READY,
+        "`depends_on`: Story todo-cli.setup is not `done` yet; claim this Story after its `done`",
+    )
+
+    # Act
+    refusal = _claim(stories=plan, story=feature)
+
+    # Assert
+    assert (refusal.code, refusal.detail) == expected
+
+
 def test_should_refuse_cf413_naming_the_story_when_a_running_one_has_overlapping_touches():
     # Arrange
     plan = (_story("4-1", status="done"), _story(), _story("4-3", touches=("src/**",)))
@@ -239,6 +264,31 @@ def test_should_allow_the_claim_when_the_same_lab_holds_the_parked_story():
 
 def _parked_stories(count, lab=LAB):
     return tuple(Run(f"4-{index + 3}", RunState.PARKED, lab) for index in range(count))
+
+
+def test_should_not_count_a_merged_setup_story_toward_the_parked_cap():
+    # Arrange
+    target = _claim
+    runs = (*_parked_stories(PARKED_STORIES_PER_LAB - 1), Run("4-4", RunState.MERGED, LAB))
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal is None
+
+
+def test_should_count_only_parked_stories_when_a_merged_setup_story_fills_the_lab():
+    # Arrange
+    target = _claim
+    runs = (*_parked_stories(PARKED_STORIES_PER_LAB), Run("4-4", RunState.MERGED, LAB))
+
+    # Act
+    refusal = target(runs=runs)
+
+    # Assert
+    assert refusal.code == STORY_NOT_READY
+    assert f"holds {PARKED_STORIES_PER_LAB} parked Stories" in refusal.detail
 
 
 def test_should_refuse_cf413_naming_the_lab_the_count_and_the_resume_when_two_other_stories_are_parked():

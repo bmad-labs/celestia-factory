@@ -63,6 +63,10 @@ class GitApi(Protocol):
         """Create `branch` at `start` without checking it out, so the commit stays reachable."""
         ...
 
+    def branch_delete(self, path: Path, branch: str) -> None:
+        """`git branch -D <branch>`: drop a branch this dispatch made and then refused to use."""
+        ...
+
     def worktree_detach(self, worktree: Path) -> None:
         """Detach the worktree's HEAD, so the branch it held is free for another worktree."""
         ...
@@ -87,6 +91,16 @@ class GitApi(Protocol):
         """Merge `ref` into HEAD with the default message; return the conflicting paths, after an abort.
 
         An empty list means the merge is done.
+        """
+        ...
+
+    def merge_keeping_ours(
+        self, worktree: Path, ref: str, paths: tuple[str, ...], author: AppIdentity
+    ) -> list[str]:
+        """Merge `ref` into HEAD, keep HEAD's version of the unmerged paths it acts on, then commit.
+
+        The commit message names the kept paths, and no commit is made when nothing is staged.
+        Returns any conflict left, after an abort; an empty list means the merge is done.
         """
         ...
 

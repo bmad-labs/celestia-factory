@@ -1,0 +1,483 @@
+<!doctype html>
+<!--
+  Review pack — Story 9.19 registry turn fields and Stop contract, 2026-12-07.
+  Built from .agents/skills/bmad-leader/assets/review-pack.template.html.
+  Diagrams are ASCII inside <pre>: the running model is DeepSeek V4.1, not Opus 5.5
+  (references/review-pack.md, "Diagram rules").
+  G1 needs the User's answer, so it carries the "your decision" badge and a review row with a select.
+  G2 and G3 are detail edits: the review row states the answer, no badge.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Story 9.19 registry turn fields — review pack</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1160px; padding: 40px 24px 90px;
+         font: 15.5px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+         color: #1c1c1c; background: #fcfcfb; }
+  header { border-bottom: 2px solid #1c1c1c; padding-bottom: 16px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.015em; }
+  h2 { font-size: 20px; margin: 54px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #ddd; }
+  h3 { font-size: 16.5px; margin: 28px 0 6px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 6px 0 16px; padding-left: 24px; }
+  li { margin-bottom: 6px; }
+  .meta { color: #5d5d5d; font-size: 13.5px; }
+  .badge { display: inline-block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+           padding: 2px 8px; border-radius: 999px; border: 1px solid; margin-left: 8px; vertical-align: 3px; }
+  .badge.done { color: #0a7d32; border-color: #0a7d32; background: #eef7f0; }
+  .badge.open { color: #8a6a00; border-color: #8a6a00; background: #faf5e6; }
+  .badge.need { color: #8a2b00; border-color: #8a2b00; background: #fdf0e8; }
+  .v-ok { color: #0a7d32; font-weight: 600; }
+  .v-watch { color: #8a2b00; font-weight: 600; }
+  ol li .badge { margin-right: 6px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+         font-size: 12.5px; background: #f1f1ee; padding: 1px 4px; border-radius: 4px; }
+  pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px; line-height: 1.45; background: #fff; border: 1px solid #e3e3e0;
+        border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 8px 0 14px; }
+  .del { color: #b3122b; }
+  .add { color: #0a7d32; }
+  .chg { color: #7a5800; }
+  .note { color: #6b6b6b; }
+  strong.hl { background: #fbf3cf; padding: 0 2px; }
+  .nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; margin: 18px 0 0; }
+  .nav a { color: #1a4f8a; text-decoration: none; }
+  .nav a:hover { text-decoration: underline; }
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; margin: 14px 0 0; font-size: 13px;
+            background: #fff; border: 1px solid #e3e3e0; border-radius: 8px; padding: 10px 14px; }
+  .card { background: #fff; border: 1px solid #e3e3e0; border-radius: 10px; padding: 18px 20px;
+          margin: 16px 0; }
+  .card h3 { margin-top: 0; }
+  .card dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; margin: 10px 0 0; }
+  .card dt { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #6f6f6f;
+             padding-top: 2px; }
+  .card dd { margin: 0 0 6px; }
+  .card .diagram { margin: 14px 0 0; }
+  .card .pair pre { font-size: 11.5px; padding: 10px 12px; }
+  .review { display: flex; gap: 22px; align-items: center; flex-wrap: wrap;
+            border-top: 1px solid #ececea; margin-top: 14px; padding-top: 11px; font-size: 13px; }
+  .review label { display: flex; gap: 7px; align-items: center; }
+  .review input[type="checkbox"] { width: 15px; height: 15px; accent-color: #0a7d32; }
+  .review select { font: inherit; font-size: 13px; padding: 3px 7px; border: 1px solid #cfcfcb;
+                   border-radius: 6px; background: #fff; }
+  .progress { font-size: 13.5px; color: #4a4a4a; margin: 2px 0 0; }
+  .scroll { overflow-x: auto; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 11px; border-bottom: 1px solid #ececea; }
+  th { background: #f4f4f1; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: #4a4a4a; }
+  tbody tr:last-child td { border-bottom: none; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0 20px; }
+  .pair pre { margin: 0; min-width: 0; }
+  .label { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #6f6f6f;
+           margin: 0 0 5px; }
+  .term { border-bottom: 1px dotted #8a8a8a; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tip); position: absolute; left: 0; top: 1.55em; z-index: 20;
+    width: max-content; max-width: 330px; white-space: normal;
+    background: #23231f; color: #f6f6f2; font-size: 12.5px; line-height: 1.45;
+    padding: 8px 10px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .term:hover::before, .term:focus::before {
+    content: ""; position: absolute; left: 10px; top: 1.05em; z-index: 21;
+    border: 6px solid transparent; border-bottom-color: #23231f; }
+  table .term:hover::after { left: auto; right: 0; }
+  details { margin: 18px 0; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; padding: 0 16px; }
+  summary { cursor: pointer; padding: 13px 0; font-weight: 600; font-size: 14px; }
+  details[open] summary { border-bottom: 1px solid #ececea; margin-bottom: 14px; }
+  footer { margin-top: 50px; padding-top: 14px; border-top: 1px solid #ddd; font-size: 12px; color: #777; }
+  @media print { body { background: #fff; } .nav { display: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Story 9.19 registry turn fields and Stop contract</h1>
+  <p class="meta">Celestia Factory · 2026-12-07 · 3 clauses in 1 batch · source tree <code>926d4a0f</code></p>
+  <nav class="nav">
+    <a href="#overview">Overview</a>
+    <a href="#purpose">Purpose</a>
+    <a href="#behaviour">Behaviour changes</a>
+    <a href="#documents">Document-only changes</a>
+    <a href="#impact">Impact</a>
+    <a href="#process">Process before and after</a>
+    <a href="#enables">What it enables</a>
+    <a href="#decisions">Decisions</a>
+    <a href="#appendix">Full clause list</a>
+  </nav>
+  <div class="legend">
+    <span><b class="del">red</b> — before only, removed</span>
+    <span><b class="add">green</b> — after only, added</span>
+    <span><b class="chg">amber</b> — changed in place</span>
+    <span><strong class="hl">highlighted</strong> — the deciding fact</span>
+    <span><span class="badge need">your decision</span> — an item that needs your answer</span>
+    <span><span class="badge open">applied</span> — an edit already in the design package</span>
+    <span><b class="v-ok">green word</b> / <b class="v-watch">amber word</b> — no effect / effect, in the Impact table</span>
+  </div>
+</header>
+
+<h2 id="overview">1. Overview</h2>
+<table>
+  <tbody>
+    <tr><td style="width:170px"><b>Scope</b></td><td><b>3 clauses</b>: 1 approval, 2 detail. <b>0 applied</b>, <b>3 proposed</b>.</td></tr>
+    <tr><td><b>Reason</b></td><td>Story 9.19 writes three runner-only fields into the <span class="term" data-tip="The live session list at ~/.celestia/&lt;repo&gt;/registry/sessions.json. The runner is its only writer.">registry</span>, makes the <span class="term" data-tip="The Claude Code hook that fires when an Agent turn ends.">Stop hook</span> call the runner twice, and describes a spool path that does not exist. The design package and the Story spec state three facts that do not match the code the plan builds.</td></tr>
+    <tr><td><b>Effect on the user's work</b></td><td><b class="v-ok">No change.</b> Same court, same commands, same GitHub surface. The block reason an Agent reads is already in the design.</td></tr>
+    <tr><td><b>Status</b></td><td>G1 <span class="badge need">your decision</span> · G2, G3 <span class="badge open">detail, no answer needed</span></td></tr>
+  </tbody>
+</table>
+
+<h2 id="purpose">2. Purpose</h2>
+
+<p>The design documents are read as <span class="term" data-tip="The design package is the build contract. Agents follow it as their task description.">instructions</span> by three readers:</p>
+<ul>
+  <li>the <b><span class="term" data-tip="The Agent that writes the product's code from these documents.">builder Agent</span></b>, which decides what to implement and what to leave alone;</li>
+  <li>the <b><span class="term" data-tip="The Agent that picks the next Story to build and tracks each Epic's progress.">planner Agent</span></b>, which plans the next Story;</li>
+  <li>the <b>tests</b>, which check what a sentence promises.</li>
+</ul>
+
+<p>A wrong sentence causes one of two faults.</p>
+
+<table>
+  <thead><tr><th style="width:220px">Fault</th><th>Consequence</th><th style="width:300px">Example in this batch</th></tr></thead>
+  <tbody>
+    <tr><td><b>A sentence refuses work the code does</b></td>
+        <td>The reader sees <b>a contract that rejects its own output</b>. A later builder either drops the field or ships a file the design calls invalid.</td>
+        <td>G1: the Session entry closes at <span class="del"><code>additionalProperties: false</code> with no turn fields</span>, while the writer adds three. <b>The registry the runner writes would fail the design schema.</b></td></tr>
+    <tr><td><b>A sentence omits a fact that is needed</b></td>
+        <td>The reader has <b>no answer</b> and must infer one. Two readers can <b>infer differently</b>.</td>
+        <td>G2 draws <span class="del">one hook call at 2 s</span>; the decided contract is <b>two calls inside 10 s</b>. G3 promises a drain path <b>no code has</b>.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="behaviour">3. Behaviour changes</h2>
+
+<p class="progress">Reviewed <span id="reviewed">0</span> of 3</p>
+
+<div class="card" id="item-g1">
+  <h3>3.1 The Session entry accepts the three turn fields <span class="badge need">your decision</span> <span class="badge open">clause G1</span></h3>
+  <dl>
+    <dt>Current</dt><dd>The Session entry lists twelve required fields and closes with <span class="chg"><code>"additionalProperties": false</code></span>. It names no <code>last_stop_at</code>, <code>last_outcome_at</code> or <code>turn_blocks</code>.</dd>
+    <dt>After</dt><dd>Three optional properties: <span class="add"><code>last_stop_at</code></span> and <span class="add"><code>last_outcome_at</code></span> as ISO-8601 UTC times, <span class="add"><code>turn_blocks</code></span> as an integer, minimum 0. The annotated <code>.jsonc</code> shows the three keys. Both are documented as runner-only turn state.</dd>
+    <dt>Reason</dt><dd>AD-26 says the runner marks the outcome "in its registry entry", and plan T8 writes the three keys. <strong class="hl">Without the edit, a <code>sessions.json</code> the runner writes breaks the schema the code is built from</strong>, and the design package disagrees with the shipped code.</dd>
+    <dt>Observed by</dt><dd><b>The runner</b>, which writes the file, and <b>the builder</b>, who reads the schema as the shape to implement.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>registry-sessions.schema.json
+
+  "story_id": { … },
+  "holdout_read": { … },
+  "messaging_token": { … },
+  "profile": { … }
+<span class="del">},</span>
+<span class="del">"additionalProperties": false</span>
+
+A written entry with
+<span class="del">last_stop_at</span>
+<span class="del">last_outcome_at</span>
+<span class="del">turn_blocks</span>
+<span class="del">→ unknown property</span>
+<span class="del">→ schema refuses the file</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>registry-sessions.schema.json
+
+  "story_id": { … },
+  "holdout_read": { … },
+  "messaging_token": { … },
+  "profile": { … }<span class="add">,</span>
+
+<span class="add">  "last_stop_at": { date },</span>
+<span class="add">  "last_outcome_at": { date },</span>
+<span class="add">  "turn_blocks": { integer ≥ 0 }</span>
+<span class="add">},</span>
+"additionalProperties": false
+
+A written entry with the three keys
+<span class="add">→ valid against the design schema</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="g1-done"> Reviewed</label>
+    <label>Decision
+      <select data-key="g1-decision">
+        <option value="not decided">not decided</option>
+        <option value="accept">accept</option>
+        <option value="reject">reject</option>
+        <option value="discuss">discuss</option>
+      </select>
+    </label>
+  </div>
+</div>
+
+<div class="card" id="item-g2">
+  <h3>3.2 The sequence draws both Stop calls <span class="badge open">clause G2</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>01-claim-and-build.puml:96</code> draws <span class="chg"><code>Stop hook → hook.stop</code></span>, and <code>:100</code> says the read happens "within the hook's 2 s budget".</dd>
+    <dt>After</dt><dd><span class="add"><code>hook.turn-check</code> first for every Role, its answer <code>{}</code> or a block</span>, then <span class="add"><code>hook.stop</code> for a Dev turn the check allowed</span>. The read keeps its 2 s answer budget; the hook holds 10 s for two calls.</dd>
+    <dt>Reason</dt><dd>AD-26 makes the turn check the first call, and <code>hooks.md:35</code> gives the 10 s timeout. The Story spec's Layers section says <strong class="hl">a fix that changes who calls whom updates its diagram</strong>, and this diagram shows the Stop call.</dd>
+    <dt>Observed by</dt><dd><b>The builder</b>, who reads the diagram as the call order, and <b>the User</b>, who reads it to follow a turn.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>DEV        T          RBR
+ │ Stop    │           │
+ │────────▶│           │
+ │         │ execute   │
+ │         │──────────▶│
+ │         │  local    │
+ │         │  facts,   │
+ │         │  <span class="del">2 s</span>      │
+ │         │◀──────────│
+ │◀────────│           │
+ │ handover write      │
+ │────────▶│           │
+ <span class="del">one call, no turn check</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>DEV        T          RBR
+ │ Stop    │           │
+ │────────▶│           │
+ │ turn-check          │
+ │◀────────│           │
+ <span class="add">│ {} or block</span>         │
+ │         │           │
+ │ Stop    │           │
+ │────────▶│           │
+ │ hook.stop (Dev)     │
+ │         │──────────▶│
+ │         │  local    │
+ │         │  facts,   │
+ │         │  2 s      │
+ │         │◀──────────│
+ │◀────────│           │
+ │ handover write      │
+ │────────▶│           │
+ <span class="add">two calls, 10 s hook</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="g2-done"> Reviewed</label>
+    <span>Decision <span class="badge open">detail — no answer needed</span></span>
+  </div>
+</div>
+
+<div class="card" id="item-g3">
+  <h3>3.3 The spec drops the spooled-<code>SendMessage</code> clause <span class="badge open">clause G3</span></h3>
+  <dl>
+    <dt>Current</dt><dd>The spec says a <code>SendMessage</code> reported through the <span class="term" data-tip="A JSONL file the hook writes when the runner is down; the runner replays it at its next start (D13).">spool</span> is marked when the spool <span class="term" data-tip="The runner's replay of the spool file at its next start.">drains</span>, "accept and test it".</dd>
+    <dt>After</dt><dd>The paragraph is <span class="add">deleted</span>. The direct <code>hook.message-sent</code> path marks the outcome; a report lost while the runner is down is the fail-open case the spec already accepts.</dd>
+    <dt>Reason</dt><dd><strong class="hl">Only <code>guard.alert</code> spools, and the drain drops every other method.</strong> The design's outcome list is closed at three shapes, and a lost report writes no <code>channel.message</code>, so it is not an outcome.</dd>
+    <dt>Observed by</dt><dd><b>The builder</b>, who would otherwise look for a code path or write a test for one.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>SendMessage reported
+   │
+   ▼
+runner down?
+   ├── no  → hook.message-sent
+   │         → channel.message
+   │         → outcome marked
+   └── yes → <span class="del">spool it</span>
+             <span class="del">drain later</span>
+             <span class="del">mark the outcome</span>
+             <span class="del">(no such code)</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>SendMessage reported
+   │
+   ▼
+runner down?
+   ├── no  → hook.message-sent
+   │         → channel.message
+   │         → outcome marked
+   └── yes → <span class="add">report lost</span>
+             <span class="add">turn blocks once</span>
+             <span class="add">Agent picks another</span>
+             <span class="add">outcome (AD-9)</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="g3-done"> Reviewed</label>
+    <span>Decision <span class="badge open">detail — no answer needed</span></span>
+  </div>
+</div>
+
+<h2 id="documents">4. Document-only changes</h2>
+
+<p>Three clauses, four files. <b>No decision is needed from you in this section</b> beyond G1 above; the rows state what each edit does and what each check does.</p>
+
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Stated before</th><th>Actual</th><th>Effect if unchanged</th></tr></thead>
+  <tbody>
+    <tr><td>G1.2</td><td><code>registry-sessions.jsonc:18</code><br>the annotated example of the registry file</td>
+        <td><span class="del">the entry ends at <code>holdout_read</code></span></td>
+        <td><span class="add">three annotated keys after it: <code>last_stop_at</code>, <code>last_outcome_at</code>, <code>turn_blocks</code></span></td>
+        <td><b>The only written example of the shape leaves out the fields the Story adds.</b></td></tr>
+    <tr><td>G2</td><td><code>01-claim-and-build.svg</code><br>the rendered diagram</td>
+        <td><span class="del">the old single-call picture</span></td>
+        <td><span class="add">regenerated by PlantUML from the edited <code>.puml</code></span></td>
+        <td><b>The SVG a reader opens contradicts the source file.</b></td></tr>
+    <tr><td>—</td><td><code>registry-sessions.example.json</code><br>the validated example</td>
+        <td><span class="del">no turn keys</span></td>
+        <td><span class="add">no edit: the three properties are optional and the example is already minimal (it omits <code>holdout_read</code>)</span></td>
+        <td><b class="v-ok">None.</b> <code>validate_json.py</code> passes either way.</td></tr>
+    <tr><td>—</td><td><code>tools/check_data.py</code><br>the data check</td>
+        <td>negative cases drop a required top-level field, or add an unknown top-level one</td>
+        <td><span class="add">no edit: the new keys are optional entry-level properties</span></td>
+        <td><b class="v-ok">None.</b> Same example count, same negative-case count.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="impact">5. Impact</h2>
+
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:200px">Area</th><th>Impact</th></tr></thead>
+  <tbody>
+    <tr><td>User's work</td><td><b class="v-ok">No change.</b> Same commands, same court, same GitHub surface.</td></tr>
+    <tr><td>Intent and PRD</td><td><b class="v-ok">No clause.</b> FR-17, FR-20 and FR-34 already state this behaviour.</td></tr>
+    <tr><td>Architecture</td><td><span class="v-watch">3 clauses.</span> One file shape, one diagram, one Story paragraph. AD-26 is unchanged and is the source of all three.</td></tr>
+    <tr><td>Agent behaviour</td><td><span class="v-watch">One change:</span> the Stop hook calls <code>hook.turn-check</code> before <code>hook.stop</code>. That behaviour is already decided; G2 only draws it.</td></tr>
+    <tr><td>Stored data</td><td><span class="v-watch">3 optional keys.</span> Runner-only state in <code>~/.celestia/&lt;repo&gt;/registry/sessions.json</code>; each written only when set, so an older file still loads.</td></tr>
+    <tr><td>Rollback</td><td><b class="v-ok">One commit.</b> Revert the four files and regenerate the SVG.</td></tr>
+    <tr><td>If not applied</td><td><span class="v-watch">The 9.19 gate stays closed.</span> A written registry entry fails the design schema, the diagram names one call, and the spec promises a spool path no code has.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="process">6. Process before and after</h2>
+
+<h3>6.1 One Agent turn's end</h3>
+<p>Two complete diagrams. The left one is the flow as drawn today. The right one is the flow after the batch. Both show the same steps from the Stop to the handover; colour marks the difference.</p>
+<div class="pair">
+  <div><p class="label">Before</p><pre>Agent turn ends
+   │
+   ▼
+Stop hook fires (5 s in the templates)
+   │
+   ▼
+<span class="del">hook.stop, Dev only</span>
+   │
+   ▼
+read the Lab run result
+   │
+   ▼
+turn ends, no check
+   │
+   ▼
+handover write</pre></div>
+  <div><p class="label">After</p><pre>Agent turn ends
+   │
+   ▼
+Stop hook fires (<span class="add">10 s</span>)
+   │
+   ▼
+<span class="add">hook.turn-check, every Role</span>
+   │
+   ├─ no outcome or a question ──▶ <span class="add">block, Agent chooses</span>
+   │
+   ▼ allow
+<span class="add">hook.stop, Dev only</span>
+   │
+   ▼
+read the Lab run result
+   │
+   ▼
+turn ends
+   │
+   ▼
+handover write</pre></div>
+</div>
+
+<h3>6.2 How the batch is applied</h3>
+<pre>PROPOSAL          USER APPROVAL     EDIT SOURCES        REGENERATE        VERIFY            COMMIT
+3 clauses ──────▶ G1 answered  ───▶ schema + jsonc  ───▶ plantuml     ───▶ check_data     ───▶ 1 commit,
+with before/                      puml + spec                            validate_json        then 9.19 build
+after + reason                                                           check_states</pre>
+
+<h2 id="enables">7. What it enables</h2>
+<div class="scroll">
+<table>
+  <thead><tr><th>Story</th><th>Requires</th><th>Without the clause</th></tr></thead>
+  <tbody>
+    <tr><td><b>9.19</b> Every turn ends with an outcome</td><td>Clauses G1, G2, G3</td><td><b>The plan's gate stays closed.</b> A written registry entry breaks the design schema, the diagram names one hook call, and the spec keeps a spool promise no code keeps. G3 removes a false task; G2 and G3 do not block the build by themselves.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="decisions">8. Decisions</h2>
+<ol>
+  <li><span class="badge need">decision</span> <b>Do you approve G1, the three optional turn properties in the registry Session schema and the three keys in the annotated example?</b> Options: <b>accept</b> — the design package matches the Story and the code; <b>reject</b> — the Story must drop the fields and hold the turn state elsewhere, which reopens plan T7–T10; <b>discuss</b> — for example a nullable type, or the fields in a separate runner-only file.</li>
+</ol>
+<p class="note">G2 and G3 need no answer. G2 follows AD-26 and <code>hooks.md:35</code>; G3 follows the design's closed outcome list and the absent code path.</p>
+
+<h2 id="appendix">Appendix — full clause list</h2>
+<details>
+<summary>3 clauses with path, line, before, after, change and reason</summary>
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
+  <tbody>
+    <tr><td>G1.1</td><td><code>designs/06-data-modeling/registry-sessions.schema.json:99-104</code> — the Session entry properties</td>
+        <td><span class="del"><code>"profile": { … }</code> then <code>}, "additionalProperties": false</code>, with no turn field</span></td>
+        <td><span class="add"><code>last_stop_at</code>, <code>last_outcome_at</code> (date refs), <code>turn_blocks</code> (integer, ≥ 0), each with a description</span></td>
+        <td>Add 3 optional properties</td><td><strong class="hl">The writer adds the keys; the schema must accept them.</strong> AD-26 places the mark in the registry entry.</td></tr>
+    <tr><td>G1.2</td><td><code>designs/06-data-modeling/registry-sessions.jsonc:18</code> — the annotated example</td>
+        <td><span class="del"><code>"holdout_read": false</code> is the last key</span></td>
+        <td><span class="add">comma, then three annotated keys; comments stay at column 53</span></td>
+        <td>Add 3 keys and one comma</td><td>The annotated example is the readable shape; it must show the new state.</td></tr>
+    <tr><td>G2</td><td><code>designs/07-sequences/01-claim-and-build.puml:96-100</code> — the Stop step</td>
+        <td><span class="del">one call: <code>Stop hook → hook.stop</code>; note says "2 s budget"</span></td>
+        <td><span class="add"><code>hook.turn-check</code> and its answer, then <code>hook.stop</code> for a Dev turn the check allowed; note says 2 s answer budget and the hook holds 10 s</span></td>
+        <td>Split one call into two</td><td><strong class="hl">AD-26: the turn check comes first.</strong> <code>hooks.md:35</code> gives 10 s.</td></tr>
+    <tr><td>G3</td><td><code>.ai-aftifacts/implementation-artifacts/spec-9-19-every-turn-ends-with-an-outcome.md:108-110</code> — the spool bullet</td>
+        <td><span class="del">a spooled <code>SendMessage</code> is marked when the spool drains; "accept and test it"</span></td>
+        <td><span class="add">deleted; the direct <code>hook.message-sent</code> path stands, and a lost report is the fail-open case</span></td>
+        <td>Delete one paragraph</td><td><strong class="hl">Only <code>guard.alert</code> spools; the drain drops other methods.</strong> <code>obligations.md:30-40</code> closes the outcome list.</td></tr>
+  </tbody>
+</table>
+</div>
+</details>
+
+<footer>Sources: <code>spec-9-19-every-turn-ends-with-an-outcome.md</code>, <code>plan-9-19.md</code>, <code>ARCHITECTURE-SPINE.md</code> AD-26, <code>obligations.md</code>, <code>registry-sessions.schema.json</code>, <code>registry-sessions.jsonc</code>, <code>01-claim-and-build.puml</code>, <code>hooks.md</code>, <code>check_data.py</code>, <code>json_registry_repository.py</code>, <code>report_message_sent_usecase.py</code>, <code>drain_spool_usecase.py</code>. Colour marks the difference; layout is unchanged.</footer>
+
+<script>
+(function () {
+  var KEY = 'review-pack-celestia-factory-2026-12-07-919';
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { state = {}; }
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.review input[type="checkbox"]'));
+  var selects = Array.prototype.slice.call(document.querySelectorAll('.review select'));
+  var counter = document.getElementById('reviewed');
+  function refresh() { if (counter) counter.textContent = boxes.filter(function (b) { return b.checked; }).length; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} refresh(); }
+  boxes.forEach(function (b) {
+    b.checked = !!state[b.dataset.key];
+    b.addEventListener('change', function () { state[b.dataset.key] = b.checked; save(); });
+  });
+  selects.forEach(function (s) {
+    if (state[s.dataset.key]) s.value = state[s.dataset.key];
+    s.addEventListener('change', function () { state[s.dataset.key] = s.value; save(); });
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>

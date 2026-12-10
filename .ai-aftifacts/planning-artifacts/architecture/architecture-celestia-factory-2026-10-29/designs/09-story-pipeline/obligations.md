@@ -17,12 +17,13 @@ row, and the runner then does nothing more.
 | Key | Opened by | Owner | Settled by | Deadline |
 | --- | --- | --- | --- | --- |
 | `item:<item id>` | `inbox.item` | the item's `to` | an outcome of the owner's session after `inbox.acked` for this item (see below) | `item_outcome_wait_min` after the item; the unacked part is the existing tick re-wake (D16) |
-| `run:<story>:claimed:<record id>` | `run.state-changed` `to: claimed` | the Delivery Manager | `to: building`, `to: parked` | `dispatch_refusal_loops` refused dispatches in a row |
-| `run:<story>:building:<record id>` | a pushed Story head with no `run.build-result` | the Lab's Dev Agent | `run.build-result` at that head | `build_result_wait_min` after the push |
+| `run:<story>:claimed:<record id>` | `run.state-changed` `to: claimed` | the Delivery Manager | `to: building`, `to: parked` (also the runner's park of a claim whose dispatch a live session refused; the park names the holder) | `claim_wait_min` after the claim |
+| `run:<story>:building:<push record id>` | the newest `branch.pushed` of a Story with no `run.build-result` at its `sha` | the Lab's Dev Agent | `run.build-result` at that `sha`, or a newer `branch.pushed` of the same Story | `build_result_wait_min` after the push record |
 | `run:<story>:validating:<record id>` | `run.state-changed` `to: validating` | the App Validator until every result at the SHA is in; then the Delivery Manager | the Validator: a `holdout.result` for each check; the DM: `to: reviewing`, `to: claimed`, `to: parked`, or an Escalation on the Story | the Validator: `busy_no_progress_min`; the DM: `review_wait_min` after the last result |
 | `run:<story>:reviewing:<record id>` | `run.state-changed` `to: reviewing` | the Review Lead | `review.verdict` at that SHA | `review_verdict_wait_min` |
 | `run:<story>:grading:<record id>` | `run.state-changed` `to: grading` | the Delivery Manager | `to: merging`, `to: claimed`, `to: parked` | `grade_wait_min` |
 | `run:<story>:parked:<record id>` | `run.state-changed` `to: parked` with no open Escalation on the Story | the Delivery Manager | `to: claimed`, `to: merging`, or an open Escalation | `parked_wait_min` |
+| `plan:<repo>` | a loop that finds no `factory-plan.yaml` at `staging`'s head and no `branch.pushed` on a `plan/` branch since the Factory start | the PO | a `branch.pushed` on a `plan/` branch, or `decision.recorded` with subject `split` | `plan_wait_min` after the start |
 
 A parked Story with an open Escalation is owned by the User. Its deadline and default are the Escalation's own
 (FR-17), so it opens no row here.
@@ -30,7 +31,7 @@ A parked Story with an open Escalation is owned by the User. Its deadline and de
 ## What counts as an outcome
 
 An outcome is any of these, between the session's last `Stop` and now (RD-14). The runner marks each one in the
-session's registry entry as it happens, because some writes (`push`, `pr open`, `comment`, `issue open`) leave no
+session's registry entry as it happens, because some writes (`pr open`, `comment`, `issue open`) leave no
 `.factory` record:
 
 - a successful `celestia` write call: a run move, `request`, `help-request`, `escalation`, `decision`,
@@ -38,6 +39,9 @@ session's registry entry as it happens, because some writes (`push`, `pr open`, 
   proposal;
 - a `channel.message` from the session's `SendMessage` to another Agent;
 - `turn.ended` with `next: none`, from `celestia turn done --reason`.
+
+An `item:` row settles on a record of the owner after the ack, or on the owner's registry outcome mark after
+the ack, so an item answered by `pr open`, `comment` or `issue open` closes too.
 
 The Agent decides which outcome is right. The runner judges only that there is one.
 
@@ -66,7 +70,22 @@ On every runner loop, for each overdue row:
    Delivery Manager owns the obligation, the item goes to the Operations Director instead.
 3. If the row is still open `escalate_after_min` after its deadline, write one `obligation.overdue`
    `action: escalation` and open one Escalation to the User that names the Story, the owner, what is missing and
-   the default.
+   the default. An owner has at most one open Escalation: a later overdue row of the same owner is added to that
+   question, not asked again.
+
+## A session that cannot act
+
+A row can be overdue because its owner's session cannot act, not because the owner chose to wait. The runner
+knows two such states from its own checks:
+
+- `blocked-session`: the session waits on a prompt in its pane.
+- `deaf-session`: the session is `idle` and its wake stays unproven for `deaf_wake_min`.
+
+A session in either state for `blocked_session_restart_min` is restarted by the runner, inside AD-1's restart
+limits and the `hold` flag, at most `session_restart_cap` times per session per Factory start. A restart is session health, not routing (AD-26): the restarted Agent reads its
+inbox and decides. Only when `session_restart_cap` is reached does the runner open one Escalation, and it names
+the cause it knows (`blocked-session`, `deaf-session`, or `claude-login` from `05-claude-code-integration/hooks.md`)
+instead of "the owner has not acted".
 
 Every write is keyed `runner:obligation:<key>:<attempt>`, so a replayed loop writes nothing twice. A ring is a
 reminder: the owner still decides what to do.
@@ -76,4 +95,5 @@ reminder: the owner still decides what to do.
 The deadlines and caps are named settings in `factory.toml` `[timeouts]` and in
 `01-project-structure/configuration.md`: `item_outcome_wait_min`, `dispatch_refusal_loops`,
 `build_result_wait_min`, `busy_no_progress_min`, `review_wait_min`, `review_verdict_wait_min`, `grade_wait_min`,
-`parked_wait_min`, `rering_cap` and `escalate_after_min`.
+`parked_wait_min`, `claim_wait_min`, `plan_wait_min`, `deaf_wake_min`, `blocked_session_restart_min`,
+`session_restart_cap`, `rering_cap` and `escalate_after_min`.

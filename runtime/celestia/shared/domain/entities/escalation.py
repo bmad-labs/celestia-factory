@@ -29,6 +29,8 @@ class Escalation:
     pr: int | None = None
     sha: str | None = None
     help_id: str | None = None
+    # The record's idempotency key; an obligation Escalation names its owner inside it (D31).
+    request_id: str = ""
     answer: Record | None = None
     default_used: Record | None = None
     closed: Record | None = None
@@ -60,6 +62,7 @@ class Escalation:
             pr=fields.get("pr") if isinstance(fields.get("pr"), int) else None,
             sha=_text(fields.get("sha")),
             help_id=_text(fields.get("help_id")),
+            request_id=opened.request_id,
             answer=answer,
             default_used=default_used,
             closed=closed,
@@ -79,6 +82,11 @@ class Escalation:
     def is_open(self) -> bool:
         """True while the deadline clock runs: no answer, no default and no close came."""
         return self.status is EscalationStatus.OPEN
+
+    @property
+    def is_watched(self) -> bool:
+        """True while the watch reads the issue: every Escalation the User can still answer."""
+        return self.status is not EscalationStatus.CLOSED
 
     def deadline_expired(self, awake: AwakeDuration) -> bool:
         """True when the deadline passed in awake time: a sleep of the Mac moves no deadline."""

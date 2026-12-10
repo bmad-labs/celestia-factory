@@ -12,6 +12,7 @@ refused (fail closed).
 """
 
 import posixpath
+import re
 from pathlib import Path, PurePosixPath
 
 from celestia.shared.domain.enums.role import Role
@@ -106,11 +107,43 @@ BLUEPRINT_WRITABLE: dict[Role, tuple[str, ...]] = {
 # AD-9: the two Roles that run in a Lab. They hold no AD-23 Ticket Tree row, so the guard reads their own
 # Story spec instead; the PO and the Delivery Manager keep theirs.
 LAB_ROLES = (Role.DEV, Role.VALIDATOR)
+# Claude Code's scratchpad folder slug: every non-alphanumeric becomes `-`, and a slug past this length
+# is cut and suffixed with `-<hash>` (BH F2, measured on the 2.1.308 bundle).
+SCRATCHPAD_SLUG_LIMIT = 200
+_NOT_ALPHANUMERIC = re.compile(r"[^A-Za-z0-9]")
+
+
+def _scratchpad_slug(cwd: str) -> str:
+    """The folder Claude Code derives from a session's working directory."""
+    return _NOT_ALPHANUMERIC.sub("-", cwd)
 
 
 def inside_worktree(worktree: Path, path: Path) -> bool:
     """True when `path` is below `worktree`, as written or once resolved (AD-9)."""
     return _relative(worktree, path) is not None
+
+
+def is_own_scratchpad(path: Path, cwd: Path, session_id: str, root: Path) -> bool:
+    """True when `path` sits under the session's own Claude Code scratchpad folder (R4).
+
+    Claude Code names that folder `<root>/<slug of cwd>/<session_id>/scratchpad`, where the slug turns
+    every character outside `[A-Za-z0-9]` into `-` and cuts a slug longer than 200 characters with a
+    hash suffix (BH F2/F4). Anything below the folder belongs to the session. Both the path and the root
+    are resolved, so a `/var` ↔ `/private/var` difference and a symlink out of the folder compare as the
+    filesystem does (BH F3).
+    """
+    base = root.resolve(strict=False)
+    candidate = Path(path).resolve(strict=False)
+    if not candidate.is_relative_to(base):
+        return False
+    parts = candidate.relative_to(base).parts
+    # `<slug>/<session_id>/scratchpad/<at least one file>`: anything below the scratchpad is the session's.
+    if len(parts) < 4 or parts[1] != session_id or parts[2] != "scratchpad":
+        return False
+    slug = _scratchpad_slug(str(cwd))
+    if len(slug) <= SCRATCHPAD_SLUG_LIMIT:
+        return parts[0] == slug
+    return parts[0].startswith(f"{slug[:SCRATCHPAD_SLUG_LIMIT]}-")
 
 
 def may_write(
@@ -162,6 +195,20 @@ def story_pr_offenders(
         if relative is None or not _allowed(
             relative, story_id, Role.DEV, priorities, wiki, branch, setup_spec=False
         ):
+            offenders.append(path)
+    return tuple(offenders)
+
+
+def setup_pr_offenders(paths: tuple[str, ...] | list[str]) -> tuple[str, ...]:
+    """Every path that is a Ticket Tree file, in the order given (AD-23).
+
+    A Setup PR carries product files only, so any Ticket Tree path refuses the push. A path outside the
+    repository, or an empty one, is refused too.
+    """
+    offenders = []
+    for path in paths:
+        relative = _relative_text(path)
+        if relative is None or _matches(relative, TICKET_TREE):
             offenders.append(path)
     return tuple(offenders)
 

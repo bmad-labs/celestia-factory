@@ -18,12 +18,14 @@ def rpc_methods(
 
 def timer_entries(controller: DeliveryController) -> dict[str, dict[str, Callable[[], None]]]:
     """Entries per runner timer, each named `<module>.<timer>`; the refresh runs first, then the result
-    read, then the reconcile, then the readiness grade of the fetched `staging` tip, then the Release
-    report for every unit whose Stories that tip marks done."""
+    read, then the Setup-ready announce of a validated PR, then the reconcile, then the readiness grade
+    of the fetched `staging` tip, then the Release report for every unit whose Stories that tip marks
+    done."""
     return {
         "loop": {
             "delivery.worktrees": controller.worktrees,
             "delivery.build-result": controller.build_result,
+            "delivery.setup-ready": controller.setup_ready,
             "delivery.reconcile": controller.loop,
             "delivery.readiness": controller.readiness,
             "delivery.release": controller.release,

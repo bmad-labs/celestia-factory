@@ -11,7 +11,7 @@ https://code.claude.com/docs/en/statusline, https://code.claude.com/docs/en/sett
 | Exchange | Direction | Doc | Machine contract |
 | --- | --- | --- | --- |
 | `--settings` per Role | runner → Claude Code (at launch) | this page, below | [`settings/dev.settings.json`](settings/dev.settings.json), [`settings/project.settings.json`](settings/project.settings.json), checked against the SchemaStore Claude Code settings schema |
-| Hooks (8 events) | Claude Code → hook script → runner | [`hooks.md`](hooks.md) | [`hook-io.schema.json`](hook-io.schema.json) + [`hook-io.examples.json`](hook-io.examples.json) |
+| Hooks (9 events) | Claude Code → hook script → runner | [`hooks.md`](hooks.md) | [`hook-io.schema.json`](hook-io.schema.json) + [`hook-io.examples.json`](hook-io.examples.json) |
 | Status line (meter) | Claude Code → status-line script → meter file → runner | [`status-line.md`](status-line.md) | [`meter.schema.json`](meter.schema.json) + [`meter.example.json`](meter.example.json) |
 | Wake | runner → session (inbox socket, file doorbell, `send-keys`, resume) | [`wake.md`](wake.md) | doorbell text pattern in `hook-io.schema.json` |
 | Active compaction | runner → session (checkpoint doorbell, then `/compact`), hooks read the state file | [`compaction.md`](compaction.md) | [`compaction-state.schema.json`](compaction-state.schema.json) + example |
@@ -29,7 +29,7 @@ the worked example ([`settings/dev.settings.json`](settings/dev.settings.json));
 | every Role | its own `FACTORY_SETTINGS_MARKER` (launch nonce), `FACTORY_AGENT_ID`, `FACTORY_ROLE`; the pending-login `Read` deny of `registry/login.json` (AD-25) |
 
 Pinned in every file (AD-1, AD-9, AD-13): `disableAllHooks: false`, `crossSessionInbound: accept`,
-`cleanupPeriodDays: 30`, the status line with `refreshInterval: 30`, the 8 hooks, never `bypassPermissions`. Full list
+`cleanupPeriodDays: 30`, the status line with `refreshInterval: 30`, the 9 hooks, never `bypassPermissions`. Full list
 of settings and environment: [`../01-project-structure/configuration.md`](../01-project-structure/configuration.md).
 
 ## Rules (what Claude Code must keep doing; the upgrade smoke test checks each)

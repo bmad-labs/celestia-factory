@@ -12,9 +12,15 @@ class PushBranchRequest:
 
     agent_id: str
     role: Role
+    request_id: str
     branch: str
 
     @classmethod
     def from_params(cls, params: dict[str, Any], caller: Caller) -> PushBranchRequest:
         call = bound_caller(caller)
-        return cls(agent_id=call.agent_id, role=call.role, branch=str(params["branch"]))
+        return cls(
+            agent_id=call.agent_id,
+            role=call.role,
+            request_id=str(params["request_id"]),
+            branch=str(params["branch"]),
+        )

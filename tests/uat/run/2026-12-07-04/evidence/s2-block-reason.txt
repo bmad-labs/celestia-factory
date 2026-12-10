@@ -1,0 +1,1 @@
+This turn asks the User a question. The User reads only GitHub. Ask the Agent that owns the answer with SendMessage, or open an Escalation with celestia escalation open.

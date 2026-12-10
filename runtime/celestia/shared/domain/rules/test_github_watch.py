@@ -183,6 +183,18 @@ def test_should_carry_the_users_words_in_text_when_a_reply_item_is_written():
     assert item.request_id == "runner:user-reply:1003"
 
 
+def test_should_send_the_reply_to_the_row_owner_when_the_escalation_is_an_obligation_escalation():
+    # Arrange
+    target = reply_item
+    request_id = "runner:obligation:owner:operations-director:item:asmoday-1:escalation"
+
+    # Act
+    item = target(57, _comment(), "runner", NOW, request_id)
+
+    # Assert
+    assert item.fields["to"] == "operations-director"
+
+
 def test_should_write_no_text_when_the_reply_holds_no_words():
     # Arrange
     target = reply_item

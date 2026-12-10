@@ -1,0 +1,6 @@
+
+[timeouts]
+review_wait_min = 2
+item_outcome_wait_min = 2
+rering_cap = 2
+escalate_after_min = 6

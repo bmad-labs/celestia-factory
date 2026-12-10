@@ -2,7 +2,7 @@ import hashlib
 import logging
 import shutil
 import tomllib
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -60,6 +60,7 @@ from celestia.shared.domain.constants.requests import (
 )
 from celestia.shared.domain.entities.config import THEY_THEM, name_of, pronouns_are_valid, pronouns_of
 from celestia.shared.domain.entities.control import ControlState
+from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run, RunMoveRefused
 from celestia.shared.domain.entities.shutdown import ShutdownMode
@@ -76,7 +77,7 @@ from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepo
 from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules import done_commit
 from celestia.shared.domain.rules.approved_by import done_diff_only, with_approved_by
-from celestia.shared.domain.rules.board import BOARD, BOARD_PROBLEM, belongs_to_board
+from celestia.shared.domain.rules.board import BOARD, BOARD_PROBLEM, belongs_to_board, board_owner_of
 from celestia.shared.domain.rules.contacts_seed import lab_lists
 from celestia.shared.domain.rules.decision import (
     DECISION,
@@ -85,6 +86,12 @@ from celestia.shared.domain.rules.decision import (
     SILVER_SUBJECT,
     approves_plan,
     approves_silver,
+)
+from celestia.shared.domain.rules.escalation import (
+    ESCALATION_LOG,
+    ISSUE_CLOSED,
+    closed_record,
+    silver_escalations,
 )
 from celestia.shared.domain.rules.first_prompt import first_prompt
 from celestia.shared.domain.rules.github_writes import comment_once, display_name_of
@@ -122,19 +129,21 @@ from celestia.shared.domain.rules.review_packet import COMPLETED
 from celestia.shared.domain.rules.review_verdict import APPROVE, verdict_path
 from celestia.shared.domain.rules.risk_flags import (
     MANIFEST_NAMES,
+    RiskFlag,
     always_review_flags,
     dependency_flags,
     finding_flags,
     quality_flags,
     risk_flags,
 )
+from celestia.shared.domain.rules.setup_worktree import load_worktrees, setup_branches
 from celestia.shared.domain.rules.silver_review import (
     escalation_context,
     quoted,
     quoted_paths,
     review_comment,
 )
-from celestia.shared.domain.rules.staging_move import staging_move_harmless
+from celestia.shared.domain.rules.staging_move import staging_move_offender
 from celestia.shared.domain.rules.story_spec import spec_paths, spec_status
 from celestia.shared.domain.rules.story_worktree import branch_is_ours, story_worktree
 from celestia.shared.domain.types.factory_home import FactoryHome
@@ -418,9 +427,15 @@ class ExecuteRequestUseCase:
         """
         self._bus.execute(SyncStagingCommand())
         head = self._git.ref_sha(self._gate, f"refs/remotes/{REMOTE_MAIN_BRANCH}")
+        staging = self._git.ref_sha(self._gate, f"refs/remotes/{REMOTE_STAGING_BRANCH}")
         short = head[:GRADE_SHORT_SHA] if head is not None else "no main head"
+        staging_short = staging[:GRADE_SHORT_SHA] if staging is not None else "no staging head"
         return self._done(
-            request, submitted, now, f"main and staging agree at {short}", f"sync-staging:{head}"
+            request,
+            submitted,
+            now,
+            f"main at {short}, staging at {staging_short}",
+            f"sync-staging:{head}",
         )
 
     def _grade(self, request: ExecuteRequestRequest, submitted: Record, now: datetime) -> Record:
@@ -442,6 +457,8 @@ class ExecuteRequestUseCase:
             )
         existing = self._existing_grade(story_id, pr, sha)
         if existing is not None:
+            if existing.fields.get("grade") == SILVER:
+                self._reopen_silver(pr, sha, now)
             self._converge(story_id, pr, sha, now)
             self._ensure_reading(
                 story_id, RunState.GRADING, f"runner:grade-state:{pr}:{sha[:GRADE_SHORT_SHA]}"
@@ -496,7 +513,7 @@ class ExecuteRequestUseCase:
                 for path in quoted_paths(grade.risk_flags, changed)
             }
             self._ask_silver(request, grade, quotes)
-            self._escalate_silver(request, grade, quotes)
+            self._escalate_silver(request, grade, quotes, now)
         fields = {
             "story_id": story_id,
             "pr": pr,
@@ -504,7 +521,7 @@ class ExecuteRequestUseCase:
             "base_sha": base,
             "grade": grade.grade,
             "failed_checks": list(grade.failed_checks),
-            "risk_flags": [{"flag": flag.flag, "path": flag.path} for flag in grade.risk_flags],
+            "risk_flags": _flag_records(grade.risk_flags),
         }
         self._records.append(
             record_source(GRADES, story_id=story_id),
@@ -600,14 +617,34 @@ class ExecuteRequestUseCase:
         )
 
     def _escalate_silver(
-        self, request: ExecuteRequestRequest, grade: Grade, quotes: Mapping[str, str]
+        self, request: ExecuteRequestRequest, grade: Grade, quotes: Mapping[str, str], now: datetime
     ) -> None:
-        """One `silver-review` Escalation that quotes each flag's code and gives its next step (J24)."""
+        """One `silver-review` Escalation per PR, on one issue (AC 2).
+
+        A PR graded again at a new SHA asks on the open Escalation's issue first, then closes the earlier
+        record as `superseded by <sha12>`: a refused ask closes nothing, so the retry asks on the same
+        issue again. A record already open at this SHA stays: a retry writes no second comment and no
+        second record. A SHA whose record was superseded earlier gets a fresh record on the same issue.
+        """
+        records = self._records.records(ESCALATION_LOG)
+        mine = silver_escalations(records, request.pr)
+        earlier = tuple(escalation for escalation in mine if escalation.is_watched)
+        short = request.sha[:GRADE_SHORT_SHA]
+        if any(escalation.sha == request.sha for escalation in earlier):
+            # The ask landed on an earlier attempt and its close did not: retry the close alone.
+            self._close_superseded(
+                tuple(escalation for escalation in earlier if escalation.sha != request.sha), short, now
+            )
+            return
+        latest = earlier[-1] if earlier else None
+        generation = len([escalation for escalation in mine if escalation.sha == request.sha])
         self._bus.execute(
             OpenEscalationCommand(
                 agent_id=RUNNER,
                 role=Role.DELIVERY_MANAGER,
-                request_id=f"runner:grade-escalation:{request.pr}:{request.sha[:GRADE_SHORT_SHA]}",
+                request_id=(
+                    f"runner:grade-escalation:{request.pr}:{short}" + (f":{generation}" if generation else "")
+                ),
                 escalation_kind=EscalationKind.SILVER_REVIEW,
                 question=f"Approve merging PR {request.pr}? It is Silver.",
                 context=escalation_context(request.pr, request.sha, grade.risk_flags, quotes),
@@ -620,8 +657,75 @@ class ExecuteRequestUseCase:
                 story_id=request.story_id,
                 pr=request.pr,
                 sha=request.sha,
+                issue=latest.issue if latest is not None else None,
             )
         )
+        self._close_superseded(earlier, short, now)
+
+    def _reopen_silver(self, pr: int, sha: str, now: datetime) -> None:
+        """Ask again at a SHA whose Silver question was superseded, on the same issue (AC 2).
+
+        A grade record is immutable, so a re-grade at the same SHA answers the first grade; the question
+        it asked may already be closed as superseded. The ask repeats on the issue the first one named,
+        and the record that stayed open at another SHA closes, so one PR still has one open question. A
+        record the User or a merge ended is not reopened, and an issue the User closed gets a new one.
+        """
+        records = self._records.records(ESCALATION_LOG)
+        mine = silver_escalations(records, pr)
+        at_sha = tuple(escalation for escalation in mine if escalation.sha == sha)
+        if not at_sha:
+            return
+        previous = at_sha[-1]
+        short = sha[:GRADE_SHORT_SHA]
+        if previous.is_watched:
+            self._close_superseded(
+                tuple(escalation for escalation in mine if escalation.is_watched and escalation.sha != sha),
+                short,
+                now,
+            )
+            return
+        if previous.closed is None or not str(previous.closed.fields.get("outcome", "")).startswith(
+            "superseded by"
+        ):
+            return
+        issue = None if _user_closed(mine, previous.issue) else previous.issue
+        self._bus.execute(
+            OpenEscalationCommand(
+                agent_id=RUNNER,
+                role=Role.DELIVERY_MANAGER,
+                request_id=f"runner:grade-escalation:{pr}:{short}:{len(at_sha)}",
+                escalation_kind=previous.escalation_kind,
+                question=previous.question,
+                context=previous.context,
+                options=previous.options,
+                recommendation=previous.recommendation,
+                default=previous.default,
+                default_safe=previous.default_safe,
+                story_id=previous.story_id,
+                pr=pr,
+                sha=sha,
+                issue=issue,
+            )
+        )
+        self._close_superseded(
+            tuple(escalation for escalation in mine if escalation.is_watched and escalation.sha != sha),
+            short,
+            now,
+        )
+
+    def _close_superseded(self, earlier: Sequence[Escalation], short: str, now: datetime) -> None:
+        """Close each earlier Silver record as `superseded by <sha12>` after the new ask landed."""
+        for escalation in earlier:
+            self._records.append(
+                ESCALATION_LOG,
+                closed_record(
+                    escalation,
+                    RUNNER,
+                    f"superseded by {short}",
+                    f"runner:escalation-superseded:{escalation.id}:{short}",
+                    now,
+                ),
+            )
 
     def _verdict(self, pr: int, sha: str, then: str = "it grades") -> Mapping[str, object]:
         """The `approve` verdict at `sha`, or `CF304` when it is absent or does not approve.
@@ -773,6 +877,7 @@ class ExecuteRequestUseCase:
             # them from the PR head. It adds keys only: another Plan PR's keys are not its to close.
             self._reconcile_merged_dependencies(sha, state.merged_at, now)
             self._reconcile_blueprint(now)
+            self._refresh_plan_tree()
             return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
         self._check_plan_pr(state)
         self._check_pr(state, sha)
@@ -928,6 +1033,18 @@ class ExecuteRequestUseCase:
         """Record what this merge changed, then read the drift the merged tree now holds."""
         self._write_dependency_report(stories, changes, now, remove=True)
         self._reconcile_blueprint(now)
+        self._refresh_plan_tree()
+
+    def _refresh_plan_tree(self) -> None:
+        """Reset `gate/merge` to the merged `staging` head, so the next claim reads this plan.
+
+        The merge already landed, so a refusal or a missing handler is logged and never raised: the write
+        is maintenance, and its next timer or claim retries it. Both call sites are idempotent.
+        """
+        try:
+            self._bus.execute(SyncStagingCommand())
+        except (FactoryError, OSError, LookupError) as error:
+            logger.warning("the plan tree was not refreshed after the merge: %s", error)
 
     def _write_dependency_report(
         self,
@@ -1100,11 +1217,11 @@ class ExecuteRequestUseCase:
         run = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id)))
         # The branch proves the PR is this Story's before the merged short-circuit, so another Story's
         # merged PR answers `CF101` and writes no retrospective item.
-        self._story_branch(state, story_id)
+        setup_merged = self._story_branch(state, story_id)
         # AD-16's lookup: a PR that already merged answers done, and the last two steps a crash took with it
         # are written first, so the run never sits at `merging` with its worktree still on disk.
         if state.merged_at is not None:
-            return self._answer_merged(request, submitted, now, run, story_id, pr, sha)
+            return self._answer_merged(request, submitted, now, run, story_id, pr, sha, setup_merged)
         self._story_pr(state, story_id)
         grade = self._merge_grade(story_id, pr, sha)
         if state.head_sha != sha and not self._own_done_commit(state, story_id, sha):
@@ -1126,6 +1243,9 @@ class ExecuteRequestUseCase:
         self._merge_story_pr(pr, head, grade, state, story_id, merging, sha, now)
         if self._merged(merging, story_id, pr, sha, now):
             self._board_merged(story_id)
+            self._close_silver_escalations(
+                pr, f"PR {pr} merged at {sha[:GRADE_SHORT_SHA]}", sha[:GRADE_SHORT_SHA], now
+            )
             self._retro(story_id, "merged")
         self._summarize(story_id)
         self._remove_story_worktree(story_id, merging)
@@ -1146,12 +1266,23 @@ class ExecuteRequestUseCase:
         story_id: str,
         pr: int,
         sha: str,
+        setup_merged: bool = False,
     ) -> Record:
         """A merged PR answers done, after the `merged` record and the worktree removal a crash may have lost.
 
         The retrospective command is sent whenever the answer is `merged`: a run already at `MERGED` wrote
         its record on the first call, and the item key makes this call write no second notice.
+
+        A Setup PR is the User's merge on `main`; the canon has its six `… → merged` rows and no `merging`
+        one (AD-7, R14). It writes the single move, keeps the setup worktree the next dispatch or
+        `lab-destroy` owns, and boards the Story once when the move is new.
         """
+        if setup_merged:
+            if run.state is not None and self._merged(run, story_id, pr, sha, now):
+                self._board_merged(story_id)
+            self._retro(story_id, "merged")
+            self._summarize(story_id)
+            return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
         if run.state is RunState.MERGING:
             merging = run
         elif run.state is RunState.MERGED:
@@ -1194,18 +1325,36 @@ class ExecuteRequestUseCase:
                 f"`{STAGING_BRANCH}`",
             )
 
-    def _story_branch(self, state: PullRequestState, story_id: str) -> None:
-        """The head branch is this Story's own `story/<id>-` branch, or `CF101`.
+    def _story_branch(self, state: PullRequestState, story_id: str) -> bool:
+        """True when a merged PR comes from this Story's recorded `setup/` branch; a Story branch is False.
 
         A merged PR skips the rest of the shape check, so this runs first: a PR merged for another Story
-        must not ring that Story's retrospective.
+        must not ring that Story's retrospective. An open Setup PR still answers `CF101`, because only the
+        User merges to `main` (AD-24); a `setup/` branch the `worktrees.json` record does not give this
+        Story is refused too.
         """
+        recorded = setup_branches(load_worktrees(self._snapshots)[0]).get(story_id)
+        if recorded is not None and state.head_branch == recorded:
+            if state.merged_at is not None:
+                return True
+            if state.state == "OPEN":
+                raise FactoryError(
+                    ErrorCode.INPUT_INVALID,
+                    f"PR {state.number} comes from {recorded}, an open setup branch; the runner never "
+                    "merges a setup PR, because only the User merges to `main`",
+                )
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"PR {state.number} is {state.state.lower()} from {recorded}, a setup branch, and it did "
+                "not merge; a Setup PR merges only on `main`, by the User",
+            )
         if not branch_is_ours(story_id, state.head_branch):
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
                 f"PR {state.number} comes from {state.head_branch}, not from `story/{story_id}-…`; a "
                 "Story PR merges the Story it names",
             )
+        return False
 
     def _merge_grade(self, story_id: str, pr: int, sha: str) -> Record:
         """`CF403` when this SHA has no grade, `CF401` when the grade it has does not allow a merge.
@@ -1359,14 +1508,47 @@ class ExecuteRequestUseCase:
         except COST_EDGE_FAILURES as error:
             logger.warning("%s: the cost summary after the merge was not written: %s", story_id, error)
 
+    def _close_silver_escalations(self, pr: int, outcome: str, token: str, now: datetime) -> None:
+        """Close every Silver issue of the PR, and the runner's watched record (AC 2).
+
+        The runner opened these questions, so the runner closes them: `close_escalation_usecase` refuses
+        an Agent that is not the opener. An earlier record already closed as superseded keeps its own
+        record, but its issue closes too, so the legacy #84/#89 shape leaves no open issue. A close that
+        fails leaves the record open, and the watch closes it on the next loop, so a crash between the
+        merge and this write heals.
+        """
+        closed_issues: set[int] = set()
+        for escalation in silver_escalations(self._records.records(ESCALATION_LOG), pr):
+            if escalation.issue not in closed_issues:
+                try:
+                    self._github.close_issue(escalation.issue)
+                except FactoryError as error:
+                    logger.warning("issue %d of PR %d did not close: %s", escalation.issue, pr, error.message)
+                    continue
+                closed_issues.add(escalation.issue)
+            if not escalation.is_watched:
+                continue
+            self._records.append(
+                ESCALATION_LOG,
+                closed_record(
+                    escalation,
+                    RUNNER,
+                    outcome,
+                    f"runner:silver-closed:{escalation.id}:{token}",
+                    now,
+                ),
+            )
+
     def _board_merged(self, story_id: str) -> None:
         """AC 1's board move: the Story's column becomes `Merged` once, and never fails the merge."""
         try:
             settings = self._config.load().factory
+            if settings.board_project_number == 0:
+                return
             board = _cached_board(
                 self._snapshots.read(BOARD),
                 story_id,
-                settings.user_github_login,
+                board_owner_of(settings.board_owner, settings.user_github_login),
                 settings.board_project_number,
             )
             if board is None or board.item_id is None:
@@ -1794,10 +1976,11 @@ class ExecuteRequestUseCase:
     def _board_status(self, request: ExecuteRequestRequest, submitted: Record, now: datetime) -> Record:
         """D15: one column write on the Story's own board item, from the sync's `board.json` cache.
 
-        The column is checked before the Story, so a name the board lacks answers `CF101` naming the
-        columns it has. A cache for another board, a cache the sync has not caught up with, and a cache
-        with no item for the Story each answer `CF411` and open the `board:sync` problem, so
-        `celestia status` says why nothing moved.
+        A product with no board answers done `no board is set` before any cache read, and clears the
+        `board:sync` problem, as the sync use case does. The column is checked before the Story, so a name
+        the board lacks answers `CF101` naming the columns it has. A cache for another board, a cache the
+        sync has not caught up with, and a cache with no item for the Story each answer `CF411` and open
+        the `board:sync` problem, so `celestia status` says why nothing moved.
         """
         column = request.board_status
         if column is None:
@@ -1805,10 +1988,15 @@ class ExecuteRequestUseCase:
                 ErrorCode.INPUT_INVALID, "board_status: a board status names the column to set"
             )
         settings = self._config.load().factory
+        if settings.board_project_number == 0:
+            self._health.remove(BOARD_PROBLEM)
+            return self._done(
+                request, submitted, now, "no board is set", f"board-status:{request.story_id}:off"
+            )
         board = _cached_board(
             self._snapshots.read(BOARD),
             request.story_id,
-            settings.user_github_login,
+            board_owner_of(settings.board_owner, settings.user_github_login),
             settings.board_project_number,
         )
         if board is None:
@@ -2010,22 +2198,34 @@ class ExecuteRequestUseCase:
             )
         return base
 
-    def _check_harmless(self, base: str, remedy: Remedy) -> None:
-        """`staging` may move past the branch point by `done` status lines and the Wiki, and no more."""
+    def _check_harmless(self, base: str, remedy: Remedy, ticket_tree: bool = False) -> None:
+        """`staging` may move past the branch point by harmless commits only, and no more.
+
+        `ticket_tree` is the Story path's wider rule (RD-12); Plan, Epic and Retro PRs keep the `done`-line
+        and Wiki rule.
+        """
         wiki = self._config.load().factory.factory_wiki_path
         moved = self._git.diff(self._gate, base, REMOTE_STAGING_BRANCH)
-        if not staging_move_harmless(moved, wiki):
-            raise FactoryError(
-                ErrorCode.STALE_BASE,
-                f"`{STAGING_BRANCH}` moved since {remedy.since} {base[:7]}, with more than `done` status "
-                f"lines; {remedy.moved}",
+        offender = staging_move_offender(moved, wiki, ticket_tree)
+        if offender is None:
+            return
+        if ticket_tree:
+            message = (
+                f"`{STAGING_BRANCH}` moved since {remedy.since} {base[:7]} by {offender}, which is not a "
+                f"`done` line or a Ticket Tree file; {remedy.moved}"
             )
+        else:
+            message = (
+                f"`{STAGING_BRANCH}` moved since {remedy.since} {base[:7]}, with more than `done` status "
+                f"lines; {remedy.moved}"
+            )
+        raise FactoryError(ErrorCode.STALE_BASE, message)
 
     def _moved_base(self, sha: str, remedy: Remedy) -> str:
         """The Story path's base: the PR's merge base on `staging`, refused when `staging` moved."""
         self._git.fetch(self._gate, self._app_token.current())
         base = self._merge_base(sha, remedy)
-        self._check_harmless(base, remedy)
+        self._check_harmless(base, remedy, ticket_tree=True)
         return base
 
     def _check_paths(self, pr: int, base: str, sha: str) -> tuple[str, ...]:
@@ -2180,6 +2380,16 @@ class ExecuteRequestUseCase:
             logger.warning("%s: the request-outcome wake failed: %r", agent_id, error)
 
 
+def _user_closed(escalations: Sequence[Escalation], issue: int) -> bool:
+    """True when a record at `issue` was closed because the User closed the issue by hand."""
+    return any(
+        escalation.issue == issue
+        and escalation.closed is not None
+        and escalation.closed.fields.get("outcome") == ISSUE_CLOSED
+        for escalation in escalations
+    )
+
+
 def _instant(text: str) -> datetime | None:
     """The moment an ISO-8601 record time names, or None when it does not parse."""
     try:
@@ -2235,6 +2445,23 @@ def _state_fields(story_id: str, run: Run, moved: Run, sha: str, pr: int) -> dic
     if moved.lab_id is not None:
         fields["lab_id"] = moved.lab_id
     return fields
+
+
+def _flag_records(flags: Iterable[RiskFlag]) -> list[dict[str, str]]:
+    """`grade.pr`'s `{flag, path}` rows, one per distinct pair.
+
+    The Silver text names every package; the record keeps the shape its schema allows and cannot tell
+    two packages on one path apart, so two such flags write one row rather than the same row twice.
+    """
+    seen: set[tuple[str, str]] = set()
+    rows: list[dict[str, str]] = []
+    for flag in flags:
+        key = (flag.flag, flag.path)
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append({"flag": flag.flag, "path": flag.path})
+    return rows
 
 
 def _cached_board(document: Any, story_id: str, owner: str, project_number: int) -> CachedBoard | None:

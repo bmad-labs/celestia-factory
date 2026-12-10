@@ -31,6 +31,7 @@ class CheckToolUseRequest:
     role: Role
     worktree: Path
     project_root: Path
+    worktree_root: Path | None
 
     @classmethod
     def from_hook_input(cls, hook_input: dict[str, Any], environment: dict[str, str]) -> CheckToolUseRequest:
@@ -54,6 +55,7 @@ class CheckToolUseRequest:
             _role(environment),
             Path(cwd),
             Path(_environment_value(environment, "FACTORY_HOME")),
+            _worktree_root(environment),
         )
 
     @property
@@ -67,7 +69,11 @@ class CheckToolUseRequest:
 
     def paths(self) -> list[str]:
         """Every path a write tool names; a write tool that names none is a refusal, not a pass."""
-        found = [self.tool_input[name] for name in PATH_FIELDS if isinstance(self.tool_input.get(name), str)]
+        found = [
+            value
+            for name in PATH_FIELDS
+            if isinstance(value := self.tool_input.get(name), str) and value.strip()
+        ]
         if not found:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID, f"PreToolUse {self.tool_name} input names no file path"
@@ -113,12 +119,15 @@ class CheckToolUseRequest:
         return target if above else None
 
     def _worktree_root(self) -> Path:
-        """The worktree that holds the hook's `cwd`, from the Factory home's `work/` folder (AD-8).
+        """The worktree root the launch named, else the one that holds the hook's `cwd` (AD-8).
 
-        The hook's `cwd` may be a subdirectory, and the holdout folder sits at the worktree root, so the
-        root comes from the layout: `work/<role>`, or `work/<lab>/<story-…>` and `work/<lab>/validator`.
-        A `cwd` outside that layout answers itself, and the scan stays fail-closed.
+        The launch puts `FACTORY_WORKTREE` in the session env. A holdout scan uses it when it is an
+        absolute path; without one it falls back to the layout: `work/<role>`, or
+        `work/<lab>/<story-…>` and `work/<lab>/validator`. A `cwd` outside that layout answers itself,
+        and the scan stays fail-closed.
         """
+        if self.worktree_root is not None and self.worktree_root.is_absolute():
+            return self.worktree_root
         work = self.project_root / "work"
         try:
             relative = self.worktree.relative_to(work)
@@ -136,6 +145,12 @@ def _environment_value(environment: dict[str, str], name: str) -> str:
     if not value:
         raise FactoryError(ErrorCode.SESSION_NOT_FACTORY, f"{name} is not set for this hook")
     return value
+
+
+def _worktree_root(environment: dict[str, str]) -> Path | None:
+    """The worktree the launch put in the session env; None when it is missing or empty."""
+    value = environment.get("FACTORY_WORKTREE")
+    return Path(value) if value else None
 
 
 def _role(environment: dict[str, str]) -> Role:

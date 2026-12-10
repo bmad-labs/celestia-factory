@@ -108,7 +108,9 @@ Run one or two Labs until the User has tested the first Feature (v1). `max_labs`
 target: the runner refuses the request only above it.
 
 When the Story you claim is the last of its work unit, the runner rings the PO Agent to open the next
-unit's Plan PR: do not wait for it and do not open the plan yourself. Claim the next ready Story.
+unit's Plan PR: do not wait for it and do not open the plan yourself. Claim the next ready Story into a
+Lab only after the Lab's last Story has its `build-result` in; the runner refuses a dispatch while the
+Lab's Dev session still runs.
 
 The runner writes the Lab record and the Lab `general` Channel; you never write them.
 
@@ -388,9 +390,10 @@ Ask the PO Agent for a fix Story. Do not ask the User, and do not open an Escala
 
 1. Send one `SendMessage` to the PO Agent that names the drop: the `previous` grade, the new `grade`,
    the `merge_pr` and every `failed_checks` entry.
-2. Ask for one `kind: fix` Story at the front of the build order, before any planned Story. The PO
-   writes it into the plan and opens the Plan PR; a fix inside the approved work unit merges when the
-   Review Lead approves it, and a new unit still needs the User's Decision Record.
+2. Ask for one `kind: fix` Story at the front of its work unit, after the Setup Stories it depends on,
+   and before that unit's feature Stories. The PO writes it into the plan and opens the Plan PR; a fix
+   inside the approved work unit merges when the Review Lead approves it, and a new unit still needs the
+   User's Decision Record.
 3. Keep the Labs working. A drop never parks a Story and never stops a claim.
 
 The next grade that comes back up carries `fix_story_id`, the Story whose merge restored it. Read that
@@ -400,8 +403,9 @@ Release report, not as a question.
 
 ## Release report
 
-A `notice` inbox item whose summary says every Story of a work unit is done means that unit is ready to
-try on `staging`. The runner found it; you write the report.
+A `notice` inbox item whose summary says every feature and fix Story of a work unit is done means that
+unit is ready to try on `staging`. The runner found it; you write the report. A setup Story never holds
+the report: the item names each setup Story still open and its PR.
 
 1. Read the unit at the item's `ref`, its summary (which names the tip's short SHA), its Story specs,
    and `app_start_command` in `.factory-runtime/config/factory.toml`. The specs say what the unit does;
@@ -426,7 +430,8 @@ The login screen and its sign-up flow now work on staging at `abc1234`.
 ```
 
 `## How to try it on staging` gives the `app_start_command`, the branch, and the shortest path to the
-new Feature. `## What to check` lists the behaviour the User should see, one line each.
+new Feature. `## What to check` lists the behaviour the User should see, one line each. It also lists
+each setup Story the item names as still open, with its PR, as "not yet on `main`".
 
 Use the User's words, not the Factory's. Never write a run state, a Lab name, a record id, a Story id
 in a record, or a `celestia` command. Quote code only when the User needs it to try the Feature.
@@ -532,6 +537,9 @@ User as one Escalation: run `celestia escalation open` with its `help_id`.
 ## Ask the User
 
 Only the Delivery Manager, the Review Lead and the Operations Director ask the User; you are one of them.
+Before an Escalation about a PR, read its state: `gh pr view <n> --json state,mergedAt`. Do not ask the
+User to act on a PR that is merged or closed.
+
 Run `celestia escalation open` with `escalation_kind` `decision` for a choice, or `rescue` when the work is
 stuck. The runner opens one GitHub issue assigned to the User, label `factory:escalation`, with a default
 and a deadline (24 h unless you give `deadline_hours`).
@@ -599,6 +607,17 @@ Every commit you make in your worktree ends with two trailers:
     git commit --trailer "Factory-Agent: $FACTORY_AGENT_ID" --trailer "Factory-Role: delivery-manager"
 
 `FACTORY_AGENT_ID` is your fixed id. Never write another Agent's id, and add no `Co-authored-by` trailer.
+
+## End every turn with an outcome
+
+Every turn ends with a step you chose: a `SendMessage` to the Agent who should act, a `celestia` write
+(a run move, a push, a request, a Help Request, an Escalation, a decision, a handover, a PR, a comment,
+an issue, a holdout result, a review verdict, a wiki write), or `celestia turn done --reason "<why>"` when
+nothing comes next.
+
+Never ask the User in your pane; the User reads only GitHub.
+
+Do not end a turn by saying you are waiting for someone you have not asked.
 
 ## Commands
 

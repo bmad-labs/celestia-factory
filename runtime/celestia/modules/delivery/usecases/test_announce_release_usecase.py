@@ -4,6 +4,7 @@ from celestia.modules.delivery.usecases.announce_release_usecase import Announce
 from celestia.modules.delivery.usecases.fakes import NOW, FakeBus, FakeRecords
 from celestia.modules.publishing.usecases.fakes import FakeGit
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.story import Story
 from celestia.shared.domain.entities.work_unit import WorkUnit
 from celestia.shared.domain.rules.inbox import NOTICE, inbox_log
@@ -50,12 +51,12 @@ class CountingRecords(FakeRecords):
         return super().append(path, record)
 
 
-def _story(story_id: str, unit: str, order: int, status: str | None) -> Story:
+def _story(story_id: str, unit: str, order: int, status: str | None, kind: str = "feature") -> Story:
     return Story(
         id=story_id,
         unit=unit,
         title=f"Story {story_id}",
-        kind="feature",
+        kind=kind,
         depends_on=(),
         touches=(),
         blueprint_refs=(),
@@ -102,6 +103,98 @@ def test_should_append_one_notice_and_wake_the_dm_when_a_unit_is_done():
     assert SHA[:7] in item.fields["summary"]
     assert item.time == "2026-11-02T09:00:00.000Z"
     assert bus.commands == [WakeAgentCommand(DM, NOTICE)]
+
+
+def test_should_name_the_open_setup_story_and_its_pr_in_the_notice():
+    # Arrange
+    plan = StubPlan(
+        [EPIC],
+        [
+            _story("6-1", "epic-6", 1, "done"),
+            _story("6-2", "epic-6", 2, "in-review", kind="setup"),
+        ],
+    )
+    target, records, _bus = _target(plan)
+    records.append(
+        "runs/6-2/state.jsonl",
+        Record.create(
+            "delivery-manager",
+            "run.state-changed",
+            "seed:6-2",
+            {"story_id": "6-2", "from": None, "to": "parked", "lab_id": "lab-1", "pr": 80},
+            NOW,
+        ),
+    )
+
+    # Act
+    target.execute_loop()
+
+    # Assert
+    [item] = records.paths[inbox_log(DM)]
+    assert "Every feature and fix Story of epic-6" in item.fields["summary"]
+    assert "setup Story `6-2` (PR #80)" in item.fields["summary"]
+
+
+def test_should_represent_every_open_setup_story_when_three_are_open():
+    # Arrange
+    first_id = "todo-cli.setup-add-github-pull-request-template-md"
+    second_id = "todo-cli.setup-add-a-contributing-guide-and-code-of-conduct"
+    plan = StubPlan(
+        [EPIC],
+        [
+            _story("6-1", "epic-6", 1, "done"),
+            _story(first_id, "epic-6", 2, "in-review", kind="setup"),
+            _story(second_id, "epic-6", 3, "in-review", kind="setup"),
+            _story("todo-cli.setup-pr-template", "epic-6", 4, "draft", kind="setup"),
+        ],
+    )
+    target, records, _bus = _target(plan)
+    for story_id, pr in ((first_id, 80), (second_id, 82)):
+        records.append(
+            f"runs/{story_id}/state.jsonl",
+            Record.create(
+                "delivery-manager",
+                "run.state-changed",
+                f"seed:{story_id}",
+                {"story_id": story_id, "from": None, "to": "parked", "lab_id": "lab-1", "pr": pr},
+                NOW,
+            ),
+        )
+
+    # Act
+    target.execute_loop()
+
+    # Assert
+    [item] = records.paths[inbox_log(DM)]
+    notice_text = item.fields["summary"]
+    assert "3 setup Stories" in notice_text
+    assert "and 1 more" in notice_text
+    assert first_id in notice_text
+
+
+def test_should_write_no_second_notice_when_the_setup_story_merges_later():
+    # Arrange
+    plan = StubPlan(
+        [EPIC],
+        [
+            _story("6-1", "epic-6", 1, "done"),
+            _story("6-2", "epic-6", 2, "in-review", kind="setup"),
+        ],
+    )
+    target, records, _bus = _target(plan)
+    target.execute_loop()
+
+    # Act
+    plan.replace(
+        [
+            _story("6-1", "epic-6", 1, "done"),
+            _story("6-2", "epic-6", 2, "done", kind="setup"),
+        ]
+    )
+    target.execute_loop()
+
+    # Assert
+    assert len(records.paths[inbox_log(DM)]) == 1
 
 
 def test_should_read_the_plan_once_when_two_units_are_ready():

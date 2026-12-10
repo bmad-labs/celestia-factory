@@ -1,0 +1,24 @@
+
+
+⏺ Stop hook feedback
+
+⏺ Stop hook feedback
+
+⏺ "probe same" came in twice more and still asks for nothing. I'm not taking any
+  action and am waiting for a message from you.
+
+✻ Brewed for 2s · done 3:33 PM
+
+⏺ Stop hook feedback
+
+⏺ Stop hook feedback
+
+⏺ "probe same" arrived two more times. It still asks for nothing, so I've taken
+  no action. If you want the hook to stop, /hooks shows where it's set up.
+
+✻ Crunched for 1s · done 3:33 PM
+                                        ✔ Update installed · Restart to update
+────────────────────────────────────────────────────────────────────────────────
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

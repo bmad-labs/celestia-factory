@@ -106,6 +106,11 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | Parked wait | 30 min (`parked_wait_min`) | A Story parked with no open Escalation for this long is overdue for the Delivery Manager |
 | Re-ring cap | 2 rings (`rering_cap`) | Rings of an overdue obligation's owner before it becomes one `obligation-overdue` health problem |
 | Escalate after | 30 min (`escalate_after_min`) | After an obligation's deadline, how long before the runner opens one Escalation to the User |
+| Claim wait | 10 min (`claim_wait_min`) | A Story `claimed` with no `building` move and no runner `parked` move for this long is overdue for the Delivery Manager (`09-story-pipeline/obligations.md`) |
+| Plan wait | 15 min (`plan_wait_min`) | A repo with no `factory-plan.yaml` at `staging`'s head and no push to a `plan/` branch since the start is overdue for the PO |
+| Deaf wake | 10 min (`deaf_wake_min`) | An `idle` session whose wake stays unproven this long is one `deaf-session` health problem naming the session and its last proven wake |
+| Blocked session restart | 10 min (`blocked_session_restart_min`) | A session in `blocked-session` or `deaf-session` this long is restarted by the runner, inside AD-1's restart limits and the `hold` flag |
+| Stuck session restart cap | 2 restarts (`session_restart_cap`) | Runner restarts of one stuck session per Factory start; the next stuck state opens the owner's Escalation |
 | Metric reading stale | 5 min (`metric_reading_stale_min`) | AD-13: a meter reading older than this is ignored for the plan windows only |
 | `send-keys` quiet time | 5 min of no client key activity | AD-12 |
 | Status-line refresh | 30 s | AD-13: updates during long subagent runs and idle time |
@@ -149,6 +154,7 @@ Set by the runner's launch function, the same on start and resume (AD-1). The ru
 | `CLAUDE_CODE_RETRY_WATCHDOG` | string | `1` | Wait out plan limits instead of failing (AD-13) |
 | `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` | string | `0` | Keep cross-session messaging separate from agent teams (AD-3) |
 | `DISABLE_UPDATES`, `DISABLE_AUTOUPDATER` | string | `1` | Pinned version (AD-22); also in `--settings` `env` |
+| `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY` | string | `1` | No "How is Claude doing this session?" survey: its text on the prompt line keeps the keys wake rung shut (AD-12, N2); also in `--settings` `env` |
 | `FACTORY_AGENT_ID`, `FACTORY_ROLE` | string | fixed id, Role | Display and logs only; nothing trusts them (AD-2) |
 | `FACTORY_HOME` | path | `~/.celestia/<repo>/` | Where hooks and the `celestia` CLI find the runner socket and the spool |
 | `PATH` prefix | path | `~/.celestia/<repo>/bin` | Holds the `celestia` shim, written at each start (`exec <absolute uv> run --no-project <runtime>/celestia/apps/cli_app.py "$@"`), and the `gh` read wrapper (D12), ahead of the User's tools |
@@ -175,7 +181,7 @@ refuses the call (`CF608`).
 | `crossSessionInbound` | `accept` | AD-3, AD-12 |
 | `cleanupPeriodDays` | `30` | AD-1 |
 | `statusLine` | `~/.celestia/<repo>/bin/celestia-statusline` (runs `apps/statusline_app.py`), `refreshInterval: 30` | AD-13 |
-| `hooks` | the 8 events of [`../05-claude-code-integration/hooks.md`](../05-claude-code-integration/hooks.md) | AD-9, AD-10, AD-12 |
+| `hooks` | the 9 events of [`../05-claude-code-integration/hooks.md`](../05-claude-code-integration/hooks.md) | AD-9, AD-10, AD-12 |
 | marker | `env.FACTORY_SETTINGS_MARKER` = launch nonce | The `SessionStart` check that ends sessions started without Factory settings (AD-1) |
 | `env.ANTHROPIC_BASE_URL`, `apiKeyHelper` | the User's `env` block or `apiKeyHelper` in `~/.claude/settings.json`, when it names one | A User who points Claude Code at another endpoint, such as a local proxy, keeps it in that file. The Agents inherit the base URL, and `apiKeyHelper` (`bin/claude-key`) prints the key from the same file at request time, so no secret is copied (AD-15) |
 

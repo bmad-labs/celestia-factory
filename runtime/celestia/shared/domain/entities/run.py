@@ -16,28 +16,35 @@ RUNNER = "runner"
 STATE_MOVE_INVALID = "CF302"
 NOT_OWNER = "CF303"
 
-# AD-11: the writer of each target state, a Role value or the runner. A key is `(from, to)`, and `None`
-# is a Story with no run yet.
-RUN_STATE_MOVES: dict[tuple[RunState | None, RunState], str] = {
-    (None, RunState.CLAIMED): "delivery-manager",
-    (RunState.CLAIMED, RunState.BUILDING): "dev",
-    (RunState.CLAIMED, RunState.PARKED): "delivery-manager",
-    (RunState.BUILDING, RunState.VALIDATING): "validator",
-    (RunState.BUILDING, RunState.PARKED): "delivery-manager",
-    (RunState.BUILDING, RunState.CLAIMED): "delivery-manager",
-    (RunState.VALIDATING, RunState.REVIEWING): "review-lead",
-    (RunState.VALIDATING, RunState.PARKED): "delivery-manager",
-    (RunState.VALIDATING, RunState.CLAIMED): "delivery-manager",
-    (RunState.REVIEWING, RunState.GRADING): RUNNER,
-    (RunState.REVIEWING, RunState.PARKED): "delivery-manager",
-    (RunState.REVIEWING, RunState.CLAIMED): "delivery-manager",
-    (RunState.GRADING, RunState.MERGING): RUNNER,
-    (RunState.GRADING, RunState.PARKED): "delivery-manager",
-    (RunState.GRADING, RunState.CLAIMED): "delivery-manager",
-    (RunState.PARKED, RunState.CLAIMED): "delivery-manager",
-    (RunState.PARKED, RunState.MERGING): RUNNER,
-    (RunState.MERGING, RunState.MERGED): RUNNER,
-    (RunState.MERGING, RunState.CLAIMED): "delivery-manager",
+# AD-11: the writers of each target state, Role values or the runner. A key is `(from, to)`, and `None`
+# is a Story with no run yet. A target two writers own names both: the Dev Agent boots `building`, and
+# the runner writes it for a fix-loop head the Dev pushed without the move (AD-6 `:236`, R21).
+RUN_STATE_MOVES: dict[tuple[RunState | None, RunState], frozenset[str]] = {
+    (None, RunState.CLAIMED): frozenset({"delivery-manager"}),
+    (RunState.CLAIMED, RunState.BUILDING): frozenset({"dev", RUNNER}),
+    (RunState.CLAIMED, RunState.PARKED): frozenset({"delivery-manager", RUNNER}),
+    (RunState.BUILDING, RunState.VALIDATING): frozenset({"validator"}),
+    (RunState.BUILDING, RunState.PARKED): frozenset({"delivery-manager"}),
+    (RunState.BUILDING, RunState.CLAIMED): frozenset({"delivery-manager"}),
+    (RunState.VALIDATING, RunState.REVIEWING): frozenset({"review-lead"}),
+    (RunState.VALIDATING, RunState.PARKED): frozenset({"delivery-manager"}),
+    (RunState.VALIDATING, RunState.CLAIMED): frozenset({"delivery-manager"}),
+    (RunState.REVIEWING, RunState.GRADING): frozenset({RUNNER}),
+    (RunState.REVIEWING, RunState.PARKED): frozenset({"delivery-manager"}),
+    (RunState.REVIEWING, RunState.CLAIMED): frozenset({"delivery-manager"}),
+    (RunState.GRADING, RunState.MERGING): frozenset({RUNNER}),
+    (RunState.GRADING, RunState.PARKED): frozenset({"delivery-manager"}),
+    (RunState.GRADING, RunState.CLAIMED): frozenset({"delivery-manager"}),
+    (RunState.PARKED, RunState.CLAIMED): frozenset({"delivery-manager"}),
+    (RunState.PARKED, RunState.MERGING): frozenset({RUNNER}),
+    (RunState.MERGING, RunState.MERGED): frozenset({RUNNER}),
+    (RunState.CLAIMED, RunState.MERGED): frozenset({RUNNER}),
+    (RunState.BUILDING, RunState.MERGED): frozenset({RUNNER}),
+    (RunState.VALIDATING, RunState.MERGED): frozenset({RUNNER}),
+    (RunState.REVIEWING, RunState.MERGED): frozenset({RUNNER}),
+    (RunState.GRADING, RunState.MERGED): frozenset({RUNNER}),
+    (RunState.PARKED, RunState.MERGED): frozenset({RUNNER}),
+    (RunState.MERGING, RunState.CLAIMED): frozenset({"delivery-manager"}),
 }
 
 # FR-8: a re-dispatch after a failed build or validation is one Lab loop; a send-back or a Bronze grade
@@ -103,10 +110,10 @@ class Run:
 
     def move(self, to: RunState, role: str, lab_id: str | None = None) -> Run:
         """This run after the move; the canon table decides the move and the writer that owns it."""
-        writer = RUN_STATE_MOVES.get((self.state, to))
-        if writer is None:
+        writers = RUN_STATE_MOVES.get((self.state, to))
+        if writers is None:
             raise RunMoveRefused(STATE_MOVE_INVALID)
-        if writer != str(role):
+        if str(role) not in writers:
             raise RunMoveRefused(NOT_OWNER)
         lab_loop, review_cycle = self.cycles()
         return replace(

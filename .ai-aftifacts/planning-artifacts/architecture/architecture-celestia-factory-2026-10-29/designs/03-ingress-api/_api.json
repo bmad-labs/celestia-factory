@@ -3625,7 +3625,7 @@
       "validator"
     ],
     "requirements": "AD-8, AD-14",
-    "description": "Push your own worktree branch to GitHub with the Factory identity.",
+    "description": "Push your own worktree branch to GitHub with the Factory identity, and write one branch.pushed record.",
     "input": {
       "type": "object",
       "properties": {

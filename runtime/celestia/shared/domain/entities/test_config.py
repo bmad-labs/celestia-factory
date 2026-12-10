@@ -1,4 +1,5 @@
 import dataclasses
+import importlib
 from types import MappingProxyType
 
 import pytest
@@ -6,6 +7,7 @@ import pytest
 from celestia.shared.domain.entities.config import (
     Profile,
     TermSet,
+    TimeoutSettings,
     name_of,
     pronouns_are_valid,
     pronouns_of,
@@ -317,3 +319,43 @@ def test_should_ignore_an_unknown_field_when_a_registry_document_holds_one():
 
     # Assert
     assert result == Profile(**PROFILE_DOCUMENT)
+
+
+def test_should_load_the_obligation_waits_when_timeouts_omits_them(tmp_path):
+    # Arrange
+    # The domain import guard forbids a static import from `shared/config`, so this test loads the
+    # real loader through importlib and still exercises the document merge.
+    fakes = importlib.import_module("celestia.shared.config.fakes")
+    loader = importlib.import_module("celestia.shared.config.load_config")
+    validator_module = importlib.import_module("celestia.shared.api.impl.jsonschema_validator")
+    config_directory = fakes.install_config(tmp_path / "config", "node")
+    validator = validator_module.JsonschemaValidator()
+
+    # Act
+    without = loader.load_config(config_directory, validator).factory.timeouts
+    with (config_directory / "factory.toml").open("a", encoding="utf-8") as file:
+        file.write("\n[timeouts]\nitem_outcome_wait_min = 4\n")
+    partial = loader.load_config(config_directory, validator).factory.timeouts
+
+    # Assert
+    assert _obligation_waits(without) == (10, 10, 10, 3, 30, 10, 30, 2, 30, 10, 15, 10, 10, 2)
+    assert _obligation_waits(partial) == (4, 10, 10, 3, 30, 10, 30, 2, 30, 10, 15, 10, 10, 2)
+
+
+def _obligation_waits(timeouts: TimeoutSettings) -> tuple[int, ...]:
+    return (
+        timeouts.item_outcome_wait_min,
+        timeouts.review_wait_min,
+        timeouts.build_result_wait_min,
+        timeouts.dispatch_refusal_loops,
+        timeouts.review_verdict_wait_min,
+        timeouts.grade_wait_min,
+        timeouts.parked_wait_min,
+        timeouts.rering_cap,
+        timeouts.escalate_after_min,
+        timeouts.claim_wait_min,
+        timeouts.plan_wait_min,
+        timeouts.deaf_wake_min,
+        timeouts.blocked_session_restart_min,
+        timeouts.session_restart_cap,
+    )

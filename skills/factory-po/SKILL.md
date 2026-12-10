@@ -150,10 +150,14 @@ Story entry carries these fields:
 | `kind` | yes | `feature`, `fix` or `setup` |
 | `depends_on` | yes | the Factory Story ids it needs; `[]` for none |
 | `touches` | yes | repo-relative path globs |
+| `dependencies` | no | packages the Story adds, runtime and dev, by package name alone (no version) |
 | `blueprint_refs` | yes | at least one `{doc, anchor, sha256}` entry |
 
-A Story entry has no optional field, and no other field is allowed. `approved_by` is the one optional
-field of a work unit: leave it out until the User approves the unit.
+`dependencies` is the one optional field of a Story entry; no other field is allowed. `approved_by` is
+the one optional field of a work unit: leave it out until the User approves the unit.
+
+List every package the Story adds, runtime and dev, by its package name alone, without a version. A
+tool you name in the Plan PR's gaps belongs here.
 
 These rules make the plan read on the first try:
 
@@ -340,13 +344,24 @@ stories:
         sha256: 4d6f8a0c2e4a6c8e0a2c4e6a8c0e2a4c6e8a0c2e4a6c8e0a2c4e6a8c0e2a4c6e
 ```
 
+Every `kind: feature` or `kind: fix` Story of a work unit lists every `kind: setup` Story of the same unit in
+`depends_on`. A Setup merge moves `staging` through the `main` → `staging` sync, and that move voids the
+grade of every open Story PR of that unit (AD-16 `stale-base`, `CF402`), so the Lab rebases and grades
+again. The wait is short: the sync writes a merged setup Story's status-only `done` (Story 9.16), and
+Story 9.26 keeps that sync from stopping on a Ticket Tree path.
+
+A Story that depends on another is listed after it: `plan_check` refuses a plan that lists a dependency
+later (`CF610`). A fix Story sits at the front of its unit, after the Stories it depends on (setup or
+feature), and before the unit's other feature Stories.
+
 A setup Story's PR targets `main`, never `staging`. The Dev Agent that runs the setup Story opens it with
 `celestia pr open`, `kind: setup` and `story_id`; only a Dev Agent may open that kind
 (`PR_KIND_ROLES["setup"] = (Role.DEV,)`). The PR kind picks the base, so no one chooses it. Only the User
 merges a setup PR.
 
-The `main` → `staging` sync does not write a merged setup Story's status-only `done` commit yet. Until it
-does, a merged setup Story stays `in-review`: do not tell the User it is done.
+The `main` → `staging` sync writes a merged setup Story's status-only `done` (Story 9.16). Until that sync
+runs, the spec on `main` keeps its pre-build status, the Dev's `in-review` flip stays uncommitted in its
+worktree (Story 9.26), and the run stays `in-review`: do not tell the User it is done.
 
 ### Fix Stories first
 
@@ -354,10 +369,10 @@ A readiness drop is a repo that got worse after a merge. The Delivery Manager as
 the User is not asked (FR-32). Read the drop with `celestia records tail --record readiness --n 1`: it
 names `previous`, the new `grade`, the `merge_pr` and `failed_checks`.
 
-1. Write one Story with `kind: fix`. Put it at the front of the `stories` list, before every planned
-   Story, so the Factory works on it next.
-2. Give it `depends_on: []` unless the fix needs another Story first, and `touches` globs that name the
-   paths the failed check is about.
+1. Write one Story with `kind: fix`. Put it after the Stories it depends on (setup or feature), and before
+   the unit's other feature Stories, so the Factory works on it next.
+2. Give it `depends_on` naming that unit's Setup Stories, plus any other Story it needs first, and `touches`
+   globs that name the paths the failed check is about.
 3. Make the title say what to restore: the failed check and the grade it costs. A `ci-green` drop that
    names a failing `factory-quality/tests` run gets a title about that failing test; a
    `holdouts-on-staging` drop gets a title about the `scenario_id` in the newest
@@ -373,12 +388,14 @@ names `previous`, the new `grade`, the `merge_pr` and `failed_checks`.
 
 An issue the User filed against a Release reaches you the same way, from the Delivery Manager, and it is
 the User's problem to describe, never a fix to drive (FR-14). Read the ask: the issue number, its title,
-its URL and the head of its body. Write one Story with `kind: fix` in the current work unit, at the front
-of that unit's Stories, and title it `fix: <issue title> (#<n>)`, with the issue title in the User's own
-words. Keep the suffix exactly `(#<n>)`: the Delivery Manager recovers the issue number from it to report
-the merge, so never reword or move it. Give it `depends_on: []` unless the fix needs another Story
-first, and `touches` globs that name the paths the problem is about. Open the Plan PR as below; its body
-names the issue number and what the Story changes, in one line, and writes no closing keyword such as
+its URL and the head of its body. Write one Story with `kind: fix` in the current work unit, after the
+Stories it depends on (setup or feature) and before its other feature Stories, and title it
+`fix: <issue title> (#<n>)`, with the issue title in the User's own words. Keep the suffix exactly
+`(#<n>)`: the Delivery Manager recovers the issue number from it to report the merge, so never reword or
+move it. Give it `depends_on` naming that unit's Setup Stories, plus any other Story it needs first, and
+`touches` globs that name the paths the problem is about. Open the Plan PR as below; its body names the issue
+number and what the Story changes, in
+one line, and writes no closing keyword such as
 `Closes #<n>`, because the issue stays open for the User to close. The PR stays inside the approved work
 unit, so the Review Lead's `approve` verdict merges it and no Decision Record is needed. The Story then
 runs through the normal Lab loop. Never close the User's issue: the User does.
@@ -412,7 +429,9 @@ Write the body in two parts:
 
 - `summary`: what you understood, in plain words. One short paragraph.
 - `body`: the question first, under `**The question**`, then the gaps you found as one list. The
-  question names every work unit, its `path` and where `bmad-spec` comes from, and every Story.
+  question names every work unit, its `path` and where `bmad-spec` comes from, and every Story. When the
+  plan holds Setup Stories, say beside the Story list that the feature Stories wait for the setup Stories,
+  never that the setup Stories do not block them.
 
 The runner adds two parts. The spec part names the `path` of every work unit this PR adds, and where
 `bmad-spec` comes from: `.claude/skills/bmad-spec/` in the product repo, or, when BMAD is not
@@ -632,6 +651,17 @@ Every commit you make in your worktree ends with two trailers:
     git commit --trailer "Factory-Agent: $FACTORY_AGENT_ID" --trailer "Factory-Role: po"
 
 `FACTORY_AGENT_ID` is your fixed id. Never write another Agent's id, and add no `Co-authored-by` trailer.
+
+## End every turn with an outcome
+
+Every turn ends with a step you chose: a `SendMessage` to the Agent who should act, a `celestia` write
+(a run move, a push, a request, a Help Request, an Escalation, a decision, a handover, a PR, a comment,
+an issue, a holdout result, a review verdict, a wiki write), or `celestia turn done --reason "<why>"` when
+nothing comes next.
+
+Never ask the User in your pane; the User reads only GitHub.
+
+Do not end a turn by saying you are waiting for someone you have not asked.
 
 ## Commands
 

@@ -4,7 +4,7 @@
 | --- | --- |
 | Method | `agent.push` |
 | Command | `celestia push` (JSON on stdin; `celestia push --help` prints this contract) |
-| Description | Push your own worktree branch to GitHub with the Factory identity. |
+| Description | Push your own worktree branch to GitHub with the Factory identity, and write one branch.pushed record. |
 | Group | github |
 | Called by | every Role |
 | Handled by | `github_writes` · `GithubWritesController` → `PushOwnBranchUseCase` |

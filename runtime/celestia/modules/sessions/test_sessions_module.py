@@ -1,5 +1,7 @@
 from celestia.modules.sessions.sessions_controller import SessionsController
 from celestia.modules.sessions.sessions_module import rpc_methods, timer_entries
+from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.types.caller import Caller
 
 
 class FakeRegisterStart:
@@ -94,11 +96,46 @@ class FakeEpicRestart:
         self.calls += 1
 
 
+class FakeAnswer:
+    def __init__(self, data):
+        self._data = data
+
+    def to_data(self):
+        return self._data
+
+
+class FakeCheckTurn:
+    def __init__(self):
+        self.requests = []
+
+    def execute(self, request):
+        self.requests.append(request)
+        return FakeAnswer("turn-check")
+
+
+class FakeEndTurn:
+    def __init__(self):
+        self.requests = []
+
+    def execute(self, request):
+        self.requests.append(request)
+        return FakeAnswer("turn-done")
+
+
+class FakeNoteOutcome:
+    def __init__(self):
+        self.calls = []
+
+    def execute(self, caller, method):
+        self.calls.append((caller, method))
+
+
 def _controller():
     register, refresh, recover = FakeRegisterStart(), FakeRefresh(), FakeRecoverAfterSleep()
     advance_stop, final_save = FakeAdvanceStop(), FakeConfirmFinalSave()
     count_compaction, restart = FakeCountCompaction(), FakeRestartOnSignal()
     compact_session, epic_restart = FakeCompactSession(), FakeEpicRestart()
+    check_turn, end_turn, note_outcome = FakeCheckTurn(), FakeEndTurn(), FakeNoteOutcome()
     return (
         SessionsController(
             register,
@@ -110,6 +147,9 @@ def _controller():
             restart,
             compact_session,
             epic_restart,
+            check_turn=check_turn,
+            end_turn=end_turn,
+            note_outcome=note_outcome,
         ),
         register,
         refresh,
@@ -120,10 +160,13 @@ def _controller():
         restart,
         compact_session,
         epic_restart,
+        check_turn,
+        end_turn,
+        note_outcome,
     )
 
 
-def test_should_hold_the_session_start_compaction_and_final_save_methods_when_the_module_is_read():
+def test_should_hold_the_hook_and_agent_methods_when_the_module_is_read():
     # Arrange
     controller, *_ = _controller()
 
@@ -131,7 +174,50 @@ def test_should_hold_the_session_start_compaction_and_final_save_methods_when_th
     methods = rpc_methods(controller)
 
     # Assert
-    assert list(methods) == ["hook.session-start", "hook.pre-compact", "agent.final-save"]
+    assert list(methods) == [
+        "hook.session-start",
+        "hook.pre-compact",
+        "hook.turn-check",
+        "agent.final-save",
+        "agent.turn.done",
+    ]
+
+
+def test_should_pass_the_turn_check_to_its_use_case_when_the_hook_calls_it():
+    # Arrange
+    controller, *_, check_turn, _end_turn, _note = _controller()
+    caller, params = Caller("delivery-manager", Role.DELIVERY_MANAGER, "s-dm"), {"session_id": "s-dm"}
+
+    # Act
+    rpc_methods(controller)["hook.turn-check"](caller, params)
+
+    # Assert
+    assert [request.session_id for request in check_turn.requests] == ["s-dm"]
+
+
+def test_should_pass_the_end_turn_call_to_its_use_case_when_turn_done_runs():
+    # Arrange
+    controller, *_, _check, end_turn, _note = _controller()
+    caller = Caller("delivery-manager", Role.DELIVERY_MANAGER, "s-dm")
+    params = {"request_id": "delivery-manager:turn:0001", "reason": "nothing comes next"}
+
+    # Act
+    rpc_methods(controller)["agent.turn.done"](caller, params)
+
+    # Assert
+    assert [request.request_id for request in end_turn.requests] == ["delivery-manager:turn:0001"]
+
+
+def test_should_mark_the_outcome_on_the_caller_when_the_transport_callback_runs():
+    # Arrange
+    controller, *_, note_outcome = _controller()
+    caller = Caller("delivery-manager", Role.DELIVERY_MANAGER, "s-dm")
+
+    # Act
+    controller.note_outcome(caller, "agent.push")
+
+    # Assert
+    assert note_outcome.calls == [(caller, "agent.push")]
 
 
 def test_should_run_the_stop_entry_first_and_the_restart_last_when_the_module_is_read():
@@ -194,7 +280,8 @@ def test_should_advance_the_stop_when_the_stop_entry_runs():
 
 def test_should_advance_every_compaction_step_when_the_compact_entry_runs():
     # Arrange
-    controller, *_, compact_session, _epic_restart = _controller()
+    items = _controller()
+    controller, compact_session = items[0], items[8]
     run = timer_entries(controller)["tick"]["sessions.compact-sessions"]
 
     # Act
@@ -207,7 +294,8 @@ def test_should_advance_every_compaction_step_when_the_compact_entry_runs():
 
 def test_should_retry_the_pending_epic_restarts_when_the_loop_entry_runs():
     # Arrange
-    controller, *_, epic_restart = _controller()
+    items = _controller()
+    controller, epic_restart = items[0], items[9]
     run = timer_entries(controller)["loop"]["sessions.epic-restart"]
 
     # Act
@@ -220,7 +308,8 @@ def test_should_retry_the_pending_epic_restarts_when_the_loop_entry_runs():
 
 def test_should_restart_the_due_sessions_when_the_restart_entry_runs():
     # Arrange
-    controller, *_, restart, _compact_session, _epic_restart = _controller()
+    items = _controller()
+    controller, restart = items[0], items[7]
     run = timer_entries(controller)["tick"]["sessions.restart-on-signal"]
 
     # Act

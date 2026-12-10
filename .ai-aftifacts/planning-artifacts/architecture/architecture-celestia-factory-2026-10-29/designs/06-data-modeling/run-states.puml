@@ -17,7 +17,7 @@ building --> parked : blocked on the User,\npaused, or Escalation open
 validating --> reviewing : CI green, criteria and\nholdouts pass (Review Lead)
 validating --> claimed : validation failed\n(Lab loop)
 validating --> parked : Escalation open
-claimed --> parked : Escalation open
+claimed --> parked : Escalation open, or dispatch refused (runner)
 reviewing --> grading : approve, threads agreed\n(runner)
 reviewing --> claimed : send-back\n(Review Cycle)
 reviewing --> parked : Escalation open

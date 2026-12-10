@@ -23,6 +23,28 @@ def is_live(session: Session, locks: SessionLockApi, process: ProcessApi) -> boo
     return command is not None and f"--session-id {session.session_id}" in command
 
 
+def live_lab_dev(
+    sessions: Iterable[Session],
+    agent_id: str,
+    locks: SessionLockApi,
+    process: ProcessApi,
+) -> Session | None:
+    """The live Dev Agent of this Lab, whatever Story it holds, or None.
+
+    A Lab runs one Dev session, so a dispatch into a Lab whose Dev is still live would start a second
+    session under the same name, and the launch would refuse it after the dispatch had already made a
+    worktree. The caller refuses before any git step instead.
+    """
+    return next(
+        (
+            session
+            for session in sessions
+            if session.agent_id == agent_id and is_live(session, locks, process)
+        ),
+        None,
+    )
+
+
 def live_dev_session(
     sessions: Iterable[Session],
     story_id: str,
@@ -43,6 +65,31 @@ def live_dev_session(
             for session in sessions
             if session.agent_id == agent_id
             and session.story_id in (None, story_id)
+            and is_live(session, locks, process)
+        ),
+        None,
+    )
+
+
+def live_story_dev(
+    sessions: Iterable[Session],
+    story_id: str,
+    agent_id: str,
+    locks: SessionLockApi,
+    process: ProcessApi,
+) -> Session | None:
+    """The live Dev Agent whose entry names this Story, or None.
+
+    A read reasons about one Story, so an entry with no `story_id` is not its Dev: stopping that session
+    would take the Lab's Dev off another Story. The dispatch guard keeps `live_dev_session`'s wider
+    answer; only the read and its stop use this rule (R1-15-3).
+    """
+    return next(
+        (
+            session
+            for session in sessions
+            if session.agent_id == agent_id
+            and session.story_id == story_id
             and is_live(session, locks, process)
         ),
         None,

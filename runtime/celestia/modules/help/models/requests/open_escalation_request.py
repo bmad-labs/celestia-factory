@@ -27,6 +27,7 @@ class OpenEscalationRequest:
     pr: int | None = None
     sha: str | None = None
     help_id: str | None = None
+    issue: int | None = None
 
     @classmethod
     def from_params(cls, params: dict[str, Any], caller: Caller) -> OpenEscalationRequest:

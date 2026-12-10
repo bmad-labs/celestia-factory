@@ -9,6 +9,7 @@ end box
 box "runner — delivery, metering, publishing, sessions" #E8F5E9
     participant "DeliveryController" as DC
     participant "ExecuteRequest\nUseCase" as ER
+    participant "SyncStaging\nHandler" as SSH
     participant "after-merge\ncommands" as AFTER
 end box
 box "Shared domain" #F3E5F5
@@ -73,7 +74,7 @@ ER -> REPO : append run.state-changed grading→merging
 activate REPO $DB
 REPO --> ER : ok
 deactivate REPO
-ER -> RULES : Gold, or Silver + Decision Record at the graded SHA?\nstaging moved since the grade only by done lines or the wiki path?
+ER -> RULES : Gold, or Silver + Decision Record at the graded SHA?\nstaging moved since the grade only by done lines, the wiki path, or Ticket Tree files (a Story PR)?
 activate RULES $SVC
 RULES --> ER : yes
 deactivate RULES
@@ -111,4 +112,12 @@ deactivate ER
 deactivate DC
 DM -> GH : celestia board status {1-2, Merged}
 deactivate DM
+
+== main → staging sync (a setup Story) ==
+note over SSH : Trigger: `main` moved (D21), or `celestia request sync-staging`; not this merge
+SSH -> REPO : append run.state-changed …→merged (a setup Story only)
+activate REPO $DB
+REPO --> SSH : ok
+deactivate REPO
+note right of SSH : After the same sync wrote the Story's status-only `done`; one record per merged Setup PR (AD-7, R14)
 @enduml

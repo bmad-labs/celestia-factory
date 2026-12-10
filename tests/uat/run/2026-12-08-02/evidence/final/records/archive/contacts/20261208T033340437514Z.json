@@ -1,0 +1,36 @@
+{
+  "updated_at": "2026-12-08T03:09:13Z",
+  "updated_by": "runner",
+  "may_message": {
+    "architect": [
+      "po",
+      "delivery-manager",
+      "review-lead",
+      "operations-director"
+    ],
+    "delivery-manager": [
+      "po",
+      "architect",
+      "review-lead",
+      "operations-director"
+    ],
+    "operations-director": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "review-lead"
+    ],
+    "po": [
+      "architect",
+      "delivery-manager",
+      "review-lead",
+      "operations-director"
+    ],
+    "review-lead": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "operations-director"
+    ]
+  }
+}

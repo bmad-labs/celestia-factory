@@ -1,0 +1,526 @@
+<!doctype html>
+<!--
+  Review pack — Story 9.17 board and Escalation docs, 2026-12-07.
+  Built from .agents/skills/bmad-leader/assets/review-pack.template.html.
+  Diagrams are ASCII inside <pre>: the running model is DeepSeek V4.1, not Opus 5.5
+  (references/review-pack.md, "Diagram rules").
+  Three detail clauses and one checked clause with no edit, so no card carries the
+  "your decision" badge and no review row has a select.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Story 9.17 board and Escalation docs — review pack</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1160px; padding: 40px 24px 90px;
+         font: 15.5px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+         color: #1c1c1c; background: #fcfcfb; }
+  header { border-bottom: 2px solid #1c1c1c; padding-bottom: 16px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.015em; }
+  h2 { font-size: 20px; margin: 54px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #ddd; }
+  h3 { font-size: 16.5px; margin: 28px 0 6px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 6px 0 16px; padding-left: 24px; }
+  li { margin-bottom: 6px; }
+  .meta { color: #5d5d5d; font-size: 13.5px; }
+  .badge { display: inline-block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+           padding: 2px 8px; border-radius: 999px; border: 1px solid; margin-left: 8px; vertical-align: 3px; }
+  .badge.done { color: #0a7d32; border-color: #0a7d32; background: #eef7f0; }
+  .badge.open { color: #8a6a00; border-color: #8a6a00; background: #faf5e6; }
+  .badge.need { color: #8a2b00; border-color: #8a2b00; background: #fdf0e8; }
+  .v-ok { color: #0a7d32; font-weight: 600; }
+  .v-watch { color: #8a2b00; font-weight: 600; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+         font-size: 12.5px; background: #f1f1ee; padding: 1px 4px; border-radius: 4px; }
+  pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px; line-height: 1.45; background: #fff; border: 1px solid #e3e3e0;
+        border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 8px 0 14px; }
+  .del { color: #b3122b; }
+  .add { color: #0a7d32; }
+  .chg { color: #7a5800; }
+  .note { color: #6b6b6b; }
+  strong.hl { background: #fbf3cf; padding: 0 2px; }
+  .nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; margin: 18px 0 0; }
+  .nav a { color: #1a4f8a; text-decoration: none; }
+  .nav a:hover { text-decoration: underline; }
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; margin: 14px 0 0; font-size: 13px;
+            background: #fff; border: 1px solid #e3e3e0; border-radius: 8px; padding: 10px 14px; }
+  .card { background: #fff; border: 1px solid #e3e3e0; border-radius: 10px; padding: 18px 20px;
+          margin: 16px 0; }
+  .card h3 { margin-top: 0; }
+  .card dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; margin: 10px 0 0; }
+  .card dt { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #6f6f6f;
+             padding-top: 2px; }
+  .card dd { margin: 0 0 6px; }
+  .card .diagram { margin: 14px 0 0; }
+  .card .pair pre { font-size: 11.5px; padding: 10px 12px; }
+  .review { display: flex; gap: 22px; align-items: center; flex-wrap: wrap;
+            border-top: 1px solid #ececea; margin-top: 14px; padding-top: 11px; font-size: 13px; }
+  .review label { display: flex; gap: 7px; align-items: center; }
+  .review input[type="checkbox"] { width: 15px; height: 15px; accent-color: #0a7d32; }
+  .progress { font-size: 13.5px; color: #4a4a4a; margin: 2px 0 0; }
+  .scroll { overflow-x: auto; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 11px; border-bottom: 1px solid #ececea; }
+  th { background: #f4f4f1; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: #4a4a4a; }
+  tbody tr:last-child td { border-bottom: none; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0 20px; }
+  .pair pre { margin: 0; min-width: 0; }
+  .label { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #6f6f6f;
+           margin: 0 0 5px; }
+  .term { border-bottom: 1px dotted #8a8a8a; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tip); position: absolute; left: 0; top: 1.55em; z-index: 20;
+    width: max-content; max-width: 330px; white-space: normal;
+    background: #23231f; color: #f6f6f2; font-size: 12.5px; line-height: 1.45;
+    padding: 8px 10px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .term:hover::before, .term:focus::before {
+    content: ""; position: absolute; left: 10px; top: 1.05em; z-index: 21;
+    border: 6px solid transparent; border-bottom-color: #23231f; }
+  table .term:hover::after { left: auto; right: 0; }
+  details { margin: 18px 0; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; padding: 0 16px; }
+  summary { cursor: pointer; padding: 13px 0; font-weight: 600; font-size: 14px; }
+  details[open] summary { border-bottom: 1px solid #ececea; margin-bottom: 14px; }
+  footer { margin-top: 50px; padding-top: 14px; border-top: 1px solid #ddd; font-size: 12px; color: #777; }
+  @media print { body { background: #fff; } .nav { display: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Story 9.17 board and Escalation docs</h1>
+  <p class="meta">Celestia Factory · 2026-12-07 · 4 clauses (3 edits, 1 checked with no edit) · source tree <code>8f6a00d2</code></p>
+  <nav class="nav">
+    <a href="#overview">Overview</a>
+    <a href="#purpose">Purpose</a>
+    <a href="#clauses">Clauses</a>
+    <a href="#documents">Document-only changes</a>
+    <a href="#impact">Impact</a>
+    <a href="#process">Process before and after</a>
+    <a href="#enables">What it enables</a>
+    <a href="#decisions">Decisions</a>
+    <a href="#appendix">Full clause list</a>
+  </nav>
+  <div class="legend">
+    <span><b class="del">red</b> — before only, removed</span>
+    <span><b class="add">green</b> — after only, added</span>
+    <span><b class="chg">amber</b> — changed in place</span>
+    <span><strong class="hl">highlighted</strong> — the deciding fact</span>
+    <span><span class="badge open">detail</span> — an edit already decided; no answer needed</span>
+    <span><b class="v-ok">green word</b> / <b class="v-watch">amber word</b> — no effect / effect, in the Impact table</span>
+  </div>
+</header>
+
+<h2 id="overview">1. Overview</h2>
+<table>
+  <tbody>
+    <tr><td style="width:170px"><b>Scope</b></td><td><b>4 clauses</b>: 0 approval, 3 detail, 1 no edit. <b>0 applied</b>, <b>3 proposed</b>.</td></tr>
+    <tr><td><b>Reason</b></td><td>Story 9.17 reads the <span class="term" data-tip="The owner of the GitHub Projects v2 board. RD-7: a setting, default the User's login.">board owner</span> from <code>board_owner</code>, stops the board sync when the number is <code>0</code>, and reuses one Silver Escalation issue across SHAs. Three design lines and one record description do not say so.</td></tr>
+    <tr><td><b>Effect on the user's work</b></td><td><b class="v-ok">No change.</b> Same commands, same court, same GitHub surface. RD-7, RD-13, AC 2 and AC 5 decide every behavior.</td></tr>
+    <tr><td><b>Status</b></td><td>C1–C3 <span class="badge open">detail, no answer needed</span> · C4 <span class="badge done">checked, no edit</span></td></tr>
+  </tbody>
+</table>
+
+<h2 id="purpose">2. Purpose</h2>
+
+<p>The design documents are read as <span class="term" data-tip="The design package is the build contract. Agents follow it as their task description.">instructions</span> by three readers:</p>
+<ul>
+  <li>the <b><span class="term" data-tip="The Agent that writes the product's code from these documents.">builder Agent</span></b>, which decides what to implement and what to leave alone;</li>
+  <li>the <b><span class="term" data-tip="The Agent that picks the next Story to build and tracks each Epic's progress.">planner Agent</span></b>, which plans the next Story;</li>
+  <li>the <b>tests</b>, which check what a sentence promises.</li>
+</ul>
+
+<p>A missing sentence causes one fault: the reader has <b>no answer</b> and must infer one. Two readers infer differently.</p>
+
+<table>
+  <thead><tr><th style="width:220px">Fault</th><th>Consequence</th><th style="width:320px">Case in this batch</th></tr></thead>
+  <tbody>
+    <tr><td><b>A command names the wrong owner</b></td>
+        <td>The builder writes <code>--owner &lt;user login&gt;</code>. On an org-owned repo GitHub answers <code>Could not resolve to a ProjectV2 … (user.projectV2)</code>.</td>
+        <td>C1: <code>github.md:42-44</code> read <code>--owner &lt;login&gt;</code>; that is the R1 failure in run <code>2026-12-06-03</code>.</td></tr>
+    <tr><td><b>A row names no off switch</b></td>
+        <td>The reader sees a sync that always runs, so the <code>board:sync</code> health problem repeats on every loop.</td>
+        <td>C2: the <code>SyncBoardCommand</code> row names one condition and no <code>0</code>.</td></tr>
+    <tr><td><b>A record shape is silent on a shared number</b></td>
+        <td>A reader rebuilds one issue per SHA: three issues, three answers, one PR (R22).</td>
+        <td>C3: <code>escalation.opened</code> reads one record as one new issue.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="clauses">3. Clauses</h2>
+
+<p class="progress">Reviewed <span id="reviewed">0</span> of 3</p>
+
+<div class="card" id="item-c1">
+  <h3>3.1 The board rows read <code>--owner &lt;board_owner&gt;</code> <span class="badge open">clause C1</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>04-egress-api/github.md:42-44</code> pass <span class="del"><code>--owner &lt;login&gt;</code></span> in four command spans. For an org-owned repo the setting is the org, so the row names the wrong owner.</dd>
+    <dt>After</dt><dd><span class="add"><code>--owner &lt;board_owner&gt;</code></span> in the same four spans. No other cell changes.</dd>
+    <dt>Reason</dt><dd><strong class="hl">RD-7 already makes the owner a setting</strong> (<code>reliability-decisions.md:77-80</code>), <code>configuration.md:23</code> already defines it, and <code>factory-config.schema.json:52-59</code> already carries both keys. Only the egress table lags.</dd>
+    <dt>Observed by</dt><dd><b>The builder</b>, who copies the command from this table, and <b>the User</b>, who sets <code>board_owner</code> for an org repo.</dd>
+    <dt>Boundary</dt><dd>RD-7; AC 5 (<code>epics.md:2615-2617</code>); AD-14 Progress Board line (<code>ARCHITECTURE-SPINE.md:408</code>).</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>github.md — board rows
+
+gh project view  &lt;n&gt;
+  <span class="del">--owner &lt;login&gt;</span>
+gh project field-list &lt;n&gt;
+  <span class="del">--owner &lt;login&gt;</span>
+gh project field-create &lt;n&gt;
+  <span class="del">--owner &lt;login&gt;</span>
+gh project item-add &lt;n&gt;
+  <span class="del">--owner &lt;login&gt;</span>
+
+repo belongs to org "bmad-labs"
+  → owner = the User
+  → <span class="del">user.projectV2: not found</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>github.md — board rows
+
+gh project view  &lt;n&gt;
+  <span class="add">--owner &lt;board_owner&gt;</span>
+gh project field-list &lt;n&gt;
+  <span class="add">--owner &lt;board_owner&gt;</span>
+gh project field-create &lt;n&gt;
+  <span class="add">--owner &lt;board_owner&gt;</span>
+gh project item-add &lt;n&gt;
+  <span class="add">--owner &lt;board_owner&gt;</span>
+
+repo belongs to org "bmad-labs"
+  → owner = "bmad-labs"
+  → <span class="add">organization.projectV2</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c1-done"> Reviewed</label>
+    <span>Decision <span class="badge open">detail — no answer needed</span></span>
+  </div>
+</div>
+
+<div class="card" id="item-c2">
+  <h3>3.2 The board sync row names the <code>0</code> skip <span class="badge open">clause C2</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>01-project-structure/modules.md:229</code> opens the <code>Does</code> cell with <span class="del">"Logic in handler: only when <code>board.json</code> is absent or its <code>synced_at</code> is older …"</span>. It names one condition.</dd>
+    <dt>After</dt><dd><span class="add">"Logic in handler and use case: nothing when <code>board_project_number</code> is <code>0</code> — no board runs, no board call is made and <code>board:sync</code> is cleared (RD-13); else only when …"</span>. The rest of the cell is unchanged.</dd>
+    <dt>Reason</dt><dd><strong class="hl">RD-13 states the skip</strong> (<code>reliability-decisions.md:125-128</code>) and AD-14 repeats it (<code>:408</code>). <code>SyncBoardUseCase.execute</code> has two answers today, <code>board-current</code> and <code>board-synced</code>, and no third.</dd>
+    <dt>Observed by</dt><dd><b>The builder</b>, who reads this row as the sync's trigger, and <b>the planner</b>, who checks that a Story's behavior has a design line.</dd>
+    <dt>Boundary</dt><dd>RD-13; AC 5; AD-14.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>loop tick
+  │
+  ▼
+SyncBoardUseCase.execute
+  │
+  ├─ board behind? ── no ──▶ board-current
+  │
+  └─ yes ──▶ SyncBoardCommand
+                │
+                ▼
+             gh project … 4 writes
+
+project_number = 0
+  → <span class="del">same path runs</span>
+  → <span class="del">board:sync opens again</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>loop tick
+  │
+  ▼
+SyncBoardUseCase.execute
+  │
+  <span class="add">├─ number = 0 ──▶ board-off</span>
+  <span class="add">│                 clear board:sync</span>
+  <span class="add">│                 no command</span>
+  │
+  ├─ board behind? ── no ──▶ board-current
+  │
+  └─ yes ──▶ SyncBoardCommand
+                │
+                ▼
+             gh project … 4 writes
+
+<span class="add">project_number = 0 → no call, no problem</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c2-done"> Reviewed</label>
+    <span>Decision <span class="badge open">detail — no answer needed</span></span>
+  </div>
+</div>
+
+<div class="card" id="item-c3">
+  <h3>3.3 The record says two <code>escalation.opened</code> records may share one <code>issue</code> <span class="badge open">clause C3</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>02-factory-records/P_ESCALATION_OPENED.schema.json:5</code> reads <span class="del">"A structured question to the User, as a GitHub issue assigned to the User (FR-17)"</span>. It never says the same number may carry two records.</dd>
+    <dt>After</dt><dd>One sentence: <span class="add">two records may share one <code>issue</code>; a Silver PR graded again at a new SHA posts the new question on the same issue and closes the earlier record <code>superseded by &lt;sha12&gt;</code></span>. Then <code>python3 tools/render_records.py</code>.</dd>
+    <dt>Reason</dt><dd><strong class="hl">The schema already permits it.</strong> <code>issue</code> carries no uniqueness rule, and <code>escalation.closed.outcome</code> is <code>text</code>, so <code>superseded by 3f9a1c2b7d4e</code> fits. Only the description is silent, and AC 2 decides the behavior.</dd>
+    <dt>Observed by</dt><dd><b>The builder</b>, who reads the payload schema, and <b>the planner</b>, who checks whether a record shape allows the behavior a Story needs.</dd>
+    <dt>Boundary</dt><dd>AC 2 (<code>epics.md:2604-2606</code>); the schema's own <code>description</code> and its <code>issue</code> field, which hold no uniqueness rule.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+        <pre>escalation.opened — schema
+
+"A structured question to the User,
+ as a GitHub issue assigned to the
+ User (FR-17)"
+
+`issue`: GitHub issue number
+
+Silver PR graded at 3 SHAs:
+  #84 record → issue 84
+  #89 record → issue 89
+  #90 record → issue 90
+  → <span class="del">3 questions, 1 PR</span>
+  <span class="del">→ 3 issues left open</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+        <pre>escalation.opened — schema
+
+"… (FR-17). <span class="add">Two `escalation.opened`
+ records may share one `issue`: when a
+ Silver PR is graded again at a new
+ SHA, the runner posts the new question
+ on the same issue and closes the earlier
+ record `superseded by &lt;sha12&gt;`.</span>"
+
+Silver PR graded at 3 SHAs:
+  #84 record → issue 84
+  #89 record → <span class="add">issue 84, 84 closed</span>
+  #90 record → <span class="add">issue 84, 89 closed</span>
+  → <span class="add">1 question at a time</span>
+  <span class="add">→ issue closed on merge</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c3-done"> Reviewed</label>
+    <span>Decision <span class="badge open">detail — no answer needed</span></span>
+  </div>
+</div>
+
+<div class="card" id="item-c4">
+  <h3>3.4 No design file needs a one-per-PR rule <span class="badge done">checked, no edit</span></h3>
+  <dl>
+    <dt>Question</dt><dd>Does <code>shared-domain.md</code> or <code>modules.md</code> need a "one Silver Escalation per PR" rule, because <code>execute_request</code> changes?</dd>
+    <dt>Answer</dt><dd><b>No.</b> The rule table (<code>shared-domain.md:46-68</code>) lists 21 rule families and <span class="v-ok">no <code>escalation</code> row</span>. The AC states the behavior; C3 states it in the record.</dd>
+    <dt>Why 1</dt><dd><code>shared/domain/rules/escalation.py</code> already holds <code>may_escalate</code>, <code>answered_by</code>, <code>escalations_from</code> and <code>closed_record</code>, used by <code>help</code>, <code>observing</code> and <code>clocks</code>. None has a row. One row for one new function would single it out.</dd>
+    <dt>Why 2</dt><dd><code>modules.md:306</code> stays true: the new <code>issue</code> field is runner-internal and <code>from_params</code> does not read it, so no Agent command reaches the comment path.</dd>
+    <dt>Why 3</dt><dd><strong class="hl">No code or test reads either file</strong>, so the build needs no edit to pass its gates.</dd>
+  </dl>
+  <div class="diagram">
+    <p class="label">If the table must be complete</p>
+    <pre>Owed row, if any:
+
+`escalation` | the ask and its records,
+            | the open Escalations of a PR,
+            | the answer's owner
+            | → EscalationAsk, records, AgentId
+
+That is the whole family, not one function.
+Separate proposal; not a clause here.</pre>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c4-done"> Reviewed</label>
+    <span>Decision <span class="badge done">no edit — checked</span></span>
+  </div>
+</div>
+
+<h2 id="documents">4. Document-only changes</h2>
+
+<p>Three clauses, three files (one is rendered). <b>No decision is needed from you in this batch</b>; the rows state what each edit does and what each check does.</p>
+
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Stated before</th><th>Actual</th><th>Effect if unchanged</th></tr></thead>
+  <tbody>
+    <tr><td>C1</td><td><code>04-egress-api/github.md:42-44</code><br>the board command table</td>
+        <td><span class="del"><code>--owner &lt;login&gt;</code> in four spans</span></td>
+        <td><span class="add"><code>--owner &lt;board_owner&gt;</code></span></td>
+        <td><b>An org board fails with <code>user.projectV2</code>; the setting is unreachable from the table.</b></td></tr>
+    <tr><td>C2</td><td><code>01-project-structure/modules.md:229</code><br>the <code>SyncBoardCommand</code> row</td>
+        <td><span class="del">one condition; no <code>0</code></span></td>
+        <td><span class="add"><code>0</code> means no board: <code>board-off</code>, <code>board:sync</code> cleared, no command</span></td>
+        <td><b>The reader sees a sync that always runs and cannot stop the health problem.</b></td></tr>
+    <tr><td>C3</td><td><code>02-factory-records/P_ESCALATION_OPENED.schema.json:5</code> and its rendered doc<br>the record description</td>
+        <td><span class="del">one record = one new issue</span></td>
+        <td><span class="add">two records may share one <code>issue</code>; earlier closes <code>superseded by &lt;sha12&gt;</code></span></td>
+        <td><b>A reader rebuilds one issue per SHA: the R22 defect.</b></td></tr>
+    <tr><td>C4</td><td><code>shared-domain.md</code>, <code>modules.md</code> rules<br>the rule table</td>
+        <td>no <code>escalation</code> row, before or after</td>
+        <td><span class="add">no edit</span></td>
+        <td><b class="v-ok">None.</b> The AC and C3 state the behavior.</td></tr>
+    <tr><td>—</td><td><code>01-project-structure/configuration.md:23</code><br>the config table</td>
+        <td>already defines <code>board_owner</code></td>
+        <td><span class="add">no edit</span></td>
+        <td><b class="v-ok">None.</b> It is C1's boundary.</td></tr>
+    <tr><td>—</td><td><code>06-data-modeling/factory-config.schema.json:52-59</code><br>the config schema</td>
+        <td>already holds <code>board_owner</code> and <code>minimum: 0</code></td>
+        <td><span class="add">no edit</span></td>
+        <td><b class="v-ok">None.</b> It is C1's and C2's boundary.</td></tr>
+    <tr><td>—</td><td><code>tools/check_gh.py</code><br>the command check</td>
+        <td>reads every <code>gh …</code> span in <code>github.md</code></td>
+        <td><span class="add">runs; placeholder swap keeps every subcommand and flag</span></td>
+        <td><b class="v-ok">None.</b> Same flags before and after.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="impact">5. Impact</h2>
+
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:200px">Area</th><th>Impact</th></tr></thead>
+  <tbody>
+    <tr><td>User's work</td><td><b class="v-ok">No change.</b> Same commands, same court, same GitHub surface.</td></tr>
+    <tr><td>Intent and PRD</td><td><b class="v-ok">No clause.</b> FR-6, FR-17, FR-20 and FR-33 already state this behavior.</td></tr>
+    <tr><td>Architecture</td><td><span class="v-watch">3 clauses.</span> Two documents and one record description. RD-7, RD-13, AD-14 and AC 2 are unchanged and are the source of every clause.</td></tr>
+    <tr><td>Agent behaviour</td><td><b class="v-ok">No change.</b> The 9.17 code implements AC 2 and AC 5 as decided; the clauses name it.</td></tr>
+    <tr><td>Stored data</td><td><b class="v-ok">No change.</b> No record kind, field or rule. The same <code>issue</code> number may already appear twice.</td></tr>
+    <tr><td>Rollback</td><td><b class="v-ok">One commit.</b> Revert two documents and one description; re-render the record.</td></tr>
+    <tr><td>If not applied</td><td><span class="v-watch">The design package stays behind the code.</span> A later reader passes the wrong owner, builds a sync with no off switch, or rebuilds one issue per SHA.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="process">6. Process before and after</h2>
+
+<h3>6.1 A board sync, and a Silver PR graded twice</h3>
+<p>Two complete flows. The left is what the documents say today. The right is what they say after the batch. Both use the same steps; colour marks the difference.</p>
+<div class="pair">
+  <div><p class="label">Before</p><pre>Org repo, board_owner = bmad-labs
+   │
+   ▼
+board sync runs
+   │
+   ▼
+<span class="del">gh project view 1</span>
+<span class="del">  --owner &lt;user login&gt;</span>
+   │
+   ▼
+<span class="del">user.projectV2 not found</span>
+<span class="del">→ board:sync, every loop</span>
+<span class="del">→ design names no "0"</span>
+
+Silver PR, PR #81 at 3 SHAs
+   │
+   ▼
+grade silver at new SHA
+   │
+   ▼
+<span class="del">gh issue create (another)</span>
+<span class="del">→ 3 issues, 3 answers</span>
+<span class="del">→ design reads 1 record = 1 issue</span></pre></div>
+  <div><p class="label">After</p><pre>Org repo, board_owner = bmad-labs
+   │
+   ▼
+board sync runs
+   │
+   ▼
+<span class="add">gh project view 1</span>
+<span class="add">  --owner &lt;board_owner&gt;</span>
+<span class="add">= bmad-labs</span>
+   │
+   ▼
+<span class="add">organization.projectV2</span>
+<span class="add">→ cache owner = bmad-labs</span>
+<span class="add">→ number 0: board-off, no problem</span>
+
+Silver PR, PR #81 at 3 SHAs
+   │
+   ▼
+grade silver at new SHA
+   │
+   ▼
+<span class="add">comment on issue 84</span>
+<span class="add">→ earlier record closed</span>
+<span class="add">  superseded by &lt;sha12&gt;</span>
+<span class="add">→ design says so too</span></pre></div>
+</div>
+
+<h3>6.2 How the batch is applied</h3>
+<pre>PROPOSAL          EDIT SOURCES          REGENERATE        VERIFY               COMMIT
+3 clauses ──────▶ 2 docs + 1 schema ──▶ render_records ──▶ check_gh        ──▶ 1 commit,
+with before/                            escalation.        check_records_      then 9.17 build
+after + reason                          opened.*           negative
+C4: no edit</pre>
+
+<h2 id="enables">7. What it enables</h2>
+<div class="scroll">
+<table>
+  <thead><tr><th>Story</th><th>Requires</th><th>Without the clause</th></tr></thead>
+  <tbody>
+    <tr><td><b>9.17</b> Every User answer is heard, and each question is asked once</td><td>Clauses C1–C3</td><td>The build and its tests still pass: no test reads these documents. The design package disagrees with the code the Story ships: the wrong board owner, a sync with no off switch, and a record that reads one issue per SHA.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="decisions">8. Decisions</h2>
+<p><b>No decision is needed from you.</b> All three applied clauses are detail edits. RD-7 and RD-13 fix the board behavior; AC 2 fixes the Escalation shape; the C3 sentence describes what the schema already permits. The build leader records approval and applies the batch with the 9.17 build.</p>
+<p class="note">One note, not a decision: C2 edits the command row because the <code>publishing</code> use-case table (<code>modules.md:217-222</code>) has no <code>SyncBoardUseCase</code> row. The plan's §6D points at a row that does not exist.</p>
+
+<h2 id="appendix">Appendix — full clause list</h2>
+<details>
+<summary>4 clauses with path, line, before, after, change and reason</summary>
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
+  <tbody>
+    <tr><td>C1</td><td><code>designs/04-egress-api/github.md:42-44</code> — the three board rows</td>
+        <td><span class="del">four <code>--owner &lt;login&gt;</code> spans</span></td>
+        <td><span class="add"><code>--owner &lt;board_owner&gt;</code></span></td>
+        <td>Swap one placeholder, four times</td><td><strong class="hl">RD-7 makes the owner a setting; <code>configuration.md:23</code> defines it.</strong> AC 5.</td></tr>
+    <tr><td>C2</td><td><code>designs/01-project-structure/modules.md:229</code> — the <code>SyncBoardCommand</code> row</td>
+        <td><span class="del">one condition; no <code>0</code></span></td>
+        <td><span class="add">nothing when <code>0</code>: <code>board-off</code>, <code>board:sync</code> cleared, no call</span></td>
+        <td>Add one clause in place</td><td><strong class="hl">RD-13 states the skip; AD-14 repeats it.</strong> AC 5.</td></tr>
+    <tr><td>C3</td><td><code>designs/02-factory-records/P_ESCALATION_OPENED.schema.json:5</code> + render</td>
+        <td><span class="del">one record = one new issue</span></td>
+        <td><span class="add">two records may share one <code>issue</code>; earlier closes <code>superseded by &lt;sha12&gt;</code></span></td>
+        <td>Add one sentence, render</td><td><strong class="hl">AC 2 decides it; the schema already permits it.</strong></td></tr>
+    <tr><td>C4</td><td><code>shared-domain.md</code>, <code>modules.md</code></td>
+        <td colspan="2">checked: neither needs a one-per-PR rule</td>
+        <td>No edit</td><td>The rule table has no <code>escalation</code> row; no code reads it.</td></tr>
+  </tbody>
+</table>
+</div>
+</details>
+
+<footer>Sources: <code>spec-9-17-every-user-answer-is-heard-and-each-question-is-asked-once.md</code>, <code>plan-9-17.md</code>, <code>reliability-decisions.md</code> RD-7, RD-8, RD-13, <code>ARCHITECTURE-SPINE.md:408</code>, <code>epics.md:2598-2617</code>, <code>04-egress-api/github.md:42-46</code>, <code>01-project-structure/modules.md:217-229,306</code>, <code>01-project-structure/shared-domain.md:46-68</code>, <code>02-factory-records/P_ESCALATION_OPENED.schema.json</code>, <code>_catalog.json:957</code>, <code>sync_board_handler.py:142</code>, <code>sync_board_usecase.py:41-50</code>, <code>execute_request_usecase.py:603-624</code>. Colour marks the difference; layout is unchanged.</footer>
+
+<script>
+(function () {
+  var KEY = 'review-pack-celestia-factory-2026-12-07-917-board-escalation-docs';
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { state = {}; }
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.review input[type="checkbox"]'));
+  var counter = document.getElementById('reviewed');
+  function refresh() { if (counter) { var n = boxes.filter(function (b) { return b.checked; }).length; counter.textContent = n > 3 ? 3 : n; } }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} refresh(); }
+  boxes.forEach(function (b) {
+    b.checked = !!state[b.dataset.key];
+    b.addEventListener('change', function () { state[b.dataset.key] = b.checked; save(); });
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>

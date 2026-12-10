@@ -17,7 +17,9 @@ from celestia.shared.domain.rules.escalation import (
     issue_url,
     may_escalate,
     opened_record,
+    reply_target,
     same_ask,
+    silver_escalations,
 )
 from celestia.shared.domain.types.github_repo import GitHubRepo
 
@@ -50,6 +52,27 @@ def _opened(**extra) -> Record:
         **extra,
     }
     return Record.create("delivery-manager", "escalation.opened", "dm:escalation:1", fields, NOW)
+
+
+def test_should_read_the_owner_from_the_obligation_request_key():
+    # Act
+    owner = reply_target("runner", "runner:obligation:owner:operations-director:item:asmoday-1:escalation")
+    runner = reply_target("runner", "runner:escalation:1")
+    agent = reply_target("delivery-manager", "dm:escalation:1")
+
+    # Assert
+    assert (owner, runner, agent) == ("operations-director", "delivery-manager", "delivery-manager")
+
+
+def test_should_keep_the_request_id_when_the_escalation_is_rebuilt():
+    # Arrange
+    opened = _opened()
+
+    # Act
+    escalation = escalations_from([opened])[0]
+
+    # Assert
+    assert escalation.request_id == "dm:escalation:1"
 
 
 def test_should_keep_the_issue_title_on_one_line_when_the_question_is_short():
@@ -321,3 +344,82 @@ def test_should_compose_the_issue_page_when_the_record_holds_the_number():
 
     # Assert
     assert url == "https://github.com/acme/shop/issues/57"
+
+
+def _silver(issue: int, pr: int, sha: str, closed: bool = False) -> list[Record]:
+    """One runner-opened `silver-review` Escalation of that PR, closed when the test ends it."""
+    opened = Record.create(
+        "runner",
+        "escalation.opened",
+        f"runner:grade-escalation:{pr}:{sha[:12]}",
+        {
+            "issue": issue,
+            "escalation_kind": "silver-review",
+            "question": f"Approve merging PR {pr}? It is Silver.",
+            "context": "One flag.",
+            "options": ["Approve the merge", "Send it back to the Lab"],
+            "recommendation": "Read every flag.",
+            "default": "The PR waits; no merge runs.",
+            "default_safe": True,
+            "deadline": "2026-11-03T09:00:00Z",
+            "pr": pr,
+            "sha": sha,
+        },
+        NOW,
+    )
+    if not closed:
+        return [opened]
+    return [
+        opened,
+        Record.create(
+            "runner",
+            "escalation.closed",
+            f"runner:silver-closed:{opened.id}:closed",
+            {"escalation_id": opened.id, "outcome": "PR closed"},
+            NOW,
+        ),
+    ]
+
+
+def _rescue(issue: int, pr: int) -> list[Record]:
+    """One DM-opened `rescue` Escalation of that PR: not a Silver question."""
+    return [
+        Record.create(
+            "delivery-manager",
+            "escalation.opened",
+            f"delivery-manager:escalation:rescue-{issue}",
+            {
+                "issue": issue,
+                "escalation_kind": "rescue",
+                "question": "The build is stuck. How should I go on?",
+                "context": "One attempt failed.",
+                "options": ["Retry", "Stop"],
+                "recommendation": "Retry",
+                "default": "The Story waits.",
+                "default_safe": True,
+                "deadline": "2026-11-03T09:00:00Z",
+                "pr": pr,
+            },
+            NOW,
+        )
+    ]
+
+
+def _agent_silver(issue: int, pr: int, sha: str) -> list[Record]:
+    """One DM-opened `silver-review` Escalation: the opener, not the runner, closes it."""
+    opened = _silver(issue, pr, sha)
+    return [Record.create("delivery-manager", opened[0].kind, opened[0].request_id, opened[0].fields, NOW)]
+
+
+def test_should_name_only_the_silver_escalations_of_the_pr():
+    # Arrange
+    sha = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+    records = [*_silver(61, 51, sha), *_silver(61, 52, "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d")]
+    records += _rescue(62, 51)
+
+    # Act
+    found = silver_escalations(records, 51)
+
+    # Assert
+    assert [escalation.pr for escalation in found] == [51]
+    assert [escalation.issue for escalation in found] == [61]

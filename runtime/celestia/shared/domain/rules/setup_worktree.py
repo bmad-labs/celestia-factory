@@ -61,6 +61,18 @@ def setup_branches(document: Mapping | None) -> dict[str, str]:
     return found
 
 
+def setup_pulls(document: Mapping | None) -> dict[str, int]:
+    """Every `kind: setup` entry's Story id and the PR its Agent opened; a malformed entry is skipped."""
+    found: dict[str, int] = {}
+    for entry in worktree_entries(document):
+        if entry.get("kind") != SETUP:
+            continue
+        story_id, pr = entry.get("story_id"), entry.get("pr")
+        if isinstance(story_id, str) and isinstance(pr, int) and not isinstance(pr, bool):
+            found[story_id] = pr
+    return found
+
+
 def recorded_setup_branch(document: Mapping | None, worktree: Path) -> str | None:
     """The `setup/<slug>` branch this worktree's `kind: setup` entry names, or None."""
     for entry in worktree_entries(document):
@@ -68,6 +80,22 @@ def recorded_setup_branch(document: Mapping | None, worktree: Path) -> str | Non
             continue
         branch = entry.get("branch")
         return branch if isinstance(branch, str) else None
+    return None
+
+
+def recorded_worktree_branch(document: Mapping | None, worktree: Path) -> str | None:
+    """The branch this worktree's entry records, whatever its kind, or None.
+
+    `dispatch_story_usecase` writes the entry's branch before the Dev starts, and the refresh never
+    changes it. That makes it the branch the Story was given, where the live checkout is only where the
+    Dev happens to be: a Dev that switches to a side branch still has the recorded branch as its PR
+    branch (R2-15-1).
+    """
+    for entry in worktree_entries(document):
+        if entry.get("path") != str(worktree):
+            continue
+        branch = entry.get("branch")
+        return branch if isinstance(branch, str) and branch else None
     return None
 
 

@@ -138,7 +138,7 @@ class LaunchSessionHandler:
             command.first_prompt,
         )
         environment = session_environment(
-            self._login_env.environment(), self._home.root, command.agent_id, command.role
+            self._login_env.environment(), self._home.root, command.agent_id, command.role, command.cwd
         )
         env_file = self._session_env.write(session_id, environment)
         argv = [
@@ -400,5 +400,6 @@ class LaunchSessionHandler:
                     compactions=registered.compactions,
                     compactions_unplanned=registered.compactions_unplanned,
                     holdout_read=registered.holdout_read,
+                    last_outcome_at=registered.last_outcome_at,
                 )
         return session

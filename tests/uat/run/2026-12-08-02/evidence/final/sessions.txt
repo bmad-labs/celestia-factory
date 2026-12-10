@@ -1,0 +1,6 @@
+review-lead 8645f388-e6f0-407a-a7f0-203e426fdd05 idle
+architect 6a50b84a-8d67-4ef9-862d-b08eae43b23e idle
+po 0c6f4c43-1c31-4579-b92b-cd1d79a60e2e idle
+lab-1-validator e84cfa33-b374-4e89-ada4-a3c5bcec5ddb idle
+delivery-manager 626137ce-73dc-4cbb-ad7c-8200b0b4d408 idle
+operations-director 5b1eb7da-8707-4e0c-b5c1-5ef19cf9fbf2 blocked

@@ -433,6 +433,18 @@ def test_should_take_the_plan_base_from_the_rule_when_the_skill_names_it():
     assert names_staging
 
 
+def test_should_put_no_gaps_heading_above_the_question_when_a_plan_pr_body_is_built():
+    # Arrange
+    po_body = "**The question**\n\nShip the reset flow?\n\n**Gaps I found**\n\nNone."
+
+    # Act
+    body = read_back("One small requirement.", po_body, (), (), False)
+
+    # Assert
+    assert "**Gaps**" not in body
+    assert body.index("**The question**") < body.index("**Gaps I found**")
+
+
 def test_should_name_the_unit_path_and_the_bmad_spec_source_before_the_po_asks():
     # Arrange
     skill = " ".join(SKILL.read_text(encoding="utf-8").split())
@@ -461,5 +473,5 @@ def test_should_name_the_unit_path_and_the_bmad_spec_source_before_the_po_asks()
     assert "Commit and push every file the plan names, `SPEC.md` included, before the PR opens" in approval
     assert f"**The spec**\n\n- `{path}`" in body
     assert "BMAD is not installed in this repo" in body
-    assert body.index("**Gaps**") < body.index("**The spec**") < body.index("**Always review**")
+    assert body.index("No gap is open.") < body.index("**The spec**") < body.index("**Always review**")
     assert "**The spec**" not in without_spec

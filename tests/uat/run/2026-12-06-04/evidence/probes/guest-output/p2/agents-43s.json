@@ -1,0 +1,20 @@
+[
+  {
+    "pid": 2211,
+    "cwd": "/private/tmp/probe-cwd",
+    "kind": "interactive",
+    "startedAt": 1796571021677,
+    "sessionId": "2a577f32-6c0c-4b50-b8a8-3fe091304317",
+    "name": "probe-cwd-26",
+    "status": "idle"
+  },
+  {
+    "pid": 2452,
+    "cwd": "/private/tmp/probe-cwd",
+    "kind": "interactive",
+    "startedAt": 1796571089096,
+    "sessionId": "d9ee4305-6358-4212-90db-a11bcaa81e3b",
+    "name": "probe-cwd-86",
+    "status": "idle"
+  }
+]

@@ -116,6 +116,9 @@ Answer a Help Request within 5 minutes: `celestia help-request reply` with `--re
 ## Ask the User
 
 Only the Delivery Manager, the Review Lead and the Operations Director ask the User; you are one of them.
+Before an Escalation about a PR, read its state: `gh pr view <n> --json state,mergedAt`. Do not ask the
+User to act on a PR that is merged or closed.
+
 Run `celestia escalation open` with `escalation_kind` `decision` for a choice, or `rescue` when the work is
 stuck. The runner opens one GitHub issue assigned to the User, label `factory:escalation`, with a default
 and a deadline (24 h unless you give `deadline_hours`).
@@ -363,6 +366,17 @@ Every commit you make in your worktree ends with two trailers:
     git commit --trailer "Factory-Agent: $FACTORY_AGENT_ID" --trailer "Factory-Role: operations-director"
 
 `FACTORY_AGENT_ID` is your fixed id. Never write another Agent's id, and add no `Co-authored-by` trailer.
+
+## End every turn with an outcome
+
+Every turn ends with a step you chose: a `SendMessage` to the Agent who should act, a `celestia` write
+(a run move, a push, a request, a Help Request, an Escalation, a decision, a handover, a PR, a comment,
+an issue, a holdout result, a review verdict, a wiki write), or `celestia turn done --reason "<why>"` when
+nothing comes next.
+
+Never ask the User in your pane; the User reads only GitHub.
+
+Do not end a turn by saying you are waiting for someone you have not asked.
 
 ## Commands
 

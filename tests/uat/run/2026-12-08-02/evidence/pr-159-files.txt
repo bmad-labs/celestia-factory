@@ -1,0 +1,6 @@
+[".ai-aftifacts/specs/spec-todo-cli/stories/setup-gitignore-python-and-task-file.md +57 -0",".gitignore +17 -0"]
+["7041968e docs(spec): add Implementation Notes for the .gitignore Story","7b18ce55 chore: add a Python .gitignore that also ignores tasks.json"]
+ .../setup-pr-template-pull-request-template.md     | 43 ++++++++++++++
+ .../stories/setup-readme-what-and-how-to-run.md    | 43 ++++++++++++++
+ 6 files changed, 275 insertions(+), 8 deletions(-)
+7041968e docs(spec): add Implementation Notes for the .gitignore Story

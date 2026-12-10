@@ -39,7 +39,8 @@ Every call also runs with `-c credential.helper= -c commit.gpgsign=false` and th
 | --- | --- | --- |
 | exit 0 | Done | Continues |
 | push rejected (non-fast-forward) | Someone moved the branch | `CF503`; for an Agent branch the Agent fetches and rebases; for `factory/state` the runner fetches, rebases its own commit and pushes again |
-| merge conflict on Sync staging | `main` and `staging` disagree | Aborts the merge. At start: refuses with `CF609` naming the files. Later: opens an Escalation for the DM to route (Blueprint change against built code) |
+| merge conflict on Sync staging, Ticket Tree paths only | a Setup PR carried a Story or unit spec that `staging` also holds | Keeps `staging`'s side for those paths and completes the merge: `staging` owns the Ticket Tree (AD-9, AD-23). The merge commit names the paths it kept (D6 of the 2026-12-08 proposal) |
+| merge conflict on Sync staging, any product path | `main` and `staging` disagree | Aborts the merge. At start: refuses with `CF609` naming the files. Later: opens an Escalation for the DM to route (Blueprint change against built code) |
 | `worktree add` fails, path exists | A leftover from a crash | Reuses it when its branch matches the Story; else moves it to `work/.trash/<time>/` (never deletes work) |
 | timeout | git hangs | Kills the process. Clone, fetch, push: `CF501`, the caller's retry rule applies; a failed clone removes its folder. Local command: `CF999` naming it |
 | refused (`could not read Username`, `Authentication failed`, `error: 401` or `403`, `[remote rejected]`, `Repository not found`) | Token expired, branch protected, or repo not visible to the App | `CF502`; the runner renews the token once and runs the command again |

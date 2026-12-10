@@ -1,7 +1,7 @@
 ---
 id: '9.15'
 title: 'Every handoff has an owner the runner checks'
-status: 'ready-for-dev'
+status: 'done'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '8f6a00d2'
@@ -66,7 +66,9 @@ Nothing records that a validation ended. The App Validator writes one `holdout.r
 criterion (`record_holdout_result_usecase.py:47-61`), so "all results at the head pass" is true after the
 first pass and may turn false with the next one. Use this test, all from records and the registry:
 
-1. The run is in `validating` and `Run.validated_sha` is set (`shared/domain/entities/run.py:67`).
+1. The run holds `Run.validated_sha`, which only a `validating` move records (`shared/domain/entities/run.py:67`);
+   a later move that names no SHA keeps it. The run's current state does not matter: the Delivery Manager
+   may have parked or sent the Story on before the next tick, and the announce must still fire (R1-15-1).
 2. `runs/<story>/holdouts.jsonl` holds at least one `holdout.result` at `validated_sha`, and none of them
    has `result` other than `pass`. Reuse the keyed reader the review gate uses
    (`shared/domain/rules/review_packet.py`, `HoldoutOutcome`, from Story 9.12), so a Scenario and a
@@ -86,9 +88,9 @@ imports the standard library and domain types only (D18).
   state.
 - `read_build_result_usecase.py:217` `_read`: same widening. A `claimed` run with no live Dev returns None,
   because `ReconcileRunsUseCase` re-dispatches it.
-- The guard that stops a double read already holds: `has_result(records, head)` (`:226`) returns early when
-  the head already has a result, so the re-dispatch's starting head (which carries the earlier
-  `in-review` result) writes nothing until the Dev commits.
+- The runner's own writes are keyed by the head and the claim record's id, so a re-dispatch at the same
+  head writes its own move and result, while a replay of one attempt answers the first records: the store
+  returns the first record of a repeated id whose content matches, and `has_result` resets at every claim.
 - `baseline_revision(records)` must name the re-dispatch's claim SHA, not the first claim. Check it in
   `shared/domain/rules/build_result.py` with a test; change it only if it reads the first claim.
 - The runner writes the `building` move itself for such a run, before the result: the canon row is now
@@ -97,7 +99,8 @@ imports the standard library and domain types only (D18).
   AD-11 reads `Dev Agent; the runner for a fix-loop head pushed without the move (R21)`. In code, allow the
   runner as a writer of `(RunState.CLAIMED, RunState.BUILDING)` in `RUN_STATE_MOVES`
   (`shared/domain/entities/run.py:22-36`); the writer column there may need a set of writers. Key the move
-  `runner:building:<story_id>:<head>`. The Validator's `building → validating` move then stays legal.
+  `runner:building:<story_id>:<head>:<claim id>`, so a re-claim at an unchanged head is its own attempt.
+  The Validator's `building → validating` move then stays legal.
 - The Stop-hook path `execute` (`:140-163`) calls `_read` with `prove=False`; it gains the same widening
   through `_read`, and the session lookup at `:157` already scopes it to the Dev's own Story.
 
@@ -114,8 +117,10 @@ imports the standard library and domain types only (D18).
   a fact; it routes no Agent (AD-26).
 - The use case's row is in `designs/01-project-structure/modules.md` (delivery table, added in the correct-course): entry
   timer `loop`; reads runs, holdouts, registry, the plan; writes the PR assignee and one PR comment.
-- Find the PR with `pull_for_commit(sha)`. Assign it to `user_github_login`
-  (`shared/domain/entities/config.py:47`) with a new `GitHubApi.assign(number: int, login: str) -> None`
+- Find the PR from the Story's newest `branch.pushed` record whose `sha` is the run's `validated_sha`:
+  `find_pr(branch)` (`github_api.py:36`), then `read_pr(number)` must answer `OPEN` at that head. Assign it
+  to `user_github_login`
+  (`shared/domain/entities/config.py:56`) with a new `GitHubApi.assign(number: int, login: str) -> None`
   (`shared/domain/apis/github_api.py`) and its `gh` implementation in
   `shared/api/impl/github_gh_api.py` (`gh pr edit <n> --add-assignee <login>`, a write through the same
   `_call(..., write=True)` the file uses at `comment`).
@@ -132,7 +137,8 @@ imports the standard library and domain types only (D18).
 - The rule `validation_passed` lives in `shared/domain/rules/` and imports the standard library and domain
   types only (D18). Records, the registry, `git` and `gh` are read in the use cases.
 - Every write is keyed so a replayed loop writes nothing twice: the `building` move
-  `runner:building:<story_id>:<head>`, the PR comment marker `setup-ready:<story_id>:<sha>`.
+  `runner:building:<story_id>:<head>:<claim id>`, the `run.build-result`
+  `runner:build:<story_id>:<head12>:<claim id>`, the PR comment marker `setup-ready:<story_id>:<sha>`.
 
 ### Design decisions settled before the build
 
@@ -161,4 +167,51 @@ imports the standard library and domain types only (D18).
 
 ## Verification
 
-Not built.
+Built on `feat/epic-9-reliability`. Gates, in order:
+
+- `ruff format --check`: `1181 files already formatted`.
+- `ruff check`: `All checks passed!`.
+- `pytest`: `7131 passed` (`rc=0`).
+- `node --test "installer/**/test_*.mjs"`: `37` pass.
+
+Design checks from `designs/`: `check_gh.py` reports `commands 34, subcommands 18, problems 0`;
+`check_states.py` reports the same edge counts (`25`/`4`/`5`). The seven approved detail corrections landed
+in `04-egress-api/github.md`, `01-project-structure/shared-domain.md`, `01-project-structure/modules.md`,
+and this spec.
+
+Round 1 fixes (`triage-9-15-r1.md`): the announce fires on `validated_sha` whatever the run state is now;
+the building-move and result keys carry the claim record id; the claimed head must be the Story's own
+branch push; only the Story's own Dev counts as live; an open, non-draft PR into `main` is required and a
+merged/closed one is settled; the Stop hook reads the push log only for a `claimed` run; the runner's
+move takes a `cost.reading`. Mutants for R1-15-1..4 (and the push-read scope) each turned a named test
+red; details in `report-builder-9-15-fix1.md`.
+
+Round 2 fixes (`triage-9-15-r2.md`): the claimed head takes the branch `worktrees.json` recorded, not the
+live checkout; the move and result keys carry the claim record id, so `parked → claimed` and
+`merging → claimed` re-claims write their own result; the announce settles on the PR's comment marker and
+a PR seen open and gone; a push of another branch and a no-Story Dev entry each log one line. Recorded
+limits: a closed PR with no `pr` field and no open sighting is polled once per tick; a no-Story Dev entry
+holds its claimed run until the session ends; a partial validation reads as passed. Mutants for
+R2-15-1, R2-15-2 and R2-15-6 each turned a named test red; details in `report-builder-9-15-fix2.md`.
+
+Round 3 fixes (r3 reports): the claimed read's PR proof uses the same recorded branch as its head, so a
+worktree on a side branch still finds the Story PR, and `_setup_worktree` reads the recorded kind. A
+missing `worktrees.json` entry warns once and falls back to the live checkout instead of stalling. The
+R2-15-3 test now runs a third tick, the `_settled_pr` marker clause has its own test, and
+`recorded_worktree_branch` has rule tests. The skipped-push line no longer claims no result was read, and
+`validation_passed`'s docstring states the partial-validation limit. Mutants for items 1 and 3 each turned
+a named test red; details in `report-builder-9-15-fix3.md`. The `modules.md:182` announce row stays
+stale until the correct-course edit lands.
+
+Mutants in an exported copy (claimed read, building-move key, announce once) each turned a named test red;
+the copy was removed. Details in `report-builder-9-15.md`.
+
+Verifier: **PASS** at `40e7e65a` on a pristine archive. Four gates pass (ruff format 1181; ruff check;
+pytest `7131 passed`; node `37 pass`); the recorded-branch PR proof and the `_seen_open` settle mutants
+are red. Design is G1–G4 only; `check_gh.py` 34/18/0; `check_states.py` 25/4/5.
+
+UAT `TC-9.15-01`: **PASS via the final journey** (`2026-12-08-01`). The three setup PRs (#140, #143,
+#144) were assigned and commented once, then merged by the User; the fix-loop path held (the review
+send-back, the second build, the merge). The journey's J1/J2 findings are separate follow-ups. `modules.md:182` remains a recorded
+correct-course detail.
+

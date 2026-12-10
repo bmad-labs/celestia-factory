@@ -4,7 +4,13 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
-from celestia.shared.domain.types.github_objects import IssueComment, OpenPull, PullReview, UserIssue
+from celestia.shared.domain.types.github_objects import (
+    IssueComment,
+    OpenPull,
+    PullRequestState,
+    PullReview,
+    UserIssue,
+)
 from celestia.shared.domain.types.health_problem import HealthProblem
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -135,6 +141,11 @@ class FakeGitHub:
     issue_error: FactoryError | None = None
     head_error: FactoryError | None = None
     failing: frozenset[int] = frozenset()
+    issue_states: dict[int, str] = field(default_factory=dict)
+    pr_states: dict[int, PullRequestState] = field(default_factory=dict)
+    pr_error: FactoryError | None = None
+    pr_reads: list[int] = field(default_factory=list)
+    closed: list[int] = field(default_factory=list)
     asked: list[int] = field(default_factory=list)
     reviewed: list[int] = field(default_factory=list)
     issue_reads: list[str] = field(default_factory=list)
@@ -148,6 +159,11 @@ class FakeGitHub:
         if number in self.failing:
             raise FactoryError(ErrorCode.GITHUB_REJECTED, "HTTP 404: Not Found")
         return self.comments.get(number, ())
+
+    def issue_state(self, number: int) -> str:
+        if self.error is not None:
+            raise self.error
+        return self.issue_states.get(number, "OPEN")
 
     def pull_comments(self, number: int) -> tuple[IssueComment, ...]:
         return self.issue_comments(number)
@@ -186,6 +202,29 @@ class FakeGitHub:
         if self.head_error is not None:
             raise self.head_error
         return self.head
+
+    def read_pr(self, number: int) -> PullRequestState:
+        self.pr_reads.append(number)
+        if self.pr_error is not None:
+            raise self.pr_error
+        return self.pr_states.get(number, _open_state(number))
+
+    def close_issue(self, number: int) -> None:
+        self.closed.append(number)
+
+
+def _open_state(number: int) -> PullRequestState:
+    """A PR nobody closed or merged, so a test that seeds no state keeps the watch quiet."""
+    return PullRequestState(
+        number,
+        f"https://github.com/acme/shop/pull/{number}",
+        "a" * 40,
+        "story/5-8-x",
+        "staging",
+        "OPEN",
+        None,
+        "a Story PR",
+    )
 
 
 def alert_params(**changes) -> dict[str, Any]:

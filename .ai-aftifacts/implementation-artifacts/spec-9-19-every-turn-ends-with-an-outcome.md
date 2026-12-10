@@ -1,7 +1,7 @@
 ---
 id: '9.19'
 title: 'Every turn ends with an outcome'
-status: 'ready-for-dev'
+status: 'done'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '91952ac2'
@@ -149,11 +149,14 @@ answer `stopBlock` (`designs/05-claude-code-integration/hook-io.schema.json`), t
 
 ### AC 2: block a question to the User
 
-- Pure rule `shared/domain/rules/user_question.py`: `asks_the_user(text: str) -> bool`. True when the last
-  non-empty paragraph, with code fences, block quotes and trailing Markdown removed, either ends with `?` or
-  holds one of these, matched without regard to case: `should i`, `shall i`, `do you want`, `would you like`,
+- Pure rule `shared/domain/rules/user_question.py`: `asks_the_user(text: str) -> bool`. True when any prose
+  paragraph, with code fences, block quotes and trailing Markdown removed, either ends with `?` or holds one
+  of these, matched without regard to case: `should i`, `shall i`, `do you want`, `would you like`,
   `let me know`, `please confirm`, `can you confirm`, `your call`, `which do you prefer`. A question inside a
-  quoted message or a fenced block does not count. A model-judged prompt hook is out of scope.
+  quoted message or a fenced block does not count. Every prose paragraph is read, not the last one: in UAT
+  run `tests/uat/run/2026-12-07-03` scenario 2 the Review Lead asked its question in one paragraph and added
+  a closing sentence after it, so a last-paragraph rule allowed the turn. A model-judged prompt hook is out
+  of scope.
 - In `CheckTurnOutcomeUseCase`, apply it to `last_assistant_message` even when the turn has an outcome. It
   passes only if the session opened an Escalation in the turn: an `escalation.opened` record in
   `escalations.jsonl` with `agent == agent_id` and `time > last_stop_at`. Otherwise block with:
@@ -262,4 +265,110 @@ settings file. The docs read describe 2.1.337 [1]. A different result changes th
 
 ## Verification
 
-Not built.
+### Pre-build probes — 2026-12-06, `factory-lab`, Claude Code 2.1.308
+
+Evidence: `tests/uat/run/2026-12-06-04/evidence/probes/` (script, guest output, transcripts, panes).
+
+1. **Stop block, reason and cap — PASS.** The `Stop` hook answered
+   `{"decision":"block","reason":"PROBE: say BLOCKED and stop"}` 9 times. The model continued 8 times,
+   read the reason each time, made no tool call, and the turn then ended. The observed cap is 8
+   continuations, as research [1][2] says.
+2. **`--disallowedTools AskUserQuestion` — PASS.** The tool was absent. The model tried `ToolSearch`,
+   found nothing, and asked in plain text. No dialog opened, the transcript holds no `AskUserQuestion`
+   tool call, and `claude agents --json` reported `status: idle` with no `waitingFor`.
+3. **Doorbell `asyncRewake` loop risk — PASS with one measured nuance.** 16 file writes in 41 s gave 16
+   hook runs and no self-sustaining loop: 10 new bell lines produced one wake each, and 5 rewrites of the
+   same bytes produced one wake each because `FileChanged` fires on the write, not the content. The
+   Factory's bell is append-only (`FileDoorbell.ring`), so no Story contract depends on suppressing a
+   same-content wake. The probe agrees with `hooks.md`; no correct-course is needed.
+
+Result: all three probes agree with the design. 9.19 may be built.
+
+### Story
+
+Built (code only). Report: `report-builder-9-19.md`.
+
+Code: new `shared/domain/rules/turn_outcome.py`, `user_question.py`, `shared/files/repositories/obligation_logs.py`,
+the `sessions` requests/responses and `CheckTurnOutcomeUseCase`, `EndTurnUseCase`, `NoteTurnOutcomeUseCase`; the
+turn state on `Session`; the transport's `on_outcome`; `hook.turn-check` and `agent.turn.done` on the socket;
+the Stop hook's two calls; the 10 s Stop timeout in all seven settings; `--disallowedTools AskUserQuestion` in
+both launch argv builders; the turn-end paragraph in all seven Role skills. The plan's T1–T39 are done except
+T39 (the UAT run), which the leader runs.
+
+Gates: ruff format `1176 files already formatted`; ruff check `All checks passed!`; pytest `6906 passed`
+(baseline 6845); `node --test` 37 pass. Drift tests `2 passed`; `validate_json` on `02-factory-records`
+`BAD 0`; `check_records_negative.py` 492 cases, 0 wrongly accepted; `check_api.py` 49 methods, 0 problems.
+Four mutants from the plan were killed in an exported copy, then removed.
+
+UAT: **NOT RUN by the builder.** `TC-9.19-01` and the fixtures are untouched.
+
+### Fix round 1
+
+Triage `triage-9-19-r1.md`: R1-19-1 … R1-19-19 fixed; BH F9 and BH F13 deferred with blockers; EC F4 and
+EC F7 accepted. Report: `report-builder-9-19-fix1.md`.
+
+Reason composition keeps the closing clause and cuts the rows; the message cut keeps its tail; the question
+reason is Role-aware; the allow path reads no log; registry turn moments keep milliseconds; a `startup`,
+`resume` or `/clear` report resets the turn state; trailing Markdown blocks no longer hide a question. Tests
+now pin the full outcome set, the nine phrases, the unsettled counter and ownership filter, the runner's
+`on_outcome` wiring at the socket, and the hook's four-field Stop for a shared Role.
+
+Gates: ruff format `1176 files already formatted`; ruff check `All checks passed!`; pytest `6924 passed`;
+`node --test` 37 pass. Design checks unchanged (`BAD 0`, 492 negative cases, 49 API methods). Four mutants
+(R1-19-1, R1-19-3, R1-19-7, R1-19-8) were red in an exported copy, then removed.
+
+### Fix round 2
+
+Triage `triage-9-19-r2.md`: R2-19-1 … R2-19-7 fixed; the accepted/deferred rows are unchanged. Report:
+`report-builder-9-19-fix2.md`.
+
+A `/clear` or a new/resumed `SessionStart` starts the escalation window at the reset time; the question parser
+now reads one prose paragraph past ` ``` `/`~~~` fences, indented code, block quotes, tables (with or without
+pipes), footnote definitions and continuations, and inline quotes, with headings kept as prose; a corrupt
+Escalation log counts as unanswered; the tail cut moves past a fence it would split; the eighth block reuses
+the rows already built, and one `escalation.may_escalate` decides the Escalation route.
+
+Gates: ruff format `1176 files already formatted`; ruff check `All checks passed!`; pytest `6938 passed`;
+`node --test` 37 pass. Design checks unchanged. Three mutants (R2-19-1, R2-19-2, R2-19-3) were red in an
+exported copy, then removed.
+
+### Fix round 3 (final parser pass)
+
+Triage `triage-9-19-r3.md`: R3-19-1 … R3-19-7 fixed; accepted/deferred unchanged. Report:
+`report-builder-9-19-fix3.md`.
+
+A table now needs a delimiter row (a lone pipe in prose stays); a four-space list item is prose and only a
+non-list indented line is code; fence state is tracked by marker type in one scanner used by both the parser
+and the tail cut; a heading's closing ` #+` is stripped only after whitespace; a footnote block leaves with
+its continuations unless it holds a `?`; a quoted span keeps a trailing `?`; the escalation read treats every
+read fault as unanswered. Tests pin the guarding model's fence-aware cut, all four escalation read faults,
+the single projection at both eighth-block paths, and the block-quote rule.
+
+Gates: ruff format `1176 files already formatted`; ruff check `All checks passed!`; pytest `6948 passed`;
+`node --test` 37 pass. Design checks unchanged. Five mutants (R3-19-1, R3-19-2, R3-19-3, R3-19-4a,
+R3-19-4b) were red in an exported copy, then removed.
+
+### UAT
+
+`tests/uat/run/2026-12-07-03` (runtime `fa027222`) and `2026-12-07-04` (runtime `56b614f5`), five-Role
+court on `factory-lab`.
+
+- **S3 PASS.** The Operations Director wrote text with no tool for eight blocks; one `turn.ended`
+  `next: unsettled`, `blocks: 8`.
+- **S4 PASS.** `celestia turn done --reason "UAT 9.19 s4: no work"` wrote `turn.ended` `next: none`; no
+  block after the call.
+- **S5 PASS.** Every live `claude` argv holds `--disallowedTools AskUserQuestion`; the PO transcript has
+  `0` calls and `claude agents --json` reports `idle` with no `waitingFor`.
+- **S2 PASS after the UAT-driven fix.** A Review Lead turn that asked the User in a paragraph and then
+  added a closing sentence was allowed in run 1; the rule then read only the last paragraph. The fix scans
+  every prose paragraph (commit `a858e728`). In run 2 the same prompt got
+  `This turn asks the User a question…` and a `turn.ended` `next: none`.
+- **S1 PASS on the product, with a case limitation.** The no-outcome block is observed on the DM's boot
+  turn with the seeded item: the reason names `item:…` and `celestia turn done`. In the typed turn the DM
+  called `celestia turn done` before its first Stop (a compliant outcome), so no block fired; the case's
+  When cannot force a no-outcome typed turn, and run 1's first attempt showed the alternative (the DM
+  chose none, was blocked eight times, and the turn became `unsettled`). The case is patched with the
+  observation; no product change is needed.
+
+UAT verdict: PASS for the product; scenario 1's prompt limitation is recorded in
+`tests/uat/test-plan.md` and `run-2026-12-07-04/evidence/s1-notes.txt`.

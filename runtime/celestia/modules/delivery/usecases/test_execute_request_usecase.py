@@ -31,7 +31,9 @@ from celestia.modules.sessions.commands.epic_restart_command import EpicRestartC
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
-from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeStops
+from celestia.modules.sessions.usecases.fakes import FakeEpicRestarts, FakeProcess, FakeStops
+from celestia.modules.story.models.requests.set_run_state_request import SetRunStateRequest
+from celestia.modules.story.usecases.set_run_state_usecase import SetRunStateUseCase
 from celestia.modules.talk.commands.ensure_lab_channel_command import EnsureLabChannelCommand
 from celestia.modules.talk.commands.handlers.ensure_lab_channel_handler import (
     EnsureLabChannelHandler,
@@ -115,12 +117,18 @@ class FakeGitHub:
     checked_shas: list[str] = field(default_factory=list)
     posted: list[tuple] = field(default_factory=list)
     written: dict[str, Comment] = field(default_factory=dict)
+    closed: list[int] = field(default_factory=list)
     ready_error: FactoryError | None = None
+    comment_refusals: int = 0
+    refuse_number: int | None = None
 
     def find_comment(self, number: int, key: str, review_thread: bool) -> Comment | None:
         return self.written.get(key)
 
     def comment(self, number: int, body: str, in_reply_to: int | None = None) -> Comment:
+        if self.comment_refusals > 0 and (self.refuse_number is None or number == self.refuse_number):
+            self.comment_refusals -= 1
+            raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "the comment did not post")
         self.posted.append((number, body, in_reply_to))
         comment = Comment(
             len(self.posted), f"https://github.com/acme/shop/pull/{number}#issuecomment-{len(self.posted)}"
@@ -142,8 +150,12 @@ class FakeGitHub:
         return None
 
     def open_issue(self, request) -> Issue:
+        number = 77 + len([event for event in self.events if event[0] == "issue"])
         self.events.append(("issue", request.title, request.assignee))
-        return Issue(77, "https://github.com/acme/shop/issues/77")
+        return Issue(number, f"https://github.com/acme/shop/issues/{number}")
+
+    def close_issue(self, number: int) -> None:
+        self.closed.append(number)
 
     def post_check_run(self, name, sha, external_id, title, summary) -> None:
         self.events.append(("check", name, sha, external_id, title, summary))
@@ -186,6 +198,27 @@ class PlanPushingGitHub(FakeGitHub):
         push_change(self.origin, "staging", PLAN_INDEX, self.plan_text, self.scratch)
 
 
+class LandingGitHub(FakeGitHub):
+    """The merge lands every head file on `staging` in one commit, as GitHub's squash merge does."""
+
+    def __init__(self, state, origin, files, scratch):
+        super().__init__(state)
+        self.origin = origin
+        self.files = tuple(files)
+        self.scratch = scratch
+
+    def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
+        super().merge_pr(number, sha, subject)
+        run_git("clone", "--quiet", str(self.origin), str(self.scratch))
+        run_git("checkout", "--quiet", "staging", cwd=self.scratch)
+        for path, text in self.files:
+            (self.scratch / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.scratch / path).write_text(text, encoding="utf-8")
+        run_git("add", "--all", cwd=self.scratch)
+        run_git("commit", "--quiet", "-m", "merge the plan PR", cwd=self.scratch)
+        run_git("push", "--quiet", "origin", "staging", cwd=self.scratch)
+
+
 def _comment_key(body: str) -> str | None:
     """The key an Agent body carries in its AD-16 marker, so a second lookup finds the comment."""
     marker = body.rsplit("key=", 1)
@@ -210,6 +243,7 @@ class FakeConfig:
                 max_labs=self.max_labs,
                 user_github_login=self.owner,
                 board_project_number=self.board_project,
+                board_owner=None,
                 always_review=self.always_review,
                 user_priorities_path=self.priorities,
             ),
@@ -1202,6 +1236,132 @@ def test_should_merge_with_no_decision_record_when_the_verdict_approves_a_change
     assert run_git("rev-list", "--count", f"{world.head}..plan/epic-3", cwd=world.origin).strip() == "0"
 
 
+def test_should_refresh_the_plan_tree_when_a_plan_pr_merges(tmp_path):
+    # Arrange: J5's claim read `gate/merge`, which only the board sync refreshed.
+    spec_text = "---\ntitle: Export invoices\nstatus: ready-for-dev\n---\n"
+    files = [(PLAN_INDEX, REVISED_PLAN), (QUICK_SPEC, spec_text)]
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, APPROVED_PLAN),
+        head_files=files,
+        make_github=lambda state: LandingGitHub(state, tmp_path / "origin.git", files, tmp_path / "landed"),
+    )
+    _seed_plan_verdict(world, world.head)
+    handler = SyncStagingHandler(
+        world.git,
+        FakeAppToken(),
+        str(world.origin),
+        world.gate,
+        world.records,
+        world.snapshots,
+        world.health,
+        world.bus,
+        YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+    world.bus.register(SyncStagingCommand, handler.execute)
+
+    # Act
+    result = world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert result.to_data()["state"] == "accepted"
+    assert world.git.file_at(world.gate / "merge", "HEAD", QUICK_SPEC) == spec_text
+
+
+def test_should_send_no_plan_tree_refresh_when_the_merge_is_refused(tmp_path):
+    # Arrange: a refused merge changed nothing, so the tree is not touched.
+    world = _world(tmp_path)
+    _seed_decision(world.records, sha="8" * 40)
+    refreshes = []
+    world.bus.register(SyncStagingCommand, refreshes.append)
+
+    # Act
+    result = world.target.execute(_request(sha=world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF401"
+    assert refreshes == []
+
+
+def test_should_log_and_keep_the_merge_when_the_plan_tree_refresh_is_refused(tmp_path, caplog):
+    # Arrange: a refresh fault is maintenance, so the merge still answers accepted.
+    files = [(PLAN_INDEX, REVISED_PLAN)]
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, APPROVED_PLAN),
+        head_files=files,
+        make_github=lambda state: LandingGitHub(state, tmp_path / "origin.git", files, tmp_path / "landed"),
+    )
+    _seed_plan_verdict(world, world.head)
+
+    def refuse(command):
+        raise FactoryError(ErrorCode.UNKNOWN, "the fetch was refused")
+
+    world.bus.register(SyncStagingCommand, refuse)
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        result = world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+
+    # Assert
+    assert result.to_data()["state"] == "accepted"
+    assert "the fetch was refused" in caplog.text
+
+
+def test_should_claim_the_merged_story_after_the_plan_pr_merge(tmp_path):
+    # Arrange: J5's first claim reads gate/merge, which the merge must have refreshed.
+    spec_text = "---\ntitle: Export invoices\nstatus: ready-for-dev\n---\n"
+    files = [(PLAN_INDEX, REVISED_PLAN), (QUICK_SPEC, spec_text)]
+    world = _world(
+        tmp_path,
+        seed_staging=(PLAN_INDEX, APPROVED_PLAN),
+        head_files=files,
+        make_github=lambda state: LandingGitHub(state, tmp_path / "origin.git", files, tmp_path / "landed"),
+    )
+    _seed_plan_verdict(world, world.head)
+    handler = SyncStagingHandler(
+        world.git,
+        FakeAppToken(),
+        str(world.origin),
+        world.gate,
+        world.records,
+        world.snapshots,
+        world.health,
+        world.bus,
+        YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+    world.bus.register(SyncStagingCommand, handler.execute)
+    target = SetRunStateUseCase(
+        world.git,
+        world.gate,
+        YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
+        world.records,
+        world.snapshots,
+        world.bus,
+        world.github,
+        FakeEpicRestarts(),
+        lambda: NOW,
+    )
+    claim = SetRunStateRequest.from_params(
+        {
+            "request_id": "delivery-manager:run:3-1:claimed",
+            "story_id": "3-1",
+            "to": "claimed",
+            "lab_id": "lab-1",
+        },
+        Caller("delivery-manager", Role.DELIVERY_MANAGER),
+    )
+
+    # Act
+    world.target.execute(_request(sha=world.head, work_unit="epic-3"))
+    presented = target.execute(claim)
+
+    # Assert
+    assert presented.to_data()["to"] == "claimed"
+    [move] = world.records.records("runs/3-1/state.jsonl")
+    assert move.fields["sha"]
+
+
 def test_should_open_one_health_problem_when_a_storys_depends_on_changed_in_the_plan(tmp_path):
     # Arrange
     world = _world(
@@ -1739,12 +1899,28 @@ def test_should_reconcile_the_blueprint_drift_when_the_plan_merge_is_replayed(tm
         state="MERGED",
         merged_at="2026-11-02T08:59:00Z",
     )
+    handler = SyncStagingHandler(
+        world.git,
+        FakeAppToken(),
+        str(world.origin),
+        world.gate,
+        world.records,
+        world.snapshots,
+        world.health,
+        world.bus,
+        YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
+    )
+    world.bus.register(SyncStagingCommand, handler.execute)
 
     # Act
     world.target.execute(_request(sha=world.head, work_unit="epic-5"))
 
     # Assert
     assert "blueprint:drift" not in world.health.open
+    # The replay heals a crash between the merge and the refresh: the new tree holds the merged plan.
+    assert world.git.file_at(world.gate / "merge", "HEAD", PLAN_INDEX) == _grade_plan(
+        section_hash(BLUEPRINT_TEXT, "login")
+    )
 
 
 def test_should_keep_the_live_drift_when_a_replay_names_an_older_sha(tmp_path):
@@ -3357,6 +3533,23 @@ def test_should_set_the_status_column_and_answer_done_when_the_board_has_the_sto
     ]
 
 
+def test_should_answer_done_with_no_gh_call_when_board_status_runs_with_no_board(tmp_path):
+    # Arrange
+    world = _world(tmp_path, plan=FakePlan((BOARD_STORY,)), config=FakeConfig(board_project=0))
+    world.snapshots.documents["board.json"] = {**BOARD_DOCUMENT, "project_number": 0}
+    world.health.add("board:sync", "an earlier refusal", NOW)
+
+    # Act
+    result = world.target.execute(_board_request())
+
+    # Assert
+    [done] = _records_of(world.records, "request.done")
+    assert result.to_data()["outcome"] == "no board is set"
+    assert done.fields["outside_key"] == "board-status:1-2:off"
+    assert _events(world.github, "board_set_single_select") == []
+    assert list(world.health.open) == []
+
+
 def test_should_refuse_cf101_naming_the_columns_when_the_board_has_no_such_column(tmp_path):
     # Arrange
     world = _board_world(tmp_path)
@@ -3593,8 +3786,8 @@ def _rename(world, tmp_path, source, target, name, text=None):
     return _commit_and_push(world, scratch, f"rename {source}")
 
 
-def _gold_world(tmp_path, *, config=None, review_cycle=0, plan=None):
-    world = _world(tmp_path, config=config, plan=plan)
+def _gold_world(tmp_path, *, config=None, review_cycle=0, plan=None, records_wrapper=None):
+    world = _world(tmp_path, config=config, plan=plan, records_wrapper=records_wrapper)
     _story_head(world, tmp_path)
     _seed_reviewing(world.records, world.head, review_cycle=review_cycle)
     _seed_holdout(world.records, world.head)
@@ -4242,6 +4435,300 @@ def test_should_open_one_silver_review_escalation_when_the_grade_is_silver(tmp_p
         "Read every flag; approve only when its risk is acceptable" not in escalation.fields["recommendation"]
     )
     assert _events(world.github, "issue")[0][1].startswith(f"Approve merging PR {PR}?")
+    assert len(_events(world.github, "issue")) == 1
+    # The first question is the issue body; the comment path starts at the second grade (AC 2).
+    assert [number for number, _, _ in world.github.posted if number == 77] == []
+
+
+def _first_silver_grade(tmp_path, records_wrapper=None):
+    """A Silver grade on one PR, then a second head and its evidence: the state a re-grade starts from."""
+    world = _gold_world(
+        tmp_path,
+        config=FakeConfig(always_review=("src/payments",)),
+        records_wrapper=records_wrapper,
+    )
+    head = _push(world, tmp_path, "src/payments/refund.py", "REFUND = True\n", "payments")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+    world.target.execute(_grade_request(head))
+    second = _push(world, tmp_path, "src/payments/refund.py", "REFUND = False\n", "payments-again")
+    _seed_reviewing(world.records, second)
+    _seed_holdout(world.records, second)
+    _seed_verdict(world.snapshots, second)
+    return world, second
+
+
+def _silver_opened(world):
+    return [
+        record for record in world.records.records("escalations.jsonl") if record.kind == "escalation.opened"
+    ]
+
+
+def _silver_closed(world):
+    return [
+        record for record in world.records.records("escalations.jsonl") if record.kind == "escalation.closed"
+    ]
+
+
+def test_should_comment_on_the_open_silver_escalation_when_the_pr_is_graded_at_a_new_sha(tmp_path):
+    # Arrange
+    world, second = _first_silver_grade(tmp_path)
+
+    # Act
+    world.target.execute(_grade_request(second))
+
+    # Assert
+    assert len(_events(world.github, "issue")) == 1
+    assert len([number for number, _, _ in world.github.posted if number == 77]) == 1
+    last = [body for number, body, _ in world.github.posted if number == 77][-1]
+    assert second[:12] in last
+
+
+def test_should_close_the_earlier_escalation_as_superseded_when_a_new_sha_is_graded(tmp_path):
+    # Arrange
+    world, second = _first_silver_grade(tmp_path)
+    [first] = _silver_opened(world)
+
+    # Act
+    world.target.execute(_grade_request(second))
+
+    # Assert
+    [closed] = _silver_closed(world)
+    assert closed.fields["outcome"] == f"superseded by {second[:12]}"
+    assert closed.request_id == f"runner:escalation-superseded:{first.id}:{second[:12]}"
+    assert len(_silver_opened(world)) == 2
+
+
+def test_should_write_no_second_comment_or_close_when_the_same_sha_is_graded_twice(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path, config=FakeConfig(always_review=("src/payments",)))
+    head = _push(world, tmp_path, "src/payments/refund.py", "REFUND = True\n", "payments")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+    world.target.execute(_grade_request(head))
+    comments = len([body for number, body, _ in world.github.posted if number == 77])
+    opened = len(_silver_opened(world))
+
+    # Act
+    world.target.execute(_grade_request(head, request_id=f"delivery-manager:request:grade:again:{head[:12]}"))
+
+    # Assert
+    assert len([body for number, body, _ in world.github.posted if number == 77]) == comments
+    assert len(_silver_opened(world)) == opened
+    assert _silver_closed(world) == []
+
+
+def _append_silver(world, issue: int, *, opener: str = "runner", outcome: str | None = None):
+    """One Silver Escalation at its own issue, closed with `outcome` when the test seeds a legacy record."""
+    sha = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+    opened = Record.create(
+        opener,
+        "escalation.opened",
+        f"{opener}:grade-escalation:{PR}:{sha[:12]}:{issue}",
+        {
+            "issue": issue,
+            "escalation_kind": "silver-review",
+            "question": f"Approve merging PR {PR}? It is Silver.",
+            "context": "One flag.",
+            "options": ["Approve the merge", "Send it back to the Lab"],
+            "recommendation": "Read every flag.",
+            "default": "The PR waits; no merge runs.",
+            "default_safe": True,
+            "deadline": "2026-11-03T09:00:00Z",
+            "pr": PR,
+            "sha": sha,
+        },
+        NOW,
+    )
+    world.records.append("escalations.jsonl", opened)
+    if outcome is not None:
+        world.records.append(
+            "escalations.jsonl",
+            Record.create(
+                opener,
+                "escalation.closed",
+                f"{opener}:silver-closed:{opened.id}:legacy",
+                {"escalation_id": opened.id, "outcome": outcome},
+                NOW,
+            ),
+        )
+    return opened
+
+
+def test_should_close_every_silver_issue_of_the_pr_when_it_merges(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    _append_silver(world, 84, outcome="superseded by ea3d02b")
+    _append_silver(world, 89)
+    sha = world.head
+
+    # Act
+    world.target.execute(_merge_request(sha))
+
+    # Assert
+    assert world.github.closed == [84, 89]
+    assert [record.fields["outcome"] for record in _silver_closed(world)] == [
+        "superseded by ea3d02b",
+        f"PR {PR} merged at {sha[:12]}",
+    ]
+
+
+def test_should_leave_an_agents_silver_escalation_open_when_the_pr_merges(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    agents_silver = _append_silver(world, 88, opener="delivery-manager")
+    _append_silver(world, 89)
+
+    # Act
+    world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert world.github.closed == [89]
+    assert [record.fields["escalation_id"] for record in _silver_closed(world)] == [
+        _silver_opened_at(world, 89).id
+    ]
+    assert agents_silver.id not in [record.fields["escalation_id"] for record in _silver_closed(world)]
+
+
+def _close_silver(world, issue: int, outcome: str) -> None:
+    """Close the runner Silver record at `issue`, as the watch does when the User closes the issue."""
+    opened = _silver_opened_at(world, issue)
+    world.records.append(
+        "escalations.jsonl",
+        Record.create(
+            "runner",
+            "escalation.closed",
+            f"runner:silver-closed:{opened.id}:seed",
+            {"escalation_id": opened.id, "outcome": outcome},
+            NOW,
+        ),
+    )
+
+
+class FailFirstClose:
+    """The record store whose first `escalation.closed` append fails, as a full disk does."""
+
+    def __init__(self, records):
+        self._records = records
+        self.failed = False
+
+    def __getattr__(self, name):
+        return getattr(self._records, name)
+
+    def append(self, path, record):
+        if record.kind == "escalation.closed" and not self.failed:
+            self.failed = True
+            raise OSError("the record store is full")
+        return self._records.append(path, record)
+
+
+def _silver_opened_at(world, issue: int) -> Record:
+    return next(
+        record
+        for record in _silver_opened(world)
+        if record.fields["issue"] == issue and record.agent == "runner"
+    )
+
+
+def test_should_keep_one_issue_when_the_silver_ask_is_refused_and_retried(tmp_path):
+    # Arrange
+    world, second = _first_silver_grade(tmp_path)
+    world.github.comment_refusals = 1
+    world.github.refuse_number = 77
+
+    # Act
+    refused = world.target.execute(_grade_request(second))
+    assert _silver_closed(world) == []
+    world.target.execute(
+        _grade_request(second, request_id=f"delivery-manager:request:grade:retry:{second[:12]}")
+    )
+
+    # Assert
+    assert refused.to_data()["code"] == ErrorCode.GITHUB_UNAVAILABLE.code
+    assert len(_events(world.github, "issue")) == 1
+    assert [record.fields["outcome"] for record in _silver_closed(world)] == [f"superseded by {second[:12]}"]
+    assert len(_silver_opened(world)) == 2
+
+
+def test_should_open_a_new_record_on_the_same_issue_when_a_superseded_sha_is_graded_again(tmp_path):
+    # Arrange
+    world, second = _first_silver_grade(tmp_path)
+    world.target.execute(_grade_request(second))
+    first = _silver_opened(world)[0].fields["sha"]
+    _seed_reviewing(world.records, first)
+    issues_before = len(_events(world.github, "issue"))
+
+    # Act
+    world.target.execute(
+        _grade_request(first, request_id=f"delivery-manager:request:grade:back:{first[:12]}")
+    )
+
+    # Assert
+    opened = _silver_opened(world)
+    assert len(opened) == 3
+    assert len(_events(world.github, "issue")) == issues_before
+    newest = opened[-1]
+    assert (newest.fields["issue"], newest.fields["sha"]) == (77, first)
+    ask = [body for number, body, _ in world.github.posted if number == 77]
+    assert len(ask) == 2
+    assert first[:12] in ask[-1]
+    assert [record.fields["outcome"] for record in _silver_closed(world)] == [
+        f"superseded by {second[:12]}",
+        f"superseded by {first[:12]}",
+    ]
+
+
+def test_should_open_a_new_issue_when_the_user_closed_the_silver_issue_before_the_next_sha(tmp_path):
+    # Arrange
+    world, second = _first_silver_grade(tmp_path)
+    _close_silver(world, 77, "issue closed on GitHub")
+
+    # Act
+    world.target.execute(_grade_request(second))
+
+    # Assert
+    assert len(_events(world.github, "issue")) == 2
+    [_, newest] = _silver_opened(world)
+    assert newest.fields["issue"] == 78
+    assert [body for number, body, _ in world.github.posted if number == 77] == []
+
+
+def test_should_close_the_superseded_record_when_the_close_failed_and_the_grade_is_retried(tmp_path):
+    # Arrange
+    world, second = _first_silver_grade(tmp_path, records_wrapper=FailFirstClose)
+    refused = world.target.execute(_grade_request(second))
+    assert refused.to_data()["code"] == ErrorCode.UNKNOWN.code
+
+    # Act
+    world.target.execute(
+        _grade_request(second, request_id=f"delivery-manager:request:grade:retry:{second[:12]}")
+    )
+
+    # Assert
+    assert [record.fields["outcome"] for record in _silver_closed(world)] == [f"superseded by {second[:12]}"]
+    assert len(_silver_opened(world)) == 2
+    assert len([body for number, body, _ in world.github.posted if number == 77]) == 1
+
+
+def test_should_not_reopen_a_silver_question_when_the_user_closed_its_issue(tmp_path):
+    # Arrange
+    world, _ = _first_silver_grade(tmp_path)
+    [first] = _silver_opened(world)
+    _close_silver(world, 77, "issue closed on GitHub")
+    _seed_reviewing(world.records, first.fields["sha"])
+
+    # Act
+    world.target.execute(
+        _grade_request(
+            first.fields["sha"], request_id=f"delivery-manager:request:grade:back:{first.fields['sha'][:12]}"
+        )
+    )
+
+    # Assert
+    assert len(_silver_opened(world)) == 1
+    assert [body for number, body, _ in world.github.posted if number == 77] == []
 
 
 def test_should_write_silver_naming_the_dependency_when_the_pr_adds_one(tmp_path):
@@ -4359,7 +4846,7 @@ def test_should_quote_two_flags_codes_and_two_recommendations_when_the_escalatio
     assert "2. `unplanned-dependency` at `uv.lock`" in context
     assert "httpx==0.27.0" in context
     assert '+name = "httpx"' in context
-    assert context.count("Confirm the package and its licence") == 2
+    assert context.count("Approve if httpx 0.27.0 is a package you want in this product") == 2
 
 
 def test_should_write_silver_naming_the_blocking_finding_when_the_verdict_holds_one(tmp_path):
@@ -4929,6 +5416,51 @@ def test_should_refuse_cf402_and_stop_at_merging_when_staging_moved_by_a_product
     # Assert
     assert (result.to_data()["code"], _states(world)[-1].fields["to"]) == ("CF402", "merging")
     assert _story_merge_events(world) == ([], [])
+
+
+def test_should_merge_a_story_pr_when_staging_moved_only_by_a_plan_pr(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    push_change(world.origin, "staging", PLAN_INDEX, STAGING_PLAN + "# a later Plan PR\n", tmp_path / "moved")
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["outcome"].startswith(f"PR {PR} squash-merged")
+    assert len(_events(world.github, "merge")) == 1
+
+
+def test_should_refuse_cf402_naming_the_path_when_staging_moved_by_a_product_file(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    push_change(world.origin, "staging", "src/late.py", "LATE = True\n", tmp_path / "late")
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF402"
+    assert "src/late.py" in refused.fields["message"]
+    assert "which is not a `done` line or a Ticket Tree file" in refused.fields["message"]
+    assert _story_merge_events(world) == ([], [])
+
+
+def test_should_refuse_a_plan_pr_when_staging_moved_by_another_plan_pr(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    _seed_decision(world.records, sha=world.head)
+    push_change(world.origin, "staging", PLAN_INDEX, STAGING_PLAN + "# another Plan PR\n", tmp_path / "moved")
+
+    # Act
+    result = world.target.execute(_request(sha=world.head))
+
+    # Assert
+    refused = _records_of(world.records, "request.refused")[0]
+    assert result.to_data()["code"] == "CF402"
+    assert "with more than `done` status lines" in refused.fields["message"]
+    assert world.github.events == []
 
 
 def test_should_merge_when_staging_moved_only_by_another_storys_done_line_and_a_wiki_path(tmp_path):
@@ -6146,9 +6678,23 @@ def test_should_run_the_sync_again_when_the_delivery_manager_requests_sync_stagi
     assert len(calls) == 2
     done = _records_of(world.records, "request.done")
     assert [record.fields["action"] for record in done] == ["sync-staging", "sync-staging"]
-    assert first.to_data()["outcome"].startswith("main and staging agree at ")
+    assert first.to_data()["outcome"].startswith("main at ")
     assert retried.to_data()["outcome"] == first.to_data()["outcome"]
-    assert again.to_data()["outcome"].startswith("main and staging agree at ")
+    assert again.to_data()["outcome"].startswith("main at ")
+
+
+def test_should_name_main_and_staging_heads_when_sync_staging_answers(tmp_path):
+    # Arrange: J5 read a staging head the answer never named.
+    world = _world(tmp_path)
+    world.bus.register(SyncStagingCommand, lambda command: None)
+    main = run_git("rev-parse", "main", cwd=world.origin).strip()
+    staging = run_git("rev-parse", "staging", cwd=world.origin).strip()
+
+    # Act
+    outcome = world.target.execute(_sync_request()).to_data()["outcome"]
+
+    # Assert
+    assert outcome == f"main at {main[:12]}, staging at {staging[:12]}"
 
 
 def test_should_grade_bronze_when_a_setup_pr_carries_sprint_status(tmp_path):
@@ -6195,6 +6741,112 @@ def test_should_grade_a_setup_pr_against_main_when_main_is_ahead_of_staging(tmp_
     assert grade.fields["failed_checks"] == []
 
 
+def _seed_setup_branch(world, branch="setup/stack"):
+    world.snapshots.documents["worktrees.json"] = {
+        "worktrees": [
+            {
+                "path": "/home/work/lab-1/story-5-6",
+                "kind": "setup",
+                "story_id": GRADE_STORY,
+                "branch": branch,
+                "head": "0" * 40,
+                "dirty": False,
+            }
+        ]
+    }
+
+
+def _seed_state(records, state, sha, story_id=GRADE_STORY):
+    records.append(
+        f"runs/{story_id}/state.jsonl",
+        Record.create(
+            "review-lead",
+            "run.state-changed",
+            f"seed:{story_id}:{state}",
+            {
+                "story_id": story_id,
+                "from": "building",
+                "to": state,
+                "lab_id": "lab-1",
+                "sha": sha,
+                "pr": PR,
+                "lab_loop": 0,
+                "review_cycle": 0,
+            },
+            NOW,
+        ),
+    )
+
+
+def test_should_answer_done_when_a_merged_setup_pr_comes_from_the_recorded_setup_branch(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    head = _story_head(world, tmp_path, branch="setup/stack")
+    world.github.state = replace(world.github.state, state="MERGED", merged_at="2026-11-02T09:00:00Z")
+    _seed_setup_branch(world)
+    _seed_state(world.records, "validating", head)
+    worktree = world.home.work / "lab-1" / f"story-{GRADE_STORY}"
+    worktree.mkdir(parents=True)
+
+    # Act
+    result = world.target.execute(_merge_request(head))
+
+    # Assert
+    assert result.to_data()["state"] == "accepted"
+    assert [record.fields["to"] for record in _states(world)[1:]] == ["merged"]
+    assert worktree.exists() is True
+
+
+def test_should_refuse_cf101_when_an_open_setup_pr_is_asked_to_merge(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    head = _story_head(world, tmp_path, branch="setup/stack")
+    _seed_setup_branch(world)
+    _seed_state(world.records, "validating", head)
+
+    # Act
+    result = world.target.execute(_merge_request(head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF101"
+    refused = _records_of(world.records, "request.refused")[0]
+    assert "setup branch" in refused.fields["message"]
+    assert "only the User merges to `main`" in refused.fields["message"]
+
+
+def test_should_name_the_closed_setup_pr_when_it_is_asked_to_merge(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    head = _story_head(world, tmp_path, branch="setup/stack")
+    world.github.state = replace(world.github.state, state="CLOSED")
+    _seed_setup_branch(world)
+    _seed_state(world.records, "validating", head)
+
+    # Act
+    result = world.target.execute(_merge_request(head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF101"
+    refused = _records_of(world.records, "request.refused")[0]
+    assert "closed" in refused.fields["message"]
+    assert "only the User merges to `main`" not in refused.fields["message"]
+
+
+def test_should_refuse_cf101_when_a_setup_branch_is_not_the_story_s_recorded_branch(tmp_path):
+    # Arrange
+    world = _world(tmp_path)
+    head = _story_head(world, tmp_path, branch="setup/other")
+    world.github.state = replace(world.github.state, state="MERGED", merged_at="2026-11-02T09:00:00Z")
+    _seed_setup_branch(world, branch="setup/stack")
+    _seed_state(world.records, "validating", head)
+
+    # Act
+    result = world.target.execute(_merge_request(head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF101"
+
+
 SETUP_REQUEST_PLAN = f"""\
 version: 1
 work_units:
@@ -6217,6 +6869,24 @@ stories:
 SETUP_REQUEST_SPEC = ".ai-aftifacts/implementation-artifacts/spec-4-2-set-the-stack-commands.md"
 
 
+class _MergedSetupPull:
+    """GitHub's answer for a squash merge whose head branch is the Story's setup branch."""
+
+    def __init__(self, state):
+        self.state = replace(
+            state, state="MERGED", merged_at="2026-11-02T09:00:00Z", head_branch="setup/stack"
+        )
+
+    def pull_for_commit(self, sha, base="staging"):
+        return 7
+
+    def merged_pulls_for_commit(self, sha, base="staging"):
+        return (7,)
+
+    def read_pr(self, number):
+        return self.state
+
+
 def test_should_write_the_setup_done_when_the_delivery_manager_requests_sync_staging(tmp_path):
     # Arrange
     world = _world(
@@ -6227,6 +6897,17 @@ def test_should_write_the_setup_done_when_the_delivery_manager_requests_sync_sta
         ],
     )
     push_change(world.origin, "staging", "config/stack.toml", "staging\n", tmp_path / "conflict")
+    start = run_git("rev-parse", "main", cwd=world.origin).strip()
+    world.records.append(
+        "runs/4-2/state.jsonl",
+        Record.create(
+            "delivery-manager",
+            "run.state-changed",
+            "seed:4-2",
+            {"story_id": "4-2", "from": None, "to": "claimed", "lab_id": "lab-1", "sha": start},
+            NOW,
+        ),
+    )
     scratch = tmp_path / "setup-pr"
     run_git("clone", "--quiet", str(world.origin), str(scratch))
     run_git("checkout", "--quiet", "-b", "setup/stack", "origin/main", cwd=scratch)
@@ -6261,6 +6942,7 @@ def test_should_write_the_setup_done_when_the_delivery_manager_requests_sync_sta
         world.health,
         world.bus,
         YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=_MergedSetupPull(world.github.state),
     )
     world.bus.register(SyncStagingCommand, handler.execute)
 

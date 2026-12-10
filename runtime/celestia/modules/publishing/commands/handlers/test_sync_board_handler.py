@@ -151,10 +151,13 @@ class _Journal:
 class FakeConfig:
     login: str = "tannt"
     number: int = 3
+    owner: str | None = None
 
     def load(self):
         return SimpleNamespace(
-            factory=SimpleNamespace(user_github_login=self.login, board_project_number=self.number)
+            factory=SimpleNamespace(
+                user_github_login=self.login, board_owner=self.owner, board_project_number=self.number
+            )
         )
 
 
@@ -182,8 +185,10 @@ class FakeGitHub:
     items: list[tuple[str, int, int]] = field(default_factory=list)
     created: list[tuple[str, str]] = field(default_factory=list)
     sets: list[tuple[str, str, str, object]] = field(default_factory=list)
+    read_owners: list[str] = field(default_factory=list)
 
     def board_read(self, owner, number):
+        self.read_owners.append(owner)
         if self.refusal is not None:
             raise self.refusal
         if number != 3:
@@ -253,7 +258,7 @@ class World:
     target: SyncBoardHandler
 
 
-def _world(tmp_path, github=None, plan=PLAN_TEXT, number=3, now=lambda: NOW) -> World:
+def _world(tmp_path, github=None, plan=PLAN_TEXT, number=3, now=lambda: NOW, config=None) -> World:
     origin = make_origin(tmp_path)
     # The Factory's own working branch exists on every installed product repo (AD-7).
     run_git("branch", "staging", "main", cwd=origin)
@@ -277,7 +282,7 @@ def _world(tmp_path, github=None, plan=PLAN_TEXT, number=3, now=lambda: NOW) -> 
         staging,
         YamlPlanRepository(staging, PyYamlParser(), JsonschemaValidator()),
         github,
-        FakeConfig(number=number),
+        config or FakeConfig(number=number),
         snapshots,
         health,
         records,
@@ -309,6 +314,34 @@ def test_should_open_one_issue_per_story_with_the_story_label_when_the_board_is_
         "password-reset.1: Reset password by email link",
     ]
     assert [issue.labels for issue in world.github.issues] == [("factory:story",)] * 3
+
+
+def test_should_read_the_board_of_board_owner_when_it_is_set(tmp_path):
+    # Arrange
+    world = _world(tmp_path, config=FakeConfig(owner="bmad-labs"))
+
+    # Act
+    world.target.execute(SyncBoardCommand())
+
+    # Assert
+    assert world.github.read_owners == ["bmad-labs"]
+    assert world.snapshots.read(BOARD)["owner"] == "bmad-labs"
+
+
+def test_should_skip_every_write_when_the_number_is_zero(tmp_path):
+    # Arrange
+    world = _world(tmp_path, number=0)
+    world.health.add(PROBLEM, "an earlier refusal", NOW)
+
+    # Act
+    world.target.execute(SyncBoardCommand())
+
+    # Assert
+    assert world.github.read_owners == []
+    assert (world.github.issues, world.github.items, world.github.sets) == ([], [], [])
+    assert world.github.complaints == []
+    assert world.snapshots.read(BOARD) is None
+    assert world.health.problems() == []
 
 
 def test_should_add_each_issue_to_the_configured_project_when_the_sync_runs(tmp_path):

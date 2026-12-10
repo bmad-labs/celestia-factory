@@ -26,6 +26,7 @@ OPTIONAL_DEFAULTS = {
     "max_labs": 5,
     "active_term_set": "teyvat",
     "always_review": [],
+    "board_owner": "",
     "app_env_keys": [],
     "claude_code_version": "2.1.308",
     "factory_wiki_path": "docs/wiki/",
@@ -221,9 +222,13 @@ MEASURED_TAILS = {
     ("node", "coverage-changed-lines"): "npm run coverage:changed",
     ("node", "duplication"): "jq -r '.statistics.total.percentage' report/jscpd-report.json",
     ("python", "coverage-changed-lines"): "uv run diff-cover coverage.xml",
-    ("python", "duplication"): "jq -r '.statistics.total.percentage' report/jscpd-report.json",
+    ("python", "duplication"): (
+        "jq -r '.statistics.total.percentage' report/jscpd-report.json 2>/dev/null || echo 0"
+    ),
     ("go", "coverage-changed-lines"): "diff-cover coverage.xml",
-    ("go", "duplication"): "jq -r '.statistics.total.percentage' report/jscpd-report.json",
+    ("go", "duplication"): (
+        "jq -r '.statistics.total.percentage' report/jscpd-report.json 2>/dev/null || echo 0"
+    ),
 }
 
 
@@ -238,6 +243,91 @@ def test_should_end_every_measured_command_in_its_number_producer_when_a_preset_
 
     # Assert
     assert tails == {name: tail for (stack, name), tail in MEASURED_TAILS.items() if stack == preset}
+
+
+# A `npx jscpd .` run scans every folder, so tool folders and their duplicates count against the product
+# (R15: a clean product read 6.77 %). The preset passes the ignore list instead, so a product needs no file.
+JSCPD_IGNORED_FOLDERS = {
+    "**/.venv/**",
+    "**/venv/**",
+    "**/.claude/**",
+    "**/.factory-runtime/**",
+    "**/_bmad/**",
+    "**/.ai-aftifacts/**",
+    "**/node_modules/**",
+    "**/vendor/**",
+    "**/__pycache__/**",
+    "**/dist/**",
+    "**/build/**",
+    "report/**",
+    "**/.git/**",
+}
+
+
+def _jscpd_ignore_globs(command: str) -> set[str]:
+    """The globs after `--ignore` in a preset's jscpd command."""
+    scanner = command.split(";")[0]
+    value = scanner.split("--ignore", 1)[1].split()[0]
+    return set(value.strip('"').split(","))
+
+
+def test_should_ignore_tool_folders_when_the_python_preset_runs_jscpd():
+    # Arrange
+    command = _load(PRESETS / "python" / "quality.toml")["checks"]["duplication"]["command"]
+
+    # Act
+    globs = _jscpd_ignore_globs(command)
+
+    # Assert
+    assert globs == JSCPD_IGNORED_FOLDERS
+
+
+def test_should_ignore_tool_folders_when_the_go_preset_runs_jscpd():
+    # Arrange
+    command = _load(PRESETS / "go" / "quality.toml")["checks"]["duplication"]["command"]
+
+    # Act
+    globs = _jscpd_ignore_globs(command)
+
+    # Assert
+    assert globs == JSCPD_IGNORED_FOLDERS
+
+
+def test_should_scan_src_only_when_the_node_preset_runs_jscpd():
+    # Arrange
+    command = _load(PRESETS / "node" / "quality.toml")["checks"]["duplication"]["command"]
+
+    # Act
+    scanner = command.split(";")[0]
+
+    # Assert
+    assert scanner.split()[:3] == ["npx", "jscpd", "src"]
+    assert "--ignore" not in scanner
+
+
+@pytest.mark.parametrize("preset", ["python", "go"])
+def test_should_read_zero_when_the_report_is_missing_when_a_preset_runs_jscpd(preset):
+    # Arrange
+    command = _load(PRESETS / preset / "quality.toml")["checks"]["duplication"]["command"]
+
+    # Act
+    tail = re.split(r";", command)[-1].strip()
+
+    # Assert
+    assert tail.endswith("2>/dev/null || echo 0")
+
+
+@pytest.mark.parametrize("preset", ["python", "go"])
+def test_should_ignore_only_the_root_report_folder_when_a_preset_ships(preset):
+    # Arrange
+    command = _load(PRESETS / preset / "quality.toml")["checks"]["duplication"]["command"]
+
+    # Act
+    globs = _jscpd_ignore_globs(command)
+
+    # Assert
+    assert "report/**" in globs
+    assert [glob for glob in globs if glob.endswith("/report/**")] == []
 
 
 def test_should_set_app_start_command_for_each_stack_when_stacks_json_ships():

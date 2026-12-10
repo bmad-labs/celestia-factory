@@ -1,0 +1,52 @@
+2026-12-08T03:06:20Z
+**[runner · Operations Director]**
+
+**What happened**
+
+Opened by record 01a25281-07c1-70c0-87d3-e466d3ee8449 at 2026-12-07T21:55:17Z. The runner rang lab-1-dev 2 time(s). The row has been overdue for 301 minutes.
+
+**What I need**
+
+item:01a25281-07c1-70c0-87d3-e466d3ee8449 has waited 301 min for lab-1-dev to record an outcome for the item. How should the Factory go on?
+
+**Options**
+
+- Ring the owner again and keep waiting
+- Restart the owner's session
+- Park the Story
+
+**Recommendation**
+
+Restart the owner's session: 2 rings got no outcome.
+
+**Default if you do not answer by 2026-12-09T03:06:18Z**
+
+The Story stays as it is and the runner keeps ringing once a loop. (safe: the Factory uses it)
+
+<!-- factory-agent=runner; key=escalation:runner:bccd11fcc955 -->
+
+2026-12-07T20:57:01Z
+app/celestia-factory
+OPEN
+**[Nahida · PO]**
+
+**What I understood**
+
+Setup PRs to main cannot pass the Quality Contract, because main has no Python project: no pyproject.toml, no tools and no test. This adds one setup Story, first in the build order, that puts the project skeleton on main (pyproject.toml, uv.lock, an empty todo package and one smoke test). After it, the README, .gitignore and PR template setup PRs can go green.
+
+This stays inside the approved unit `spec-todo-cli` (`approved_by 01a2521c-1ab9-7187-9155-2affa9669449`), so the Review Lead's approve verdict merges it. Asmoday (Operations Director) asked for it.
+
+**What changes**
+
+- A new setup Story, `todo-cli.skeleton`, goes first in the build order. Its spec is `.ai-aftifacts/specs/spec-todo-cli/stories/skeleton-python-project-skeleton.md`, and its entry is also added to `stories.yaml`.
+- It adds `pyproject.toml` (tool config copied from `todo-cli.1`), `uv.lock`, an empty `todo/` package and one smoke test, `todo/test_package.py`.
+- It plans the same six dev dependencies as `todo-cli.1`. No runtime dependency, and no app code.
+
+**Why**
+
+`main` has no `pyproject.toml`, so every check on a setup PR fails, for example:
+
+```
+uv run mypy .   ->  Failed to spawn: mypy
+tests           ->  no test command
+```

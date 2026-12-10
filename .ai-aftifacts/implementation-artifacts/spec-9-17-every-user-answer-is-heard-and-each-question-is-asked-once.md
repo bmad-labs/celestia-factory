@@ -1,7 +1,7 @@
 ---
 id: '9.17'
 title: 'Every User answer is heard, and each question is asked once'
-status: 'ready-for-dev'
+status: 'done'
 epic: '9'
 review_loop_iteration: 0
 baseline_commit: '8f6a00d2'
@@ -178,10 +178,10 @@ in the module use cases. Every new write is keyed by a request id, so a replayed
 | AC | Test |
 | --- | --- |
 | 1 | `modules/observing/usecases/test_watch_github_usecase.py` — **first failing test:** `test_should_write_a_user_reply_when_the_user_comments_again_on_an_answered_escalation`; `test_should_stop_reading_an_escalation_when_it_is_closed`; `test_should_write_one_item_when_the_same_second_comment_is_read_twice`. `shared/domain/entities/test_escalation.py` — `test_should_be_watched_when_the_escalation_is_answered`, `test_should_not_be_watched_when_the_escalation_is_closed`. `modules/help/usecases/test_record_decision_usecase.py` — `test_should_record_a_second_answer_when_the_escalation_was_answered_once` |
-| 2 | `modules/delivery/usecases/test_execute_request_usecase.py` — `test_should_comment_on_the_open_silver_escalation_when_the_pr_is_graded_at_a_new_sha`, `test_should_close_the_earlier_escalation_as_superseded_when_a_new_sha_is_graded`, `test_should_close_every_silver_escalation_of_the_pr_when_it_merges`. `modules/help/usecases/test_open_escalation_usecase.py` — `test_should_open_no_new_issue_when_the_command_names_an_issue`. `modules/observing/usecases/test_watch_github_usecase.py` — `test_should_close_the_silver_escalation_when_its_pr_is_closed` |
+| 2 | `modules/delivery/usecases/test_execute_request_usecase.py` — `test_should_comment_on_the_open_silver_escalation_when_the_pr_is_graded_at_a_new_sha`, `test_should_close_the_earlier_escalation_as_superseded_when_a_new_sha_is_graded`, `test_should_close_every_silver_issue_of_the_pr_when_it_merges`. `modules/help/usecases/test_open_escalation_usecase.py` — `test_should_open_no_new_issue_when_the_command_names_an_issue`. `modules/observing/usecases/test_watch_github_usecase.py` — `test_should_close_the_silver_escalation_when_its_pr_is_closed` |
 | 3 | `shared/domain/rules/test_risk_flags.py` — `test_should_name_the_package_and_version_when_a_dependency_is_unplanned`, `test_should_raise_one_flag_per_package_when_a_manifest_adds_three`. `shared/domain/rules/test_silver_review.py` — `test_should_print_the_package_in_the_flag_line_when_the_flag_has_a_subject`, `test_should_name_the_packages_in_the_recommendation_when_dependencies_are_unplanned`, `test_should_say_the_licence_is_not_in_the_lock_file_when_the_lock_has_none` |
 | 4 | Skill text; checked by the UAT (TC-9.17-01 scenario 4) |
-| 5 | `shared/config/test_load_config.py` — `test_should_load_board_project_number_zero_when_no_board_is_set`, `test_should_default_board_owner_to_the_user_login_when_the_key_is_absent`. `modules/publishing/commands/handlers/test_sync_board_handler.py` — `test_should_read_the_board_of_board_owner_when_it_is_set`. `modules/publishing/usecases/test_sync_board_usecase.py` — `test_should_run_no_sync_and_clear_the_problem_when_board_project_number_is_zero`. `modules/delivery/usecases/test_execute_request_usecase.py` — `test_should_answer_done_with_no_gh_call_when_board_status_runs_with_no_board` |
+| 5 | `shared/config/test_load_config.py` — `test_should_load_board_project_number_zero_when_no_board_is_set`, `test_should_leave_board_owner_unset_when_the_key_is_absent`. `modules/publishing/commands/handlers/test_sync_board_handler.py` — `test_should_read_the_board_of_board_owner_when_it_is_set`. `modules/publishing/usecases/test_sync_board_usecase.py` — `test_should_run_no_sync_and_clear_the_problem_when_board_project_number_is_zero`. `modules/delivery/usecases/test_execute_request_usecase.py` — `test_should_answer_done_with_no_gh_call_when_board_status_runs_with_no_board` |
 
 ## UAT
 
@@ -190,4 +190,68 @@ four commands pass.
 
 ## Verification
 
-Not built.
+Built on `feat/epic-9-reliability`. Gates after the round-2 fix (`triage-9-17-r2.md`), in order:
+
+- `ruff format --check`: `1181 files already formatted`.
+- `ruff check`: `All checks passed!`.
+- `pytest`: `7133 passed`.
+- `node --test "installer/**/test_*.mjs"`: `37` pass.
+
+Design: the detail corrections C1–C3
+(`sprint-change-proposal-2026-12-07-9-17-board-escalation-docs.md`) are applied; the proposal reads
+`Applied`, and its final-review row stays open for the leader's approval record. `tools/render_records.py` rendered 44; `check_gh.py` reports 34 commands, 18 subcommands,
+0 problems; `check_records_negative.py` reports 492 cases, 0 wrongly accepted. The runtime schema copy
+under `shared/files/repositories/schemas/02-factory-records/` carries the same `escalation.opened` file.
+
+Mutants in an exported copy, each red, then the copy removed:
+
+- `is_watched` → `is_open` → the second-answer test records 0 items.
+- Drop `issue=latest.issue` → the new-SHA grade test records two `("issue", …)` events.
+- Drop the `board_project_number == 0` return in `_board_status` → the no-board test answers
+  `Story 1-2 is In review on the board`.
+- Close the earlier Silver record before the ask → the refused-and-retried ask records a close it must
+  not write.
+- Skip a superseded Silver record in the merge close → the legacy #84 issue stays open.
+- `_package_name` without the version strip → a plan entry `ruff==0.17.3` raises Silver.
+- Drop `_reopen_silver` from a replayed Silver grade → a superseded SHA gets no record.
+- Read the issue state before the comments → an answer posted then closed is dropped.
+- Fall back to the last Silver record's closed issue → a new-SHA grade comments on the closed issue.
+- Drop the close retry on the same-SHA early return → the earlier record stays open forever.
+
+Round-2 fixes, all through `triage-9-17-r2.md`: the watch reads the comments before the issue state, so
+an answer posted then closed reaches the inbox; a User-closed issue is not reused and a new-SHA grade
+opens a new issue; the same-SHA early return retries the supersede close; `_reopen_silver` runs only for
+a superseded record and opens a new issue when the old one was closed; `GitHubGhApi.issue_state` has a
+real argv/parse test; the reopen test asserts its ask; the spec map name is fixed and the dead
+`open_silver_escalations` is deleted.
+
+Round-1 fixes, all through `triage-9-17-r1.md`: the ask lands before the record close; a refused ask
+retries on one issue; the merge and the watch close every Silver issue of the PR, an Agent's record
+excepted; the watch ends when the issue is closed by anyone; a planned package matches with a version;
+a re-grade at a superseded SHA opens a new record on the same issue; the five unpinned contracts have
+tests; the recommendation and the PO skill match the code.
+
+Limits, as AC 3 accepts: only `package-lock.json` names a licence, nested packages included. A
+`pyproject.toml`, `uv.lock`, `go.mod` or `poetry.lock` flag says `licence: the lock file names no
+licence`. No registry call is made.
+
+Accepted, recorded in `report-builder-9-17-fix1.md`: two manifests that add one package still name it
+twice in the text; an edited User comment is not re-read; `grade.pr` keeps one `risk_flags` row per
+`(flag, path)`. Design drift: `GitHubApi.issue_state` reads `gh issue view --json state`; the
+`04-egress-api/github.md:48` row names `--json comments` only.
+
+UAT: `TC-9.17-01` is **NOT RUN**; the leader runs it on `factory-lab`. The T13 `gh pr view` pre-flight
+on the court is part of that run; `gh_write_command.READ_SUBCOMMANDS["pr"]` already allows `view`.
+Details: `report-builder-9-17.md`, `report-builder-9-17-fix1.md`, `report-builder-9-17-fix2.md`.
+
+Verifier: **PASS** at `7e470e15` on a pristine archive. Four gates pass (ruff format 1181; ruff check;
+pytest `7133 passed`; node `37 pass`); the state-before-comments, `mine[-1]` fallback and no-close-retry
+mutants are red. The `issue_state` design rows are applied (`github.md:49`, `shared-domain.md:132`;
+`check_gh.py` 35/18/0). The proposal is `Applied`.
+
+UAT `TC-9.17-01`: **PASS via the final journey** (`2026-12-08-01`): the Silver Escalation #138 was
+answered and the one-open-issue path held; the package text named the new tools; the PR-state skill
+held; `board_project_number = 0` and `board_owner` are unit-proven (no org board on the scratch repo).
+J7 (the lock diff printed 20 times) is a separate follow-up. The `gh pr view`
+pre-flight needs the guest. Scenario 3's licence sentence is `licence: not in the lock file`, matching
+the shipped text.

@@ -84,6 +84,41 @@ def test_should_answer_closed_before_answered_and_default_used_when_every_record
     ]
 
 
+def test_should_be_watched_when_the_escalation_is_answered():
+    # Arrange
+    answer = _later("escalation.answered", escalation_id="x", decision_id="d")
+
+    # Act
+    target = Escalation.of(_opened(), answer=answer)
+
+    # Assert
+    assert target.is_watched
+    assert not target.is_open
+
+
+def test_should_be_watched_when_the_default_was_used():
+    # Arrange
+    used = _later("escalation.default-used", escalation_id="x", default="Story 1-2 waits", awake_hours=24.0)
+
+    # Act
+    target = Escalation.of(_opened(), default_used=used)
+
+    # Assert
+    assert target.is_watched
+    assert not target.is_open
+
+
+def test_should_not_be_watched_when_the_escalation_is_closed():
+    # Arrange
+    closed = _later("escalation.closed", escalation_id="x", outcome="Done")
+
+    # Act
+    target = Escalation.of(_opened(), closed=closed)
+
+    # Assert
+    assert not target.is_watched
+
+
 def test_should_expire_when_a_whole_awake_day_passed():
     # Arrange
     target = Escalation.of(_opened())

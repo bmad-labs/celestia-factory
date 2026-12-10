@@ -30,6 +30,7 @@ from celestia.shared.domain.rules.board import (
     STORIES,
     belongs_to_board,
     board_is_missing,
+    board_owner_of,
     issue_body,
     project_story_text,
     quick_story_text,
@@ -130,7 +131,11 @@ class SyncBoardHandler:
                 Role.DELIVERY_MANAGER.value,
                 f"{RUNNER}:board-onboarding:{number}:{since:%Y%m%dT%H%M%S}",
                 f"project:{number}",
-                summary(f"Project {number} does not exist; create it so every Story can show on the board."),
+                summary(
+                    f"Project {number} does not exist; create it so every Story can show on the board, "
+                    "or set `board_owner` to the board's owner, or set `board_project_number = 0` to "
+                    "run without a board."
+                ),
                 self._now(),
             )
             self._records.append(inbox_log(Role.DELIVERY_MANAGER.value), item)
@@ -139,7 +144,11 @@ class SyncBoardHandler:
 
     def _sync(self) -> None:
         settings = self._config.load().factory
-        owner, number = settings.user_github_login, settings.board_project_number
+        number = settings.board_project_number
+        if number == 0:
+            # No board: the sync writes nothing, and `execute` clears the problem (RD-13).
+            return
+        owner = board_owner_of(settings.board_owner, settings.user_github_login)
         self._refresh_staging_tree()
         units = {unit.id: unit for unit in self._plan.work_units()}
         stories = self._plan.stories()

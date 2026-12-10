@@ -13,7 +13,7 @@ from typing import Any
 
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.github_api import ReviewLineRefused
-from celestia.shared.domain.constants.branches import STAGING_BRANCH
+from celestia.shared.domain.constants.branches import SETUP_BRANCH_PREFIX, STAGING_BRANCH
 from celestia.shared.domain.constants.timings import (
     GITHUB_CALL_TIMEOUT,
     GITHUB_RATE_LIMIT_WAIT,
@@ -191,6 +191,10 @@ class GitHubGhApi:
             for entry in answer.get("comments", [])
         )
 
+    def issue_state(self, number: int) -> str:
+        answer = self._json(["issue", "view", str(number), "--json", "state"])
+        return _text(answer, "state").upper()
+
     def user_issues(self, login: str) -> tuple[UserIssue, ...]:
         """`gh issue list --author <login> --state open`; an entry without a readable field is skipped.
 
@@ -318,6 +322,10 @@ class GitHubGhApi:
         """`gh pr ready`: a draft PR is marked ready before its merge, since GitHub refuses a draft."""
         self._call(["pr", "ready", str(number)], None, write=True)
 
+    def assign(self, number: int, login: str) -> None:
+        """`gh pr edit --add-assignee`: adding the same assignee twice is harmless, so a retry is safe."""
+        self._call(["pr", "edit", str(number), "--add-assignee", login], None, write=True)
+
     def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
         """`--subject` names the Story id, so the retrospective matches the squash commit to it.
 
@@ -345,24 +353,39 @@ class GitHubGhApi:
             if _factory_run(run, slug)
         )
 
-    def pull_for_commit(self, sha: str) -> int | None:
-        """The PR a merged commit came from, into `staging`; a sync push lists none, and a 404 is none.
+    def pull_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> int | None:
+        """The one PR a merged commit came from, into `base`, chosen for the readiness grade.
 
         The list also holds open and release PRs, so a merge time and the base branch pick the entry; a
-        commit with more than one merged PR answers the newest merge.
+        commit with more than one merged PR answers the newest merge, and a Setup PR when one names it.
         """
+        merged: list[tuple[datetime, int, bool]] = []
+        for entry in self._commit_pulls(sha):
+            moment, number, setup = _merged_into(entry, base)
+            if moment is not None and number is not None:
+                merged.append((moment, number, setup))
+        setup_merges = [item for item in merged if item[2]]
+        candidates = setup_merges or merged
+        return max(candidates, key=lambda item: item[0])[1] if candidates else None
+
+    def merged_pulls_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> tuple[int, ...]:
+        """Every merged PR a commit came from, into `base`; a sync push lists none, and a 404 is none."""
+        found: list[int] = []
+        for entry in self._commit_pulls(sha):
+            moment, number, _ = _merged_into(entry, base)
+            if moment is not None and number is not None:
+                found.append(number)
+        return tuple(found)
+
+    def _commit_pulls(self, sha: str) -> list[Any]:
+        """The pulls GitHub associates with one commit; a 404 answers none."""
         try:
             answer = self._json(["api", f"repos/{self._repo}/commits/{sha}/pulls"])
         except FactoryError as error:
             if error.error_code is ErrorCode.GITHUB_REJECTED and _not_found(error.message):
-                return None
+                return []
             raise
-        merged: list[tuple[datetime, int]] = []
-        for entry in answer if isinstance(answer, list) else []:
-            moment, number = _merged_into_staging(entry)
-            if moment is not None and number is not None:
-                merged.append((moment, number))
-        return max(merged)[1] if merged else None
+        return answer if isinstance(answer, list) else []
 
     def find_review(self, number: int, sha: str, body: str) -> Review | None:
         """Only the Factory bot's own review of `sha` is ours; a human or Copilot review is ignored."""
@@ -763,23 +786,25 @@ def _factory_run(run: Any, slug: str) -> bool:
     )
 
 
-def _merged_into_staging(entry: Any) -> tuple[datetime | None, int | None]:
-    """One associated PR as `(merged_at, number)`, only when it merged into `staging`."""
+def _merged_into(entry: Any, base: str) -> tuple[datetime | None, int | None, bool]:
+    """One associated PR as `(merged_at, number, setup_head)`, only when it merged into `base`."""
     if not isinstance(entry, dict):
-        return None, None
-    base = entry.get("base")
-    ref = base.get("ref") if isinstance(base, dict) else None
+        return None, None, False
+    base_entry = entry.get("base")
+    ref = base_entry.get("ref") if isinstance(base_entry, dict) else None
+    head = entry.get("head")
+    head_ref = head.get("ref") if isinstance(head, dict) else None
     merged_at = entry.get("merged_at")
     number = _optional_integer(entry, "number")
-    if ref != STAGING_BRANCH or not isinstance(merged_at, str) or not merged_at or number is None:
-        return None, None
+    if ref != base or not isinstance(merged_at, str) or not merged_at or number is None:
+        return None, None, False
     try:
         moment = datetime.fromisoformat(merged_at)
     except ValueError:
-        return None, None
+        return None, None, False
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=UTC)
-    return moment, number
+    return moment, number, isinstance(head_ref, str) and head_ref.startswith(SETUP_BRANCH_PREFIX)
 
 
 def _user_login(entry: Any) -> str:

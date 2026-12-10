@@ -15,9 +15,10 @@ from celestia.shared.domain.constants.timings import RUNNER_ANSWER_TIMEOUT
 from celestia.shared.domain.rules.agent_command_catalog import CONTRACT_METHODS
 from celestia.shared.domain.rules.agent_commands import AGENT_PREFIX, METHODS, may_call
 from celestia.shared.domain.rules.holdout_path import first_holdout
+from celestia.shared.domain.rules.turn_outcome import OUTCOME_METHODS
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.schema_violation import SchemaViolation
-from celestia.utils.error_codes import ErrorCode
+from celestia.utils.error_codes import ErrorCode, Status
 from celestia.utils.factory_error import FactoryError
 from celestia.utils.response import Response
 
@@ -59,6 +60,7 @@ class RpcServer:
         validator: SchemaValidator,
         read_only_methods: frozenset[str] = frozenset(),
         answer_timeout: timedelta = RUNNER_ANSWER_TIMEOUT,
+        on_outcome: Callable[[Caller, str], None] | None = None,
     ) -> None:
         self._socket_path = socket_path
         self._lock_path = lock_path
@@ -68,6 +70,7 @@ class RpcServer:
         self._bind_caller = bind_caller
         self._executor = executor
         self._answer_timeout = answer_timeout
+        self._on_outcome = on_outcome
         self._validator = validator
         self._server: asyncio.Server | None = None
 
@@ -168,12 +171,28 @@ class RpcServer:
                     ErrorCode.COMMAND_NOT_BUILT,
                     f"{method} is not built yet; a later Story adds it, and no Record was changed",
                 )
-            return handler(caller, params)
+            answer = handler(caller, params)
+            self._report_outcome(caller, method, answer)
+            return answer
         except FactoryError as error:
             return Response.failure(error.error_code, error.message)
         except Exception:  # every Factory outcome travels in `result`, even a crash
             logger.exception("runner method %s failed", method)
             return Response.failure(ErrorCode.UNKNOWN)
+
+    def _report_outcome(self, caller: Caller, method: str, answer: Response) -> None:
+        """Mark one outcome method on the caller's session; a failure never changes the answer (RD-14)."""
+        if (
+            self._on_outcome is None
+            or answer.status is not Status.OK
+            or not caller.session_id
+            or method not in OUTCOME_METHODS
+        ):
+            return
+        try:
+            self._on_outcome(caller, method)
+        except Exception:  # the handler already answered; the turn check catches a miss
+            logger.exception("runner method %s answered, but its outcome was not marked", method)
 
 
 def _readable_id(request: Any) -> str | int | None:

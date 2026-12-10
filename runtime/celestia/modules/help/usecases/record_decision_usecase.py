@@ -1,8 +1,11 @@
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 
+from celestia.modules.control.commands.pause_factory_command import PauseFactoryCommand
 from celestia.modules.help.models.presenters.decision_presenter import DecisionPresenter
 from celestia.modules.help.models.requests.record_decision_request import RecordDecisionRequest
+from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
@@ -17,6 +20,8 @@ from celestia.shared.domain.rules.decision import (
 )
 from celestia.shared.domain.rules.escalation import (
     ESCALATION_LOG,
+    KEEP_PAUSED_OPTION,
+    RUNNER,
     answered_record,
     escalations_from,
 )
@@ -44,11 +49,13 @@ class RecordDecisionUseCase:
         github: GitHubApi,
         records: RecordRepository,
         sessions: RegistryRepository,
+        bus: CommandBus,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._github = github
         self._records = records
         self._sessions = sessions
+        self._bus = bus
         self._now = now
 
     def execute(self, request: RecordDecisionRequest) -> DecisionPresenter:
@@ -76,6 +83,7 @@ class RecordDecisionUseCase:
             ),
         )
         self._answer(escalation, record.id, request.agent_id, now)
+        self._keep_paused(escalation, request)
         return DecisionPresenter(record.id, copy.url)
 
     def _answer_again(
@@ -93,7 +101,22 @@ class RecordDecisionUseCase:
                 f"{DECISIONS_LOG}: request id {request.request_id} was used with different input",
             )
         self._answer(escalation, earlier.id, request.agent_id, now)
+        self._keep_paused(escalation, request)
         return DecisionPresenter(earlier.id, str(earlier.fields["copy_url"]))
+
+    def _keep_paused(self, escalation: Escalation | None, request: RecordDecisionRequest) -> None:
+        """A User who chose to keep the Factory paused gets a User pause, so no tick resumes it.
+
+        The answer is free words, so only the option's exact label counts as the choice. Only the
+        runner's own Escalation offers it, and a User pause outranks every runner reason.
+        """
+        if escalation is None or escalation.opener != RUNNER:
+            return
+        if KEEP_PAUSED_OPTION not in escalation.options:
+            return
+        if not names_keep_paused(request.user_words):
+            return
+        self._bus.execute(PauseFactoryCommand())
 
     def _answer(self, escalation: Escalation | None, decision_id: str, agent_id: str, now: datetime) -> None:
         """`escalation.answered` for a linked Escalation; a second write of the same decision writes nothing."""
@@ -141,3 +164,20 @@ class RecordDecisionUseCase:
             key,
         )
         return self._github.comment(number, body)
+
+
+def names_keep_paused(words: str) -> bool:
+    """True when the answer names the keep option, with no negation before it.
+
+    The decision record carries the User's text, not an option id, so the known labels are matched
+    whole (`\\b`), and a keep verb just before "paused" is the paraphrase of the same choice. A negator
+    before the choice ("do not leave ...") or the word "unpaused" is no instruction.
+    """
+    normalized = " ".join(words.split()).casefold()
+    label = re.search(rf"\b{re.escape(KEEP_PAUSED_OPTION.casefold())}\b", normalized)
+    keep = re.search(r"\b(?:keep|leave|stay|hold)\b[^.?!]{0,40}\bpaused\b", normalized)
+    match = label or keep
+    if match is None:
+        return False
+    before = normalized[: match.start()]
+    return re.search(r"\b(?:not|never|no|don't|cannot|can't)\b", before) is None

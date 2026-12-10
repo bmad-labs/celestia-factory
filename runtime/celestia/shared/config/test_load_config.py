@@ -225,6 +225,39 @@ def test_should_refuse_with_cf604_naming_the_key_when_a_required_key_is_missing(
     assert "user_github_login" in error.message
 
 
+def test_should_leave_board_owner_unset_when_the_key_is_absent(node_config):
+    # Arrange
+    set_key(node_config, "board_owner", None)
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    assert config.factory.board_owner is None
+
+
+def test_should_load_board_owner_when_the_key_names_an_org(node_config):
+    # Arrange
+    set_key(node_config, "board_owner", '"bmad-labs"')
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    assert config.factory.board_owner == "bmad-labs"
+
+
+def test_should_load_board_project_number_zero_when_no_board_is_set(node_config):
+    # Arrange
+    set_key(node_config, "board_project_number", "0")
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    assert config.factory.board_project_number == 0
+
+
 def test_should_check_empty_keys_before_the_schema_when_a_key_is_empty_and_another_has_a_wrong_type(
     node_config,
 ):
@@ -743,6 +776,37 @@ def test_should_read_the_timeouts_table_when_factory_toml_holds_one(node_config)
         timeouts.build_pr_wait_min,
         timeouts.metric_reading_stale_min,
     ) == (7, 21, 9)
+
+
+def test_should_read_claim_wait_min_and_plan_wait_min_when_timeouts_set_them(node_config):
+    # Arrange
+    with (node_config / "factory.toml").open("a", encoding="utf-8") as file:
+        file.write("\n[timeouts]\nclaim_wait_min = 12\nplan_wait_min = 18\n")
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    assert (config.factory.timeouts.claim_wait_min, config.factory.timeouts.plan_wait_min) == (12, 18)
+
+
+def test_should_read_the_three_stuck_session_waits_when_timeouts_set_them(node_config):
+    # Arrange
+    with (node_config / "factory.toml").open("a", encoding="utf-8") as file:
+        file.write(
+            "\n[timeouts]\ndeaf_wake_min = 4\nblocked_session_restart_min = 5\nsession_restart_cap = 3\n"
+        )
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    timeouts = config.factory.timeouts
+    assert (
+        timeouts.deaf_wake_min,
+        timeouts.blocked_session_restart_min,
+        timeouts.session_restart_cap,
+    ) == (4, 5, 3)
 
 
 def test_should_keep_rd_1_defaults_when_factory_toml_holds_no_timeouts_table(node_config):

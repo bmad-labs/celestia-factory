@@ -29,8 +29,8 @@ def _prose(text: str) -> str:
         "`merge_pr`",
         "`failed_checks`",
         "`kind: fix`",
-        "at the front of the `stories` list",
-        "`depends_on: []`",
+        "after the Stories it depends on",
+        "naming that unit's Setup Stories",
         "`touches`",
         "`CF401`",
         "Review Lead's `approve` verdict",
@@ -61,12 +61,12 @@ def test_should_put_the_fix_section_between_setup_and_the_plan_when_the_po_reads
     assert order == (order[0], order[0] + 1, order[0] + 2)
 
 
-def test_should_name_one_fix_story_before_every_planned_story_when_the_grade_drops():
+def test_should_name_one_fix_story_after_the_stories_it_depends_on_when_the_grade_drops():
     # Arrange
     fix = _prose(section(SECTION, PO_SKILL))
 
     # Act
-    stated = "one Story with `kind: fix`" in fix and "before every planned Story" in fix
+    stated = "one Story with `kind: fix`" in fix and "the unit's other feature Stories" in fix
 
     # Assert
     assert stated is True

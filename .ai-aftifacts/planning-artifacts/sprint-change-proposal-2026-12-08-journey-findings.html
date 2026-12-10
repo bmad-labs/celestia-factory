@@ -1,0 +1,487 @@
+<!doctype html>
+<!--
+  Review pack — journey findings J1-J7, 2026-12-08.
+  Built from .agents/skills/bmad-leader/assets/review-pack.template.html.
+  Diagrams are ASCII inside <pre>: the running model is DeepSeek V4.1, not Opus 5.5
+  (references/review-pack.md, "Diagram rules").
+  Seven findings became five Stories. Five clauses ask the User (D1-D5), two are detail.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Journey findings J1-J7 — review pack</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1160px; padding: 40px 24px 90px;
+         font: 15.5px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+         color: #1c1c1c; background: #fcfcfb; }
+  header { border-bottom: 2px solid #1c1c1c; padding-bottom: 16px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.015em; }
+  h2 { font-size: 20px; margin: 54px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #ddd; }
+  h3 { font-size: 16.5px; margin: 28px 0 6px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 6px 0 16px; padding-left: 24px; }
+  li { margin-bottom: 6px; }
+  .meta { color: #5d5d5d; font-size: 13.5px; }
+  .badge { display: inline-block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+           padding: 2px 8px; border-radius: 999px; border: 1px solid; margin-left: 8px; vertical-align: 3px; }
+  .badge.done { color: #0a7d32; border-color: #0a7d32; background: #eef7f0; }
+  .badge.open { color: #8a6a00; border-color: #8a6a00; background: #faf5e6; }
+  .badge.need { color: #8a2b00; border-color: #8a2b00; background: #fdf0e8; }
+  .v-ok { color: #0a7d32; font-weight: 600; }
+  .v-watch { color: #8a2b00; font-weight: 600; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+         font-size: 12.5px; background: #f1f1ee; padding: 1px 4px; border-radius: 4px; }
+  pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px; line-height: 1.45; background: #fff; border: 1px solid #e3e3e0;
+        border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 8px 0 14px; }
+  .del { color: #b3122b; } .add { color: #0a7d32; } .chg { color: #7a5800; } .note { color: #6b6b6b; }
+  strong.hl { background: #fbf3cf; padding: 0 2px; }
+  .nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; margin: 18px 0 0; }
+  .nav a { color: #1a4f8a; text-decoration: none; }
+  .nav a:hover { text-decoration: underline; }
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; margin: 14px 0 0; font-size: 13px;
+            background: #fff; border: 1px solid #e3e3e0; border-radius: 8px; padding: 10px 14px; }
+  .card { background: #fff; border: 1px solid #e3e3e0; border-radius: 10px; padding: 18px 20px;
+          margin: 16px 0; }
+  .card h3 { margin-top: 0; }
+  .card dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; margin: 10px 0 0; }
+  .card dt { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #6f6f6f;
+             padding-top: 2px; }
+  .card dd { margin: 0 0 6px; }
+  .card .pair pre { font-size: 11.5px; padding: 10px 12px; }
+  .review { display: flex; gap: 22px; align-items: center; flex-wrap: wrap;
+            border-top: 1px solid #ececea; margin-top: 14px; padding-top: 11px; font-size: 13px; }
+  .review label { display: flex; gap: 7px; align-items: center; }
+  .review input[type="checkbox"] { width: 15px; height: 15px; accent-color: #0a7d32; }
+  .scroll { overflow-x: auto; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 11px; border-bottom: 1px solid #ececea; }
+  th { background: #f4f4f1; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: #4a4a4a; }
+  tbody tr:last-child td { border-bottom: none; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0 20px; }
+  .pair pre { margin: 0; min-width: 0; }
+  .label { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #6f6f6f;
+           margin: 0 0 5px; }
+  .term { border-bottom: 1px dotted #8a8a8a; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tip); position: absolute; left: 0; top: 1.55em; z-index: 20;
+    width: max-content; max-width: 330px; white-space: normal;
+    background: #23231f; color: #f6f6f2; font-size: 12.5px; line-height: 1.45;
+    padding: 8px 10px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .term:hover::before, .term:focus::before {
+    content: ""; position: absolute; left: 10px; top: 1.05em; z-index: 21;
+    border: 6px solid transparent; border-bottom-color: #23231f; }
+  table .term:hover::after { left: auto; right: 0; }
+  details { margin: 18px 0; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; padding: 0 16px; }
+  summary { cursor: pointer; padding: 13px 0; font-weight: 600; font-size: 14px; }
+  details[open] summary { border-bottom: 1px solid #ececea; margin-bottom: 14px; }
+  footer { margin-top: 50px; padding-top: 14px; border-top: 1px solid #ddd; font-size: 12px; color: #777; }
+  @media print { body { background: #fff; } .nav { display: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Journey findings J1-J7 became five Stories</h1>
+  <p class="meta">Celestia Factory · 2026-12-08 · RETRO-9-05 run <code>2026-12-08-01</code> · source tree <code>98f613e1</code> · 7 findings, 5 approval items, 2 detail</p>
+  <nav class="nav">
+    <a href="#overview">Overview</a>
+    <a href="#result">The run passed</a>
+    <a href="#stories">Story set</a>
+    <a href="#order">Order and dependency</a>
+    <a href="#cards">Findings, one card each</a>
+    <a href="#closed">Closed Stories</a>
+    <a href="#decisions">Decisions</a>
+    <a href="#handoff">Handoff</a>
+  </nav>
+  <div class="legend">
+    <span><b class="del">red</b> — before only, removed</span>
+    <span><b class="add">green</b> — after only, added</span>
+    <span><b class="chg">amber</b> — changed in place</span>
+    <span><strong class="hl">highlighted</strong> — the deciding fact</span>
+    <span><span class="badge open">detail</span> — an edit already decided; no answer needed</span>
+    <span><span class="badge need">approval</span> — needs your answer</span>
+  </div>
+</header>
+
+<h2 id="overview">1. Overview</h2>
+<table>
+  <tbody>
+    <tr><td style="width:170px"><b>Scope</b></td><td><b>7 findings</b> — 5 approval, 2 detail. <b>5 new Stories</b>, 0 reopened. <b>0 applied</b>, <b>7 proposed</b>.</td></tr>
+    <tr><td><b>Trigger</b></td><td>The RETRO-9-05 journey run on <code>factory-lab</code>, 19:57-22:06 UTC, built from the 9.15-9.20 branch. It passed; these are the quality follow-ups.</td></tr>
+    <tr><td><b>Effect on your work</b></td><td><b class="v-ok">No change to the product.</b> Five settings and record lines change; two need your answer first.</td></tr>
+    <tr><td><b>Blocking</b></td><td><b class="v-ok">None blocks the branch close.</b> J1, J2 and J6 gate the next journey run.</td></tr>
+    <tr><td><b>Status</b></td><td>D1-D5 <span class="badge need">your decision</span> · J5 and J7 <span class="badge open">detail</span></td></tr>
+  </tbody>
+</table>
+
+<h2 id="result">2. The run passed</h2>
+
+<p>All four pass criteria hold (<code>summary.md:30-38</code>):</p>
+
+<table>
+  <thead><tr><th style="width:300px">Criterion</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td>UJ-1..UJ-3 PASS</td><td><span class="v-ok">Yes</span> (UJ-2 with defects)</td></tr>
+    <tr><td>No operator workaround</td><td><span class="v-ok">Yes</span> — every User action is one the journey map assigns</td></tr>
+    <tr><td>No silent gap over 30 min</td><td><span class="v-ok">Yes</span> — largest gap 9.7 min; largest Story stall 18 min 58 s</td></tr>
+    <tr><td>Every <code>unsettled</code> followed by a ring or an Escalation</td><td><span class="v-ok">Vacuous</span> — 0 <code>unsettled</code> in 235 <code>turn.ended</code></td></tr>
+    <tr><td>A <code>factory:release</code> issue</td><td><span class="v-ok">Yes</span> — #153</td></tr>
+  </tbody>
+</table>
+
+<p>The seven findings are follow-ups. Three are High: an existing PR read as absent (J1), an
+<span class="term" data-tip="A run in `claimed` with a live Dev session that no loop retries.">idle-session deadlock</span>
+no check sees (J2), and a Role blocked on a pane prompt for an hour with three User answers that led
+nowhere (J6).</p>
+
+<h2 id="stories">3. Story set</h2>
+
+<table>
+  <thead><tr><th style="width:70px">Story</th><th>Title</th><th style="width:90px">Findings</th><th style="width:110px">Tier</th><th style="width:90px">Effort</th></tr></thead>
+  <tbody>
+    <tr><td><b>9.21</b></td><td>A claim ends in a dispatch or a visible refusal</td><td>J2, J3, J5</td><td>2 approval, 1 detail</td><td>medium</td></tr>
+    <tr><td><b>9.22</b></td><td>The PR an Agent opened is a fact the court can read</td><td>J1</td><td>1 approval</td><td>low</td></tr>
+    <tr><td><b>9.23</b></td><td>One blocked session, one question, one restart</td><td>J6</td><td>1 approval</td><td>medium</td></tr>
+    <tr><td><b>9.24</b></td><td>A Setup merge never voids a graded Story PR</td><td>J4</td><td>1 approval</td><td>low</td></tr>
+    <tr><td><b>9.25</b></td><td>The Silver ask reads in 30 seconds</td><td>J7</td><td>detail</td><td>low</td></tr>
+  </tbody>
+</table>
+
+<p>Why five and not seven: J2, J3 and J5 are one fault seen three times — a claim whose dispatch did not
+happen, with nothing to say so. They share the claim path, the obligation ledger and the merge tree, so one
+Story edits them once. The other four findings do not share a file.</p>
+
+<h2 id="order">4. Order and dependency</h2>
+
+<pre>
+   9.21  a claim ends in a dispatch or a visible refusal   (J2, J3, J5)
+     |
+     +---> 9.23  one blocked session, one question, one restart   (J6)
+
+   9.22  the PR an Agent opened is a fact the court can read   (J1)   independent
+   9.24  a Setup merge never voids a graded Story PR   (J4)          independent
+   9.25  the Silver ask reads in 30 seconds   (J7)                    independent
+</pre>
+
+<table>
+  <thead><tr><th style="width:60px">Order</th><th>Why here</th></tr></thead>
+  <tbody>
+    <tr><td><b>9.21</b></td><td>The only Story that edits the obligation ledger and the claim path. It removes the longest silent stall, so the next run's 30-minute criterion holds by design.</td></tr>
+    <tr><td><b>9.23</b></td><td>Second, not first: it edits the same sweep file for the one-Escalation-per-owner rule. After 9.21 that file changes once, not twice. It carries the largest loss (60+ min), so it must not wait beyond second.</td></tr>
+    <tr><td><b>9.22</b></td><td>The PR field and the address fallback the DM needs to read a fact. Independent of 9.21; it supplies the fact 9.23's answer path reads.</td></tr>
+    <tr><td><b>9.24</b></td><td>A plan rule with no code conflict. Removes a repeat of a 20-minute cycle.</td></tr>
+    <tr><td><b>9.25</b></td><td>Text and one parse rule. Nothing depends on it.</td></tr>
+  </tbody>
+</table>
+
+<p>One hard dependency: <b>9.21 → 9.23</b>, because both edit <code>sweep_obligations_usecase.py</code>.
+9.22, 9.24 and 9.25 touch disjoint files and may run in parallel.</p>
+
+<h2 id="cards">5. Findings, one card each</h2>
+
+<div class="card">
+  <h3>J2 — a send-back deadlocks on an idle Dev session <span class="badge need">approval D1</span></h3>
+  <dl>
+    <dt>Seen</dt><dd>Send-back 20:26:48; re-dispatch refused 20:27:00 by an idle live Dev session; DM turn <code>next: none</code> 20:27:12; nudge 20:46:10. <b>18 min 58 s.</b></dd>
+    <dt>Evidence</dt><dd><code>findings.md:27-42</code>; <code>obligations-2033.jsonl</code>; <code>dm-turns-2033.jsonl</code></dd>
+    <dt>Cause</dt><dd>Two facts meet. The row has no time deadline, and its count deadline cannot move.</dd>
+  </dl>
+  <div class="pair">
+    <div>
+      <p class="label">before — obligations.py:357-358</p>
+<pre><span class="del">    if state == RunState.CLAIMED:
+        return None</span></pre>
+    </div>
+    <div>
+      <p class="label">after</p>
+<pre><span class="add">    if state == RunState.CLAIMED:
+        return opened_at + timedelta(minutes=settings.claim_wait_min)</span></pre>
+    </div>
+  </div>
+  <p><code>obligations.py:482-485</code> judges the row overdue by
+  <code>row.refusals &gt;= settings.dispatch_refusal_loops</code>, and
+  <code>reconcile_runs_usecase.py:100-106</code> never makes a second attempt while the Dev is live, so
+  <code>refusals</code> stays at 1 of 3. <code>health_digest.py:286-293</code> fires <code>STALE_CLAIM</code>
+  only when the Dev is <b>not</b> live, so the digest missed it too.</p>
+  <p><b>Smallest fix:</b> one setting <code>claim_wait_min = 10</code>, one table cell, and the
+  <code>None</code> branch deleted. At 20:37 the sweep rings the DM, which owns the row. The DM was woken
+  9 minutes later than that by the digest.</p>
+  <p><b>Story 9.21.</b> Blocks the branch close: <span class="v-ok">no</span>.</p>
+  <div class="review">
+    <label><input type="checkbox"> 10 min is the right wait</label>
+    <label><input type="checkbox"> a time deadline on this row is accepted</label>
+  </div>
+</div>
+
+<div class="card">
+  <h3>J3 — a fresh Dev session starts with no worktree <span class="badge need">approval D3</span></h3>
+  <dl>
+    <dt>Seen</dt><dd><code>todo-cli.3</code> claimed 21:43:06 while <code>lab-1-dev</code> still ran
+    <code>todo-cli.2</code> (ended 21:46:01). No <code>session.started</code> until 21:49:16. At 21:46:55 the
+    Dev wrote the <code>building</code> move with the reason <i>"Domain Keeper asked: move to building so the
+    runner reports blocked (no worktree) and re-dispatches a fresh session"</i>. Same at 21:56:45 for
+    <code>.4</code>.</dd>
+    <dt>Evidence</dt><dd><code>findings.md:44-54</code>; <code>run-todo-cli-3-blocked.jsonl</code>;
+    <code>dev-sessions-2150.jsonl</code></dd>
+    <dt>Cause</dt><dd>The claim wrote a record. The dispatch refused <code>CF602</code>. The refusal went to
+    the runner log only.</dd>
+  </dl>
+<pre>set_run_state_usecase.py:201-211
+        except (FactoryError, OSError, LookupError) as error:
+            logger.warning("%s: the dispatch after the claim was refused: %s", request.story_id, error)</pre>
+  <p>The DM saw a claim and no Dev, so it asked the Dev to invent a <code>blocked</code> result — the only
+  route it knew. <b>Smallest fix:</b> on <code>CF602</code> the runner writes the run <code>to: parked</code>
+  with the holder named, and rings the DM. It is the same kind of move AD-6 already lets the runner write for
+  a fix-loop head.</p>
+  <p><b>Side defect:</b> the <code>blocked</code> record carries <code>spec_path</code> =
+  <code>3-*.md</code> and a zero SHA, because <code>story_spec_files.py:11-14</code> returns a glob when the
+  spec does not exist yet. The record cannot name the Story's spec file. Fix in the same Story.</p>
+  <p><b>Story 9.21.</b> Blocks the branch close: <span class="v-ok">no</span>.</p>
+  <div class="review">
+    <label><input type="checkbox"> park the claim (recommended)</label>
+    <label><input type="checkbox"> or refuse the claim with <code>CF405</code></label>
+  </div>
+</div>
+
+<div class="card">
+  <h3>J5 — <code>sync-staging</code> answers the <code>main</code> head <span class="badge open">detail</span></h3>
+  <dl>
+    <dt>Seen</dt><dd>DM turn 20:06:09: <i>"A sync-staging request answered 'main and staging agree at
+    30c6fd18', which is the old SHA."</i> Plan PR #136 merged 20:05:22 at <code>73df020</code>; the first
+    claim answered <code>CF411</code>; the retry succeeded.</dd>
+    <dt>Evidence</dt><dd><code>findings.md:69-74</code>; <code>dm-turns.jsonl</code>; <code>decisions.jsonl</code></dd>
+    <dt>Cause</dt><dd>The answer is true and useless: a Plan merge moves <code>staging</code>, not
+    <code>main</code>.</dd>
+  </dl>
+<pre>execute_request_usecase.py:429-432
+        head = self._git.ref_sha(self._gate, f"refs/remotes/{REMOTE_MAIN_BRANCH}")
+        return self._done(
+            request, submitted, now, <span class="chg">f"main and staging agree at {short}"</span>, f"sync-staging:{head}"</pre>
+  <p><b>Smallest fix, two parts.</b> (1) The read-back names both heads: <i>"<code>main</code> at
+  &lt;sha&gt;, <code>staging</code> at &lt;sha&gt;"</i>. (2) The merge path resets the gate's merge tree to
+  the new <code>staging</code> head before <code>request.done</code>, so the first claim after a merge reads
+  the plan at the new head. The code already names this window at <code>runner_app.py:565-567</code>:
+  <i>"a Story merged less than one loop ago can answer <code>CF411</code> until that sync runs."</i></p>
+  <p><b>Story 9.21.</b> Blocks the branch close: <span class="v-ok">no</span>.</p>
+</div>
+
+<div class="card">
+  <h3>J1 — a Story PR that exists is invisible <span class="badge need">approval D2</span></h3>
+  <dl>
+    <dt>Seen</dt><dd>PR #137 opened 20:10:13 at <code>31754492</code>; <code>run.build-result in-review</code>
+    20:10:34. At 20:22:34 the DM said <i>"There is no PR record"</i>, and the OD agreed at 20:23:32. Both
+    false.</dd>
+    <dt>Evidence</dt><dd><code>findings.md:6-25</code>; <code>pr-137.json</code>; health 20:13:59</dd>
+    <dt>Cause</dt><dd>Three parts, all needed.</dd>
+  </dl>
+  <ol>
+    <li><b>The record.</b> <code>pr open</code> leaves no <code>.factory</code> record, by design
+    (<code>obligations.md:33-40</code>): it is an outcome, not a record. The build result proves the PR at
+    <code>read_build_result_usecase.py:542</code> and then drops the number: <code>:746-753</code> writes six
+    fields, none of them the PR.</li>
+    <li><b>The message.</b> Health 20:13:59: <i>"lab-1-dev messaged "a1f1fd86d406e0b51", but no Agent has
+    that display name; the message is not recorded"</i>. <code>record_sent_message_usecase.py:122-130</code>
+    accepts a display name or a <code>uds:&lt;pid&gt;.sock</code> address (<code>display_names.py:19-21</code>);
+    a bare token matches neither.</li>
+    <li><b>The reader.</b> Neither the DM nor the OD can read GitHub (D12). So the fact must live in
+    <code>.factory</code>.</li>
+  </ol>
+<pre>read_build_result_usecase.py:746-753
+        fields: dict[str, object] = {
+            "story_id": story_id, "status": outcome.status, "spec_path": spec_path,
+            "head": head_sha, "baseline_revision": baseline or UNKNOWN_COMMIT, "dirty": dirty,
+        }                                        <span class="chg">+  "pr": proof.number  when in-review</span></pre>
+  <p><b>Smallest fix, three clauses.</b> The field (plus <code>P_BUILD_RESULT.schema.json</code> and
+  <code>render_records.py</code>); the ring text at <code>:783</code> gains <code>at PR #&lt;n&gt;</code>; the
+  address resolves against display names, then <code>agent_id</code>, then <code>session_id</code>, then a
+  unique prefix of either.</p>
+  <p><b>Not chosen:</b> a new <code>pr.opened</code> record. It contradicts
+  <code>obligations.md:33</code> for a fact the build result already holds.</p>
+  <p><b>Story 9.22.</b> Blocks the branch close: <span class="v-ok">no</span>.</p>
+  <div class="review">
+    <label><input type="checkbox"> accept <code>pr</code> on the build result</label>
+    <label><input type="checkbox"> accept the address fallback</label>
+  </div>
+</div>
+
+<div class="card">
+  <h3>J6 — a blocked session for 60 min, with no escape <span class="badge need">approval D4</span></h3>
+  <dl>
+    <dt>Seen</dt><dd>From about 21:05 the Operations Director sat at <i>"Do you want to make this edit to
+    SKILL.md?"</i>. Health 21:05:39: <code>blocked-session operations-director: waiting for the User</code>.
+    Escalations #147 21:42:45, #148 21:44:02, #149 21:47:46 — the same question, the same recommendation
+    <i>"Restart the owner's session"</i>, three times. The User answered all three at 22:01. The DM's 22:05
+    and 22:06 turns say <i>"Only the known Operations Director digest"</i>.</dd>
+    <dt>Evidence</dt><dd><code>findings.md:76-93</code>; <code>od-pane-waiting-2106.txt</code>;
+    <code>escalations-2150.jsonl</code>; health 21:05:39</dd>
+    <dt>Cause</dt><dd>Three parts; each alone leaves the Role down.</dd>
+  </dl>
+  <ol>
+    <li><b>Three asks for one session.</b> <code>sweep_obligations_usecase.py:152-183</code> keys each
+    Escalation by <code>request_key(row.key, "escalation")</code>, so three overdue <code>item:</code> rows of
+    one owner opened three issues. The digests name all three:
+    <code>item:01a25250-…</code>, <code>item:01a25251-…</code>, <code>item:01a25255-…</code>.</li>
+    <li><b>The recommendation has no action.</b> <code>:180</code> writes
+    <code>recommendation="Restart the owner's session: … rings got no outcome"</code>. No Role command
+    restarts one session: <code>sessions.restart-on-signal</code>
+    (<code>sessions_module.py:41</code>, <code>sessions_controller.py:108-109</code>) is a runner tick with no
+    target, and the Agent command catalog has none.</li>
+    <li><b>The answer is not acted on.</b> The three answers arrived as <code>user-reply</code> items at
+    22:00:21; the DM read them as the digest. The item does not name the issue or the session.</li>
+  </ol>
+  <p><b>Smallest fix.</b> One open Escalation per owner, naming every overdue row; one command the DM may run
+  (<code>agent.session.restart</code> over the existing <code>RestartOnSignalUseCase</code>), which is an
+  outcome and so ends the DM's turn legally; the <code>user-reply</code> summary names the issue and the
+  owner.</p>
+  <p><b>Alternative for D4:</b> the runner restarts a session blocked on a pane prompt for
+  <code>blocked_session_restart_min</code> without a Role. Simpler for you; it is a runner that acts on a
+  session without an Agent's decision, so AD-1's restart limits and the <code>hold</code> flag must bound
+  it.</p>
+  <p><b>Story 9.23.</b> Blocks the branch close: <span class="v-ok">no</span>.</p>
+  <div class="review">
+    <label><input type="checkbox"> the DM restarts it (recommended)</label>
+    <label><input type="checkbox"> the runner restarts it after a wait</label>
+    <label><input type="checkbox"> one Escalation per owner</label>
+  </div>
+</div>
+
+<div class="card">
+  <h3>J4 — every Setup merge voids an in-flight grade <span class="badge need">approval D5</span></h3>
+  <dl>
+    <dt>Seen</dt><dd><code>CF402</code> at 21:02:31 <i>("staging moved since the grade 73df020 by
+    README.md")</i> and at 21:29:28 <i>("… by .github/pull_request_template.md")</i>. <code>.1</code> graded
+    Silver again at <code>00565bae</code> and needed a second User approval.</dd>
+    <dt>Evidence</dt><dd><code>findings.md:56-67</code>; <code>requests.jsonl</code>;
+    <code>ARCHITECTURE-SPINE.md:476</code></dd>
+    <dt>Cause</dt><dd>Not the rule. The <b>plan</b>.</dd>
+  </dl>
+  <p>AD-16 says a move that brings a product file, such as a <code>main</code> → <code>staging</code> setup
+  sync, is <code>stale-base</code>; <code>execute_request_usecase.py:2182-2203</code> enforces it. README,
+  <code>.gitignore</code> and the PR template <b>are</b> product files. The PO's gap list said the setup PRs
+  <i>"don't block the feature Stories, which build on <code>staging</code>"</i>. They do.</p>
+<pre><span class="chg">plan rule:</span> every feature Story of a unit lists that unit's Setup Stories in `depends_on`
+          <span class="note">can_claim.py:85-90 already refuses a Story whose depends_on is not done — no code change</span></pre>
+  <p><b>Smallest fix:</b> the PO writes the dependency; the gap list stops claiming otherwise. A unit then
+  pays no rebase at all. <b>Alternative:</b> defer the <code>main</code> → <code>staging</code> sync while a
+  Story PR of that unit is unmerged. It keeps your merge order free and delays the Setup Story's
+  <code>done</code>; the deferred sync needs its own obligation row.</p>
+  <p><b>Story 9.24.</b> Blocks the branch close: <span class="v-ok">no</span>.</p>
+  <div class="review">
+    <label><input type="checkbox"> sequence with <code>depends_on</code> (recommended)</label>
+    <label><input type="checkbox"> or defer the sync</label>
+  </div>
+</div>
+
+<div class="card">
+  <h3>J7 — the Silver ask prints one lock diff 20 times <span class="badge open">detail</span></h3>
+  <dl>
+    <dt>Seen</dt><dd>Issue #138 at 20:50:15: 20 <code>unplanned-dependency</code> flags on <code>uv.lock</code>,
+    each carrying the identical <code>@@ -0,0 +1,662 @@</code> diff, including the product package
+    <code>todo 0.1.0</code>.</dd>
+    <dt>Evidence</dt><dd><code>findings.md:95-104</code>; issue #138</dd>
+    <dt>Cause</dt><dd>The quotes map is deduplicated by path, but the printing loop is per flag.</dd>
+  </dl>
+<pre>silver_review.py:123-137 (escalation_context) and :106-112 (review_comment)
+    blocks = [ "\n".join([_flag_line(n, flag), *_quote_lines(flag, quotes), recommendation(flag)]) ... ]
+                                              <span class="chg">_quote_lines prints quotes[flag.path] for every flag</span></pre>
+  <p><b>Smallest fix:</b> group flags by path — one fenced quote per path, one numbered line per flag under
+  it. Then skip the manifest's own package in <code>risk_flags.py:91-120</code>
+  (<code>dependency_flags</code>): read <code>[project].name</code> from <code>pyproject.toml</code> and
+  <code>name</code> from <code>package.json</code>, and treat it as planned.</p>
+  <p><b>Story 9.25.</b> Blocks the branch close: <span class="v-ok">no</span>.</p>
+</div>
+
+<h2 id="closed">6. Closed Stories</h2>
+
+<p>Stories 9.15-9.20 are closed on <code>feat/epic-9-reliability</code>. Three rules apply to every clause:</p>
+
+<table>
+  <thead><tr><th style="width:250px">Rule</th><th>Effect here</th></tr></thead>
+  <tbody>
+    <tr><td><b>New behaviour goes to a new Story</b></td><td>9.21-9.25 carry every change. No AC line of 9.15-9.20 is edited.</td></tr>
+    <tr><td><b>A design line a closed Story's build wrote is amended by the new Story</b></td><td>The <code>claimed</code> row at <code>obligations.md:20</code> was written by 9.20; 9.21 amends it. 9.20's spec and record stay as they are.</td></tr>
+    <tr><td><b>An AC amendment needs you</b></td><td>None is proposed. If a review finds one, this pack gains the exact clause and the Story id, and you approve it before the build.</td></tr>
+  </tbody>
+</table>
+
+<p>Two findings sit close to a closed Story's AC without changing it:</p>
+
+<ul>
+  <li><b>J2</b> is the shape 9.20's AC 1 promises — "each with an owner, a deadline". The
+  <code>claimed</code> row's "deadline" is a refusal count that the run showed cannot move.</li>
+  <li><b>J3</b> is the shape 9.15's AC 1 promises — "the runner writes the <code>building</code> move". The
+  runner wrote nothing because the dispatch never ran.</li>
+</ul>
+
+<h2 id="decisions">7. Decisions</h2>
+
+<table>
+  <thead><tr><th style="width:50px">#</th><th>Question</th><th style="width:330px">Recommendation</th><th style="width:220px">Cost if refused</th></tr></thead>
+  <tbody>
+    <tr><td><b>D1</b></td><td>Does the <code>claimed</code> row get a time deadline (<code>claim_wait_min</code>, 10 min)?</td><td>Yes. AD-26 says every row has a deadline; this one has none that can move.</td><td class="v-watch">the 19-minute stall returns, and can pass 30 min</td></tr>
+    <tr><td><b>D2</b></td><td>Does <code>run.build-result</code> gain a <code>pr</code> field?</td><td>Yes. The runner already proves the number; the DM and OD cannot read GitHub (D12).</td><td class="v-watch">the DM re-opens a PR that exists, one loop each time</td></tr>
+    <tr><td><b>D3</b></td><td>On a dispatch refused by a live session, does the runner park the claim?</td><td>Yes. A real state beats a fabricated <code>blocked</code>. Alternative: refuse the claim with <code>CF405</code>.</td><td class="v-watch">the DM invents a <code>blocked</code> result and spends a loop</td></tr>
+    <tr><td><b>D4</b></td><td>Who restarts a blocked session: the DM by command, or the runner after a wait?</td><td>The DM by command (<code>agent.session.restart</code>), with one Escalation per owner.</td><td class="v-watch">a blocked Role stays down; you answer Escalations that do nothing</td></tr>
+    <tr><td><b>D5</b></td><td>How do Setup merges stop voiding a grade?</td><td>Every feature Story depends on its unit's Setup Stories (<code>depends_on</code>); no code change.</td><td class="v-watch">2 rebases, 2 re-reviews and 1 extra answer per unit</td></tr>
+  </tbody>
+</table>
+
+<p><b>D1 and D3 are one sign-off:</b> both make a refused claim visible, and both change the claim path.</p>
+
+<details>
+  <summary>Why each finding does not block the branch close</summary>
+  <p>The six Stories are closed and every RETRO-9-05 pass criterion holds. A defect that met a criterion is a
+  finding, not a failure; the criteria measure the court's behaviour, not its efficiency. The two criteria
+  each finding would break if it recurred are named here:</p>
+  <table>
+    <thead><tr><th style="width:60px">#</th><th>Would break</th><th>How</th></tr></thead>
+    <tbody>
+      <tr><td>J1</td><td>none</td><td>It costs one Lab loop and a late review ask. No criterion measures either.</td></tr>
+      <tr><td>J2</td><td>"no silent gap over 30 min"</td><td>18 min 58 s today. A slower digest, or a second refusal, passes 30 min.</td></tr>
+      <tr><td>J3</td><td>none</td><td>One Lab loop each. The fabricated <code>blocked</code> is legal in the record.</td></tr>
+      <tr><td>J4</td><td>none</td><td>Extra User answers, all answered.</td></tr>
+      <tr><td>J5</td><td>none</td><td>One refused claim, retried at once.</td></tr>
+      <tr><td>J6</td><td>"every <code>unsettled</code> gets a ring", and read literally "no gap"</td><td>The Role stayed down 60 min. Three Escalations went out, so the letter held; they led nowhere, so the intent did not.</td></tr>
+      <tr><td>J7</td><td>none</td><td>FR-17 and FR-20 ask for an ask a reader understands in 30 s. This one took a DM paragraph to explain.</td></tr>
+    </tbody>
+  </table>
+</details>
+
+<h2 id="handoff">8. Handoff</h2>
+
+<p>Scope: minor to moderate. No User answer is needed while a Story is built, after D1-D5. Order: 9.21,
+9.23, 9.22, 9.24, 9.25.</p>
+
+<table>
+  <thead><tr><th style="width:70px">Story</th><th>Success, in one sentence</th></tr></thead>
+  <tbody>
+    <tr><td><b>9.21</b></td><td>A <code>claimed</code> run with no <code>building</code> move for <code>claim_wait_min</code> is rung at the DM; a claim whose dispatch <code>CF602</code> refused reads <code>parked</code> with the holder named; a <code>sync-staging</code> after a Plan merge names the <code>staging</code> head and the first claim is not <code>CF411</code>.</td></tr>
+    <tr><td><b>9.23</b></td><td>One owner with three overdue rows opens one Escalation naming all three; <code>agent.session.restart</code> stops and resumes the named session and counts as an outcome; the <code>user-reply</code> names the issue and the owner.</td></tr>
+    <tr><td><b>9.22</b></td><td>An <code>in-review</code> result holds <code>pr</code> and its DM item names <code>PR #&lt;n&gt;</code>; the 20:13:59 token writes one <code>channel.message</code> to <code>delivery-manager</code>.</td></tr>
+    <tr><td><b>9.24</b></td><td>Every feature Story of a unit lists its Setup Stories in <code>depends_on</code>, so no Setup merge can move <code>staging</code> under a graded Story PR.</td></tr>
+    <tr><td><b>9.25</b></td><td>20 flags on one path print one code block; the product's own package is never flagged.</td></tr>
+  </tbody>
+</table>
+
+<p><b>Gates</b> after each Story: the four commands in <code>AGENTS.md</code> section 9, plus
+<code>render_records.py</code> / <code>render_api.py</code> and the four design checks where the proposal
+names them.</p>
+
+<p><b>UAT:</b> one case per Story, run on <code>factory-lab</code>. 9.21's case replays the 20:27 send-back
+stall; 9.23's case blocks an Agent on a pane prompt, checks one Escalation opens, and clears it with one
+command.</p>
+
+<p><b>Next journey run:</b> repeat UJ-1 to UJ-4 with the same map. Success is the four pass criteria, plus
+<b>no finding of J1, J2 or J6 shape</b> in the new <code>findings.md</code>.</p>
+
+<footer>
+  Proposal: <code>.ai-aftifacts/planning-artifacts/sprint-change-proposal-2026-12-08-journey-findings.md</code>.
+  Evidence: <code>tests/uat/run/2026-12-08-01/</code>. Source tree <code>98f613e1</code>.
+  Nothing in this pack is applied.
+</footer>
+
+</body>
+</html>

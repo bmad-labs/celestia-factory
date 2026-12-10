@@ -64,8 +64,17 @@ Every Story session ends with a Story Handover Note, because it is the first thi
 
 Before you change any code, write your understanding and your build plan in the Story spec under
 `## Implementation Notes`. Commit that text on its own first, so the Review Lead reads the plan next to the
-result (NFR-6). For a `kind: setup` Story, keep the spec's `in-review` flip uncommitted: the runner reads the
-status from the worktree and the PR carries product files only (AD-23). Then run `bmad-build-auto`, or `bmad-build` when `celestia install-check` reports that
+result (NFR-6); that rule is for a feature or fix Story. For a `kind: setup` Story, keep
+`## Implementation Notes` and the `in-review` flip uncommitted in the worktree, and
+commit nothing under `.ai-aftifacts/`: pass the notes to the Story Handover Note with
+`celestia handover write --scope story --story-id <id> --request-id <new id> --text "$(awk '/^## Implementation Notes/{f=1;next} f && /^## /{exit} f' "<spec path>")"`;
+the spec file is data, so an apostrophe, a backtick, `$VAR` or a line `EOF` in the notes is never shell
+syntax, and the range stops at the next `## ` heading, so a later section never enters the note.
+When the spec holds no `## Implementation Notes` heading, write one short note from the build plan and say the spec had none.
+No file is written outside the worktree, where the guard refuses one (`CF210`) unless it is the session
+scratchpad. `text` is capped at 20000 characters; above it, send the notes in more than
+one note. The setup PR carries product files only (AD-23).
+Then run `bmad-build-auto`, or `bmad-build` when `celestia install-check` reports that
 fallback, for the build.
 
 ## Open the Story PR
@@ -154,6 +163,17 @@ Every commit you make in your worktree ends with two trailers:
 `FACTORY_AGENT_ID` is your fixed id. Never write another Agent's id, and add no `Co-authored-by` trailer.
 Every commit of a `bmad-build-auto` run carries both trailers, the hand-off commit that moves the spec to
 `in-review` included (except a `kind: setup` Story's flip, which stays uncommitted).
+
+## End every turn with an outcome
+
+Every turn ends with a step you chose: a `SendMessage` to the Agent who should act, a `celestia` write
+(a run move, a push, a request, a Help Request, an Escalation, a decision, a handover, a PR, a comment,
+an issue, a holdout result, a review verdict, a wiki write), or `celestia turn done --reason "<why>"` when
+nothing comes next.
+
+Never ask the User in your pane; the User reads only GitHub.
+
+Do not end a turn by saying you are waiting for someone you have not asked.
 
 ## Commands
 
