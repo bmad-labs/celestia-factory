@@ -1,7 +1,7 @@
 ---
 epic: 9
 date: 2026-12-10
-verdict: rejected
+verdict: accepted-with-open-items
 criteria: declared
 headless: true
 ---
@@ -16,27 +16,29 @@ headless: true
 | This document's scope | Epic close, with the 9.21–9.28 follow-up in detail. The 9.1–9.14 half was retrod in `epic-9-retro-2026-12-06.md` |
 | Build range | `c3955cc1^..6c8cfe5e` on `feat/epic-9-reliability` in worktree `celestia-merge-9-26`: 128 commits, 9 merges (all measured), 119 non-merge |
 | Stories built in this range | `9.21`…`9.28`, eight Stories, each merged with its own `feat(9-…)` merge (`git log --merges`) |
-| Stories tracked as done | 20 of 28. `9-21`…`9-28` read `ready-for-dev` (`sprint-status.yaml:164-171`) |
-| Stories unfinished | `9-21-…`, `9-22-…`, `9-23-…`, `9-24-…`, `9-25-…`, `9-26-…`, `9-27-…`, `9-28-…` — the full `pending_stories` list from `detect-epic --epic 9` |
+| Stories tracked as done | 28 of 28 at `a4e341a5`. `9-21`…`9-28` read `done` (`sprint-status.yaml:164-171`), and every spec reads `status: 'done'` |
+| Stories unfinished | none. `detect-epic --epic 9` returned `pending_stories: []` at `a4e341a5` |
 | Declared criterion | `epics.md:2228-2231`: "Every Story here makes one of those impossible, with a test that fails before the fix" |
 | Epic gate | RETRO-9-05: a full journey with no operator workaround (`sprint-change-proposal-2026-12-08-journey-findings.md:4`) |
 | Final gates | head `bad82450`: `ruff format --check` 1186 files (re-run here: `1186 files already formatted`), `ruff check` clean, `pytest` 7573 passed, `node --test` 37 pass 0 fail (`current-situation-epic-9-reliability.md:7-8`) |
 | Journey | **PASS** `tests/uat/run/2026-12-10-01/summary.md:3`, UJ-1…UJ-3 with no operator workaround |
 | Branch state | not pushed, `main` untouched (`current-situation-epic-9-reliability.md:12`) |
+| Tracker fix | `bf201bf4` closes the eight Stories in `sprint-status.yaml`; `a4e341a5` banks the review, triage, UAT and proposal records. The build's diff is unchanged |
+| Remaining record defect | Resolved: `epic-9` reads `done` (`sprint-status.yaml:143`) at `3518da76` |
 
 ### Evidence inventory
 
 | Evidence | State |
 | --- | --- |
 | Epic spec | `epics.md:2226-2868`, 28 Stories with ACs; the epic preamble declares the test-first rule |
-| Story specs | `spec-9-15-…` … `spec-9-28-…`, all present; `9.21`–`9.28` read `status: 'in-review'` |
+| Story specs | `spec-9-15-…` … `spec-9-28-…`, all present; every one reads `status: 'done'` at `a4e341a5` |
 | Plans | `plan-9-15.md` … `plan-9-28.md`, all present |
-| Review lens reports | 90 files for `9.21`–`9.28` (blind, edge, gap, triage, verify); **62 of them are untracked** in the host checkout (`git ls-files --others --exclude-standard .ai-aftifacts` = 76 paths, 62 in this group) |
+| Review lens reports | 94 files for `9.21`–`9.28` (blind, edge, gap, triage, verify), all tracked at `a4e341a5`; they were 62 untracked when the findings were written |
 | Build/verify reports | `report-9-21-verify.md` … `report-9-28-verify.md`, plus `report-9-26x*.md` |
 | Probes | `probe-report-2026-12-08-epic-9-followup.md`, 5 probes, 4 PASS / 1 FAIL |
 | UAT runs | `2026-12-08-01` (PASS, later challenged), `2026-12-08-02` (FAIL), `2026-12-09-01` (NOT RUN, evidence only), `2026-12-09-10` (9.26 S2 FAIL), `2026-12-10-01` (journey PASS) |
 | Decisions | `epic-9-decisions.md`, E9-1…E9-6 |
-| Design proposals | `sprint-change-proposal-2026-12-09-epic-9-design-corrections.md` (R1–R10, untracked), `…2026-12-07-9-19-registry-turn-fields.md` (G1–G3, not applied) |
+| Design proposals | `sprint-change-proposal-2026-12-09-epic-9-design-corrections.md` (R1–R10, tracked), `…2026-12-07-9-19-registry-turn-fields.md` (G1–G3, tracked, not applied) |
 | Session logs | not read. Process lessons come from plans, triage and review records. A lesson that lives only in a conversation is absent |
 
 ## What the evidence shows
@@ -129,8 +131,8 @@ written. The status each item argues for is recorded here for the leader to conf
 
 | Item | Landed? | Evidence | Proposed |
 | --- | --- | --- | --- |
-| RETRO-9-01 reconcile the Epic 9 record | No; the part about TC-9.3-01 landed | `epic-9: in-progress` and 8 Stories `ready-for-dev` (`sprint-status.yaml:143,164-171`); `TC-9.3-01` now PASS (`test-plan.md:630`) | in-progress |
-| RETRO-9-02 truthful review record | No | all `spec-9-15…28` say 0 (`spec-9-23-…:6`); `triage-9-22` is absent | in-progress |
+| RETRO-9-01 reconcile the Epic 9 record | Partly; closed at `a4e341a5` | `9-21`…`9-28` now `done` (`sprint-status.yaml:164-171`) and `TC-9.3-01` PASS (`test-plan.md:630`); `epic-9` still `in-progress` (`:143`) | in-progress |
+| RETRO-9-02 truthful review record | **Yes** at `a4e341a5` | every `spec-9-15…28` carries its real `review_loop_iteration`; `triage-9-22` is present and committed | done |
 | RETRO-9-03 cap a Story at 3 rounds | No | 9.21=6, 9.23=7, 9.28=6 | open |
 | RETRO-9-04 AC-to-contract at plan time | Partly | 5 probes before the build; probe 5 changed 9.22 AC 2 (`probe-report…:9-19`). No rule is written | in-progress |
 | RETRO-9-05 full-court sweep gate before epic close | **Yes** | journey `2026-12-10-01` PASS; `test-plan.md:643-648` cites journeys | done |
@@ -140,9 +142,9 @@ written. The status each item argues for is recorded here for the leader to conf
 | RETRO-9-09 commit scope for Story work | Partly | 83.2 % against a 90 % bar; 9.27 uses `story-9.27` | in-progress |
 | RETRO-9-10 append missing RETRO sets | **Yes** | `RETRO-1`…`RETRO-7`, `RETRO-9` present in `sprint-status.yaml` | done |
 
-RETRO-9-01 and RETRO-9-02 were marked `done` while the defect they name is still visible. That is a
-tracker truthfulness defect in its own right, and it is why this retrospective does not trust the
-status field over the artifact.
+RETRO-9-01 and RETRO-9-02 were marked `done` while the defect they named was still visible. That was a
+tracker truthfulness defect in its own right. The tracker fix at `a4e341a5` makes RETRO-9-02 true and
+leaves RETRO-9-01 one line short: the epic key.
 
 ## Action items
 
@@ -171,35 +173,56 @@ A10–A14 need Story work.
 
 ## Acceptance verdict
 
-**rejected** (machine verdict, no human decision). Criteria are **declared** (`epics.md:2228-2231`).
+**accepted-with-open-items.** Criteria are **declared** (`epics.md:2228-2231`).
 
-Why rejected: `detect-epic --epic 9` returns eight `pending_stories`, `9-21`…`9-28`, because the
-tracker still reads `ready-for-dev` (`sprint-status.yaml:164-171`). The skill's rule is strict:
-unfinished delivery makes the epic incomplete, not an open item on a finished epic.
+### Machine result at `a4e341a5`
 
-What the code evidence says instead:
+`detect-epic --epic 9` on the branch's `sprint-status.yaml` returns `story_count: 28`,
+107 `done_stories`, and `pending_stories: []`. No unfinished Story forces **rejected**. The
+tracker fix at `bf201bf4` set `9-21`…`9-28` to `done` (`sprint-status.yaml:164-171`), every spec
+now reads `status: 'done'` with its real `review_loop_iteration` (9.21 = 6, 9.22 = 2, 9.23 = 7,
+9.24 = 2, 9.25 = 3, 9.26 = 4, 9.27 = 3, 9.28 = 6), and `a4e341a5` banks the 94 review, triage and
+verify files plus the two design proposals; `git status --porcelain .ai-aftifacts` is empty.
 
-- All eight follow-up Stories are merged into `feat/epic-9-reliability`, and the four gates pass at
-  `bad82450`.
-- The RETRO-9-05 journey passes with no operator workaround (`2026-12-10-01/summary.md:3`).
-- The four journey findings are Low and change no result.
-- The design rows and four standalone UAT cases remain open.
+### Recommendation
 
-A human may override to **accepted-with-open-items** on this reading: the epic's declared behavior
-is proven, and the rejection rests on the tracker, not on the product. This document records the
-machine verdict and does not choose the override. The record must be reconciled before a gate that
-reads `verdict` can treat Epic 9 as closed.
+**Accepted-with-open-items.**
+
+Why accepted:
+
+- Every one of the epic's 28 Stories is `done`; the machine rule no longer blocks.
+- The declared criterion holds at Story level: each build report quotes a red-before test, and the
+  probe pass caught one wrong AC assumption before the build (`probe-report-2026-12-08-epic-9-followup.md:13-19`).
+- The four gates pass at `bad82450`: 1186 formatted, lint clean, 7573 pytest, 37 installer.
+- The RETRO-9-05 gate holds: the journey `2026-12-10-01` is PASS with no operator workaround
+  (`2026-12-10-01/summary.md:3`), and the four findings are Low and change no result.
+- The review evidence the first render could not read is now in the branch, so the record and the
+  artifacts agree.
+
+Why not a clean accepted:
+
+- `epic-9` still reads `in-progress` (`sprint-status.yaml:143`). A1's second half fails until it
+  reads `done`; a gate that reads the epic key sees an open epic.
+- Nine design rows (R1–R9) and R10 (E9-6) are proposed, not applied; the 9.19 G1–G3 proposal is
+  still "not applied" (A6, A7).
+- Four standalone UAT cases have no own result: 9.21, 9.25, 9.26 S2 after `eefc290e`, 9.28 (A9),
+  and the tracked TC rows still lag (A8).
+- The carried god class grew again, 2,499 and 862 lines (A14).
+
+These are named, tracked items on a finished epic, which is the accepted-with-open-items shape. A
+human decision overrides this recommendation.
 
 ## Open questions
 
 1. Which is authoritative at epic close: the merged code and the journey, or the tracker? The
-   machine rule says the tracker. A1 makes the two agree.
+   machine rule says the tracker. The `bf201bf4` fix made the two agree on the Stories; `epic-9`
+   still needs its own key set to `done`.
 2. Is the readiness grade wrong by design (F4), or is a `staging`-head key the intended input and the
    repeated log line is the only defect?
 3. E9-6: should the Setup dependency be plan-wide instead of per unit? 9.24 is built to unit scope
    until the User answers.
-4. Are the review lens reports working papers or records? Today they are neither committed nor
-   deleted, and 62 files sit untracked.
+4. Are the review lens reports working papers or records? `a4e341a5` banks them as records; the
+   convention that they must be committed is still unwritten (A3).
 5. Who owns `tests/uat/test-plan.md` at close: the run that produced the evidence, or the leader?
    Epics 8 and 9 both left it stale.
 
@@ -208,23 +231,26 @@ reads `verdict` can treat Epic 9 as closed.
 This was a headless run. Every choice made without the User is recorded here.
 
 - **Epic:** named by the invocation. `detect-epic --epic 9` on the branch's `sprint-status.yaml`
-  returned `story_count: 28`, 20 done, `pending_stories` = the eight keys above, and
-  `retro_status: done`.
+  first returned 20 done and the eight `pending_stories`. Re-run at `a4e341a5` after the tracker
+  fix it returns 107 done and `pending_stories: []`; `retro_status: done`.
 - **Criteria:** declared by the epic preamble; none profiled.
-- **Verdict:** rendered from `pending_stories` with no human at the console. The
-  accepted-with-open-items reading is recorded and not chosen.
+- **Verdict:** first rendered **rejected** from a non-empty `pending_stories` with no human at the
+  console. The re-run after `bf201bf4`/`a4e341a5` has no unfinished Story, so the machine block is
+  gone and the document records **accepted-with-open-items** as its recommendation. A human
+  decision overrides.
 - **Diff range:** `c3955cc1^..6c8cfe5e`. The 9.1–9.20 work predates `c3955cc1` and was reviewed in
   `epic-9-retro-2026-12-06.md`; this document reads that retro's action items, not its diff.
-- **Review lens pass:** not re-run. The run read the existing 90 lens, triage and verify files and
+- **Review lens pass:** not re-run. The run read the existing 94 lens, triage and verify files and
   the journey evidence. The `bmad-review` lenses were not invoked on the diff; the gap-lens mutants
   in those files were used as the adversarial source.
 - **Gates:** `ruff format --check` was re-run (1186 files). `ruff check`, `pytest` (7573) and the
   installer suite (37) were not re-run; their numbers come from
   `current-situation-epic-9-reliability.md:7-8` and the Story specs.
-- **Evidence location:** the host checkout is on `story/9-27-no-agent-waits-on-a-permission-prompt`
-  at `6f2a56e9` with 76 untracked artifacts under `.ai-aftifacts`; the branch worktree is at
-  `6c8cfe5e`. Where the two differ, this document cites the artifact that exists and names which
-  tree holds it.
+- **Evidence location:** when the findings were written, the host checkout was on
+  `story/9-27-no-agent-waits-on-a-permission-prompt` at `6f2a56e9` with 76 untracked artifacts under
+  `.ai-aftifacts`, and the branch worktree was at `6c8cfe5e`. At `a4e341a5` the branch holds the
+  review, triage, UAT and proposal records. Where the two differ, this document cites the artifact
+  that exists and names which tree holds it.
 - **Session logs:** not read.
 - **Sprint status:** not written. The invoking agent restricted writes to this document. The retro
   key already reads `done` from the 2026-12-06 run, so no transition is needed; A1–A15 were not
