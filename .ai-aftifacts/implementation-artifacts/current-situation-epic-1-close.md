@@ -1,16 +1,21 @@
 # Epic 1 status — close-out of Stories 1.19, 1.20, 1.21
 
-Goal: close Epic 1. Stories 1.19 and 1.20 have code on `main` but no full verification; 1.21 is not built.
-Done: none in this close-out yet. Code already on `main`: 1.19 (`961b4477`, `07c2b3c5`), 1.20 (`18ad4d9d`, merged by `803baa19`).
-In progress: 1.20 — independent review, gates, UAT `TC-1.20-01`.
-Remaining, in order: 1.20 verify and UAT; 1.19 gates and UAT (`TC-1.19-01`, `-02`, `-04`); tracker fix for 1.19 and 1.20; 1.21 full build; Epic 1 retrospective for 1.19–1.21; live UAT with the User (`TC-1.19-03`, the 1.21 "Copy code" case).
-Branch / head: `chore/close-epic-1` @ `a9e38d40` (from `main`). Story branches fork from it; the leader merges them back. Nothing goes to `main` or `origin` without the User's word.
+Goal: close Epic 1 (Stories 1.19, 1.20, 1.21).
+State: PAUSED on the User's instruction "stop after finished 1-20" (2026-12-17). No agent is alive. The VM is off.
+Done: 1.20 — round 2 fixes `51aba0f6`, verified PASS (`report-verify-1-20.md`: pytest 7603, 10/10 mutants, UAT `TC-1.20-01` PASS in run `2026-12-17-02`), merged into `chore/close-epic-1` by `846f695a`; tracker `done`; `deferred-work.md` item from spec 9.6 F5 closed.
+In progress: 1.19 — round 2 fixes built at `919a64d1` on `fix/1-19-login-protocol` (worktree `../celestia-factory-wt/1-19`; pytest 7620, node 37; report `report-build-1-19-r2.md` in that branch). Not verified, not merged.
+Remaining, in order:
+1. 1.19: (a) leader adds the CF211 design rows the build report lists (`hooks.md:33`, `modules.md:70`/`:78`, `shared-domain.md:151`) and the X2 timer row (`auth.expire-login`) as detail rows in `sprint-change-proposal-2026-12-17-epic-1-detail.md`; (b) leader adds a superseding note under the frozen Story-record row "refused code: state stays pending" (B3 made it true only while the child runs), frozen block untouched; (c) fresh `verifier-1-19`: gates, mutants, redact the committed URLs in `tests/uat/run/2026-11-10-01/evidence/` (decision 14), fix `TC-1.19-*` (VG2, VG3), UAT on the VM; (d) merge `fix/1-19-login-protocol` (the `CF211` code line in `error_codes.py` is already on `chore/close-epic-1`, identical to the 1.19 branch).
+2. 1.21: full build of `celestia login --clipboard` from the approved design (`fad8d4d3`; decisions 10–11), on top of merged 1.19.
+3. Live UAT with the User: `TC-1.19-03` and the 1.21 "Copy code" case (decision 3); measures the real code shape (DQ-L1) and the CR Enter key (B8).
+4. Epic 1 retrospective for 1.19–1.21; add the two harness facts from run `2026-12-17-02` (the VM checkout lags GitHub, so fetch first; `celestia stop` boots the launchd runner job out) to `AGENTS.md` section 9 through the retro's correct-course; tracker: 1.19 and 1.21 to `done`, `epic-1` to `done`.
+5. Ask the User before anything goes to `main` or `origin`.
+Branch / head: `chore/close-epic-1` @ see `git log -1` (from `main` `a9e38d40`). Worktrees: `../celestia-factory-wt/1-19` (1.19, keep), `1-20` and `verify-1-20` (merged; may be removed).
 Open decisions: none.
 Open for the user to confirm: none.
-Blockers: Story 1.21 waits for the 1.19 fix round, because it builds on the 1.19 login code. Its design is approved and committed at `fad8d4d3` (option 2, `celestia login --clipboard`; decisions 10–12).
-Agents alive: `builder-1-19` — builder (Sonnet high), fix round for `triage-1-19-r1.md`, worktree `../celestia-factory-wt/1-19`, branch `fix/1-19-login-protocol` from `824dfe66`. 1.19 r1 = 2 high (URL leak, timeout), 6 medium; reviewers shut down; `builder-1-20` — builder (Sonnet high), fix round for `triage-1-20-r1.md`, worktree `../celestia-factory-wt/1-20`, branch `fix/1-20-worktree-refresh` from `9e8f2e7b`. Round 1 reviewers are shut down: 1.20 r1 = 1 high (BH1 = EC1, squash merge), 5 medium, rest low.
-Next: planner refreshes `epic-1-context.md`; three reviewers review Story 1.20 at the same time.
-Updated: 2026-12-17 at `a9e38d40`.
+Agents alive: none.
+Next: resume at Remaining 1.
+Updated: 2026-12-17, after the 1.20 merge `846f695a`.
 
 ## Environment
 
