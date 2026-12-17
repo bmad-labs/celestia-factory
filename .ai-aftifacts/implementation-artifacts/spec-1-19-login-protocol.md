@@ -255,3 +255,45 @@ TC-1.19-04 NOT RUN. No VM run was made for this Story.
 proves `RequireLoginHandler` is registered, and the use-case test proves its position with a fake bus.
 Acceptable, but the seam is only covered by two halves.
 
+## Verification (independent verifier, 2026-12-17, commit `fcb88d43`)
+
+**Gates (worktree `verify-1-19`, HEAD `fcb88d43`):**
+- `uv run --no-project --with ruff==0.17.3 ruff format --check` -> 1188 files already formatted, exit 0.
+- `uv run --no-project --with ruff==0.17.3 ruff check` -> all checks passed, exit 0.
+- `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` -> 7620
+  passed in 558.12s, exit 0.
+- `node --test "installer/**/test_*.mjs"` -> 37 passed, 0 failed, exit 0.
+- Gate break in an exported copy (`git archive fcb88d43`): an unformatted file with an unused import gave
+  `ruff format --check` exit 1 (1 file would be reformatted) and `ruff check` exit 1 (2 errors); a failing
+  `installer/test_gate_break.mjs` gave `node --test` exit 1.
+
+**Mutants (fresh exported copy of `fcb88d43`, 15 of 15 caught; targeted suite 648 tests, plus the
+smaller subsets named in the report):**
+- B1 launch `reveal_url=True`: 1 failed (`test_should_refuse_cf612_and_open_no_pane_when_claude_code_is_not_logged_in`).
+- B2 `expire()` no-op: 7 failed (timer tests); B2b `timer_entries` drops `auth.expire-login`: 4 failed
+  (`test_auth_module.py:21` plus runner timer-list tests).
+- B3 ended-child refused code does not clear: 2 failed (`test_should_clear_the_login_and_stop_the_child_when_the_code_is_not_accepted`, `test_should_begin_a_new_login_when_the_code_was_not_accepted`).
+- B4 `output()` empty: 3 failed; B4b `wait_for_end` does not read the PTY: 3 failed (macOS dropped-output
+  tests).
+- B5 wiring: a no-op `RequireLoginHandler` subclass at `apps/runner_app.py:1050`: 1 failed
+  (`test_should_refuse_cf612_naming_the_url_and_clone_nothing_when_the_runner_starts_logged_out`).
+- B6 split URL: 1 failed (`test_should_read_the_whole_url_when_the_child_prints_it_in_two_writes`).
+- B7 slow runner as not running: 1 failed (`test_should_not_say_the_runner_is_not_running_when_the_code_call_times_out`).
+- B8 LF instead of CR: 1 failed (`test_should_write_the_code_with_a_carriage_return_when_the_child_reads_it`).
+- B9 CF211 gate dropped: 10 failed (`test_should_deny_cf211_and_report_it_when_a_tool_names_the_login_file` cases).
+- B10 cancel loads config first: 1 failed (`test_should_cancel_the_login_when_factory_toml_is_broken`).
+- AC checks: verified state not cleared: 3 failed; login summary hides URL: 1 failed; cancel leaves child
+  and state: 3 failed.
+
+**AC map:** AC 1–5 each map to tests that go red under the mutants above; full file:line table is in
+`report-verify-1-19.md`. AC 3's "no port forwarded" has no unit test that goes red when a listener is
+added (VG5 low); it stays with the User's live run of `TC-1.19-03`.
+
+**UAT cases and evidence (verifier-owned changes, not a UAT result):** the four real authorize URLs in
+`tests/uat/run/2026-11-10-01/evidence/` are redacted in a new commit (no history rewrite); `TC-1.19-01`
+redacts before `tee` and checks `login.json` by mode and keys; `TC-1.19-03` uses the run-owned
+`$FACTORY_HOME` and no machine paths; `TC-1.19-04` quotes ``No login waits; run `celestia login` first``;
+all four cases have two-space GWT lines, own scratch homes, redacted evidence, cleanup that keeps
+`$RUN_DIR/evidence/`, and pass the plan status as NOT RUN on `fcb88d43` (03 BLOCKED for the User). No VM
+run was made for this verification.
+

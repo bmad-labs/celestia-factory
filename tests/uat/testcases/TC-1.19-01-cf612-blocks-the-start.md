@@ -3,7 +3,8 @@
 Proves Story 1.19 acceptance criterion 1 on a real runner: an unauthenticated Factory config refuses the
 start, names the authorize URL and `celestia login --code <code>`, and opens no tmux window.
 
-**Status**: NOT RUN.
+**Status**: NOT RUN on the round-2 build `fcb88d43`. The earlier VM run `2026-11-10-01` was on the first
+build and found defect D1 (the URL regex crossed the OSC-8 control bytes); fixed before this run.
 
 **Host / environment**: the VM `factory-lab`. The guest's real Factory-owned Claude Code 2.1.308 at
 `$CELESTIA_ROOT/tools/claude/2.1.308/claude`, with the passing smoke record Story 1.18 left in that
@@ -15,6 +16,12 @@ the guest's login is never read or changed. Nothing else is faked: no stand-in `
 
 `$CELESTIA_ROOT` is the real `~/.celestia`, so the Factory tools folder is shared with the real install.
 `control.start` prunes the other Factory-owned Claude versions from that folder; the pin stays.
+
+**Variables and redaction**: `$PROJECT_ROOT` is the Factory checkout, `$RUN_DIR` is this run's folder,
+`$FACTORY_HOME` is the run-owned `$CELESTIA_ROOT/uat-cf19` (not the demo home), `$RUNTIME_DIR` is the
+scratch `runtime/` copy and `$PRODUCT_ROOT` is the scratch product repo. Any answer saved to evidence is
+redacted before `tee` with `sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#'`. `registry/login.json` is
+checked by its mode and key set, never copied into evidence (NFR-2).
 
 ## Preconditions
 
@@ -40,26 +47,22 @@ the guest's login is never read or changed. Nothing else is faked: no stand-in `
 **Priority**: Critical
 **Design Ref**: `ARCHITECTURE-SPINE.md` AD-25 "Detection"; `01-project-structure/modules.md` `LoginCoordinator`; `FR-39`
 
-**Given** a Factory config whose `claude auth status --json` answers `loggedIn: false` in
-`$FACTORY_HOME/claude`  
+**Given** a Factory config whose `claude auth status --json` answers `loggedIn: false` in `$FACTORY_HOME/claude`  
 **When** the User runs `celestia start <blueprint>`  
 ```bash
 cd "$PRODUCT_ROOT" && "$FACTORY_HOME/bin/celestia" start "$PRODUCT_ROOT/blueprint" --json \
+  | sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' \
   | tee "$RUN_DIR/evidence/tc-1.19-01-cf612.txt"
 ```  
-**Then** the answer is `refused` with `CF612`, and the message holds the authorize URL and
-`celestia login --code <code>`  
-  — verify: `"code": "CF612"`, and the message holds `https://claude.com/cai/oauth/authorize`  
+**Then** the answer is `refused` with `CF612`, and the message names the redacted authorize URL and `celestia login --code <code>`  
+  — verify: `python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); m=d["message"]; assert d["status"]=="refused" and d["code"]=="CF612"; assert "https://claude.com/cai/oauth/authorize?<redacted>" in m and "celestia login --code <code>" in m; assert "client_id=" not in m and "code_challenge=" not in m; print("cf612-ok")' "$RUN_DIR/evidence/tc-1.19-01-cf612.txt"` prints `cf612-ok`  
 **And** `registry/login.json` holds `url`, `started_at`, `deadline` and `state: pending`, mode `0600`  
-  — verify: `stat -f %Lp "$FACTORY_HOME/registry/login.json"` prints `600`, and the file holds the same
-  URL the message names  
+  — verify: `stat -f %Lp "$FACTORY_HOME/registry/login.json" | tee "$RUN_DIR/evidence/tc-1.19-01-login-mode.txt"` prints `600`; `python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert sorted(d)==["deadline","started_at","state","url"] and d["state"]=="pending" and d["deadline"]>d["started_at"]; assert d["url"].startswith("https://claude.com/cai/oauth/authorize?") and not any(ord(c)<32 or ord(c)==127 for c in d["url"]); print("login-file-ok")' "$FACTORY_HOME/registry/login.json" | tee "$RUN_DIR/evidence/tc-1.19-01-login-check.txt"` prints `login-file-ok` (key names and verdict only, never the URL)  
 **And** no tmux window opened on the private server  
-  — verify: `tmux -L celestia list-windows -t factory -F '#{window_name}'` lists the same windows as the
-  recording made before the start; no Role window  
+  — verify: `tmux -L celestia list-windows -t factory -F '#{window_name}' > "$RUN_DIR/evidence/tc-1.19-01-windows-after.txt"`; `diff "$RUN_DIR/evidence/tc-1.19-01-windows-before.txt" "$RUN_DIR/evidence/tc-1.19-01-windows-after.txt"` prints nothing; no Role window  
 **And** no `session.started` record exists under `.factory/`, and the session registry holds no session  
-  — verify: `grep -r "session.started" "$FACTORY_HOME/gate/state/.factory"` finds nothing;
-  `test ! -e "$FACTORY_HOME/registry/sessions.json"` or that file holds `[]`  
-  — evidence: `evidence/tc-1.19-01-cf612.txt`
+  — verify: `{ test ! -d "$FACTORY_HOME/gate/state/.factory" && echo ".factory absent"; } > "$RUN_DIR/evidence/tc-1.19-01-session-started.txt"` or `grep -r "session.started" "$FACTORY_HOME/gate/state/.factory" >> "$RUN_DIR/evidence/tc-1.19-01-session-started.txt" 2>&1 || true` prints no `session.started` line; `test ! -e "$FACTORY_HOME/registry/sessions.json"` or that file holds `[]`  
+  — evidence: `evidence/tc-1.19-01-cf612.txt`, `-login-mode.txt`, `-login-check.txt`, `-windows-before.txt`, `-windows-after.txt`, `-session-started.txt`
 
 **Setup** (run once per run, after the plan's own Setup commands):
 ```bash
@@ -93,25 +96,22 @@ chmod 755 "$FACTORY_HOME/bin/celestia"
 uv run --no-project "$RUNTIME_DIR/celestia/apps/runner_app.py" \
   --home "$FACTORY_HOME" --repo acme/uat > "$RUN_DIR/evidence/runner.log" 2>&1 &
 tmux -L celestia has-session -t factory 2>/dev/null || tmux -L celestia new-session -d -s factory -n runner-log
-for _ in $(seq 1 30); do
-  "$FACTORY_HOME/bin/celestia" status > /dev/null 2>&1 && break
-  sleep 1
-done
-"$FACTORY_HOME/bin/celestia" status > /dev/null
-tmux -L celestia list-windows -t factory -F '#{window_name}' > "$RUN_DIR/evidence/windows-before.txt"
+"$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 30 1 -- "$FACTORY_HOME/bin/celestia" status
+tmux -L celestia list-windows -t factory -F '#{window_name}' > "$RUN_DIR/evidence/tc-1.19-01-windows-before.txt"
 test ! -e "$FACTORY_HOME/claude/settings.json"   # no apiKeyHelper, so status answers loggedIn: false
 ```
 
 **Cleanup**:
 ```bash
 "$FACTORY_HOME/bin/celestia" login --cancel 2>/dev/null || true   # stop the login child the gate started
+pkill -f "$RUNTIME_DIR/celestia/apps/runner_app.py" 2>/dev/null || true
 tmux -L celestia kill-server 2>/dev/null || true
 rm -rf "$FACTORY_HOME" "$RUNTIME_DIR" "$PRODUCT_ROOT"
 ```
 
 ## Observed
 
-Not run yet. Two real-binary risks to record if the case fails on its first `Then`:
+Not run on this build. Two real-binary risks to record if the case fails on its first `Then`:
 
 - `claude auth status --json` in a fresh `CLAUDE_CONFIG_DIR` must print JSON alone; any other line makes
   `status()` answer `CF999` instead of `CF612`.
