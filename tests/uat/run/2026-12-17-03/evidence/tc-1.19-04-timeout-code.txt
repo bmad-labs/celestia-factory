@@ -1,0 +1,1 @@
+{"status": "refused", "code": "CF612", "message": "No login waits; run `celestia login` first"}

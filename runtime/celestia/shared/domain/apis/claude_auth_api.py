@@ -20,6 +20,17 @@ class LoginChild(Protocol):
         """
         ...
 
+    def is_running(self) -> bool:
+        """True while the child has not ended."""
+        ...
+
+    def output(self) -> str:
+        """What the child printed that nobody has read yet; empty when it printed nothing.
+
+        The text can hold the URL, the echoed code or a token, so a caller never logs or stores it.
+        """
+        ...
+
     def stop(self) -> None:
         """End the child and release its terminal; a child that is already gone is not an error."""
         ...
