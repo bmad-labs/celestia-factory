@@ -138,7 +138,16 @@ class PtyLoginChild:
     def write(self, text: str) -> None:
         if self._master is None:
             raise OSError("the login child has no terminal")
-        os.write(self._master, (text.rstrip("\n") + "\n").encode("utf-8"))
+        # A raw-mode TUI submits on CR; a cooked-mode terminal maps CR to LF (ICRNL), so CR works in both.
+        os.write(self._master, (text.rstrip("\r\n") + "\r").encode("utf-8"))
+
+    def is_running(self) -> bool:
+        return self._process.poll() is None
+
+    def output(self) -> str:
+        if self._master is None:
+            return ""
+        return _drain(self._master)
 
     def wait_for_end(self, timeout: timedelta) -> bool:
         try:
@@ -163,6 +172,21 @@ class PtyLoginChild:
                 self._process.wait(timeout=LOGIN_STOP_TIMEOUT.total_seconds())
 
 
+def _drain(master: int) -> str:
+    """Everything the terminal holds now, without waiting for more."""
+    chunks: list[bytes] = []
+    while True:
+        try:
+            ready, _written, _failed = select.select([master], [], [], 0)
+            chunk = os.read(master, 4096) if ready else b""
+        except OSError:
+            break
+        if not chunk:
+            break
+        chunks.append(chunk)
+    return b"".join(chunks).decode("utf-8", "replace")
+
+
 def _signal(process: subprocess.Popen[bytes], number: int) -> None:
     """Signal the child's group, so a helper it started ends with it.
 
@@ -174,25 +198,31 @@ def _signal(process: subprocess.Popen[bytes], number: int) -> None:
 
 
 def _authorize_url(master: int, timeout: timedelta) -> str | None:
-    """The first authorize URL the child prints, or None when it ends or the wait runs out."""
+    """The first authorize URL the child prints, or None when it prints none before it ends or time runs out.
+
+    A match counts only when a character that cannot be in a URL follows it: one read can end inside the
+    URL. A URL at the very end of the output counts when the child ends or the wait runs out.
+    """
     deadline = time.monotonic() + timeout.total_seconds()
     text = ""
     while time.monotonic() < deadline:
         remaining = max(0.0, deadline - time.monotonic())
         try:
             ready, _written, _failed = select.select([master], [], [], min(READ_POLL_SECONDS, remaining))
+            chunk = os.read(master, 4096) if ready else None
         except OSError:
-            return None
-        if not ready:
+            break
+        if chunk is None:
             continue
-        try:
-            chunk = os.read(master, 4096)
-        except OSError:
-            return None
         if not chunk:
-            return None
+            break
         text += chunk.decode("utf-8", "replace")
         match = AUTHORIZE_URL.search(text)
-        if match is not None:
-            return match.group(0).rstrip(URL_TRAILING)
-    return None
+        if match is not None and match.end() < len(text):
+            return _trimmed(match)
+    match = AUTHORIZE_URL.search(text)
+    return _trimmed(match) if match is not None else None
+
+
+def _trimmed(match: re.Match[str]) -> str:
+    return match.group(0).rstrip(URL_TRAILING)

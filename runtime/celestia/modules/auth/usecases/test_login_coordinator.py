@@ -153,7 +153,7 @@ def test_should_refuse_cf612_when_the_child_waits_longer_than_the_code_timeout(t
     assert login_file.exists()
 
 
-def test_should_refuse_cf612_and_keep_the_login_when_the_code_is_not_accepted(tmp_path):
+def test_should_clear_the_login_and_stop_the_child_when_the_code_is_not_accepted(tmp_path):
     # Arrange
     auth = FakeAuth(logged_in=False)
     target, _clock, login_file = _target(tmp_path, auth)
@@ -166,8 +166,87 @@ def test_should_refuse_cf612_and_keep_the_login_when_the_code_is_not_accepted(tm
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.LOGIN_REQUIRED
+    assert not login_file.exists()
+    assert auth.child is not None
+    assert auth.child.stops == 1
+    assert target.read().state is LoginState.NONE
+
+
+def test_should_begin_a_new_login_when_the_code_was_not_accepted(tmp_path):
+    # Arrange
+    auth = FakeAuth(logged_in=False)
+    target, _clock, _login_file = _target(tmp_path, auth)
+    target.execute(LoginRequest("start"))
+    with pytest.raises(FactoryError):
+        target.execute(LoginRequest("code", CODE))
+
+    # Act
+    presenter = target.execute(LoginRequest("start"))
+
+    # Assert
+    assert (presenter.state, presenter.url) == (LoginState.PENDING, URL)
+    assert auth.starts == 2
+
+
+def test_should_begin_a_new_login_when_the_child_ended_without_a_login(tmp_path):
+    # Arrange
+    auth = FakeAuth(logged_in=False)
+    target, _clock, login_file = _target(tmp_path, auth)
+    target.execute(LoginRequest("start"))
+    assert auth.child is not None
+    first_child = auth.child
+    first_child.running = False
+
+    # Act
+    presenter = target.execute(LoginRequest("start"))
+
+    # Assert
+    assert presenter.state is LoginState.PENDING
+    assert auth.starts == 2
+    assert first_child.stops == 1
     assert login_file.exists()
-    assert target.read().state is LoginState.PENDING
+
+
+def test_should_name_what_the_child_said_without_the_url_the_code_or_a_token_when_the_code_is_refused(
+    tmp_path,
+):
+    # Arrange
+    said = (
+        "\x1b[31mError: invalid code example-code at "
+        "https://claude.com/cai/oauth/authorize?state=example "
+        "token sk-ant-oat01-ABCDEFGHIJKLMNOPQRSTUV\x1b[0m\r\n"
+    )
+    auth = FakeAuth(logged_in=False, child_output=f"Paste code here\r\n{said}")
+    target, _clock, _login_file = _target(tmp_path, auth)
+    target.execute(LoginRequest("start"))
+
+    # Act
+    act = lambda: target.execute(LoginRequest("code", CODE))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    message = raised.value.message
+    assert "Error: invalid code" in message
+    assert "celestia login" in message
+    for secret in (CODE, "oauth/authorize", "state=example", "sk-ant-oat01", "\x1b"):
+        assert secret not in message
+
+
+def test_should_say_only_that_the_code_was_refused_when_the_child_said_nothing(tmp_path):
+    # Arrange
+    auth = FakeAuth(logged_in=False, child_output="")
+    target, _clock, _login_file = _target(tmp_path, auth)
+    target.execute(LoginRequest("start"))
+
+    # Act
+    act = lambda: target.execute(LoginRequest("code", CODE))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert "did not accept the code" in raised.value.message
+    assert "The login said" not in raised.value.message
 
 
 def test_should_refuse_cf612_when_no_login_waits(tmp_path):
@@ -190,7 +269,7 @@ def test_should_name_the_pending_url_without_a_second_child_when_start_checks_a_
     target.execute(LoginRequest("start"))
 
     # Act
-    act = lambda: target.require_login()
+    act = lambda: target.require_login(reveal_url=True)
 
     # Assert
     with pytest.raises(FactoryError) as raised:
@@ -242,7 +321,7 @@ def test_should_refuse_cf612_naming_the_url_when_start_finds_no_login(tmp_path):
     target, _clock, _login_file = _target(tmp_path, auth)
 
     # Act
-    act = lambda: target.require_login()
+    act = lambda: target.require_login(reveal_url=True)
 
     # Assert
     with pytest.raises(FactoryError) as raised:
@@ -293,7 +372,7 @@ def test_should_store_one_clean_url_and_a_short_message_when_the_child_prints_an
     target, _clock, login_file = _target(tmp_path, FakeAuth(logged_in=False, url=clean))
 
     # Act
-    act = lambda: target.require_login()
+    act = lambda: target.require_login(reveal_url=True)
 
     # Assert
     with pytest.raises(FactoryError) as raised:
@@ -351,3 +430,163 @@ exit 1
     assert presenter.state is LoginState.VERIFIED
     assert not login_file.exists()
     assert target.read().state is LoginState.VERIFIED
+
+
+def test_should_name_no_url_and_start_no_child_when_a_launch_finds_no_login(tmp_path):
+    # Arrange
+    auth = FakeAuth(logged_in=False)
+    target, _clock, login_file = _target(tmp_path, auth)
+
+    # Act
+    act = lambda: target.require_login()
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.LOGIN_REQUIRED
+    assert "oauth/authorize" not in raised.value.message
+    assert "celestia login" in raised.value.message
+    assert auth.starts == 0
+    assert not login_file.exists()
+
+
+def test_should_name_no_url_when_a_launch_finds_a_login_that_waits(tmp_path):
+    # Arrange
+    auth = FakeAuth(logged_in=False)
+    target, _clock, _login_file = _target(tmp_path, auth)
+    target.execute(LoginRequest("start"))
+
+    # Act
+    act = lambda: target.require_login()
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.LOGIN_REQUIRED
+    assert "oauth/authorize" not in raised.value.message
+    assert "state=example" not in raised.value.message
+    assert auth.starts == 1
+
+
+def test_should_stop_the_child_and_clear_the_state_when_the_timer_runs_after_the_deadline(tmp_path):
+    # Arrange
+    auth = FakeAuth(logged_in=False)
+    target, clock, login_file = _target(tmp_path, auth)
+    target.execute(LoginRequest("start"))
+    clock.advance(timedelta(minutes=10))
+
+    # Act
+    target.expire()
+
+    # Assert
+    assert auth.child is not None
+    assert auth.child.stops == 1
+    assert not login_file.exists()
+
+
+def test_should_keep_the_login_when_the_timer_runs_before_the_deadline(tmp_path):
+    # Arrange
+    auth = FakeAuth(logged_in=False)
+    target, clock, login_file = _target(tmp_path, auth)
+    target.execute(LoginRequest("start"))
+    clock.advance(timedelta(minutes=9))
+
+    # Act
+    target.expire()
+
+    # Assert
+    assert auth.child is not None
+    assert auth.child.stops == 0
+    assert login_file.exists()
+
+
+def test_should_clear_a_login_file_when_the_timer_runs_in_a_runner_that_holds_no_child(tmp_path):
+    # Arrange
+    first, _clock, login_file = _target(tmp_path)
+    first.execute(LoginRequest("start"))
+    restarted, _clock, _same_file = _target(tmp_path)
+
+    # Act
+    restarted.expire()
+
+    # Assert
+    assert not login_file.exists()
+
+
+def test_should_do_nothing_when_the_timer_runs_and_no_login_waits(tmp_path):
+    # Arrange
+    auth = FakeAuth(logged_in=False)
+    target, _clock, login_file = _target(tmp_path, auth)
+
+    # Act
+    target.expire()
+
+    # Assert
+    assert auth.statuses == 0
+    assert not login_file.exists()
+
+
+def test_should_stop_the_child_when_the_timer_finds_it_ended(tmp_path):
+    # Arrange
+    auth = FakeAuth(logged_in=False)
+    target, _clock, login_file = _target(tmp_path, auth)
+    target.execute(LoginRequest("start"))
+    assert auth.child is not None
+    auth.child.running = False
+
+    # Act
+    target.expire()
+
+    # Assert
+    assert auth.child.stops == 1
+    assert not login_file.exists()
+
+
+class BrokenConfig:
+    def load(self):
+        raise FactoryError(ErrorCode.INPUT_INVALID, "factory.toml is not valid")
+
+
+def test_should_cancel_the_login_when_factory_toml_is_broken(tmp_path):
+    # Arrange
+    auth = FakeAuth(logged_in=False)
+    target, _clock, login_file = _target(tmp_path, auth)
+    target.execute(LoginRequest("start"))
+    target._config = BrokenConfig()
+
+    # Act
+    presenter = target.execute(LoginRequest("cancel"))
+
+    # Assert
+    assert presenter.state is LoginState.NONE
+    assert auth.child is not None
+    assert auth.child.stops == 1
+    assert not login_file.exists()
+    assert "cancelled" in presenter.message
+
+
+def test_should_say_nothing_was_cancelled_when_no_login_waits(tmp_path):
+    # Arrange
+    target, _clock, _login_file = _target(tmp_path)
+
+    # Act
+    presenter = target.execute(LoginRequest("cancel"))
+
+    # Assert
+    assert presenter.state is LoginState.NONE
+    assert "No login waits" in presenter.message
+    assert "was cancelled" not in presenter.message
+
+
+def test_should_answer_verified_when_a_code_arrives_after_the_login_succeeded(tmp_path):
+    # Arrange
+    auth = FakeAuth(logged_in=True)
+    target, _clock, _login_file = _target(tmp_path, auth)
+
+    # Act
+    presenter = target.execute(LoginRequest("code", CODE))
+
+    # Assert
+    assert presenter.state is LoginState.VERIFIED
+    assert "logged in" in presenter.message
+    assert auth.starts == 0

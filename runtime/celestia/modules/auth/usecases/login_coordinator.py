@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -28,10 +29,25 @@ NONE = "Claude Code is not logged in; run: celestia login"
 CANCELLED = "The login was cancelled."
 NO_LOGIN_WAITS = "No login waits; run `celestia login` first"
 CODE_REFUSED = "Claude Code did not accept the code; check the code the page showed and run again"
+CODE_REFUSED_ENDED = "Claude Code did not accept the code."
+RUN_LOGIN_AGAIN = "Run `celestia login` for a new sign-in URL."
+NOTHING_TO_CANCEL = "No login waits; there is nothing to cancel."
+LAUNCH_REFUSED = (
+    "Claude Code is not logged in. Run `celestia login`, sign in, then run `celestia login --code <code>`. "
+    "No session was launched."
+)
 CHILD_GONE = "The login process ended; run `celestia login` again"
 
 # The pending login answers at most one caller: the file is runner state, not a Factory record (AD-11).
 LOGIN_FILE_MODE = 0o600
+
+# What the child said can hold the URL, the echoed code or a token, so the refusal keeps one short line
+# with those parts cut out (NFR-2).
+SAID_LIMIT = 200
+TERMINAL_SEQUENCE = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]|\x1b.")
+URL_TEXT = re.compile(r"https?://\S+")
+TOKEN_TEXT = re.compile(r"[A-Za-z0-9_\-#.~+/=]{20,}")
+CONTROL_TEXT = re.compile(r"[\x00-\x1f\x7f]")
 
 
 class LoginCoordinator:
@@ -64,27 +80,38 @@ class LoginCoordinator:
 
     def execute(self, request: LoginRequest) -> LoginPresenter:
         """`control.login`: start, answer, read or cancel the pending login."""
+        if request.action == "cancel":
+            return self._cancel()
         config = self._config.load()
         if request.action == "start":
             return self._start(config)
         if request.action == "code":
             return self._code(config, request.code or "")
-        if request.action == "cancel":
-            self._clear()
-            return LoginPresenter(LoginState.NONE, message=CANCELLED)
         _status, session, state = self._snapshot(config)
         url = session.url if state is LoginState.PENDING else None
         return LoginPresenter(state, url, _message(state))
 
-    def require_login(self) -> None:
-        """Refuse `CF612` until Claude Code is logged in, naming the pending or new authorize URL.
+    def expire(self) -> None:
+        """The tick timer: stop the child and clear the state of a login past its deadline.
 
-        `start` and every launch call it before any tmux window exists (AD-25).
+        It also clears a `login.json` that a runner which no longer exists left behind. It reads no
+        config and calls no `claude`.
+        """
+        self._live()
+
+    def require_login(self, reveal_url: bool = False) -> None:
+        """Refuse `CF612` until Claude Code is logged in.
+
+        `start` and every launch call it before any tmux window exists (AD-25). Only `start`, which is
+        the User's call, passes `reveal_url`: its answer names the pending or new authorize URL. A launch
+        refusal reaches logs, records and an Agent's inbox, so it names no URL and starts no child.
         """
         config = self._config.load()
         _status, session, state = self._snapshot(config)
         if state is LoginState.VERIFIED:
             return
+        if not reveal_url:
+            raise FactoryError(ErrorCode.LOGIN_REQUIRED, LAUNCH_REFUSED)
         if session is not None:
             url = session.url
         else:
@@ -119,24 +146,45 @@ class LoginCoordinator:
         session = self._begin(config)
         return LoginPresenter(LoginState.PENDING, session.url, STARTED)
 
+    def _cancel(self) -> LoginPresenter:
+        """Stop the child and clear the state; it needs no config, so a broken `factory.toml` cannot block it."""
+        waited = self._attempt is not None or self._login_file.exists()
+        self._clear()
+        return LoginPresenter(LoginState.NONE, message=CANCELLED if waited else NOTHING_TO_CANCEL)
+
     def _code(self, config: Config, code: str) -> LoginPresenter:
         session = self._live()
         if session is None or self._attempt is None:
+            if self._auth.status(config.factory.claude_code_version).logged_in:
+                return LoginPresenter(LoginState.VERIFIED, message=VERIFIED)
             raise FactoryError(ErrorCode.LOGIN_REQUIRED, NO_LOGIN_WAITS)
+        attempt = self._attempt
         try:
-            self._auth.submit_code(self._attempt, code)
+            self._auth.submit_code(attempt, code)
         except OSError:
             self._clear()
             raise FactoryError(ErrorCode.LOGIN_REQUIRED, CHILD_GONE) from None
         # The child owns the credential: it saves it and ends, or ends without one. `submit_code` returns
         # when the code reaches the child's terminal, which is before either fact exists.
-        if not self._attempt.child.wait_for_end(LOGIN_CODE_TIMEOUT):
+        ended = attempt.child.wait_for_end(LOGIN_CODE_TIMEOUT)
+        if not ended:
             logger.warning("the login child did not end after the code; reading its state as it stands")
-        status = self._auth.status(config.factory.claude_code_version)
+        try:
+            status = self._auth.status(config.factory.claude_code_version)
+        except FactoryError:
+            if ended:
+                self._clear()
+            raise
         if status.logged_in:
             self._clear()
             return LoginPresenter(LoginState.VERIFIED, message=VERIFIED)
-        raise FactoryError(ErrorCode.LOGIN_REQUIRED, CODE_REFUSED)
+        if not ended:
+            raise FactoryError(ErrorCode.LOGIN_REQUIRED, CODE_REFUSED)
+        # An ended child cannot take another code: its URL is dead, so the next login begins a new one.
+        said = _said(attempt.child.output(), code)
+        self._clear()
+        detail = f" The login said: {said}." if said else ""
+        raise FactoryError(ErrorCode.LOGIN_REQUIRED, f"{CODE_REFUSED_ENDED}{detail} {RUN_LOGIN_AGAIN}")
 
     def _begin(self, config: Config) -> LoginSession:
         """Start one child and save its URL; a saved state that cannot be written stops the child."""
@@ -163,7 +211,7 @@ class LoginCoordinator:
             if self._attempt is not None:
                 self._clear()
             return None
-        if self._attempt is None or session.expired(self._now()):
+        if self._attempt is None or session.expired(self._now()) or not self._attempt.child.is_running():
             self._clear()
             return None
         return session
@@ -199,6 +247,18 @@ def _message(state: LoginState) -> str:
     if state is LoginState.PENDING:
         return PENDING
     return NONE
+
+
+def _said(output: str, code: str) -> str:
+    """The last line of what the child printed, without terminal codes, the echoed code, a URL or a token."""
+    plain = TERMINAL_SEQUENCE.sub("", output)
+    for raw in reversed(re.split(r"[\r\n]+", plain)):
+        line = raw.replace(code, "") if code else raw
+        line = TOKEN_TEXT.sub("", URL_TEXT.sub("", line))
+        line = " ".join(CONTROL_TEXT.sub(" ", line).split())
+        if line:
+            return line[:SAID_LIMIT]
+    return ""
 
 
 def _sign_in(url: str | None) -> str:

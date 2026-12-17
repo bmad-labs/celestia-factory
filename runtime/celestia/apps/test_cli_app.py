@@ -1726,6 +1726,38 @@ def test_should_refuse_cf601_naming_celestia_start_when_login_runs_with_no_runne
     assert "123456" not in printed["message"]
 
 
+class _SlowRunner:
+    """A runner that listens but does not answer in time."""
+
+    def call(self, method: str, params: dict):
+        raise FactoryError(
+            ErrorCode.RUNNER_UNAVAILABLE,
+            "The Factory runner did not answer: it did not answer within 30 s; "
+            "run the command again in a minute",
+        )
+
+
+def test_should_not_say_the_runner_is_not_running_when_the_code_call_times_out(tmp_path, monkeypatch, capsys):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli_app, "_runner_for", lambda environment: _SlowRunner())
+
+    # Act
+    exit_code = main(
+        ["login", "--code", "example-code"],
+        environment=ENVIRONMENT,
+        config_directory=tmp_path / "config",
+    )
+
+    # Assert
+    printed = capsys.readouterr().out
+    assert exit_code == 1
+    assert "did not answer within 30 s" in printed
+    assert "celestia auth" in printed
+    assert "is not running" not in printed
+    assert "example-code" not in printed
+
+
 def test_should_print_the_url_when_the_user_starts_a_login(tmp_path, monkeypatch, capsys):
     # Arrange
     monkeypatch.chdir(tmp_path)

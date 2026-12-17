@@ -33,7 +33,7 @@ from celestia.shared.api.impl.macos_keychain_api import MacosKeychainApi
 from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
 from celestia.shared.api.impl.npm_claude_install_api import NpmClaudeInstallApi
 from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
-from celestia.shared.api.impl.runner_rpc_api import RunnerRpcApi
+from celestia.shared.api.impl.runner_rpc_api import RUNNER_NOT_RUNNING, RunnerRpcApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.config.toml_config_repository import TomlConfigRepository
 from celestia.shared.domain.apis.claude_auth_api import ClaudeAuthApi
@@ -456,6 +456,10 @@ def _auth_command(
         params = {"action": action}
     response = call_runner(runner, "control.login", params)
     if response.error_code is ErrorCode.RUNNER_UNAVAILABLE:
+        if response.message != RUNNER_NOT_RUNNING:
+            # The runner listens but is slow: the call may still finish, so `celestia start` would mislead.
+            message = f"{response.message}. Run `celestia auth` to see whether the login finished."
+            return Response.failure(ErrorCode.RUNNER_UNAVAILABLE, message), message
         message = "The Factory runner is not running; run `celestia start`, then run `celestia login` again."
         return Response.failure(ErrorCode.RUNNER_UNAVAILABLE, message), message
     url = (response.data or {}).get("url")

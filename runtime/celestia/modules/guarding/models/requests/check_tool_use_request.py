@@ -5,6 +5,7 @@ from typing import Any
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.holdout_path import is_holdout, strip_exclude_pathspecs
 from celestia.shared.domain.rules.record_files import lab_of
+from celestia.shared.domain.rules.render_settings import LOGIN_FILE
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -79,6 +80,20 @@ class CheckToolUseRequest:
                 ErrorCode.INPUT_INVALID, f"PreToolUse {self.tool_name} input names no file path"
             )
         return found
+
+    def names_login_file(self) -> bool:
+        """True when the call names `registry/login.json`, the pending sign-in URL that only the User reads.
+
+        A file tool is matched on its paths and `pattern`; `Bash` on its `command`, never its `description`.
+        The `Read` deny rule of the settings covers the file tools, not a `cat`, a redirect or a script
+        that opens the file (AD-25).
+        """
+        fields = (*READ_FIELDS, "command")
+        return any(
+            isinstance(value := self.tool_input.get(name), str)
+            and LOGIN_FILE in value.replace("\\", "/").casefold()
+            for name in fields
+        )
 
     def holdout_target(self) -> str | None:
         """What an alert reports when this call names a holdout, and None when it names none.

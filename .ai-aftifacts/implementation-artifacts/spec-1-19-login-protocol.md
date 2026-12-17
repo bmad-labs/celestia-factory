@@ -2,7 +2,7 @@
 title: 'Log in to Claude Code before the Factory starts'
 type: 'feature'
 created: '2026-11-09'
-status: 'done'
+status: 'in-progress'
 route: 'dispatch'
 baseline_commit: 'c6f365c'
 review_loop_iteration: 0
@@ -110,6 +110,33 @@ child runs from the Factory config folder with the pinned binary.
   `start` and `require_login` then begin a fresh login.
 - The e2e stand-in `claude` answers `auth status --json` as logged in, and the new CLI/e2e/unit tests were
   added beside their subjects. The UAT cases are written; no VM run was made for this Story.
+
+## Round 2 (review fixes, base `824dfe66`)
+
+Triage: `triage-1-19-r1.md`. Paths are under `runtime/celestia/`.
+
+**Tasks:**
+- [x] B1 `modules/auth/usecases/login_coordinator.py` -- `require_login(reveal_url=False)`: a launch refusal
+      names no URL and starts no child; `RequireLoginHandler` (the `start` gate) passes `reveal_url=True`.
+- [x] B2 `LoginCoordinator.expire()` and `auth_module.timer_entries` (`auth.expire-login` on `tick`, wired in
+      `apps/runner_app.py`): the deadline, a finished child and a `login.json` of a dead runner clear with no call.
+- [x] B3 a refused code to an ended child, or a child that ended on its own, clears the login; the next
+      `login` or `start` begins a new one.
+- [x] B4 `LoginChild.output()`; the refusal carries the child's last line, cut of terminal codes, URL, echoed code
+      and token-like text.
+- [x] B5 `apps/test_runner_app.py` -- `control.start` with a logged-out auth answers `CF612` and clones nothing.
+- [x] B6 `_authorize_url` accepts a match only when a terminator follows, or at the end of the output.
+- [x] B7 `apps/cli_app.py` -- "not running" only when the socket does not listen; a slow runner keeps its message.
+- [x] B8 `PtyLoginChild.write` ends the code with CR.
+- [x] B9 `CF211`: the guard denies any tool call that names `registry/login.json` (`check_tool_use_request.py`).
+- [x] B10 `cancel` needs no config; a second `--code` after success answers `verified`; `cancel` with nothing
+      pending says so.
+
+**Notes:**
+- `LoginChild` gains `is_running()` and `output()`; the output is never logged or stored.
+- The matrix row "Paste code, not accepted: state stays `pending`" now holds only while the child still runs. An
+  ended child cannot take another code, so the login is cleared (B3). The frozen row is unchanged.
+- Deferred, each with its blocker in `deferred-work.md`: BH5, BH10, BH7, BH8, EC10, EC6/BH9 (orphan child).
 
 ## Verification
 
