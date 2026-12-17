@@ -13,9 +13,10 @@ def login_code_shape(text: str | None) -> bool:
     if not 1 <= len(token) <= 512:
         return False
     return all(
-        not char.isspace()
+        char != "\ufffd"
+        and not char.isspace()
         and ord(char) >= 0x20
         and not 0x7F <= ord(char) <= 0x9F
-        and unicodedata.category(char) != "Cc"
+        and unicodedata.category(char) not in {"Cc", "Cf", "Cs"}
         for char in token
     )

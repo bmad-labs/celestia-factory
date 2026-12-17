@@ -38,7 +38,6 @@ class WaitForLoginCodeUseCase:
         clipboard: ClipboardApi,
         open_authorize_url: Callable[[str], None] = _ignore,
         report: Callable[[str], None] | None = None,
-        monotonic: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         self._runner = runner
@@ -57,7 +56,18 @@ class WaitForLoginCodeUseCase:
         if state != LoginState.PENDING:
             return LoginPresenter(LoginState.NONE, message=LOGIN_ENDED)
         url = (response.data or {}).get("url")
-        last_seen = self._clipboard.read()
+        baseline = self._clipboard.read()
+        retry = 0
+        while baseline is None:
+            self._sleep(LOGIN_CLIPBOARD_POLL.total_seconds())
+            retry += 1
+            if retry % STATUS_EVERY_TICKS == 0:
+                ended = self._status_outcome()
+                if ended is not None:
+                    return ended
+            baseline = self._clipboard.read()
+        baseline_code = baseline.strip() if login_code_shape(baseline) else None
+        last_seen = baseline
         if isinstance(url, str) and url:
             self._open_authorize_url(url)
         self._report(WAITING)
@@ -71,7 +81,9 @@ class WaitForLoginCodeUseCase:
                 if ended is not None:
                     return ended
             value = self._clipboard.read()
-            if value is None or value == last_seen:
+            if value is None or value == "" or value == last_seen or value == baseline:
+                continue
+            if baseline_code is not None and value.strip() == baseline_code:
                 continue
             last_seen = value
             if not login_code_shape(value):
