@@ -33,7 +33,8 @@ stand-in `pbpaste` returns scripted files by read number and logs only the read 
 `$RUNTIME_DIR="$CELESTIA_ROOT/runtime"` and `$CFUAT19_STATE="$CELESTIA_ROOT/state"` (the stand-in's
 fixed environment name). Raw CLI output and the runner log stay in the scratch root; every saved
 answer is redacted before it reaches `$RUN_DIR/evidence/` with
-`sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#'`, and `registry/login.json` is never copied raw.
+`sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#'`, the stand-in `calls.log` copy replaces every
+sent code with `auth login code=<redacted>`, and `registry/login.json` is never copied raw.
 
 ## Preconditions
 
@@ -63,7 +64,8 @@ sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' "$CFUAT19_STATE/raw.out" \
 sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' "$CFUAT19_STATE/raw.err" \
   > "$RUN_DIR/evidence/tc-1.21-01-clipboard.err"
 cp "$CFUAT19_STATE/exit" "$RUN_DIR/evidence/tc-1.21-01-exit.txt"
-cp "$CFUAT19_STATE/calls.log" "$RUN_DIR/evidence/tc-1.21-01-calls.log"
+sed -E 's#^(auth login code=).*$#\1<redacted>#' "$CFUAT19_STATE/calls.log" \
+  > "$RUN_DIR/evidence/tc-1.21-01-calls.log"
 cp "$CFUAT19_STATE/open.log" "$RUN_DIR/evidence/tc-1.21-01-open.log"
 cp "$CFUAT19_STATE/pbpaste.calls" "$RUN_DIR/evidence/tc-1.21-01-pbpaste-calls.txt"
 ```  
@@ -76,7 +78,7 @@ cp "$CFUAT19_STATE/pbpaste.calls" "$RUN_DIR/evidence/tc-1.21-01-pbpaste-calls.tx
 **And** the clipboard was read twice: the ignored code-shaped baseline and the new value once  
   — verify: `test "$(cat "$CFUAT19_STATE/pbpaste/count")" = 2 && echo reads-two-ok` prints `reads-two-ok`  
 **And** the new value was trimmed and sent once through `control.login code`; the baseline was never sent  
-  — verify: `python3 - "$RUN_DIR/evidence/tc-1.21-01-calls.log" <<'PY'` prints `code-once-ok`  
+  — verify: `python3 - "$CFUAT19_STATE/calls.log" <<'PY'` prints `code-once-ok`, and `grep -qx 'auth login code=<redacted>' "$RUN_DIR/evidence/tc-1.21-01-calls.log" && echo calls-redacted-ok` prints `calls-redacted-ok`  
 ```python
 import sys
 lines = [line.strip() for line in open(sys.argv[1], encoding="utf-8") if line.strip()]
@@ -91,10 +93,9 @@ print("code-once-ok")
 PY
 ```  
 **And** `claude auth status` verified after the code, the login state is cleared and no login child remains  
-  — verify: `test ! -e "$FACTORY_HOME/registry/login.json" && echo login-cleared-ok` prints `login-cleared-ok`; `pgrep -f "claude auth login"` finds nothing  
-**And** neither the code nor the clipboard value appears in stdout, stderr, the runner log or a Factory record  
-  — verify: `grep -q 'example-code-21\|old-code' "$RUN_DIR/evidence/tc-1.21-01-clipboard.out" "$RUN_DIR/evidence/tc-1.21-01-clipboard.err" "$RUN_DIR/evidence/tc-1.21-01-runner.log"` finds nothing and, when `$FACTORY_HOME/gate/state/.factory` exists, `grep -rq 'example-code-21\|old-code' "$FACTORY_HOME/gate/state/.factory"` finds nothing; prints `secret-absent-ok`  
-  — verify: `if grep -q 'example-code-21\|old-code' "$RUN_DIR/evidence/tc-1.21-01-clipboard.out" "$RUN_DIR/evidence/tc-1.21-01-clipboard.err" "$RUN_DIR/evidence/tc-1.21-01-runner.log"; then echo FAIL; elif test -d "$FACTORY_HOME/gate/state/.factory" && grep -rq 'example-code-21\|old-code' "$FACTORY_HOME/gate/state/.factory"; then echo FAIL; else echo secret-absent-ok; fi` prints `secret-absent-ok`  
+  — verify: `test ! -e "$FACTORY_HOME/registry/login.json" && echo login-cleared-ok` prints `login-cleared-ok`; `if pgrep -f "$CELESTIA_ROOT/tools/claude" >/dev/null; then echo FAIL; else echo no-child-ok; fi` prints `no-child-ok`  
+**And** neither the code nor the clipboard value appears in stdout, stderr, the runner log, the evidence calls log or a Factory record  
+  — verify: `if grep -q 'example-code-21\|old-code' "$RUN_DIR/evidence/tc-1.21-01-clipboard.out" "$RUN_DIR/evidence/tc-1.21-01-clipboard.err" "$RUN_DIR/evidence/tc-1.21-01-calls.log" "$RUN_DIR/evidence/tc-1.21-01-runner.log"; then echo FAIL; elif test -d "$FACTORY_HOME/gate/state/.factory" && grep -rq 'example-code-21\|old-code' "$FACTORY_HOME/gate/state/.factory"; then echo FAIL; else echo secret-absent-ok; fi` prints `secret-absent-ok`  
 **And** no unredacted authorize URL landed in this case's evidence  
   — verify: `grep -l 'client_id=' "$RUN_DIR/evidence/"tc-1.21-01-* | wc -l` prints `0`  
   — evidence: `evidence/tc-1.21-01-clipboard.out`, `-clipboard.err`, `-exit.txt`, `-calls.log`, `-open.log`, `-pbpaste-calls.txt`, `-runner.log`

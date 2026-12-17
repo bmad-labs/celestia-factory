@@ -35,7 +35,8 @@ logs only the read number; the stand-in `open` logs argv with the authorize quer
 `$CELESTIA_ROOT="$RUN_DIR/cfuat-21"`, `$FACTORY_HOME="$CELESTIA_ROOT/home"`,
 `$RUNTIME_DIR="$CELESTIA_ROOT/runtime"` and `$CFUAT19_STATE="$CELESTIA_ROOT/state"` (the stand-in's
 fixed environment name). Raw CLI output stays in the scratch root; evidence copies are redacted with
-`sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#'`, and `registry/login.json` is never copied raw.
+`sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#'`, the stand-in `calls.log` copies replace every sent
+code with `auth login code=<redacted>`, and `registry/login.json` is never copied raw.
 
 ## Preconditions
 
@@ -73,12 +74,13 @@ sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' "$CFUAT19_STATE/raw.out" \
 sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' "$CFUAT19_STATE/raw.err" \
   > "$RUN_DIR/evidence/tc-1.21-03-rejected.err"
 cp "$CFUAT19_STATE/exit" "$RUN_DIR/evidence/tc-1.21-03-rejected-exit.txt"
-cp "$CFUAT19_STATE/calls.log" "$RUN_DIR/evidence/tc-1.21-03-calls.log"
+sed -E 's#^(auth login code=).*$#\1<redacted>#' "$CFUAT19_STATE/calls.log" \
+  > "$RUN_DIR/evidence/tc-1.21-03-calls.log"
 ```  
-**Then** it exits 3 and stdout is exactly the two plain sentences, not the runner's message  
-  — verify: `test "$(cat "$RUN_DIR/evidence/tc-1.21-03-rejected-exit.txt")" = 3 && echo exit-three-ok` prints `exit-three-ok`; `python3 -c 'import sys; got=open(sys.argv[1], encoding="utf-8").read(); want="Waiting for you to click Copy code\u2026\nThe code was rejected; run `celestia login --clipboard` again.\n"; assert got==want, repr(got); assert "did not accept" not in got and "new sign-in URL" not in got; print("rejected-stdout-ok")' "$RUN_DIR/evidence/tc-1.21-03-rejected.out"` prints `rejected-stdout-ok`; stderr is empty  
+**Then** it exits 3 and stdout is exactly `Sign in at <url>` (redacted in evidence) followed by the two plain sentences, not the runner's message  
+  — verify: `test "$(cat "$RUN_DIR/evidence/tc-1.21-03-rejected-exit.txt")" = 3 && echo exit-three-ok` prints `exit-three-ok`; `python3 -c 'import sys; got=open(sys.argv[1], encoding="utf-8").read(); want="Sign in at https://claude.com/cai/oauth/authorize?<redacted>\nWaiting for you to click Copy code\u2026\nThe code was rejected; run `celestia login --clipboard` again.\n"; assert got==want, repr(got); assert "did not accept" not in got and "new sign-in URL" not in got; print("rejected-stdout-ok")' "$RUN_DIR/evidence/tc-1.21-03-rejected.out"` prints `rejected-stdout-ok`; `test ! -s "$RUN_DIR/evidence/tc-1.21-03-rejected.err" && echo stderr-empty-ok` prints `stderr-empty-ok`  
 **And** the code was sent exactly once and never retried; the stand-in never became logged in  
-  — verify: `python3 - "$RUN_DIR/evidence/tc-1.21-03-calls.log" <<'PY'` prints `sent-once-ok`  
+  — verify: `python3 - "$CFUAT19_STATE/calls.log" <<'PY'` prints `sent-once-ok`; `grep -qx 'auth login code=<redacted>' "$RUN_DIR/evidence/tc-1.21-03-calls.log" && echo calls-redacted-ok` prints `calls-redacted-ok`  
 ```python
 import sys
 lines = [line.strip() for line in open(sys.argv[1], encoding="utf-8") if line.strip()]
@@ -92,9 +94,9 @@ print("sent-once-ok")
 PY
 ```  
 **And** the clipboard was read twice (baseline and the one new value), the child is gone and `registry/login.json` is cleared  
-  — verify: `test "$(cat "$CFUAT19_STATE/pbpaste/count")" = 2 && echo reads-two-ok` prints `reads-two-ok`; `pgrep -f "claude auth login"` finds nothing; `test ! -e "$FACTORY_HOME/registry/login.json" && echo login-gone-ok` prints `login-gone-ok`; `test ! -e "$CFUAT19_STATE/logged-in" && echo still-logged-out-ok` prints `still-logged-out-ok`  
-**And** the code appears in no stdout, stderr, runner log or Factory record  
-  — verify: `if grep -q 'wrong-code-21' "$RUN_DIR/evidence/tc-1.21-03-rejected.out" "$RUN_DIR/evidence/tc-1.21-03-rejected.err" "$RUN_DIR/evidence/tc-1.21-03-runner.log"; then echo FAIL; elif test -d "$FACTORY_HOME/gate/state/.factory" && grep -rq 'wrong-code-21' "$FACTORY_HOME/gate/state/.factory"; then echo FAIL; else echo secret-absent-ok; fi` prints `secret-absent-ok`  
+  — verify: `test "$(cat "$CFUAT19_STATE/pbpaste/count")" = 2 && echo reads-two-ok` prints `reads-two-ok`; `if pgrep -f "$CELESTIA_ROOT/tools/claude" >/dev/null; then echo FAIL; else echo no-child-ok; fi` prints `no-child-ok`; `test ! -e "$FACTORY_HOME/registry/login.json" && echo login-gone-ok` prints `login-gone-ok`; `test ! -e "$CFUAT19_STATE/logged-in" && echo still-logged-out-ok` prints `still-logged-out-ok`  
+**And** the code appears in no stdout, stderr, calls log, runner log or Factory record  
+  — verify: `if grep -q 'wrong-code-21' "$RUN_DIR/evidence/tc-1.21-03-rejected.out" "$RUN_DIR/evidence/tc-1.21-03-rejected.err" "$RUN_DIR/evidence/tc-1.21-03-calls.log" "$RUN_DIR/evidence/tc-1.21-03-runner.log"; then echo FAIL; elif test -d "$FACTORY_HOME/gate/state/.factory" && grep -rq 'wrong-code-21' "$FACTORY_HOME/gate/state/.factory"; then echo FAIL; else echo secret-absent-ok; fi` prints `secret-absent-ok`  
   — evidence: `evidence/tc-1.21-03-rejected.out`, `-rejected.err`, `-rejected-exit.txt`, `-calls.log`, `-runner.log`
 
 ---
@@ -144,11 +146,11 @@ cp "$CFUAT19_STATE/exit" "$RUN_DIR/evidence/tc-1.21-03-agent-exit.txt"
 cp "$CFUAT19_STATE/agent-caller.txt" "$RUN_DIR/evidence/tc-1.21-03-agent-caller.txt"
 ```  
 **Then** it exits 3 and stdout is only the one refusal sentence  
-  — verify: `test "$(cat "$RUN_DIR/evidence/tc-1.21-03-agent-exit.txt")" = 3 && echo agent-exit-three-ok` prints `agent-exit-three-ok`; `python3 -c 'import sys; got=open(sys.argv[1], encoding="utf-8").read(); assert got=="Your Role cannot use this command\n", repr(got); print("agent-refusal-ok")' "$RUN_DIR/evidence/tc-1.21-03-agent.out"` prints `agent-refusal-ok`; stderr is empty  
+  — verify: `test "$(cat "$RUN_DIR/evidence/tc-1.21-03-agent-exit.txt")" = 3 && echo agent-exit-three-ok` prints `agent-exit-three-ok`; `python3 -c 'import sys; got=open(sys.argv[1], encoding="utf-8").read(); assert got=="Your Role cannot use this command\n", repr(got); print("agent-refusal-ok")' "$RUN_DIR/evidence/tc-1.21-03-agent.out"` prints `agent-refusal-ok`; `test ! -s "$RUN_DIR/evidence/tc-1.21-03-agent.err" && echo agent-stderr-empty-ok` prints `agent-stderr-empty-ok`  
 **And** the clipboard was read zero times, no URL was opened, and `registry/login.json` was never created  
   — verify: `test ! -e "$CFUAT19_STATE/pbpaste.calls" && echo no-clipboard-read-ok` prints `no-clipboard-read-ok`; `test ! -e "$CFUAT19_STATE/open.log" && echo no-open-ok` prints `no-open-ok`; `test ! -e "$FACTORY_HOME/registry/login.json" && echo no-login-file-ok` prints `no-login-file-ok`  
-**And** the clipboard value is absent from stdout, stderr and the runner log  
-  — verify: `grep -q 'clipboard-secret-21' "$RUN_DIR/evidence/tc-1.21-03-agent.out" "$RUN_DIR/evidence/tc-1.21-03-agent.err" "$RUN_DIR/evidence/tc-1.21-03-runner.log"` finds nothing and `echo agent-secret-absent-ok` prints `agent-secret-absent-ok`  
+**And** the clipboard value is absent from stdout, stderr, the runner log and Factory records  
+  — verify: `if grep -q 'clipboard-secret-21' "$RUN_DIR/evidence/tc-1.21-03-agent.out" "$RUN_DIR/evidence/tc-1.21-03-agent.err" "$RUN_DIR/evidence/tc-1.21-03-runner.log"; then echo FAIL; elif test -d "$FACTORY_HOME/gate/state/.factory" && grep -rq 'clipboard-secret-21' "$FACTORY_HOME/gate/state/.factory"; then echo FAIL; else echo agent-secret-absent-ok; fi` prints `agent-secret-absent-ok`  
   — evidence: `evidence/tc-1.21-03-agent.out`, `-agent.err`, `-agent-exit.txt`, `-agent-caller.txt`
 
 ---
@@ -185,16 +187,17 @@ sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' "$CFUAT19_STATE/raw.out" \
 sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' "$CFUAT19_STATE/raw.err" \
   > "$RUN_DIR/evidence/tc-1.21-03-code-json.err"
 cp "$CFUAT19_STATE/exit" "$RUN_DIR/evidence/tc-1.21-03-code-exit.txt"
-cp "$CFUAT19_STATE/calls.log" "$RUN_DIR/evidence/tc-1.21-03-code-calls.log"
+sed -E 's#^(auth login code=).*$#\1<redacted>#' "$CFUAT19_STATE/calls.log" \
+  > "$RUN_DIR/evidence/tc-1.21-03-code-calls.log"
 ```  
 **Then** the plain login started pending with a redacted authorize URL and exit 0  
   — verify: `test "$(cat "$RUN_DIR/evidence/tc-1.21-03-plain-login-exit.txt")" = 0 && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); x=d["data"]; assert d["status"]=="ok" and x["state"]=="pending" and x["url"].startswith("https://claude.com/cai/oauth/authorize?<redacted>"); print("pending-url-ok")' "$RUN_DIR/evidence/tc-1.21-03-plain-login.txt"` prints `pending-url-ok`  
-**And** the `--code` call with no `pbpaste` on `PATH` exits 0 with `status: ok`, `code: CF000`, `message: Claude Code is logged in.`, `data.state: verified`  
-  — verify: `test "$(cat "$RUN_DIR/evidence/tc-1.21-03-code-exit.txt")" = 0 && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["status"]=="ok" and d["code"]=="CF000" and d["message"]=="Claude Code is logged in." and d["data"]=={"state":"verified"}, d; print("code-verified-ok")' "$RUN_DIR/evidence/tc-1.21-03-code-json.txt"` prints `code-verified-ok`; stderr is empty  
+**And** the `--code` call with no `pbpaste` on `PATH` exits 0 with `status: ok`, `code: CF000`, `message: Claude Code is logged in.`, `data.state: verified` and empty stderr  
+  — verify: `test "$(cat "$RUN_DIR/evidence/tc-1.21-03-code-exit.txt")" = 0 && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["status"]=="ok" and d["code"]=="CF000" and d["message"]=="Claude Code is logged in." and d["data"]=={"state":"verified"}, d; print("code-verified-ok")' "$RUN_DIR/evidence/tc-1.21-03-code-json.txt"` prints `code-verified-ok`; `test ! -s "$RUN_DIR/evidence/tc-1.21-03-code-json.err" && echo code-stderr-empty-ok` prints `code-stderr-empty-ok`  
 **And** no clipboard program was on `PATH` for the `--code` call and the clipboard stand-in was never read  
-  — verify: `test ! -e "$CELESTIA_ROOT/empty-bin/pbpaste" && test ! -e "$CFUAT19_STATE/pbpaste.calls" && echo no-clipboard-ok` prints `no-clipboard-ok`  
+  — verify: `test ! -e "$CELESTIA_ROOT/empty-bin/pbpaste" && echo empty-bin-ok` prints `empty-bin-ok`; `test ! -e "$CFUAT19_STATE/pbpaste.calls" && echo no-clipboard-ok` prints `no-clipboard-ok`  
 **And** the stand-in received `paste-code-21` once and `auth status` then answered logged in; no login file or pending child remains  
-  — verify: `python3 - "$RUN_DIR/evidence/tc-1.21-03-code-calls.log" <<'PY'` prints `code-path-ok`  
+  — verify: `grep -qx 'auth login code=<redacted>' "$RUN_DIR/evidence/tc-1.21-03-code-calls.log" && echo calls-redacted-ok` prints `calls-redacted-ok`; `python3 - "$CFUAT19_STATE/calls.log" <<'PY'` prints `code-path-ok`  
 ```python
 import sys
 lines = [line.strip() for line in open(sys.argv[1], encoding="utf-8") if line.strip()]
@@ -205,9 +208,9 @@ assert statuses and statuses[-1] == "auth status loggedIn=true", statuses
 print("code-path-ok")
 PY
 ```  
-  — verify: `test ! -e "$FACTORY_HOME/registry/login.json" && echo login-gone-ok` prints `login-gone-ok`; `pgrep -f "claude auth login"` finds nothing  
-**And** neither the code nor the clipboard secret appears in stdout, stderr, the runner log or a Factory record, and no User code file exists  
-  — verify: `if grep -q 'paste-code-21\|clipboard-secret-21' "$RUN_DIR/evidence/tc-1.21-03-code-json.txt" "$RUN_DIR/evidence/tc-1.21-03-code-json.err" "$RUN_DIR/evidence/tc-1.21-03-runner.log"; then echo FAIL; elif test -d "$FACTORY_HOME/gate/state/.factory" && grep -rq 'paste-code-21\|clipboard-secret-21' "$FACTORY_HOME/gate/state/.factory"; then echo FAIL; else echo code-path-secret-absent-ok; fi` prints `code-path-secret-absent-ok`  
+  — verify: `test ! -e "$FACTORY_HOME/registry/login.json" && echo login-gone-ok` prints `login-gone-ok`; `if pgrep -f "$CELESTIA_ROOT/tools/claude" >/dev/null; then echo FAIL; else echo no-child-ok; fi` prints `no-child-ok`  
+**And** neither the code nor the clipboard secret appears in stdout, stderr, the calls log, the runner log or a Factory record, and no User code file exists  
+  — verify: `if grep -q 'paste-code-21\|clipboard-secret-21' "$RUN_DIR/evidence/tc-1.21-03-code-json.txt" "$RUN_DIR/evidence/tc-1.21-03-code-json.err" "$RUN_DIR/evidence/tc-1.21-03-code-calls.log" "$RUN_DIR/evidence/tc-1.21-03-runner.log"; then echo FAIL; elif test -d "$FACTORY_HOME/gate/state/.factory" && grep -rq 'paste-code-21\|clipboard-secret-21' "$FACTORY_HOME/gate/state/.factory"; then echo FAIL; else echo code-path-secret-absent-ok; fi` prints `code-path-secret-absent-ok`  
 **And** no unredacted authorize URL landed in this case's evidence  
   — verify: `grep -l 'client_id=' "$RUN_DIR/evidence/"tc-1.21-03-* | wc -l` prints `0`  
   — evidence: `evidence/tc-1.21-03-plain-login.txt`, `-plain-login-exit.txt`, `-code-json.txt`, `-code-json.err`, `-code-exit.txt`, `-code-calls.log`
