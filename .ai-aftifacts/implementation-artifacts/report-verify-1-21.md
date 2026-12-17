@@ -133,3 +133,26 @@ verification and this report; no product file changed. No push or merge.
 
 **Remaining:** T7 UAT Runner run `TC-1.21-01..03` on VM `factory-lab` in fresh run folder; T8 records
 observed verdicts and case results; `TC-1.21-04` stays BLOCKED for the User's live run (DQ-L1/DQ-L2).
+
+## Addendum 2026-12-17: case fix after UAT run 2026-12-17-04
+
+UAT run `tests/uat/run/2026-12-17-04/` (report `.ai-aftifacts/implementation-artifacts/report-uat-1-21.md`)
+stopped on a case defect, not a product defect:
+
+- `TC-1.21-02-non-code-and-login-ended.md` line 76 asserted
+  `cat "$CFUAT19_STATE/pbpaste/calls"`, while the case's own `pbpaste` stand-in writes
+  `$CFUAT19_STATE/pbpaste.calls` (line 181). Fixed line 76 to
+  `$CFUAT19_STATE/pbpaste.calls`; the threshold (`>= 4` reads) and the waiting-output assertion (2 lines)
+  are unchanged.
+- Reviewed all runnable cases `TC-1.21-01/02/03`: no other `pbpaste/calls` path; `pbpaste/count` reads in
+  `TC-1.21-01` line 77, `TC-1.21-02` line 68 and `TC-1.21-03` line 95 match the stand-in's
+  `$STATE/pbpaste/count`; every `$CFUAT19_STATE`, `$CELESTIA_ROOT`, `$FACTORY_HOME`, `$RUNTIME_DIR`,
+  `$RUN_DIR` and `$PROJECT_ROOT` reference is defined in Setup or the plan; the stand-in state files
+  (`pbpaste.calls`, `pbpaste/count`, `calls.log`, `open.log`, `raw.out`, `raw.err`, `exit`, `logged-in`,
+  `agent-caller.txt`, `agent_caller.sh`) match their writers and readers. No other case or harness defect
+  found; no intended assertion changed.
+- `sh -n` on all bash blocks: `TC-1.21-01` 3 blocks, `TC-1.21-02` 7 blocks, `TC-1.21-03` 8 blocks,
+  `TC-1.21-04` 3 blocks, 0 syntax errors; GWT two-space breaks intact.
+- No VM start and no UAT run made during this fix; no product edit. `test-plan.md` index rows stay
+  NOT RUN for `TC-1.21-01..03` and BLOCKED for `TC-1.21-04` before the fresh rerun in
+  `tests/uat/run/2026-12-17-05/`; no UAT PASS is recorded here.
