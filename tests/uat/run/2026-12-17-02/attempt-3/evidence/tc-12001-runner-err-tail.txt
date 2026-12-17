@@ -1,0 +1,200 @@
+2026-12-17 04:26:38,399 INFO celestia.modules.sessions.usecases.advance_stop_usecase: architect: pid 2013 ends; its children are none
+2026-12-17 04:26:43,451 INFO celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: pid 8792 ends; its children are none
+2026-12-17 04:26:43,476 INFO celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: pid 2050 ends; its children are none
+2026-12-17 04:26:45,375 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 04:26:47,226 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 04:26:48,891 INFO celestia.modules.sessions.usecases.epic_restart_usecase: the Epic restart waits: the stop record owns registry/stop.json
+2026-12-17 04:26:50,263 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake
+2026-12-17 04:26:56,734 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 04:26:59,763 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: operations-director: the final save is written
+2026-12-17 04:27:11,774 INFO celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: pid 2124 ends; its children are none
+2026-12-17 04:27:56,702 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 04:27:59,747 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 04:28:01,341 INFO celestia.modules.sessions.usecases.epic_restart_usecase: the Epic restart waits: the stop record owns registry/stop.json
+2026-12-17 04:28:01,361 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-17 04:28:11,590 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 04:28:11,602 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake
+2026-12-17 04:28:18,903 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: review-lead: the final save is written
+2026-12-17 04:28:33,686 INFO celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: pid 2090 ends; its children are none
+2026-12-17 04:29:08,525 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 04:29:10,334 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 04:29:12,023 INFO celestia.modules.sessions.usecases.epic_restart_usecase: the Epic restart waits: the stop record owns registry/stop.json
+2026-12-17 04:29:12,050 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-17 04:29:19,095 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake
+2026-12-17 04:29:19,097 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: lab-1-validator: no session to wake
+2026-12-17 04:29:20,636 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: po: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-12-17 04:29:20,637 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-dev: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-12-17 06:08:07,004 INFO celestia.runner: runner for bmad-labs/celestia-factory-test serving /Users/admin/.celestia/bmad-labs-celestia-factory-test/registry/runner.sock
+2026-12-17 06:08:12,077 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 1972 ends; its children are none
+2026-12-17 06:08:12,549 INFO celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-dev: pid 12808 ends; its children are none
+2026-12-17 06:08:12,563 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped
+2026-12-17 06:08:12,571 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: the tmux session was not closed: FactoryError('tmux kill-session failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)')
+2026-12-17 06:08:14,606 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: Command '['/Users/admin/.celestia/tools/claude/2.1.308/claude', 'agents', '--json']' timed out after 2.0 seconds
+2026-12-17 06:09:27,991 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:09:33,224 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:09:38,518 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:09:43,846 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:09:49,109 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:09:54,319 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:09:57,585 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:10:00,517 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:10:04,872 INFO celestia.modules.sessions.usecases.epic_restart_usecase: the Epic restart waits: the stop record owns registry/stop.json
+2026-12-17 06:10:04,938 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake
+2026-12-17 06:10:04,944 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake
+2026-12-17 06:10:04,954 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: po: no session to wake
+2026-12-17 06:10:04,961 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: po: no session to wake
+2026-12-17 06:10:04,967 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: po: no session to wake
+2026-12-17 06:10:04,972 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: review-lead: no session to wake
+2026-12-17 06:10:04,977 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: lab-1-dev: no session to wake
+2026-12-17 06:10:04,981 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: lab-1-dev: no session to wake
+2026-12-17 06:10:04,987 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: lab-1-validator: no session to wake
+2026-12-17 06:10:06,533 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake
+2026-12-17 06:10:14,080 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:10:19,430 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:10:24,799 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:10:30,437 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:10:35,722 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:10:41,022 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:10:46,351 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:10:51,608 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:10:56,884 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:11:02,210 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:11:07,541 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:11:12,953 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:11:13,793 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:11:15,922 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:11:17,702 INFO celestia.modules.sessions.usecases.epic_restart_usecase: the Epic restart waits: the stop record owns registry/stop.json
+2026-12-17 06:11:17,750 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake
+2026-12-17 06:11:17,755 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake
+2026-12-17 06:11:21,939 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: po: no session to wake
+2026-12-17 06:11:21,944 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: po: no session to wake
+2026-12-17 06:11:21,948 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: po: no session to wake
+2026-12-17 06:11:21,954 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: review-lead: no session to wake
+2026-12-17 06:11:21,959 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: lab-1-dev: no session to wake
+2026-12-17 06:11:21,963 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: lab-1-dev: no session to wake
+2026-12-17 06:11:21,968 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: lab-1-validator: no session to wake
+2026-12-17 06:11:29,921 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:11:35,259 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:11:40,515 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:11:45,762 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:11:51,002 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:11:56,214 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:12:01,519 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:12:06,823 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:12:12,122 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:12:17,342 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:12:22,562 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:12:27,855 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:12:29,631 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:12:31,424 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:12:33,128 INFO celestia.modules.sessions.usecases.epic_restart_usecase: the Epic restart waits: the stop record owns registry/stop.json
+2026-12-17 06:12:33,203 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-17 06:12:33,205 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-17 06:12:33,206 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake
+2026-12-17 06:12:40,474 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:12:45,757 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:12:51,013 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:12:56,261 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:13:01,512 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:13:06,832 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:13:12,125 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:13:17,345 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:13:22,619 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:13:27,922 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:13:33,207 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:13:38,484 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:13:40,284 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:13:42,074 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:13:43,769 INFO celestia.modules.sessions.usecases.epic_restart_usecase: the Epic restart waits: the stop record owns registry/stop.json
+2026-12-17 06:14:16,856 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:14:22,183 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:14:27,662 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:14:32,906 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:14:38,183 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:14:43,408 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:14:48,632 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:14:53,942 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:14:59,417 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:15:04,760 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:15:10,095 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:15:15,385 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:15:16,662 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:15:18,512 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:15:20,231 INFO celestia.modules.sessions.usecases.epic_restart_usecase: the Epic restart waits: the stop record owns registry/stop.json
+2026-12-17 06:15:33,846 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:15:39,139 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:15:44,379 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-17 06:15:48,707 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-12-17 06:15:48,771 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /Users/admin/uat/celestia-factory-test/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec; the Factory goes on without it.
+2026-12-17 06:15:54,369 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 0d59bae is bronze; failed checks: gitignore, pr-template, ci-green, holdouts-on-staging
+2026-12-17 06:15:57,543 WARNING celestia.modules.control.usecases.start_factory_usecase: /Users/admin/.celestia/bmad-labs-celestia-factory-test/work/po was not reset to origin/staging. It holds a commit that origin/staging lacks (2416f0f). The start left it alone. Push or discard its work, then start again.
+2026-12-17 06:16:13,124 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json did not answer: Command '['/Users/admin/.celestia/tools/claude/2.1.308/claude', 'agents', '--json']' timed out after 2.0 seconds
+2026-12-17 06:16:15,993 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:16:16,111 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:16:16,212 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:16:16,247 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:16:16,288 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:16:18,402 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: po: claude agents --json failed, no wake: claude agents --json did not answer: Command '['/Users/admin/.celestia/tools/claude/2.1.308/claude', 'agents', '--json']' timed out after 2.0 seconds
+2026-12-17 06:16:20,441 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: architect: claude agents --json failed, no wake: claude agents --json did not answer: Command '['/Users/admin/.celestia/tools/claude/2.1.308/claude', 'agents', '--json']' timed out after 2.0 seconds
+2026-12-17 06:16:22,477 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: claude agents --json failed, no wake: claude agents --json did not answer: Command '['/Users/admin/.celestia/tools/claude/2.1.308/claude', 'agents', '--json']' timed out after 2.0 seconds
+2026-12-17 06:16:24,506 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: review-lead: claude agents --json failed, no wake: claude agents --json did not answer: Command '['/Users/admin/.celestia/tools/claude/2.1.308/claude', 'agents', '--json']' timed out after 2.0 seconds
+2026-12-17 06:16:26,550 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: claude agents --json failed, no wake: claude agents --json did not answer: Command '['/Users/admin/.celestia/tools/claude/2.1.308/claude', 'agents', '--json']' timed out after 2.0 seconds
+2026-12-17 06:16:28,595 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: lab-1-validator: claude agents --json failed, no wake: claude agents --json did not answer: Command '['/Users/admin/.celestia/tools/claude/2.1.308/claude', 'agents', '--json']' timed out after 2.0 seconds
+2026-12-17 06:16:28,596 INFO celestia.modules.control.usecases.stop_factory_usecase: stopping 6 session(s)
+2026-12-17 06:16:29,308 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:16:33,567 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:16:36,106 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:16:38,264 INFO celestia.modules.sessions.usecases.epic_restart_usecase: the Epic restart waits: the stop record owns registry/stop.json
+2026-12-17 06:17:47,968 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: delivery-manager: the final save is written
+2026-12-17 06:17:54,910 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:17:57,117 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:17:59,349 INFO celestia.modules.sessions.usecases.epic_restart_usecase: the Epic restart waits: the stop record owns registry/stop.json
+2026-12-17 06:18:17,379 INFO celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: pid 2158 ends; its children are none
+2026-12-17 06:18:23,212 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake
+2026-12-17 06:18:31,039 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: review-lead: the final save is written
+2026-12-17 06:18:33,856 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: architect: the final save is written
+2026-12-17 06:18:33,904 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: operations-director: the final save is written
+2026-12-17 06:18:41,379 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: po: the final save is written
+2026-12-17 06:18:42,971 INFO celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: pid 2237 ends; its children are none
+2026-12-17 06:18:48,106 INFO celestia.modules.sessions.usecases.advance_stop_usecase: architect: pid 2116 ends; its children are none
+2026-12-17 06:18:48,201 INFO celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: pid 2314 ends; its children are none
+2026-12-17 06:18:53,311 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 2078 ends; its children are none
+2026-12-17 06:19:17,366 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:19:19,320 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:19:21,476 INFO celestia.modules.sessions.usecases.epic_restart_usecase: the Epic restart waits: the stop record owns registry/stop.json
+2026-12-17 06:19:35,178 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-12-17 06:19:45,307 INFO celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: pid 2422 ends; its children are none
+2026-12-17 06:19:45,328 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped
+2026-12-17 06:23:08,086 INFO celestia.runner: runner for bmad-labs/celestia-factory-test serving /Users/admin/.celestia/bmad-labs-celestia-factory-test/registry/runner.sock
+2026-12-17 06:23:08,099 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-12-17 06:23:08,110 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /Users/admin/uat/celestia-factory-test/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec; the Factory goes on without it.
+2026-12-17 06:23:14,584 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: po: no session to wake
+2026-12-17 06:23:15,934 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of aa8b43b is bronze; failed checks: gitignore, pr-template, ci-green, holdouts-on-staging
+2026-12-17 06:23:16,915 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime 5fc765b9d3cde23cb06244fa9cb3d31f8fd37608 at /Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/5fc765b9d3cde23cb06244fa9cb3d31f8fd37608
+2026-12-17 06:23:27,933 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:23:27,954 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:23:27,975 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:23:27,994 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:23:33,917 INFO celestia.modules.control.usecases.stop_factory_usecase: stopping 6 session(s)
+2026-12-17 06:23:33,946 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:24:08,108 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:24:10,531 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:24:12,609 INFO celestia.modules.sessions.usecases.epic_restart_usecase: the Epic restart waits: the stop record owns registry/stop.json
+2026-12-17 06:24:32,579 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:24:35,074 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: delivery-manager: the final save is written
+2026-12-17 06:24:38,197 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: operations-director: the final save is written
+2026-12-17 06:24:47,601 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: architect: the final save is written
+2026-12-17 06:24:47,827 INFO celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: pid 6524 ends; its children are none
+2026-12-17 06:24:52,959 INFO celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: pid 6640 ends; its children are none
+2026-12-17 06:24:58,090 INFO celestia.modules.sessions.usecases.advance_stop_usecase: architect: pid 6460 ends; its children are none
+2026-12-17 06:24:58,452 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: review-lead: the final save is written
+2026-12-17 06:25:02,631 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: po: the final save is written
+2026-12-17 06:25:13,353 INFO celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: pid 6582 ends; its children are none
+2026-12-17 06:25:13,398 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 6421 ends; its children are none
+2026-12-17 06:25:32,297 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:25:34,261 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:25:36,048 INFO celestia.modules.sessions.usecases.epic_restart_usecase: the Epic restart waits: the stop record owns registry/stop.json
+2026-12-17 06:25:37,727 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake
+2026-12-17 06:26:31,553 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-12-17 06:26:41,619 INFO celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: pid 6739 ends; its children are none
+2026-12-17 06:26:41,638 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped
