@@ -3,7 +3,7 @@ from collections.abc import Callable
 
 from celestia.shared.domain.constants.timings import CLIPBOARD_READ_TIMEOUT
 
-type Run = Callable[..., subprocess.CompletedProcess[str]]
+type Run = Callable[..., subprocess.CompletedProcess[bytes]]
 
 
 class MacosClipboardApi:

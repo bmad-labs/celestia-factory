@@ -479,6 +479,25 @@ def test_should_keep_the_code_out_of_reports_errors_and_logs_when_the_code_is_re
     assert secret not in "".join(opens)
 
 
+def test_should_report_not_a_code_and_ignore_a_non_code_baseline_when_it_returns_later():
+    # Arrange
+    clock = FakeClock()
+    mock_runner = FakeRunner([_ok("pending", URL), _ok("verified")])
+    mock_clipboard = FakeClipboard(["old prose baseline", "new prose", "old prose baseline", "new-code"])
+    target, _opens, reports = _target(mock_runner, mock_clipboard, clock)
+
+    # Act
+    presenter = target.execute()
+
+    # Assert
+    assert presenter.state is LoginState.VERIFIED
+    assert reports == [WAITING, NOT_A_CODE]
+    assert mock_runner.methods == ["control.login", "control.login"]
+    assert mock_runner.params[1] == {"action": "code", "code": "new-code"}
+    assert mock_clipboard.reads == 4
+    assert clock.sleeps == [1.0, 1.0, 1.0]
+
+
 def test_should_never_send_the_baseline_code_again_when_the_clipboard_changes_away_and_back():
     # Arrange
     clock = FakeClock()
@@ -584,31 +603,36 @@ def test_should_send_the_first_new_code_when_the_baseline_is_empty():
     ("scenario", "raises"),
     [
         ("verified", False),
+        ("unreadable-baseline", False),
         ("not-a-code", False),
         ("ended", False),
         ("error", True),
     ],
-    ids=["verified", "not-a-code", "ended", "non-cf612-error"],
+    ids=["verified", "unreadable-baseline", "not-a-code", "ended", "non-cf612-error"],
 )
-def test_should_keep_the_secret_out_of_reports_errors_and_logs_when_the_helper_finishes(
-    scenario, raises, caplog
+def test_should_keep_the_secret_and_baseline_out_of_reports_errors_and_logs_when_the_helper_finishes(
+    scenario, raises, caplog, capsys
 ):
     # Arrange
     secret = "clipboard-secret-CODE"
+    baseline = "baseline-secret-BASE"
     caplog.set_level(logging.DEBUG)
     clock = FakeClock()
     if scenario == "verified":
         mock_runner = FakeRunner([_ok("pending", URL), _ok("verified")])
-        mock_clipboard = FakeClipboard(["old", secret])
+        mock_clipboard = FakeClipboard([baseline, secret])
+    elif scenario == "unreadable-baseline":
+        mock_runner = FakeRunner([_ok("pending", URL), _ok("verified")])
+        mock_clipboard = FakeClipboard([None, baseline, secret])
     elif scenario == "not-a-code":
         mock_runner = FakeRunner([_ok("pending", URL), _ok("verified")])
-        mock_clipboard = FakeClipboard(["old", f"{secret} with spaces", "new-code"])
+        mock_clipboard = FakeClipboard([baseline, f"{secret} with spaces", "new-code"])
     elif scenario == "ended":
         mock_runner = FakeRunner([_ok("pending", URL), _ok("none")])
-        mock_clipboard = FakeClipboard(["old", secret])
+        mock_clipboard = FakeClipboard([baseline, secret])
     else:
         mock_runner = FakeRunner([_ok("pending", URL), _failure("CF999", "Claude Code did not answer")])
-        mock_clipboard = FakeClipboard(["old", secret])
+        mock_clipboard = FakeClipboard([baseline, secret])
     target, opens, reports = _target(mock_runner, mock_clipboard, clock)
 
     # Act
@@ -620,10 +644,25 @@ def test_should_keep_the_secret_out_of_reports_errors_and_logs_when_the_helper_f
             act()
         assert secret not in str(raised.value)
         assert secret not in raised.value.message
+        assert baseline not in str(raised.value)
+        assert baseline not in raised.value.message
+        assert URL not in str(raised.value)
+        assert URL not in raised.value.message
     else:
         presenter = act()
         assert secret not in presenter.message
         assert secret not in repr(presenter)
-    assert secret not in caplog.text
-    assert secret not in "".join(reports)
-    assert secret not in "".join(opens)
+        assert baseline not in presenter.message
+        assert baseline not in repr(presenter)
+        assert URL not in presenter.message
+        assert URL not in repr(presenter)
+    captured = capsys.readouterr()
+    for value in (secret, baseline):
+        assert value not in caplog.text
+        assert value not in "".join(reports)
+        assert value not in "".join(opens)
+        assert value not in captured.out
+        assert value not in captured.err
+    assert URL not in caplog.text
+    assert URL not in "".join(reports)
+    assert URL not in captured.out + captured.err

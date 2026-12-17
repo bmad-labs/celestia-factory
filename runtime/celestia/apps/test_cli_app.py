@@ -42,6 +42,7 @@ from celestia.shared.api.impl.login_shell_env_api import LoginShellEnvApi
 from celestia.shared.api.impl.macos_iterm_api import MacosItermApi
 from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
 from celestia.shared.api.impl.run_fakes import FakeRun
+from celestia.shared.api.impl.runner_rpc_api import RUNNER_NOT_RUNNING
 from celestia.shared.api.impl.system_clock_api import SystemClockApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.config.fakes import install_config, set_key
@@ -1869,7 +1870,10 @@ class _ScriptedRunner:
 
     def call(self, method, params):
         self.calls.append((method, dict(params)))
-        return self.answers.pop(0)
+        answer = self.answers.pop(0)
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer
 
 
 class _VerifyingAuth(FakeAuth):
@@ -1952,7 +1956,8 @@ def test_should_print_the_sign_in_url_waiting_and_logged_in_when_login_clipboard
     config = _clipboard_config(tmp_path, open_browser=False)
     auth = _VerifyingAuth(logged_in=False)
     secret = "clipboard-secret-CODE"
-    clipboard = FakeClipboard("old-code", f"  {secret}\n")
+    baseline = "baseline-secret-BASE"
+    clipboard = FakeClipboard(baseline, f"  {secret}\n")
     opens = []
     monkeypatch.setattr(cli_app, "open_url", _record_open(opens))
     _clipboard_login_with_fake_clock(monkeypatch)
@@ -1970,6 +1975,9 @@ def test_should_print_the_sign_in_url_waiting_and_logged_in_when_login_clipboard
     assert captured.out == f"Sign in at {auth.url}\n{WAITING}\n{LOGGED_IN}\n"
     assert captured.err == ""
     assert secret not in captured.out + captured.err + caplog.text
+    assert baseline not in captured.out + captured.err + caplog.text
+    assert baseline not in "".join(opens)
+    assert auth.url not in caplog.text
     assert auth.child.written == [secret]
     assert auth.statuses == 2
     assert clipboard.reads == 2
@@ -1977,11 +1985,44 @@ def test_should_print_the_sign_in_url_waiting_and_logged_in_when_login_clipboard
     assert not HOME.login_file.exists()
 
 
-def test_should_print_the_sign_in_url_and_open_nothing_when_open_browser_is_false(
-    tmp_path, monkeypatch, capsys
+def test_should_retry_an_unreadable_baseline_and_keep_the_secret_out_of_output_and_logs(
+    tmp_path, monkeypatch, capsys, caplog
 ):
     # Arrange
     monkeypatch.chdir(tmp_path)
+    caplog.set_level(logging.DEBUG)
+    config = _clipboard_config(tmp_path, open_browser=False)
+    auth = _VerifyingAuth(logged_in=False)
+    secret = "clipboard-secret-CODE"
+    baseline = "baseline-secret-BASE"
+    clipboard = FakeClipboard(None, baseline, f"  {secret}\n")
+    _clipboard_login_with_fake_clock(monkeypatch)
+    target = main
+
+    # Act
+    with running_runner(config, auth):
+        exit_code = target(
+            ["login", "--clipboard"], environment=ENVIRONMENT, config_directory=config, clipboard=clipboard
+        )
+        captured = capsys.readouterr()
+
+    # Assert
+    assert exit_code == 0
+    assert captured.out == f"Sign in at {auth.url}\n{WAITING}\n{LOGGED_IN}\n"
+    assert captured.err == ""
+    assert secret not in captured.out + captured.err + caplog.text
+    assert baseline not in captured.out + captured.err + caplog.text
+    assert auth.url not in caplog.text
+    assert auth.child.written == [secret]
+    assert clipboard.reads == 3
+
+
+def test_should_print_the_sign_in_url_and_open_nothing_when_open_browser_is_false(
+    tmp_path, monkeypatch, capsys, caplog
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    caplog.set_level(logging.DEBUG)
     config = _clipboard_config(tmp_path, open_browser=False)
     auth = _VerifyingAuth(logged_in=False)
     clipboard = FakeClipboard("old", "example-code")
@@ -2001,11 +2042,13 @@ def test_should_print_the_sign_in_url_and_open_nothing_when_open_browser_is_fals
     assert exit_code == 0
     assert opens == []
     assert captured.out == f"Sign in at {auth.url}\n{WAITING}\n{LOGGED_IN}\n"
+    assert auth.url not in caplog.text
 
 
-def test_should_print_the_sign_in_url_and_wait_when_open_fails(tmp_path, monkeypatch, capsys):
+def test_should_print_the_sign_in_url_and_wait_when_open_fails(tmp_path, monkeypatch, capsys, caplog):
     # Arrange
     monkeypatch.chdir(tmp_path)
+    caplog.set_level(logging.DEBUG)
     config = _clipboard_config(tmp_path, open_browser=True)
     auth = _VerifyingAuth(logged_in=False)
     clipboard = FakeClipboard("old", "example-code")
@@ -2025,6 +2068,7 @@ def test_should_print_the_sign_in_url_and_wait_when_open_fails(tmp_path, monkeyp
     assert exit_code == 0
     assert opens == [auth.url]
     assert captured.out == f"Sign in at {auth.url}\n{WAITING}\n{LOGGED_IN}\n"
+    assert auth.url not in caplog.text
 
 
 def test_should_open_the_url_once_when_login_clipboard_runs_with_open_browser(tmp_path, monkeypatch, capsys):
@@ -2059,7 +2103,11 @@ def test_should_refuse_with_code_rejected_and_hide_the_code_when_the_child_refus
     caplog.set_level(logging.DEBUG)
     config = _clipboard_config(tmp_path, open_browser=False)
     auth = FakeAuth(logged_in=False)
-    clipboard = FakeClipboard("old", "  wrong-secret-code\n")
+    baseline = "baseline-secret-BASE"
+    secret = "wrong-secret-code"
+    clipboard = FakeClipboard(baseline, f"  {secret}\n")
+    opens = []
+    monkeypatch.setattr(cli_app, "open_url", _record_open(opens))
     _clipboard_login_with_fake_clock(monkeypatch)
     target = main
 
@@ -2074,9 +2122,13 @@ def test_should_refuse_with_code_rejected_and_hide_the_code_when_the_child_refus
     assert exit_code == 3
     assert captured.out == f"Sign in at {auth.url}\n{WAITING}\n{CODE_REJECTED}\n"
     assert captured.err == ""
-    assert auth.child.written == ["wrong-secret-code"]
+    assert auth.child.written == [secret]
     assert clipboard.reads == 2
-    assert "wrong-secret-code" not in captured.out + captured.err + caplog.text
+    assert opens == []
+    assert secret not in captured.out + captured.err + caplog.text
+    assert baseline not in captured.out + captured.err + caplog.text
+    assert baseline not in "".join(opens)
+    assert auth.url not in caplog.text
     assert not HOME.login_file.exists()
 
 
@@ -2089,7 +2141,8 @@ def test_should_print_login_ended_and_exit_three_when_login_clipboard_sees_the_l
     config = _clipboard_config(tmp_path, open_browser=False)
     auth = _EndedAuth(logged_in=False)
     secret = "clipboard-secret-CODE"
-    clipboard = FakeClipboard("", f"{secret} with spaces")
+    baseline = "baseline-secret-BASE"
+    clipboard = FakeClipboard(baseline, f"{secret} with spaces")
     _clipboard_login_with_fake_clock(monkeypatch)
     target = main
 
@@ -2105,19 +2158,23 @@ def test_should_print_login_ended_and_exit_three_when_login_clipboard_sees_the_l
     assert captured.out == f"Sign in at {auth.url}\n{WAITING}\n{NOT_A_CODE}\n{LOGIN_ENDED}\n"
     assert captured.err == ""
     assert secret not in captured.out + captured.err + caplog.text
+    assert baseline not in captured.out + captured.err + caplog.text
+    assert auth.url not in caplog.text
     assert clipboard.reads == 5
     assert auth.child.stops == 1
     assert not HOME.login_file.exists()
 
 
 def test_should_print_only_the_response_object_when_login_clipboard_runs_with_json(
-    tmp_path, monkeypatch, capsys
+    tmp_path, monkeypatch, capsys, caplog
 ):
     # Arrange
     monkeypatch.chdir(tmp_path)
+    caplog.set_level(logging.DEBUG)
     config = _clipboard_config(tmp_path, open_browser=False)
     auth = _VerifyingAuth(logged_in=False)
-    clipboard = FakeClipboard("old", "example-code")
+    baseline = "baseline-secret-BASE"
+    clipboard = FakeClipboard(baseline, "example-code")
     _clipboard_login_with_fake_clock(monkeypatch)
     target = main
 
@@ -2141,6 +2198,8 @@ def test_should_print_only_the_response_object_when_login_clipboard_runs_with_js
     assert WAITING not in captured.out
     assert "Sign in at" not in captured.out
     assert auth.url not in captured.out
+    assert auth.url not in caplog.text
+    assert baseline not in captured.out + captured.err + caplog.text
     assert "example-code" not in captured.out + captured.err
 
 
@@ -2309,6 +2368,114 @@ def test_should_exit_one_with_cf601_auth_guidance_and_read_no_clipboard_when_the
     assert clipboard.reads == 0
 
 
+@pytest.mark.parametrize(
+    ("error", "guidance"),
+    [
+        (
+            FactoryError(ErrorCode.RUNNER_UNAVAILABLE, RUNNER_NOT_RUNNING),
+            "The Factory runner is not running; run `celestia start`, then run `celestia login` again.",
+        ),
+        (
+            FactoryError(
+                ErrorCode.RUNNER_UNAVAILABLE,
+                "The Factory runner did not answer: it did not answer within 30 s; run the command again in a minute",
+            ),
+            (
+                "The Factory runner did not answer: it did not answer within 30 s; run the command again in a "
+                "minute. Run `celestia auth` to see the login state."
+            ),
+        ),
+    ],
+    ids=["runner-stopped", "runner-slow"],
+)
+def test_should_exit_one_and_stop_the_wait_when_the_runner_is_lost_on_the_fifth_tick(
+    error, guidance, tmp_path, monkeypatch, capsys, caplog
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    caplog.set_level(logging.DEBUG)
+    config = _clipboard_config(tmp_path, open_browser=False)
+    secret = "clipboard-secret-CODE"
+    url = "https://claude.com/cai/oauth/authorize?state=example"
+    mock_runner = _ScriptedRunner(
+        [
+            {"status": "ok", "code": "CF000", "message": "Done", "data": {"state": "pending", "url": url}},
+            error,
+        ]
+    )
+    clipboard = FakeClipboard(secret, "", "", "", "", "late-code")
+    monkeypatch.setattr(cli_app, "_runner_for", lambda environment: mock_runner)
+    _clipboard_login_with_fake_clock(monkeypatch)
+    target = main
+
+    # Act
+    exit_code = target(
+        ["login", "--clipboard"], environment=ENVIRONMENT, config_directory=config, clipboard=clipboard
+    )
+    captured = capsys.readouterr()
+
+    # Assert
+    assert exit_code == 1
+    assert captured.out == f"Sign in at {url}\n{WAITING}\n{guidance}\n"
+    assert captured.err == ""
+    assert secret not in captured.out + captured.err + caplog.text
+    assert url not in captured.err + caplog.text
+    assert url not in guidance
+    assert clipboard.reads == 5
+    assert clipboard.values == ["late-code"]
+    assert mock_runner.calls == [
+        ("control.login", {"action": "start"}),
+        ("control.login", {"action": "status"}),
+    ]
+    assert mock_runner.answers == []
+
+
+def test_should_not_leak_the_url_or_secret_in_json_when_the_runner_is_lost_on_the_fifth_tick(
+    tmp_path, monkeypatch, capsys, caplog
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    caplog.set_level(logging.DEBUG)
+    config = _clipboard_config(tmp_path, open_browser=False)
+    secret = "clipboard-secret-CODE"
+    url = "https://claude.com/cai/oauth/authorize?state=example"
+    guidance = "The Factory runner is not running; run `celestia start`, then run `celestia login` again."
+    mock_runner = _ScriptedRunner(
+        [
+            {"status": "ok", "code": "CF000", "message": "Done", "data": {"state": "pending", "url": url}},
+            FactoryError(ErrorCode.RUNNER_UNAVAILABLE, RUNNER_NOT_RUNNING),
+        ]
+    )
+    clipboard = FakeClipboard(secret, "", "", "", "", "late-code")
+    monkeypatch.setattr(cli_app, "_runner_for", lambda environment: mock_runner)
+    _clipboard_login_with_fake_clock(monkeypatch)
+    target = main
+
+    # Act
+    exit_code = target(
+        ["login", "--clipboard", "--json"],
+        environment=ENVIRONMENT,
+        config_directory=config,
+        clipboard=clipboard,
+    )
+    captured = capsys.readouterr()
+
+    # Assert
+    assert exit_code == 1
+    assert captured.out.count("\n") == 1
+    assert captured.out.strip() == json.dumps({"status": "failed", "code": "CF601", "message": guidance})
+    assert captured.err == ""
+    assert secret not in captured.out + captured.err + caplog.text
+    assert url not in captured.out + captured.err + caplog.text
+    assert clipboard.reads == 5
+    assert clipboard.values == ["late-code"]
+    assert mock_runner.calls == [
+        ("control.login", {"action": "start"}),
+        ("control.login", {"action": "status"}),
+    ]
+    assert mock_runner.answers == []
+
+
 def test_should_leave_plain_code_and_cancel_login_untouched_and_read_no_clipboard_when_clipboard_is_not_used(
     tmp_path, monkeypatch, capsys
 ):
@@ -2424,8 +2591,9 @@ def test_should_print_only_one_json_object_with_no_progress_when_a_code_rejectio
     caplog.set_level(logging.DEBUG)
     config = _clipboard_config(tmp_path, open_browser=False)
     auth = FakeAuth(logged_in=False)
+    baseline = "baseline-secret-BASE"
     secret = "wrong-secret-code"
-    clipboard = FakeClipboard("old", f"  {secret}\n")
+    clipboard = FakeClipboard(baseline, f"  {secret}\n")
     _clipboard_login_with_fake_clock(monkeypatch)
     target = main
 
@@ -2448,19 +2616,23 @@ def test_should_print_only_one_json_object_with_no_progress_when_a_code_rejectio
     assert WAITING not in captured.out
     assert "Sign in at" not in captured.out
     assert auth.url not in captured.out
+    assert auth.url not in caplog.text
     assert secret not in captured.out + captured.err + caplog.text
+    assert baseline not in captured.out + captured.err + caplog.text
     assert captured.err == ""
     assert auth.child.written == [secret]
 
 
 def test_should_print_only_one_json_object_with_no_progress_when_the_login_ends_with_json(
-    tmp_path, monkeypatch, capsys
+    tmp_path, monkeypatch, capsys, caplog
 ):
     # Arrange
     monkeypatch.chdir(tmp_path)
+    caplog.set_level(logging.DEBUG)
     config = _clipboard_config(tmp_path, open_browser=False)
     auth = _EndedAuth(logged_in=False)
-    clipboard = FakeClipboard("")
+    baseline = "baseline-secret-BASE"
+    clipboard = FakeClipboard(baseline)
     _clipboard_login_with_fake_clock(monkeypatch)
     target = main
 
@@ -2481,6 +2653,8 @@ def test_should_print_only_one_json_object_with_no_progress_when_the_login_ends_
     assert WAITING not in captured.out
     assert "Sign in at" not in captured.out
     assert auth.url not in captured.out
+    assert auth.url not in caplog.text
+    assert baseline not in captured.out + captured.err + caplog.text
     assert captured.err == ""
 
 
@@ -2493,7 +2667,8 @@ def test_should_print_not_a_code_and_keep_the_secret_out_of_output_and_logs(
     config = _clipboard_config(tmp_path, open_browser=False)
     auth = _VerifyingAuth(logged_in=False)
     secret = "clipboard-secret-CODE"
-    clipboard = FakeClipboard("old", f"{secret} with spaces", "example-code")
+    baseline = "baseline-secret-BASE"
+    clipboard = FakeClipboard(baseline, f"{secret} with spaces", "example-code")
     _clipboard_login_with_fake_clock(monkeypatch)
     target = main
 
@@ -2508,6 +2683,8 @@ def test_should_print_not_a_code_and_keep_the_secret_out_of_output_and_logs(
     assert exit_code == 0
     assert captured.out == f"Sign in at {auth.url}\n{WAITING}\n{NOT_A_CODE}\n{LOGGED_IN}\n"
     assert secret not in captured.out + captured.err + caplog.text
+    assert baseline not in captured.out + captured.err + caplog.text
+    assert auth.url not in caplog.text
     assert auth.child.written == ["example-code"]
 
 
@@ -2519,6 +2696,7 @@ def test_should_exit_one_and_keep_the_secret_out_of_output_and_logs_when_the_cod
     caplog.set_level(logging.DEBUG)
     config = _clipboard_config(tmp_path, open_browser=False)
     secret = "clipboard-secret-CODE"
+    baseline = "baseline-secret-BASE"
     url = "https://claude.com/cai/oauth/authorize?state=example"
     mock_runner = _ScriptedRunner(
         [
@@ -2530,7 +2708,7 @@ def test_should_exit_one_and_keep_the_secret_out_of_output_and_logs_when_the_cod
             },
         ]
     )
-    clipboard = FakeClipboard("old", secret)
+    clipboard = FakeClipboard(baseline, secret)
     monkeypatch.setattr(cli_app, "_runner_for", lambda environment: mock_runner)
     _clipboard_login_with_fake_clock(monkeypatch)
     target = main
@@ -2546,6 +2724,8 @@ def test_should_exit_one_and_keep_the_secret_out_of_output_and_logs_when_the_cod
     assert captured.out == f"Sign in at {url}\n{WAITING}\nClaude Code did not answer\n"
     assert captured.err == ""
     assert secret not in captured.out + captured.err + caplog.text
+    assert baseline not in captured.out + captured.err + caplog.text
+    assert url not in caplog.text
     assert mock_runner.calls == [
         ("control.login", {"action": "start"}),
         ("control.login", {"action": "code", "code": secret}),
