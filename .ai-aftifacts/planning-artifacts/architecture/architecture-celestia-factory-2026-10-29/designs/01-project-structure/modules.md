@@ -67,7 +67,7 @@ AD-25). The User's shell is the only caller: an Agent gets `CF201`.
 
 | Use case | Called by | Does | Returns |
 | --- | --- | --- | --- |
-| `LoginCoordinator` | `control.auth`, `control.login`, `RequireLoginHandler`, every launch | Reads `claude auth status --json`; keeps at most one supervised `claude auth login` child with a PTY and the Factory config folder; parses the first `https://claude.com/cai/oauth/authorize` line; writes `registry/login.json`; feeds the pasted code to the child; verifies with `auth status` and clears the state on success; stops the child and clears the state at `login_timeout_min` or on `cancel`. No URL, code or token reaches a log or a record | `LoginPresenter` (`state`, `url?`) |
+| `LoginCoordinator` | `control.auth`, `control.login`, `RequireLoginHandler`, every launch; timer `tick` (`auth.expire-login`) | Reads `claude auth status --json`; keeps at most one supervised `claude auth login` child with a PTY and the Factory config folder; parses the first `https://claude.com/cai/oauth/authorize` line; writes `registry/login.json`; feeds the pasted code to the child; verifies with `auth status` and clears the state on success; stops the child and clears the state at `login_timeout_min` or on `cancel`; the tick timer calls `expire()`, which stops a past-deadline child and clears an unusable or orphaned state. Only `start` (the User's call) names the URL; a launch refusal names no URL and starts no child. No URL, code or token reaches a log or a record | `LoginPresenter` (`state`, `url?`) |
 | `ReadAuthStatusUseCase` | `auth.status` (CLI, no runner) | Reads `claude auth status --json` through `ClaudeAuthApi.status`; reads no `registry/login.json`; starts no child; returns no `url` | `LoginPresenter` (`state`, `url?`) |
 | `WaitForLoginCodeUseCase` | `login.clipboard` (CLI) | Calls `control.login start` through `RunnerApi` (idempotent: a second start returns the same URL, or `verified`); polls `ClipboardApi.read` every 1 s and `control.login status` every 5 s; sends a new code-shaped value once with `control.login code`; stops on `verified`, on state `none` (expired or cancelled: the runner's `login_timeout_min` is the only bound), or on `CF612` for the code. Prints only `Waiting for you to click Copy code…`, `The clipboard value is not a code; still waiting.`, `Claude Code is logged in.`, `The code was rejected; run \`celestia login --clipboard\` again.` or `The login ended.`; stdout, stderr, exit message and logs never hold the clipboard value or the code, so the starter (the User or the User's assistant session in the background) learns only the outcome. Exit status follows `celestia login`. A Factory Agent caller is refused `CF201` by the runner | `LoginPresenter` (`state`, `url?`) |
 
@@ -75,7 +75,7 @@ AD-25). The User's shell is the only caller: an Agent gets `CF201`.
 
 | Command | Sender | Does |
 | --- | --- | --- |
-| `RequireLoginCommand` | `control` (start) | Delegates to `LoginCoordinator.require_login`: refuses `CF612` with the pending URL, or starts one login and names its URL |
+| `RequireLoginCommand` | `control` (start) | Delegates to `LoginCoordinator.require_login`: from `start` (the User's call) it refuses `CF612` with the pending URL, or starts one login and names its URL; a launch refusal names no URL and starts no child |
 
 ## `sessions` — runner app
 

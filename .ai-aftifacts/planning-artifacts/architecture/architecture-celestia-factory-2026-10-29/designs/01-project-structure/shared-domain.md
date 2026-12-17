@@ -21,7 +21,7 @@ catalog. An entity holds its own state rules as methods; it never loads or saves
 | `Grade` | `runs/<story-id>/grades.jsonl`, `grades/readiness.jsonl` | Computed by the runner only, from results keyed by SHA |
 | `Config` | `factory.toml`, `profiles/`, `term-sets/`, `quality.toml` | Read-only; validated at boot by `shared/config/` |
 | `EpicRestartAsk` | `registry/epic-restart.json` | One waiting Epic restart: `work_unit`, `story_id` (the unit's last Story; absent while the plan has not read), `requested_at`, `attempts`. Runner only |
-| `LoginSession` | `registry/login.json` | One pending `claude auth login` of the Factory config folder: `url`, `started_at`, `deadline`, `state` (`pending`, `expired`, `verified`). Runner only; `expired(now)` decides the deadline |
+| `LoginSession` | `registry/login.json` | One pending `claude auth login` of the Factory config folder: `url`, `started_at`, `deadline`, `state` (`pending`, `expired`, `verified`). Runner only; `expired(now)` decides the deadline. A refused code clears the state when the login child has ended, not stays `pending` |
 
 ## Value objects (`types/`)
 
@@ -148,7 +148,7 @@ External services. Implemented in `shared/api/impl/`; wired by the process app.
 | `FilePermissionsApi` | `PosixFilePermissionsApi` | `set_read_only(folder, read_only)`: clears the write bits of every file below the folder, or gives the owner write back; folders keep theirs; symbolic links skipped — the read-only `staging/` worktree (AD-8) |
 | `ClockApi` | `SystemClockApi` | `now()`, `monotonic()`, `awake_since(t) -> AwakeDuration` (skips `runner.sleep` intervals) |
 | `LoginEnvApi` | `LoginShellEnvApi` | `environment() -> dict` (`$SHELL -lic`, captured once; runner env on failure) |
-| `ClaudeAuthApi` | `ClaudeAuthProcessApi` | `status(pin) -> AuthStatus` (`CF999` when it does not answer in 10 s), `start_login(pin, timeout) -> LoginAttempt` (PTY child; the first authorize URL within 20 s), `submit_code(attempt, code)`, `stop(attempt)` — `LoginCoordinator`, `ReadAuthStatusUseCase`, `SumMetersUseCase` |
+| `ClaudeAuthApi` | `ClaudeAuthProcessApi` | `status(pin) -> AuthStatus` (`CF999` when it does not answer in 10 s), `start_login(pin, timeout) -> LoginAttempt` (PTY child; the first authorize URL within 20 s), `submit_code(attempt, code)`, `stop(attempt)`; `LoginChild` also has `is_running() -> bool` and `output() -> str` (the tail of what the child printed, never logged or stored) — `LoginCoordinator`, `ReadAuthStatusUseCase`, `SumMetersUseCase` |
 | `ClipboardApi` | `MacosClipboardApi` | `read() -> str \| None` (None: empty or unreadable) — `celestia login --clipboard` only |
 | `SessionLockApi` | `FlockSessionLockApi` | `is_held(session_id) -> bool` (probes the `factory-exec` lock) |
 
