@@ -131,10 +131,6 @@ records the independent gates, gate break, 16 mutants, AC→test table and the N
 it claims no UAT PASS. Verifier commit on `verify/1-21` includes the four cases, `test-plan.md`, spec
 verification and this report; no product file changed. No push or merge.
 
-**Remaining (superseded by the review-round-1 fix addendum below):** T7 UAT Runner run `TC-1.21-01..03`
-on VM `factory-lab` in fresh run folder; T8 records observed verdicts and case results; `TC-1.21-04` stays
-BLOCKED for the User's live run (DQ-L1/DQ-L2).
-
 ## Addendum 2026-12-17: case fix after UAT run 2026-12-17-04
 
 UAT run `tests/uat/run/2026-12-17-04/` (report `.ai-aftifacts/implementation-artifacts/report-uat-1-21.md`)
@@ -246,8 +242,9 @@ and the scratch export was removed. **21 attempted, 20 caught, 1 non-behavioral 
   provenance `79f9d1b7` + `56322244` + this verifier commit, removed stale `tests/uat/` no-change claim and
   `monotonic` constructor mentions, added C1–C6 contract and fix-round gates/mutants/AC table. Frozen
   intent block untouched.
-- Stale `Remaining` paragraph above marked superseded; prior addendum's overstated "no other case or
-  harness defect" claim corrected below. No VM start, UAT run, push or merge made.
+- Stale `Remaining` paragraph above removed (superseded by the final UAT record); prior addendum's
+  overstated "no other case or harness defect" claim corrected below. No VM start, UAT run, push or
+  merge made.
 
 ## Addendum 2026-12-17: review round 2 fix verification (branch head `309eb44a`)
 
@@ -304,9 +301,56 @@ the six builder report/test/annotation files, no product logic outside tests and
   exit 0 before redacting and checking `loggedIn: true` and empty stderr (tested with a fake failing
   exit 1 + valid JSON: pipeline fails, no `live-auth-ok`). `test-plan.md` harness-gate row, four index
   rows and notes aligned with the commands.
-- V2-3: spec `## Verification`, `test-plan.md` and this report updated; `TC-1.21-01..03` remain NOT RUN
-  and `TC-1.21-04` remains BLOCKED before the fresh UAT rerun in `tests/uat/run/2026-12-17-07/`. Run
-  `tests/uat/run/2026-12-17-06/` (`report-uat-1-21-r3.md`) is historical evidence for the prior case
-  text only; no PASS is claimed for the revised cases. Case syntax checks: `sh -n` all bash blocks
-  (`TC-1.21-01` 3, `02` 7, `03` 9, `04` 3 blocks, 0 errors), GWT two-space breaks intact, no machine
-  paths. Final PASS recording waits for fresh UAT rerun -07. No VM start, UAT run, push or merge made.
+- V2-3: spec `## Verification`, `test-plan.md` and this report updated before the fresh UAT rerun in
+  `tests/uat/run/2026-12-17-07/`. Run `tests/uat/run/2026-12-17-06/` (`report-uat-1-21-r3.md`) is
+  historical evidence for the prior case text only. Final PASS recorded in the final UAT addendum
+  below. Case syntax checks: `sh -n` all bash blocks (`TC-1.21-01` 3, `02` 7, `03` 9, `04` 3 blocks, 0
+  errors), GWT two-space breaks intact, no machine paths. No VM start, UAT run, push or merge made.
+
+## Addendum 2026-12-17: final UAT record and verification status (tested tree `db1d1bd5`, product `309eb44a`)
+
+Verifier final recording session. Branch `verify/1-21` at `db1d1bd5` (product `309eb44a`). No product
+code edit, VM use, UAT run, push or merge.
+
+**Status: COMPLETE for verifier scope.** Gates and independent mutants pass; final UAT run
+`tests/uat/run/2026-12-17-07/` observed TC-1.21-01 PASS, TC-1.21-02 PASS, TC-1.21-03 PASS, and
+TC-1.21-04 BLOCKED for the User (live run, DQ-L1/DQ-L2). No remaining verifier work item; the only open
+item is the User's live run of `TC-1.21-04`.
+
+### Final UAT run `2026-12-17-07`
+
+Report `.ai-aftifacts/implementation-artifacts/report-uat-1-21-r4.md`; evidence and scripts in
+`tests/uat/run/2026-12-17-07/`; earlier folders `-04`, `-05`, `-06` and reports `report-uat-1-21*.md`
+committed unchanged.
+
+| Case | Observed verdict | Run folder |
+| --- | --- | --- |
+| `TC-1.21-01` | PASS | `tests/uat/run/2026-12-17-07/` |
+| `TC-1.21-02` | PASS | `tests/uat/run/2026-12-17-07/` |
+| `TC-1.21-03` | PASS | `tests/uat/run/2026-12-17-07/` |
+| `TC-1.21-04` | BLOCKED for the User (not run; live Claude Code, browser, clipboard) | — |
+
+Evidence redaction checked: no `client_id=`/`code_challenge=` query string in any evidence file of runs
+`-04..-07`; hits exist only in case scripts/summaries as synthetic grep assertions and the stand-in
+`client_id=cfuat-standin` test URL. Evidence kept intact.
+
+### Final gates and mutants
+
+Gates on clean `verify-1-21` tree at `db1d1bd5` / product `309eb44a` (same product as the round 2 gate
+run): `ruff format --check` exit 0, `ruff check` exit 0, pytest **7746 passed**, `node --test
+"installer/**/test_*.mjs"` **37 passed**. Independent mutants: round 2 **6/6 caught**; round 1 **20/21
+caught** with 1 non-behavioral survivor (dead `monotonic` parameter re-add).
+
+### Records updated and V2 rows fixed
+
+- `TC-1.21-01/02/03` **Status** set to PASS 2026-12-17 (VM run `tests/uat/run/2026-12-17-07/`, tested
+  tree `db1d1bd5`, product `309eb44a`); `TC-1.21-04` remains BLOCKED for the User.
+- `tests/uat/test-plan.md`: 1.21 harness row and four index rows updated (01–03 PASS 2026-12-17 run
+  `2026-12-17-07`; 04 BLOCKED), concise earlier-run history in the notes.
+- `spec-1-21-login-clipboard.md` `## Verification` (non-frozen): final UAT record added, stale NOT
+  RUN/pending claims for the final case text replaced; frozen intent block untouched.
+- V2-1, V2-2, V2-3 fixed: V2-1 fail-closed in-memory live-clipboard check in `TC-1.21-04` (fake
+  `pbpaste` tested: absent, present-in-evidence, present-in-record, empty); V2-2 `client_id=`/
+  `code_challenge=` fail-closed scan in `TC-1.21-01..04`, trapping-`pbpaste` marker check for Part C's
+  second `--code` call, `claude` exit-status capture in `TC-1.21-04`; V2-3 final UAT recorded in spec,
+  plan, cases and this report.
