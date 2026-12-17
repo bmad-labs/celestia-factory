@@ -1,0 +1,4 @@
+Installed 6 packages in 5ms
+2026-12-17 10:01:34,097 INFO celestia.runner: spool kept until /Users/admin/celestia-factory/tests/uat/run/2026-12-17-04/cfuat-21/home/gate/state exists
+2026-12-17 10:01:34,097 INFO celestia.runner: runner for acme/uat serving /Users/admin/celestia-factory/tests/uat/run/2026-12-17-04/cfuat-21/home/registry/runner.sock
+2026-12-17 10:01:35,861 INFO celestia.modules.auth.usecases.login_coordinator: a Claude Code login waits for its code
