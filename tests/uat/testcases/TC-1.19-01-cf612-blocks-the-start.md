@@ -20,7 +20,7 @@ the guest's login is never read or changed. Nothing else is faked: no stand-in `
 **Variables and redaction**: `$PROJECT_ROOT` is the Factory checkout, `$RUN_DIR` is this run's folder,
 `$FACTORY_HOME` is the run-owned `$CELESTIA_ROOT/uat-cf19` (not the demo home), `$RUNTIME_DIR` is the
 scratch `runtime/` copy and `$PRODUCT_ROOT` is the scratch product repo. Any answer saved to evidence is
-redacted before `tee` with `sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#'`. `registry/login.json` is
+redacted before `tee` with `sed -E 's#(oauth/authorize)[^ ",]*#\1?<redacted>#'`. `registry/login.json` is
 checked by its mode and key set, never copied into evidence (NFR-2).
 
 ## Preconditions
@@ -51,7 +51,7 @@ checked by its mode and key set, never copied into evidence (NFR-2).
 **When** the User runs `celestia start <blueprint>`  
 ```bash
 cd "$PRODUCT_ROOT" && "$FACTORY_HOME/bin/celestia" start "$PRODUCT_ROOT/blueprint" --json \
-  | sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' \
+  | sed -E 's#(oauth/authorize)[^ ",]*#\1?<redacted>#' \
   | tee "$RUN_DIR/evidence/tc-1.19-01-cf612.txt"
 ```  
 **Then** the answer is `refused` with `CF612`, and the message names the redacted authorize URL and `celestia login --code <code>`  
