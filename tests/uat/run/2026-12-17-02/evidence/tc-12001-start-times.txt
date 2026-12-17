@@ -1,0 +1,13 @@
+start-setup-1 secs=18
+stop-setup-1 secs=193
+start-setup-2 secs=18
+stop-setup-2 secs=196
+start-a secs=19
+stop-a secs=195
+start-b secs=19
+stop-b secs=195
+start-c secs=20
+stop-c secs=192
+--- c1 above (broken zsh :r modifier), rerun follows
+start-c secs=20
+stop-c secs=192
