@@ -8,7 +8,8 @@ exactly `The code was rejected; run \`celestia login --clipboard\` again.`, repl
 message, and the code remains hidden. Part B: a caller registered as a Factory Agent session gets
 `CF201`, exits nonzero, prints only the refusal, and the clipboard is read zero times and no URL is
 opened. Part C: plain `celestia login` starts a pending login and `celestia login --code <code>` works
-with no `pbpaste` on `PATH` and no code file, using the same code path a VM or container uses.
+with no `pbpaste` on `PATH` and no code file, using the same code path a VM or container uses; a second
+pending login then runs `--code` with a trapping `pbpaste` first on `PATH` and its marker stays absent.
 
 **Status**: NOT RUN.
 
@@ -17,16 +18,17 @@ with no `pbpaste` on `PATH` and no code file, using the same code path a VM or c
 behaviours as `2026-11-10-02/standin-02-claude.py` whose `auth login` refuses a code other than the
 scripted valid one and exits before the logged-in marker exists; Part B seeds a registered session
 entry whose `pid` is the case's own shell so the runner binds the caller by process tree (no live
-Claude turn); Part C uses no `pbpaste` on `PATH`. The stand-in `pbpaste` and `open` are first on `PATH`
-except in Part C's `--code` call, where `PATH` is an empty directory. Observation YES — CLI exit
+Claude turn); Part C uses no
+`pbpaste` on `PATH` for the first `--code` call, and a trapping `pbpaste` first on `PATH` for a second
+`--code` call. Observation YES — CLI exit
 codes, stdout and stderr, the stand-in call log, the `pbpaste` read counter, the `open` log,
 `registry/login.json` presence, the runner log and records. No window is needed, so the VM boots
 headless.
 
 **Host / environment**: the VM `factory-lab` (macOS 15), headless. A run-owned scratch root
 `$CELESTIA_ROOT="$RUN_DIR/cfuat-21"` holds `$FACTORY_HOME="$CELESTIA_ROOT/home"`, the copied runtime
-`$RUNTIME_DIR` with `open_browser = false`, the stand-in `claude`, and the stand-in `pbpaste` and
-`open` scripts under `$CELESTIA_ROOT/bin`. The guest's own `~/.celestia` and `~/.claude` are never
+`$RUNTIME_DIR` with `open_browser = false`, the stand-in `claude`, and the stand-in `pbpaste`, trapping `pbpaste` and `open`
+scripts under `$CELESTIA_ROOT/bin` and `$CELESTIA_ROOT/trap-bin`. The guest's own `~/.celestia` and `~/.claude` are never
 read or changed. The scripted valid code for the rejecting stand-in is `paste-code-21`; the wrong
 code in Part A is `wrong-code-21`. The stand-in `pbpaste` returns scripted files by read number and
 logs only the read number; the stand-in `open` logs argv with the authorize query redacted.
@@ -165,11 +167,12 @@ cp "$CFUAT19_STATE/agent-caller.txt" "$RUN_DIR/evidence/tc-1.21-03-agent-caller.
 rm -rf "$CFUAT19_STATE/pbpaste"; mkdir -p "$CFUAT19_STATE/pbpaste"
 printf 'clipboard-secret-21' > "$CFUAT19_STATE/pbpaste/1"
 printf 'clipboard-secret-21' > "$CFUAT19_STATE/pbpaste/last"
-rm -f "$CFUAT19_STATE/pbpaste.calls" "$CFUAT19_STATE/raw.out" "$CFUAT19_STATE/raw.err" \
+rm -f "$CFUAT19_STATE/pbpaste.calls" "$CFUAT19_STATE/pbpaste.trap" "$CFUAT19_STATE/raw.out" "$CFUAT19_STATE/raw.err" \
   "$CFUAT19_STATE/exit" "$CFUAT19_STATE/open.log" "$CFUAT19_STATE/logged-in" \
   "$CFUAT19_STATE/calls.log"
 mkdir -p "$CELESTIA_ROOT/empty-bin"
 test ! -e "$CELESTIA_ROOT/empty-bin/pbpaste"
+test -x "$CELESTIA_ROOT/trap-bin/pbpaste"
 ```  
 **When** plain `celestia login` starts the pending login and the User runs `celestia login --code paste-code-21` with `PATH` set to an empty directory (no `pbpaste` anywhere on `PATH`)  
 ```bash
@@ -211,9 +214,32 @@ PY
   — verify: `test ! -e "$FACTORY_HOME/registry/login.json" && echo login-gone-ok` prints `login-gone-ok`; `if pgrep -f "$CELESTIA_ROOT/tools/claude" >/dev/null; then echo FAIL; else echo no-child-ok; fi` prints `no-child-ok`  
 **And** neither the code nor the clipboard secret appears in stdout, stderr, the calls log, the runner log or a Factory record, and no User code file exists  
   — verify: `if grep -q 'paste-code-21\|clipboard-secret-21' "$RUN_DIR/evidence/tc-1.21-03-code-json.txt" "$RUN_DIR/evidence/tc-1.21-03-code-json.err" "$RUN_DIR/evidence/tc-1.21-03-code-calls.log" "$RUN_DIR/evidence/tc-1.21-03-runner.log"; then echo FAIL; elif test -d "$FACTORY_HOME/gate/state/.factory" && grep -rq 'paste-code-21\|clipboard-secret-21' "$FACTORY_HOME/gate/state/.factory"; then echo FAIL; else echo code-path-secret-absent-ok; fi` prints `code-path-secret-absent-ok`  
-**And** no unredacted authorize URL landed in this case's evidence  
-  — verify: `grep -l 'client_id=' "$RUN_DIR/evidence/"tc-1.21-03-* | wc -l` prints `0`  
-  — evidence: `evidence/tc-1.21-03-plain-login.txt`, `-plain-login-exit.txt`, `-code-json.txt`, `-code-json.err`, `-code-exit.txt`, `-code-calls.log`
+**When** the stand-in is logged out again, a second pending login starts, and the User runs `celestia login --code paste-code-21` with the trapping `pbpaste` first on `PATH`  
+```bash
+rm -f "$CFUAT19_STATE/logged-in"
+"$FACTORY_HOME/bin/celestia" login --json \
+  > "$CFUAT19_STATE/raw.out" 2> "$CFUAT19_STATE/raw.err"
+echo "$?" > "$CFUAT19_STATE/exit"
+sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' "$CFUAT19_STATE/raw.out" \
+  > "$RUN_DIR/evidence/tc-1.21-03-trap-plain-login.txt"
+cp "$CFUAT19_STATE/exit" "$RUN_DIR/evidence/tc-1.21-03-trap-plain-exit.txt"
+PATH="$CELESTIA_ROOT/trap-bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
+  "$FACTORY_HOME/bin/celestia" login --code paste-code-21 --json \
+  > "$CFUAT19_STATE/raw.out" 2> "$CFUAT19_STATE/raw.err"
+echo "$?" > "$CFUAT19_STATE/exit"
+sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' "$CFUAT19_STATE/raw.out" \
+  > "$RUN_DIR/evidence/tc-1.21-03-trap-code.json"
+sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' "$CFUAT19_STATE/raw.err" \
+  > "$RUN_DIR/evidence/tc-1.21-03-trap-code.err"
+cp "$CFUAT19_STATE/exit" "$RUN_DIR/evidence/tc-1.21-03-trap-code-exit.txt"
+```  
+**Then** the trapping `pbpaste` was never called (marker absent), the second pending login started, and the second `--code` call exits 0 with `data.state: verified` and empty stderr  
+  — verify: `if test -e "$CFUAT19_STATE/pbpaste.trap"; then echo FAIL; else echo trap-pbpaste-absent-ok; fi` prints `trap-pbpaste-absent-ok`; `test "$(cat "$RUN_DIR/evidence/tc-1.21-03-trap-plain-exit.txt")" = 0 && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["status"]=="ok" and d["data"]["state"]=="pending", d; print("trap-pending-ok")' "$RUN_DIR/evidence/tc-1.21-03-trap-plain-login.txt"` prints `trap-pending-ok`; `test "$(cat "$RUN_DIR/evidence/tc-1.21-03-trap-code-exit.txt")" = 0 && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["status"]=="ok" and d["code"]=="CF000" and d["message"]=="Claude Code is logged in." and d["data"]=={"state":"verified"}, d; print("trap-code-verified-ok")' "$RUN_DIR/evidence/tc-1.21-03-trap-code.json"` prints `trap-code-verified-ok`; `test ! -s "$RUN_DIR/evidence/tc-1.21-03-trap-code.err" && echo trap-code-stderr-empty-ok` prints `trap-code-stderr-empty-ok`; `test ! -e "$FACTORY_HOME/registry/login.json" && echo trap-login-gone-ok` prints `trap-login-gone-ok`  
+**And** neither the code nor the clipboard secret appears in the trapping-call evidence, runner log or a Factory record  
+  — verify: `if grep -q 'paste-code-21\|clipboard-secret-21' "$RUN_DIR/evidence/tc-1.21-03-trap-code.json" "$RUN_DIR/evidence/tc-1.21-03-trap-code.err" "$RUN_DIR/evidence/tc-1.21-03-trap-plain-login.txt" "$RUN_DIR/evidence/tc-1.21-03-runner.log"; then echo FAIL; elif test -d "$FACTORY_HOME/gate/state/.factory" && grep -rq 'paste-code-21\|clipboard-secret-21' "$FACTORY_HOME/gate/state/.factory"; then echo FAIL; else echo trap-secret-absent-ok; fi` prints `trap-secret-absent-ok`  
+**And** no unredacted authorize URL query landed in this case's evidence  
+  — verify: `test "$(grep -lrE 'client_id=|code_challenge=' "$RUN_DIR/evidence/"tc-1.21-03-* | wc -l | tr -d ' ')" = 0 && echo url-query-absent-ok` prints `url-query-absent-ok`  
+  — evidence: `evidence/tc-1.21-03-plain-login.txt`, `-plain-login-exit.txt`, `-code-json.txt`, `-code-json.err`, `-code-exit.txt`, `-code-calls.log`, `-trap-plain-login.txt`, `-trap-plain-exit.txt`, `-trap-code.json`, `-trap-code.err`, `-trap-code-exit.txt`
 
 **Setup** (run once per case, after the plan's Setup commands):
 ```bash
@@ -223,7 +249,7 @@ export RUNTIME_DIR="$CELESTIA_ROOT/runtime"
 export CFUAT19_STATE="$CELESTIA_ROOT/state"
 export CFUAT21_EXPECTED_CODE="paste-code-21"
 mkdir -p "$FACTORY_HOME/bin" "$CELESTIA_ROOT/bin" "$CFUAT19_STATE/pbpaste" \
-  "$CELESTIA_ROOT/tools/claude/2.1.308" "$CELESTIA_ROOT/empty-bin" "$RUN_DIR/evidence"
+  "$CELESTIA_ROOT/tools/claude/2.1.308" "$CELESTIA_ROOT/empty-bin" "$CELESTIA_ROOT/trap-bin" "$RUN_DIR/evidence"
 cat > "$CELESTIA_ROOT/tools/claude/2.1.308/claude" <<'PY'
 #!/usr/bin/env python3
 """Stand-in `claude` for TC-1.21-03: the same four login behaviours as standin-02-claude.py, with
@@ -308,6 +334,12 @@ cat > "$CELESTIA_ROOT/bin/open" <<'SH'
 printf '%s\n' "$*" | sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' >> "${CFUAT19_STATE:?}/open.log"
 SH
 chmod 755 "$CELESTIA_ROOT/bin/pbpaste" "$CELESTIA_ROOT/bin/open"
+cat > "$CELESTIA_ROOT/trap-bin/pbpaste" <<'SH'
+#!/bin/sh
+printf 'read\n' >> "${CFUAT19_STATE:?}/pbpaste.trap"
+exit 1
+SH
+chmod 755 "$CELESTIA_ROOT/trap-bin/pbpaste"
 printf '#!/bin/sh\nexec %s run --no-project %s "$@"\n' "$(command -v uv)" \
   "$RUNTIME_DIR/celestia/apps/cli_app.py" > "$FACTORY_HOME/bin/celestia"
 chmod 755 "$FACTORY_HOME/bin/celestia"

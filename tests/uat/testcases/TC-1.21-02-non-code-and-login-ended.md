@@ -148,9 +148,9 @@ sed -E 's#^(auth login code=).*$#\1<redacted>#' "$CFUAT19_STATE/calls.log" \
   — verify: `test ! -e "$FACTORY_HOME/registry/login.json" && echo login-gone-ok` prints `login-gone-ok`; `if pgrep -f "$CELESTIA_ROOT/tools/claude" >/dev/null; then echo FAIL; else echo no-child-ok; fi` prints `no-child-ok`; `if grep -q '^auth login code=' "$RUN_DIR/evidence/tc-1.21-02-ended-calls.log"; then echo FAIL; else echo no-code-sent-ok; fi` prints `no-code-sent-ok`; `if grep -qF 'The clipboard value is not a code; still waiting.' "$RUN_DIR/evidence/tc-1.21-02-ended.out"; then echo FAIL; else echo no-not-a-code-line-ok; fi` prints `no-not-a-code-line-ok`  
 **And** the clipboard value appears in no stdout, stderr, calls log, runner log or Factory record  
   — verify: `if grep -q 'baseline-21-timeout' "$RUN_DIR/evidence/tc-1.21-02-ended.out" "$RUN_DIR/evidence/tc-1.21-02-ended.err" "$RUN_DIR/evidence/tc-1.21-02-ended-calls.log" "$RUN_DIR/evidence/tc-1.21-02-runner.log"; then echo FAIL; elif test -d "$FACTORY_HOME/gate/state/.factory" && grep -rq 'baseline-21-timeout' "$FACTORY_HOME/gate/state/.factory"; then echo FAIL; else echo ended-secret-absent-ok; fi` prints `ended-secret-absent-ok`  
-**And** no unredacted authorize URL landed in this case's evidence  
-  — verify: `grep -l 'client_id=' "$RUN_DIR/evidence/"tc-1.21-02-* | wc -l` prints `0`  
-  — evidence: `evidence/tc-1.21-02-login-file-state.txt`, `-ended.out`, `-ended.err`, `-ended-exit.txt`, `-ended-calls.log`
+**And** no unredacted authorize URL query landed in this case's evidence  
+  — verify: `test "$(grep -lrE 'client_id=|code_challenge=' "$RUN_DIR/evidence/"tc-1.21-02-* | wc -l | tr -d ' ')" = 0 && echo url-query-absent-ok` prints `url-query-absent-ok`  
+  — evidence: `evidence/tc-1.21-02-waiting.out`, `-waiting-calls.log`, `-non-code.out`, `-non-code.err`, `-exit.txt`, `-calls.log`, `-login-file-state.txt`, `-ended.out`, `-ended.err`, `-ended-exit.txt`, `-ended-calls.log`
 
 **Setup** (run once per case, after the plan's Setup commands):
 ```bash

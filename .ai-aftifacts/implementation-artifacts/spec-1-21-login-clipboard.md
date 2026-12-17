@@ -211,8 +211,10 @@ dropped; empty/nonzero output returned; clipboard read before `start`/on `CF201`
 `tests/uat/testcases/TC-1.21-01-click-once-login.md`,
 `TC-1.21-02-non-code-and-login-ended.md` and
 `TC-1.21-03-rejected-code-agent-refusal-and-code-path.md` are VM runnable and NOT RUN before the fresh
-run `tests/uat/run/2026-12-17-06/`; `TC-1.21-04-live-copy-code.md` is the live User case and BLOCKED
-for the agent. The 1.21 harness-gate row and four index rows are in `tests/uat/test-plan.md`.
+rerun `tests/uat/run/2026-12-17-07/`; run `tests/uat/run/2026-12-17-06/` is historical evidence for the
+prior case text only and not a PASS for the revised cases; `TC-1.21-04-live-copy-code.md` is the live
+User case and BLOCKED for the agent. The 1.21 harness-gate row and four index rows are in
+`tests/uat/test-plan.md`.
 
 Case contract after review round 1 (decisions #20/#21, design clauses C1–C6): `open_browser = false`
 cases `TC-1.21-02`/`03` expect `Sign in at <url>` (redacted in evidence) before `Waiting for you to click
@@ -221,8 +223,10 @@ stdout. Every stderr check is `test ! -s`; secret and no-code checks are fail-cl
 echo FAIL; else echo ...-ok; fi` scans over stdout, stderr, sanitized calls log, runner log and records;
 `TC-1.21-02` uses distinct non-code clipboard fixtures; evidence `calls.log` copies are sanitized to
 `auth login code=<redacted>` while a raw scratch `calls.log` assertion proves the trimmed code reached
-the stand-in; `TC-1.21-04` asserts `loggedIn is True` and stderr is empty. Runs `2026-12-17-04/05`
-predate this contract; no UAT PASS is claimed.
+the stand-in; `TC-1.21-04` asserts `loggedIn is True` and stderr is empty. Runs `2026-12-17-04/05/06`
+predate the round 2 case contract (evidence query scan for `client_id=` and `code_challenge=`, trapping
+`pbpaste` marker check for Part C's second `--code` call, `claude` exit-status capture in `TC-1.21-04`,
+and fail-closed live clipboard scan); no UAT PASS is claimed for the revised cases.
 
 ### Fix round 1 verification (2026-12-17, product `e27a3b87`, branch head `24f471c5`)
 
@@ -264,8 +268,10 @@ baseline lets the first new code send, unreadable baseline never opens the URL b
 UTF-8 never sent; R4 CF201/CF612 messages unchanged; R5 valid non-ASCII code still trimmed; R6 512/513
 and ASCII boundaries unchanged; R7 explicit clipboard and non-clipboard paths untouched; R9 opener still
 called once; R10 deliberate log mutation caught on four outcomes and not-a-code; R11 rejected/ended
-JSON emit one object. No product edit made by the verifier. `TC-1.21-04` stays BLOCKED; fresh VM run
-`2026-12-17-06` is pending; no UAT PASS is claimed.
+JSON emit one object. No product edit made by the verifier. `TC-1.21-04` stays BLOCKED. Run
+`2026-12-17-06` later passed on the prior case text (`report-uat-1-21-r3.md`); after the round 2 case
+fixes it is historical evidence only, fresh run `2026-12-17-07` is pending, and no UAT PASS is claimed
+for the revised cases.
 
 ### Independent verifier round 0 (2026-12-17, commit `b1c1d820`)
 
@@ -306,6 +312,69 @@ defect found):**
 | 6 | `test_should_keep_the_code_out_of_reports_errors_and_logs_when_the_code_is_rejected`, `test_should_refuse_role_and_read_no_clipboard_when_start_returns_cf201`, `test_should_refuse_role_and_stop_when_the_status_poll_returns_cf201`, CLI JSON/refused/`CF101` conflict/Agent `CF201`/no-runner/secret tests, existing `test_should_refuse_cf201_when_an_agent_calls_the_login`, `test_should_use_the_five_plain_sentences_when_the_helper_reports` | `TC-1.21-01`, `TC-1.21-02`, `TC-1.21-03`, `TC-1.21-04` |
 | 7 | `test_should_leave_plain_and_code_login_untouched_and_read_no_clipboard_when_clipboard_is_not_used`; existing 1.19 login tests unchanged | `TC-1.21-03` |
 
-**Not verified yet:** the fresh VM run (`TC-1.21-01..03`, run `2026-12-17-06`) and the live User run
+**Not verified yet:** the fresh VM run (`TC-1.21-01..03`, run `2026-12-17-07`) and the live User run
 (`TC-1.21-04`, DQ-L1/DQ-L2). No UAT PASS is claimed. Full verifier report and fix-round addendum:
 `report-verify-1-21.md`.
+
+### Fix round 2 verification (2026-12-17, branch head `309eb44a`, product diff `a304de72..309eb44a`)
+
+Branch `verify/1-21` fast-forwarded `a304de72..309eb44a` (`git merge --ff-only`); builder report
+`report-build-1-21-fix2.md`; triage `triage-1-21-r2.md`. Verifier edits only `tests/uat/` cases,
+`tests/uat/test-plan.md`, this spec and `report-verify-1-21.md`; no product code edit, VM start, UAT
+run, push or merge.
+
+**Gates on the clean `verify-1-21` tree at `309eb44a` (AGENTS section 9 order):**
+- `ruff format --check`: exit 0, `1197 files already formatted`.
+- `ruff check`: exit 0, `All checks passed!`.
+- `pytest` (`jsonschema==4.26.0`, `pyyaml==6.0.2`): 7746 passed in 571.83s (0:09:31).
+- `node --test "installer/**/test_*.mjs"`: exit 0, `tests 37, pass 37, fail 0`.
+
+**Independent mutants (fresh `git archive 309eb44a` export under the verifier temp folder, never the
+verify tree; restored after each, removed after the run): 6 attempted, 6 caught, 0 survived.**
+- R2-1 baseline log: `logging.getLogger(...).debug("baseline=%s", baseline)` after the baseline read in
+  `WaitForLoginCodeUseCase.execute` — caught: use-case redaction test 5 failed (`verified`,
+  `unreadable-baseline`, `not-a-code`, `ended`, `non-cf612-error`); CLI clipboard selection 5 failed
+  (`...login_clipboard_reads_a_new_code`, `...child_refuses_the_code`,
+  `...login_clipboard_sees_the_login_end`, `...login_clipboard_runs_with_json`,
+  `...print_not_a_code_and_keep_the_secret_out_of_output_and_logs`).
+- R2-2 URL log in use case: `logging.getLogger(...).warning("sign in %s", url)` before
+  `_open_authorize_url` — caught: use-case redaction test 5 failed; CLI selection 5 failed (same names).
+- R2-2 URL log in CLI: `logging.getLogger(...).warning("sign in %s", url)` in
+  `_login_clipboard.open_authorize_url` — caught: CLI selection 5 failed (same names).
+- R2-3 ASCII-only whitespace shape: replace `not char.isspace()` with `char not in " \t\n\r\v\f"` in
+  `login_code_shape` — caught: 3 failed (`[nbsp-in-token]`, `[line-separator-in-token]`,
+  `[ideographic-space-in-token]`); 23 passed.
+- R2-4 deleted raw baseline skip: remove `or value == baseline` in the wait-loop guard — caught: 1
+  failed (`test_should_report_not_a_code_and_ignore_a_non_code_baseline_when_it_returns_later`); 30
+  passed.
+- R2-5 CF601 mid-wait unmapped: in `_status_outcome`, translate `RUNNER_UNAVAILABLE` to `UNKNOWN` so
+  only startup CF601 keeps the `celestia start`/`celestia auth` guidance — caught: 3 failed
+  (`test_should_exit_one_and_stop_the_wait_when_the_runner_is_lost_on_the_fifth_tick[runner-stopped]`,
+  `[runner-slow]`, `test_should_not_leak_the_url_or_secret_in_json_when_the_runner_is_lost_on_the_fifth_tick`);
+  8 passed including the startup CF601 tests.
+- R2-6 type contract checked by source inspection: `type Run = Callable[..., subprocess.CompletedProcess[bytes]]`
+  (`macos_clipboard_api.py:6`); `type Answer = tuple[int, bytes | str, bytes | str] | BaseException`
+  and `FakeRun.__call__` returning `CompletedProcess[bytes] | CompletedProcess[str]` (`run_fakes.py:6,21-23`).
+
+**Triage rows R2-1..R2-6 and AC map:** R2-1 baseline redaction (`baseline-secret-BASE`, unreadable then
+readable baseline) pinned; R2-2 authorize URL excluded from logs and records (default `open_browser=false`
+stdout still prints the required `Sign in at` line); R2-3 internal-token Unicode whitespace rows pin the
+shape rule; R2-4 non-code baseline returning later ignored; R2-5 mid-wait CF601 guidance and no further
+reads/sends pinned; R2-6 bytes annotation fixed. AC 1–7 unchanged and covered by the same tests plus
+these cases; no product defect found. Full failure names are in `report-verify-1-21.md`.
+
+**V2 case fixes (V2-1..V2-3):**
+- V2-1 `TC-1.21-04`: prose secret scan replaced by a fail-closed in-memory check that reads live
+  `pbpaste`, never writes the value to evidence, scans `$RUN_DIR/evidence/tc-1.21-04-*` and Factory
+  records, and prints `secret-absent-ok` only when absent; empty clipboard prints `FAIL`. Case stays
+  BLOCKED for the User.
+- V2-2: `code_challenge=` scan folded into committed case verify commands for `TC-1.21-01..04`
+  (`url-query-absent-ok`, fail-closed); `TC-1.21-03` Part C keeps the empty-bin `--code` VM path and adds
+  a second pending login with trapping `pbpaste` first on `PATH` (`trap-pbpaste-absent-ok`, marker
+  absent); `TC-1.21-04` captures `claude auth status --json` stdout to a scratch file and asserts its
+  exit 0 before redacting and checking `loggedIn: true`; `tests/uat/test-plan.md` wording aligned.
+- V2-3: `TC-1.21-01..03` stay NOT RUN and `TC-1.21-04` stays BLOCKED before fresh rerun
+  `tests/uat/run/2026-12-17-07/`; run `2026-12-17-06` is historical evidence for the prior case text
+  only. No UAT PASS recorded. Final PASS recording waits for that fresh UAT run. Case syntax checked
+  (`sh -n` all bash blocks, GWT two-space breaks) and the `TC-1.21-04` check tested against fake
+  `pbpaste` (absent, present-in-evidence, present-in-record, empty).
