@@ -56,7 +56,7 @@ development_status:
   1-18-claude-code-pin-and-smoke-test: done
   1-19-claude-login-before-the-factory-starts: done
   1-20-shared-role-worktrees-follow-staging: done
-  1-21-host-login-without-a-file: backlog
+  1-21-host-login-without-a-file: done
   epic-1-retrospective: done
 
   epic-2: done
