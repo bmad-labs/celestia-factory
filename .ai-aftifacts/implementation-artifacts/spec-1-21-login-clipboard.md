@@ -180,10 +180,52 @@ on `expired`; shape rule/trim dropped; 512 bound off-by-one; whitespace/control 
 dropped; empty/nonzero output returned; clipboard read before `start`/on `CF201`. Detail in
 `report-build-1-21.md`.
 
-**UAT:** not run and not written by builder. Verifier T5 writes `TC-1.21-01..04` and the 1.21 rows in
-`tests/uat/test-plan.md`; UAT Runner T7 runs the runnable cases on VM `factory-lab`; T8 records results.
-`TC-1.21-04` is the live Copy code case for the User and remains BLOCKED for the agent. No UAT PASS is
-claimed here.
+**UAT cases (verifier T5, 2026-12-17, commit `b1c1d820`):**
+`tests/uat/testcases/TC-1.21-01-click-once-login.md`,
+`TC-1.21-02-non-code-and-login-ended.md` and
+`TC-1.21-03-rejected-code-agent-refusal-and-code-path.md` are VM runnable and NOT RUN;
+`TC-1.21-04-live-copy-code.md` is the live User case and BLOCKED for the agent. The 1.21
+harness-gate row and four index rows are in `tests/uat/test-plan.md`. UAT Runner T7 runs
+`TC-1.21-01..03` on `factory-lab`; T8 records observed verdicts. No UAT PASS is claimed.
 
-**Independent verification:** not yet run; verifier T6 owns the independent gate run, §6 mutant checks and
-AC→test audit.
+### Independent verifier (2026-12-17, commit `b1c1d820`)
+
+**Gates on the clean tree (AGENTS section 9 order):**
+- `ruff format --check`: exit 0, `1197 files already formatted`.
+- `ruff check`: exit 0, `All checks passed!`.
+- `pytest`: exit 0, `7708 passed in 604.17s`.
+- `node --test "installer/**/test_*.mjs"`: exit 0, `tests 37, pass 37, fail 0`.
+
+**Gate break in an exported copy (`git archive b1c1d820`):** an appended unused import and unformatted
+line gave `ruff format --check` exit 1 (`1 file would be reformatted, 1196 files already formatted`)
+and `ruff check` exit 1 (`Found 2 errors`: `I001`, `F401`); appending invalid JS to `installer/cli.mjs`
+gave `node --test` exit 1 (`fail 3`). Restored, all returned exit 0.
+
+**Independent mutants (fresh exported copy of `b1c1d820`; 16 of 16 caught, no survivor):** baseline
+ignore dropped 13 failed; `last_seen` dedupe dropped 2 failed; `sent` dedupe dropped 1 failed
+(`test_should_send_the_code_once_when_a_new_value_trims_to_an_already_sent_code`); opener every tick 5
+failed; `open_browser=false` ignored 1 CLI failed
+(`test_should_print_waiting_and_logged_in_when_login_clipboard_reads_a_new_code`); status after read 6
+failed; stop only on `expired` 3 failed; shape/trim dropped 4 failed; 513 boundary 1 failed
+(`[513-chars]`); accept whitespace/control 8 failed; `pbpaste` timeout dropped 1 failed; empty/nonzero
+returned 2 failed (`[empty]`, `[nonzero]`); `pbpaste` `OSError`/timeout catch dropped 2 failed
+(`[missing]`, `[timeout]`); clipboard read before `start` 3 failed (including the `CF201` and `CF601`
+zero-read tests); rejection echoes the runner message 2 failed (including
+`test_should_keep_the_code_out_of_reports_errors_and_logs_when_the_code_is_rejected`); code printed in a
+report 7 failed. Exact failures: `report-verify-1-21.md`.
+
+**AC → test and UAT map (inspected assertions; `fa90f02f..fa2473fb` matches the design; no product
+defect found):**
+
+| AC | Named unit/CLI tests | UAT cases |
+| --- | --- | --- |
+| 1 | `test_should_open_the_url_once_and_wait_when_start_returns_pending`, `test_should_wait_without_opening_a_url_when_start_returns_pending_with_no_url`, `test_should_open_the_url_once_when_login_clipboard_runs_with_open_browser`, `test_should_print_waiting_and_logged_in_when_login_clipboard_reads_a_new_code` (`open_browser=false`) | `TC-1.21-01`, `TC-1.21-04` |
+| 2 | `test_should_send_the_trimmed_new_code_once_and_report_logged_in_when_the_code_verifies`, `test_should_send_the_code_once_when_the_same_clipboard_value_stays`, `test_should_send_the_code_once_when_a_new_value_trims_to_an_already_sent_code`, CLI `test_should_print_waiting_and_logged_in_when_login_clipboard_reads_a_new_code` | `TC-1.21-01`, `TC-1.21-04` |
+| 3 | `test_should_report_not_a_code_once_and_keep_waiting_when_the_new_value_is_not_code_shaped`, `test_should_report_not_a_code_once_for_each_new_non_code_value_when_the_value_changes`, baseline tests, shape table `test_should_answer_whether_the_value_has_login_code_shape_when_checked` (16 rows) | `TC-1.21-02` |
+| 4 | `test_should_raise_code_rejected_and_stop_when_the_code_is_refused_cf612`, CLI `test_should_refuse_with_code_rejected_and_hide_the_code_when_the_child_refuses_the_code` | `TC-1.21-03` |
+| 5 | `test_should_report_logged_in_and_read_no_clipboard_when_start_returns_verified`, `test_should_stop_with_login_ended_when_the_status_poll_ends_the_login` (`none`, `expired`), `test_should_stop_with_login_ended_when_the_code_call_answers_none`, CLI already-logged-in and ended tests | `TC-1.21-01`, `TC-1.21-02` |
+| 6 | `test_should_keep_the_code_out_of_reports_errors_and_logs_when_the_code_is_rejected`, `test_should_refuse_role_and_read_no_clipboard_when_start_returns_cf201`, `test_should_refuse_role_and_stop_when_the_status_poll_returns_cf201`, CLI JSON/refused/`CF101` conflict/Agent `CF201`/no-runner/secret tests, existing `test_should_refuse_cf201_when_an_agent_calls_the_login`, `test_should_use_the_five_plain_sentences_when_the_helper_reports` | `TC-1.21-01`, `TC-1.21-02`, `TC-1.21-03`, `TC-1.21-04` |
+| 7 | `test_should_leave_plain_and_code_login_untouched_and_read_no_clipboard_when_clipboard_is_not_used`; existing 1.19 login tests unchanged | `TC-1.21-03` |
+
+**Not verified yet:** the VM run (`TC-1.21-01..03`, UAT Runner T7) and the live User run (`TC-1.21-04`,
+DQ-L1/DQ-L2). No UAT PASS is claimed. Full verifier report: `report-verify-1-21.md`.

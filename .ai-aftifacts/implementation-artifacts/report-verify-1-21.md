@@ -1,0 +1,135 @@
+# Verifier report: Story 1.21 — `celestia login --clipboard`
+
+Verifier: verifier-1-21. Date: 2026-12-17. Worktree `verify-1-21`, branch `verify/1-21`, starting
+commit `b1c1d820` (product `fa2473fb`, spec `b1c1d820`), product diff `fa90f02f..fa2473fb`.
+Scope: T5 (four UAT cases and `tests/uat/test-plan.md` rows) and T6 (independent gates, mutation
+checks, AC audit, spec verification record). No product code, design, schema, config or VM UAT run.
+No product defect found; T7 VM UAT and the live User case remain.
+
+## 1. Gates on the clean tree
+
+Commands in AGENTS section 9 order, from the clean `verify-1-21` tree at `b1c1d820`:
+
+| Command | Exit | Result |
+| --- | --- | --- |
+| `uv run --no-project --with ruff==0.17.3 ruff format --check` | 0 | `1197 files already formatted` |
+| `uv run --no-project --with ruff==0.17.3 ruff check` | 0 | `All checks passed!` |
+| `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` | 0 | `7708 passed in 604.17s (0:10:04)` |
+| `node --test "installer/**/test_*.mjs"` | 0 | `tests 37, pass 37, fail 0` |
+
+The full pytest was rerun after the independent mutant work; the node run was repeated after pytest
+finished and again gave `tests 37, pass 37, fail 0`.
+
+## 2. Gate break in an exported copy
+
+Exported with `git archive b1c1d820` under
+`/private/var/folders/xd/w8tpdq5n1d95h8dtbpdpk7l5nqj3_s/T/opencode/verify-1-21-export` (never the
+verify tree), then restored:
+
+- `runtime/celestia/apps/cli_app.py` appended with `import math` and `x=  1`:
+  `ruff format --check` exit 1, `1 file would be reformatted, 1196 files already formatted`;
+  `ruff check` exit 1, `Found 2 errors` (`I001`, `F401`). Restored: format exit 0 (`1197 files already
+  formatted`), lint exit 0 (`All checks passed!`).
+- `installer/cli.mjs` appended with `syntax error here`: `node --test "installer/**/test_*.mjs"` exit 1,
+  `fail 3`. Restored: exit 0, `tests 37, pass 37, fail 0`.
+- Pytest gate exits 1 under every mutant below (targeted `pytest -q -rf` runs).
+
+The scratch export was removed after the checks.
+
+## 3. Independent mutants (`plan-1-21.md` §6)
+
+Every mutant applied to the exported copy only, always restored from the saved bytes; the verify tree
+never held a mutant. 16 of 16 caught, 0 survived. Test files:
+`test_wait_for_login_code_usecase.py` (U), `test_cli_app.py -k 'clipboard or login_clipboard'` (C),
+`test_login_code_shape.py` (S), `test_macos_clipboard_api.py` (M).
+
+| # | Mutant (file) | Plan | Suite | Failed | Named failures |
+| --- | --- | --- | --- | --- | --- |
+| 1 | baseline ignore dropped (`last_seen = None`; use case) | 6.1 | U | 13 | `test_should_open_the_url_once_and_wait_when_start_returns_pending`, `...send_the_trimmed_new_code_once...`, `...send_the_code_once_when_the_same_clipboard_value_stays`, `...send_the_code_once_when_a_new_value_trims_to_an_already_sent_code`, `...report_not_a_code_once_and_keep_waiting...`, `...report_not_a_code_once_for_each_new_non_code_value...`, `...ignore_a_code_shaped_baseline...`, `...ignore_a_non_code_baseline...`, `...status_poll_ends_the_login[none]`, `[expired]`, `...code_call_answers_none`, `...raise_code_rejected...`, `...status_poll_returns_cf201` |
+| 2a | `last_seen` dedupe dropped (use case) | 6.2 | U | 2 | `test_should_report_not_a_code_once_and_keep_waiting_when_the_new_value_is_not_code_shaped`, `test_should_ignore_a_code_shaped_baseline_and_report_nothing_when_the_login_waits` |
+| 2b | `sent` dedupe dropped (use case) | 6.2 | U | 1 | `test_should_send_the_code_once_when_a_new_value_trims_to_an_already_sent_code` |
+| 3 | opener called every tick (use case) | 6.3 | U | 5 | `test_should_open_the_url_once_and_wait_when_start_returns_pending`, `...send_the_trimmed_new_code_once...`, `...status_poll_ends_the_login[none]`, `[expired]`, `...raise_code_rejected...` |
+| 4 | `open_browser=false` ignored (`open_authorize_url=open_url`; CLI) | 6.4 | C | 1 | `test_should_print_waiting_and_logged_in_when_login_clipboard_reads_a_new_code` |
+| 6a | status poll after clipboard read (use case) | 6.6 | U | 6 | `test_should_open_the_url_once_and_wait_when_start_returns_pending`, `...same_clipboard_value_stays`, `...trims_to_an_already_sent_code`, `...status_poll_ends_the_login[none]`, `[expired]`, `...status_poll_returns_cf201` |
+| 6b | stop only on `expired`, not `none` (use case) | 6.6 | U | 3 | `test_should_ignore_a_non_code_baseline_and_report_nothing_when_the_login_waits`, `...status_poll_ends_the_login[none]`, `...code_call_answers_none` |
+| 7 | shape rule and trim dropped (`code = value`; use case) | 6.7 | U | 4 | `...send_the_trimmed_new_code_once...`, `...trims_to_an_already_sent_code`, `...report_not_a_code_once_and_keep_waiting...`, `...report_not_a_code_once_for_each_new_non_code_value...` |
+| 8a | 512 bound off-by-one (`<= 513`; shape) | 6.8 | S | 1 | `test_should_answer_whether_the_value_has_login_code_shape_when_checked[513-chars]` |
+| 8b | whitespace/control accepted (`return True`; shape) | 6.8 | S | 8 | `...when_checked[internal-space]`, `[internal-newline]`, `[internal-tab]`, `[nul]`, `[escape]`, `[del]`, `[prose]`, `[non-code-text]` |
+| 9a | `pbpaste` timeout dropped (clipboard impl) | 6.9 | M | 1 | `test_should_run_pbpaste_with_a_two_second_timeout_when_the_clipboard_is_read` |
+| 9b | empty/nonzero returned (`return completed.stdout`; impl) | 6.9 | M | 2 | `test_should_return_none_when_the_clipboard_is_empty_or_unreadable[empty]`, `[nonzero]` |
+| 9c | `OSError`/timeout catch dropped (impl) | 6.9 | M | 2 | `test_should_return_none_when_the_clipboard_is_empty_or_unreadable[missing]`, `[timeout]` |
+| 10 | clipboard read before `start` and removed from pending branch (use case) | 6.10 | U | 3 | `test_should_report_logged_in_and_read_no_clipboard_when_start_returns_verified`, `test_should_refuse_role_and_read_no_clipboard_when_start_returns_cf201`, `test_should_propagate_cf601_and_read_no_clipboard_when_the_runner_does_not_answer` |
+| 11 | rejection echoes runner message (`response.message`; use case) | 6.5 | U | 2 | `test_should_raise_code_rejected_and_stop_when_the_code_is_refused_cf612`, `test_should_keep_the_code_out_of_reports_errors_and_logs_when_the_code_is_rejected` |
+| 12 | code printed in a report (`self._report(f"code={code}")`; use case) | 6.5 | U | 7 | `...send_the_trimmed_new_code_once...`, `...report_not_a_code_once_and_keep_waiting...`, `...report_not_a_code_once_for_each_new_non_code_value...`, `...ignore_a_code_shaped_baseline...`, `...code_call_answers_none`, `...raise_code_rejected...`, `...keep_the_code_out_of_reports_errors_and_logs...` |
+
+Counts: 16 mutants, 16 caught, 0 survived. Tested against the exported product at `fa2473fb`.
+
+## 4. AC audit and diff check
+
+Diff `fa90f02f..fa2473fb` touches 12 code/test files plus the builder report:
+`cli_app.py` (`--clipboard` parser/help, `CF101` conflict before `_runner_for`, `_login_clipboard`,
+`main(..., clipboard=None)`), `test_cli_app.py`, auth use-case `__init__.py` export,
+`wait_for_login_code_usecase.py` + test, `login_code_shape.py` + test, `clipboard_api.py`,
+`macos_clipboard_api.py` + test, `timings.py`, `test_timings.py`. No change to `auth_controller.py`,
+`auth_module.py`, `runner_app.py`, `RunnerApi`, `login_command.py`, config schema/`factory.toml`,
+`designs/` or `tests/uat/`. Domain rule imports only `unicodedata`; the use case and clipboard
+implementation import no `logging`. Sentences match the five approved strings exactly. `login_code_shape`
+checks 1–512 after `strip()`, no whitespace and no control/`Cc` character; `MacosClipboardApi` runs
+`pbpaste` with 2 s timeout and returns `None` on empty/nonzero/`OSError`/`SubprocessError`. The design
+rules and `plan-1-21.md` §1 match the code.
+
+| AC | Named unit/CLI tests inspected | UAT cases |
+| --- | --- | --- |
+| 1 start/read login, open URL once, `open_browser` applies, waits | `test_should_open_the_url_once_and_wait_when_start_returns_pending`, `test_should_wait_without_opening_a_url_when_start_returns_pending_with_no_url`, CLI `test_should_open_the_url_once_when_login_clipboard_runs_with_open_browser`, `test_should_print_waiting_and_logged_in_when_login_clipboard_reads_a_new_code` (`opens == []`) | `TC-1.21-01`, `TC-1.21-04` |
+| 2 Copy code: new value once, trimmed code sent, `auth status` verifies, logged in | `test_should_send_the_trimmed_new_code_once_and_report_logged_in_when_the_code_verifies`, `...same_clipboard_value_stays`, `...trims_to_an_already_sent_code`, CLI `...reads_a_new_code` (`child.written`, `statuses == 2`) | `TC-1.21-01`, `TC-1.21-04` |
+| 3 not code-shaped: sends nothing, waits, says so | `test_should_report_not_a_code_once_and_keep_waiting_when_the_new_value_is_not_code_shaped`, `...for_each_new_non_code_value...`, baseline tests, shape table 16 rows | `TC-1.21-02` |
+| 4 rejected code `CF612`: stops, says run again | `test_should_raise_code_rejected_and_stop_when_the_code_is_refused_cf612`, CLI `test_should_refuse_with_code_rejected_and_hide_the_code_when_the_child_refuses_the_code` | `TC-1.21-03` |
+| 5 login ends (`none` or `verified`): stops | `test_should_report_logged_in_and_read_no_clipboard_when_start_returns_verified`, `test_should_stop_with_login_ended_when_the_status_poll_ends_the_login[none/expired]`, `...code_call_answers_none`, CLI already-logged-in + ended tests | `TC-1.21-01`, `TC-1.21-02` |
+| 6 no code/clipboard in outputs/logs/records; four outcomes; Agent `CF201` | `test_should_keep_the_code_out_of_reports_errors_and_logs_when_the_code_is_rejected`, `test_should_refuse_role_and_read_no_clipboard_when_start_returns_cf201`, `...status_poll_returns_cf201`, `test_should_use_the_five_plain_sentences_when_the_helper_reports`, CLI rejection/json/`CF101`/Agent/no-runner/secret tests, existing `test_should_refuse_cf201_when_an_agent_calls_the_login` | `TC-1.21-01`..`04` |
+| 7 `--clipboard` unused or VM: `--code` works without clipboard/file | `test_should_leave_plain_and_code_login_untouched_and_read_no_clipboard_when_clipboard_is_not_used` (plain + `--code`, `reads == 0`), existing 1.19 login tests | `TC-1.21-03` Part C |
+
+No gap found against AC 1–7. Observations, not defects: `WaitForLoginCodeUseCase.__init__` accepts the
+approved `monotonic` parameter but the loop has no local timeout and never uses it (spec §Implementation
+notes records this; plan §1 fixes the runner's `login_timeout_min` as the only bound); six-parameter
+constructor and string `action`/`state` values are plan-fixed / existing contract. No product edit made.
+
+## 5. UAT cases and test-plan (T5)
+
+Written under `tests/uat/testcases/`:
+
+- `TC-1.21-01-click-once-login.md` — Critical, VM runnable, NOT RUN: baseline `old-code` ignored, one
+  new `"  example-code-21\n"` sent once trimmed through `control.login code`, `open_browser = true`
+  opens once through stand-in `open`, exact two-sentence stdout `Waiting for you to click Copy code…` /
+  `Claude Code is logged in.`, exit 0, `login.json` gone, secret absent from outputs/logs/records, URL
+  redacted in evidence.
+- `TC-1.21-02-non-code-and-login-ended.md` — High, VM runnable, NOT RUN. Part A: repeated `not a code`
+  value prints `The clipboard value is not a code; still waiting.` once, sends no code, cancels to
+  `The login ended.` exit 3. Part B: lowered `login_timeout_min = 1`, no code, expires, exact two lines
+  `Waiting for you to click Copy code…` / `The login ended.`, exit 3, child and login file gone.
+- `TC-1.21-03-rejected-code-agent-refusal-and-code-path.md` — High, VM runnable, NOT RUN. Part A:
+  rejecting stand-in `claude` (same four behaviours plus refusal) with `wrong-code-21` → stop once, exit
+  3, exact `Waiting for you to click Copy code…` / ``The code was rejected; run `celestia login
+  --clipboard` again.``, no runner message, code hidden. Part B: registered `lab-1-dev`/`dev` session pid
+  is the invoking shell → `CF201`, exit 3, `Your Role cannot use this command`, zero clipboard reads, no
+  open, no login file. Part C: plain `login` pending then `login --code paste-code-21 --json` with
+  `PATH` set to an empty directory (no `pbpaste`), exit 0, verified, no clipboard read, no login file.
+- `TC-1.21-04-live-copy-code.md` — High, live for the User, BLOCKED: real Claude Code 2.1.308, real host
+  browser opened by `open_browser = true`, real `pbpaste`, run-owned `$HOME/.celestia/uat-cf21`; User
+  clicks Copy code once, records DQ-L1 (code shape properties only) and DQ-L2 (wrong-code child
+  behaviour) without recording the code; never copied to evidence.
+
+`tests/uat/test-plan.md`: added the 1.21 harness-gate row (runnable 01–03 with stand-ins and seeded
+registered shell; BLOCKED for 04), four index rows (01–03 `NOT RUN`, 04 BLOCKED for the User) and the
+1.21 notes bullet. All four cases use `$PROJECT_ROOT`/`$RUN_DIR` (no machine paths), two-space GWT hard
+breaks, redacted evidence, and `sh -n` syntax checks passed on every bash block. Host tool check only;
+no VM started and no UAT run made.
+
+## 6. Spec and commit
+
+Story spec `.ai-aftifacts/implementation-artifacts/spec-1-21-login-clipboard.md` `## Verification` now
+records the independent gates, gate break, 16 mutants, AC→test table and the NOT RUN/BLOCKED UAT state;
+it claims no UAT PASS. Verifier commit on `verify/1-21` includes the four cases, `test-plan.md`, spec
+verification and this report; no product file changed. No push or merge.
+
+**Remaining:** T7 UAT Runner run `TC-1.21-01..03` on VM `factory-lab` in fresh run folder; T8 records
+observed verdicts and case results; `TC-1.21-04` stays BLOCKED for the User's live run (DQ-L1/DQ-L2).
