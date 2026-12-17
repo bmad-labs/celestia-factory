@@ -3,8 +3,9 @@
 Proves Story 1.19 acceptance criterion 4: a login not finished in time, or cancelled, ends its child and
 clears `registry/login.json`; `start` still answers `CF612`.
 
-**Status**: NOT RUN on the round-2 build `fcb88d43`. The earlier VM run `2026-11-10-01` covered this
-case on the first build; this build changed the deadline timer and cancel paths.
+**Status**: PASS 2026-12-17 (VM run `tests/uat/run/2026-12-17-03/`, round-2 build `fcb88d43`). The earlier
+VM run `2026-11-10-01` covered this case on the first build; this build changed the deadline timer and
+cancel paths.
 
 **Host / environment**: the VM `factory-lab`. The real `build_runner` and `celestia` CLI from a scratch
 `runtime/` copy, and a stand-in `claude` at `$CELESTIA_ROOT/tools/claude/2.1.308/claude` whose `auth login`

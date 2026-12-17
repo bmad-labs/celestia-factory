@@ -4,9 +4,9 @@ Proves Story 1.19 acceptance criterion 2 on a real runner: `celestia login` prin
 `celestia login --code <code>` feeds it to the waiting child, `claude auth status` answers logged in, and
 `registry/login.json` is gone.
 
-**Status**: NOT RUN on the round-2 build `fcb88d43`. The earlier VM run `2026-11-10-02` was on the first
-build and found defect D2 (`PermissionError` in `stop()` when the child had already ended); fixed before
-this run.
+**Status**: PASS 2026-12-17 (VM run `tests/uat/run/2026-12-17-03/`, round-2 build `fcb88d43`). The earlier
+VM run `2026-11-10-02` was on the first build and found defect D2 (`PermissionError` in `stop()` when the
+child had already ended); fixed before this run.
 
 **Host / environment**: the VM `factory-lab`. The real `build_runner`, the real `celestia` CLI and a
 stand-in `claude` at `$CELESTIA_ROOT/tools/claude/2.1.308/claude`, where `$CELESTIA_ROOT` is the run-owned
