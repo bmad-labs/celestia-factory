@@ -1,0 +1,59 @@
+### setup
+budget_usd_per_day = 20                       # required; list-price USD (NFR-3, AD-13)
+claude_code_version = "2.1.308"               # pinned; start refuses on drift (CF605)
+login_timeout_min = 10                        # a pending Claude Code login stops after this (FR-39, AD-25)
+open_browser = false                           # celestia login opens the sign-in URL; set false on a VM (FR-39)
+2.1.308 (Claude Code)
+  0s: not yet
+met after 2s (attempt 2): /Users/admin/celestia-factory/tests/uat/run/2026-12-17-03/cfuat-19/home/bin/celestia status
+### preconditions
+Running. No Agent runs yet.
+Budget used today: 0 %. No health problem.
+No question for you.
+pre_status_exit=0
+pre_no_login_json_exit=0
+pre_standin_exec_exit=0
+2.1.308 (Claude Code)
+standin_version_exit=0
+### when: celestia login --json
+{"status": "ok", "code": "CF000", "message": "Sign in at the URL, then run: celestia login --code <code>", "data": {"state": "pending", "url": "https://claude.com/cai/oauth/authorize?<redacted>"}}
+login_pipe_exit=0
+### then: state pending and redacted authorize URL
+pending-url-ok
+pending_check_exit=0
+### observe: registry/login.json mode and keys (never copied raw)
+login_file_observe_exit=0
+login_json_mode=600
+keys=['deadline', 'started_at', 'state', 'url']
+state=pending
+has_authorize_url=True
+no_control=True
+login-file-mode-keys-ok
+### when: celestia login --code example-code --json
+{"status": "ok", "code": "CF000", "message": "Claude Code is logged in.", "data": {"state": "verified"}}
+code_pipe_exit=0
+### then: answer is ok with state verified
+verified-ok
+verified_check_exit=0
+### and: claude auth status read again after the code, loggedIn: true
+auth status loggedIn=false
+auth login start
+auth login code=example-code
+auth status loggedIn=true
+status-after-code-ok
+status_after_code_check_exit=0
+### and: registry/login.json is gone and the login child ended
+login_json_gone_exit=0
+pgrep_exit=1 (1=no child)
+evidence_login_json_count=0
+### when: celestia start <blueprint>
+{"status": "refused", "code": "CF604", "message": "keychain item celestia.acme-uat.app-key is missing"}
+start_pipe_exit=0
+start_status=refused
+start_code=CF604
+start_message=keychain item celestia.acme-uat.app-key is missing
+past-login-gate-ok
+start_check_exit=0
+runner-log
+sessions.json absent
+### done

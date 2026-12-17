@@ -1,17 +1,17 @@
 ### attempt 1
-url=https://claude.com/cai/oauth/authorize?code=true&client_id=cfuat-standin&state=cfuat-standin
+url=<redacted-authorize-url>
 status=AuthStatus(logged_in=True, method='oauth')
 pid=2625 poll_before_stop=None
 stop raised PermissionError errno=1: [Errno 1] Operation not permitted
 poll_after_stop=0
 ### attempt 2
-url=https://claude.com/cai/oauth/authorize?code=true&client_id=cfuat-standin&state=cfuat-standin
+url=<redacted-authorize-url>
 status=AuthStatus(logged_in=True, method='oauth')
 pid=2629 poll_before_stop=None
 stop raised PermissionError errno=1: [Errno 1] Operation not permitted
 poll_after_stop=0
 ### attempt 3
-url=https://claude.com/cai/oauth/authorize?code=true&client_id=cfuat-standin&state=cfuat-standin
+url=<redacted-authorize-url>
 status=AuthStatus(logged_in=True, method='oauth')
 pid=2633 poll_before_stop=None
 stop raised PermissionError errno=1: [Errno 1] Operation not permitted

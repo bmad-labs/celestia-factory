@@ -1,0 +1,1 @@
+{"status": "ok", "code": "CF000", "message": "The login was cancelled.", "data": {"state": "none"}}

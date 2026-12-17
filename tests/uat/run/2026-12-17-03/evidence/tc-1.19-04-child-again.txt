@@ -1,0 +1,1 @@
+2437 python3 /Users/admin/celestia-factory/tests/uat/run/2026-12-17-03/cfuat-19/tools/claude/2.1.308/claude auth login
