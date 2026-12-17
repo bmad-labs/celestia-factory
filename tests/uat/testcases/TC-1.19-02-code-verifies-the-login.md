@@ -19,13 +19,14 @@ The last `When` (a start after the login) needs the `TC-1.19-01` setup; the logi
 runner alone.
 
 **Variables and redaction**: `$PROJECT_ROOT` is the Factory checkout, `$RUN_DIR` is this run's folder,
-`$FACTORY_HOME="$CELESTIA_ROOT/home"`, `$RUNTIME_DIR="$CELESTIA_ROOT/runtime"`, `$PRODUCT_ROOT="$RUN_DIR/product"` and
+`$CELESTIA_ROOT="$RUN_DIR/cfuat-19"`, `$FACTORY_HOME="$CELESTIA_ROOT/home"`,
+`$RUNTIME_DIR="$CELESTIA_ROOT/runtime"`, `$PRODUCT_ROOT="$RUN_DIR/product"` and
 `$CFUAT19_STATE="$CELESTIA_ROOT/state"`. Both the runner and the CLI run from `$RUNTIME_DIR`, a copy of
 `$PROJECT_ROOT/runtime` with the six required keys, `open_browser = false`, a `quality.toml` and the guest
-config. The stand-in's four behaviours are listed above; the earlier run's script is
-`tests/uat/run/2026-11-10-02/standin-02-claude.py`. Any answer saved to evidence is redacted before `tee`
-with `sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#'`; `registry/login.json` is checked by mode and
-keys, never copied raw.
+config. The stand-in's four behaviours are listed above; its script is
+`$PROJECT_ROOT/tests/uat/run/2026-11-10-02/standin-02-claude.py`. Any answer saved to evidence is redacted
+before `tee` with `sed -E 's#(oauth/authorize)[^ ",]*#\1?<redacted>#'`; `registry/login.json` is checked by
+mode and keys, never copied raw.
 
 ## Preconditions
 
@@ -44,7 +45,7 @@ keys, never copied raw.
 **When** the User runs `celestia login`  
 ```bash
 "$FACTORY_HOME/bin/celestia" login --json \
-  | sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' \
+  | sed -E 's#(oauth/authorize)[^ ",]*#\1?<redacted>#' \
   | tee "$RUN_DIR/evidence/tc-1.19-02-login-ok.txt"
 ```  
 **Then** the answer holds `state: pending` and the redacted authorize URL  
@@ -62,8 +63,47 @@ keys, never copied raw.
   — verify: `test ! -e "$FACTORY_HOME/registry/login.json"`; `pgrep -f "claude auth login"` finds nothing; the login file was never copied into evidence  
 **When** the User runs `celestia start <blueprint>`  
 **Then** the start goes past the login gate: it does not answer `CF612` (with no App key in this scratch home it next refuses `CF604`; with the guest App key it launches the shared Agents)  
-  — verify: `"$FACTORY_HOME/bin/celestia" start "$PRODUCT_ROOT/blueprint" --json | sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' | tee "$RUN_DIR/evidence/tc-1.19-02-start.txt"` prints a code other than `CF612` and no `not logged in` message; in `$RUN_DIR/evidence/tc-1.19-02-start.txt` `code != "CF612"`  
+  — verify: `cd "$PRODUCT_ROOT" && "$FACTORY_HOME/bin/celestia" start "$PRODUCT_ROOT/blueprint" --json | sed -E 's#(oauth/authorize)[^ ",]*#\1?<redacted>#' | tee "$RUN_DIR/evidence/tc-1.19-02-start.txt"` prints a code other than `CF612` and no `not logged in` message; in `$RUN_DIR/evidence/tc-1.19-02-start.txt` `code != "CF612"`  
   — evidence: `evidence/tc-1.19-02-login-ok.txt`, `-code.txt`, `-start.txt`
+
+**Setup** (run once per run, after the plan's own Setup commands):
+```bash
+export CELESTIA_ROOT="$RUN_DIR/cfuat-19"
+export FACTORY_HOME="$CELESTIA_ROOT/home"
+export RUNTIME_DIR="$CELESTIA_ROOT/runtime"
+export PRODUCT_ROOT="$RUN_DIR/product"
+export CFUAT19_STATE="$CELESTIA_ROOT/state"
+mkdir -p "$FACTORY_HOME/bin" "$CFUAT19_STATE" "$CELESTIA_ROOT/tools/claude/2.1.308"
+cp "$PROJECT_ROOT/tests/uat/run/2026-11-10-02/standin-02-claude.py" \
+  "$CELESTIA_ROOT/tools/claude/2.1.308/claude"
+chmod 755 "$CELESTIA_ROOT/tools/claude/2.1.308/claude"
+cp -R "$PROJECT_ROOT/runtime" "$RUNTIME_DIR"
+cp "$PROJECT_ROOT/installer/presets/node/quality.toml" "$RUNTIME_DIR/config/quality.toml"
+sed -i '' \
+  -e 's|^budget_usd_per_day = ""|budget_usd_per_day = 20|' \
+  -e "s|^user_priorities_path = \"\"|user_priorities_path = \"$PRODUCT_ROOT/priorities.md\"|" \
+  -e 's|^user_github_login = ""|user_github_login = "acme"|' \
+  -e 's|^github_app_id = ""|github_app_id = 1|' \
+  -e 's|^github_installation_id = ""|github_installation_id = 1|' \
+  -e 's|^board_project_number = ""|board_project_number = 1|' \
+  -e 's|^open_browser = true|open_browser = false|' \
+  "$RUNTIME_DIR/config/factory.toml"
+mkdir -p "$PRODUCT_ROOT/blueprint"/{intent,prds,architecture/designs}
+printf '# Intent\n' > "$PRODUCT_ROOT/blueprint/intent/intent.md"
+printf '# PRD\n' > "$PRODUCT_ROOT/blueprint/prds/prd.md"
+printf '# Architecture\n' > "$PRODUCT_ROOT/blueprint/architecture/architecture.md"
+printf '# Technical design\n' > "$PRODUCT_ROOT/blueprint/architecture/designs/design.md"
+git -C "$PRODUCT_ROOT" init -q -b main
+git -C "$PRODUCT_ROOT" -c user.email=uat@example.test -c user.name=uat add -A
+git -C "$PRODUCT_ROOT" -c user.email=uat@example.test -c user.name=uat commit -qm "seed the Blueprint"
+printf '#!/bin/sh\nexec %s run --no-project %s "$@"\n' "$(command -v uv)" \
+  "$RUNTIME_DIR/celestia/apps/cli_app.py" > "$FACTORY_HOME/bin/celestia"
+chmod 755 "$FACTORY_HOME/bin/celestia"
+uv run --no-project "$RUNTIME_DIR/celestia/apps/runner_app.py" \
+  --home "$FACTORY_HOME" --repo acme/uat > "$RUN_DIR/evidence/runner.log" 2>&1 &
+tmux -L celestia has-session -t factory 2>/dev/null || tmux -L celestia new-session -d -s factory -n runner-log
+"$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 30 1 -- "$FACTORY_HOME/bin/celestia" status
+```
 
 **Cleanup**:
 ```bash

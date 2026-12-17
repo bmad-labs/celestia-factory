@@ -289,11 +289,30 @@ smaller subsets named in the report):**
 `report-verify-1-19.md`. AC 3's "no port forwarded" has no unit test that goes red when a listener is
 added (VG5 low); it stays with the User's live run of `TC-1.19-03`.
 
-**UAT cases and evidence (verifier-owned changes, not a UAT result):** the four real authorize URLs in
-`tests/uat/run/2026-11-10-01/evidence/` are redacted in a new commit (no history rewrite); `TC-1.19-01`
-redacts before `tee` and checks `login.json` by mode and keys; `TC-1.19-03` uses the run-owned
-`$FACTORY_HOME` and no machine paths; `TC-1.19-04` quotes ``No login waits; run `celestia login` first``;
-all four cases have two-space GWT lines, own scratch homes, redacted evidence, cleanup that keeps
-`$RUN_DIR/evidence/`, and pass the plan status as NOT RUN on `fcb88d43` (03 BLOCKED for the User). No VM
-run was made for this verification.
+**UAT cases and evidence (verifier-owned changes, not a UAT result):** all 13 files in
+`tests/uat/run/2026-11-10-01/evidence/` redact every authorize URL (the four real URLs and the nine
+stand-in fixture URLs) to `<redacted-authorize-url>` in a new commit (no history rewrite); no
+`oauth/authorize`, `client_id=` or `code_challenge=` remains and the JSON files parse; `TC-1.19-01`
+redacts before `tee` and checks `login.json` by mode and keys; `TC-1.19-02`/`TC-1.19-04` define their
+run-owned variables and include Setup blocks; `TC-1.19-03` uses the run-owned `$FACTORY_HOME` and no
+machine paths; `TC-1.19-04` quotes ``No login waits; run `celestia login` first``; all four cases
+redact with `sed -E 's#(oauth/authorize)[^ ",]*#\1?<redacted>#'`, have two-space GWT lines, own scratch
+homes, cleanup that keeps `$RUN_DIR/evidence/`, and pass the plan status as NOT RUN on `fcb88d43` (03
+BLOCKED for the User). Next run folder: `tests/uat/run/2026-12-17-03/`. No VM run was made for this
+verification.
+
+**Follow-up pass (same commit `fcb88d43`, fresh export):**
+- Gates re-run: `ruff format --check` 1188 files already formatted; `ruff check` all checks passed;
+  `pytest` 7620 passed in 579.90s (0:09:39); `node --test "installer/**/test_*.mjs"` 37 passed, 0 failed.
+- Design checks at `fcb88d43` (X1–X6 rows are on `chore/close-epic-1`, not this worktree; no generated
+  file edited): `check_api.py` 49 methods, 291 negative cases, 0 problems; `check_data.py` 12 examples,
+  67 negative cases, 0 problems; `check_settings.py` 2 files, 0 problems; `check_hooks_negative.py`
+  14 negative cases, 0 wrongly accepted; `check_states.py` 25/4/5 edges matched; `render_api.py --check`
+  (49 methods) and `render_records.py --check` (44) idempotent.
+- Independent mutants in a fresh `git archive fcb88d43` scratch copy: 8 of 8 caught (0 survived) — CF612
+  start gate removed (1 failed, incl. `test_should_refuse_cf612_and_send_no_other_command_when_claude_code_is_not_logged_in`);
+  launch refusal `reveal_url` branch removed (3 failed); `expire()` no-op (7 failed, 28 passed);
+  ended-child refused-code `_clear()` removed (2 failed, 32 passed); CF211 guard disabled (10 failed);
+  `_begin` logs the URL (1 failed, 33 passed); no-op `RequireLoginHandler` (2 failed, incl. runner wiring
+  test); launch handler `reveal_url=True` (1 failed). Scratch copy removed.
 

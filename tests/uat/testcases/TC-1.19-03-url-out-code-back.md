@@ -20,7 +20,7 @@ the VM except the URL text the User reads and the code the User types.
 `$FACTORY_HOME="$HOME/.celestia/uat-cf19"`, `$CELESTIA_ROOT="$HOME/.celestia"`,
 `$RUNTIME_DIR="$RUN_DIR/runtime"`. Run the case in one guest shell (for example an interactive
 `tart-box ssh` session) after the plan's Setup. Any saved answer is redacted before `tee` with
-`sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#'`; `registry/login.json` is never copied into evidence.
+`sed -E 's#(oauth/authorize)[^ ",]*#\1?<redacted>#'`; `registry/login.json` is never copied into evidence.
 
 ## Preconditions
 
@@ -40,7 +40,7 @@ the VM except the URL text the User reads and the code the User types.
 **When** the User runs `celestia login` in the guest  
 ```bash
 "$FACTORY_HOME/bin/celestia" login --json \
-  | sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' \
+  | sed -E 's#(oauth/authorize)[^ ",]*#\1?<redacted>#' \
   | tee "$RUN_DIR/evidence/tc-1.19-03-guest-login.txt"
 ```  
 **Then** it prints the redacted authorize URL and does not try to open a browser in the guest  
