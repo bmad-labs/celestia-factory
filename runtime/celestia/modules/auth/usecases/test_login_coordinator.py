@@ -28,8 +28,11 @@ class StubConfig:
 
     def __init__(self, timeout_min: int = 10) -> None:
         self.timeout_min = timeout_min
+        self.error: FactoryError | None = None
 
     def load(self):
+        if self.error is not None:
+            raise self.error
         return SimpleNamespace(
             factory=SimpleNamespace(claude_code_version=PIN, login_timeout_min=self.timeout_min)
         )
@@ -49,7 +52,10 @@ class Clock:
 def _target(tmp_path, auth: FakeAuth | None = None, timeout_min: int = 10):
     clock = Clock()
     target = LoginCoordinator(
-        StubConfig(timeout_min), auth or FakeAuth(logged_in=False), tmp_path / "registry/login.json", clock
+        StubConfig(timeout_min),
+        auth or FakeAuth(logged_in=False),
+        tmp_path / "registry/login.json",
+        clock,
     )
     return target, clock, tmp_path / "registry/login.json"
 
@@ -542,17 +548,14 @@ def test_should_stop_the_child_when_the_timer_finds_it_ended(tmp_path):
     assert not login_file.exists()
 
 
-class BrokenConfig:
-    def load(self):
-        raise FactoryError(ErrorCode.INPUT_INVALID, "factory.toml is not valid")
-
-
 def test_should_cancel_the_login_when_factory_toml_is_broken(tmp_path):
     # Arrange
     auth = FakeAuth(logged_in=False)
-    target, _clock, login_file = _target(tmp_path, auth)
+    config = StubConfig()
+    login_file = tmp_path / "registry/login.json"
+    target = LoginCoordinator(config, auth, login_file, Clock())
     target.execute(LoginRequest("start"))
-    target._config = BrokenConfig()
+    config.error = FactoryError(ErrorCode.INPUT_INVALID, "factory.toml is not valid")
 
     # Act
     presenter = target.execute(LoginRequest("cancel"))
@@ -590,3 +593,40 @@ def test_should_answer_verified_when_a_code_arrives_after_the_login_succeeded(tm
     assert presenter.state is LoginState.VERIFIED
     assert "logged in" in presenter.message
     assert auth.starts == 0
+
+
+@pytest.mark.parametrize("content", ["{not json", "[]", '{"url": 3}'], ids=["broken", "array", "shape"])
+def test_should_clear_an_unusable_login_file_when_the_timer_runs(tmp_path, content):
+    # Arrange
+    target, _clock, login_file = _target(tmp_path)
+    login_file.parent.mkdir(parents=True)
+    login_file.write_text(content, encoding="utf-8")
+
+    # Act
+    target.expire()
+
+    # Assert
+    assert not login_file.exists()
+
+
+@pytest.mark.parametrize("ending", ["deadline", "cancel"])
+def test_should_begin_a_new_login_naming_the_new_url_when_start_runs_after_the_login_ended(tmp_path, ending):
+    # Arrange
+    auth = FakeAuth(logged_in=False)
+    target, clock, _login_file = _target(tmp_path, auth)
+    target.execute(LoginRequest("start"))
+    if ending == "deadline":
+        clock.advance(timedelta(minutes=10))
+        target.expire()
+    else:
+        target.execute(LoginRequest("cancel"))
+
+    # Act
+    act = lambda: target.require_login(reveal_url=True)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.LOGIN_REQUIRED
+    assert URL in raised.value.message
+    assert auth.starts == 2

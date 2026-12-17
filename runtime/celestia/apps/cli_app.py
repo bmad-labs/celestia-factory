@@ -458,7 +458,7 @@ def _auth_command(
     if response.error_code is ErrorCode.RUNNER_UNAVAILABLE:
         if response.message != RUNNER_NOT_RUNNING:
             # The runner listens but is slow: the call may still finish, so `celestia start` would mislead.
-            message = f"{response.message}. Run `celestia auth` to see whether the login finished."
+            message = f"{response.message}. Run `celestia auth` to see the login state."
             return Response.failure(ErrorCode.RUNNER_UNAVAILABLE, message), message
         message = "The Factory runner is not running; run `celestia start`, then run `celestia login` again."
         return Response.failure(ErrorCode.RUNNER_UNAVAILABLE, message), message

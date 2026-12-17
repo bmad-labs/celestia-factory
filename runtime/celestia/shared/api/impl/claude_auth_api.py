@@ -31,6 +31,10 @@ AUTHORIZE_URL = re.compile(r"https://claude\.com/cai/oauth/authorize[^\s\x00-\x1
 # The URL ends a sentence, so a trailing full stop is not part of it.
 URL_TRAILING = ".,;)"
 READ_POLL_SECONDS = 0.2
+URL_SETTLE = timedelta(seconds=0.2)
+# The tail of the child's output that a refusal can name; it bounds the memory a chatty child can use.
+PRINTED_LIMIT_BYTES = 16384
+PUMP_READS = 16
 
 
 class ClaudeAuthProcessApi:
@@ -110,7 +114,9 @@ class ClaudeAuthProcessApi:
         child = PtyLoginChild(process, master)
         read_timeout = min(timeout, self._url_timeout)
         url = _authorize_url(master, read_timeout)
-        if url is None:
+        # A URL with no live child behind it is a dead sign-in: the code would reach nobody. A child that
+        # prints the URL and then ends is still running at the instant the URL is read, so it gets a moment.
+        if url is None or child.wait_for_end(URL_SETTLE):
             child.stop()
             raise FactoryError(
                 ErrorCode.UNKNOWN,
@@ -134,6 +140,7 @@ class PtyLoginChild:
     def __init__(self, process: subprocess.Popen[bytes], master: int) -> None:
         self._process = process
         self._master: int | None = master
+        self._printed = b""
 
     def write(self, text: str) -> None:
         if self._master is None:
@@ -145,16 +152,45 @@ class PtyLoginChild:
         return self._process.poll() is None
 
     def output(self) -> str:
-        if self._master is None:
-            return ""
-        return _drain(self._master)
+        self._pump(0.0)
+        text, self._printed = self._printed, b""
+        return text.decode("utf-8", "replace")
 
     def wait_for_end(self, timeout: timedelta) -> bool:
-        try:
-            self._process.wait(timeout=timeout.total_seconds())
-        except subprocess.TimeoutExpired:
-            return False
+        """Wait for the end while reading the terminal.
+
+        macOS drops the output nobody has read when the child's last slave descriptor closes, so what the
+        child printed before it ended is kept here, as it arrives, for `output()`.
+        """
+        deadline = time.monotonic() + timeout.total_seconds()
+        while self._process.poll() is None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return False
+            self._pump(min(READ_POLL_SECONDS, remaining))
+        self._pump(0.0)
         return True
+
+    def _pump(self, wait: float) -> None:
+        """Keep the tail of what the terminal holds; sleep `wait` s when it holds nothing or has ended.
+
+        One call reads at most `PUMP_READS` chunks, so a child that never stops printing cannot hold it.
+        """
+        if self._master is None:
+            time.sleep(wait)
+            return
+        try:
+            for index in range(PUMP_READS):
+                ready, _written, _failed = select.select([self._master], [], [], wait if index == 0 else 0)
+                if not ready:
+                    return
+                chunk = os.read(self._master, 4096)
+                if not chunk:
+                    time.sleep(wait)
+                    return
+                self._printed = (self._printed + chunk)[-PRINTED_LIMIT_BYTES:]
+        except OSError:
+            time.sleep(wait)
 
     def stop(self) -> None:
         master, self._master = self._master, None
@@ -170,21 +206,6 @@ class PtyLoginChild:
             _signal(self._process, signal.SIGKILL)
             with contextlib.suppress(subprocess.TimeoutExpired):
                 self._process.wait(timeout=LOGIN_STOP_TIMEOUT.total_seconds())
-
-
-def _drain(master: int) -> str:
-    """Everything the terminal holds now, without waiting for more."""
-    chunks: list[bytes] = []
-    while True:
-        try:
-            ready, _written, _failed = select.select([master], [], [], 0)
-            chunk = os.read(master, 4096) if ready else b""
-        except OSError:
-            break
-        if not chunk:
-            break
-        chunks.append(chunk)
-    return b"".join(chunks).decode("utf-8", "replace")
 
 
 def _signal(process: subprocess.Popen[bytes], number: int) -> None:

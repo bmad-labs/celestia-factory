@@ -887,11 +887,8 @@ def test_should_not_retry_when_the_pane_is_alive(tmp_path, config):
 
 def test_should_refuse_cf612_and_open_no_pane_when_claude_code_is_not_logged_in(tmp_path, config):
     # Arrange
-    launcher = Launcher(
-        tmp_path,
-        config,
-        login=FakeLoginGate(error=FactoryError(ErrorCode.LOGIN_REQUIRED, "Claude Code is not logged in.")),
-    )
+    gate = FakeLoginGate(error=FactoryError(ErrorCode.LOGIN_REQUIRED, "Claude Code is not logged in."))
+    launcher = Launcher(tmp_path, config, login=gate)
 
     # Act
     act = lambda: launcher.target.execute(_command(launcher.home))
@@ -902,3 +899,5 @@ def test_should_refuse_cf612_and_open_no_pane_when_claude_code_is_not_logged_in(
     assert raised.value.error_code is ErrorCode.LOGIN_REQUIRED
     assert launcher.opened == []
     assert launcher.run.argvs == []
+    # A launch refusal reaches logs, records and an Agent's inbox, so its gate never names the URL.
+    assert (gate.calls, gate.revealed) == (1, False)
