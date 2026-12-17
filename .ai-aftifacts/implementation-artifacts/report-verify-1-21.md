@@ -131,8 +131,9 @@ records the independent gates, gate break, 16 mutants, AC→test table and the N
 it claims no UAT PASS. Verifier commit on `verify/1-21` includes the four cases, `test-plan.md`, spec
 verification and this report; no product file changed. No push or merge.
 
-**Remaining:** T7 UAT Runner run `TC-1.21-01..03` on VM `factory-lab` in fresh run folder; T8 records
-observed verdicts and case results; `TC-1.21-04` stays BLOCKED for the User's live run (DQ-L1/DQ-L2).
+**Remaining (superseded by the review-round-1 fix addendum below):** T7 UAT Runner run `TC-1.21-01..03`
+on VM `factory-lab` in fresh run folder; T8 records observed verdicts and case results; `TC-1.21-04` stays
+BLOCKED for the User's live run (DQ-L1/DQ-L2).
 
 ## Addendum 2026-12-17: case fix after UAT run 2026-12-17-04
 
@@ -155,4 +156,95 @@ stopped on a case defect, not a product defect:
   `TC-1.21-04` 3 blocks, 0 syntax errors; GWT two-space breaks intact.
 - No VM start and no UAT run made during this fix; no product edit. `test-plan.md` index rows stay
   NOT RUN for `TC-1.21-01..03` and BLOCKED for `TC-1.21-04` before the fresh rerun in
-  `tests/uat/run/2026-12-17-05/`; no UAT PASS is recorded here.
+  `tests/uat/run/2026-12-17-05/`; no UAT PASS is recorded here. (Corrected by the review-round-1 addendum
+  below: this review missed the unexecuted stderr/grep assertions found as BH4/F4/F5.)
+
+## Addendum 2026-12-17: review round 1 fix verification (product `e27a3b87`, branch head `24f471c5`)
+
+Verifier: verifier-1-21 fix round (fresh session; took over `verify-1-21`). Branch `verify/1-21`
+fast-forwarded `56322244..24f471c5` with `git merge --ff-only feat/1-21-login-clipboard`. Product fix is
+`e27a3b87`; `24f471c5` changes only `report-build-1-21-fix1.md`, and product code equals `e27a3b87`.
+Verifier edits only docs/UAT cases; no product code edit, VM use, UAT run, push or merge. Leader applied
+design clauses C1–C6 for decisions #20/#21; no product defect found against them.
+
+### Gates on the clean `verify-1-21` tree (AGENTS section 9 order)
+
+| Command | Exit | Result |
+| --- | --- | --- |
+| `uv run --no-project --with ruff==0.17.3 ruff format --check` | 0 | `1197 files already formatted` |
+| `uv run --no-project --with ruff==0.17.3 ruff check` | 0 | `All checks passed!` |
+| `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` | 0 | `7739 passed in 570.08s (0:09:30)` |
+| `node --test "installer/**/test_*.mjs"` | 0 | `tests 37, pass 37, fail 0` |
+
+### Independent mutants (`git archive 24f471c5` export, never the verify tree)
+
+Each mutant ran against targeted pytest tests in the exported copy only, was restored from saved bytes,
+and the scratch export was removed. **21 attempted, 20 caught, 1 non-behavioral survivor.** Test-file keys:
+`U` = `test_wait_for_login_code_usecase.py`, `C` = `test_cli_app.py`, `S` = `test_login_code_shape.py`,
+`M` = `test_macos_clipboard_api.py`, `L` = `test_login_command.py`.
+
+| Row | Mutant | Result | Named failures |
+| --- | --- | --- | --- |
+| R1 | drop `Sign in at` fallback print (C) | caught, 4 failed | `test_should_print_the_sign_in_url_waiting_and_logged_in_when_login_clipboard_reads_a_new_code`, `test_should_print_login_ended_and_exit_three_when_login_clipboard_sees_the_login_end`, `test_should_read_the_clipboard_through_the_default_macos_api_when_no_clipboard_is_passed`, `test_should_use_a_falsey_injected_clipboard_when_one_is_passed` |
+| R1 | `open_url` ignores nonzero exit (L) | caught, 1 failed | `test_should_answer_false_when_open_exits_nonzero` |
+| R1 | ignore `open_browser=false` (C) | caught, 3 failed | `test_should_print_the_sign_in_url_waiting_and_logged_in_when_login_clipboard_reads_a_new_code`, `test_should_print_the_sign_in_url_and_open_nothing_when_open_browser_is_false`, `test_should_print_login_ended_and_exit_three_when_login_clipboard_sees_the_login_end` |
+| R2 | drop permanent baseline skip (U) | caught, 2 failed | `test_should_never_send_the_baseline_code_again_when_the_clipboard_changes_away_and_back`, `test_should_never_send_a_whitespace_variant_of_the_baseline_code_when_the_clipboard_changes` |
+| R3 | no unreadable-baseline retry (U) | caught, 2 failed | `test_should_retry_an_unreadable_baseline_and_ignore_the_first_readable_value_as_baseline`, `test_should_check_status_on_the_fifth_unreadable_baseline_retry_and_stop_when_the_login_ends` |
+| R3 | drop 5th baseline-retry status check (U) | caught, 1 failed | `test_should_check_status_on_the_fifth_unreadable_baseline_retry_and_stop_when_the_login_ends` |
+| R3 | empty treated as unreadable `None` (M) | caught, 1 failed | `test_should_return_empty_text_when_pbpaste_answers_empty` |
+| R4 | drop CF601 mapping in clipboard path (C) | caught, 2 failed | `test_should_exit_one_with_cf601_and_read_no_clipboard_when_login_clipboard_runs_with_no_runner`, `test_should_exit_one_with_cf601_auth_guidance_and_read_no_clipboard_when_the_clipboard_runner_is_slow` |
+| R4 | drop slow-runner `celestia auth` suffix (C) | caught, 1 failed | `test_should_exit_one_with_cf601_auth_guidance_and_read_no_clipboard_when_the_clipboard_runner_is_slow` |
+| R5 | lenient UTF-8 decode `errors="replace"` (M) | caught, 1 failed | `test_should_return_none_when_the_clipboard_is_unreadable[invalid-utf8]` |
+| R6 | allow Unicode `Cf` (S) | caught, 3 failed | `test_should_answer_whether_the_value_has_login_code_shape_when_checked[zero-width-space]`, `[bom]`, `[bidi-override]` |
+| R6 | allow Unicode `Cs` (S) | caught, 1 failed | `test_should_answer_whether_the_value_has_login_code_shape_when_checked[lone-surrogate]` |
+| R6 | allow `U+FFFD` (S) | caught, 1 failed | `test_should_answer_whether_the_value_has_login_code_shape_when_checked[replacement-char]` |
+| R7 | truthiness drops falsey clipboard (C) | caught, 1 failed | `test_should_use_a_falsey_injected_clipboard_when_one_is_passed` |
+| R7 | default `run` not `subprocess.run` (M) | caught, 1 failed | `test_should_default_to_subprocess_run_when_no_run_is_passed` |
+| R8 | re-add dead `monotonic` parameter (U/C) | survived, 53 passed | none — dead parameter has no behavior; source inspection confirms constructor takes `sleep` only and no `monotonic` |
+| R9 | open URL before baseline read (U) | caught, 3 failed | `test_should_open_the_url_once_and_wait_when_start_returns_pending`, `test_should_retry_an_unreadable_baseline_and_ignore_the_first_readable_value_as_baseline`, `test_should_check_status_on_the_fifth_unreadable_baseline_retry_and_stop_when_the_login_ends` |
+| R10 | log code on send (U/C) | caught, 6 failed | `test_should_keep_the_code_out_of_reports_errors_and_logs_when_the_code_is_rejected`, `test_should_keep_the_secret_out_of_reports_errors_and_logs_when_the_helper_finishes[verified]`, `[ended]`, `[non-cf612-error]`, `test_should_print_the_sign_in_url_waiting_and_logged_in_when_login_clipboard_reads_a_new_code`, `test_should_exit_one_and_keep_the_secret_out_of_output_and_logs_when_the_code_call_errors` |
+| R10 | log value on not-a-code (U/C) | caught, 3 failed | `test_should_keep_the_secret_out_of_reports_errors_and_logs_when_the_helper_finishes[not-a-code]`, `test_should_print_login_ended_and_exit_three_when_login_clipboard_sees_the_login_end`, `test_should_print_not_a_code_and_keep_the_secret_out_of_output_and_logs` |
+| R11 | `--json` progress not suppressed (C) | caught, 3 failed | `test_should_print_only_the_response_object_when_login_clipboard_runs_with_json`, `test_should_print_only_one_json_object_with_no_progress_when_a_code_rejection_uses_json`, `test_should_print_only_one_json_object_with_no_progress_when_the_login_ends_with_json` |
+| R11 | `--cancel` reads clipboard (C) | caught, 1 failed | `test_should_leave_plain_code_and_cancel_login_untouched_and_read_no_clipboard_when_clipboard_is_not_used` |
+
+### Triage and AC map check
+
+- R1–R11 fixed by `e27a3b87`, with tests whose assertions fail under the mutants above. R8 survivor is a
+  dead-code re-add (non-behavioral; signature source inspected); R13 remains deferred per triage. R12
+  evidence sanitization is fixed in the verifier cases below. V1–V5 fixed in this addendum's commit.
+- AC 1–7 map checked against new tests and updated UAT cases; no missing AC and no product defect found.
+  Design clauses C1–C6 match the fixed code: `""` vs `None` read contract, strict UTF-8, baseline retry
+  with status every 5th retry before open, `Sign in at <url>` before waiting when not opened (suppressed
+  with `--json`), and `open_browser` row behavior. Full current table is in the spec `## Verification`.
+
+### UAT case fixes (V1–V4) and status
+
+- `TC-1.21-01-click-once-login.md`: `open_browser = true` success keeps the exact two-line stdout;
+  evidence `calls.log` copy sanitized with `auth login code=<redacted>`; raw scratch `calls.log` proves
+  the trimmed code reached the stand-in once; secret scan includes sanitized calls log; scoped fail-closed
+  `no-child-ok`; all Then checks executable.
+- `TC-1.21-02-non-code-and-login-ended.md`: `open_browser = false` now expects the redacted
+  `Sign in at <url>` line before `Waiting for you to click Copy code…` (Part A 3 lines while waiting, 4
+  after cancel; Part B 3 lines). Distinct fixtures `baseline-21-old` / `prose-21-marker with words` /
+  `baseline-21-timeout`; executable `test ! -s` stderr checks (`stderr-empty-ok`, `ended-stderr-empty-ok`);
+  conditional grep scans for no sent code, no `NOT_A_CODE` on timeout, and marker absence over out, err,
+  calls log, runner log and records; calls log evidence sanitized; scoped `no-child-ok`; exact line count
+  checked.
+- `TC-1.21-03-rejected-code-agent-refusal-and-code-path.md`: Part A expects redacted `Sign in at <url>`
+  before the two plain sentences, empty stderr command, sanitized calls log plus raw trimmed-code
+  assertion; Part B adds executable `agent-stderr-empty-ok` and conditional grep over agent out/err, runner
+  log and records; Part C adds `empty-bin-ok`, `code-stderr-empty-ok`, sanitized calls log with raw
+  `paste-code-21` assertion, scoped `no-child-ok`, and includes sanitized calls log in the secret scan.
+- `TC-1.21-04-live-copy-code.md`: adds `live-stderr-empty-ok`, asserts saved `auth status --json` has
+  `loggedIn is True` with its own stderr empty (`live-auth-ok`, `live-auth-stderr-empty-ok`), and scopes
+  the child check; still BLOCKED for the User.
+- `tests/uat/test-plan.md`: 1.21 harness-gate row, four index rows and notes updated for the new
+  `Sign in at` contract, sanitized calls logs, and fresh run `2026-12-17-06/`. `TC-1.21-01..03` remain
+  NOT RUN and `TC-1.21-04` BLOCKED; no UAT PASS is claimed. All bash blocks pass `sh -n`
+  (`01` 3, `02` 7, `03` 8, `04` 3 blocks, 0 errors) and GWT two-space breaks are intact.
+- V4 spec `spec-1-21-login-clipboard.md` updated non-frozen Code Map/Implementation Notes/Verification:
+  provenance `79f9d1b7` + `56322244` + this verifier commit, removed stale `tests/uat/` no-change claim and
+  `monotonic` constructor mentions, added C1–C6 contract and fix-round gates/mutants/AC table. Frozen
+  intent block untouched.
+- Stale `Remaining` paragraph above marked superseded; prior addendum's overstated "no other case or
+  harness defect" claim corrected below. No VM start, UAT run, push or merge made.

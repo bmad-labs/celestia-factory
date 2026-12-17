@@ -32,7 +32,8 @@ authorize query redacted. No real browser, clipboard or Claude Code runs.
 `$CELESTIA_ROOT="$RUN_DIR/cfuat-21"`, `$FACTORY_HOME="$CELESTIA_ROOT/home"`,
 `$RUNTIME_DIR="$CELESTIA_ROOT/runtime"` and `$CFUAT19_STATE="$CELESTIA_ROOT/state"` (the stand-in's
 fixed environment name). Raw CLI output stays in the scratch root; evidence copies are redacted with
-`sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#'`, and `registry/login.json` is never copied raw.
+`sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#'`, the stand-in `calls.log` copies replace every sent
+code with `auth login code=<redacted>`, and `registry/login.json` is never copied raw.
 
 ## Preconditions
 
@@ -51,11 +52,11 @@ fixed environment name). Raw CLI output stays in the scratch root; evidence copi
 **Priority**: High
 **Design Ref**: `designs/04-egress-api/macos-host.md` "Clipboard" (Read rule, Poll, Output); `designs/01-project-structure/modules.md` `WaitForLoginCodeUseCase`; `designs/01-project-structure/shared-domain.md` `login_code_shape`; Story 1.21 AC 3, 5, 6
 
-**Given** Claude Code is not logged in, the clipboard baseline is `old`, and every later clipboard value is the non-code text `not a code`  
+**Given** Claude Code is not logged in, the clipboard baseline is `baseline-21-old`, and every later clipboard value is the non-code text `prose-21-marker with words`  
 ```bash
 rm -rf "$CFUAT19_STATE/pbpaste"; mkdir -p "$CFUAT19_STATE/pbpaste"
-printf 'old' > "$CFUAT19_STATE/pbpaste/1"
-printf 'not a code' > "$CFUAT19_STATE/pbpaste/last"
+printf 'baseline-21-old' > "$CFUAT19_STATE/pbpaste/1"
+printf 'prose-21-marker with words' > "$CFUAT19_STATE/pbpaste/last"
 rm -f "$CFUAT19_STATE/pbpaste.calls" "$CFUAT19_STATE/raw.out" "$CFUAT19_STATE/raw.err" \
   "$CFUAT19_STATE/exit" "$CFUAT19_STATE/open.log"
 ( "$FACTORY_HOME/bin/celestia" login --clipboard \
@@ -68,14 +69,15 @@ HELPER_PID=$!
 "$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 20 1 -- sh -c 'test "$(cat "$CFUAT19_STATE/pbpaste/count")" -ge 4'
 sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' "$CFUAT19_STATE/raw.out" \
   > "$RUN_DIR/evidence/tc-1.21-02-waiting.out"
-cp "$CFUAT19_STATE/calls.log" "$RUN_DIR/evidence/tc-1.21-02-waiting-calls.log"
+sed -E 's#^(auth login code=).*$#\1<redacted>#' "$CFUAT19_STATE/calls.log" \
+  > "$RUN_DIR/evidence/tc-1.21-02-waiting-calls.log"
 ```  
-**Then** while it keeps waiting, stdout holds exactly the two lines: `Waiting for you to click Copy code…` and one `The clipboard value is not a code; still waiting.`  
-  — verify: `python3 -c 'import sys; got=open(sys.argv[1], encoding="utf-8").read(); want="Waiting for you to click Copy code\u2026\nThe clipboard value is not a code; still waiting.\n"; assert got==want, repr(got); print("waiting-once-ok")' "$RUN_DIR/evidence/tc-1.21-02-waiting.out"` prints `waiting-once-ok`  
+**Then** while it keeps waiting, stdout holds exactly the three lines: `Sign in at <url>` (redacted in evidence), `Waiting for you to click Copy code…` and one `The clipboard value is not a code; still waiting.`  
+  — verify: `python3 -c 'import sys; got=open(sys.argv[1], encoding="utf-8").read(); want="Sign in at https://claude.com/cai/oauth/authorize?<redacted>\nWaiting for you to click Copy code\u2026\nThe clipboard value is not a code; still waiting.\n"; assert got==want, repr(got); print("waiting-once-ok")' "$RUN_DIR/evidence/tc-1.21-02-waiting.out"` prints `waiting-once-ok`  
 **And** the same non-code value was polled at least three times after the baseline and still printed only once  
-  — verify: `test "$(cat "$CFUAT19_STATE/pbpaste.calls" | wc -l | tr -d ' ')" -ge 4 && echo repeated-poll-ok` prints `repeated-poll-ok`; the line count of `tc-1.21-02-waiting.out` is `2`  
+  — verify: `test "$(cat "$CFUAT19_STATE/pbpaste.calls" | wc -l | tr -d ' ')" -ge 4 && echo repeated-poll-ok` prints `repeated-poll-ok`; `test "$(wc -l < "$RUN_DIR/evidence/tc-1.21-02-waiting.out" | tr -d ' ')" = 3 && echo waiting-lines-ok` prints `waiting-lines-ok`  
 **And** nothing was sent to `control.login code` (the stand-in saw no `auth login code=` line)  
-  — verify: `grep -q '^auth login code=' "$RUN_DIR/evidence/tc-1.21-02-waiting-calls.log"` finds nothing and `echo no-code-sent-ok` prints `no-code-sent-ok`  
+  — verify: `if grep -q '^auth login code=' "$RUN_DIR/evidence/tc-1.21-02-waiting-calls.log"; then echo FAIL; else echo no-code-sent-ok; fi` prints `no-code-sent-ok`  
 **When** the User cancels the waiting login with `celestia login --cancel`  
 ```bash
 "$FACTORY_HOME/bin/celestia" login --cancel --json > "$CFUAT19_STATE/cancel.out" 2>&1
@@ -86,14 +88,17 @@ sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' "$CFUAT19_STATE/raw.out" \
 sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' "$CFUAT19_STATE/raw.err" \
   > "$RUN_DIR/evidence/tc-1.21-02-non-code.err"
 cp "$CFUAT19_STATE/exit" "$RUN_DIR/evidence/tc-1.21-02-exit.txt"
-cp "$CFUAT19_STATE/calls.log" "$RUN_DIR/evidence/tc-1.21-02-calls.log"
+sed -E 's#^(auth login code=).*$#\1<redacted>#' "$CFUAT19_STATE/calls.log" \
+  > "$RUN_DIR/evidence/tc-1.21-02-calls.log"
 ```  
-**Then** the helper stops nonzero with `The login ended.` and the exact three-line stdout  
-  — verify: `test "$(cat "$RUN_DIR/evidence/tc-1.21-02-exit.txt")" = 3 && echo exit-three-ok` prints `exit-three-ok`; `python3 -c 'import sys; got=open(sys.argv[1], encoding="utf-8").read(); want="Waiting for you to click Copy code\u2026\nThe clipboard value is not a code; still waiting.\nThe login ended.\n"; assert got==want, repr(got); print("ended-stdout-ok")' "$RUN_DIR/evidence/tc-1.21-02-non-code.out"` prints `ended-stdout-ok`; stderr is empty  
+**Then** the helper stops nonzero with `The login ended.` and the exact four-line stdout (`Sign in at <url>` redacted in evidence, then `Waiting for you to click Copy code…`, `The clipboard value is not a code; still waiting.` and `The login ended.`)  
+  — verify: `test "$(cat "$RUN_DIR/evidence/tc-1.21-02-exit.txt")" = 3 && echo exit-three-ok` prints `exit-three-ok`; `python3 -c 'import sys; got=open(sys.argv[1], encoding="utf-8").read(); want="Sign in at https://claude.com/cai/oauth/authorize?<redacted>\nWaiting for you to click Copy code\u2026\nThe clipboard value is not a code; still waiting.\nThe login ended.\n"; assert got==want, repr(got); print("ended-stdout-ok")' "$RUN_DIR/evidence/tc-1.21-02-non-code.out"` prints `ended-stdout-ok`; `test ! -s "$RUN_DIR/evidence/tc-1.21-02-non-code.err" && echo stderr-empty-ok` prints `stderr-empty-ok`  
 **And** the child and `registry/login.json` are gone, and no code was ever sent  
-  — verify: `test ! -e "$FACTORY_HOME/registry/login.json" && echo login-gone-ok` prints `login-gone-ok`; `pgrep -f "claude auth login"` finds nothing; `grep -q '^auth login code=' "$RUN_DIR/evidence/tc-1.21-02-calls.log"` finds nothing  
-**And** `open_browser = false` opened no URL (the `open` stand-in was never called)  
+  — verify: `test ! -e "$FACTORY_HOME/registry/login.json" && echo login-gone-ok` prints `login-gone-ok`; `if pgrep -f "$CELESTIA_ROOT/tools/claude" >/dev/null; then echo FAIL; else echo no-child-ok; fi` prints `no-child-ok`; `if grep -q '^auth login code=' "$RUN_DIR/evidence/tc-1.21-02-calls.log"; then echo FAIL; else echo no-code-ever-sent-ok; fi` prints `no-code-ever-sent-ok`  
+**And** `open_browser = false` opened no URL (the `open` stand-in was never called) and printed the redacted sign-in URL  
   — verify: `test ! -e "$CFUAT19_STATE/open.log" && echo no-open-ok` prints `no-open-ok`  
+**And** neither clipboard value appears in stdout, stderr, the calls log, the runner log or a Factory record  
+  — verify: `if grep -q 'baseline-21-old\|prose-21-marker' "$RUN_DIR/evidence/tc-1.21-02-non-code.out" "$RUN_DIR/evidence/tc-1.21-02-non-code.err" "$RUN_DIR/evidence/tc-1.21-02-calls.log" "$RUN_DIR/evidence/tc-1.21-02-runner.log"; then echo FAIL; elif test -d "$FACTORY_HOME/gate/state/.factory" && grep -rq 'baseline-21-old\|prose-21-marker' "$FACTORY_HOME/gate/state/.factory"; then echo FAIL; else echo non-code-secret-absent-ok; fi` prints `non-code-secret-absent-ok`  
   — evidence: `evidence/tc-1.21-02-waiting.out`, `-waiting-calls.log`, `-non-code.out`, `-non-code.err`, `-exit.txt`, `-calls.log`
 
 ---
@@ -103,10 +108,10 @@ cp "$CFUAT19_STATE/calls.log" "$RUN_DIR/evidence/tc-1.21-02-calls.log"
 **Priority**: High
 **Design Ref**: `designs/04-egress-api/macos-host.md` "Clipboard" (Poll, Output); `designs/01-project-structure/modules.md` `WaitForLoginCodeUseCase`; `designs/01-project-structure/configuration.md` `login_timeout_min`; Story 1.21 AC 5, 6
 
-**Given** no login waits, the clipboard baseline is `old`, no new clipboard value arrives, and `login_timeout_min = 1` in the scratch config  
+**Given** no login waits, the clipboard baseline is `baseline-21-timeout`, no new clipboard value arrives, and `login_timeout_min = 1` in the scratch config  
 ```bash
 rm -rf "$CFUAT19_STATE/pbpaste"; mkdir -p "$CFUAT19_STATE/pbpaste"
-printf 'old' > "$CFUAT19_STATE/pbpaste/1"
+printf 'baseline-21-timeout' > "$CFUAT19_STATE/pbpaste/1"
 rm -f "$CFUAT19_STATE/pbpaste.calls" "$CFUAT19_STATE/raw.out" "$CFUAT19_STATE/raw.err" \
   "$CFUAT19_STATE/exit" "$CFUAT19_STATE/open.log"
 ```  
@@ -132,14 +137,17 @@ sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' "$CFUAT19_STATE/raw.out" \
 sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#' "$CFUAT19_STATE/raw.err" \
   > "$RUN_DIR/evidence/tc-1.21-02-ended.err"
 cp "$CFUAT19_STATE/exit" "$RUN_DIR/evidence/tc-1.21-02-ended-exit.txt"
-cp "$CFUAT19_STATE/calls.log" "$RUN_DIR/evidence/tc-1.21-02-ended-calls.log"
+sed -E 's#^(auth login code=).*$#\1<redacted>#' "$CFUAT19_STATE/calls.log" \
+  > "$RUN_DIR/evidence/tc-1.21-02-ended-calls.log"
 ```  
 **Then** the pending login existed with state `pending` and an authorize URL (keys only, no URL copied)  
-  — verify: `grep -qx 'state=pending' "$RUN_DIR/evidence/tc-1.21-02-login-file-state.txt" && grep -qx 'has_authorize_url=True' "$RUN_DIR/evidence/tc-1.21-02-login-file-state.txt"`  
-**And** the helper exits nonzero with the exact two lines `Waiting for you to click Copy code…` and `The login ended.`  
-  — verify: `test "$(cat "$RUN_DIR/evidence/tc-1.21-02-ended-exit.txt")" = 3 && echo ended-exit-three-ok` prints `ended-exit-three-ok`; `python3 -c 'import sys; got=open(sys.argv[1], encoding="utf-8").read(); want="Waiting for you to click Copy code\u2026\nThe login ended.\n"; assert got==want, repr(got); print("timeout-ended-ok")' "$RUN_DIR/evidence/tc-1.21-02-ended.out"` prints `timeout-ended-ok`; stderr is empty  
+  — verify: `grep -qx 'state=pending' "$RUN_DIR/evidence/tc-1.21-02-login-file-state.txt" && grep -qx 'has_authorize_url=True' "$RUN_DIR/evidence/tc-1.21-02-login-file-state.txt" && echo login-pending-ok` prints `login-pending-ok`  
+**And** the helper exits nonzero with the exact three lines (`Sign in at <url>` redacted in evidence, `Waiting for you to click Copy code…`, `The login ended.`)  
+  — verify: `test "$(cat "$RUN_DIR/evidence/tc-1.21-02-ended-exit.txt")" = 3 && echo ended-exit-three-ok` prints `ended-exit-three-ok`; `python3 -c 'import sys; got=open(sys.argv[1], encoding="utf-8").read(); want="Sign in at https://claude.com/cai/oauth/authorize?<redacted>\nWaiting for you to click Copy code\u2026\nThe login ended.\n"; assert got==want, repr(got); print("timeout-ended-ok")' "$RUN_DIR/evidence/tc-1.21-02-ended.out"` prints `timeout-ended-ok`; `test ! -s "$RUN_DIR/evidence/tc-1.21-02-ended.err" && echo ended-stderr-empty-ok` prints `ended-stderr-empty-ok`  
 **And** the child and `registry/login.json` are gone, no code was sent, and no `NOT_A_CODE` line was printed  
-  — verify: `test ! -e "$FACTORY_HOME/registry/login.json" && echo login-gone-ok` prints `login-gone-ok`; `pgrep -f "claude auth login"` finds nothing; `grep -q '^auth login code=' "$RUN_DIR/evidence/tc-1.21-02-ended-calls.log"` finds nothing; `grep -qF 'The clipboard value is not a code; still waiting.' "$RUN_DIR/evidence/tc-1.21-02-ended.out"` finds nothing  
+  — verify: `test ! -e "$FACTORY_HOME/registry/login.json" && echo login-gone-ok` prints `login-gone-ok`; `if pgrep -f "$CELESTIA_ROOT/tools/claude" >/dev/null; then echo FAIL; else echo no-child-ok; fi` prints `no-child-ok`; `if grep -q '^auth login code=' "$RUN_DIR/evidence/tc-1.21-02-ended-calls.log"; then echo FAIL; else echo no-code-sent-ok; fi` prints `no-code-sent-ok`; `if grep -qF 'The clipboard value is not a code; still waiting.' "$RUN_DIR/evidence/tc-1.21-02-ended.out"; then echo FAIL; else echo no-not-a-code-line-ok; fi` prints `no-not-a-code-line-ok`  
+**And** the clipboard value appears in no stdout, stderr, calls log, runner log or Factory record  
+  — verify: `if grep -q 'baseline-21-timeout' "$RUN_DIR/evidence/tc-1.21-02-ended.out" "$RUN_DIR/evidence/tc-1.21-02-ended.err" "$RUN_DIR/evidence/tc-1.21-02-ended-calls.log" "$RUN_DIR/evidence/tc-1.21-02-runner.log"; then echo FAIL; elif test -d "$FACTORY_HOME/gate/state/.factory" && grep -rq 'baseline-21-timeout' "$FACTORY_HOME/gate/state/.factory"; then echo FAIL; else echo ended-secret-absent-ok; fi` prints `ended-secret-absent-ok`  
 **And** no unredacted authorize URL landed in this case's evidence  
   — verify: `grep -l 'client_id=' "$RUN_DIR/evidence/"tc-1.21-02-* | wc -l` prints `0`  
   — evidence: `evidence/tc-1.21-02-login-file-state.txt`, `-ended.out`, `-ended.err`, `-ended-exit.txt`, `-ended-calls.log`

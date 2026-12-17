@@ -75,41 +75,52 @@ no `--clipboard` behaviour in the runner; no change to `--code` or plain login p
 ## Code Map
 
 - `runtime/celestia/shared/domain/rules/login_code_shape.py` — pure rule `login_code_shape(text)`: after
-  `strip()`, 1–512 characters, no whitespace, no control char (`ord < 0x20`, `0x7f..0x9f` or Unicode `Cc`);
-  standard library only (`unicodedata`).
-- `runtime/celestia/shared/domain/apis/clipboard_api.py` — `ClipboardApi` port: `read() -> str | None`.
+  `strip()`, 1–512 characters, no whitespace, no control/format/surrogate character (Unicode `Cc`, `Cf`,
+  `Cs`; `ord < 0x20`; `0x7f..0x9f`) and no `U+FFFD`; standard library only (`unicodedata`).
+- `runtime/celestia/shared/domain/apis/clipboard_api.py` — `ClipboardApi` port: `read() -> str | None`
+  (`""` empty clipboard, `None` unreadable).
 - `runtime/celestia/shared/api/impl/macos_clipboard_api.py` — `MacosClipboardApi(run=subprocess.run)`:
-  `pbpaste`, 2 s timeout (`CLIPBOARD_READ_TIMEOUT`), returns text unchanged or `None` on empty, nonzero,
-  `OSError` or `SubprocessError`; no logs.
+  `pbpaste`, 2 s timeout (`CLIPBOARD_READ_TIMEOUT`), strict UTF-8 decode; returns text unchanged
+  (including `""` when empty) or `None` on nonzero exit, `OSError`, `SubprocessError` or invalid UTF-8
+  bytes; no logs.
 - `runtime/celestia/shared/domain/constants/timings.py` — `CLIPBOARD_READ_TIMEOUT` (2 s),
   `LOGIN_CLIPBOARD_POLL` (1 s), `LOGIN_STATUS_POLL` (5 s).
 - `runtime/celestia/modules/auth/usecases/wait_for_login_code_usecase.py` —
-  `WaitForLoginCodeUseCase(runner, clipboard, open_authorize_url=no-op, report=no-op,
-  monotonic=time.monotonic, sleep=time.sleep)` and the five sentence constants; calls `control.login`
-  `start`, `status`, `code` through `RunnerApi`.
+  `WaitForLoginCodeUseCase(runner, clipboard, open_authorize_url=no-op, report=no-op, sleep=time.sleep)`
+  and the five sentence constants; calls `control.login` `start`, `status`, `code` through `RunnerApi`.
+  While the baseline read is `None` it sleeps one poll and retries the baseline every 1 s, checks
+  `control.login status` every 5th retry and opens the URL only after a readable baseline; it keeps the
+  raw baseline and its trimmed code-shaped form skipped permanently.
 - `runtime/celestia/modules/auth/usecases/__init__.py` — `USE_CASES = [ReadAuthStatusUseCase,
   WaitForLoginCodeUseCase]`.
+- `runtime/celestia/shared/transports/cli/login_command.py` — `open_url(url, run)` returns `True` only
+  when `open` exits 0 and `False` on `OSError` or nonzero exit.
 - `runtime/celestia/apps/cli_app.py` — `login --clipboard` parser flag and help; `CF101` conflict check
   before `_runner_for`; `_login_clipboard` builds the use case with `_runner_for(environment)` and
-  `MacosClipboardApi`, opener applying `open_browser`, `report` writing progress to stdout or `None` with
-  `--json`; presenter mapped to `Response` and `login_summary(response, "clipboard")`; `main(...,
-  clipboard=None)`.
+  `clipboard if clipboard is not None else MacosClipboardApi()`, opener applying `open_browser` and
+  printing `Sign in at <url>` before waiting when `open_browser` is false or the open fails (suppressed
+  with `--json`), `report` writing progress to stdout or `None` with `--json`, and the shared
+  `_runner_unavailable` CF601 guidance (missing runner: run `celestia start`; slow runner: run
+  `celestia auth` suffix); presenter mapped to `Response` and `login_summary(response, "clipboard")`;
+  `main(..., clipboard=None)`.
 - Tests beside subjects: `test_login_code_shape.py`, `test_macos_clipboard_api.py`,
-  `test_wait_for_login_code_usecase.py`, `test_cli_app.py`, `test_timings.py`.
+  `test_wait_for_login_code_usecase.py`, `test_cli_app.py`, `test_login_command.py`, `test_timings.py`.
 
 No change: `modules/auth/auth_controller.py`, `auth_module.py`, auth models/presenters,
-`apps/runner_app.py`, `RunnerApi` / `RunnerRpcApi`, `shared/transports/cli/login_command.py`, config
-schema and `runtime/config/factory.toml`, `designs/03-ingress-api/_api.json`, `control.login` schemas,
-all `designs/` files, `tests/uat/`.
+`apps/runner_app.py`, `RunnerApi` / `RunnerRpcApi`, config schema and `runtime/config/factory.toml`,
+`designs/03-ingress-api/_api.json`, `control.login` schemas and all `designs/` files. The builder changed
+no `tests/uat/` file; the verifier owns the UAT cases and plan rows (`TC-1.21-*` and `tests/uat/test-plan.md`,
+added in `79f9d1b7`, path correction `56322244`, review-round-1 case fixes in the verifier commit after
+`24f471c5`).
 
 ## Tasks & Acceptance
 
 **Execution:**
-- [x] T1 `shared/domain/rules/login_code_shape.py` + table tests (16 rows)
-- [x] T2 timing constants + `ClipboardApi` + `MacosClipboardApi` + tests (7 cases) + timing rows (3)
-- [x] T3 `WaitForLoginCodeUseCase` + auth use-case `__init__.py` export + unit tests (20 cases)
-- [x] T4 CLI `login --clipboard` wiring, conflict `CF101`, `open_browser`, report/`--json`, exit codes,
-      `CF201`/`CF601`; CLI tests (12 cases); plain/`--code` untouched proven
+- [x] T1 `shared/domain/rules/login_code_shape.py` + 25-row table tests
+- [x] T2 timing constants + `ClipboardApi` + `MacosClipboardApi` + tests + timing rows (3)
+- [x] T3 `WaitForLoginCodeUseCase` + auth use-case `__init__.py` export + unit tests
+- [x] T4 CLI `login --clipboard` wiring, conflict `CF101`, `open_browser`/URL fallback, report/`--json`,
+      exit codes, `CF201`/`CF601` guidance; CLI tests; plain/`--code`/`--cancel` untouched proven
 
 **Acceptance Criteria:**
 - Given `celestia login --clipboard` and Claude Code is not logged in, then it starts or reads the login,
@@ -133,14 +144,18 @@ all `designs/` files, `tests/uat/`.
 - `WaitForLoginCodeUseCase` calls `control.login start` first. Non-OK raises
   `FactoryError(response.error_code, response.message)`; `verified` returns `LoginPresenter(VERIFIED,
   message=LOGGED_IN)` with zero clipboard reads; other non-pending states return `NONE` with `LOGIN_ENDED`.
-  On `pending`, `url = data.get("url")`, baseline `read()` stored as `last_seen`, opener called once when
-  `url` is non-empty, then `report(WAITING)`, then the loop.
+  On `pending`, `url = data.get("url")`; while the baseline `read()` is `None` (unreadable), the loop
+  sleeps `LOGIN_CLIPBOARD_POLL`, retries the baseline, and checks `control.login status` every 5th retry
+  before the retry read; a readable baseline (`""` empty or text) ends the retry. The raw baseline and its
+  trimmed code-shaped form are skipped permanently (with no `NOT_A_CODE` for it). Only after a readable
+  baseline, opener is called once when `url` is non-empty, then `report(WAITING)`, then the loop.
 - Loop order is exact: sleep `LOGIN_CLIPBOARD_POLL`, increment tick; every 5th tick
   (`STATUS_EVERY_TICKS = int(LOGIN_STATUS_POLL // LOGIN_CLIPBOARD_POLL)`) call status before the clipboard
   read; `verified` returns `LOGGED_IN`, any other non-`pending` state returns `NONE`/`LOGIN_ENDED`; non-OK
-  status raises. Then read clipboard: `None` or equal to `last_seen` ignored; a new value updates
-  `last_seen`, prints `NOT_A_CODE` once and sends nothing when `login_code_shape` is false; otherwise
-  `code = value.strip()`, local `sent` set prevents a resend, `control.login code` is called once.
+  status raises. Then read clipboard: `None`, `""`, the baseline, equal to `last_seen`, or a whitespace/raw
+  variant of the baseline code is ignored; a new value updates `last_seen`, prints `NOT_A_CODE` once and
+  sends nothing when `login_code_shape` is false; otherwise `code = value.strip()`, local `sent` set
+  prevents a resend, `control.login code` is called once.
 - Code response: OK `verified` returns `LOGGED_IN`; OK `pending` waits; OK other state returns
   `NONE`/`LOGIN_ENDED`; `CF612` raises `FactoryError(ErrorCode.LOGIN_REQUIRED, CODE_REJECTED)` (runner
   message is replaced, never printed); any other non-OK raises `FactoryError(response.error_code,
@@ -151,12 +166,24 @@ all `designs/` files, `tests/uat/`.
   exit 2, `FactoryError` `CF201` exit 3, `CF601` exit 1, `CF612` exit 3, `CF999` exit 1.
 - The use case and clipboard implementation import no `logging`; values are held only in locals (`last_seen`,
   `code`, `sent`) and never in presenter messages, reports, exceptions or files.
-- `WaitForLoginCodeUseCase.__init__` accepts `monotonic` per the approved signature but the wait loop has
-  no local timeout: the runner's `login_timeout_min` is the only bound, observed through status `none`.
-- Builder wrote no UAT cases, did not edit `tests/uat/test-plan.md`, ran no VM and made no independent
-  verification. Verifier T5–T8 own the four `TC-1.21-*` cases, independent gate/mutant run, VM UAT and
-  recording; `TC-1.21-04` (live Copy code on the User's Mac) stays BLOCKED for the User.
-- Build report: `.ai-aftifacts/implementation-artifacts/report-build-1-21.md`.
+- `WaitForLoginCodeUseCase.__init__` takes `sleep` only; the dead `monotonic` parameter was removed in
+  review round 1. The wait loop has no local timeout: the runner's `login_timeout_min` is the only bound,
+  observed through status `none`.
+- `ClipboardApi.read` returns `""` for an empty clipboard and `None` when unreadable; `MacosClipboardApi`
+  decodes strict UTF-8 and maps invalid bytes to `None`. `login_code_shape` rejects `U+FFFD` and Unicode
+  `Cc`, `Cf`, `Cs` characters.
+- `_login_clipboard` prints `Sign in at <url>` before `Waiting for you to click Copy code…` when
+  `open_browser` is false or `open_url` returns `False`; `--json` suppresses it. The URL is not the
+  clipboard value or the code and never reaches a log or record. CF601 uses the same missing-runner
+  `celestia start` message and slow-runner `celestia auth` suffix as plain login.
+- Builder wrote no UAT cases and did not edit `tests/uat/test-plan.md`; it ran no VM and made no
+  independent verification. Verifier T5–T8 own the four `TC-1.21-*` cases, independent gate/mutant run, VM
+  UAT and recording; `TC-1.21-04` (live Copy code on the User's Mac) stays BLOCKED for the User. Original
+  cases are in `79f9d1b7`, path correction in `56322244`; review-round-1 case updates (new `Sign in at`
+  contract, redacted URLs, sanitized calls logs, fail-closed stderr/grep checks) are in the verifier commit
+  after `24f471c5`.
+- Build reports: `.ai-aftifacts/implementation-artifacts/report-build-1-21.md` and
+  `report-build-1-21-fix1.md`.
 
 ## Verification
 
@@ -180,15 +207,67 @@ on `expired`; shape rule/trim dropped; 512 bound off-by-one; whitespace/control 
 dropped; empty/nonzero output returned; clipboard read before `start`/on `CF201`. Detail in
 `report-build-1-21.md`.
 
-**UAT cases (verifier T5, 2026-12-17, commit `b1c1d820`):**
+**UAT cases (verifier T5/T8, 2026-12-17; original cases `79f9d1b7`, path fix `56322244`, round 1 updates in the verifier commit after `24f471c5`):**
 `tests/uat/testcases/TC-1.21-01-click-once-login.md`,
 `TC-1.21-02-non-code-and-login-ended.md` and
-`TC-1.21-03-rejected-code-agent-refusal-and-code-path.md` are VM runnable and NOT RUN;
-`TC-1.21-04-live-copy-code.md` is the live User case and BLOCKED for the agent. The 1.21
-harness-gate row and four index rows are in `tests/uat/test-plan.md`. UAT Runner T7 runs
-`TC-1.21-01..03` on `factory-lab`; T8 records observed verdicts. No UAT PASS is claimed.
+`TC-1.21-03-rejected-code-agent-refusal-and-code-path.md` are VM runnable and NOT RUN before the fresh
+run `tests/uat/run/2026-12-17-06/`; `TC-1.21-04-live-copy-code.md` is the live User case and BLOCKED
+for the agent. The 1.21 harness-gate row and four index rows are in `tests/uat/test-plan.md`.
 
-### Independent verifier (2026-12-17, commit `b1c1d820`)
+Case contract after review round 1 (decisions #20/#21, design clauses C1–C6): `open_browser = false`
+cases `TC-1.21-02`/`03` expect `Sign in at <url>` (redacted in evidence) before `Waiting for you to click
+Copy code…`; `TC-1.21-01` (`open_browser = true`, open succeeds) and `TC-1.21-04` keep the two-line
+stdout. Every stderr check is `test ! -s`; secret and no-code checks are fail-closed `if grep ...; then
+echo FAIL; else echo ...-ok; fi` scans over stdout, stderr, sanitized calls log, runner log and records;
+`TC-1.21-02` uses distinct non-code clipboard fixtures; evidence `calls.log` copies are sanitized to
+`auth login code=<redacted>` while a raw scratch `calls.log` assertion proves the trimmed code reached
+the stand-in; `TC-1.21-04` asserts `loggedIn is True` and stderr is empty. Runs `2026-12-17-04/05`
+predate this contract; no UAT PASS is claimed.
+
+### Fix round 1 verification (2026-12-17, product `e27a3b87`, branch head `24f471c5`)
+
+**Gates on the clean `verify-1-21` tree (AGENTS section 9 order):**
+- `ruff format --check`: exit 0, `1197 files already formatted`.
+- `ruff check`: exit 0, `All checks passed!`.
+- `pytest` (`jsonschema==4.26.0`, `pyyaml==6.0.2`): exit 0, `7739 passed in 570.08s (0:09:30)`.
+- `node --test "installer/**/test_*.mjs"`: exit 0, `tests 37, pass 37, fail 0`.
+
+**Independent mutants (fresh `git archive 24f471c5` export under the verifier temp folder, never the
+verify tree; restored after each, removed after the run): 21 attempted, 20 caught, 1 non-behavioral
+survivor.** Caught by triage row: R1 3/3 (drop `Sign in at` fallback 4 failed; `open_url` nonzero exit 1;
+ignore `open_browser=false` 3); R2 1/1 (drop permanent baseline skip 2); R3 3/3 (no unreadable-baseline
+retry 2; drop 5th-retry status 1; empty treated as unreadable 1); R4 2/2 (drop CF601 mapping 2; drop
+slow-runner suffix 1); R5 1/1 (`errors="replace"` 1 invalid-utf8); R6 3/3 (allow `Cf` 3; allow `Cs` 1;
+allow `U+FFFD` 1); R7 2/2 (falsey clipboard dropped 1; default `run` not `subprocess.run` 1); R9 1/1
+(open before baseline read 3); R10 2/2 (log code on send 6; log value on not-a-code 3); R11 2/2
+(`--json` progress not suppressed 3; `--cancel` reads clipboard 1). Survivor: R8 re-add the dead
+`monotonic` parameter — 53 passed, because no test asserts its absence and the parameter is dead code;
+source inspection confirms `WaitForLoginCodeUseCase.__init__` takes `sleep` only and no `monotonic`
+parameter, so this is non-behavioral and not a product defect. Named failure lists are in
+`report-verify-1-21.md`.
+
+**AC → test and UAT map (fix-round product; no product defect found):**
+
+| AC | Named unit/CLI tests | UAT cases |
+| --- | --- | --- |
+| 1 | `test_should_open_the_url_once_and_wait_when_start_returns_pending`, `test_should_wait_without_opening_a_url_when_start_returns_pending_with_no_url`, `test_should_open_the_url_once_when_login_clipboard_runs_with_open_browser`, `test_should_print_the_sign_in_url_and_open_nothing_when_open_browser_is_false`, `test_should_print_the_sign_in_url_and_wait_when_open_fails`, `test_should_print_the_sign_in_url_waiting_and_logged_in_when_login_clipboard_reads_a_new_code`, `test_should_open_the_url_once_and_print_it_when_plain_login_runs_with_open_browser` | `TC-1.21-01`, `TC-1.21-04` |
+| 2 | `test_should_send_the_trimmed_new_code_once_and_report_logged_in_when_the_code_verifies`, `test_should_send_the_code_once_when_the_same_clipboard_value_stays`, `test_should_send_the_code_once_when_a_new_value_trims_to_an_already_sent_code`, `test_should_never_send_the_baseline_code_again_when_the_clipboard_changes_away_and_back`, `test_should_never_send_a_whitespace_variant_of_the_baseline_code_when_the_clipboard_changes`, CLI `test_should_print_the_sign_in_url_waiting_and_logged_in_when_login_clipboard_reads_a_new_code` | `TC-1.21-01`, `TC-1.21-04` |
+| 3 | `test_should_report_not_a_code_once_and_keep_waiting_when_the_new_value_is_not_code_shaped`, `test_should_report_not_a_code_once_for_each_new_non_code_value_when_the_value_changes`, baseline tests, shape table `test_should_answer_whether_the_value_has_login_code_shape_when_checked` (25 rows) | `TC-1.21-02` |
+| 4 | `test_should_raise_code_rejected_and_stop_when_the_code_is_refused_cf612`, CLI `test_should_refuse_with_code_rejected_and_hide_the_code_when_the_child_refuses_the_code` | `TC-1.21-03` |
+| 5 | `test_should_report_logged_in_and_read_no_clipboard_when_start_returns_verified`, `test_should_stop_with_login_ended_when_the_status_poll_ends_the_login` (`none`, `expired`), `test_should_stop_with_login_ended_when_the_code_call_answers_none`, `test_should_check_status_on_the_fifth_unreadable_baseline_retry_and_stop_when_the_login_ends`, CLI already-logged-in/ended/JSON-ended tests | `TC-1.21-01`, `TC-1.21-02` |
+| 6 | `test_should_keep_the_code_out_of_reports_errors_and_logs_when_the_code_is_rejected`, `test_should_keep_the_secret_out_of_reports_errors_and_logs_when_the_helper_finishes` (4 ids), CLI caplog/output-log/refused/`CF101`/Agent `CF201`/no-runner/JSON tests, existing `test_should_refuse_cf201_when_an_agent_calls_the_login`, `test_should_use_the_five_plain_sentences_when_the_helper_reports` | `TC-1.21-01`, `TC-1.21-02`, `TC-1.21-03`, `TC-1.21-04` |
+| 7 | `test_should_leave_plain_code_and_cancel_login_untouched_and_read_no_clipboard_when_clipboard_is_not_used` (plain, `--code`, `--cancel`), existing 1.19 login tests unchanged | `TC-1.21-03` Part C |
+
+Triage regression risks checked against the fixed product: R1 URL fallback with `--json` suppressed and
+plain login URL summary unchanged; R2 new code after skipped baseline still sends once; R3 empty `""`
+baseline lets the first new code send, unreadable baseline never opens the URL before readable, invalid
+UTF-8 never sent; R4 CF201/CF612 messages unchanged; R5 valid non-ASCII code still trimmed; R6 512/513
+and ASCII boundaries unchanged; R7 explicit clipboard and non-clipboard paths untouched; R9 opener still
+called once; R10 deliberate log mutation caught on four outcomes and not-a-code; R11 rejected/ended
+JSON emit one object. No product edit made by the verifier. `TC-1.21-04` stays BLOCKED; fresh VM run
+`2026-12-17-06` is pending; no UAT PASS is claimed.
+
+### Independent verifier round 0 (2026-12-17, commit `b1c1d820`)
 
 **Gates on the clean tree (AGENTS section 9 order):**
 - `ruff format --check`: exit 0, `1197 files already formatted`.
@@ -227,5 +306,6 @@ defect found):**
 | 6 | `test_should_keep_the_code_out_of_reports_errors_and_logs_when_the_code_is_rejected`, `test_should_refuse_role_and_read_no_clipboard_when_start_returns_cf201`, `test_should_refuse_role_and_stop_when_the_status_poll_returns_cf201`, CLI JSON/refused/`CF101` conflict/Agent `CF201`/no-runner/secret tests, existing `test_should_refuse_cf201_when_an_agent_calls_the_login`, `test_should_use_the_five_plain_sentences_when_the_helper_reports` | `TC-1.21-01`, `TC-1.21-02`, `TC-1.21-03`, `TC-1.21-04` |
 | 7 | `test_should_leave_plain_and_code_login_untouched_and_read_no_clipboard_when_clipboard_is_not_used`; existing 1.19 login tests unchanged | `TC-1.21-03` |
 
-**Not verified yet:** the VM run (`TC-1.21-01..03`, UAT Runner T7) and the live User run (`TC-1.21-04`,
-DQ-L1/DQ-L2). No UAT PASS is claimed. Full verifier report: `report-verify-1-21.md`.
+**Not verified yet:** the fresh VM run (`TC-1.21-01..03`, run `2026-12-17-06`) and the live User run
+(`TC-1.21-04`, DQ-L1/DQ-L2). No UAT PASS is claimed. Full verifier report and fix-round addendum:
+`report-verify-1-21.md`.
