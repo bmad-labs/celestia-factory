@@ -1,0 +1,1 @@
+{"status": "ok", "code": "CF000", "message": "Sign in at the URL, then run: celestia login --code <code>", "data": {"state": "pending", "url": "https://claude.com/cai/oauth/authorize?<redacted>"}}

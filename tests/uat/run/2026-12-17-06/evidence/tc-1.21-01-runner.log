@@ -1,0 +1,5 @@
+Installed 6 packages in 5ms
+2026-12-17 15:40:35,592 INFO celestia.runner: spool kept until /Users/admin/celestia-factory/tests/uat/run/2026-12-17-06/cfuat-21/home/gate/state exists
+2026-12-17 15:40:35,592 INFO celestia.runner: runner for acme/uat serving /Users/admin/celestia-factory/tests/uat/run/2026-12-17-06/cfuat-21/home/registry/runner.sock
+2026-12-17 15:40:37,191 INFO celestia.modules.auth.usecases.login_coordinator: a Claude Code login waits for its code
+2026-12-17 15:40:40,615 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: claude agents --json failed, every session status is kept: claude agents --json printed no JSON

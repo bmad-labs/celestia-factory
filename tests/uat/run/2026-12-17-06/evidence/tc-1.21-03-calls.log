@@ -1,0 +1,4 @@
+auth status loggedIn=false
+auth login start
+auth login code=<redacted>
+auth status loggedIn=false
