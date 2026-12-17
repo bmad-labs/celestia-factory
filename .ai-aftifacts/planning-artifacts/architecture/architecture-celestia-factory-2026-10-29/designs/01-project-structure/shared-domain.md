@@ -67,6 +67,7 @@ Decisions that more than one module needs. Input in, answer out; no I/O.
 | `message_recipient` | a `SendMessage` `to` value and the registered sessions → the recipient's `agent_id`, or none. The value is tried in order as a display name, an `agent_id`, a `session_id`, then a unique prefix of an `agent_id` or a `session_id`; none keeps the existing `dm-recipient` health problem and rings the sender once with "the message was not delivered; resend by display name". A display name stays the documented form | AD-3, J1 |
 | `blueprint_parts` | file paths under the Blueprint folder → required parts missing (`CF604`), optional parts missing (one warning). A part is present when one path matches one glob: intent `intent/**`; PRD `prds/**`; architecture `architecture/**`; technical design `design/**` or `architecture/**/designs/**`; spec `**/SPEC.md` (optional); Holdout Scenarios `holdouts/<story-id>-<scenario>.md` for a Story and `holdouts/staging-<scenario>.md` for `staging` (optional; any other file under `holdouts/`, such as `README.md`, is not a scenario) | FR-1, AD-9 |
 | `login_state` | `auth status` answer, the pending login and now → `verified`, `pending`, `expired`, or `none` when no login waits | FR-39, AD-25 |
+| `login_code_shape` | clipboard text → `true` when, after trimming, it is one token of 1 to 512 characters with no whitespace and no control character. Deliberately loose: `claude auth status` is the real check, and a rejected code ends the helper. `[ASSUMPTION]` the real code format is measured in the User's live run and the rule is tightened then (DQ-L1) | FR-39, AD-25 |
 
 ### Blueprint section hash
 
@@ -147,6 +148,8 @@ External services. Implemented in `shared/api/impl/`; wired by the process app.
 | `FilePermissionsApi` | `PosixFilePermissionsApi` | `set_read_only(folder, read_only)`: clears the write bits of every file below the folder, or gives the owner write back; folders keep theirs; symbolic links skipped — the read-only `staging/` worktree (AD-8) |
 | `ClockApi` | `SystemClockApi` | `now()`, `monotonic()`, `awake_since(t) -> AwakeDuration` (skips `runner.sleep` intervals) |
 | `LoginEnvApi` | `LoginShellEnvApi` | `environment() -> dict` (`$SHELL -lic`, captured once; runner env on failure) |
+| `ClaudeAuthApi` | `ClaudeAuthProcessApi` | `status(pin) -> AuthStatus` (`CF999` when it does not answer in 10 s), `start_login(pin, timeout) -> LoginAttempt` (PTY child; the first authorize URL within 20 s), `submit_code(attempt, code)`, `stop(attempt)` — `LoginCoordinator`, `ReadAuthStatusUseCase`, `SumMetersUseCase` |
+| `ClipboardApi` | `MacosClipboardApi` | `read() -> str \| None` (None: empty or unreadable) — `celestia login --clipboard` only |
 | `SessionLockApi` | `FlockSessionLockApi` | `is_held(session_id) -> bool` (probes the `factory-exec` lock) |
 
 ## Enums (`enums/`)

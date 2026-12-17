@@ -1,6 +1,6 @@
 # Calls — macOS host
 
-Ports: `KeychainApi`, `PowerApi`, `ProcessTreeApi`, `ItermApi`, and the launchd and login-env helpers, all in
+Ports: `KeychainApi`, `PowerApi`, `ProcessTreeApi`, `ItermApi`, `ClipboardApi`, and the launchd and login-env helpers, all in
 `shared/api/impl/macos_*`. Only the runner app and the `celestia` CLI call them.
 
 ## launchd (runner under `KeepAlive`, AD-1)
@@ -49,6 +49,17 @@ Command: $SHELL -lic "printf '\0celestia-env\0'; env -0" ($SHELL unset: /bin/zsh
 | App env values | `security find-generic-password -s celestia.<repo>.app-env -a <key> -w` | `DispatchStoryUseCase` (app start) | written to `secrets/` for the app under test only |
 
 A missing item refuses the start with `CF604` naming it; so does an item that cannot be read (locked keychain, no user to answer its prompt), with the reason. A `-w` answer in hex is decoded only when it holds `-----BEGIN`.
+
+## Clipboard
+
+| Item | Value |
+| --- | --- |
+| Command | `pbpaste`, 2 s timeout `[ASSUMPTION]` |
+| Caller | the `celestia` CLI only (`login --clipboard`, `WaitForLoginCodeUseCase`); never the runner, never an Agent |
+| Poll | every 1 s, only while the helper runs and a login is pending |
+| Read rule | the value present when the helper starts is the baseline and is ignored; the first code-shaped value (`login_code_shape`) that differs from the baseline is sent once through `control.login code`; the same value is never sent twice |
+| Output | the clipboard value and the code never reach the helper's stdout, stderr, exit message, logs or any record; the starter learns only the outcome (`logged in`, `not a code; still waiting`, `rejected; run it again`, `login ended`) |
+| Starter | a caller with no registered `claude` ancestor: the User, or the User's own assistant session (AD-2, spine "Binding by process tree"); a Factory Agent gets `CF201` from `control.login` |
 
 ## Power and processes
 

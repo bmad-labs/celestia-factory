@@ -38,7 +38,7 @@ Start, stop and steer the whole Factory for the User.
 
 | Use case | Called by | Does | Returns |
 | --- | --- | --- | --- |
-| `StartFactoryUseCase` | `control.start` | Validates the Blueprint parts (`blueprint_parts`; `CF101`, `CF604`, one warning), config (`CF604`, `CF608`), the Claude Code pin (`CF605`) and the smoke test on a new version (`CF606`); runs `SyncStagingCommand` (`CF609`); prepares the work clone, its `staging/` and Role worktrees; sends `LaunchSessionCommand` for the five shared Agents; holds `caffeinate` | `FactoryStatusResponse` |
+| `StartFactoryUseCase` | `control.start` | Validates the Blueprint parts (`blueprint_parts`; `CF101`, `CF604`, one warning), config (`CF604`, `CF608`), the Claude Code pin (`CF605`) and the smoke test on a new version (`CF606`); runs `SyncStagingCommand` (`CF609`); prepares the work clone, its `staging/` and Role worktrees (a clean Role worktree resets to `origin/staging`; a dirty one, or one holding a commit `origin/staging` lacks, stays and opens the health problem `worktree-stale:<role>`, removed by the start that resets it); sends `LaunchSessionCommand` for the five shared Agents; holds `caffeinate` | `FactoryStatusResponse` |
 | `GetStatusUseCase` | `control.status` | Reads registry, `control.json`, `budget.json`, the stop record and open Escalations into a plain-words summary; one `ended` line per Agent the current or last stop terminated prints before the terminal sentence | `FactoryStatusPresenter` |
 | `PauseFactoryUseCase`, `ResumeFactoryUseCase` | `control.pause`, `control.resume` | Sets `paused`; after commit sends `WakeAgentCommand` with a `notice` item to every Agent. If lost: `RewakeInboxesUseCase` (clocks) wakes owners of unacked items | `FactoryStatusResponse` |
 | `StopFactoryUseCase` | `control.stop` | Sends `StopSessionCommand` to every session in shutdown order (AD-1) | `FactoryStatusResponse` |
@@ -60,7 +60,7 @@ AD-25). The User's shell is the only caller: an Agent gets `CF201`.
 
 | Item | Value |
 | --- | --- |
-| Controller | `AuthController`: JSON-RPC `control.auth`, `control.login`; CLI entry `auth.status` |
+| Controller | `AuthController`: JSON-RPC `control.auth`, `control.login`; CLI entries `auth.status`, `login.clipboard` |
 | Writes | `registry/login.json` (runner only, mode `0600`); no Factory record |
 
 ### Use cases
@@ -69,6 +69,7 @@ AD-25). The User's shell is the only caller: an Agent gets `CF201`.
 | --- | --- | --- | --- |
 | `LoginCoordinator` | `control.auth`, `control.login`, `RequireLoginHandler`, every launch | Reads `claude auth status --json`; keeps at most one supervised `claude auth login` child with a PTY and the Factory config folder; parses the first `https://claude.com/cai/oauth/authorize` line; writes `registry/login.json`; feeds the pasted code to the child; verifies with `auth status` and clears the state on success; stops the child and clears the state at `login_timeout_min` or on `cancel`. No URL, code or token reaches a log or a record | `LoginPresenter` (`state`, `url?`) |
 | `ReadAuthStatusUseCase` | `auth.status` (CLI, no runner) | Reads `claude auth status --json` through `ClaudeAuthApi.status`; reads no `registry/login.json`; starts no child; returns no `url` | `LoginPresenter` (`state`, `url?`) |
+| `WaitForLoginCodeUseCase` | `login.clipboard` (CLI) | Calls `control.login start` through `RunnerApi` (idempotent: a second start returns the same URL, or `verified`); polls `ClipboardApi.read` every 1 s and `control.login status` every 5 s; sends a new code-shaped value once with `control.login code`; stops on `verified`, on state `none` (expired or cancelled: the runner's `login_timeout_min` is the only bound), or on `CF612` for the code. Prints only `Waiting for you to click Copy code…`, `The clipboard value is not a code; still waiting.`, `Claude Code is logged in.`, `The code was rejected; run \`celestia login --clipboard\` again.` or `The login ended.`; stdout, stderr, exit message and logs never hold the clipboard value or the code, so the starter (the User or the User's assistant session in the background) learns only the outcome. Exit status follows `celestia login`. A Factory Agent caller is refused `CF201` by the runner | `LoginPresenter` (`state`, `url?`) |
 
 ### Commands handled
 
