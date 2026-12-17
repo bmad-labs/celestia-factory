@@ -1,0 +1,102 @@
+tc-1.21-01-calls.log
+tc-1.21-01-checks.txt
+tc-1.21-01-clipboard.err
+tc-1.21-01-clipboard.out
+tc-1.21-01-exit.txt
+tc-1.21-01-open.log
+tc-1.21-01-pbpaste-calls.txt
+tc-1.21-01-runner.log
+tc-1.21-02-checks.txt
+=== SETUP ===
+  0s: not yet
+met after 2s (attempt 2): /Users/admin/celestia-factory/tests/uat/run/2026-12-17-06/cfuat-21/home/bin/celestia status
+setup_wait_exit=0
+=== PRECONDITIONS ===
+pre_nologin=0
+2.1.308 (Claude Code)
+config-ok
+standins-ok
+no-read-yet
+=== PART A GIVEN ===
+=== PART A WHEN ===
+  0s: not yet
+  1s: not yet
+met after 2s (attempt 3): grep -qF The clipboard value is not a code; still waiting. /Users/admin/celestia-factory/tests/uat/run/2026-12-17-06/cfuat-21/state/raw.out
+wait_line_exit=0
+  0s: not yet
+  1s: not yet
+met after 2s (attempt 3): sh -c test "$(cat "$CFUAT19_STATE/pbpaste/count")" -ge 4
+wait_count_exit=0
+=== PART A THEN ===
+waiting-once-ok
+waiting_once_exit=0
+repeated-poll-ok
+waiting-lines-ok
+no-code-sent-ok
+=== PART A CANCEL ===
+  0s: not yet
+  1s: not yet
+met after 2s (attempt 3): sh -c test -f "$CFUAT19_STATE/exit"
+wait_exit_exit=0
+=== PART A THEN (AFTER CANCEL) ===
+exit-three-ok
+ended-stdout-ok
+ended_stdout_exit=0
+stderr-empty-ok
+login-gone-ok
+no-child-ok
+no-code-ever-sent-ok
+no-open-ok
+non-code-secret-absent-ok
+=== PART B GIVEN ===
+=== PART B WHEN ===
+  0s: not yet
+met after 1s (attempt 2): test -e /Users/admin/celestia-factory/tests/uat/run/2026-12-17-06/cfuat-21/home/registry/login.json
+wait_login_file_exit=0
+  0s: not yet
+  2s: not yet
+  4s: not yet
+  6s: not yet
+  8s: not yet
+  10s: not yet
+  12s: not yet
+  14s: not yet
+  16s: not yet
+  18s: not yet
+  20s: not yet
+  22s: not yet
+  24s: not yet
+  26s: not yet
+  28s: not yet
+  30s: not yet
+  32s: not yet
+  34s: not yet
+  36s: not yet
+  38s: not yet
+  40s: not yet
+  42s: not yet
+  44s: not yet
+  46s: not yet
+  48s: not yet
+  50s: not yet
+  52s: not yet
+  54s: not yet
+  56s: not yet
+  58s: not yet
+  60s: not yet
+met after 62s (attempt 32): sh -c test -f "$CFUAT19_STATE/exit"
+wait_ended_exit=0
+=== PART B THEN ===
+login-pending-ok
+ended-exit-three-ok
+timeout-ended-ok
+timeout_ended_exit=0
+ended-stderr-empty-ok
+login-gone-ok
+no-child-ok
+no-code-sent-ok
+no-not-a-code-line-ok
+ended-secret-absent-ok
+       0
+       0
+=== END ===

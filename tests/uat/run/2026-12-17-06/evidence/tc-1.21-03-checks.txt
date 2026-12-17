@@ -1,0 +1,76 @@
+tc-1.21-01-calls.log
+tc-1.21-01-checks.txt
+tc-1.21-01-clipboard.err
+tc-1.21-01-clipboard.out
+tc-1.21-01-exit.txt
+tc-1.21-01-open.log
+tc-1.21-01-pbpaste-calls.txt
+tc-1.21-01-runner.log
+tc-1.21-02-calls.log
+tc-1.21-02-checks.txt
+tc-1.21-02-ended-calls.log
+tc-1.21-02-ended-exit.txt
+tc-1.21-02-ended.err
+tc-1.21-02-ended.out
+tc-1.21-02-exit.txt
+tc-1.21-02-login-file-state.txt
+tc-1.21-02-non-code.err
+tc-1.21-02-non-code.out
+tc-1.21-02-runner.log
+tc-1.21-02-waiting-calls.log
+tc-1.21-02-waiting.out
+tc-1.21-03-checks.txt
+=== SETUP ===
+  0s: not yet
+met after 1s (attempt 2): /Users/admin/celestia-factory/tests/uat/run/2026-12-17-06/cfuat-21/home/bin/celestia status
+setup_wait_exit=0
+=== PRECONDITIONS ===
+pre_nologin=0
+2.1.308 (Claude Code)
+config-ok
+standins-ok
+=== PART A GIVEN ===
+=== PART A WHEN ===
+=== PART A THEN ===
+exit-three-ok
+rejected-stdout-ok
+rejected_stdout_exit=0
+stderr-empty-ok
+sent-once-ok
+sent_once_exit=0
+calls-redacted-ok
+reads-two-ok
+no-child-ok
+login-gone-ok
+still-logged-out-ok
+secret-absent-ok
+=== PART B GIVEN ===
+=== PART B WHEN ===
+=== PART B THEN ===
+agent-exit-three-ok
+agent-refusal-ok
+agent_refusal_exit=0
+agent-stderr-empty-ok
+no-clipboard-read-ok
+no-open-ok
+no-login-file-ok
+agent-secret-absent-ok
+=== PART C GIVEN ===
+=== PART C WHEN ===
+=== PART C THEN ===
+pending-url-ok
+pending_url_exit=0
+code-verified-ok
+code_verified_exit=0
+code-stderr-empty-ok
+empty-bin-ok
+no-clipboard-ok
+calls-redacted-ok
+code-path-ok
+code_path_exit=0
+login-gone-ok
+no-child-ok
+code-path-secret-absent-ok
+       0
+       0
+=== END ===

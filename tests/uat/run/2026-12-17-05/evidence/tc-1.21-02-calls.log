@@ -1,0 +1,4 @@
+auth status loggedIn=false
+auth login start
+other agents --json
+auth status loggedIn=false
