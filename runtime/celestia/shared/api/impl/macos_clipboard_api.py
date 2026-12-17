@@ -13,13 +13,11 @@ class MacosClipboardApi:
         self._run = run
 
     def read(self) -> str | None:
-        """The clipboard text unchanged, or None when it is empty or unreadable; never logs the value."""
+        """The clipboard text unchanged, `""` when empty, or None when unreadable; never logs the value."""
         try:
             completed = self._run(
                 ["pbpaste"],
                 capture_output=True,
-                encoding="utf-8",
-                errors="replace",
                 timeout=CLIPBOARD_READ_TIMEOUT.total_seconds(),
                 check=False,
             )
@@ -27,4 +25,7 @@ class MacosClipboardApi:
             return None
         if completed.returncode != 0:
             return None
-        return completed.stdout or None
+        try:
+            return completed.stdout.decode("utf-8")
+        except UnicodeDecodeError:
+            return None

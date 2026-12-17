@@ -433,6 +433,16 @@ def _final_save(environment: Mapping[str, str], source: TextIO) -> Response:
     return call_runner(_runner_for(environment), "agent.final-save", params)
 
 
+def _runner_unavailable(message: str) -> tuple[Response, str]:
+    """`CF601` in the User's words: the start hint, or the slow-runner suffix when the runner listens."""
+    if message != RUNNER_NOT_RUNNING:
+        # The runner listens but is slow: the call may still finish, so `celestia start` would mislead.
+        message = f"{message}. Run `celestia auth` to see the login state."
+    else:
+        message = "The Factory runner is not running; run `celestia start`, then run `celestia login` again."
+    return Response.failure(ErrorCode.RUNNER_UNAVAILABLE, message), message
+
+
 def _auth_command(
     arguments: argparse.Namespace,
     environment: Mapping[str, str],
@@ -474,12 +484,7 @@ def _auth_command(
         params = {"action": action}
     response = call_runner(runner, "control.login", params)
     if response.error_code is ErrorCode.RUNNER_UNAVAILABLE:
-        if response.message != RUNNER_NOT_RUNNING:
-            # The runner listens but is slow: the call may still finish, so `celestia start` would mislead.
-            message = f"{response.message}. Run `celestia auth` to see the login state."
-            return Response.failure(ErrorCode.RUNNER_UNAVAILABLE, message), message
-        message = "The Factory runner is not running; run `celestia start`, then run `celestia login` again."
-        return Response.failure(ErrorCode.RUNNER_UNAVAILABLE, message), message
+        return _runner_unavailable(response.message)
     url = (response.data or {}).get("url")
     if (
         response.status is Status.OK
@@ -499,13 +504,26 @@ def _login_clipboard(
     as_object: bool,
 ) -> tuple[Response, str]:
     """`celestia login --clipboard`: open the URL when allowed, then wait for the code on the clipboard."""
+    report = None if as_object else lambda line: write_line(sys.stdout, line)
+
+    def open_authorize_url(url: str) -> None:
+        if open_browser(config_directory) and open_url(url):
+            return
+        if report is not None:
+            report(f"Sign in at {url}")
+
     use_case = WaitForLoginCodeUseCase(
         runner,
-        clipboard or MacosClipboardApi(),
-        open_authorize_url=lambda url: open_url(url) if open_browser(config_directory) else None,
-        report=None if as_object else lambda line: write_line(sys.stdout, line),
+        clipboard if clipboard is not None else MacosClipboardApi(),
+        open_authorize_url=open_authorize_url,
+        report=report,
     )
-    presenter = use_case.execute()
+    try:
+        presenter = use_case.execute()
+    except FactoryError as error:
+        if error.error_code is ErrorCode.RUNNER_UNAVAILABLE:
+            return _runner_unavailable(error.message)
+        raise
     if presenter.state is LoginState.VERIFIED:
         response = Response.ok(presenter.message, presenter.to_data())
     else:
