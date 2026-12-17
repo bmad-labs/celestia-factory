@@ -142,7 +142,7 @@ Each shared gate worktree has one owner: `gate/merge/` stays on `origin/staging`
 | Runner | `apps/runner_app.py` | launchd `KeepAlive` | `auth`, `control`, `sessions`, `clocks`, `metering`, `delivery`, `publishing`, `observing`, `memory`, `knowledge`, `talk`, `help`, `story`, `github_writes`, `reading` |
 | Hook | `apps/hook_app.py <event>` | Claude Code, per hook event | `guarding` |
 | Status line | `apps/statusline_app.py` | Claude Code, every 30 s | `metering` (controller entry `statusline` and `WriteMeterReadingUseCase` only) |
-| CLI | `apps/cli_app.py` (`celestia`) | the User's `factory` skill; Agents in `Bash` (D20) | `auth` (`auth.status` only, when no runner answers); a thin client of the runner socket for every other command, one call per command; for the User it also opens the iTerm2 view (`start`, `open`, D26) |
+| CLI | `apps/cli_app.py` (`celestia`) | the User's `factory` skill; Agents in `Bash` (D20) | `auth` (`auth.status` when no runner answers; `WaitForLoginCodeUseCase` for `login --clipboard`, which calls the runner socket and the clipboard port); a thin client of the runner socket for every other command, one call per command; for the User it also opens the iTerm2 view (`start`, `open`, D26) |
 
 ## Module map
 
