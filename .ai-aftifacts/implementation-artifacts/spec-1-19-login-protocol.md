@@ -316,3 +316,21 @@ verification.
   `_begin` logs the URL (1 failed, 33 passed); no-op `RequireLoginHandler` (2 failed, incl. runner wiring
   test); launch handler `reveal_url=True` (1 failed). Scratch copy removed.
 
+## Verification (UAT run, 2026-12-17, commit `eca64d05` / product `fcb88d43`)
+
+**UAT on VM `factory-lab`** (run folder `tests/uat/run/2026-12-17-03/`):
+- TC-1.19-01 PASS (`evidence/tc-1.19-01-cf612.txt`, `-login-mode.txt`, `-login-check.txt`,
+  `-windows-before.txt`, `-windows-after.txt`, `-session-started.txt`): `CF612` with redacted authorize
+  URL and `celestia login --code <code>`, `login.json` mode `600` with pending state, no new tmux window,
+  no `session.started`.
+- TC-1.19-02 PASS (`evidence/tc-1.19-02-login-ok.txt`, `-code.txt`, `-calls.log`, `-start.txt`): pending
+  URL printed, code verified with a second `auth status`, `login.json` gone and child ended, next start
+  passed the login gate (`CF604`, not `CF612`).
+- TC-1.19-03 BLOCKED: not run; needs the User's live sign-in.
+- TC-1.19-04 PASS (`evidence/tc-1.19-04-login-start.txt`, `-timeout-code.txt`, `-start.txt`,
+  `-login-again.txt`, `-cancel.txt`): timeout cleared child and state and answered `CF612`; start still
+  answered `CF612`; cancel answered `state: none` and cleared child and state.
+- Evidence redaction scan: zero `client_id=` / `code_challenge=` hits in `evidence/` and run logs.
+- VM `tart-box status` after run: `factory-lab is off` (relay on, guest bridge off). Full report:
+  `.ai-aftifacts/implementation-artifacts/report-uat-1-19.md`.
+

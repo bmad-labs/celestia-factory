@@ -3,8 +3,9 @@
 Proves Story 1.19 acceptance criterion 1 on a real runner: an unauthenticated Factory config refuses the
 start, names the authorize URL and `celestia login --code <code>`, and opens no tmux window.
 
-**Status**: NOT RUN on the round-2 build `fcb88d43`. The earlier VM run `2026-11-10-01` was on the first
-build and found defect D1 (the URL regex crossed the OSC-8 control bytes); fixed before this run.
+**Status**: PASS 2026-12-17 (VM run `tests/uat/run/2026-12-17-03/`, round-2 build `fcb88d43`). The earlier
+VM run `2026-11-10-01` was on the first build and found defect D1 (the URL regex crossed the OSC-8
+control bytes); fixed before this run.
 
 **Host / environment**: the VM `factory-lab`. The guest's real Factory-owned Claude Code 2.1.308 at
 `$CELESTIA_ROOT/tools/claude/2.1.308/claude`, with the passing smoke record Story 1.18 left in that
