@@ -56,8 +56,11 @@ Frozen intent above stays. "A commit `origin/staging` lacks" now means: lacks as
 the head of a PR the runner merged (squash-merge writes a new SHA).
 
 **A1 mechanism: the runner's own merge record.** `ExecuteRequestUseCase._done` appends `request.done` to
-`requests.jsonl` with `outside_key: "merge:<pr>:<sha>"` after every PR merge (`execute_request_usecase.py:2330`,
-`:880-1022`). `<sha>` is the head the Agent asked to merge, and the runner merges with `--match-head-commit <sha>`.
+`requests.jsonl` with `outside_key: "merge:<pr>:<sha>"` after every PR merge. `<sha>` is the head the request
+named. A record whose outcome is "PR <n> was already merged" is not proof: it is written before the head check,
+so `merged_head` (`shared/domain/rules/merge_record.py`) skips it. Only the newest 50 merged heads are tried.
+Merges the User makes (Blueprint Change and Proposal PRs to `main`) leave no such record; those worktrees stay
+on the stale path with a remedy naming `git checkout --detach origin/staging` (named deferral).
 A worktree `HEAD` is held by `origin/staging` when it equals `origin/staging`, is its ancestor, or is
 an ancestor-or-equal of a recorded merged `<sha>` (`GitApi.merge_base(worktree, sha, HEAD) == HEAD`).
 No new port method. Records read lazily, only when the ancestor test fails; an unreadable log or a
@@ -69,16 +72,16 @@ checked out keeps its commits.
 
 ## Code Map (round 2)
 
-- `start_factory_usecase.py` `_refresh_role_worktree`/`_stale_worktree`: contained test gains the merge record; whole body guarded by `except FactoryError` (A4); skip a Role in `live_roles` (A3); remedy per blocker (A7); `worktree_add_detached` branch removes the problem (A8); `_prepare_work_clone(pin)` returns `{role: blocker}`.
-- `_launch_shared_agents` and the refresh share one `_live_roles(pin)` helper (same test: `agents(pin)` live session or held lock).
+- `start_factory_usecase.py` `_refresh_role_worktree`/`_stale_worktree`: contained test gains the merge record; whole body guarded by `except FactoryError` (A4); skip a Role in `live_roles` (A3); remedy per blocker (A7); `worktree_add_detached` branch removes the problem (A8); `_prepare_work_clone(pin)` returns `{role: note}`, the full stale message.
+- `_launch_shared_agents` and the refresh share `_live_session_ids`/`_session_running`; `_running_roles(pin)` gives the Roles to skip (same test: `agents(pin)` live session or held lock).
 - `_check_skills`: per-Role loop pairs `factory-<role>` needs with `work/<role>` (deferred-work.md:541); `CF614` text names the stale blocker (A5, via `role_skill_message(..., blocker)` in `shared/domain/rules/skill_check.py`).
-- Tests: `test_start_factory_usecase.py` (real git), `test_skill_check.py`.
+- Tests: `test_start_factory_usecase.py` (real git), `test_skill_check.py`, `test_merge_record.py`.
 
 ## Tasks (round 2)
 
 - [x] Red-first tests for A1/A2, A3, A4 (two), A5, A6, A7, A8, A9 (three), BH6; run on base, record the failures.
 - [x] Implement A1-A8, BH6, deferred-work pairing.
-- [ ] Gates, review round 2 with three lenses, patch, report.
+- [x] Gates, review round 2 with three lenses, patch, report.
 
 ## Code Map (round 1)
 
@@ -127,7 +130,7 @@ build never edits `epics.md`, so the entry and the sprint key are the leader's t
 | --- | --- |
 | `ruff format --check` | 1086 files already formatted |
 | `ruff check` | All checks passed |
-| `pytest` | 5751 passed, 0 failed. 5 of them are new in this Story |
+| `pytest` | 5751 passed, 0 failed. 5 of them are new in this Story (round 1) |
 | `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
 
 **Falsification.** Before the fix, the five named cases were run against the unmodified use case: 4 failed
@@ -157,3 +160,25 @@ Story.
 **Manual checks:**
 - `registry/health.json` after a dirty start: one entry, key `worktree-stale:po`, message with the path
 - `git -C ~/.celestia/<repo>/work/po rev-parse HEAD` after a clean start: equals `origin/staging`
+
+## Review Triage Log (round 2)
+
+Reports: `review-1-20-{blind-hunter,edge-cases-hunter,verification-gap-finder}-r2.md`.
+
+| Finding | Verdict | Route and evidence |
+| --- | --- | --- |
+| BH r2 #1, EC R2-1 (already-merged record names an unmerged SHA) | medium | patch: `merged_head` skips the "already merged" outcome; `test_should_leave_the_worktree_alone_when_the_record_only_says_already_merged`. |
+| EC R2-2 (one merge-base per record) | medium | patch, partial: log read once per start, newest 50 heads. A batch `rev-list` needs a new `GitApi` method; deferred. |
+| EC R2-3 (folder with no `.git` fails the create) | medium | patch: create wrapped; `test_should_open_the_stale_problem_and_start_when_a_role_folder_is_not_a_worktree`. |
+| BH #2, EC R2-4 (live skip silent) | low | patch: info log and a note in the `CF614` message; the problem stays unchanged by decision. |
+| BH #3 (merge key written and parsed apart) | low | patch: `merge_record.py` holds `merge_key`, `already_merged_outcome`, `merged_head`; the writers use them. |
+| BH #4, #5 (remedies not actionable) | low | patch: one repair sentence with `git -C <path> status`; live note says it follows at the next start after the Agent ends. |
+| BH #6 (stale_note untested) | low | patch: `test_should_say_why_the_worktree_was_not_moved_when_a_stale_note_is_given`. |
+| BH #7 (fallback `CF614` text) | low | rejected: Story 9.6's own test pins the text; the branch is rare after this fix. |
+| BH #8, VG 1, VG 2 (broad catch, kind filter, malformed key, unreadable log untested) | low | patch: `test_merge_record.py` table, `test_should_leave_the_worktree_alone_and_start_when_the_requests_log_does_not_read`. |
+| BH #9, VG misnamed test, #10 | low | patch: parameter removed, test fixed, remedy asserts added. |
+| BH #11 (spec text) | low | patch: this section. |
+| VG 3 (running note untested) | low | patch: `test_should_name_the_running_agent_when_its_worktree_lacks_a_named_skill`. |
+| EC R2-5 (session launched after the snapshot) | low | rejected: needs a relaunch inside one start; the reset window is tens of ms and the reflog keeps the commit. |
+
+**Round 2 gates**, 2026-12-17: `ruff format --check` 1188 files formatted; `ruff check` passed; `pytest` 7603 passed, 0 failed; `node --test` 37 pass, 0 fail. Report: `report-build-1-20-r2.md`.

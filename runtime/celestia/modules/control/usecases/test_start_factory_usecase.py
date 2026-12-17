@@ -55,6 +55,7 @@ from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.merge_record import already_merged_outcome, merge_key
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.skill_check import ProductSkills, SkillNeed
 from celestia.shared.domain.types.agent_status import AgentStatus
@@ -1101,13 +1102,13 @@ def _commit_in(worktree: Path, name: str = "plan.md") -> str:
     return run_git("rev-parse", "HEAD", cwd=worktree).strip()
 
 
-def _record_merge(home: Path, sha: str, pr: int = 7) -> None:
+def _record_merge(home: Path, sha: str, pr: int = 7, outcome: str | None = None) -> None:
     """The record the runner writes after it squash-merges a PR at head `sha`."""
     fields = {
         "request_ref": str(uuid.uuid7()),
         "action": "merge",
-        "outcome": f"PR {pr} squash-merged to staging",
-        "outside_key": f"merge:{pr}:{sha}",
+        "outcome": outcome or f"PR {pr} squash-merged to staging",
+        "outside_key": merge_key(pr, sha),
     }
     _real_records(FactoryHome(home)).append(
         "requests.jsonl",
@@ -1239,7 +1240,7 @@ def test_should_leave_a_named_branch_and_detach_the_worktree_when_the_start_rese
     assert run_git("branch", "--show-current", cwd=po) == ""
 
 
-def _live_po(registry_sessions=True):
+def _live_po():
     session = make_session("po", Role.PO, "s-po", 41)
     live = FakeClaude(agents=[AgentStatus(session_id="s-po", name="po", pid=41, status="idle")])
     return FakeRegistry([session]), live
@@ -1353,7 +1354,7 @@ def test_should_check_each_role_needs_in_its_own_worktree_only(config):
 def test_should_skip_the_reset_of_a_missing_role_worktree_when_the_start_runs(config):
     # Arrange
     mock_git = FakeGit(
-        repositories={WORK, WORK / "staging", WORK / "po"},
+        repositories={WORK, WORK / "staging", WORK / "architect"},
         refs={"HEAD": "old", "origin/staging": "new"},
     )
     mock_git.merge_bases[("origin/staging", "HEAD")] = "old"
@@ -1366,7 +1367,7 @@ def test_should_skip_the_reset_of_a_missing_role_worktree_when_the_start_runs(co
     resets = [call for call in mock_git.calls if call[0] == "reset_hard"]
     assert resets == [
         ("reset_hard", WORK / "staging", "origin/staging"),
-        ("reset_hard", WORK / "po", "origin/staging"),
+        ("reset_hard", WORK / "architect", "origin/staging"),
     ]
 
 
@@ -1415,6 +1416,83 @@ def test_should_give_each_blocker_its_own_remedy_when_the_worktree_is_stale(tmp_
     assert "already merged" not in messages["worktree-stale:po"]
     assert "already merged" in messages["worktree-stale:architect"]
     assert "Push" in messages["worktree-stale:architect"]
+    assert "Commit" in messages["worktree-stale:review-lead"]
+    assert f"git -C {home / 'work/po'} reset --hard" in messages["worktree-stale:po"]
+    assert (
+        f"git -C {home / 'work/architect'} checkout --detach origin/staging"
+        in messages["worktree-stale:architect"]
+    )
+
+
+def test_should_leave_the_worktree_alone_when_the_record_only_says_already_merged(tmp_path, config):
+    # Arrange
+    origin, checkout, home, health, target = _started_home(tmp_path, config)
+    sha = _commit_in(home / "work/po")
+    _record_merge(home, sha, outcome=already_merged_outcome(7))
+    push_change(origin, "staging", "plan.md", "draft\n", tmp_path / "m")
+
+    # Act
+    target.execute(_request(checkout / RELATIVE))
+
+    # Assert
+    assert run_git("rev-parse", "HEAD", cwd=home / "work/po").strip() == sha
+    assert [problem.key for problem in health.problems()] == ["worktree-stale:po"]
+
+
+def test_should_leave_the_worktree_alone_and_start_when_the_requests_log_does_not_read(tmp_path, config):
+    # Arrange
+    origin, checkout, home, health, target = _started_home(tmp_path, config)
+    sha = _commit_in(home / "work/po")
+    _record_merge(home, sha)
+    log = FactoryHome(home).factory_root / "requests.jsonl"
+    log.unlink()
+    log.mkdir()
+    push_change(origin, "staging", "plan.md", "draft\n", tmp_path / "m")
+
+    # Act
+    result = target.execute(_request(checkout / RELATIVE))
+
+    # Assert
+    assert "Agents running" in result.summary
+    assert run_git("rev-parse", "HEAD", cwd=home / "work/po").strip() == sha
+    assert [problem.key for problem in health.problems()] == ["worktree-stale:po"]
+
+
+def test_should_open_the_stale_problem_and_start_when_a_role_folder_is_not_a_worktree(tmp_path, config):
+    # Arrange
+    _origin, checkout, home, health, target = _started_home(tmp_path, config)
+    run_git("worktree", "remove", "--force", str(home / "work/po"), cwd=home / "work")
+    (home / "work/po").mkdir()
+    (home / "work/po/notes.md").write_text("mine\n")
+
+    # Act
+    result = target.execute(_request(checkout / RELATIVE))
+
+    # Assert
+    assert "Agents running" in result.summary
+    assert (home / "work/po/notes.md").read_text() == "mine\n"
+    [problem] = health.problems()
+    assert problem.key == "worktree-stale:po"
+    assert str(home / "work/po") in problem.message
+
+
+def test_should_name_the_running_agent_when_its_worktree_lacks_a_named_skill(tmp_path, config):
+    # Arrange
+    registry, live = _live_po()
+    skills = _po_needs_skill()
+    _origin, checkout, home, _health, target = _started_home(
+        tmp_path, config, registry=registry, claude=live, skills=skills
+    )
+    skills.present_by_product[home / "work/po"] = set()
+
+    # Act
+    act = lambda: target.execute(_request(checkout / RELATIVE))
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code is ErrorCode.SKILL_MISSING
+    assert "Its Agent is running" in refused.value.message
 
 
 def test_should_refuse_cf612_and_send_no_other_command_when_claude_code_is_not_logged_in(config):
