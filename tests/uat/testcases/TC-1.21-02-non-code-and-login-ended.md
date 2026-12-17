@@ -8,7 +8,7 @@ not again while the same value stays. Part B: the runner's `login_timeout_min` e
 with no code; the helper stops with `The login ended.` and exits nonzero, and the child and
 `registry/login.json` are gone.
 
-**Status**: NOT RUN.
+**Status**: PASS 2026-12-17 (VM run `tests/uat/run/2026-12-17-07/`, tested tree `db1d1bd5`, product `309eb44a`).
 
 **Harness gate**: Control YES — the agent runs the real `celestia` CLI and the real runner from a scratch
 `runtime/` copy on the VM with the stand-in `claude`, `pbpaste` and `open` first on `PATH`; Part B

@@ -11,7 +11,7 @@ opened. Part C: plain `celestia login` starts a pending login and `celestia logi
 with no `pbpaste` on `PATH` and no code file, using the same code path a VM or container uses; a second
 pending login then runs `--code` with a trapping `pbpaste` first on `PATH` and its marker stays absent.
 
-**Status**: NOT RUN.
+**Status**: PASS 2026-12-17 (VM run `tests/uat/run/2026-12-17-07/`, tested tree `db1d1bd5`, product `309eb44a`).
 
 **Harness gate**: Control YES — the agent runs the real `celestia` CLI and the real runner from a scratch
 `runtime/` copy on the VM. Part A uses a run-owned stand-in `claude` with the same four login

@@ -9,7 +9,7 @@ auth status` verify, prints only the two sentences (`Waiting for you to click Co
 `Claude Code is logged in.`), and exits 0. The code and clipboard value never reach stdout, stderr,
 the runner log or any record.
 
-**Status**: NOT RUN.
+**Status**: PASS 2026-12-17 (VM run `tests/uat/run/2026-12-17-07/`, tested tree `db1d1bd5`, product `309eb44a`).
 
 **Harness gate**: Control YES — the agent runs the real `celestia` CLI and the real runner from a scratch
 `runtime/` copy on the VM, with stand-in `pbpaste` and `open` first on `PATH` and the stand-in `claude`
