@@ -25,7 +25,7 @@ key refuses the start with `CF604`; a wrong value, an unknown key or a missing P
 | `app_env_keys` | list of strings | `[]` | Keychain items the runner loads into `secrets/` for the app under test (AD-22) |
 | `claude_code_version` | string | `2.1.308` | Pinned Claude Code; start refuses on drift (`CF605`) |
 | `login_timeout_min` | integer | `10` | How long a pending Claude Code login waits before its child is stopped and its state cleared (FR-39, AD-25) |
-| `open_browser` | boolean | `true` | `celestia login` opens the printed authorize URL in the User's browser; `false` leaves it for the User, as on a VM or container host; `celestia login --clipboard` opens the URL once through the same `start` call and never opens it again (FR-39) |
+| `open_browser` | boolean | `true` | `celestia login` opens the printed authorize URL in the User's browser; `false` leaves it for the User, as on a VM or container host; `celestia login --clipboard` opens the URL once through the same `start` call and never opens it again; when `open_browser` is `false` or the open fails, `--clipboard` prints `Sign in at <url>` before waiting (FR-39) |
 | `allow_main_merge`, `allow_production_deploy` | boolean | `false` | [POST-MVP] AD-24 switches; the MVP refuses `true` |
 | `deploy_mode`, `deploy_command`, `deploy_workflow` | string | — | [POST-MVP] AD-24 |
 

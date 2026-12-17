@@ -584,3 +584,6 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-19-login-protocol.md`
   summary: The refusal names the last non-empty line the child printed, cleaned by character pattern; a URL or code that the terminal wraps can leave short fragments, and a redrawing TUI can make the last line a border or a key hint (BH r2).
   evidence: low. The test input is made up; no measured Claude Code 2.1.308 output backs the "last line" choice. Blocker: the real child's output after a wrong code is unmeasured. Unblock: the `TC-1.19-02` run with the real pinned binary; then match the real error line by its form.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-21-login-clipboard.md`
+  summary: `MacosClipboardApi` captures the whole `pbpaste` output every second with no byte cap, so a huge clipboard value churns memory/CPU during the login wait; `login_code_shape` rejects values over 512 characters only after buffering.
+  evidence: low. `review-1-21-edge-cases-hunter-r1.md` E4; triage R13. Blocker: a tuned clipboard byte cap is not in `designs/04-egress-api/macos-host.md` `## Clipboard` or `configuration.md`. Unblock: a correct-course detail row that names the cap, then stream/cap `pbpaste` output and add a large-value test.

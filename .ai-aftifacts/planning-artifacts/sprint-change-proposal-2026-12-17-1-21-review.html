@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Review pack — Story 1.21 login helper contract corrections</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1160px; padding: 40px 24px 90px;
+         font: 15.5px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+         color: #1c1c1c; background: #fcfcfb; }
+  header { border-bottom: 2px solid #1c1c1c; padding-bottom: 16px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.015em; }
+  h2 { font-size: 20px; margin: 54px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #ddd; }
+  h3 { font-size: 16.5px; margin: 28px 0 6px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 6px 0 16px; padding-left: 24px; }
+  li { margin-bottom: 6px; }
+  .meta { color: #5d5d5d; font-size: 13.5px; }
+  .badge { display: inline-block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+           padding: 2px 8px; border-radius: 999px; border: 1px solid; margin-left: 8px; vertical-align: 3px; }
+  .badge.done { color: #0a7d32; border-color: #0a7d32; background: #eef7f0; }
+  .badge.open { color: #8a6a00; border-color: #8a6a00; background: #faf5e6; }
+  .badge.need { color: #8a2b00; border-color: #8a2b00; background: #fdf0e8; }
+  .v-ok { color: #0a7d32; font-weight: 600; }
+  .v-watch { color: #8a2b00; font-weight: 600; }
+  ol li .badge { margin-right: 6px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+         font-size: 12.5px; background: #f1f1ee; padding: 1px 4px; border-radius: 4px; }
+  pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px; line-height: 1.45; background: #fff; border: 1px solid #e3e3e0;
+        border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 8px 0 14px; }
+  .del { color: #b3122b; }
+  .add { color: #0a7d32; }
+  .chg { color: #7a5800; }
+  .note { color: #6b6b6b; }
+  strong.hl { background: #fbf3cf; padding: 0 2px; }
+  .nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; margin: 18px 0 0; }
+  .nav a { color: #1a4f8a; text-decoration: none; }
+  .nav a:hover { text-decoration: underline; }
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; margin: 14px 0 0; font-size: 13px;
+            background: #fff; border: 1px solid #e3e3e0; border-radius: 8px; padding: 10px 14px; }
+  .card { background: #fff; border: 1px solid #e3e3e0; border-radius: 10px; padding: 18px 20px;
+          margin: 16px 0; }
+  .card h3 { margin-top: 0; }
+  .card dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; margin: 10px 0 0; }
+  .card dt { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #6f6f6f;
+             padding-top: 2px; }
+  .card dd { margin: 0 0 6px; }
+  .card .diagram { margin: 14px 0 0; }
+  .card .pair pre { font-size: 11.5px; padding: 10px 12px; }
+  .review { display: flex; gap: 22px; align-items: center; flex-wrap: wrap;
+            border-top: 1px solid #ececea; margin-top: 14px; padding-top: 11px; font-size: 13px; }
+  .review label { display: flex; gap: 7px; align-items: center; }
+  .review input[type="checkbox"] { width: 15px; height: 15px; accent-color: #0a7d32; }
+  .review select { font: inherit; font-size: 13px; padding: 3px 7px; border: 1px solid #cfcfcb;
+                   border-radius: 6px; background: #fff; }
+  .progress { font-size: 13.5px; color: #4a4a4a; margin: 2px 0 0; }
+  .scroll { overflow-x: auto; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 11px; border-bottom: 1px solid #ececea; }
+  th { background: #f4f4f1; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: #4a4a4a; }
+  tbody tr:last-child td { border-bottom: none; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0 20px; }
+  .pair pre { margin: 0; min-width: 0; }
+  .label { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #6f6f6f;
+           margin: 0 0 5px; }
+  .term { border-bottom: 1px dotted #8a8a8a; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tip); position: absolute; left: 0; top: 1.55em; z-index: 20;
+    width: max-content; max-width: 330px; white-space: normal;
+    background: #23231f; color: #f6f6f2; font-size: 12.5px; line-height: 1.45;
+    padding: 8px 10px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .term:hover::before, .term:focus::before {
+    content: ""; position: absolute; left: 10px; top: 1.05em; z-index: 21;
+    border: 6px solid transparent; border-bottom-color: #23231f; }
+  table .term:hover::after { left: auto; right: 0; }
+  details { margin: 18px 0; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; padding: 0 16px; }
+  summary { cursor: pointer; padding: 13px 0; font-weight: 600; font-size: 14px; }
+  details[open] summary { border-bottom: 1px solid #ececea; margin-bottom: 14px; }
+  footer { margin-top: 50px; padding-top: 14px; border-top: 1px solid #ddd; font-size: 12px; color: #777; }
+  @media print { body { background: #fff; } .nav { display: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Story 1.21 login helper — contract corrections after review round 1</h1>
+  <p class="meta">celestia-factory · 2026-12-17 · 6 clauses in 1 batch · source tree <code>fa90f02f</code></p>
+  <nav class="nav">
+    <a href="#overview">Overview</a>
+    <a href="#purpose">Purpose</a>
+    <a href="#behaviour">Behaviour changes</a>
+    <a href="#documents">Document-only changes</a>
+    <a href="#impact">Impact</a>
+    <a href="#process">Process before and after</a>
+    <a href="#enables">What it enables</a>
+    <a href="#decisions">Decisions</a>
+  </nav>
+  <div class="legend">
+    <span><b class="del">red</b> — before only, removed</span>
+    <span><b class="add">green</b> — after only, added</span>
+    <span><b class="chg">amber</b> — changed in place</span>
+    <span><strong class="hl">highlighted</strong> — the deciding fact</span>
+    <span><span class="badge done">decided</span> — approved by user 2026-12-17</span>
+    <span><b class="v-ok">green word</b> / <b class="v-watch">amber word</b> — no effect / effect, in the Impact table</span>
+  </div>
+</header>
+
+<h2 id="overview">1. Overview</h2>
+<table>
+  <tbody>
+    <tr><td style="width:170px"><b>Scope</b></td><td><b>6 clauses</b>: 0 approval-tier detail, all 6 <span class="term" data-tip="A contract row in the technical design package that the builder Agent implements and tests check.">design-contract</span> rows in 4 files. <b>0 applied</b>, <b>6 proposed</b>.</td></tr>
+    <tr><td><b>Reason</b></td><td>Story 1.21 review round 1 found two contract gaps, settled by user decisions #20 and #21: helper prints the authorize URL when not opened; unreadable clipboard baseline is retried before the URL opens.</td></tr>
+    <tr><td><b>Effect on the user's work</b></td><td><b class="v-ok">No change.</b> Login stays <code>celestia login --clipboard</code>; the User gains the URL when the browser does not open, and no stale pre-existing code is sent after a failed clipboard read.</td></tr>
+    <tr><td><b>Status</b></td><td>Decisions #20, #21 <span class="badge done">approved by user 2026-12-17</span> · this 6-clause batch <span class="badge open">not applied</span></td></tr>
+  </tbody>
+</table>
+
+<h2 id="purpose">2. Purpose</h2>
+
+<p>The design documents are read as <span class="term" data-tip="The design package is the build contract. Agents follow it as their task description.">instructions</span> by three readers:</p>
+<ul>
+  <li>the <b><span class="term" data-tip="The Agent that writes the product's code from these documents.">builder Agent</span></b>, which decides what to implement and what to leave alone;</li>
+  <li>the <b><span class="term" data-tip="The Agent that picks the next Story to build and tracks each Epic's progress.">planner Agent</span></b>, which plans the next Story;</li>
+  <li>the <b>tests</b>, which check what a sentence promises.</li>
+</ul>
+
+<p>A wrong sentence causes one of two faults.</p>
+
+<table>
+  <thead><tr><th style="width:220px">Fault</th><th>Consequence</th><th style="width:280px">Example in this batch</th></tr></thead>
+  <tbody>
+    <tr><td><b>A sentence describes work that is not done</b></td>
+        <td>The reader checks for <b>an output that does not exist</b>. A later builder assumes the work is present, so it is <b>omitted or duplicated</b>.</td>
+        <td>The helper row says it prints <span class="del">only five outcome sentences</span>, while the approved helper must also <b>print <code>Sign in at &lt;url&gt;</code> when the URL is not opened</b> (C3, C5, C6).</td></tr>
+    <tr><td><b>A sentence omits a fact that is needed</b></td>
+        <td>The reader has <b>no answer</b> and must infer one. Two readers can <b>infer differently</b>.</td>
+        <td><code>ClipboardApi.read</code> says <span class="del">None: empty or unreadable</span>; it omits that <b>an unreadable first read is retried before the URL opens</b> and that <b>invalid UTF-8 bytes are unreadable</b> (C1, C2, C4).</td></tr>
+  </tbody>
+</table>
+
+<h2 id="behaviour">3. Behaviour changes</h2>
+
+<p class="progress">Reviewed <span id="reviewed">0</span> of 2</p>
+
+<div class="card" id="item-c3-c5-c6">
+  <h3>3.1 Helper prints <code>Sign in at &lt;url&gt;</code> when the URL is not opened <span class="badge done">decided</span> <span class="badge open">clauses C3, C5, C6</span></h3>
+  <dl>
+    <dt>Current</dt><dd>The helper <span class="chg">hides the authorize URL</span> when <code>open_browser</code> is false or opening the URL fails; it prints only <code>Waiting for you to click Copy code…</code>.</dd>
+    <dt>After</dt><dd>When the URL was not opened, it <span class="add">prints <code>Sign in at &lt;url&gt;</code> before waiting</span>. The URL is not the clipboard value or the code, and never reaches a log or a record.</dd>
+    <dt>Reason</dt><dd>With no browser open and no URL printed, <strong class="hl">the User has no sign-in page and waits until <code>login_timeout_min</code> ends</strong>.</dd>
+    <dt>Observed by</dt><dd><b>the User</b>, <b>tests</b>.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+<pre>celestia login --clipboard
+  |
+  1  control.login start -> pending URL
+  2  open_browser=false, or open fails
+  3  URL not opened
+  <span class="del">4  prints: no URL line</span>
+  5  prints: Waiting for you to click Copy code...
+  <span class="del">6  User has no sign-in page; waits until timeout</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+<pre>celestia login --clipboard
+  |
+  1  control.login start -> pending URL
+  2  open_browser=false, or open fails
+  3  URL not opened
+  <span class="add">4  prints: Sign in at &lt;url&gt;</span>
+  5  prints: Waiting for you to click Copy code...
+  <span class="add">6  User opens the URL and signs in</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c356-done"> Reviewed</label>
+    <label>Decision
+      <select data-key="c356-decision">
+        <option value="accepted" selected>accepted (decision #20)</option>
+        <option value="not decided">not decided</option>
+        <option value="accept">accept</option>
+        <option value="reject">reject</option>
+        <option value="discuss">discuss</option>
+      </select>
+    </label>
+  </div>
+</div>
+
+<div class="card" id="item-c1-c2-c4">
+  <h3>3.2 Unreadable clipboard read retried before opening the URL <span class="badge done">decided</span> <span class="badge open">clauses C1, C2, C4</span></h3>
+  <dl>
+    <dt>Current</dt><dd><code>ClipboardApi.read</code> returns <span class="chg"><code>None</code> for both empty and unreadable</span>; the first read is taken as the <span class="term" data-tip="The clipboard value present when the helper starts. The helper ignores it and sends only a later code-shaped value that differs from it.">baseline</span> even when it is unreadable, and the URL opens at once. Invalid UTF-8 decodes to <code>U+FFFD</code> and can be sent.</dd>
+    <dt>After</dt><dd><code>""</code> is an empty clipboard and <code>None</code> is unreadable; <span class="add">strict UTF-8 decode, invalid bytes are unreadable</span>. While the first read is <code>None</code>, the helper <span class="add">retries the baseline every 1 s and opens the URL only after a readable baseline</span>.</dd>
+    <dt>Reason</dt><dd>With the baseline lost, <strong class="hl">a stale code already on the clipboard is treated as new, sent, and rejected with <code>CF612</code></strong>.</dd>
+    <dt>Observed by</dt><dd><b>the User</b>, <b>tests</b>.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+<pre>1  control.login start -> pending URL
+<span class="del">2  read clipboard -> None (empty or unreadable)</span>
+<span class="del">3  None accepted as baseline</span>
+<span class="del">4  open URL immediately</span>
+<span class="del">5  pbpaste recovers with a stale code</span>
+<span class="del">6  stale code differs from None -> sent</span>
+<span class="del">7  runner rejects (CF612): helper stops</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+<pre>1  control.login start -> pending URL
+<span class="add">2  read clipboard -> "" empty or text; None unreadable</span>
+<span class="add">3  None: sleep 1 s, retry baseline (status every 5th)</span>
+<span class="add">4  readable baseline set, then open URL</span>
+<span class="add">5  poll clipboard for values differing from baseline</span>
+<span class="add">6  only new code-shaped value sent, once</span>
+<span class="add">7  verified, or stop on CF612 / login ended</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="c124-done"> Reviewed</label>
+    <label>Decision
+      <select data-key="c124-decision">
+        <option value="accepted" selected>accepted (decision #21)</option>
+        <option value="not decided">not decided</option>
+        <option value="accept">accept</option>
+        <option value="reject">reject</option>
+        <option value="discuss">discuss</option>
+      </select>
+    </label>
+  </div>
+</div>
+
+<h2 id="documents">4. Document-only changes</h2>
+
+<p>No clause in this batch is document-only: all 6 clauses sit in the two behaviour cards above and follow user decisions #20 and #21. <b>No decision is needed from you in this section.</b></p>
+
+<h2 id="impact">5. Impact</h2>
+
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:200px">Area</th><th>Impact</th></tr></thead>
+  <tbody>
+    <tr><td>User's work</td><td><b class="v-ok">No change.</b> The User runs the same command; the helper prints the URL when the browser does not open, and retries an unreadable clipboard read before opening the URL.</td></tr>
+    <tr><td>Intent and PRD</td><td><b class="v-ok">No clause.</b> FR-39 stays true: the helper reads the clipboard; the URL is the sign-in page address, not the code.</td></tr>
+    <tr><td>Architecture</td><td><b class="v-ok">No clause.</b> AD-25 and the spine stay as approved in the Option 2 proposal.</td></tr>
+    <tr><td>Agent behaviour</td><td><span class="v-watch">2 changes:</span> helper prints <code>Sign in at &lt;url&gt;</code> when the URL was not opened; helper retries an unreadable baseline before opening the URL and treats invalid UTF-8 bytes as unreadable.</td></tr>
+    <tr><td>Stored data</td><td><b class="v-ok">No change.</b> No new record or log field; the clipboard value, the code and the authorize URL never reach a log or a record.</td></tr>
+    <tr><td>Rollback</td><td><b class="v-ok">One commit.</b> Reverts 4 design files.</td></tr>
+    <tr><td>If not applied</td><td><span class="v-watch">Contract disagrees with approved behaviour.</span> Story 1.21 fixes R1, R3 and R5 have no design row to match; review findings BH1, BH3 and E2 stay open; a later builder infers the retry and print rules differently.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="process">6. Process before and after</h2>
+
+<h3>6.1 <code>celestia login --clipboard</code> helper flow</h3>
+<p>Two complete diagrams. The left one is the flow as it stands. The right one is the flow after the batch. Both show all 8 steps; colour marks the difference.</p>
+<div class="pair">
+  <div><p class="label">Before</p>
+<pre>1  celestia login --clipboard
+2  control.login start -> pending URL
+<span class="del">3  read clipboard once -> baseline</span>
+<span class="del">   (None covers both empty and unreadable)</span>
+<span class="del">4  open URL if open_browser=true; no URL line otherwise</span>
+5  print: Waiting for you to click Copy code...
+6  poll clipboard every 1 s, status every 5 s
+7  code-shaped value differs -> control.login code
+8  verified (exit 0) / rejected CF612 / ended -> stop</pre></div>
+  <div><p class="label">After</p>
+<pre>1  celestia login --clipboard
+2  control.login start -> pending URL
+<span class="add">3  read clipboard -> "" empty or text is baseline;</span>
+<span class="add">   None unreadable -> retry before opening URL</span>
+<span class="add">4  open URL once; if not opened, print Sign in at &lt;url&gt;</span>
+5  print: Waiting for you to click Copy code...
+6  poll clipboard every 1 s, status every 5 s
+7  code-shaped value differs -> control.login code
+8  verified (exit 0) / rejected CF612 / ended -> stop</pre></div>
+</div>
+
+<h3>6.2 How the batch is applied</h3>
+<pre>PROPOSAL              USER APPROVAL        EDIT SOURCES       REGENERATE        VERIFY                  COMMIT
+6 clauses  ---------> decided 2026-12-17 -> 4 design rows  --> none (rows are   --> 6 OLD gone,       --> 1 commit,
+with before/after     decisions #20, #21    in 4 files         not generated)      6 NEW present,          then Story 1.21
+and reason                                                                         design checks pass      fixes R1/R3/R5</pre>
+
+<h2 id="enables">7. What it enables</h2>
+<div class="scroll">
+<table>
+  <thead><tr><th>Story</th><th>Requires</th><th>Without the clause</th></tr></thead>
+  <tbody>
+    <tr><td><b>1.21</b> host login helper completes the login without a file</td><td>Clauses C1-C6</td><td>The helper code fixes for BH1, BH3 and E2 <b>contradict the design rows</b>, so Story 1.21 cannot close its review loop against the contract.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="decisions">8. Decisions</h2>
+<ol>
+  <li><span class="badge done">decided</span> <b>Decision #20: when the URL is not opened, print <code>Sign in at &lt;url&gt;</code> before waiting?</b> User chose "Print URL when not opened (Recommended)" on 2026-12-17 (<code>.ai-aftifacts/implementation-artifacts/epic-1-close-decisions.md:24</code>). Clauses C3, C5, C6.</li>
+  <li><span class="badge done">decided</span> <b>Decision #21: distinguish an empty clipboard from an unreadable one and retry the baseline before opening the URL?</b> User chose "Distinguish empty vs unreadable (Recommended)" on 2026-12-17 (<code>.ai-aftifacts/implementation-artifacts/epic-1-close-decisions.md:25</code>). Clauses C1, C2, C4.</li>
+</ol>
+<p>No open decision. Both decisions are approved by the User; the leader applies the 6 clauses.</p>
+
+<h2 id="appendix">Appendix — full clause list</h2>
+<details>
+<summary>6 clauses with path, line, before, after, change and reason</summary>
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
+  <tbody>
+    <tr><td>C1</td><td><code>designs/01-project-structure/shared-domain.md:152</code> — the <code>ClipboardApi</code> row of the outside-call table</td>
+        <td><span class="del"><code>read() -&gt; str | None</code> (None: empty or unreadable)</span></td>
+        <td><span class="add">strict UTF-8 decode: <code>""</code> is empty; <code>None</code> is unreadable, including invalid UTF-8 bytes</span></td>
+        <td>Contract split empty from unreadable</td><td><strong class="hl">Losing the baseline sends a stale code.</strong> Invalid UTF-8 became <code>U+FFFD</code> and passed the shape rule.</td></tr>
+    <tr><td>C2</td><td><code>designs/04-egress-api/macos-host.md:60</code> — the <code>Read rule</code> row of <code>## Clipboard</code></td>
+        <td><span class="del">baseline ignored; first differing code-shaped value sent once</span></td>
+        <td><span class="add">strict UTF-8; <code>""</code> empty, <code>None</code> unreadable; when first read is <code>None</code>, retry every 1 s (status every 5th) until readable, then open the URL</span></td>
+        <td>Adds retry order and decode rule</td><td><strong class="hl">The URL opens before a baseline exists</strong>, so a stale code is sent.</td></tr>
+    <tr><td>C3</td><td><code>designs/04-egress-api/macos-host.md:61</code> — the <code>Output</code> row of <code>## Clipboard</code></td>
+        <td><span class="del">starter learns only the outcome; no URL line</span></td>
+        <td><span class="add">prints <code>Sign in at &lt;url&gt;</code> before waiting when not opened; URL is not the clipboard value or code and never logged or recorded</span></td>
+        <td>Names one allowed line</td><td><strong class="hl">The User has no sign-in page</strong> when the URL is not opened.</td></tr>
+    <tr><td>C4</td><td><code>designs/01-project-structure/modules.md:72</code> — the <code>Does</code> cell of the <code>WaitForLoginCodeUseCase</code> row</td>
+        <td><span class="del">polls <code>ClipboardApi.read</code> every 1 s and status every 5 s; sends new code once</span></td>
+        <td><span class="add">reads baseline; while <code>None</code>, retries every 1 s and checks status every 5th retry; opens URL only after readable baseline</span></td>
+        <td>Adds baseline retry step</td><td><strong class="hl">Unreadable first read loses the baseline</strong> (BH3).</td></tr>
+    <tr><td>C5</td><td><code>designs/01-project-structure/modules.md:72</code> — printed-lines sentence of the <code>WaitForLoginCodeUseCase</code> row</td>
+        <td><span class="del">Prints only five outcome sentences; starter learns only the outcome</span></td>
+        <td><span class="add">prints <code>Sign in at &lt;url&gt;</code> before waiting when not opened; otherwise only the five sentences; starter learns outcome plus the URL when not opened</span></td>
+        <td>Allows URL line on not-opened path</td><td><strong class="hl">"Prints only" hid the URL</strong> from the User (BH1).</td></tr>
+    <tr><td>C6</td><td><code>designs/01-project-structure/configuration.md:28</code> — the <code>open_browser</code> row</td>
+        <td><span class="del"><code>--clipboard</code> opens the URL once and never opens it again</span></td>
+        <td><span class="add">when <code>open_browser</code> is false or the open fails, <code>--clipboard</code> prints <code>Sign in at &lt;url&gt;</code> before waiting</span></td>
+        <td>States the not-opened output</td><td><strong class="hl"><code>false</code> leaves the URL to the User</strong> (FR-39).</td></tr>
+  </tbody>
+</table>
+</div>
+</details>
+
+<footer>Sources: <code>.ai-aftifacts/implementation-artifacts/epic-1-close-decisions.md:24-25</code>, <code>review-1-21-blind-hunter-r1.md:11-37</code>, <code>review-1-21-edge-cases-hunter-r1.md:21-29</code>, <code>triage-1-21-r1.md:10-14,36-37</code>; design rows under <code>.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/designs/</code>. Colour marks the difference; layout is unchanged.</footer>
+
+<script>
+(function () {
+  var KEY = 'review-pack-celestia-factory-2026-12-17-1-21-review';
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { state = {}; }
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.review input[type="checkbox"]'));
+  var selects = Array.prototype.slice.call(document.querySelectorAll('.review select'));
+  var counter = document.getElementById('reviewed');
+  function refresh() { if (counter) counter.textContent = boxes.filter(function (b) { return b.checked; }).length; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} refresh(); }
+  boxes.forEach(function (b) {
+    b.checked = !!state[b.dataset.key];
+    b.addEventListener('change', function () { state[b.dataset.key] = b.checked; save(); });
+  });
+  selects.forEach(function (s) {
+    if (state[s.dataset.key]) s.value = state[s.dataset.key];
+    s.addEventListener('change', function () { state[s.dataset.key] = s.value; save(); });
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>

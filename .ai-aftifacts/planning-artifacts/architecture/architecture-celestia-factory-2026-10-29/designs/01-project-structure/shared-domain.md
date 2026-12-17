@@ -149,7 +149,7 @@ External services. Implemented in `shared/api/impl/`; wired by the process app.
 | `ClockApi` | `SystemClockApi` | `now()`, `monotonic()`, `awake_since(t) -> AwakeDuration` (skips `runner.sleep` intervals) |
 | `LoginEnvApi` | `LoginShellEnvApi` | `environment() -> dict` (`$SHELL -lic`, captured once; runner env on failure) |
 | `ClaudeAuthApi` | `ClaudeAuthProcessApi` | `status(pin) -> AuthStatus` (`CF999` when it does not answer in 10 s), `start_login(pin, timeout) -> LoginAttempt` (PTY child; the first authorize URL within 20 s), `submit_code(attempt, code)`, `stop(attempt)`; `LoginChild` also has `is_running() -> bool` and `output() -> str` (the tail of what the child printed, never logged or stored) — `LoginCoordinator`, `ReadAuthStatusUseCase`, `SumMetersUseCase` |
-| `ClipboardApi` | `MacosClipboardApi` | `read() -> str \| None` (None: empty or unreadable) — `celestia login --clipboard` only |
+| `ClipboardApi` | `MacosClipboardApi` | `read() -> str \| None` (strict UTF-8 decode: `""` is an empty clipboard; `None` is unreadable, including invalid UTF-8 bytes) — `celestia login --clipboard` only |
 | `SessionLockApi` | `FlockSessionLockApi` | `is_held(session_id) -> bool` (probes the `factory-exec` lock) |
 
 ## Enums (`enums/`)
