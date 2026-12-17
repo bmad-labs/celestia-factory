@@ -47,6 +47,10 @@ child runs from the Factory config folder with the pinned binary.
 
 </frozen-after-approval>
 
+> **Superseding note (leader detail X6, 2026-12-17):** the frozen row "Paste code, not accepted: state stays
+> `pending`" holds only while the login child still runs. When the child has ended, a refused code clears the
+> login instead (triage B3). The frozen text above stays unchanged.
+
 ## Code Map
 
 - `designs/03-ingress-api/_api.json` -- the two rows restored from `8b8a82c`; `render_api.py` and
