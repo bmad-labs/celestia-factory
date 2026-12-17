@@ -658,7 +658,7 @@ guest's App key and is runnable; `### GitHub in a case` says how.
 | TC-1.19-02 | `celestia login` prints the URL, `celestia login --code <code>` feeds it, the second `auth status` answers logged in, `registry/login.json` is gone and the next start launches the shared Agents | Critical | NOT RUN | `TC-1.19-02-code-verifies-the-login.md` |
 | TC-1.19-03 | In the guest the URL is printed and no guest browser opens; the User opens it on the host and pastes the code back; `auth status` turns true, no port is forwarded and no token crosses the boundary | High | BLOCKED: needs the User's own Claude sign-in on the host and a guest desktop | `TC-1.19-03-url-out-code-back.md` |
 | TC-1.19-04 | A login past `login_timeout_min` answers `CF612` and its child and state are gone, `start` still refuses `CF612`, and `celestia login --cancel` stops the child and clears the state | High | NOT RUN | `TC-1.19-04-timeout-and-cancel.md` |
-| TC-1.20-01 | Part A: after one pushed `main` commit, a second `celestia start` moves the clean `work/po` to the current `origin/staging`, and no `worktree-stale` problem is open. Part B: with one uncommitted file in `work/po`, the same start keeps its `HEAD` and its file, `registry/health.json` holds `worktree-stale:po` naming the path, and the summary names it; removing the file and starting again closes the problem | Critical | PENDING | `TC-1.20-01-a-clean-worktree-follows-staging-and-a-dirty-one-stays.md` |
+| TC-1.20-01 | On the demo home: Part A, after one pushed `main` commit a start moves the clean `work/po` to the current `origin/staging` and re-creates a removed `work/review-lead` there, with no `worktree-stale` problem (AC 1, AC 3). Part B, a start keeps `work/po` with an uncommitted file and `work/architect` with an unmerged commit, and opens `worktree-stale:po` and `worktree-stale:architect` naming path, blocker and remedy (AC 2). Part C, after the file is removed and the Architect's commit is squash-merged to `staging` (real PR, hand-seeded `request.done`), a start resets both and removes both problems (AC 4) | Critical | PASS 2026-12-17 on the VM (`run/2026-12-17-02`) | `TC-1.20-01-a-clean-worktree-follows-staging-and-a-dirty-one-stays.md` |
 | TC-E2E-01 | The User's whole workflow, from the tool gate to a clean stop | Critical | PARTIAL 2026-11-10 (VM, run `tests/uat/run/2026-11-10-04/`): seven of eight scenarios pass; the approval gate passed only after three User corrections, and seven defects are recorded in the run summary | `TC-E2E-01-the-user-workflow-from-the-tool-gate-to-a-clean-stop.md` |
 
 ## 6. Test Data
@@ -1117,9 +1117,10 @@ guest's App key and is runnable; `### GitHub in a case` says how.
   `auth status --json`, `auth login` printing one authorize URL and waiting on stdin, the code that flips
   its answer, and its own exit. The stand-in is the only fake; the runner, the socket, the CLI, tmux and
   the files are real. The guest case needs the User's own sign-in and stays BLOCKED.
-- TC-1.20-01 needs the work clone an earlier start built, so it runs after a pass of TC-1.7-03 in the same
-  Factory home; it pushes its own two commits to `main` with the App token's clone and writes only its own
-  `work/po/uat-dirty.txt`. It has not run yet: no VM run was made for Story 1.20.
+- TC-1.20-01 runs on the demo home and resets its state; the next demo fixture restores it. It deploys the
+  runtime under test to `main` and starts twice, because the first start loads the recorded tree. It pushes
+  its own commits with the App token and seeds one `request.done` record by hand: a real runner merge needs a
+  Review Lead verdict and a User decision.
 
 ## Health problem aging (post-Epic 7 fix)
 
