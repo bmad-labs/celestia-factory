@@ -20,3 +20,4 @@
 | 16 | 1.19 B2: new timer entry for the login deadline | Approved; its `modules.md` row is detail X2, applied after the build names it | contract:AD-25 Rule "Timeout"; leader | 2026-12-17 |
 | 17 | 1.19: EC6 orphan child after a runner restart | Deferred: needs the child pid in `login.json` (stored record contract, design-contract tier) | leader | 2026-12-17 |
 | 18 | TC-1.20-01 home on the VM | Demo home `~/.celestia/bmad-labs-celestia-factory-test` (scratch state; the next journey fixture resets it); `celestia stop` after each start; the squash step's `request.done` record is hand-seeded and marked as a stand-in | leader; a second home shares the one `factory/state` branch (`branches.py` `STATE_BRANCH`) | 2026-12-17 |
+| 19 | Agent config changed to | `deepseek-balanced`, vendor `deepseek`, harness `opencode` | user: "Change preset to deepseek balance" | 2026-12-17 |
