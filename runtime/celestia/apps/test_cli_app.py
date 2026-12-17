@@ -1753,7 +1753,7 @@ def test_should_not_say_the_runner_is_not_running_when_the_code_call_times_out(t
     printed = capsys.readouterr().out
     assert exit_code == 1
     assert "did not answer within 30 s" in printed
-    assert "celestia auth" in printed
+    assert "Run `celestia auth` to see the login state." in printed
     assert "is not running" not in printed
     assert "example-code" not in printed
 

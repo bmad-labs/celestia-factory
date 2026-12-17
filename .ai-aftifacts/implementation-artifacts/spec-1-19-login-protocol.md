@@ -2,7 +2,7 @@
 title: 'Log in to Claude Code before the Factory starts'
 type: 'feature'
 created: '2026-11-09'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 baseline_commit: 'c6f365c'
 review_loop_iteration: 0
@@ -136,7 +136,34 @@ Triage: `triage-1-19-r1.md`. Paths are under `runtime/celestia/`.
 - `LoginChild` gains `is_running()` and `output()`; the output is never logged or stored.
 - The matrix row "Paste code, not accepted: state stays `pending`" now holds only while the child still runs. An
   ended child cannot take another code, so the login is cleared (B3). The frozen row is unchanged.
-- Deferred, each with its blocker in `deferred-work.md`: BH5, BH10, BH7, BH8, EC10, EC6/BH9 (orphan child).
+- Deferred, each with its blocker in `deferred-work.md`: BH5, BH10, BH7, BH8, EC10, EC6/BH9 (orphan child), the
+  `CF211` folder scan, the child left by a graceful stop, the `_said` form.
+- The guard `CF211` is literal on purpose: it names the Factory's `registry/login.json` by path, so a folder scan, a
+  glob or `cd` then `cat` pass. The `Read` deny rule and the post-MVP sandbox are the rest of the cover.
+
+## Review Triage Log
+
+Round 2, lenses `review-blind-hunter-r2-s1-19` (Opus 5.5 high), `review-edge-cases-hunter-r2-s1-19`
+(Opus 5.5 high), `review-verification-gap-finder-r2-s1-19` (Sonnet 5.5 medium). Diff `824dfe66..cd919b1e`.
+
+| # | Lens | Finding | Verdict | Route |
+| --- | --- | --- | --- | --- |
+| 1 | BH, EC | `output()` is empty on macOS: the child ended before the read and the PTY dropped its output | medium, probed | patch: `PtyLoginChild.wait_for_end` reads the master as it waits, bounded tail |
+| 2 | EC | Output read has no byte cap; a chatty helper holds the worker | low | patch: `PUMP_READS` per call, `PRINTED_LIMIT_BYTES` tail |
+| 3 | BH, VG | The B1 test injects the refusal; a launch handler with `reveal_url=True` passes every test | medium, mutant survived | patch: launch handler test asserts `revealed is False` |
+| 4 | BH, EC | `CF211` matches a product file `registry/login.json` and a Grep pattern | medium | patch: word must start at the Factory home; tests |
+| 5 | BH, EC | `CF211` passes a folder scan, a glob, `cd` then `cat` | medium | defer (design decision which `registry/` files Agents may read); docstring states the limit |
+| 6 | VG | `CF211` case and backslash folding has no test | low | patch: three parametrized cases |
+| 7 | BH, EC | design package lacks `CF211` in `hooks.md`, `is_running`/`output`, `auth.expire-login`, and the URL rule | not mine | reported to the leader (X1/X2); no edit under `planning-artifacts/` |
+| 8 | BH, EC | B6: a URL at the end of the output is handed out for a child that already ended | medium | patch: `start_login` refuses a child that ends within `URL_SETTLE` |
+| 9 | BH, EC | B7 hint is written for `--code`, compares message text | low | patch: neutral hint "to see the login state"; message compare kept (one constant) |
+| 10 | BH | graceful runner stop leaves the child | medium | defer (new entry; the EC6 entry covers the crash case only) |
+| 11 | BH | `_said` leaks wrapped fragments; "last line" unmeasured | low | defer (needs the real binary) |
+| 12 | BH | frozen matrix row says "state stays `pending`" | not a defect of the code | reject (frozen block, human-owned); noted in Round 2 Notes and the report |
+| 13 | BH | test sets private `_config` | low | patch |
+| 14 | EC | an unusable `login.json` logs every tick and is never removed | low | patch: `_live` clears it |
+| 15 | VG | VG4: no test that `start` begins a new login after a deadline or a cancel | low | patch: parametrized test |
+| 16 | VG | VG1 closed, B1-B10 fixes go red under mutation | none | no action |
 
 ## Verification
 

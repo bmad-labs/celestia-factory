@@ -208,7 +208,7 @@ class LoginCoordinator:
         """The pending login, or None after clearing an expired one or one whose child this process lost."""
         session = LoginSession.from_document(self._read())
         if session is None:
-            if self._attempt is not None:
+            if self._attempt is not None or self._login_file.exists():
                 self._clear()
             return None
         if self._attempt is None or session.expired(self._now()) or not self._attempt.child.is_running():

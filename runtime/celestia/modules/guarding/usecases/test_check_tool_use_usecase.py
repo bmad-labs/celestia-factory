@@ -1203,8 +1203,11 @@ LOGIN_FILE = f"{HOME}/registry/login.json"
         ("Bash", {"command": f"grep url < {LOGIN_FILE}"}),
         ("Bash", {"command": f"python3 -c \"print(open('{LOGIN_FILE}').read())\""}),
         ("Bash", {"command": f"less {HOME}/registry/../registry/login.json"}),
+        ("Bash", {"command": 'cat "$FACTORY_HOME/registry/login.json"'}),
+        ("Bash", {"command": f"cat {HOME.upper()}/Registry/LOGIN.json"}),
+        ("Bash", {"command": f"type {HOME.replace('/', chr(92))}{chr(92)}registry{chr(92)}login.json"}),
     ],
-    ids=["read", "grep", "cat", "head", "redirect", "python", "less"],
+    ids=["read", "grep", "cat", "head", "redirect", "python", "less", "env-var", "case", "backslash"],
 )
 def test_should_deny_cf211_and_report_it_when_a_tool_names_the_login_file(tool_name, tool_input):
     # Arrange
@@ -1244,3 +1247,25 @@ def test_should_allow_a_bash_command_when_it_names_another_login_file():
 
     # Assert
     assert (decision.exit_code, decision.stdout, runner.calls) == (0, None, [])
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "tool_input"),
+    [
+        ("Read", {"file_path": f"{WORKTREE}/src/registry/login.json"}),
+        ("Bash", {"command": "cat src/registry/login.json"}),
+        ("Grep", {"pattern": "registry/login.json", "path": f"{WORKTREE}/src"}),
+    ],
+    ids=["product-read", "product-cat", "pattern-only"],
+)
+def test_should_allow_the_tool_when_it_names_a_product_file_called_registry_login_json(tool_name, tool_input):
+    # Arrange
+    runner = FakeRunner()
+    target = _use_case(runner)
+
+    # Act
+    decision = target.execute(CheckToolUseRequest.from_hook_input(_input(tool_name, tool_input), ENVIRONMENT))
+
+    # Assert
+    assert decision.stdout is None
+    assert all(params.get("rule") != "protected-path" for _method, params in runner.calls)
