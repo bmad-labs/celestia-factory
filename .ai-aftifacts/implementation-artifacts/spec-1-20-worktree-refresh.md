@@ -124,42 +124,37 @@ build never edits `epics.md`, so the entry and the sprint key are the leader's t
 
 ## Verification
 
-**Gates**, run on `feat/1-20-worktree-refresh` over the working tree, 2026-11-09:
+Verifier run at `51aba0f6`, 2026-12-17. Full record: `report-verify-1-20.md`.
+
+**Gates**
 
 | Command | Result |
 | --- | --- |
-| `ruff format --check` | 1086 files already formatted |
+| `ruff format --check` | 1188 files already formatted |
 | `ruff check` | All checks passed |
-| `pytest` | 5751 passed, 0 failed. 5 of them are new in this Story (round 1) |
-| `node --test "installer/**/test_*.mjs"` | 36 pass, 0 fail |
+| `pytest` | 7603 passed, 0 failed |
+| `node --test "installer/**/test_*.mjs"` | 37 pass, 0 fail |
 
-**Falsification.** Before the fix, the five named cases were run against the unmodified use case: 4 failed
-(`reset`, `dirty`, `unpushed commit`, `remove the problem`) and 1 passed (`missing worktree`, which the old
-code already did). `test_should_move_staging_and_add_only_missing_role_worktrees_when_the_work_clone_exists`
-kept passing with `refs` added to its `FakeGit`, so it still holds the "existing worktree, no add" rule.
+**Falsification.** 10 mutants of the round 1 and round 2 behaviour, 10 killed (`report-verify-1-20.md`). The new
+tests against the `9e8f2e7b` use case and `skill_check.py`: 14 failed, 101 passed.
 
-**AC to test.**
+**AC to test.** Tests in `modules/control/usecases/test_start_factory_usecase.py`.
 
-| AC | Seam | Named tests | Gap |
-| --- | --- | --- | --- |
-| 1 | `_refresh_role_worktree` reset branch | `test_should_reset_a_clean_role_worktree_to_staging_when_the_start_runs` | none |
-| 2 and 3 | `_stale_worktree` | `test_should_leave_a_dirty_role_worktree_and_open_the_stale_problem_when_the_start_runs`, `test_should_leave_a_worktree_with_an_unpushed_commit_when_the_start_runs` | none |
-| 4 | `_health.remove` on a clean reset | `test_should_remove_the_stale_problem_when_a_later_start_resets_the_worktree` | none |
-| 5 | `worktree_add_detached` path | `test_should_create_a_missing_role_worktree_on_staging_when_the_start_runs` | none |
-
-**UAT**, case `TC-1.20-01`, indexed in `tests/uat/test-plan.md`. It has not run: no VM run was made for this
-Story.
-
-| Case | Proves | Status |
+| AC | Named tests | Gap |
 | --- | --- | --- |
-| `TC-1.20-01` | a clean `work/po` advances to the current `origin/staging` after `celestia start`; a dirty one stays, records `worktree-stale:po`, and the summary names it | PENDING |
+| 1 | `test_should_reset_a_clean_role_worktree_to_staging_when_the_start_runs` | none |
+| 2 | `test_should_leave_a_dirty_role_worktree_and_open_the_stale_problem_when_the_start_runs`, `test_should_leave_a_worktree_with_an_unpushed_commit_when_the_start_runs`, `test_should_leave_a_pushed_commit_alone_when_no_merge_was_recorded` | none |
+| 3 | `test_should_create_a_missing_role_worktree_on_staging_when_the_start_runs`, `test_should_close_the_stale_problem_when_the_start_creates_the_worktree` | none |
+| 4 | `test_should_remove_the_stale_problem_when_a_later_start_resets_the_worktree`, `test_should_reset_the_worktree_when_the_runner_squash_merged_the_agents_commit` | none |
 
-**Not verified.** No VM run, so the two legs of `TC-1.20-01` are unproved on a real Factory home.
-`sprint-status.yaml` has no `1-20` key and `epics.md` has no Story 1.20: the leader owns both.
+**UAT**
 
-**Manual checks:**
-- `registry/health.json` after a dirty start: one entry, key `worktree-stale:po`, message with the path
-- `git -C ~/.celestia/<repo>/work/po rev-parse HEAD` after a clean start: equals `origin/staging`
+| Case | Proves | Result | Run |
+| --- | --- | --- | --- |
+| `TC-1.20-01` | AC 1 to AC 4 on the VM, on the demo home: clean `work/po` follows `origin/staging`, removed `work/review-lead` is re-created, dirty `work/po` and unmerged `work/architect` stay with `worktree-stale:<role>`, and a later start resets both after the file is gone and the commit is squash-merged | PASS | `tests/uat/run/2026-12-17-02` |
+
+**Not verified.** The runner writing the `request.done` record after a real merge: the UAT seeds that record by
+hand; unit tests cover the writer through `merge_key`.
 
 ## Review Triage Log (round 2)
 

@@ -1,0 +1,3 @@
+/opt/homebrew/bin/uv run --no-project /Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/807655c65698448271411c91dc29bfc843d4ab96/celestia/apps/runner_app.py --home /Users/admin/.celestia/bmad-labs-celestia-factory-test --repo bmad-labs/celestia-factory-test
+/Users/admin/.cache/uv/environments-v2/runner-app-ed9578bfbbc7df20/bin/python /Users/admin/.celestia/bmad-labs-celestia-factory-test/runtime/807655c65698448271411c91dc29bfc843d4ab96/celestia/apps/runner_app.py --home /Users/admin/.celestia/bmad-labs-celestia-factory-test --repo bmad-labs/celestia-factory-test
+grep runner_app
