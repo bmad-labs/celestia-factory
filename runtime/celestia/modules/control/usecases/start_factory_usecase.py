@@ -5,6 +5,7 @@ import re
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 
 from celestia.modules.auth.commands.require_login_command import RequireLoginCommand
@@ -38,7 +39,6 @@ from celestia.shared.domain.apis.power_api import PowerApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH, STAGING_WORKTREE
 from celestia.shared.domain.constants.labels import FACTORY_LABELS
-from celestia.shared.domain.constants.requests import DONE as REQUEST_DONE
 from celestia.shared.domain.constants.requests import REQUESTS_LOG
 from celestia.shared.domain.entities.record import ENVELOPE_FIELDS, Record
 from celestia.shared.domain.entities.session import Session
@@ -55,6 +55,7 @@ from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.blueprint_parts import check_blueprint
 from celestia.shared.domain.rules.first_prompt import first_prompt
 from celestia.shared.domain.rules.lab_slot import live_labs
+from celestia.shared.domain.rules.merge_record import merged_head
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.skill_check import (
     ProductSkills,
@@ -82,7 +83,8 @@ TORN_KIND = re.compile(r'"kind"\s*:\s*"lab\.(created|destroyed)"')
 TORN_LAB_ID = re.compile(r'"lab_id"\s*:\s*"([^"]+)"')
 HEAD = "HEAD"
 ROLE_SKILL_PREFIX = "factory-"
-MERGE_KEY_PREFIX = "merge:"
+REPAIR = "Fix the fault in {path} (`git -C {path} status` shows it), then start again."
+MERGED_HEADS_SCANNED = 50
 
 
 class StartFactoryUseCase:
@@ -362,30 +364,45 @@ class StartFactoryUseCase:
             self._git.worktree_add_detached(work, staging, REMOTE_STAGING_BRANCH)
         self._permissions.set_read_only(staging, True)
         running = self._running_roles(pin)
+        merged_heads = cache(self._merged_heads)
         notes: dict[Role, str] = {}
         for role in SHARED_ROLES:
             worktree = work / role
+            problem = STALE_WORKTREE_PROBLEM.format(role=role)
             if not self._git.is_repository(worktree):
-                self._git.worktree_add_detached(work, worktree, REMOTE_STAGING_BRANCH)
-                self._health.remove(STALE_WORKTREE_PROBLEM.format(role=role))
+                try:
+                    self._git.worktree_add_detached(work, worktree, REMOTE_STAGING_BRANCH)
+                except FactoryError as error:
+                    notes[role] = self._stale_worktree(
+                        problem,
+                        worktree,
+                        f"a folder git cannot turn into a worktree ({error.message})",
+                        REPAIR.format(path=worktree),
+                    )
+                    continue
+                self._health.remove(problem)
                 continue
             if role in running:
                 notes[role] = (
-                    f"Its Agent is running, so the start left {worktree} alone. Stop the Agent, then start again."
+                    f"Its Agent is running, so the start left {worktree} alone. It follows "
+                    f"{REMOTE_STAGING_BRANCH} at the first start after that Agent ends."
                 )
+                logger.info("%s", notes[role])
                 continue
-            note = self._refresh_role_worktree(role, worktree)
+            note = self._refresh_role_worktree(role, worktree, merged_heads)
             if note is not None:
                 notes[role] = note
         return notes
 
-    def _refresh_role_worktree(self, role: Role, worktree: Path) -> str | None:
+    def _refresh_role_worktree(
+        self, role: Role, worktree: Path, merged_heads: Callable[[], tuple[str, ...]]
+    ) -> str | None:
         """Move a Role worktree to `origin/staging` when it holds nothing of its own (Story 1.20).
 
         An uncommitted change, a commit `origin/staging` lacks, or a git failure leaves the worktree as it
         is, and the start opens health problem `worktree-stale:<role>` that names the path, the blocker
         and the remedy. The next start that finds the worktree clean and contained in `origin/staging`
-        closes it. Return that message, or None after a reset.
+        closes it, and so does a start that creates the worktree. Return that message, or None after a reset.
         """
         problem = STALE_WORKTREE_PROBLEM.format(role=role)
         try:
@@ -407,10 +424,10 @@ class StartFactoryUseCase:
                     problem,
                     worktree,
                     "a HEAD or origin/staging this start cannot read",
-                    f"Repair it (`git -C {worktree} status` shows the fault), then start again.",
+                    REPAIR.format(path=worktree),
                 )
             if head != staging:
-                if not self._held_by_staging(worktree, head):
+                if not self._held_by_staging(worktree, head, merged_heads()):
                     return self._stale_worktree(
                         problem,
                         worktree,
@@ -423,12 +440,12 @@ class StartFactoryUseCase:
                 self._git.reset_hard(worktree, REMOTE_STAGING_BRANCH)
         except FactoryError as error:
             return self._stale_worktree(
-                problem, worktree, f"a git failure ({error.message})", "Fix that, then start again."
+                problem, worktree, f"a git failure ({error.message})", REPAIR.format(path=worktree)
             )
         self._health.remove(problem)
         return None
 
-    def _held_by_staging(self, worktree: Path, head: str) -> bool:
+    def _held_by_staging(self, worktree: Path, head: str, merged_heads: tuple[str, ...]) -> bool:
         """True when `origin/staging` holds the work of `head`.
 
         Either `head` is an ancestor of `origin/staging`, or `head` is an ancestor of a PR head the runner
@@ -436,23 +453,21 @@ class StartFactoryUseCase:
         """
         if self._git.merge_base(worktree, REMOTE_STAGING_BRANCH, HEAD) == head:
             return True
-        return any(self._git.merge_base(worktree, merged, HEAD) == head for merged in self._merged_heads())
+        return any(self._git.merge_base(worktree, merged, HEAD) == head for merged in merged_heads)
 
     def _merged_heads(self) -> tuple[str, ...]:
-        """The PR heads the runner merged, from the `merge:<pr>:<sha>` key of each `request.done` record.
+        """The PR heads the runner merged, newest first, from its `request.done` records.
 
-        A log that does not read answers none, so a worktree stays rather than loses work.
+        A log that does not read answers none, so a worktree stays rather than loses work. Only the
+        newest `MERGED_HEADS_SCANNED` count: one `merge-base` costs about 15 ms, so 50 heads for five
+        Roles keep the start under the 30 s the CLI waits (measured: 300 heads took 22 s).
         """
         try:
             records = self._records.records(REQUESTS_LOG)
         except FactoryError, OSError, KeyError, TypeError, ValueError:
             return ()
-        keys = (
-            str(record.fields.get("outside_key", "")) for record in records if record.kind == REQUEST_DONE
-        )
-        return tuple(
-            key.split(":")[2] for key in keys if key.startswith(MERGE_KEY_PREFIX) and key.count(":") == 2
-        )
+        heads = (merged_head(record) for record in reversed(records))
+        return tuple(dict.fromkeys(head for head in heads if head is not None))[:MERGED_HEADS_SCANNED]
 
     def _stale_worktree(self, problem: str, worktree: Path, blocker: str, remedy: str) -> str:
         """Keep the worktree and say why: an Agent's commit or dirty tree is never dropped."""

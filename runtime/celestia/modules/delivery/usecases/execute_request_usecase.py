@@ -111,6 +111,7 @@ from celestia.shared.domain.rules.lab_slot import (
     used_names,
 )
 from celestia.shared.domain.rules.live_session import is_live, live_dev_session
+from celestia.shared.domain.rules.merge_record import already_merged_outcome, merge_key
 from celestia.shared.domain.rules.plan_change import (
     DependencyChange,
     Entries,
@@ -878,7 +879,7 @@ class ExecuteRequestUseCase:
             self._reconcile_merged_dependencies(sha, state.merged_at, now)
             self._reconcile_blueprint(now)
             self._refresh_plan_tree()
-            return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
+            return self._done(request, submitted, now, already_merged_outcome(pr), merge_key(pr, sha))
         self._check_plan_pr(state)
         self._check_pr(state, sha)
         self._git.fetch(self._gate, self._app_token.current())
@@ -916,7 +917,7 @@ class ExecuteRequestUseCase:
             submitted,
             now,
             f"PR {pr} squash-merged to {STAGING_BRANCH} with {unit} approved by {decision.id}",
-            f"merge:{pr}:{sha}",
+            merge_key(pr, sha),
         )
 
     def _merge_retro(
@@ -934,7 +935,7 @@ class ExecuteRequestUseCase:
         if state.merged_at is not None:
             self._epic_restart(request.work_unit or retro_unit(state.head_branch, ()))
             self._publish_wiki()
-            return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
+            return self._done(request, submitted, now, already_merged_outcome(pr), merge_key(pr, sha))
         self._check_retro_pr(state)
         self._check_pr(state, sha)
         self._ensure_ready(state, "Retro")
@@ -966,7 +967,7 @@ class ExecuteRequestUseCase:
             now,
             f"PR {pr} squash-merged to {STAGING_BRANCH} with the {unit} retrospective reviewed by the "
             "Review Lead",
-            f"merge:{pr}:{sha}",
+            merge_key(pr, sha),
         )
 
     def _retro_unit(
@@ -1020,7 +1021,7 @@ class ExecuteRequestUseCase:
             submitted,
             now,
             f"PR {request.pr} squash-merged to {STAGING_BRANCH} with {unit} reviewed by the Review Lead",
-            f"merge:{request.pr}:{sha}",
+            merge_key(request.pr, sha),
         )
 
     def _after_plan_merge(
@@ -1254,7 +1255,7 @@ class ExecuteRequestUseCase:
             submitted,
             now,
             f"PR {pr} squash-merged to {STAGING_BRANCH} at {sha[:GRADE_SHORT_SHA]}",
-            f"merge:{pr}:{sha}",
+            merge_key(pr, sha),
         )
 
     def _answer_merged(
@@ -1282,7 +1283,7 @@ class ExecuteRequestUseCase:
                 self._board_merged(story_id)
             self._retro(story_id, "merged")
             self._summarize(story_id)
-            return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
+            return self._done(request, submitted, now, already_merged_outcome(pr), merge_key(pr, sha))
         if run.state is RunState.MERGING:
             merging = run
         elif run.state is RunState.MERGED:
@@ -1294,7 +1295,7 @@ class ExecuteRequestUseCase:
         self._retro(story_id, "merged")
         self._summarize(story_id)
         self._remove_story_worktree(story_id, run)
-        return self._done(request, submitted, now, f"PR {pr} was already merged", f"merge:{pr}:{sha}")
+        return self._done(request, submitted, now, already_merged_outcome(pr), merge_key(pr, sha))
 
     def _own_done_commit(self, state: PullRequestState, story_id: str, sha: str) -> bool:
         """True when the PR head is the one status-only commit this merge already made on X.
