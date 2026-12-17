@@ -57,8 +57,8 @@ A missing item refuses the start with `CF604` naming it; so does an item that ca
 | Command | `pbpaste`, 2 s timeout `[ASSUMPTION]` |
 | Caller | the `celestia` CLI only (`login --clipboard`, `WaitForLoginCodeUseCase`); never the runner, never an Agent |
 | Poll | every 1 s, only while the helper runs and a login is pending |
-| Read rule | the value present when the helper starts is the baseline and is ignored; the first code-shaped value (`login_code_shape`) that differs from the baseline is sent once through `control.login code`; the same value is never sent twice |
-| Output | the clipboard value and the code never reach the helper's stdout, stderr, exit message, logs or any record; the starter learns only the outcome (`logged in`, `not a code; still waiting`, `rejected; run it again`, `login ended`) |
+| Read rule | `ClipboardApi.read` decodes strict UTF-8: `""` is an empty clipboard and `None` is unreadable (`pbpaste` missing, timeout, non-zero exit, or invalid UTF-8 bytes). The value present when the helper starts is the baseline and is ignored; when the first read is `None`, the helper retries it every 1 s (checking `control.login status` every 5th retry) until a readable value sets the baseline, and only then opens the URL; the first code-shaped value (`login_code_shape`) that differs from the baseline is sent once through `control.login code`; the same value is never sent twice |
+| Output | the clipboard value and the code never reach the helper's stdout, stderr, exit message, logs or any record; when `open_browser` is false or opening the URL fails, it prints `Sign in at <url>` before waiting (the authorize URL is not the clipboard value or the code, and it never reaches a log or a record); apart from that URL, the starter learns only the outcome (`logged in`, `not a code; still waiting`, `rejected; run it again`, `login ended`) |
 | Starter | a caller with no registered `claude` ancestor: the User, or the User's own assistant session (AD-2, spine "Binding by process tree"); a Factory Agent gets `CF201` from `control.login` |
 
 ## Power and processes
