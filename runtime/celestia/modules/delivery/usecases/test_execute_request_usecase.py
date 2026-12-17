@@ -8,6 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from celestia.modules.auth.usecases.fakes import FakeAuth
+from celestia.modules.auth.usecases.login_coordinator import LoginCoordinator
 from celestia.modules.control.usecases.fakes import FakeLocks
 from celestia.modules.delivery.commands.announce_retro_command import AnnounceRetroCommand
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
@@ -3301,6 +3303,37 @@ def test_should_close_the_slot_when_the_launch_raises_an_os_error(tmp_path):
     # Assert
     [destroyed] = _lab_records(world, "lab.destroyed")
     assert (result.to_data()["code"], destroyed.fields["lab_id"]) == ("CF999", "lab-1")
+
+
+def test_should_keep_the_sign_in_url_out_of_every_record_and_log_when_a_launch_is_refused_for_the_login(
+    tmp_path, caplog
+):
+    # Arrange
+    auth = FakeAuth(logged_in=False)
+    coordinator = LoginCoordinator(
+        SimpleNamespace(
+            load=lambda: SimpleNamespace(
+                factory=SimpleNamespace(claude_code_version="2.1.308", login_timeout_min=10)
+            )
+        ),
+        auth,
+        tmp_path / "registry" / "login.json",
+    )
+    with pytest.raises(FactoryError) as gate:
+        coordinator.require_login()
+    world = _world(tmp_path, fail_launch=1, fail_launch_with=gate.value)
+
+    # Act
+    with caplog.at_level(logging.INFO):
+        result = world.target.execute(_lab_request())
+
+    # Assert
+    assert result.to_data()["code"] == "CF612"
+    assert auth.starts == 0
+    assert "oauth/authorize" not in caplog.text
+    for path in tmp_path.rglob("*"):
+        if path.is_file() and ".git" not in path.parts:
+            assert "oauth/authorize" not in path.read_text(errors="ignore"), path
 
 
 @pytest.mark.parametrize("field", ["dev", "validator"])

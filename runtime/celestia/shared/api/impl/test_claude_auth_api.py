@@ -2,6 +2,8 @@ import json
 import os
 import pty
 import signal
+import threading
+import tty
 from datetime import timedelta
 from pathlib import Path
 
@@ -27,9 +29,10 @@ class _UnreapedProcess:
 
     def __init__(self) -> None:
         self.waits = 0
+        self.exit_code: int | None = None
 
-    def poll(self) -> None:
-        return None
+    def poll(self) -> int | None:
+        return self.exit_code
 
     def wait(self, timeout: float | None = None) -> int:
         self.waits += 1
@@ -150,3 +153,84 @@ def test_should_read_no_url_when_the_child_prints_none():
 
     # Assert
     assert url is None
+
+
+def test_should_read_the_whole_url_when_the_child_prints_it_in_two_writes():
+    # Arrange
+    master, slave = pty.openpty()
+    first, second = URL[:50], URL[50:]
+    rest = threading.Timer(0.3, lambda: os.write(slave, second.encode() + b"\n"))
+    try:
+        os.write(slave, b"Sign in: " + first.encode())
+        rest.start()
+
+        # Act
+        url = _authorize_url(master, timedelta(seconds=3))
+    finally:
+        rest.join()
+        os.close(master)
+        os.close(slave)
+
+    # Assert
+    assert url == URL
+
+
+def test_should_read_the_url_when_nothing_follows_it_before_the_wait_runs_out():
+    # Arrange
+    master, slave = pty.openpty()
+    try:
+        os.write(slave, URL.encode())
+
+        # Act
+        url = _authorize_url(master, timedelta(seconds=0.5))
+    finally:
+        os.close(master)
+        os.close(slave)
+
+    # Assert
+    assert url == URL
+
+
+def test_should_write_the_code_with_a_carriage_return_when_the_child_reads_it():
+    # Arrange
+    master, slave = pty.openpty()
+    tty.setraw(slave)
+    child = PtyLoginChild(_UnreapedProcess(), master)
+
+    # Act
+    child.write("example-code\n")
+
+    # Assert
+    assert os.read(slave, 64) == b"example-code\r"
+    os.close(slave)
+    os.close(master)
+
+
+def test_should_return_what_the_child_printed_when_its_output_is_read():
+    # Arrange
+    master, slave = pty.openpty()
+    os.write(slave, b"first\r\nError: invalid code\r\n")
+    child = PtyLoginChild(_UnreapedProcess(), master)
+
+    # Act
+    text = child.output()
+
+    # Assert
+    assert "Error: invalid code" in text
+    assert child.output() == ""
+    os.close(slave)
+    os.close(master)
+
+
+def test_should_report_a_running_child_until_its_process_has_an_exit_code():
+    # Arrange
+    process = _UnreapedProcess()
+    child = PtyLoginChild(process, os.open(os.devnull, os.O_RDWR))
+
+    # Act
+    running = child.is_running()
+    process.exit_code = 1
+    ended = child.is_running()
+
+    # Assert
+    assert (running, ended) == (True, False)
