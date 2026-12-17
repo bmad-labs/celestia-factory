@@ -248,3 +248,65 @@ and the scratch export was removed. **21 attempted, 20 caught, 1 non-behavioral 
   intent block untouched.
 - Stale `Remaining` paragraph above marked superseded; prior addendum's overstated "no other case or
   harness defect" claim corrected below. No VM start, UAT run, push or merge made.
+
+## Addendum 2026-12-17: review round 2 fix verification (branch head `309eb44a`)
+
+Verifier: verifier-1-21-fix2 (fresh session, same `verify-1-21` worktree). Branch `verify/1-21`
+fast-forwarded `a304de72..309eb44a` (`git merge --ff-only feat/1-21-login-clipboard`). `309eb44a`
+contains builder report `report-build-1-21-fix2.md` and the R2-1..R2-6 fixes; design clauses C1–C6
+already applied in main. Verifier edits only UAT cases, `test-plan.md`, spec and this report; no
+product code edit, VM use, UAT run, push or merge.
+
+### Gates on the clean `verify-1-21` tree at `309eb44a` (AGENTS section 9 order)
+
+| Command | Exit | Result |
+| --- | --- | --- |
+| `uv run --no-project --with ruff==0.17.3 ruff format --check` | 0 | `1197 files already formatted` |
+| `uv run --no-project --with ruff==0.17.3 ruff check` | 0 | `All checks passed!` |
+| `uv run --no-project --with pytest==9.2.0 --with jsonschema==4.26.0 --with pyyaml==6.0.2 pytest` | 0 | 7746 passed in 571.83s (0:09:31) |
+| `node --test "installer/**/test_*.mjs"` | 0 | `tests 37, pass 37, fail 0` |
+
+### Independent mutants (`git archive 309eb44a` export, never the verify tree)
+
+Applied to `/private/var/folders/xd/w8tpdq5n1d95h8dtbpdpk7l5nqj3_s/T/opencode/verify-1-21-fix2-export`,
+restored from saved bytes after each run, scratch removed after the run. **6 attempted, 6 caught,
+0 survived.**
+
+| Row | Mutant | Result | Named failures |
+| --- | --- | --- | --- |
+| R2-1 | log final baseline in `WaitForLoginCodeUseCase.execute` | caught | use-case redaction 5 failed (`verified`, `unreadable-baseline`, `not-a-code`, `ended`, `non-cf612-error`); CLI selection 5 failed (`test_should_print_the_sign_in_url_waiting_and_logged_in_when_login_clipboard_reads_a_new_code`, `test_should_refuse_with_code_rejected_and_hide_the_code_when_the_child_refuses_the_code`, `test_should_print_login_ended_and_exit_three_when_login_clipboard_sees_the_login_end`, `test_should_print_only_the_response_object_when_login_clipboard_runs_with_json`, `test_should_print_not_a_code_and_keep_the_secret_out_of_output_and_logs`) |
+| R2-2 | log authorize URL in `WaitForLoginCodeUseCase.execute` | caught | use-case redaction 5 failed (same ids); CLI selection 5 failed (same names) |
+| R2-2 | log authorize URL in `cli_app._login_clipboard.open_authorize_url` | caught | CLI selection 5 failed (same names) |
+| R2-3 | replace `char.isspace()` with ASCII-only set in `login_code_shape` | caught | `test_should_answer_whether_the_value_has_login_code_shape_when_checked[nbsp-in-token]`, `[line-separator-in-token]`, `[ideographic-space-in-token]` (3 failed, 23 passed) |
+| R2-4 | delete `or value == baseline` in wait-loop guard | caught | `test_should_report_not_a_code_and_ignore_a_non_code_baseline_when_it_returns_later` (1 failed, 30 passed) |
+| R2-5 | narrow CF601 mapping so mid-wait `_status_outcome` raises `UNKNOWN` instead of `RUNNER_UNAVAILABLE` | caught | `test_should_exit_one_and_stop_the_wait_when_the_runner_is_lost_on_the_fifth_tick[runner-stopped]`, `[runner-slow]`, `test_should_not_leak_the_url_or_secret_in_json_when_the_runner_is_lost_on_the_fifth_tick` (3 failed, 8 passed including startup CF601 tests) |
+
+R2-6 checked by source inspection: `macos_clipboard_api.py:6` declares
+`type Run = Callable[..., subprocess.CompletedProcess[bytes]]`; `run_fakes.py:6` declares
+`type Answer = tuple[int, bytes | str, bytes | str] | BaseException`; `FakeRun.__call__` returns
+`CompletedProcess[bytes] | CompletedProcess[str]`. `git diff --name-only a304de72..309eb44a` lists only
+the six builder report/test/annotation files, no product logic outside tests and annotations.
+
+### Verifier case fixes (V2-1..V2-3)
+
+- V2-1 `TC-1.21-04-live-copy-code.md`: prose secret scan replaced with a runnable fail-closed command
+  that reads live `pbpaste` into memory (never written to evidence), scans
+  `$RUN_DIR/evidence/tc-1.21-04-*` and `$FACTORY_HOME/gate/state/.factory`, prints `secret-absent-ok`
+  only when the value is absent, and prints `FAIL` on an empty clipboard or a hit. Tested with a fake
+  `pbpaste`: absent -> `secret-absent-ok`; code in evidence -> `FAIL`; code in record -> `FAIL`; empty
+  clipboard -> `FAIL`. Case stays BLOCKED for the User.
+- V2-2: `code_challenge=` scan folded into committed verify commands for `TC-1.21-01..04` as a
+  fail-closed `grep -lrE 'client_id=|code_challenge='` count check (`url-query-absent-ok`).
+  `TC-1.21-03` Part C keeps the empty-bin `--code` VM path and adds a second pending login whose
+  `--code` call runs with a trapping `pbpaste` first on `PATH`; output is checked verified/exit 0/empty
+  stderr and `trap-pbpaste-absent-ok` proves the marker absent. `TC-1.21-04` captures
+  `claude auth status --json` stdout to `$FACTORY_HOME/auth-status.out`, records `$?`, then asserts
+  exit 0 before redacting and checking `loggedIn: true` and empty stderr (tested with a fake failing
+  exit 1 + valid JSON: pipeline fails, no `live-auth-ok`). `test-plan.md` harness-gate row, four index
+  rows and notes aligned with the commands.
+- V2-3: spec `## Verification`, `test-plan.md` and this report updated; `TC-1.21-01..03` remain NOT RUN
+  and `TC-1.21-04` remains BLOCKED before the fresh UAT rerun in `tests/uat/run/2026-12-17-07/`. Run
+  `tests/uat/run/2026-12-17-06/` (`report-uat-1-21-r3.md`) is historical evidence for the prior case
+  text only; no PASS is claimed for the revised cases. Case syntax checks: `sh -n` all bash blocks
+  (`TC-1.21-01` 3, `02` 7, `03` 9, `04` 3 blocks, 0 errors), GWT two-space breaks intact, no machine
+  paths. Final PASS recording waits for fresh UAT rerun -07. No VM start, UAT run, push or merge made.

@@ -96,8 +96,8 @@ PY
   — verify: `test ! -e "$FACTORY_HOME/registry/login.json" && echo login-cleared-ok` prints `login-cleared-ok`; `if pgrep -f "$CELESTIA_ROOT/tools/claude" >/dev/null; then echo FAIL; else echo no-child-ok; fi` prints `no-child-ok`  
 **And** neither the code nor the clipboard value appears in stdout, stderr, the runner log, the evidence calls log or a Factory record  
   — verify: `if grep -q 'example-code-21\|old-code' "$RUN_DIR/evidence/tc-1.21-01-clipboard.out" "$RUN_DIR/evidence/tc-1.21-01-clipboard.err" "$RUN_DIR/evidence/tc-1.21-01-calls.log" "$RUN_DIR/evidence/tc-1.21-01-runner.log"; then echo FAIL; elif test -d "$FACTORY_HOME/gate/state/.factory" && grep -rq 'example-code-21\|old-code' "$FACTORY_HOME/gate/state/.factory"; then echo FAIL; else echo secret-absent-ok; fi` prints `secret-absent-ok`  
-**And** no unredacted authorize URL landed in this case's evidence  
-  — verify: `grep -l 'client_id=' "$RUN_DIR/evidence/"tc-1.21-01-* | wc -l` prints `0`  
+**And** no unredacted authorize URL query landed in this case's evidence  
+  — verify: `test "$(grep -lrE 'client_id=|code_challenge=' "$RUN_DIR/evidence/"tc-1.21-01-* | wc -l | tr -d ' ')" = 0 && echo url-query-absent-ok` prints `url-query-absent-ok`  
   — evidence: `evidence/tc-1.21-01-clipboard.out`, `-clipboard.err`, `-exit.txt`, `-calls.log`, `-open.log`, `-pbpaste-calls.txt`, `-runner.log`
 
 **Setup** (run once per case, after the plan's Setup commands):
