@@ -49,7 +49,38 @@ contained in `origin/staging`.
 
 </frozen-after-approval>
 
-## Code Map
+## Round 2 plan (fix round on `fix/1-20-worktree-refresh`, base `9e8f2e7b`)
+
+Source: `triage-1-20-r1.md` rows A1-A9, BH6; decisions 6-8 in `epic-1-close-decisions.md`.
+Frozen intent above stays. "A commit `origin/staging` lacks" now means: lacks as a SHA **and** is not
+the head of a PR the runner merged (squash-merge writes a new SHA).
+
+**A1 mechanism: the runner's own merge record.** `ExecuteRequestUseCase._done` appends `request.done` to
+`requests.jsonl` with `outside_key: "merge:<pr>:<sha>"` after every PR merge (`execute_request_usecase.py:2330`,
+`:880-1022`). `<sha>` is the head the Agent asked to merge, and the runner merges with `--match-head-commit <sha>`.
+A worktree `HEAD` is held by `origin/staging` when it equals `origin/staging`, is its ancestor, or is
+an ancestor-or-equal of a recorded merged `<sha>` (`GitApi.merge_base(worktree, sha, HEAD) == HEAD`).
+No new port method. Records read lazily, only when the ancestor test fails; an unreadable log or a
+missing object keeps the worktree (safe side). Rejected: patch-id (a content guess; fails when the squash
+changes the diff context) and `for-each-ref --contains` (a pushed, unmerged branch would count as held).
+
+**BH6 accepted inside A1:** call `worktree_detach` before `reset_hard`, so a named branch the Agent left
+checked out keeps its commits.
+
+## Code Map (round 2)
+
+- `start_factory_usecase.py` `_refresh_role_worktree`/`_stale_worktree`: contained test gains the merge record; whole body guarded by `except FactoryError` (A4); skip a Role in `live_roles` (A3); remedy per blocker (A7); `worktree_add_detached` branch removes the problem (A8); `_prepare_work_clone(pin)` returns `{role: blocker}`.
+- `_launch_shared_agents` and the refresh share one `_live_roles(pin)` helper (same test: `agents(pin)` live session or held lock).
+- `_check_skills`: per-Role loop pairs `factory-<role>` needs with `work/<role>` (deferred-work.md:541); `CF614` text names the stale blocker (A5, via `role_skill_message(..., blocker)` in `shared/domain/rules/skill_check.py`).
+- Tests: `test_start_factory_usecase.py` (real git), `test_skill_check.py`.
+
+## Tasks (round 2)
+
+- [x] Red-first tests for A1/A2, A3, A4 (two), A5, A6, A7, A8, A9 (three), BH6; run on base, record the failures.
+- [x] Implement A1-A8, BH6, deferred-work pairing.
+- [ ] Gates, review round 2 with three lenses, patch, report.
+
+## Code Map (round 1)
 
 - `runtime/celestia/modules/control/usecases/start_factory_usecase.py:207` -- `_prepare_work_clone`; the Role loop gains one `_refresh_role_worktree` call per existing worktree. `staging/` lines stay as they are.
 - `runtime/celestia/shared/domain/apis/git_api.py` -- port used unchanged: `status`, `ref_sha`, `merge_base`, `reset_hard`, `worktree_add_detached`. No port addition was needed.
