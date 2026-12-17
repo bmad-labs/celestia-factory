@@ -1,0 +1,5 @@
+2026-12-17 16:32:02,399 INFO celestia.runner: spool kept until /Users/admin/celestia-factory/tests/uat/run/2026-12-17-07/cfuat-21/home/gate/state exists
+2026-12-17 16:32:02,399 INFO celestia.runner: runner for acme/uat serving /Users/admin/celestia-factory/tests/uat/run/2026-12-17-07/cfuat-21/home/registry/runner.sock
+2026-12-17 16:32:03,680 INFO celestia.modules.auth.usecases.login_coordinator: a Claude Code login waits for its code
+2026-12-17 16:32:05,732 INFO celestia.modules.auth.usecases.login_coordinator: a Claude Code login waits for its code
+2026-12-17 16:32:06,622 INFO celestia.modules.auth.usecases.login_coordinator: a Claude Code login waits for its code

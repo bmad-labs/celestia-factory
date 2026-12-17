@@ -107,6 +107,11 @@ CLAUDE_AUTH_STATUS_TIMEOUT = timedelta(seconds=10)
 LAUNCH_CRASH_WINDOW = timedelta(seconds=10)
 # `claude agents --json` can miss one call with no consequence; two in a row is a lasting problem (AD-1).
 AGENTS_FAILURES_BEFORE_PROBLEM = 2
+# `pbpaste` answers in milliseconds; this only guards against a hung pasteboard. [ASSUMPTION]
+CLIPBOARD_READ_TIMEOUT = timedelta(seconds=2)
+# The login helper reads the clipboard this often, and asks `control.login status` every 5 ticks.
+LOGIN_CLIPBOARD_POLL = timedelta(seconds=1)
+LOGIN_STATUS_POLL = timedelta(seconds=5)
 # A login shell that runs the User's profile scripts; a hung one must not stop a launch.
 LOGIN_ENV_TIMEOUT = timedelta(seconds=10)
 # `claude auth login` prints its authorize URL before it waits for the code; a slow first start can take

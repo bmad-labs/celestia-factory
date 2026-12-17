@@ -1,0 +1,28 @@
+tc-1.21-01-checks.txt
+=== SETUP ===
+  1s: not yet
+met after 2s (attempt 2): /Users/admin/celestia-factory/tests/uat/run/2026-12-17-06/cfuat-21/home/bin/celestia status
+setup_wait_exit=0
+=== PRECONDITIONS ===
+pre_nologin=0
+2.1.308 (Claude Code)
+pre_openbrowser=0
+standins-ok
+scripted-ok
+=== WHEN ===
+=== THEN ===
+exit-ok
+stdout-ok
+stdout_check_exit=0
+stderr-empty-ok
+open-once-ok
+reads-two-ok
+code-once-ok
+code_once_exit=0
+calls-redacted-ok
+login-cleared-ok
+no-child-ok
+secret-absent-ok
+       0
+       0
+=== END ===

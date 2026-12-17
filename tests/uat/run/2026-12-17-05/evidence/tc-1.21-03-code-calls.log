@@ -1,0 +1,4 @@
+auth status loggedIn=false
+auth login start
+auth login code=paste-code-21
+auth status loggedIn=true

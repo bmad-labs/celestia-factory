@@ -48,21 +48,36 @@ def test_should_open_the_url_with_the_macos_open_command(tmp_path):
     target = open_url
 
     # Act
-    target(URL, run)
+    result = target(URL, run)
 
     # Assert
+    assert result is True
     assert run.argvs == [["open", URL]]
 
 
-def test_should_not_fail_the_command_when_the_browser_cannot_open(tmp_path):
+def test_should_answer_false_and_not_fail_the_command_when_the_browser_cannot_open(tmp_path):
     # Arrange
     run = FakeRun(lambda argv: OSError("no browser"))
     target = open_url
 
     # Act
-    target(URL, run)
+    result = target(URL, run)
 
     # Assert
+    assert result is False
+    assert run.argvs == [["open", URL]]
+
+
+def test_should_answer_false_when_open_exits_nonzero(tmp_path):
+    # Arrange
+    run = FakeRun(lambda argv: (1, "", "open failed"))
+    target = open_url
+
+    # Act
+    result = target(URL, run)
+
+    # Assert
+    assert result is False
     assert run.argvs == [["open", URL]]
 
 

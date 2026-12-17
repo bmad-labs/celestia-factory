@@ -20,6 +20,7 @@ RUNTIME = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RUNTIME))
 
 from celestia.modules.auth.usecases.read_auth_status_usecase import ReadAuthStatusUseCase
+from celestia.modules.auth.usecases.wait_for_login_code_usecase import WaitForLoginCodeUseCase
 from celestia.modules.control.usecases.deploy_runtime_usecase import DeployRuntimeUseCase
 from celestia.shared.api.impl.app_token_on_first_use import AppTokenOnFirstUse
 from celestia.shared.api.impl.claude_auth_api import ClaudeAuthProcessApi
@@ -28,6 +29,7 @@ from celestia.shared.api.impl.claude_smoke_test_api import ClaudeSmokeTestApi
 from celestia.shared.api.impl.git_cli_api import GitCliApi
 from celestia.shared.api.impl.github_app_token_api import GitHubAppTokenApi
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
+from celestia.shared.api.impl.macos_clipboard_api import MacosClipboardApi
 from celestia.shared.api.impl.macos_iterm_api import MacosItermApi
 from celestia.shared.api.impl.macos_keychain_api import MacosKeychainApi
 from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
@@ -37,6 +39,7 @@ from celestia.shared.api.impl.runner_rpc_api import RUNNER_NOT_RUNNING, RunnerRp
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.config.toml_config_repository import TomlConfigRepository
 from celestia.shared.domain.apis.claude_auth_api import ClaudeAuthApi
+from celestia.shared.domain.apis.clipboard_api import ClipboardApi
 from celestia.shared.domain.apis.iterm_api import ItermApi
 from celestia.shared.domain.apis.launchd_api import LaunchdApi, LaunchdJob
 from celestia.shared.domain.apis.smoke_test_api import SmokeTestApi
@@ -146,10 +149,14 @@ def _build_parser() -> argparse.ArgumentParser:
         "login",
         help=(
             "start the Claude Code login and print its URL; --code <code> feeds the code the page "
-            "showed; --cancel stops the waiting login"
+            "showed; --clipboard reads the code from the clipboard while the login waits; "
+            "--cancel stops the waiting login"
         ),
     )
     login.add_argument("--code", help="the code the login page showed")
+    login.add_argument(
+        "--clipboard", action="store_true", help="wait for a new code on the clipboard and send it once"
+    )
     login.add_argument("--cancel", action="store_true", help="stop the waiting login and clear it")
     pause = commands.add_parser("pause", help="finish the current step, start no new Story, and wait")
     resume = commands.add_parser("resume", help="carry on from the last recorded state")
@@ -426,17 +433,36 @@ def _final_save(environment: Mapping[str, str], source: TextIO) -> Response:
     return call_runner(_runner_for(environment), "agent.final-save", params)
 
 
+def _runner_unavailable(message: str) -> tuple[Response, str]:
+    """`CF601` in the User's words: the start hint, or the slow-runner suffix when the runner listens."""
+    if message != RUNNER_NOT_RUNNING:
+        # The runner listens but is slow: the call may still finish, so `celestia start` would mislead.
+        message = f"{message}. Run `celestia auth` to see the login state."
+    else:
+        message = "The Factory runner is not running; run `celestia start`, then run `celestia login` again."
+    return Response.failure(ErrorCode.RUNNER_UNAVAILABLE, message), message
+
+
 def _auth_command(
     arguments: argparse.Namespace,
     environment: Mapping[str, str],
     config_directory: Path,
     auth: ClaudeAuthApi | None,
+    clipboard: ClipboardApi | None = None,
+    as_object: bool = False,
 ) -> tuple[Response, str]:
     """`celestia auth` and `celestia login`: the User's two calls on the login protocol (FR-39, AD-25).
 
     `login` opens the URL only when `open_browser` is true; a VM leaves it false and the User opens the
-    printed URL on the host.
+    printed URL on the host. `login --clipboard` waits for a new clipboard code through
+    `WaitForLoginCodeUseCase`; the other login paths never build or read the clipboard.
     """
+    if (
+        arguments.command == "login"
+        and arguments.clipboard
+        and (arguments.code is not None or arguments.cancel)
+    ):
+        raise InputError("--clipboard cannot be used with --code or --cancel")
     runner = _runner_for(environment)
     if arguments.command == "auth":
         response = call_runner(runner, "control.auth", {})
@@ -445,6 +471,8 @@ def _auth_command(
         return response, auth_summary(response)
     if arguments.code and arguments.cancel:
         raise InputError("--code and --cancel cannot be used together")
+    if arguments.clipboard:
+        return _login_clipboard(runner, config_directory, clipboard, as_object)
     if arguments.cancel:
         action = "cancel"
         params = {"action": action}
@@ -456,12 +484,7 @@ def _auth_command(
         params = {"action": action}
     response = call_runner(runner, "control.login", params)
     if response.error_code is ErrorCode.RUNNER_UNAVAILABLE:
-        if response.message != RUNNER_NOT_RUNNING:
-            # The runner listens but is slow: the call may still finish, so `celestia start` would mislead.
-            message = f"{response.message}. Run `celestia auth` to see the login state."
-            return Response.failure(ErrorCode.RUNNER_UNAVAILABLE, message), message
-        message = "The Factory runner is not running; run `celestia start`, then run `celestia login` again."
-        return Response.failure(ErrorCode.RUNNER_UNAVAILABLE, message), message
+        return _runner_unavailable(response.message)
     url = (response.data or {}).get("url")
     if (
         response.status is Status.OK
@@ -472,6 +495,40 @@ def _auth_command(
     ):
         open_url(url)
     return response, login_summary(response, action)
+
+
+def _login_clipboard(
+    runner: RunnerRpcApi,
+    config_directory: Path,
+    clipboard: ClipboardApi | None,
+    as_object: bool,
+) -> tuple[Response, str]:
+    """`celestia login --clipboard`: open the URL when allowed, then wait for the code on the clipboard."""
+    report = None if as_object else lambda line: write_line(sys.stdout, line)
+
+    def open_authorize_url(url: str) -> None:
+        if open_browser(config_directory) and open_url(url):
+            return
+        if report is not None:
+            report(f"Sign in at {url}")
+
+    use_case = WaitForLoginCodeUseCase(
+        runner,
+        clipboard if clipboard is not None else MacosClipboardApi(),
+        open_authorize_url=open_authorize_url,
+        report=report,
+    )
+    try:
+        presenter = use_case.execute()
+    except FactoryError as error:
+        if error.error_code is ErrorCode.RUNNER_UNAVAILABLE:
+            return _runner_unavailable(error.message)
+        raise
+    if presenter.state is LoginState.VERIFIED:
+        response = Response.ok(presenter.message, presenter.to_data())
+    else:
+        response = Response(ErrorCode.LOGIN_REQUIRED, presenter.message)
+    return response, login_summary(response, "clipboard")
 
 
 def _auth_without_runner(
@@ -544,6 +601,7 @@ def main(
     install: NpmClaudeInstallApi | None = None,
     smoke: SmokeTestApi | None = None,
     auth: ClaudeAuthApi | None = None,
+    clipboard: ClipboardApi | None = None,
 ) -> int:
     argv = sys.argv[1:] if argv is None else argv
     tmux = tmux or TmuxCliApi(lambda: environment.get("PATH", ""))
@@ -579,7 +637,9 @@ def main(
             response = _final_save(environment, source or sys.stdin)
             summary = plain_summary(response)
         elif arguments.command in ("auth", "login"):
-            response, summary = _auth_command(arguments, environment, config_directory, auth)
+            response, summary = _auth_command(
+                arguments, environment, config_directory, auth, clipboard, as_object
+            )
         else:
             response = _runner_command(arguments, environment, launchd)
             if (
