@@ -7,8 +7,8 @@ Remaining, in order: 1.20 verify and UAT; 1.19 gates and UAT (`TC-1.19-01`, `-02
 Branch / head: `chore/close-epic-1` @ `a9e38d40` (from `main`). Story branches fork from it; the leader merges them back. Nothing goes to `main` or `origin` without the User's word.
 Open decisions: none.
 Open for the user to confirm: none.
-Blockers: Story 1.21 waits for (a) the approved design edits to land (decisions 10–12) and (b) the 1.19 fix round, because it builds on the 1.19 login code.
-Agents alive: `correct-course-epic-1` — applying the approved 1.21 proposal in the main tree (uncommitted until it reports); `builder-1-19` — builder (Sonnet high), fix round for `triage-1-19-r1.md`, worktree `../celestia-factory-wt/1-19`, branch `fix/1-19-login-protocol` from `824dfe66`. 1.19 r1 = 2 high (URL leak, timeout), 6 medium; reviewers shut down; `builder-1-20` — builder (Sonnet high), fix round for `triage-1-20-r1.md`, worktree `../celestia-factory-wt/1-20`, branch `fix/1-20-worktree-refresh` from `9e8f2e7b`. Round 1 reviewers are shut down: 1.20 r1 = 1 high (BH1 = EC1, squash merge), 5 medium, rest low.
+Blockers: Story 1.21 waits for the 1.19 fix round, because it builds on the 1.19 login code. Its design is approved and committed at `fad8d4d3` (option 2, `celestia login --clipboard`; decisions 10–12).
+Agents alive: `builder-1-19` — builder (Sonnet high), fix round for `triage-1-19-r1.md`, worktree `../celestia-factory-wt/1-19`, branch `fix/1-19-login-protocol` from `824dfe66`. 1.19 r1 = 2 high (URL leak, timeout), 6 medium; reviewers shut down; `builder-1-20` — builder (Sonnet high), fix round for `triage-1-20-r1.md`, worktree `../celestia-factory-wt/1-20`, branch `fix/1-20-worktree-refresh` from `9e8f2e7b`. Round 1 reviewers are shut down: 1.20 r1 = 1 high (BH1 = EC1, squash merge), 5 medium, rest low.
 Next: planner refreshes `epic-1-context.md`; three reviewers review Story 1.20 at the same time.
 Updated: 2026-12-17 at `a9e38d40`.
 

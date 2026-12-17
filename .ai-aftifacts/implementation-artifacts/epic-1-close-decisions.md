@@ -16,3 +16,6 @@
 | 12 | Detail fixes D1–D4 and E9 in the 1.21 proposal | Approved | leader; boundaries cited in `sprint-change-proposal-2026-12-17-epic-1-login-helper.md` section 6 | 2026-12-17 |
 | 13 | Story 1.19 BH5: an Agent can detach a process and bind as the User | Deferred: AD-2 caller binding is architecture tier; needs a correct-course proposal and the User | contract:`ARCHITECTURE-SPINE.md:146`; leader | 2026-12-17 |
 | 14 | Committed real authorize URLs in `tests/uat/run/2026-11-10-01/evidence/` | Redact in a new commit; no history rewrite (the login expired; the URL holds no verifier) | leader | 2026-12-17 |
+| 15 | 1.19 B9: block a Bash read of `registry/login.json` | Yes: new code `CF211 LOGIN_FILE_DENIED` (detail, X1), alert rule `protected-path` reused; the leader applied the design row | contract:`epics.md:833-835`; `sprint-change-proposal-2026-12-17-epic-1-detail.md` X1; leader | 2026-12-17 |
+| 16 | 1.19 B2: new timer entry for the login deadline | Approved; its `modules.md` row is detail X2, applied after the build names it | contract:AD-25 Rule "Timeout"; leader | 2026-12-17 |
+| 17 | 1.19: EC6 orphan child after a runner restart | Deferred: needs the child pid in `login.json` (stored record contract, design-contract tier) | leader | 2026-12-17 |
