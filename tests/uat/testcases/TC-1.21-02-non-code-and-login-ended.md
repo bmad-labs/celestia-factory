@@ -73,7 +73,7 @@ cp "$CFUAT19_STATE/calls.log" "$RUN_DIR/evidence/tc-1.21-02-waiting-calls.log"
 **Then** while it keeps waiting, stdout holds exactly the two lines: `Waiting for you to click Copy code…` and one `The clipboard value is not a code; still waiting.`  
   — verify: `python3 -c 'import sys; got=open(sys.argv[1], encoding="utf-8").read(); want="Waiting for you to click Copy code\u2026\nThe clipboard value is not a code; still waiting.\n"; assert got==want, repr(got); print("waiting-once-ok")' "$RUN_DIR/evidence/tc-1.21-02-waiting.out"` prints `waiting-once-ok`  
 **And** the same non-code value was polled at least three times after the baseline and still printed only once  
-  — verify: `test "$(cat "$CFUAT19_STATE/pbpaste/calls" | wc -l | tr -d ' ')" -ge 4 && echo repeated-poll-ok` prints `repeated-poll-ok`; the line count of `tc-1.21-02-waiting.out` is `2`  
+  — verify: `test "$(cat "$CFUAT19_STATE/pbpaste.calls" | wc -l | tr -d ' ')" -ge 4 && echo repeated-poll-ok` prints `repeated-poll-ok`; the line count of `tc-1.21-02-waiting.out` is `2`  
 **And** nothing was sent to `control.login code` (the stand-in saw no `auth login code=` line)  
   — verify: `grep -q '^auth login code=' "$RUN_DIR/evidence/tc-1.21-02-waiting-calls.log"` finds nothing and `echo no-code-sent-ok` prints `no-code-sent-ok`  
 **When** the User cancels the waiting login with `celestia login --cancel`  

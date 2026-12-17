@@ -1138,6 +1138,9 @@ guest's App key and is runnable; `### GitHub in a case` says how.
   `sed -E 's#(oauth/authorize)[^ "]*#\1?<redacted>#'`, never copy `registry/login.json` raw, and use
   `wait_until.sh` for the background helper. `TC-1.21-04` is the live User case on the User's Mac and stays
   BLOCKED; it measures DQ-L1 and DQ-L2 without recording the code.
+- Run `tests/uat/run/2026-12-17-04/` stopped on a case path typo in `TC-1.21-02` line 76
+  (`$CFUAT19_STATE/pbpaste/calls` corrected to `$CFUAT19_STATE/pbpaste.calls`). No product defect was
+  found; the four index rows stay NOT RUN / BLOCKED before the rerun in `tests/uat/run/2026-12-17-05/`.
 
 ## Health problem aging (post-Epic 7 fix)
 
