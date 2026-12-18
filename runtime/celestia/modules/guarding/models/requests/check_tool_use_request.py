@@ -1,3 +1,5 @@
+import posixpath
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -5,6 +7,7 @@ from typing import Any
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.holdout_path import is_holdout, strip_exclude_pathspecs
 from celestia.shared.domain.rules.record_files import lab_of
+from celestia.shared.domain.rules.render_settings import LOGIN_FILE
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -79,6 +82,29 @@ class CheckToolUseRequest:
                 ErrorCode.INPUT_INVALID, f"PreToolUse {self.tool_name} input names no file path"
             )
         return found
+
+    def names_login_file(self) -> bool:
+        """True when the call names the Factory's `registry/login.json`, the pending sign-in URL that only
+        the User reads.
+
+        A file tool is matched on its paths and `pattern`; `Bash` on its `command`, never its `description`.
+        Each word of the text is made lexical (case and slash folded, `..` resolved) and must start at the
+        Factory home (its path, `$FACTORY_HOME` or `~/.celestia/`): a product file of the same relative name
+        is the Agent's own, and its worktree sits in the home under `work/`. The match is literal, so a
+        scan of the `registry` folder, a glob or a `cd` then `cat login.json` pass; the `Read` deny rule of
+        the settings and the post-MVP sandbox are the rest of the cover (AD-25).
+        """
+        home = str(self.project_root).replace("\\", "/").casefold()
+        starts = (f"{home}/registry/", "$factory_home/registry/", "${factory_home}/registry/", "~/.celestia/")
+        for name in (*READ_FIELDS, "command"):
+            value = self.tool_input.get(name)
+            if not isinstance(value, str):
+                continue
+            for word in re.split(r"[\s'\"<>=();,]+", value.replace("\\", "/").casefold()):
+                clean = posixpath.normpath(word) if word else word
+                if clean.endswith(LOGIN_FILE) and clean.startswith(starts):
+                    return True
+        return False
 
     def holdout_target(self) -> str | None:
         """What an alert reports when this call names a holdout, and None when it names none.

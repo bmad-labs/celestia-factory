@@ -502,6 +502,9 @@ def build_runner(
     )
     # The timers hold these lists, so entries added after the runner started run from their next tick.
     entries: dict[str, list[TimerEntry]] = {"tick": [], "loop": [], "token": []}
+    # The login deadline stops its child on the tick, with no call from the User (AC 4, AD-25).
+    for timer, named in auth_module.timer_entries(login).items():
+        entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     # One command bus per runner process; every module's handlers are on it. The publishing loop sends
     # `SyncBoardCommand` through it, so it exists before the timers are registered.
     bus = CommandBus()

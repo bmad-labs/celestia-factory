@@ -1,0 +1,6 @@
+login_json_mode=600
+keys=['deadline', 'started_at', 'state', 'url']
+state=pending
+has_authorize_url=True
+no_control=True
+login-file-mode-keys-ok

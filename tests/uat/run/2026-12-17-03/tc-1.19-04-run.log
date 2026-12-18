@@ -1,0 +1,69 @@
+### setup
+budget_usd_per_day = 20                       # required; list-price USD (NFR-3, AD-13)
+claude_code_version = "2.1.308"               # pinned; start refuses on drift (CF605)
+login_timeout_min = 1
+open_browser = false                           # celestia login opens the sign-in URL; set false on a VM (FR-39)
+2.1.308 (Claude Code)
+  0s: not yet
+met after 1s (attempt 2): /Users/admin/celestia-factory/tests/uat/run/2026-12-17-03/cfuat-19/home/bin/celestia status
+### preconditions
+login_timeout_min = 1
+pre_timeout_grep_exit=0
+pre_no_login_json_exit=0
+pre_standin_exec_exit=0
+### given: a login that waits for a code
+{"status": "ok", "code": "CF000", "message": "Sign in at the URL, then run: celestia login --code <code>", "data": {"state": "pending", "url": "https://claude.com/cai/oauth/authorize?<redacted>"}}
+login_start_pipe_exit=0
+deadline=2026-12-17T08:39:21Z
+login_json_mode=600
+keys=['deadline', 'started_at', 'state', 'url']
+state=pending
+started_at=2026-12-17T08:38:21Z deadline=2026-12-17T08:39:21Z
+has_authorize_url=True
+no_control=True
+2183 python3 /Users/admin/celestia-factory/tests/uat/run/2026-12-17-03/cfuat-19/tools/claude/2.1.308/claude auth login
+### when: nobody answers for more than login_timeout_min (wait past the deadline)
+  0s: not yet
+  5s: not yet
+  10s: not yet
+  15s: not yet
+  20s: not yet
+  25s: not yet
+  30s: not yet
+  35s: not yet
+  40s: not yet
+  45s: not yet
+  50s: not yet
+  55s: not yet
+  60s: not yet
+met after 65s (attempt 14): python3 -c import datetime,sys; d=datetime.datetime.fromisoformat(sys.argv[1].replace("Z","+00:00")); sys.exit(0 if datetime.datetime.now(datetime.timezone.utc) > d + datetime.timedelta(seconds=5) else 1) 2026-12-17T08:39:21Z
+wait_past_deadline_exit=0
+now_utc=2026-12-17T08:39:26.810491+00:00
+login_json_exists_after_deadline=1 (0=yes, 1=gone)
+pgrep_after_deadline_exit=1 (1=no child)
+### then: the next celestia login --code <code> answers CF612
+{"status": "refused", "code": "CF612", "message": "No login waits; run `celestia login` first"}
+timeout_code_pipe_exit=0
+timeout-code-ok
+timeout_code_check_exit=0
+### and: the child is stopped and registry/login.json is gone
+pgrep_after_timeout_exit=1 (1=no child)
+login_json_gone_after_timeout_exit=0
+### and: celestia start still answers CF612 and launches no session
+{"status": "refused", "code": "CF612", "message": "Claude Code is not logged in. Sign in at https://claude.com/cai/oauth/authorize?<redacted> then run `celestia login --code <code>`. No session was launched."}
+start_pipe_exit=0
+start-still-cf612-ok
+start_cf612_check_exit=0
+sessions.json absent
+runner-log
+### when: a new login waits and the User runs celestia login --cancel
+{"status": "ok", "code": "CF000", "message": "A login waits. Sign in at the URL, then run: celestia login --code <code>", "data": {"state": "pending", "url": "https://claude.com/cai/oauth/authorize?<redacted>"}}
+login_again_pipe_exit=0
+2437 python3 /Users/admin/celestia-factory/tests/uat/run/2026-12-17-03/cfuat-19/tools/claude/2.1.308/claude auth login
+{"status": "ok", "code": "CF000", "message": "The login was cancelled.", "data": {"state": "none"}}
+cancel_pipe_exit=0
+cancel-ok
+cancel_check_exit=0
+pgrep_after_cancel_exit=1 (1=no child)
+login_json_gone_after_cancel_exit=0
+### done

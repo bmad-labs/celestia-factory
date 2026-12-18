@@ -8,10 +8,12 @@ from celestia.utils.factory_error import FactoryError
 class FakeLoginChild:
     """The waiting `claude auth login` child: the codes it was given, its end and how often it was stopped."""
 
-    def __init__(self, ends: bool = True) -> None:
+    def __init__(self, ends: bool = True, output_text: str = "") -> None:
         self.written: list[str] = []
         self.stops = 0
         self.ends = ends
+        self.running = True
+        self.output_text = output_text
         self.waited: list[timedelta] = []
 
     def write(self, text: str) -> None:
@@ -20,6 +22,12 @@ class FakeLoginChild:
     def wait_for_end(self, timeout: timedelta) -> bool:
         self.waited.append(timeout)
         return self.ends
+
+    def is_running(self) -> bool:
+        return self.running
+
+    def output(self) -> str:
+        return self.output_text
 
     def stop(self) -> None:
         self.stops += 1
@@ -34,7 +42,9 @@ class FakeAuth:
         method: str = "oauth",
         url: str = "https://claude.com/cai/oauth/authorize?state=example",
         error: FactoryError | None = None,
+        child_output: str = "",
     ) -> None:
+        self.child_output = child_output
         self.logged_in = logged_in
         self.method = method
         self.url = url
@@ -53,7 +63,7 @@ class FakeAuth:
 
     def start_login(self, pin: str, timeout) -> LoginAttempt:
         self.starts += 1
-        self.child = FakeLoginChild()
+        self.child = FakeLoginChild(output_text=self.child_output)
         return LoginAttempt(self.url, self.child)
 
     def submit_code(self, attempt: LoginAttempt, code: str) -> None:
@@ -69,8 +79,10 @@ class FakeLoginGate:
     def __init__(self, error: Exception | None = None) -> None:
         self.error = error
         self.calls = 0
+        self.revealed = False
 
-    def require_login(self) -> None:
+    def require_login(self, reveal_url: bool = False) -> None:
         self.calls += 1
+        self.revealed = reveal_url
         if self.error is not None:
             raise self.error

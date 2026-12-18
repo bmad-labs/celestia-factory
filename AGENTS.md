@@ -260,6 +260,10 @@ Each row below cost a run to learn. Check the list before writing a case.
 | Every Agent turn answering `Your organization has disabled Claude subscription access for Claude Code` is an environment fault, not a Story result. | Stop the case `NOT RUN`, quote the line, and tell the User. |
 | `tmux send-keys` without `-l` cannot type a line into an Agent's pane. | Send the text with `-l`, then a separate `Enter`. |
 | `celestia pr open` caps `summary` at 600 characters, and a refused request needs a new `request_id` on the retry. | Keep the read-back short, or expect one recovery round in the transcript. |
+| The VM checkout lags GitHub; a case that assumes the guest has the latest `main` reads stale code. | Run `git fetch` and check the guest SHA before the case. |
+| `celestia stop` boots the launchd runner job out; the next `start` reloads it, and one start can be needed to load a new deploy. | Start again after a deploy before asserting the new runtime; keep `$FACTORY_HOME/registry/runtime.json`. |
+| A Claude Code credential is shared through the macOS keychain: a fresh `CLAUDE_CONFIG_DIR` under the real `HOME` is still logged in after any earlier login. | For a logged-out live run, use a fake `HOME` with an empty keychain folder. |
+| Browser Claude Code sign-in can show a code to copy or send the code itself and show none. | `celestia login --clipboard` covers both: watch the clipboard, and poll `control.login status` every 5 s; the helper stops when status is `verified`. |
 
 **Detail:**
 

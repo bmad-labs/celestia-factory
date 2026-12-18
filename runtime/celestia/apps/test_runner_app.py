@@ -409,7 +409,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert result["data"]["summary"].splitlines()[1].endswith("1 health problem.")
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [7, 18, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [8, 18, 0]
     assert git.calls == []
 
 
@@ -582,6 +582,40 @@ def test_should_close_timer_problems_when_config_is_invalid_and_no_entry_runs(tm
     assert [problem.key for problem in health.problems()] == ["config"]
 
 
+def test_should_refuse_cf612_naming_the_url_and_clone_nothing_when_the_runner_starts_logged_out(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    monkeypatch.chdir(tmp_path)
+    home = FactoryHome(Path("h"))
+    blueprint = _blueprint(tmp_path / "blueprint")
+    _skills(FactoryHome(Path("h")))
+    git = FakeGit(
+        refs={"refs/remotes/origin/main": SHA, "origin/staging": SHA, "HEAD": SHA},
+        remotes={tmp_path / "h" / "gate": REPO.url},
+    )
+    outside = replace(_outside(git), auth=FakeAuth(logged_in=False))
+    _deploy(FactoryHome(tmp_path / "h"))
+    _stage_blueprint(FactoryHome(Path("h")))
+    target = build_runner(home, REPO, tmp_path / "config", outside)
+    install_config(tmp_path / "config", "node")
+
+    # Act
+    result, _ = asyncio.run(
+        _call_while_serving(
+            target,
+            home,
+            "control.start",
+            {"blueprint_path": str(blueprint), "blueprint_relative_path": BLUEPRINT_RELATIVE},
+        )
+    )
+
+    # Assert
+    assert result["code"] == "CF612"
+    assert "https://claude.com/cai/oauth/authorize?state=example" in result["message"]
+    assert not [call for call in git.calls if call[0] in ("clone", "clone_local")]
+
+
 def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start_finds_the_config_fixed(
     tmp_path, monkeypatch
 ):
@@ -624,6 +658,7 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
     assert git.calls[0] == ("clone", REPO.url, absolute.gate, "token1")
     assert ("clone_local", absolute.gate, absolute.work, REPO.url) in git.calls
     assert [entry.name for timer in target.timers.values() for entry in timer.entries] == [
+        "auth.expire-login",
         "sessions.stop-sessions",
         "sessions.recover-after-sleep",
         "sessions.refresh-status",
@@ -863,6 +898,7 @@ def test_should_register_the_sessions_tick_entry_when_the_config_is_missing(tmp_
 
     # Assert
     assert [entry.name for entry in target.timers["tick"].entries] == [
+        "auth.expire-login",
         "sessions.stop-sessions",
         "sessions.recover-after-sleep",
         "sessions.refresh-status",

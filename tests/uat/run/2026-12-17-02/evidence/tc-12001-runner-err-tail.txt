@@ -1,0 +1,200 @@
+2026-12-17 06:23:33,946 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:24:08,108 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:24:10,531 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:24:12,609 INFO celestia.modules.sessions.usecases.epic_restart_usecase: the Epic restart waits: the stop record owns registry/stop.json
+2026-12-17 06:24:32,579 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:24:35,074 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: delivery-manager: the final save is written
+2026-12-17 06:24:38,197 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: operations-director: the final save is written
+2026-12-17 06:24:47,601 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: architect: the final save is written
+2026-12-17 06:24:47,827 INFO celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: pid 6524 ends; its children are none
+2026-12-17 06:24:52,959 INFO celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: pid 6640 ends; its children are none
+2026-12-17 06:24:58,090 INFO celestia.modules.sessions.usecases.advance_stop_usecase: architect: pid 6460 ends; its children are none
+2026-12-17 06:24:58,452 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: review-lead: the final save is written
+2026-12-17 06:25:02,631 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: po: the final save is written
+2026-12-17 06:25:13,353 INFO celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: pid 6582 ends; its children are none
+2026-12-17 06:25:13,398 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 6421 ends; its children are none
+2026-12-17 06:25:32,297 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:25:34,261 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:25:36,048 INFO celestia.modules.sessions.usecases.epic_restart_usecase: the Epic restart waits: the stop record owns registry/stop.json
+2026-12-17 06:25:37,727 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake
+2026-12-17 06:26:31,553 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-12-17 06:26:41,619 INFO celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: pid 6739 ends; its children are none
+2026-12-17 06:26:41,638 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped
+Installed 6 packages in 7ms
+2026-12-17 06:28:54,036 INFO celestia.runner: runner for bmad-labs/celestia-factory-test serving /Users/admin/.celestia/bmad-labs-celestia-factory-test/registry/runner.sock
+2026-12-17 06:28:54,037 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-12-17 06:28:54,053 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /Users/admin/uat/celestia-factory-test/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec; the Factory goes on without it.
+2026-12-17 06:28:59,961 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of aa8b43b is bronze; failed checks: gitignore, pr-template, ci-green, holdouts-on-staging
+2026-12-17 06:29:11,510 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:29:11,526 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:29:11,542 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:29:11,562 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:29:11,585 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:29:14,931 INFO celestia.modules.control.usecases.stop_factory_usecase: stopping 6 session(s)
+2026-12-17 06:29:14,964 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:29:42,476 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: delivery-manager: the final save is written
+2026-12-17 06:29:54,056 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:29:56,112 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:29:58,135 INFO celestia.modules.sessions.usecases.epic_restart_usecase: the Epic restart waits: the stop record owns registry/stop.json
+2026-12-17 06:30:15,206 INFO celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: pid 9515 ends; its children are none
+2026-12-17 06:30:19,862 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: operations-director: the final save is written
+2026-12-17 06:30:21,991 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: po: the final save is written
+2026-12-17 06:30:25,119 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: architect: the final save is written
+2026-12-17 06:30:31,528 INFO celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: pid 9658 ends; its children are none
+2026-12-17 06:30:36,622 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 9414 ends; its children are none
+2026-12-17 06:30:36,680 INFO celestia.modules.sessions.usecases.advance_stop_usecase: architect: pid 9452 ends; its children are none
+2026-12-17 06:30:37,818 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: review-lead: the final save is written
+2026-12-17 06:30:51,850 INFO celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: pid 9574 ends; its children are none
+2026-12-17 06:31:15,205 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:31:17,195 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:31:19,156 INFO celestia.modules.sessions.usecases.epic_restart_usecase: the Epic restart waits: the stop record owns registry/stop.json
+2026-12-17 06:31:19,156 WARNING celestia.modules.sessions.usecases.epic_restart_usecase: the Epic restart for spec-todo-cli waited 20 times and is dropped: the stop record owns registry/stop.json. Fix that, then replay the Retro merge
+2026-12-17 06:31:19,188 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake
+2026-12-17 06:32:12,672 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-12-17 06:32:22,740 INFO celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: pid 9745 ends; its children are none
+2026-12-17 06:32:22,759 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped
+2026-12-17 06:32:24,500 INFO celestia.runner: runner for bmad-labs/celestia-factory-test serving /Users/admin/.celestia/bmad-labs-celestia-factory-test/registry/runner.sock
+2026-12-17 06:32:24,552 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-12-17 06:32:24,564 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /Users/admin/uat/celestia-factory-test/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec; the Factory goes on without it.
+2026-12-17 06:32:30,116 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of aa8b43b is bronze; failed checks: gitignore, pr-template, ci-green, holdouts-on-staging
+2026-12-17 06:32:41,168 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:32:41,190 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:32:41,254 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:32:46,670 INFO celestia.modules.control.usecases.stop_factory_usecase: stopping 6 session(s)
+2026-12-17 06:32:46,711 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:33:18,491 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: delivery-manager: the final save is written
+2026-12-17 06:33:24,516 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:33:26,597 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:33:44,002 INFO celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: pid 12424 ends; its children are none
+2026-12-17 06:33:45,682 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: po: the final save is written
+2026-12-17 06:33:59,302 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 12322 ends; its children are none
+2026-12-17 06:34:00,567 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: architect: the final save is written
+2026-12-17 06:34:01,449 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: review-lead: the final save is written
+2026-12-17 06:34:05,812 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: operations-director: the final save is written
+2026-12-17 06:34:14,596 INFO celestia.modules.sessions.usecases.advance_stop_usecase: architect: pid 12363 ends; its children are none
+2026-12-17 06:34:14,633 INFO celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: pid 12492 ends; its children are none
+2026-12-17 06:34:19,694 INFO celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: pid 12575 ends; its children are none
+2026-12-17 06:34:43,994 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:34:45,978 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:35:45,845 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-12-17 06:35:55,932 INFO celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: pid 12660 ends; its children are none
+2026-12-17 06:35:55,949 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped
+2026-12-17 06:36:22,838 INFO celestia.runner: runner for bmad-labs/celestia-factory-test serving /Users/admin/.celestia/bmad-labs-celestia-factory-test/registry/runner.sock
+2026-12-17 06:36:22,935 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-12-17 06:36:22,947 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /Users/admin/uat/celestia-factory-test/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec; the Factory goes on without it.
+2026-12-17 06:36:29,456 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: po: no session to wake
+2026-12-17 06:36:30,856 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 3b23134 is bronze; failed checks: gitignore, pr-template, ci-green, holdouts-on-staging
+2026-12-17 06:36:40,854 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:36:40,871 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:36:46,425 INFO celestia.modules.control.usecases.stop_factory_usecase: stopping 6 session(s)
+2026-12-17 06:36:46,466 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:36:46,485 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:37:16,647 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: delivery-manager: the final save is written
+2026-12-17 06:37:22,851 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:37:24,673 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:37:43,111 INFO celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: pid 15414 ends; its children are none
+2026-12-17 06:37:47,381 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: po: the final save is written
+2026-12-17 06:37:49,537 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: architect: the final save is written
+2026-12-17 06:37:58,330 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 15320 ends; its children are none
+2026-12-17 06:38:00,588 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: operations-director: the final save is written
+2026-12-17 06:38:03,432 INFO celestia.modules.sessions.usecases.advance_stop_usecase: architect: pid 15358 ends; its children are none
+2026-12-17 06:38:11,137 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: review-lead: the final save is written
+2026-12-17 06:38:13,564 INFO celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: pid 15558 ends; its children are none
+2026-12-17 06:38:23,683 INFO celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: pid 15474 ends; its children are none
+2026-12-17 06:38:43,134 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:38:44,772 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:39:44,074 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-12-17 06:39:54,139 INFO celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: pid 15647 ends; its children are none
+2026-12-17 06:39:54,164 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped
+2026-12-17 06:40:17,394 INFO celestia.runner: runner for bmad-labs/celestia-factory-test serving /Users/admin/.celestia/bmad-labs-celestia-factory-test/registry/runner.sock
+2026-12-17 06:40:17,465 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-12-17 06:40:17,475 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /Users/admin/uat/celestia-factory-test/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec; the Factory goes on without it.
+2026-12-17 06:40:24,151 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: po: no session to wake
+2026-12-17 06:40:25,514 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of c579f5d is bronze; failed checks: gitignore, pr-template, ci-green, holdouts-on-staging
+2026-12-17 06:40:27,780 WARNING celestia.modules.control.usecases.start_factory_usecase: /Users/admin/.celestia/bmad-labs-celestia-factory-test/work/po was not reset to origin/staging. It holds 1 uncommitted change. The start left it alone. Commit and merge the change, or discard them with `git -C /Users/admin/.celestia/bmad-labs-celestia-factory-test/work/po reset --hard` and `git -C /Users/admin/.celestia/bmad-labs-celestia-factory-test/work/po clean -fd`, then start again.
+2026-12-17 06:40:27,846 WARNING celestia.modules.control.usecases.start_factory_usecase: /Users/admin/.celestia/bmad-labs-celestia-factory-test/work/architect was not reset to origin/staging. It holds a commit that origin/staging lacks (6547e3f). The start left it alone. Push the commit and merge it, or, when its work is already merged, run `git -C /Users/admin/.celestia/bmad-labs-celestia-factory-test/work/architect checkout --detach origin/staging`, then start again.
+2026-12-17 06:40:35,193 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:40:35,227 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:40:37,901 INFO celestia.modules.control.usecases.stop_factory_usecase: stopping 6 session(s)
+2026-12-17 06:41:08,041 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: delivery-manager: the final save is written
+2026-12-17 06:41:15,299 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: architect: the final save is written
+2026-12-17 06:41:17,407 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:41:19,356 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:41:41,638 INFO celestia.modules.sessions.usecases.advance_stop_usecase: architect: pid 18243 ends; its children are none
+2026-12-17 06:41:41,679 INFO celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: pid 18316 ends; its children are none
+2026-12-17 06:41:46,184 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: review-lead: the final save is written
+2026-12-17 06:41:55,555 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: operations-director: the final save is written
+2026-12-17 06:41:56,896 INFO celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: pid 18376 ends; its children are none
+2026-12-17 06:42:07,095 INFO celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: pid 18447 ends; its children are none
+2026-12-17 06:42:08,690 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: po: the final save is written
+2026-12-17 06:42:22,288 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 18202 ends; its children are none
+2026-12-17 06:42:41,636 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:42:43,427 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:43:38,578 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-12-17 06:43:48,646 INFO celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: pid 18518 ends; its children are none
+2026-12-17 06:43:48,671 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped
+2026-12-17 06:44:08,980 INFO celestia.runner: runner for bmad-labs/celestia-factory-test serving /Users/admin/.celestia/bmad-labs-celestia-factory-test/registry/runner.sock
+2026-12-17 06:44:08,992 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-12-17 06:44:09,012 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /Users/admin/uat/celestia-factory-test/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec; the Factory goes on without it.
+2026-12-17 06:44:15,492 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of c579f5d is bronze; failed checks: gitignore, pr-template, ci-green, holdouts-on-staging
+2026-12-17 06:44:18,785 WARNING celestia.modules.control.usecases.start_factory_usecase: /Users/admin/.celestia/bmad-labs-celestia-factory-test/work/architect was not reset to origin/staging. It holds a commit that origin/staging lacks (6547e3f). The start left it alone. Push the commit and merge it, or, when its work is already merged, run `git -C /Users/admin/.celestia/bmad-labs-celestia-factory-test/work/architect checkout --detach origin/staging`, then start again.
+2026-12-17 06:44:29,383 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:44:29,414 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:44:29,437 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:44:29,459 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:44:34,799 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: claude agents --json failed, no wake: claude agents --json did not answer: Command '['/Users/admin/.celestia/tools/claude/2.1.308/claude', 'agents', '--json']' timed out after 2.0 seconds
+2026-12-17 06:44:36,836 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: review-lead: claude agents --json failed, no wake: claude agents --json did not answer: Command '['/Users/admin/.celestia/tools/claude/2.1.308/claude', 'agents', '--json']' timed out after 2.0 seconds
+2026-12-17 06:44:38,328 INFO celestia.modules.control.usecases.stop_factory_usecase: stopping 6 session(s)
+2026-12-17 06:44:38,375 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:44:40,432 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: review-lead: claude agents --json failed, no wake: claude agents --json did not answer: Command '['/Users/admin/.celestia/tools/claude/2.1.308/claude', 'agents', '--json']' timed out after 2.0 seconds
+2026-12-17 06:45:02,641 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: review-lead: claude agents --json failed, no wake: claude agents --json did not answer: Command '['/Users/admin/.celestia/tools/claude/2.1.308/claude', 'agents', '--json']' timed out after 2.0 seconds
+2026-12-17 06:45:08,994 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:45:10,961 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:45:35,766 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: delivery-manager: the final save is written
+2026-12-17 06:45:41,806 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: architect: the final save is written
+2026-12-17 06:45:48,802 INFO celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: pid 21088 ends; its children are none
+2026-12-17 06:45:53,947 INFO celestia.modules.sessions.usecases.advance_stop_usecase: architect: pid 21019 ends; its children are none
+2026-12-17 06:45:54,892 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: review-lead: the final save is written
+2026-12-17 06:45:57,589 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: operations-director: the final save is written
+2026-12-17 06:45:58,324 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: po: the final save is written
+2026-12-17 06:46:09,595 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 20978 ends; its children are none
+2026-12-17 06:46:09,643 INFO celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: pid 21150 ends; its children are none
+2026-12-17 06:46:09,680 INFO celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: pid 21228 ends; its children are none
+2026-12-17 06:46:27,617 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:46:29,774 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:46:31,777 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-17 06:46:31,779 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-17 06:46:31,780 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-17 06:46:31,781 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake
+2026-12-17 06:47:29,255 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-12-17 06:47:39,320 INFO celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: pid 21309 ends; its children are none
+2026-12-17 06:47:39,342 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped
+2026-12-17 06:48:22,404 INFO celestia.runner: runner for bmad-labs/celestia-factory-test serving /Users/admin/.celestia/bmad-labs-celestia-factory-test/registry/runner.sock
+2026-12-17 06:48:22,504 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: OSError(57, 'Socket is not connected')
+2026-12-17 06:48:22,517 WARNING celestia.modules.control.usecases.start_factory_usecase: start on /Users/admin/uat/celestia-factory-test/.ai-aftifacts/planning-artifacts: Warning: the Blueprint has no spec; the Factory goes on without it.
+2026-12-17 06:48:29,857 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 391a7fc is bronze; failed checks: gitignore, pr-template, ci-green, holdouts-on-staging
+2026-12-17 06:48:41,200 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:48:41,222 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:48:41,242 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:48:46,619 INFO celestia.modules.control.usecases.stop_factory_usecase: stopping 6 session(s)
+2026-12-17 06:48:46,644 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-17 06:49:20,407 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: architect: the final save is written
+2026-12-17 06:49:22,521 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:49:24,558 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:49:24,626 WARNING celestia.modules.publishing.usecases.commit_state_usecase: rejected a change the runner did not write: .factory/requests.jsonl (kept as .factory/archive/rejected/20261217T064924600914Z/.factory/requests.jsonl)
+2026-12-17 06:49:44,149 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 391a7fc waits at PR 223: no result for holdouts
+2026-12-17 06:49:44,205 INFO celestia.modules.sessions.usecases.advance_stop_usecase: architect: pid 23718 ends; its children are none
+2026-12-17 06:49:47,117 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: delivery-manager: the final save is written
+2026-12-17 06:49:48,152 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: po: the final save is written
+2026-12-17 06:49:58,421 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: review-lead: the final save is written
+2026-12-17 06:49:59,540 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 23677 ends; its children are none
+2026-12-17 06:49:59,655 INFO celestia.modules.sessions.usecases.advance_stop_usecase: delivery-manager: pid 23780 ends; its children are none
+2026-12-17 06:50:00,157 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: operations-director: the final save is written
+2026-12-17 06:50:09,971 INFO celestia.modules.sessions.usecases.advance_stop_usecase: review-lead: pid 23841 ends; its children are none
+2026-12-17 06:50:15,057 INFO celestia.modules.sessions.usecases.advance_stop_usecase: operations-director: pid 23905 ends; its children are none
+2026-12-17 06:50:44,196 INFO celestia.modules.publishing.usecases.sync_board_usecase: the board is behind the last Plan merge; syncing it
+2026-12-17 06:50:45,890 WARNING celestia.modules.publishing.commands.handlers.sync_board_handler: the board sync failed: gh project: GraphQL: Could not resolve to a ProjectV2 with the number 1. (user.projectV2)
+2026-12-17 06:51:02,168 INFO celestia.modules.delivery.usecases.grade_readiness_usecase: readiness of 391a7fc waits at PR 223: no result for holdouts
+2026-12-17 06:51:42,407 WARNING celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: no final save within 180 s before stop; the session is stopped and its save is logged as missed
+2026-12-17 06:51:52,471 INFO celestia.modules.sessions.usecases.advance_stop_usecase: lab-1-validator: pid 24001 ends; its children are none
+2026-12-17 06:51:52,491 INFO celestia.modules.sessions.usecases.advance_stop_usecase: every session ended; the Factory is stopped

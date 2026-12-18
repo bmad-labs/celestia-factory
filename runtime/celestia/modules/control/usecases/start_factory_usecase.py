@@ -5,6 +5,7 @@ import re
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 
 from celestia.modules.auth.commands.require_login_command import RequireLoginCommand
@@ -38,6 +39,7 @@ from celestia.shared.domain.apis.power_api import PowerApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH, STAGING_WORKTREE
 from celestia.shared.domain.constants.labels import FACTORY_LABELS
+from celestia.shared.domain.constants.requests import REQUESTS_LOG
 from celestia.shared.domain.entities.record import ENVELOPE_FIELDS, Record
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.entities.shutdown import ShutdownMode
@@ -53,6 +55,7 @@ from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules.blueprint_parts import check_blueprint
 from celestia.shared.domain.rules.first_prompt import first_prompt
 from celestia.shared.domain.rules.lab_slot import live_labs
+from celestia.shared.domain.rules.merge_record import merged_head
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.skill_check import (
     ProductSkills,
@@ -79,6 +82,9 @@ SESSIONS_PROBLEM = "sessions:{agent}"
 TORN_KIND = re.compile(r'"kind"\s*:\s*"lab\.(created|destroyed)"')
 TORN_LAB_ID = re.compile(r'"lab_id"\s*:\s*"([^"]+)"')
 HEAD = "HEAD"
+ROLE_SKILL_PREFIX = "factory-"
+REPAIR = "Fix the fault in {path} (`git -C {path} status` shows it), then start again."
+MERGED_HEADS_SCANNED = 50
 
 
 class StartFactoryUseCase:
@@ -161,11 +167,11 @@ class StartFactoryUseCase:
         self._bus.execute(GradeReadinessCommand("start", request.blueprint_relative_path))
         # The runtime of `main` is what every launch runs: `CF604` while `main` holds none (Story 1.17).
         self._deploy_runtime.execute_for_start()
-        self._prepare_work_clone()
+        stale_notes = self._prepare_work_clone(pin)
         # The Agents read `staging`, so the Blueprint must be there, not only in the User's checkout.
         self._check_pushed_blueprint(request)
         # A skill a Role names must exist before a Role discovers it is absent (CAP-6, FR-1, FR-42).
-        skill_text = self._check_skills(request)
+        skill_text = self._check_skills(request, stale_notes)
         # The app's secrets are written before any session exists: a missing key refuses the start once,
         # instead of failing every validation of every Story (AD-22, D5).
         self._load_app_env.execute()
@@ -255,7 +261,7 @@ class StartFactoryUseCase:
                 f"{', no '.join(missing)}; commit and push them, then start again",
             )
 
-    def _check_skills(self, request: StartFactoryRequest) -> str:
+    def _check_skills(self, request: StartFactoryRequest, stale_notes: dict[Role, str]) -> str:
         """Refuse `CF614` when a skill a Role skill names is absent, before any Agent launches.
 
         The Agents load `--setting-sources project` from the worktrees of `origin/staging`: `staging/`
@@ -293,11 +299,16 @@ class StartFactoryUseCase:
             )
         for role in SHARED_ROLES:
             worktree = self._home.work / role
+            # A Role reads its own Role skill's needs; the Dev's and the Validator's trees are Lab worktrees.
+            own = [need for need in found.needs if need.role == f"{ROLE_SKILL_PREFIX}{role}"]
             role_missing = missing_skills(
-                found.needs, lambda name, folder=worktree: self._skills.exists(folder, name)
+                own, lambda name, folder=worktree: self._skills.exists(folder, name)
             )
             if role_missing:
-                raise FactoryError(ErrorCode.SKILL_MISSING, role_skill_message(role_missing, worktree))
+                raise FactoryError(
+                    ErrorCode.SKILL_MISSING,
+                    role_skill_message(role_missing, worktree, stale_notes.get(role)),
+                )
         lines = skill_lines(found.needs, exists)
         if not lines:
             return ""
@@ -330,13 +341,14 @@ class StartFactoryUseCase:
             return request.blueprint_path.parent
         return request.blueprint_path.parents[depth]
 
-    def _prepare_work_clone(self) -> None:
+    def _prepare_work_clone(self, pin: str) -> dict[Role, str]:
         """`staging/` follows `origin/staging` with read-only files; a Role worktree is made once and then
-        follows `origin/staging` on every start unless its Agent left work there.
+        follows `origin/staging` on every start unless its Agent left work there or is running in it.
 
         The work clone is cloned from the gate clone, which the sync has just fetched, so only its fetch
         goes to GitHub. Every worktree is on a detached HEAD: an Agent commit then moves no shared branch,
         and each Agent makes its own `plan/`, `blueprint/`, `proposal/` or `retro/` branch there.
+        Return, per Role, why its worktree was not moved: the skill check names it in a refusal.
         """
         work = self._home.work
         if not self._git.is_repository(work):
@@ -351,48 +363,138 @@ class StartFactoryUseCase:
         else:
             self._git.worktree_add_detached(work, staging, REMOTE_STAGING_BRANCH)
         self._permissions.set_read_only(staging, True)
+        running = self._running_roles(pin)
+        merged_heads = cache(self._merged_heads)
+        notes: dict[Role, str] = {}
         for role in SHARED_ROLES:
             worktree = work / role
+            problem = STALE_WORKTREE_PROBLEM.format(role=role)
             if not self._git.is_repository(worktree):
-                self._git.worktree_add_detached(work, worktree, REMOTE_STAGING_BRANCH)
+                try:
+                    self._git.worktree_add_detached(work, worktree, REMOTE_STAGING_BRANCH)
+                except FactoryError as error:
+                    notes[role] = self._stale_worktree(
+                        problem,
+                        worktree,
+                        f"a folder git cannot turn into a worktree ({error.message})",
+                        REPAIR.format(path=worktree),
+                    )
+                    continue
+                self._health.remove(problem)
                 continue
-            self._refresh_role_worktree(role, worktree)
+            if role in running:
+                notes[role] = (
+                    f"Its Agent is running, so the start left {worktree} alone. It follows "
+                    f"{REMOTE_STAGING_BRANCH} at the first start after that Agent ends."
+                )
+                logger.info("%s", notes[role])
+                continue
+            note = self._refresh_role_worktree(role, worktree, merged_heads)
+            if note is not None:
+                notes[role] = note
+        return notes
 
-    def _refresh_role_worktree(self, role: Role, worktree: Path) -> None:
+    def _refresh_role_worktree(
+        self, role: Role, worktree: Path, merged_heads: Callable[[], tuple[str, ...]]
+    ) -> str | None:
         """Move a Role worktree to `origin/staging` when it holds nothing of its own (Story 1.20).
 
-        An uncommitted change or a commit `origin/staging` lacks is never dropped: the worktree stays as
-        it is, and the start opens health problem `worktree-stale:<role>` that names the path and the
-        blocker. The next start that finds the worktree clean and contained in `origin/staging` closes it.
+        An uncommitted change, a commit `origin/staging` lacks, or a git failure leaves the worktree as it
+        is, and the start opens health problem `worktree-stale:<role>` that names the path, the blocker
+        and the remedy. The next start that finds the worktree clean and contained in `origin/staging`
+        closes it, and so does a start that creates the worktree. Return that message, or None after a reset.
         """
         problem = STALE_WORKTREE_PROBLEM.format(role=role)
-        changes = self._git.status(worktree)
-        if changes:
-            count = len(changes)
-            noun = "change" if count == 1 else "changes"
-            self._stale_worktree(problem, worktree, f"{count} uncommitted {noun}")
-            return
-        head = self._git.ref_sha(worktree, HEAD)
-        staging = self._git.ref_sha(worktree, REMOTE_STAGING_BRANCH)
-        if head is None or staging is None:
-            self._stale_worktree(problem, worktree, "a HEAD or origin/staging this start cannot read")
-            return
-        if head != staging:
-            # `HEAD` is contained in `origin/staging` only when it is the merge base of the two.
-            if self._git.merge_base(worktree, REMOTE_STAGING_BRANCH, HEAD) != head:
-                self._stale_worktree(problem, worktree, f"a commit that origin/staging lacks ({head[:7]})")
-                return
-            self._git.reset_hard(worktree, REMOTE_STAGING_BRANCH)
+        try:
+            changes = self._git.status(worktree)
+            if changes:
+                count = len(changes)
+                noun = "change" if count == 1 else "changes"
+                return self._stale_worktree(
+                    problem,
+                    worktree,
+                    f"{count} uncommitted {noun}",
+                    f"Commit and merge the {noun}, or discard them with `git -C {worktree} reset --hard` "
+                    f"and `git -C {worktree} clean -fd`, then start again.",
+                )
+            head = self._git.ref_sha(worktree, HEAD)
+            staging = self._git.ref_sha(worktree, REMOTE_STAGING_BRANCH)
+            if head is None or staging is None:
+                return self._stale_worktree(
+                    problem,
+                    worktree,
+                    "a HEAD or origin/staging this start cannot read",
+                    REPAIR.format(path=worktree),
+                )
+            if head != staging:
+                if not self._held_by_staging(worktree, head, merged_heads()):
+                    return self._stale_worktree(
+                        problem,
+                        worktree,
+                        f"a commit that origin/staging lacks ({head[:7]})",
+                        "Push the commit and merge it, or, when its work is already merged, run "
+                        f"`git -C {worktree} checkout --detach origin/staging`, then start again.",
+                    )
+                # A named branch the Agent left checked out keeps its commits: only a detached HEAD moves.
+                self._git.worktree_detach(worktree)
+                self._git.reset_hard(worktree, REMOTE_STAGING_BRANCH)
+        except FactoryError as error:
+            return self._stale_worktree(
+                problem, worktree, f"a git failure ({error.message})", REPAIR.format(path=worktree)
+            )
         self._health.remove(problem)
+        return None
 
-    def _stale_worktree(self, problem: str, worktree: Path, blocker: str) -> None:
+    def _held_by_staging(self, worktree: Path, head: str, merged_heads: tuple[str, ...]) -> bool:
+        """True when `origin/staging` holds the work of `head`.
+
+        Either `head` is an ancestor of `origin/staging`, or `head` is an ancestor of a PR head the runner
+        squash-merged: a squash writes a new commit, so the Agent's own commit never becomes an ancestor.
+        """
+        if self._git.merge_base(worktree, REMOTE_STAGING_BRANCH, HEAD) == head:
+            return True
+        return any(self._git.merge_base(worktree, merged, HEAD) == head for merged in merged_heads)
+
+    def _merged_heads(self) -> tuple[str, ...]:
+        """The PR heads the runner merged, newest first, from its `request.done` records.
+
+        A log that does not read answers none, so a worktree stays rather than loses work. Only the
+        newest `MERGED_HEADS_SCANNED` count: one `merge-base` costs about 15 ms, so 50 heads for five
+        Roles keep the start under the 30 s the CLI waits (measured: 300 heads took 22 s).
+        """
+        try:
+            records = self._records.records(REQUESTS_LOG)
+        except FactoryError, OSError, KeyError, TypeError, ValueError:
+            return ()
+        heads = (merged_head(record) for record in reversed(records))
+        return tuple(dict.fromkeys(head for head in heads if head is not None))[:MERGED_HEADS_SCANNED]
+
+    def _stale_worktree(self, problem: str, worktree: Path, blocker: str, remedy: str) -> str:
         """Keep the worktree and say why: an Agent's commit or dirty tree is never dropped."""
         message = (
             f"{worktree} was not reset to {REMOTE_STAGING_BRANCH}. It holds {blocker}. "
-            "The start left it alone. Push or discard its work, then start again."
+            f"The start left it alone. {remedy}"
         )
         logger.warning(message)
         self._health.add(problem, message, self._now())
+        return message
+
+    def _live_session_ids(self, pin: str) -> set[str]:
+        return {agent.session_id for agent in self._claude.agents(pin) if agent.is_live}
+
+    def _session_running(self, session: Session, live: set[str]) -> bool:
+        # A held lock means a live `claude` that `claude agents` may not list yet.
+        return session.session_id in live or self._lock_held(session.agent_id, session.session_id)
+
+    def _running_roles(self, pin: str) -> set[str]:
+        """The shared Roles whose registered session is live: a reset under them could drop an edit."""
+        live = self._live_session_ids(pin)
+        registered = {session.agent_id: session for session in self._registry.sessions()}
+        return {
+            role
+            for role in SHARED_ROLES
+            if role in registered and self._session_running(registered[role], live)
+        }
 
     def _launch_shared_agents(self, pin: str) -> list[str]:
         """Keep each shared Agent whose registered session is live, resume a registered one that is not,
@@ -401,15 +503,12 @@ class StartFactoryUseCase:
         A refusal names the Agents launched before it, which keep running.
         """
         self._claude_config.trust([self._home.work / role for role in SHARED_ROLES])
-        live = {agent.session_id for agent in self._claude.agents(pin) if agent.is_live}
+        live = self._live_session_ids(pin)
         registered = {session.agent_id: session for session in self._registry.sessions()}
         running: list[str] = []
         for role in SHARED_ROLES:
             session = registered.get(role)
-            # A held lock means a live `claude` that `claude agents` may not list yet.
-            if session is not None and (
-                session.session_id in live or self._lock_held(session.agent_id, session.session_id)
-            ):
+            if session is not None and self._session_running(session, live):
                 running.append(session.display_name)
                 continue
             try:

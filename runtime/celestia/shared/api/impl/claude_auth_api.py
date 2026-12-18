@@ -31,6 +31,10 @@ AUTHORIZE_URL = re.compile(r"https://claude\.com/cai/oauth/authorize[^\s\x00-\x1
 # The URL ends a sentence, so a trailing full stop is not part of it.
 URL_TRAILING = ".,;)"
 READ_POLL_SECONDS = 0.2
+URL_SETTLE = timedelta(seconds=0.2)
+# The tail of the child's output that a refusal can name; it bounds the memory a chatty child can use.
+PRINTED_LIMIT_BYTES = 16384
+PUMP_READS = 16
 
 
 class ClaudeAuthProcessApi:
@@ -110,7 +114,9 @@ class ClaudeAuthProcessApi:
         child = PtyLoginChild(process, master)
         read_timeout = min(timeout, self._url_timeout)
         url = _authorize_url(master, read_timeout)
-        if url is None:
+        # A URL with no live child behind it is a dead sign-in: the code would reach nobody. A child that
+        # prints the URL and then ends is still running at the instant the URL is read, so it gets a moment.
+        if url is None or child.wait_for_end(URL_SETTLE):
             child.stop()
             raise FactoryError(
                 ErrorCode.UNKNOWN,
@@ -134,18 +140,57 @@ class PtyLoginChild:
     def __init__(self, process: subprocess.Popen[bytes], master: int) -> None:
         self._process = process
         self._master: int | None = master
+        self._printed = b""
 
     def write(self, text: str) -> None:
         if self._master is None:
             raise OSError("the login child has no terminal")
-        os.write(self._master, (text.rstrip("\n") + "\n").encode("utf-8"))
+        # A raw-mode TUI submits on CR; a cooked-mode terminal maps CR to LF (ICRNL), so CR works in both.
+        os.write(self._master, (text.rstrip("\r\n") + "\r").encode("utf-8"))
+
+    def is_running(self) -> bool:
+        return self._process.poll() is None
+
+    def output(self) -> str:
+        self._pump(0.0)
+        text, self._printed = self._printed, b""
+        return text.decode("utf-8", "replace")
 
     def wait_for_end(self, timeout: timedelta) -> bool:
-        try:
-            self._process.wait(timeout=timeout.total_seconds())
-        except subprocess.TimeoutExpired:
-            return False
+        """Wait for the end while reading the terminal.
+
+        macOS drops the output nobody has read when the child's last slave descriptor closes, so what the
+        child printed before it ended is kept here, as it arrives, for `output()`.
+        """
+        deadline = time.monotonic() + timeout.total_seconds()
+        while self._process.poll() is None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return False
+            self._pump(min(READ_POLL_SECONDS, remaining))
+        self._pump(0.0)
         return True
+
+    def _pump(self, wait: float) -> None:
+        """Keep the tail of what the terminal holds; sleep `wait` s when it holds nothing or has ended.
+
+        One call reads at most `PUMP_READS` chunks, so a child that never stops printing cannot hold it.
+        """
+        if self._master is None:
+            time.sleep(wait)
+            return
+        try:
+            for index in range(PUMP_READS):
+                ready, _written, _failed = select.select([self._master], [], [], wait if index == 0 else 0)
+                if not ready:
+                    return
+                chunk = os.read(self._master, 4096)
+                if not chunk:
+                    time.sleep(wait)
+                    return
+                self._printed = (self._printed + chunk)[-PRINTED_LIMIT_BYTES:]
+        except OSError:
+            time.sleep(wait)
 
     def stop(self) -> None:
         master, self._master = self._master, None
@@ -174,25 +219,31 @@ def _signal(process: subprocess.Popen[bytes], number: int) -> None:
 
 
 def _authorize_url(master: int, timeout: timedelta) -> str | None:
-    """The first authorize URL the child prints, or None when it ends or the wait runs out."""
+    """The first authorize URL the child prints, or None when it prints none before it ends or time runs out.
+
+    A match counts only when a character that cannot be in a URL follows it: one read can end inside the
+    URL. A URL at the very end of the output counts when the child ends or the wait runs out.
+    """
     deadline = time.monotonic() + timeout.total_seconds()
     text = ""
     while time.monotonic() < deadline:
         remaining = max(0.0, deadline - time.monotonic())
         try:
             ready, _written, _failed = select.select([master], [], [], min(READ_POLL_SECONDS, remaining))
+            chunk = os.read(master, 4096) if ready else None
         except OSError:
-            return None
-        if not ready:
+            break
+        if chunk is None:
             continue
-        try:
-            chunk = os.read(master, 4096)
-        except OSError:
-            return None
         if not chunk:
-            return None
+            break
         text += chunk.decode("utf-8", "replace")
         match = AUTHORIZE_URL.search(text)
-        if match is not None:
-            return match.group(0).rstrip(URL_TRAILING)
-    return None
+        if match is not None and match.end() < len(text):
+            return _trimmed(match)
+    match = AUTHORIZE_URL.search(text)
+    return _trimmed(match) if match is not None else None
+
+
+def _trimmed(match: re.Match[str]) -> str:
+    return match.group(0).rstrip(URL_TRAILING)

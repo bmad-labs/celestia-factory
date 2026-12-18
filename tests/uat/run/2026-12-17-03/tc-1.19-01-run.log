@@ -1,0 +1,47 @@
+### preconditions
+pre_runtime_tree_exit=0
+pre_home_absent_exit=0
+2.1.308 (Claude Code)
+pre_pin_version_exit=0
+pre_smoke_passed_exit=0
+### setup
+  1s: not yet
+met after 3s (attempt 2): /Users/admin/.celestia/uat-cf19/bin/celestia status
+setup_no_settings_exit=0
+pre_quality_toml_exit=0
+pre_blueprint_exit=0
+budget_usd_per_day = 20                       # required; list-price USD (NFR-3, AD-13)
+claude_code_version = "2.1.308"               # pinned; start refuses on drift (CF605)
+login_timeout_min = 10                        # a pending Claude Code login stops after this (FR-39, AD-25)
+open_browser = false                           # celestia login opens the sign-in URL; set false on a VM (FR-39)
+windows-before:
+runner-log
+### given: claude auth status --json in the fresh config dir
+auth_status_before_exit=1
+{
+  "loggedIn": false,
+  "authMethod": "none",
+  "apiProvider": "firstParty",
+  "analyticsDisabled": true,
+  "projectsDirectory": "/Users/admin/.celestia/uat-cf19/claude/projects",
+  "configDirectory": "/Users/admin/.celestia/uat-cf19/claude"
+}
+given_no_settings_exit=0
+### when: celestia start
+{"status": "refused", "code": "CF612", "message": "Claude Code is not logged in. Sign in at https://claude.com/cai/oauth/authorize?<redacted> then run `celestia login --code <code>`. No session was launched."}
+start_pipe_exit=0
+### then: refused CF612 with redacted URL and code hint
+cf612-ok
+cf612_check_exit=0
+### and: registry/login.json mode and keys
+600
+login-file-ok
+login_file_check_exit=0
+### and: no tmux window opened
+windows_diff_exit=0
+windows-after:
+runner-log
+### and: no session.started record / no session
+.factory absent
+sessions.json absent
+### done
