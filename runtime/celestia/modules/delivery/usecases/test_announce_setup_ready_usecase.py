@@ -12,6 +12,7 @@ from celestia.shared.domain.entities.story import Story
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.types.github_objects import PullRequest, PullRequestState
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -167,6 +168,7 @@ def _target(
     github=None,
     pushes=None,
     holdouts=None,
+    main_branch=None,
 ):
     records = FakeRecords()
     records.paths[RUN_LOG] = list(_validated_run() if runs is None else runs)
@@ -185,6 +187,7 @@ def _target(
         StubPlan([_story()] if stories is None else stories),
         FakeConfig(),
         github or FakeSetupGitHub(),
+        main_branch=main_branch or MainBranch(),
     )
 
 
@@ -280,6 +283,19 @@ def test_should_do_nothing_when_the_setup_pr_targets_another_base():
 
     # Assert
     assert (github.calls, github.bodies) == ([], [])
+
+
+@pytest.mark.parametrize(("base", "announced"), [("idea/x", ["assign", "comment"]), ("main", [])])
+def test_should_announce_only_a_setup_pr_into_the_configured_branch_when_main_branch_is_set(base, announced):
+    # Arrange
+    github = FakeSetupGitHub(base=base)
+    target = _target(github=github, main_branch=MainBranch("idea/x"))
+
+    # Act
+    target.execute_loop()
+
+    # Assert
+    assert github.calls == announced
 
 
 @pytest.mark.parametrize("state", ["MERGED", "CLOSED"])

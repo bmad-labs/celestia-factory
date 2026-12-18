@@ -20,6 +20,7 @@ from celestia.shared.domain.entities.config import (
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.claude_provider import canonical_model
 from celestia.shared.domain.rules.lab_slot import lab_name_key
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.utils.error_codes import ErrorCode
 
 SCHEMAS = Path(__file__).resolve().parent / "schemas"
@@ -240,4 +241,13 @@ def _factory_settings(factory: dict[str, Any]) -> FactorySettings:
     settings["app_start_command"] = _stack_setting(settings.get("app_start_command", ""))
     settings["board_owner"] = _stack_setting(settings.get("board_owner", ""))
     settings["timeouts"] = TimeoutSettings(**settings.get("timeouts", {}))
+    if "main_branch" in settings:
+        settings["main_branch"] = _main_branch(settings["main_branch"])
     return FactorySettings(**settings)
+
+
+def _main_branch(name: str) -> MainBranch:
+    try:
+        return MainBranch(name)
+    except ValueError as error:
+        raise ConfigError(ErrorCode.CONFIG_INVALID, f"{FACTORY_FILE}: main_branch: {error}") from None

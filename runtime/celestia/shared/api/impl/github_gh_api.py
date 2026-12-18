@@ -6,6 +6,7 @@ import re
 import subprocess
 import threading
 import time
+import urllib.parse
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
@@ -38,6 +39,7 @@ from celestia.shared.domain.types.github_objects import (
     UserIssue,
 )
 from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -261,8 +263,10 @@ class GitHubGhApi:
         answer = self._json(["pr", "list", "--state", "open", "--json", "number,headRefName,headRefOid"])
         return tuple(OpenPull(_integer(entry, "number"), _text(entry, "headRefName")) for entry in answer)
 
-    def main_sha(self) -> str:
-        return _text(self._json(["api", f"repos/{self._repo}/commits/main"]), "sha")
+    def main_sha(self, main_branch: MainBranch) -> str:
+        # A `/` in the branch name would split the path, so it is quoted with the rest of the name.
+        branch = urllib.parse.quote(main_branch.name, safe="")
+        return _text(self._json(["api", f"repos/{self._repo}/commits/{branch}"]), "sha")
 
     def pull_comments(self, number: int) -> tuple[IssueComment, ...]:
         answer = self._json(["pr", "view", str(number), "--json", "comments"])

@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.github_writes import (
     agent_header,
@@ -14,6 +16,7 @@ from celestia.shared.domain.rules.github_writes import (
     pr_base,
 )
 from celestia.shared.domain.types.github_objects import Comment
+from celestia.shared.domain.types.main_branch import MainBranch
 
 STORY_WORKTREE = Path("/home/work/lab-1/story-1-2")
 PO_WORKTREE = Path("/home/work/po")
@@ -94,7 +97,10 @@ def test_should_choose_the_base_from_the_pr_kind_when_the_kind_is_read():
     target = pr_base
 
     # Act
-    bases = {kind: target(kind) for kind in ("story", "plan", "retro", "blueprint", "proposal", "setup")}
+    bases = {
+        kind: target(kind, MainBranch())
+        for kind in ("story", "plan", "retro", "blueprint", "proposal", "setup")
+    }
 
     # Assert
     assert bases == {
@@ -105,6 +111,28 @@ def test_should_choose_the_base_from_the_pr_kind_when_the_kind_is_read():
         "proposal": "main",
         "setup": "main",
     }
+
+
+@pytest.mark.parametrize(
+    ("kind", "base"),
+    [
+        ("story", "staging"),
+        ("plan", "staging"),
+        ("retro", "staging"),
+        ("blueprint", "idea/x"),
+        ("proposal", "idea/x"),
+        ("setup", "idea/x"),
+    ],
+)
+def test_should_base_main_kinds_on_the_configured_branch_when_main_branch_is_set(kind, base):
+    # Arrange
+    main_branch = MainBranch("idea/x")
+
+    # Act
+    result = pr_base(kind, main_branch)
+
+    # Assert
+    assert result == base
 
 
 def test_should_allow_only_the_author_role_of_a_kind_when_the_kind_is_checked():

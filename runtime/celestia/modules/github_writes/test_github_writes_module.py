@@ -17,6 +17,7 @@ from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -30,7 +31,7 @@ def _controller(tmp_path):
     github = FakeGitHub()
     sessions = FakeSessions((make_session("po", Role.PO, "sid", 4321),))
     return GithubWritesController(
-        PushOwnBranchUseCase(git, FakeAppToken(), Path(tmp_path), FakeRecords()),
+        PushOwnBranchUseCase(git, FakeAppToken(), Path(tmp_path), FakeRecords(), main_branch=MainBranch()),
         OpenPrUseCase(
             github,
             sessions,
@@ -39,6 +40,7 @@ def _controller(tmp_path):
             FakeConfig(),
             FakeSnapshots(),
             YamlPlanRepository(tmp_path / "merge", PyYamlParser(), JsonschemaValidator()),
+            main_branch=MainBranch(),
         ),
         PostCommentUseCase(github, sessions),
         OpenIssueUseCase(github, sessions, FakeConfig()),

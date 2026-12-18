@@ -1158,3 +1158,9 @@ guest's App key and is runnable; `### GitHub in a case` says how.
 | Case | Checks | Priority | Status | File |
 | --- | --- | --- | --- | --- |
 | TC-1.22-01 | A problem older than `HEALTH_PROBLEM_TTL_HOURS` leaves `registry/health.json` after one loop and keeps `key`, `message`, `since` and `archived_at` in `archive/health-problems/<date>.jsonl`; a young problem stays | Medium | PASS 2026-11-10 (`tests/uat/run/2026-11-10-03/`) | `TC-1.22-01-a-stale-health-problem-becomes-history.md` |
+
+## Main branch setting
+
+| Case | Checks | Priority | Status | File |
+| --- | --- | --- | --- | --- |
+| TC-mb-01 | With `main_branch = "idea/x"` and `main` holding a commit `idea/x` does not, `celestia start` deploys the `.factory-runtime/` tree of `idea/x`, creates `staging` from `idea/x` without `main`'s commit, and leaves `main`'s SHA unchanged | Critical | BLOCKED (not yet run on the VM) | `TC-mb-01-main-branch-setting.md` |

@@ -596,3 +596,9 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-ssh-alias-remote.md`
   summary: The SSH-alias fix has no UAT case; the observable is `celestia` and the installer accepting an alias remote on a real product repo.
   evidence: low. Unit tests fake `ssh -G`; a read-only host check against a real alias remote answered `git@github.com:<owner>/<name>.git` in both Python and the installer, but a host run is not UAT evidence. Unblock: a TC on the VM with a `Host work.github.com` entry in the guest `~/.ssh/config`.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-main-branch-setting.md`
+  summary: Changing `main_branch` on a product that already runs is not handled: the `github-watch.json` head cursor has no branch name, so the first loop after a switch sends a sync that merges the new branch into a `staging` cut from the old one, and a Setup PR open against the old base never gets its `done`.
+  evidence: medium. `main_cursor(stored)` keys nothing by branch; the runner reads the name once at build. Unblock: key the cursor by branch name and refuse a mismatch with a health problem, or document a stop / reset `staging` / start procedure in the setup guide.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-main-branch-setting.md`
+  summary: The `main_branch` name rule lives in Python `MainBranch` and installer `mainBranchProblem` with no shared fixture, and `factory-config.schema.json` states no pattern for the key.
+  evidence: low. Both tables now cover every rule branch; a drift would show only where one side's table misses a case. Unblock: one JSON fixture of names both test suites read.

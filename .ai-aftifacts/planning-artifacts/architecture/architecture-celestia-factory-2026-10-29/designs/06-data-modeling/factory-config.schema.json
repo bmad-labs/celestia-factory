@@ -84,6 +84,10 @@
       "type": "string",
       "minLength": 1
     },
+    "main_branch": {
+      "type": "string",
+      "description": "The product branch that plays the role of `main`: the runtime deploy, the `staging` sync, Blueprint, Proposal and Setup PR bases, and the head watch use it (default \"main\")"
+    },
     "allow_main_merge": {
       "const": false,
       "description": "MVP: must be false (AD-24 is post-MVP)"

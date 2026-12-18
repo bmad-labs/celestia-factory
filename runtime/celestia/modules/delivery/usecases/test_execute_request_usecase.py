@@ -72,6 +72,7 @@ from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import CheckRun, Comment, Issue, PullRequestState
 from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.shared.files.repositories.json_health_problem_repository import (
     JsonHealthProblemRepository,
 )
@@ -433,6 +434,7 @@ def _world(
     head_branch="plan/epic-3",
     head_files=None,
     records_wrapper=None,
+    main_branch=None,
 ) -> World:
     origin = make_origin(tmp_path)
     # The Factory's own working branch exists on every installed product repo (AD-7).
@@ -535,6 +537,7 @@ def _world(
         health,
         worktrees,
         lambda: NOW,
+        main_branch=main_branch or MainBranch(),
     )
     return World(
         origin,
@@ -1259,6 +1262,7 @@ def test_should_refresh_the_plan_tree_when_a_plan_pr_merges(tmp_path):
         world.health,
         world.bus,
         YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
+        main_branch=MainBranch(),
     )
     world.bus.register(SyncStagingCommand, handler.execute)
 
@@ -1331,6 +1335,7 @@ def test_should_claim_the_merged_story_after_the_plan_pr_merge(tmp_path):
         world.health,
         world.bus,
         YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
+        main_branch=MainBranch(),
     )
     world.bus.register(SyncStagingCommand, handler.execute)
     target = SetRunStateUseCase(
@@ -1343,6 +1348,7 @@ def test_should_claim_the_merged_story_after_the_plan_pr_merge(tmp_path):
         world.github,
         FakeEpicRestarts(),
         lambda: NOW,
+        main_branch=MainBranch(),
     )
     claim = SetRunStateRequest.from_params(
         {
@@ -1911,6 +1917,7 @@ def test_should_reconcile_the_blueprint_drift_when_the_plan_merge_is_replayed(tm
         world.health,
         world.bus,
         YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
+        main_branch=MainBranch(),
     )
     world.bus.register(SyncStagingCommand, handler.execute)
 
@@ -6774,6 +6781,26 @@ def test_should_grade_a_setup_pr_against_main_when_main_is_ahead_of_staging(tmp_
     assert grade.fields["failed_checks"] == []
 
 
+def test_should_grade_a_setup_pr_against_the_configured_branch_when_main_branch_is_set(tmp_path):
+    # Arrange
+    world = _world(tmp_path, main_branch=MainBranch("idea/x"))
+    push_change(world.origin, "idea/x", SPRINT, "development_status: {}\n", tmp_path / "idea-sprint")
+    head = _story_head(world, tmp_path, start="idea/x")
+    world.github.state = replace(world.github.state, base_branch="idea/x", head_branch="setup/ci-workflow")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+    world.github.checks = GREEN_CHECKS
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    grade = _grades(world)[-1]
+    assert grade.fields["grade"] == "gold"
+    assert grade.fields["failed_checks"] == []
+
+
 def _seed_setup_branch(world, branch="setup/stack"):
     world.snapshots.documents["worktrees.json"] = {
         "worktrees": [
@@ -6976,6 +7003,7 @@ def test_should_write_the_setup_done_when_the_delivery_manager_requests_sync_sta
         world.bus,
         YamlPlanRepository(world.gate / "merge", PyYamlParser(), JsonschemaValidator()),
         github=_MergedSetupPull(world.github.state),
+        main_branch=MainBranch(),
     )
     world.bus.register(SyncStagingCommand, handler.execute)
 

@@ -7,9 +7,20 @@ from celestia.modules.control.usecases.deploy_runtime_usecase import (
     RUNTIME_PROBLEM,
     DeployRuntimeUseCase,
 )
-from celestia.modules.control.usecases.fakes import FakeHealth
+from celestia.modules.control.usecases.fakes import FakeHealth, FakeSnapshots
+from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
+from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
+from celestia.modules.delivery.usecases.fakes import FakeRecords
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
+from celestia.shared.api.impl.git_cli_api import GitCliApi
+from celestia.shared.api.impl.git_test_repos import make_origin, push_change, run_git
+from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
+from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
+from celestia.shared.bus.command_bus import CommandBus
+from celestia.shared.domain.constants.branches import MERGE_WORKTREE
 from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
+from celestia.shared.domain.types.main_branch import MainBranch
+from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -24,8 +35,9 @@ MAIN = "refs/remotes/origin/main"
 class FakeRuntime:
     """The deploy the runner records: `deployed` is what it answers, `digest_on_disk` what a loop finds."""
 
-    def __init__(self, deployed=None, digest_on_disk=None, error: Exception | None = None):
+    def __init__(self, deployed=None, digest_on_disk=None, error: Exception | None = None, archive=None):
         self.deployed_ = deployed
+        self.archive = archive or Path("/tmp/runtime.tar")
         self.digest_on_disk = digest_on_disk
         self.error = error
         self.installs = []
@@ -37,7 +49,7 @@ class FakeRuntime:
         self.installs.append((sha, running_sha, tuple(keep) if keep is not None else None))
         if self.error is not None:
             raise self.error
-        export(Path("/tmp/runtime.tar"))
+        export(self.archive)
         check(Path(f"/tmp/{sha}"))
         self.deployed_ = RuntimeDeploy(sha, "e" * 64, NOW, Path(f"/runtime/{sha}"))
         self.digest_on_disk = "e" * 64
@@ -55,17 +67,20 @@ class FakeShims:
         self.roots.append(runtime_root)
 
 
-def _deploy(git=None, runtime=None, shims=None, health=None, check=None, keep_shas=None):
+def _deploy(
+    git=None, runtime=None, shims=None, health=None, check=None, keep_shas=None, main_branch=None, gate=GATE
+):
     return DeployRuntimeUseCase(
         git or FakeGit(repositories={GATE}, trees={SPEC: SHA}),
         FakeAppToken(),
         runtime or FakeRuntime(),
         shims or FakeShims(),
         health or FakeHealth(),
-        GATE,
+        gate,
         check or (lambda folder: None),
         keep_shas=keep_shas or (lambda: ()),
         now=lambda: NOW,
+        main_branch=main_branch or MainBranch(),
     )
 
 
@@ -245,3 +260,69 @@ def test_should_answer_the_deploy_a_start_can_launch_from_when_main_holds_one():
 
     # Assert
     assert result.sha == SHA
+
+
+def test_should_deploy_from_the_configured_branch_when_main_branch_names_another_branch():
+    # Arrange
+    runtime = FakeRuntime()
+    git = FakeGit(
+        repositories={GATE}, trees={SPEC: OTHER, "refs/remotes/origin/idea/x:.factory-runtime": SHA}
+    )
+    target = _deploy(git=git, runtime=runtime, main_branch=MainBranch("idea/x"))
+
+    # Act
+    result = target.execute()
+
+    # Assert
+    assert (result.sha, runtime.installs) == (SHA, [(SHA, None, ())])
+
+
+def test_should_refuse_with_cf604_naming_the_configured_branch_when_it_holds_no_runtime():
+    # Arrange
+    git = FakeGit(repositories={GATE}, trees={SPEC: SHA})
+    target = _deploy(git=git, main_branch=MainBranch("idea/x"))
+
+    # Act
+    act = lambda: target.execute_for_start()
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.CONFIG_MISSING
+    assert raised.value.message == (
+        "no .factory-runtime/ is deployed from origin/idea/x; commit the installed Factory to origin/idea/x "
+        "and start again"
+    )
+
+
+def test_should_deploy_and_cut_staging_from_the_configured_branch_and_leave_main_when_both_run(tmp_path):
+    # Arrange
+    origin = make_origin(tmp_path)
+    push_change(origin, "main", ".factory-runtime/VERSION", "main\n", tmp_path / "main")
+    idea = push_change(origin, "idea/x", ".factory-runtime/VERSION", "idea\n", tmp_path / "idea")
+    main_before = run_git("rev-parse", "main", cwd=origin).strip()
+    main_branch = MainBranch("idea/x")
+    gate = tmp_path / "gate"
+    sync = SyncStagingHandler(
+        GitCliApi(),
+        FakeAppToken(),
+        str(origin),
+        gate,
+        FakeRecords(),
+        FakeSnapshots(),
+        FakeHealth(),
+        CommandBus(),
+        YamlPlanRepository(gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator()),
+        main_branch=main_branch,
+    )
+    runtime = FakeRuntime(archive=tmp_path / "runtime.tar")
+    target = _deploy(git=GitCliApi(), runtime=runtime, main_branch=main_branch, gate=gate)
+
+    # Act
+    sync.execute(SyncStagingCommand())
+    deployed = target.execute()
+
+    # Assert
+    assert deployed.sha == run_git("rev-parse", "idea/x:.factory-runtime", cwd=origin).strip()
+    assert run_git("rev-parse", "staging", cwd=origin).strip() == idea
+    assert run_git("rev-parse", "main", cwd=origin).strip() == main_before

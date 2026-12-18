@@ -77,6 +77,8 @@ The v1 MVP favors a Factory that runs, so the User can experiment first (User, 2
 
 ## Invariants & Rules
 
+**`main` is a setting.** In every AD, `main` is the product branch that `factory.toml` `main_branch` names (default `main`): the runtime deploy, the `main` → `staging` sync, the Blueprint, Proposal and Setup PR base, and the head watch use it; `staging`, `factory/state` and every Factory branch prefix keep their names.
+
 ![Celestia Factory — allowed dependencies](diagrams/dependency-rules.svg)
 
 <details>

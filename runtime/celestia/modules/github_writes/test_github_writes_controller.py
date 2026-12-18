@@ -15,6 +15,7 @@ from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
 
 PO = Caller("po", Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
@@ -41,7 +42,7 @@ def _controller(tmp_path):
     github = FakeGitHub()
     sessions = FakeSessions((make_session("po", Role.PO, "sid", 4321, display_name="Nahida"),))
     return GithubWritesController(
-        PushOwnBranchUseCase(git, FakeAppToken(), Path(tmp_path), FakeRecords()),
+        PushOwnBranchUseCase(git, FakeAppToken(), Path(tmp_path), FakeRecords(), main_branch=MainBranch()),
         OpenPrUseCase(
             github,
             sessions,
@@ -50,6 +51,7 @@ def _controller(tmp_path):
             FakeConfig(),
             FakeSnapshots(),
             YamlPlanRepository(tmp_path / "merge", PyYamlParser(), JsonschemaValidator()),
+            main_branch=MainBranch(),
         ),
         PostCommentUseCase(github, sessions),
         OpenIssueUseCase(github, sessions, FakeConfig()),

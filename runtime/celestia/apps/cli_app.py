@@ -311,6 +311,7 @@ def _deploy_runtime(
         home.gate,
         _check_config,
         keep_shas=lambda: _session_shas(home),
+        main_branch=config.load().factory.main_branch,
     )
 
 

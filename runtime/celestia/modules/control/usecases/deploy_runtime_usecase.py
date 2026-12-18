@@ -6,11 +6,11 @@ from pathlib import Path
 from celestia.shared.common.utils.with_token import with_token
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
-from celestia.shared.domain.constants.branches import REMOTE_MAIN_BRANCH
 from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.runtime_repository import RuntimeRepository
 from celestia.shared.domain.repositories.runtime_shims_repository import RuntimeShimsRepository
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -44,6 +44,8 @@ class DeployRuntimeUseCase:
         running_sha: Callable[[], str | None] = lambda: None,
         keep_shas: Callable[[], Iterable[str] | None] = lambda: (),
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        *,
+        main_branch: MainBranch,
     ) -> None:
         self._git = git
         self._app_token = app_token
@@ -55,6 +57,7 @@ class DeployRuntimeUseCase:
         self._running_sha = running_sha
         self._keep_shas = keep_shas
         self._now = now
+        self._main_branch = main_branch
         self._failures = 0
 
     def execute(self) -> RuntimeDeploy | None:
@@ -62,7 +65,7 @@ class DeployRuntimeUseCase:
         if not self._git.is_repository(self._gate):
             return None
         with_token(self._app_token, lambda token: self._git.fetch(self._gate, token))
-        sha = self._git.tree_sha(self._gate, f"refs/remotes/{REMOTE_MAIN_BRANCH}:{RUNTIME_FOLDER}")
+        sha = self._git.tree_sha(self._gate, f"{self._main_branch.remote_ref}:{RUNTIME_FOLDER}")
         if sha is None:
             self._missing_runtime()
             return self._runtime.deployed()
@@ -92,7 +95,7 @@ class DeployRuntimeUseCase:
         """`control.start`: the same deploy, refusing `CF604` when no runtime is there to launch."""
         deployed = self.execute()
         if deployed is None:
-            raise missing_runtime_error()
+            raise missing_runtime_error(self._main_branch)
         return deployed
 
     def _is_current(self, deployed: RuntimeDeploy | None, sha: str) -> bool:
@@ -117,7 +120,7 @@ class DeployRuntimeUseCase:
         self._write(
             lambda: self._health.add(
                 RUNTIME_PROBLEM,
-                f"main's runtime {sha[:8]} did not deploy in {self._failures} loops: {reason}. "
+                f"{self._main_branch}'s runtime {sha[:8]} did not deploy in {self._failures} loops: {reason}. "
                 "The Agents keep the runtime they run.",
                 self._now(),
             )
@@ -125,8 +128,9 @@ class DeployRuntimeUseCase:
 
     def _missing_runtime(self) -> None:
         """`main` holds no `.factory-runtime/`; nothing can be deployed until the User commits it."""
-        logger.warning(missing_runtime_error().message)
-        self._write(lambda: self._health.add(RUNTIME_PROBLEM, missing_runtime_error().message, self._now()))
+        message = missing_runtime_error(self._main_branch).message
+        logger.warning(message)
+        self._write(lambda: self._health.add(RUNTIME_PROBLEM, message, self._now()))
 
     def _clear(self) -> None:
         self._failures = 0
@@ -140,10 +144,10 @@ class DeployRuntimeUseCase:
             logger.warning("could not update the health problem list: %r", error)
 
 
-def missing_runtime_error() -> FactoryError:
+def missing_runtime_error(main_branch: MainBranch) -> FactoryError:
     """The refusal when there is no runtime to run: `main` holds none, or none was deployed yet."""
     return FactoryError(
         ErrorCode.CONFIG_MISSING,
-        f"no {RUNTIME_FOLDER}/ is deployed from {REMOTE_MAIN_BRANCH}; commit the installed Factory to "
-        f"{REMOTE_MAIN_BRANCH} and start again",
+        f"no {RUNTIME_FOLDER}/ is deployed from {main_branch.remote}; commit the installed Factory to "
+        f"{main_branch.remote} and start again",
     )

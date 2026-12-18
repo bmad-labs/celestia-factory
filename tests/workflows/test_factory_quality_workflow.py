@@ -5,6 +5,7 @@ permissions, the merge base, the base worktree, and the posting loop. The check-
 interface (Story 5.6 reads them), so the loop posts every body the app writes and repeats no name.
 """
 
+import re
 from pathlib import Path
 
 import yaml
@@ -18,10 +19,16 @@ from celestia.shared.domain.rules.quality_contract import (
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = REPO_ROOT / "workflows" / "factory-quality.yml"
 HEAD_SHA = "${{ github.event.pull_request.head.sha || github.sha }}"
+MAIN_BRANCH_PLACEHOLDER = "__MAIN_BRANCH__"
 
 
-def _workflow() -> dict:
-    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+def _rendered(main_branch: str = "main") -> str:
+    """The workflow text as the installer writes it for a product whose `main_branch` is `main_branch`."""
+    return WORKFLOW.read_text(encoding="utf-8").replace(MAIN_BRANCH_PLACEHOLDER, main_branch)
+
+
+def _workflow(main_branch: str = "main") -> dict:
+    return yaml.safe_load(_rendered(main_branch))
 
 
 def _triggers(workflow: dict) -> dict:
@@ -49,6 +56,36 @@ def test_should_run_on_a_pull_request_to_main_and_staging_and_on_a_push_to_stagi
         "pull_request": {"branches": ["main", "staging"]},
         "push": {"branches": ["staging"]},
     }
+
+
+def test_should_run_on_a_pull_request_to_the_configured_branch_when_main_branch_is_set():
+    # Arrange
+    workflow = _workflow("idea/x")
+
+    # Act
+    triggers = _triggers(workflow)
+    merge_base = next(
+        step["run"]
+        for step in workflow["jobs"]["quality"]["steps"]
+        if "git merge-base" in step.get("run", "")
+    )
+
+    # Assert
+    assert triggers["pull_request"] == {"branches": ["idea/x", "staging"]}
+    assert "git merge-base origin/idea/x HEAD" in merge_base
+    assert "main" not in merge_base
+
+
+def test_should_leave_no_placeholder_in_the_text_when_the_installer_renders_the_workflow():
+    # Arrange
+    text = _rendered("idea/x")
+
+    # Act
+    left = re.findall(r"__[A-Z][A-Z_]*__", text)
+
+    # Assert
+    assert left == []
+    assert text.count("idea/x") == 3
 
 
 def test_should_use_the_pushed_sha_when_a_push_to_staging_starts_the_run():

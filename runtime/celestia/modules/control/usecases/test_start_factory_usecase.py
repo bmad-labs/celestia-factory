@@ -61,6 +61,7 @@ from celestia.shared.domain.rules.skill_check import ProductSkills, SkillNeed
 from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.health_problem import HealthProblem
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.shared.files.repositories.file_blueprint_repository import FileBlueprintRepository
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_health_problem_repository import (
@@ -632,6 +633,7 @@ def _real_target(
         JsonHealthProblemRepository(FactoryHome(home).health_file),
         bus,
         YamlPlanRepository(home / "gate" / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator()),
+        main_branch=MainBranch(),
     )
     bus.register(handler.command_type, handler.execute)
     # The readiness grade reads the tree the sync just pushed, so this start writes a real record.

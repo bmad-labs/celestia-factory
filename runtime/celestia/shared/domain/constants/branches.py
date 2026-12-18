@@ -3,9 +3,9 @@ STATE_BRANCH = "factory/state"
 REMOTE_STATE_BRANCH = f"origin/{STATE_BRANCH}"
 # The gate clone's worktree of STATE_BRANCH, `~/.celestia/<repo>/gate/state/`.
 STATE_WORKTREE = "state"
-MAIN_BRANCH = "main"
+# The `factory.toml` `main_branch` a file without the key gets; read it through `MainBranch`.
+DEFAULT_MAIN_BRANCH = "main"
 STAGING_BRANCH = "staging"
-REMOTE_MAIN_BRANCH = f"origin/{MAIN_BRANCH}"
 REMOTE_STAGING_BRANCH = f"origin/{STAGING_BRANCH}"
 # The head branch of every Plan PR (AD-23 Plan row).
 PLAN_BRANCH_PREFIX = "plan/"

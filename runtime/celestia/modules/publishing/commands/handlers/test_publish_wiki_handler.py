@@ -33,6 +33,7 @@ from celestia.shared.domain.types.github_objects import (
     PullRequest,
     PullRequestState,
 )
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.shared.domain.types.wiki_publish import WikiPublishPending, WikiPublishState
 from celestia.shared.files.repositories.story_spec_files import read_spec_status
 from celestia.shared.files.repositories.wiki_file_repository import WikiFileRepository
@@ -620,6 +621,7 @@ def test_should_launch_the_dev_when_a_sent_back_story_is_reclaimed_after_a_refus
             FakeProcess(),
             bus,
             home,
+            main_branch=MainBranch(),
         ),
     )
     target = ReconcileRunsUseCase(

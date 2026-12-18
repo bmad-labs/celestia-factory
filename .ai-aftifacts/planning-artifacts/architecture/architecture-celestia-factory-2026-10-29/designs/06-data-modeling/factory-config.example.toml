@@ -14,6 +14,7 @@ app_env_keys = ["DATABASE_URL"]               # keychain items loaded for the ap
 claude_code_version = "2.1.308"               # pinned; start refuses on drift (CF605)
 login_timeout_min = 10                        # a pending Claude Code login stops after this (FR-39, AD-25)
 open_browser = true                           # celestia login opens the sign-in URL; set false on a VM (FR-39)
+main_branch = "main"                          # the branch that plays the role of main: deploy, staging sync, Setup PR base
 factory_wiki_path = "docs/wiki/"              # where the Factory Wiki is published on staging (D17)
 open_iterm_on_start = true                    # D26: celestia start opens the iTerm2 view (tmux -CC); default true
 allow_main_merge = false                      # [POST-MVP] AD-24; the MVP refuses true

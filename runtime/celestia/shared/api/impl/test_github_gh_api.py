@@ -17,6 +17,7 @@ from celestia.shared.domain.types.github_objects import (
     ReviewComment,
 )
 from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -1489,11 +1490,23 @@ def test_should_read_the_head_of_main_when_the_watch_stores_its_cursor():
     target = _target(mock_run)
 
     # Act
-    head = target.main_sha()
+    head = target.main_sha(MainBranch())
 
     # Assert
     assert head == "9d4e0f1a2b3c4d5e6f708192a3b4c5d6e7f80912"
     assert mock_run.argvs[0] == ["gh", "api", "repos/acme/shop/commits/main"]
+
+
+def test_should_read_the_head_of_the_configured_branch_with_its_slash_quoted_when_main_branch_is_set():
+    # Arrange
+    mock_run = FakeRun((0, json.dumps({"sha": "9d4e0f1a2b3c4d5e6f708192a3b4c5d6e7f80912"}), ""))
+    target = _target(mock_run)
+
+    # Act
+    target.main_sha(MainBranch("idea/x"))
+
+    # Assert
+    assert mock_run.argvs[0] == ["gh", "api", "repos/acme/shop/commits/idea%2Fx"]
 
 
 def test_should_find_the_review_by_its_commit_and_body_when_the_body_holds_no_key():

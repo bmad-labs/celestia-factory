@@ -11,6 +11,7 @@ from celestia.modules.observing.usecases.fakes import FakeSnapshots
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit, token_refused
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -58,7 +59,7 @@ def _git(work, branch="plan/epic-2", refs=None):
 def test_should_push_head_to_the_own_branch_from_the_callers_worktree_when_the_branch_is_own(tmp_path):
     # Arrange
     git = _git(tmp_path)
-    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords())
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords(), main_branch=MainBranch())
 
     # Act
     result = target.execute(_request(PO, "plan/epic-2"))
@@ -72,7 +73,7 @@ def test_should_push_head_to_the_own_branch_from_the_callers_worktree_when_the_b
 def test_should_refuse_cf206_and_push_nothing_when_the_branch_is_another_roles(tmp_path):
     # Arrange
     git = _git(tmp_path)
-    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords())
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords(), main_branch=MainBranch())
 
     # Act
     act = lambda: target.execute(_request(PO, "retro/epic-1"))
@@ -87,7 +88,7 @@ def test_should_refuse_cf206_and_push_nothing_when_the_branch_is_another_roles(t
 def test_should_refuse_cf206_when_the_branch_is_not_in_the_callers_worktree(tmp_path):
     # Arrange
     git = _git(tmp_path, refs={"HEAD": "c9"})
-    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords())
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords(), main_branch=MainBranch())
 
     # Act
     act = lambda: target.execute(_request(PO, "plan/epic-2"))
@@ -103,7 +104,7 @@ def test_should_refuse_cf206_when_the_branch_is_not_in_the_callers_worktree(tmp_
 def test_should_refuse_cf206_when_the_caller_has_no_worktree_of_its_own(tmp_path):
     # Arrange
     git = FakeGit()
-    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords())
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords(), main_branch=MainBranch())
 
     # Act
     act = lambda: target.execute(_request(PO, "plan/epic-2"))
@@ -125,7 +126,7 @@ def test_should_push_the_story_branch_of_its_own_story_when_a_dev_agent_pushes(t
         repositories={worktree, parked},
         refs={"HEAD": "c9", "refs/heads/story/1-2-login": "c9"},
     )
-    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords())
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords(), main_branch=MainBranch())
 
     # Act
     result = target.execute(_request(DEV, "story/1-2-login"))
@@ -141,7 +142,7 @@ def test_should_refuse_cf206_when_a_dev_agent_pushes_another_story_branch(tmp_pa
     worktree = tmp_path / "lab-1" / "story-1-2"
     worktree.mkdir(parents=True)
     git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/story/1-20-login": "c9"})
-    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords())
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords(), main_branch=MainBranch())
 
     # Act
     act = lambda: target.execute(_request(DEV, "story/1-20-login"))
@@ -157,7 +158,7 @@ def test_should_let_cf503_through_when_github_rejects_the_push(tmp_path):
     # Arrange
     git = _git(tmp_path)
     git.failures["push"] = [FactoryError(ErrorCode.PUSH_REJECTED, "git push: non-fast-forward")]
-    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords())
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords(), main_branch=MainBranch())
 
     # Act
     act = lambda: target.execute(_request(PO, "plan/epic-2"))
@@ -172,7 +173,7 @@ def test_should_renew_the_token_and_push_again_when_github_refuses_it(tmp_path):
     # Arrange
     git = _git(tmp_path)
     git.failures["push"] = [token_refused()]
-    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords())
+    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords(), main_branch=MainBranch())
 
     # Act
     result = target.execute(_request(PO, "plan/epic-2"))
@@ -202,7 +203,9 @@ def test_should_refuse_cf207_when_the_caller_is_outside_every_factory_session():
 def test_should_read_the_worktree_from_the_work_clone_when_a_shared_role_pushes(tmp_path):
     # Arrange
     git = _git(tmp_path)
-    target = PushOwnBranchUseCase(git, FakeAppToken(), Path(tmp_path), FakeRecords())
+    target = PushOwnBranchUseCase(
+        git, FakeAppToken(), Path(tmp_path), FakeRecords(), main_branch=MainBranch()
+    )
 
     # Act
     target.execute(_request(PO, "plan/epic-2"))
@@ -258,7 +261,9 @@ def test_should_push_the_recorded_setup_branch_when_a_setup_storys_worktree_owns
             "origin/main": "m1",
         },
     )
-    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree))
+    target = PushOwnBranchUseCase(
+        git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree), main_branch=MainBranch()
+    )
 
     # Act
     result = target.execute(_request(DEV, "setup/ci-workflow"))
@@ -276,7 +281,12 @@ def test_should_refuse_cf202_naming_the_spec_when_a_setup_branch_commits_setup_g
     worktree.mkdir(parents=True)
     git = _setup_git(worktree, changed=(SETUP_PR_SPEC, ".gitignore"))
     target = PushOwnBranchUseCase(
-        git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree, branch=SETUP_BRANCH)
+        git,
+        FakeAppToken(),
+        tmp_path,
+        FakeRecords(),
+        _setup_snapshots(worktree, branch=SETUP_BRANCH),
+        main_branch=MainBranch(),
     )
 
     # Act
@@ -301,7 +311,12 @@ def test_should_name_every_offender_and_print_no_command_when_the_setup_push_is_
     worktree.mkdir(parents=True)
     git = _setup_git(worktree, changed=(SETUP_PR_SPEC, SECOND_SPEC))
     target = PushOwnBranchUseCase(
-        git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree, branch=SETUP_BRANCH)
+        git,
+        FakeAppToken(),
+        tmp_path,
+        FakeRecords(),
+        _setup_snapshots(worktree, branch=SETUP_BRANCH),
+        main_branch=MainBranch(),
     )
 
     # Act
@@ -327,7 +342,12 @@ def test_should_push_when_a_setup_branch_touches_product_files_only(tmp_path):
     worktree.mkdir(parents=True)
     git = _setup_git(worktree, changed=("config/stack.toml", ".gitignore"))
     target = PushOwnBranchUseCase(
-        git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree, branch=SETUP_BRANCH)
+        git,
+        FakeAppToken(),
+        tmp_path,
+        FakeRecords(),
+        _setup_snapshots(worktree, branch=SETUP_BRANCH),
+        main_branch=MainBranch(),
     )
 
     # Act
@@ -348,7 +368,12 @@ def test_should_not_check_paths_when_the_branch_is_a_story_branch(tmp_path):
         changed=(SETUP_PR_SPEC,),
     )
     target = PushOwnBranchUseCase(
-        git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree, "story/1-2-login", "story")
+        git,
+        FakeAppToken(),
+        tmp_path,
+        FakeRecords(),
+        _setup_snapshots(worktree, "story/1-2-login", "story"),
+        main_branch=MainBranch(),
     )
 
     # Act
@@ -367,7 +392,12 @@ def test_should_write_no_branch_pushed_record_when_the_push_is_refused(tmp_path)
     git = _setup_git(worktree, changed=(SETUP_PR_SPEC,))
     records = FakeRecords()
     target = PushOwnBranchUseCase(
-        git, FakeAppToken(), tmp_path, records, _setup_snapshots(worktree, branch=SETUP_BRANCH)
+        git,
+        FakeAppToken(),
+        tmp_path,
+        records,
+        _setup_snapshots(worktree, branch=SETUP_BRANCH),
+        main_branch=MainBranch(),
     )
 
     # Act
@@ -388,7 +418,12 @@ def test_should_refuse_cf604_when_the_setup_branch_has_no_origin_main(tmp_path):
         refs={"HEAD": "c9", f"refs/heads/{SETUP_BRANCH}": "c9"},
     )
     target = PushOwnBranchUseCase(
-        git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree, branch=SETUP_BRANCH)
+        git,
+        FakeAppToken(),
+        tmp_path,
+        FakeRecords(),
+        _setup_snapshots(worktree, branch=SETUP_BRANCH),
+        main_branch=MainBranch(),
     )
 
     # Act
@@ -402,6 +437,50 @@ def test_should_refuse_cf604_when_the_setup_branch_has_no_origin_main(tmp_path):
     assert git.calls == []
 
 
+def test_should_diff_from_the_configured_branch_when_main_branch_names_another_branch(tmp_path):
+    # Arrange
+    worktree = tmp_path / "lab-1" / "story-0-1"
+    worktree.mkdir(parents=True)
+    git = _setup_git(worktree, refs={"HEAD": "c9", f"refs/heads/{SETUP_BRANCH}": "c9", "origin/idea/x": "m1"})
+    target = PushOwnBranchUseCase(
+        git,
+        FakeAppToken(),
+        tmp_path,
+        FakeRecords(),
+        _setup_snapshots(worktree, branch=SETUP_BRANCH),
+        main_branch=MainBranch("idea/x"),
+    )
+
+    # Act
+    target.execute(_request(DEV, SETUP_BRANCH))
+
+    # Assert
+    assert git.path_calls == [(worktree, "origin/idea/x", "HEAD")]
+
+
+def test_should_refuse_cf604_naming_the_configured_branch_when_the_setup_branch_has_no_origin_of_it(tmp_path):
+    # Arrange
+    worktree = tmp_path / "lab-1" / "story-0-1"
+    worktree.mkdir(parents=True)
+    git = _setup_git(worktree, refs={"HEAD": "c9", f"refs/heads/{SETUP_BRANCH}": "c9", "origin/main": "m1"})
+    target = PushOwnBranchUseCase(
+        git,
+        FakeAppToken(),
+        tmp_path,
+        FakeRecords(),
+        _setup_snapshots(worktree, branch=SETUP_BRANCH),
+        main_branch=MainBranch("idea/x"),
+    )
+
+    # Act
+    act = lambda: target.execute(_request(DEV, SETUP_BRANCH))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.message == "origin has no `idea/x` branch; fetch it and push again"
+
+
 def test_should_refuse_cf206_when_a_setup_worktree_pushes_another_setup_branch(tmp_path):
     # Arrange
     worktree = tmp_path / "lab-1" / "story-0-1"
@@ -410,7 +489,9 @@ def test_should_refuse_cf206_when_a_setup_worktree_pushes_another_setup_branch(t
         repositories={worktree},
         refs={"HEAD": "c9", "refs/heads/setup/other-workflow": "c9"},
     )
-    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree))
+    target = PushOwnBranchUseCase(
+        git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree), main_branch=MainBranch()
+    )
 
     # Act
     act = lambda: target.execute(_request(DEV, "setup/other-workflow"))
@@ -430,7 +511,9 @@ def test_should_refuse_cf206_when_a_setup_worktree_pushes_a_story_branch(tmp_pat
         repositories={worktree},
         refs={"HEAD": "c9", "refs/heads/story/0-1-login": "c9"},
     )
-    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree))
+    target = PushOwnBranchUseCase(
+        git, FakeAppToken(), tmp_path, FakeRecords(), _setup_snapshots(worktree), main_branch=MainBranch()
+    )
 
     # Act
     act = lambda: target.execute(_request(DEV, "story/0-1-login"))
@@ -451,7 +534,9 @@ def test_should_write_a_branch_pushed_record_when_a_push_succeeds(tmp_path):
         refs={"HEAD": "c9", "refs/heads/story/1-2-login": "c9"},
     )
     records = FakeRecords()
-    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, records, now=lambda: NOW)
+    target = PushOwnBranchUseCase(
+        git, FakeAppToken(), tmp_path, records, now=lambda: NOW, main_branch=MainBranch()
+    )
     request = PushBranchRequest.from_params(
         {"request_id": "lab-1-dev:push:1-2:abc", "branch": "story/1-2-login"}, DEV
     )
@@ -475,7 +560,9 @@ def test_should_write_no_second_record_when_the_same_request_id_is_pushed_again(
         refs={"HEAD": "c9", "refs/heads/story/1-2-login": "c9"},
     )
     records = FakeRecords()
-    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, records, now=lambda: NOW)
+    target = PushOwnBranchUseCase(
+        git, FakeAppToken(), tmp_path, records, now=lambda: NOW, main_branch=MainBranch()
+    )
     request = PushBranchRequest.from_params(
         {"request_id": "lab-1-dev:push:1-2:abc", "branch": "story/1-2-login"}, DEV
     )
@@ -492,7 +579,9 @@ def test_should_omit_story_id_when_a_shared_agent_pushes_its_own_branch(tmp_path
     # Arrange
     git = _git(tmp_path)
     records = FakeRecords()
-    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, records, now=lambda: NOW)
+    target = PushOwnBranchUseCase(
+        git, FakeAppToken(), tmp_path, records, now=lambda: NOW, main_branch=MainBranch()
+    )
 
     # Act
     target.execute(_request(PO, "plan/epic-2"))
@@ -511,7 +600,9 @@ def test_should_record_the_head_commit_when_head_differs_from_the_branch_ref(tmp
         refs={"HEAD": "other", "refs/heads/story/1-2-login": "c9"},
     )
     records = FakeRecords()
-    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, records, now=lambda: NOW)
+    target = PushOwnBranchUseCase(
+        git, FakeAppToken(), tmp_path, records, now=lambda: NOW, main_branch=MainBranch()
+    )
 
     # Act
     result = target.execute(_request(DEV, "story/1-2-login"))
@@ -531,7 +622,9 @@ def test_should_report_the_push_as_done_when_the_record_write_fails(tmp_path, ca
     )
     records = FakeRecords()
     records.failures["pushes.jsonl"] = [OSError("the disk is full")]
-    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, records, now=lambda: NOW)
+    target = PushOwnBranchUseCase(
+        git, FakeAppToken(), tmp_path, records, now=lambda: NOW, main_branch=MainBranch()
+    )
 
     # Act
     with caplog.at_level(logging.WARNING):
@@ -552,7 +645,9 @@ def test_should_say_the_push_succeeded_when_the_store_refuses_the_record(tmp_pat
     )
     records = FakeRecords()
     records.failures["pushes.jsonl"] = [FactoryError(ErrorCode.REQUEST_ID_REUSED, "request id reused")]
-    target = PushOwnBranchUseCase(git, FakeAppToken(), tmp_path, records, now=lambda: NOW)
+    target = PushOwnBranchUseCase(
+        git, FakeAppToken(), tmp_path, records, now=lambda: NOW, main_branch=MainBranch()
+    )
 
     # Act
     with caplog.at_level(logging.WARNING):
