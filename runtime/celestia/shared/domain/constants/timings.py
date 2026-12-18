@@ -35,6 +35,8 @@ APP_TOKEN_RENEWAL_INTERVAL = timedelta(minutes=55)
 # A hung git or GitHub call is killed after this and counts as GitHub not answering (CF501).
 GIT_COMMAND_TIMEOUT = timedelta(seconds=120)
 GITHUB_CALL_TIMEOUT = timedelta(seconds=30)
+# `ssh -G` reads ~/.ssh/config only, but a `Match exec` line runs a command; every CLI call reads origin.
+SSH_CONFIG_TIMEOUT = timedelta(seconds=10)
 # GitHub writes go one at a time at most this often, to stay under the secondary rate limit (github.md).
 GITHUB_WRITE_INTERVAL = timedelta(seconds=1)
 # A rate-limited write waits at most this long inside one call, then the Agent retries with the same id.

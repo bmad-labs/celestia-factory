@@ -587,3 +587,12 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-1-21-login-clipboard.md`
   summary: `MacosClipboardApi` captures the whole `pbpaste` output every second with no byte cap, so a huge clipboard value churns memory/CPU during the login wait; `login_code_shape` rejects values over 512 characters only after buffering.
   evidence: low. `review-1-21-edge-cases-hunter-r1.md` E4; triage R13. Blocker: a tuned clipboard byte cap is not in `designs/04-egress-api/macos-host.md` `## Clipboard` or `configuration.md`. Unblock: a correct-course detail row that names the cap, then stream/cap `pbpaste` output and add a large-value test.
+- source_spec: none
+  summary: A product setting (for example `main_branch = "idea/x"` in `factory.toml`) makes another branch play the role of `main` everywhere: runtime deploy source, `staging` cut point, Setup/Blueprint/Proposal PR base and branch-point checks, with `main` itself untouched.
+  evidence: Split from the SSH-alias remote fix (spec-ssh-alias-remote); the User needs both to run the Factory on a product whose working branch is not `main`, but each ships on its own PR.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-ssh-alias-remote.md`
+  summary: `designs/04-egress-api/git.md` has no row for the `ssh -G <host>` call that `GitCliApi.remote_url` now makes, and `shared-domain.md:135` does not say that `remote_url` writes an SSH alias of github.com as `github.com`.
+  evidence: medium. The code is ahead of the design package; AGENTS.md routes design edits through `bmad-correct-course`. Unblock: a correct-course detail row for the call, its 10 s timeout and its fallback.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-ssh-alias-remote.md`
+  summary: The SSH-alias fix has no UAT case; the observable is `celestia` and the installer accepting an alias remote on a real product repo.
+  evidence: low. Unit tests fake `ssh -G`; a read-only host check against a real alias remote answered `git@github.com:<owner>/<name>.git` in both Python and the installer, but a host run is not UAT evidence. Unblock: a TC on the VM with a `Host work.github.com` entry in the guest `~/.ssh/config`.

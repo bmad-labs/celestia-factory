@@ -240,7 +240,39 @@ export function originUrl(targetRoot) {
   });
   if (result.error || result.status !== 0) return null;
   const url = result.stdout.trim();
-  return url === "" ? null : url;
+  return url === "" ? null : resolveSshAlias(url, sshHostName);
+}
+
+const GITHUB_HOST = "github.com";
+// The SSH names of github.com: the default port, and port 443 for networks that block port 22.
+const GITHUB_SSH_HOSTS = new Set([GITHUB_HOST, "ssh.github.com"]);
+// `ssh -G` reads ~/.ssh/config only, but a `Match exec` line runs a command; as SSH_CONFIG_TIMEOUT.
+const SSH_CONFIG_TIMEOUT_MS = 10_000;
+// The same SSH remotes as GitCliApi.remote_url: scp-like `user@host:path` or `ssh://user@host/path`, with a
+// host that starts with a letter or digit, so it can never reach `ssh` as an option.
+const SSH_REMOTE = /^(ssh:\/\/[^@/]+@|[^@/:]+@)([A-Za-z0-9][A-Za-z0-9_.-]*)([:/].+)$/;
+
+/**
+ * The remote with an SSH host alias of github.com written as `github.com`, as GitCliApi.remote_url does:
+ * a User with two GitHub accounts names each one by a `Host` alias in `~/.ssh/config`. Any other URL is
+ * returned as it is.
+ */
+export function resolveSshAlias(url, hostName) {
+  const match = SSH_REMOTE.exec(url);
+  if (match === null || match[2] === GITHUB_HOST || !GITHUB_SSH_HOSTS.has(hostName(match[2]))) return url;
+  return `${match[1]}${GITHUB_HOST}${match[3]}`;
+}
+
+/** The `HostName` that `~/.ssh/config` gives host, or null; `ssh -G` prints the config and never connects. */
+export function sshHostName(host, run = spawnSync) {
+  const result = run("ssh", ["-G", host], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    timeout: SSH_CONFIG_TIMEOUT_MS,
+  });
+  if (result.error || result.status !== 0) return null;
+  const line = result.stdout.split("\n").find((entry) => entry.startsWith("hostname "));
+  return line === undefined ? null : line.slice("hostname ".length).trim();
 }
 
 /** The absolute path of a tool on PATH, or null: a shim cannot rely on the PATH an Agent gets. */

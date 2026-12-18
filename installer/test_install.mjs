@@ -17,7 +17,9 @@ import {
   install,
   mergeGuardHook,
   repoSlug,
+  resolveSshAlias,
   runToolCheckWithUv,
+  sshHostName,
   writeCliShim,
 } from "./install.mjs";
 
@@ -685,6 +687,82 @@ test("should return null when a remote is not a github.com owner/name URL", () =
 
   // Assert
   assert.deepEqual(slugs, [null, null, null, null]);
+});
+
+test("should write the host as github.com when the remote uses an SSH alias of github.com", () => {
+  // Arrange
+  const remotes = ["git@work.github.com:acme/shop.git", "ssh://git@work.github.com/acme/shop.git"];
+  const asked = [];
+  const hostName = (host) => {
+    asked.push(host);
+    return asked.length === 1 ? "github.com" : "ssh.github.com";
+  };
+  const target = resolveSshAlias;
+
+  // Act
+  const resolved = remotes.map((url) => target(url, hostName));
+
+  // Assert
+  assert.deepEqual(resolved, ["git@github.com:acme/shop.git", "ssh://git@github.com/acme/shop.git"]);
+  assert.deepEqual(asked, ["work.github.com", "work.github.com"]);
+  assert.deepEqual(resolved.map(repoSlug), ["acme-shop", "acme-shop"]);
+});
+
+test("should keep the remote as it is when it is no SSH alias of github.com", () => {
+  // Arrange
+  const remotes = [
+    "git@work.example.com:acme/shop.git",
+    "git@github.com:acme/shop.git",
+    "https://user@work.github.com/acme/shop.git",
+    "git@-oProxyCommand=x:acme/shop.git",
+  ];
+  const asked = [];
+  const hostName = (host) => {
+    asked.push(host);
+    return host === "work.example.com" ? "gitlab.com" : "github.com";
+  };
+  const target = resolveSshAlias;
+
+  // Act
+  const resolved = remotes.map((url) => target(url, hostName));
+
+  // Assert
+  assert.deepEqual(resolved, remotes);
+  assert.deepEqual(asked, ["work.example.com"]);
+});
+
+test("should read the HostName of a host from ssh -G, and null when ssh fails", () => {
+  // Arrange
+  const calls = [];
+  const answers = [
+    { status: 0, stdout: "user git\ncanonicalizehostname false\nhostname ssh.github.com\n" },
+    { status: 255, stdout: "" },
+    { error: new Error("spawnSync ssh ENOENT"), status: null, stdout: "" },
+  ];
+  const run = (command, args, options) => {
+    calls.push([command, args, options.timeout]);
+    return answers.shift();
+  };
+  const target = sshHostName;
+
+  // Act
+  const names = ["work.github.com", "work.github.com", "work.github.com"].map((host) => target(host, run));
+
+  // Assert
+  assert.deepEqual(names, ["ssh.github.com", null, null]);
+  assert.deepEqual(calls[0], ["ssh", ["-G", "work.github.com"], 10_000]);
+});
+
+test("should keep the remote as it is when ssh -G gives no HostName", () => {
+  // Arrange
+  const remote = "git@work.github.com:acme/shop.git";
+  const target = resolveSshAlias;
+
+  // Act
+  const resolved = target(remote, () => null);
+
+  // Assert
+  assert.equal(resolved, remote);
 });
 
 test("should return the absolute path of a tool on PATH only when that file is executable", (t) => {
