@@ -1,13 +1,14 @@
 # AI Software Factory — Items for PO
 
 For: TanNT, as PO of the AI Software Factory.
-From: intent reading, 2026-10-29. Updated after all your answers. All business items are answered.
+From: intent reading, 2026-10-29. Milestone 1 items are all answered. Items for Milestones 2–8 (2026-12-18) wait for you in section 4.
 
 We read your factory idea and your chat answers. The videos and the web research were background only. This page has the business items left. Technical items are in [confirm-tech.md](confirm-tech.md).
 
 1. [How we read your answers](#1-how-we-read-your-answers) — please correct any row we read wrong
 2. [Picks you accepted](#2-picks-you-accepted)
 3. [New rules from your picks](#3-new-rules-from-your-picks)
+4. [After-MVP milestone questions](#4-after-mvp-milestone-questions) — open, please answer
 
 To change a decision, reply in chat with the Q number and the new rule.
 
@@ -74,4 +75,40 @@ You chose "accept all picks". Each pick below is now a decision.
 | N4 | The factory stops starting new stories near the daily budget. | Cost | Q27 |
 | N5 | An agent saying "the user said yes" never counts as your yes. Only your own written answer counts. | Communication | Q18 |
 
-Nothing is left for you on this page. Technical items are in [confirm-tech.md](confirm-tech.md).
+## 4. After-MVP milestone questions
+
+You set seven milestones after the MVP, in this order: 2 BMAD v7, 3 OpenCode, 4 Linux, 5 Slack and Telegram, 6 sandbox image, 7 web UI, 8 workflow and gates. We keep your order. Your words, verbatim: [sources/milestone-2-request.md](sources/milestone-2-request.md). Each milestone is one line, so we wrote down what we would build and asked where it was not clear. Each question has our pick. Reply with "accept all picks", or give the Q number and your rule.
+
+More terms used here:
+- **Agent tool** = the program each agent runs in: Claude Code today, OpenCode as a second choice.
+- **Chat channel** = a place outside GitHub where the factory talks with you: Slack or Telegram.
+- **Sandbox** = a closed box the factory runs in, so the agents cannot touch the rest of your computer.
+- **Workflow** = the steps a story goes through: plan, code, test, app validation, review.
+- **Gate** = a point where the work waits for an approval, by you or by a rule.
+
+### 4.1 Questions
+
+| Q | Milestone | Question | Our pick |
+| --- | --- | --- | --- |
+| Q29 | 2 — BMAD v7 | The MVP runs on BMAD v6. Do we keep v6 for products already on it, or support v7 only? | Support both. A product setting picks. New products start on v7. v6 stays until you drop it. |
+| Q30 | 3 — OpenCode | One agent tool for the whole factory, or one per agent role? | One for the whole factory. One per role comes later. |
+| Q31 | 3 — OpenCode | Today you start the factory by asking Claude Code (C5). Do you also start it by asking OpenCode? | Yes. The same factory skill works in both tools. |
+| Q32 | 4 — Linux | On a Mac you watch the agents in iTerm2. Linux has no iTerm2. What do you watch? | A terminal attaches to the agents' sessions. From Milestone 7 the web UI also shows each agent's live screen. |
+| Q33 | 4 — Linux | Which Linux must work? | Ubuntu 24.04 LTS and Debian 12, on Intel and ARM, with or without a desktop. |
+| Q34 | 5 — Slack, Telegram | Today questions come only as GitHub issues (C12). Do you only get notified in the chat channel, or also answer there? | Both. You answer in the chat. The GitHub issue shows the same thread, so GitHub stays the record. PRs and the board stay on GitHub. |
+| Q35 | 5 — Slack, Telegram | Can you turn on more than one chat channel at once? | Yes. Each message goes to every channel you turned on. Your first answer counts. |
+| Q36 | 5 — Slack, Telegram | You chose to be notified only for a decision or a rescue (Q17). Does that rule hold in the chat too? | Yes. Decisions, rescues, finished-feature reports and proposals only. Never status updates. |
+| Q37 | 6 — Sandbox | One sandbox for the whole factory, or one per agent or lab? | One for the whole factory, as you decided on 2026-10-30. One per lab comes later. |
+| Q38 | 6 — Sandbox | Today the agents use every tool you installed on your Mac. In the sandbox they see only the tools in the image. How do you add a tool? | The image has the usual tools for each stack. You make your own image on top of it to add more. |
+| Q39 | 6 — Sandbox | Must the factory always run in the sandbox on Linux? | No. The sandbox is optional, on Linux and on macOS. |
+| Q40 | 7 — Web UI | The PRD says "No custom web UI". What can you do in the web UI? | See status, cost and each agent's live screen. Start, pause, resume, stop. Answer questions. Read the records. Change settings: the change becomes a PR you merge. |
+| Q41 | 7 — Web UI | Can you open the web UI from another computer or your phone? | Only on the same computer, behind a login. You can set up your own tunnel to reach it from far away. One user only. |
+| Q42 | 8 — Workflow and gates | Today the steps and rules are fixed. What can you change? | The story steps (add, remove, reorder, for example a security review). Which gates wait for you. The numbers: cycle cap (now 5), help-step time (now 5 minutes), PR grade rules. |
+| Q43 | 8 — Workflow and gates | Which rules can never be turned off? | No agent merges into main. The dev agent never sees holdout scenarios. The Blueprint and factory rules change only by your merge. The daily budget stop. |
+| Q44 | 8 — Workflow and gates | Today every factory change needs your merge (Q24). Does a workflow or gate change too? | Yes. The setting lives in the product repo and changes by a PR you merge. A change in the web UI opens that PR. |
+| Q45 | 2 — start | The README names "first full run of one Story on a real repo" as the next step. Does Milestone 2 start only after that run passes? | Yes. A full run first, so the next milestones build on a proven factory. |
+| Q47 | Scope | Some items are already decided for "after the MVP": merge to main and production deploy, separate bot and gate GitHub Apps, branch rules. Are they in Milestones 2–8? | No. Only one comes with the sandbox (Milestone 6): the dev agent cannot read holdout files by any means. The rest stays on the later list. |
+
+Q46 (the order) is answered: you set it (C42).
+
+Technical items for Milestones 2–8 are in [confirm-tech.md](confirm-tech.md#after-mvp-milestone-items).

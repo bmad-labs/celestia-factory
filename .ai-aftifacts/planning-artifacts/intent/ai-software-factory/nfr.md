@@ -77,7 +77,31 @@ Sources:
 | NFR-8.5 | Quality: problems the user finds per release, plus defects found within 14 days after merge | Going down each feature | D C13, D Q26 |
 | NFR-8.6 | Do not chase: PR count or speed alone | — | P (RESEARCH) |
 
+## NFR-9 Portability (Milestones 2, 3, 4)
+
+| ID | Requirement | Source |
+| --- | --- | --- |
+| NFR-9.1 | The factory behaves the same on macOS and on Linux: same commands, same records, same rules. | S (CHAT-2 item 3), P (Q32, Q33) |
+| NFR-9.2 | The factory behaves the same in Claude Code and in OpenCode: same rules and guards, same records. | S (CHAT-2 item 2), P |
+| NFR-9.3 | Choosing BMAD v6 or v7 changes only the BMAD skills and the ticket layout, not the factory rules. | S (CHAT-2 item 1), P (Q29) |
+
+## NFR-10 Isolation (Milestones 5, 6, 7)
+
+| ID | Requirement | Source |
+| --- | --- | --- |
+| NFR-10.1 | In the sandbox, the agents cannot read or change files outside the product and the factory's own folders. | S (CHAT-2 item 5), D (PRD NFR-2, 2026-10-30) |
+| NFR-10.2 | In the sandbox, secrets stay out of the agents' reach: the GitHub App key, the model login and the chat channel tokens. | P (T16) |
+| NFR-10.3 | The web UI and the chat channels never show a secret, a login code or a token. | P (PRD NFR-2) |
+
+## NFR-11 Fixed rules under dynamic config (Milestone 8)
+
+| ID | Requirement | Source |
+| --- | --- | --- |
+| NFR-11.1 | No workflow or gate config can turn off NFR-4.1, NFR-4.2, NFR-4.3, NFR-4.4 or NFR-5.3. | P (Q43) |
+| NFR-11.2 | Every config change is a PR the user merges, and every merged change can be undone. | D Q24, P (Q44) |
+
 ## Open items
 
 - Business targets are set (Q26). The daily budget amount is a setting the user fills in (Q27). The maximum number of labs is a setting, default 5 (C36).
-- Technical items still open: runtime, state location, holdout storage ([confirm-tech.md](confirm-tech.md#still-open)).
+- Milestone 1 technical items are answered ([confirm-tech.md](confirm-tech.md)).
+- Milestones 2–8: business items Q29–Q47 ([confirm-po.md](confirm-po.md#4-after-mvp-milestone-questions)), technical items T13–T21 ([confirm-tech.md](confirm-tech.md#after-mvp-milestone-items)).
