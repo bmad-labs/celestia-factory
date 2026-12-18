@@ -334,3 +334,11 @@ verification.
 - VM `tart-box status` after run: `factory-lab is off` (relay on, guest bridge off). Full report:
   `.ai-aftifacts/implementation-artifacts/report-uat-1-19.md`.
 
+## Verification (live UAT, 2026-12-18, run `tests/uat/run/2026-12-18-02/`)
+
+- TC-1.19-03 PASS: guest printed the redacted authorize URL with `open_browser = false`; the User opened
+  it on the host and signed in; the host clipboard watcher sent the copied code through
+  `celestia login --code`; response was `ok`/`CF000`/`state: verified`, `registry/login.json` gone, no
+  diff in listening ports and no Factory listener, no token strings in evidence. VM stopped after run;
+  evidence redacted (`url-out-ok`, `code-back-ok`, `listen-diff-clean`, `no-token-strings`).
+

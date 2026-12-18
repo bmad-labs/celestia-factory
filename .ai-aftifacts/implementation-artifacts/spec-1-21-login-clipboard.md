@@ -390,7 +390,7 @@ Run folder `tests/uat/run/2026-12-17-07/` on VM `factory-lab` (headless); report
 | `TC-1.21-01` | PASS (VM run `2026-12-17-07/`) |
 | `TC-1.21-02` | PASS (VM run `2026-12-17-07/`) |
 | `TC-1.21-03` | PASS (VM run `2026-12-17-07/`) |
-| `TC-1.21-04` | BLOCKED for the User (live Copy code on the User's Mac; DQ-L1/DQ-L2 open) |
+| `TC-1.21-04` | PASS 2026-12-18 live on the User's Mac (run `2026-12-18-01/`; DQ-L1/DQ-L2 recorded in `evidence/tc-1.21-04-shape-notes.md`: code 65–512 ASCII chars, no whitespace; wrong code leaves child running with `CF612` and pending state) |
 
 Final gates on the clean `verify-1-21` tree at `db1d1bd5` / product `309eb44a`: `ruff format --check`
 and `ruff check` exit 0; pytest `7746 passed`; `node --test "installer/**/test_*.mjs"` `37 passed`.
