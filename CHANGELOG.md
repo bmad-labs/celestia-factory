@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/bmad-labs/celestia-factory/compare/v0.1.1...v0.1.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* accept an origin remote that uses an SSH host alias of github.com ([#7](https://github.com/bmad-labs/celestia-factory/issues/7)) ([f1a4d0d](https://github.com/bmad-labs/celestia-factory/commit/f1a4d0d8dacf43ecc4cc06581fe4c7521285f9ce))
+
 ## [0.1.1](https://github.com/bmad-labs/celestia-factory/compare/v0.1.0...v0.1.1) (2026-12-18)
 
 
