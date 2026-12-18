@@ -31,12 +31,13 @@ def open_browser(config_directory: Path) -> bool:
         return True
 
 
-def open_url(url: str, run: Run = subprocess.run) -> None:
-    """Open the authorize URL in the User's browser; a browser that cannot open never fails the command."""
+def open_url(url: str, run: Run = subprocess.run) -> bool:
+    """Open the authorize URL in the User's browser; False when `open` is missing or exits nonzero."""
     try:
-        run([OPEN_COMMAND, url], capture_output=True, check=False)
+        completed = run([OPEN_COMMAND, url], capture_output=True, check=False)
     except OSError:
-        return
+        return False
+    return completed.returncode == 0
 
 
 def auth_summary(response: Response) -> str:

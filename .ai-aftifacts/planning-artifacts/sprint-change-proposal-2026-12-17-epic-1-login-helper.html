@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Story 1.21 login helper — review pack</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1160px; padding: 40px 24px 90px;
+         font: 15.5px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+         color: #1c1c1c; background: #fcfcfb; }
+  header { border-bottom: 2px solid #1c1c1c; padding-bottom: 16px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.015em; }
+  h2 { font-size: 20px; margin: 54px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #ddd; }
+  h3 { font-size: 16.5px; margin: 28px 0 6px; }
+  p { margin: 0 0 12px; }
+  ul, ol { margin: 6px 0 16px; padding-left: 24px; }
+  li { margin-bottom: 6px; }
+  .meta { color: #5d5d5d; font-size: 13.5px; }
+  .badge { display: inline-block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+           padding: 2px 8px; border-radius: 999px; border: 1px solid; margin-left: 8px; vertical-align: 3px; }
+  .badge.done { color: #0a7d32; border-color: #0a7d32; background: #eef7f0; }
+  .badge.open { color: #8a6a00; border-color: #8a6a00; background: #faf5e6; }
+  .badge.need { color: #8a2b00; border-color: #8a2b00; background: #fdf0e8; }
+  .v-ok { color: #0a7d32; font-weight: 600; }
+  .v-watch { color: #8a2b00; font-weight: 600; }
+  ol li .badge { margin-right: 6px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+         font-size: 12.5px; background: #f1f1ee; padding: 1px 4px; border-radius: 4px; }
+  pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px; line-height: 1.45; background: #fff; border: 1px solid #e3e3e0;
+        border-radius: 8px; padding: 14px 16px; overflow-x: auto; margin: 8px 0 14px; }
+  .del { color: #b3122b; }
+  .add { color: #0a7d32; }
+  .chg { color: #7a5800; }
+  .note { color: #6b6b6b; }
+  strong.hl { background: #fbf3cf; padding: 0 2px; }
+  .nav { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; margin: 18px 0 0; }
+  .nav a { color: #1a4f8a; text-decoration: none; }
+  .nav a:hover { text-decoration: underline; }
+  .legend { display: flex; gap: 22px; flex-wrap: wrap; margin: 14px 0 0; font-size: 13px;
+            background: #fff; border: 1px solid #e3e3e0; border-radius: 8px; padding: 10px 14px; }
+  .card { background: #fff; border: 1px solid #e3e3e0; border-radius: 10px; padding: 18px 20px;
+          margin: 16px 0; }
+  .card h3 { margin-top: 0; }
+  .card dl { display: grid; grid-template-columns: 150px 1fr; gap: 4px 14px; margin: 10px 0 0; }
+  .card dt { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #6f6f6f;
+             padding-top: 2px; }
+  .card dd { margin: 0 0 6px; }
+  .card .diagram { margin: 14px 0 0; }
+  .card .pair pre { font-size: 11.5px; padding: 10px 12px; }
+  .review { display: flex; gap: 22px; align-items: center; flex-wrap: wrap;
+            border-top: 1px solid #ececea; margin-top: 14px; padding-top: 11px; font-size: 13px; }
+  .review label { display: flex; gap: 7px; align-items: center; }
+  .review input[type="checkbox"] { width: 15px; height: 15px; accent-color: #0a7d32; }
+  .review select { font: inherit; font-size: 13px; padding: 3px 7px; border: 1px solid #cfcfcb;
+                   border-radius: 6px; background: #fff; }
+  .progress { font-size: 13.5px; color: #4a4a4a; margin: 2px 0 0; }
+  .scroll { overflow-x: auto; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 11px; border-bottom: 1px solid #ececea; }
+  th { background: #f4f4f1; font-size: 11.5px; letter-spacing: .05em; text-transform: uppercase; color: #4a4a4a; }
+  tbody tr:last-child td { border-bottom: none; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 10px 0 20px; }
+  .pair pre { margin: 0; min-width: 0; }
+  .label { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: #6f6f6f;
+           margin: 0 0 5px; }
+  .term { border-bottom: 1px dotted #8a8a8a; cursor: help; position: relative; }
+  .term:hover::after, .term:focus::after {
+    content: attr(data-tip); position: absolute; left: 0; top: 1.55em; z-index: 20;
+    width: max-content; max-width: 330px; white-space: normal;
+    background: #23231f; color: #f6f6f2; font-size: 12.5px; line-height: 1.45;
+    padding: 8px 10px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .term:hover::before, .term:focus::before {
+    content: ""; position: absolute; left: 10px; top: 1.05em; z-index: 21;
+    border: 6px solid transparent; border-bottom-color: #23231f; }
+  table .term:hover::after { left: auto; right: 0; }
+  details { margin: 18px 0; border: 1px solid #e3e3e0; border-radius: 8px; background: #fff; padding: 0 16px; }
+  summary { cursor: pointer; padding: 13px 0; font-weight: 600; font-size: 14px; }
+  details[open] summary { border-bottom: 1px solid #ececea; margin-bottom: 14px; }
+  footer { margin-top: 50px; padding-top: 14px; border-top: 1px solid #ddd; font-size: 12px; color: #777; }
+  @media print { body { background: #fff; } .nav { display: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Story 1.21 login helper — review pack</h1>
+  <p class="meta">Celestia Factory · 2026-12-17 · 13 clauses in 1 recommended batch (options 1 and 3 are in the proposal file) · source tree <code>9e8f2e7b</code></p>
+  <nav class="nav">
+    <a href="#overview">Overview</a>
+    <a href="#purpose">Purpose</a>
+    <a href="#behaviour">Behaviour changes</a>
+    <a href="#documents">Document-only changes</a>
+    <a href="#impact">Impact</a>
+    <a href="#process">Process before and after</a>
+    <a href="#enables">What it enables</a>
+    <a href="#decisions">Decisions</a>
+  </nav>
+  <div class="legend">
+    <span><b class="del">red</b> — before only, removed</span>
+    <span><b class="add">green</b> — after only, added</span>
+    <span><b class="chg">amber</b> — changed in place</span>
+    <span><strong class="hl">highlighted</strong> — the deciding fact</span>
+    <span><span class="badge need">your decision</span> — an item that needs your answer</span>
+    <span><b class="v-ok">green word</b> / <b class="v-watch">amber word</b> — no effect / effect, in the Impact table</span>
+  </div>
+</header>
+
+<h2 id="overview">1. Overview</h2>
+<table>
+  <tbody>
+    <tr><td style="width:170px"><b>Scope</b></td><td><b>13 clauses</b>: 0 intent, 0 PRD, 1 architecture, 7 design contract, 5 detail. <b>0 applied</b>, <b>13 proposed</b>. This is the recommended batch (option 2 plus four detail fixes).</td></tr>
+    <tr><td><b>Reason</b></td><td>Story 1.21 <strong class="hl">cannot be built</strong>. Its config name <code>login_host_command</code> has no contract, and the design leaves 12 gaps (G1-G12). A builder would guess each one.</td></tr>
+    <tr><td><b>Effect on the user's work</b></td><td><span class="v-watch">Choice needed.</span> You pick one of three options. Stories 1.19 and 1.20 are not blocked.</td></tr>
+    <tr><td><b>Status</b></td><td>Recommended batch <span class="badge open">not applied</span> · nothing in the planning documents or the design package has changed.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="purpose">2. Purpose</h2>
+
+<p>The design documents are read as <span class="term" tabindex="0" data-tip="The design package is the build contract. Agents follow it as their task description.">instructions</span> by three readers:</p>
+<ul>
+  <li>the <b>builder Agent</b>, which decides what to write;</li>
+  <li>the <b>leader</b>, which plans the next Story;</li>
+  <li>the <b>tests</b>, which check what a sentence promises.</li>
+</ul>
+
+<p>A wrong sentence causes one of two faults.</p>
+
+<table>
+  <thead><tr><th style="width:220px">Fault</th><th>Consequence</th><th style="width:300px">Example in this batch</th></tr></thead>
+  <tbody>
+    <tr><td><b>A sentence describes work that is not done</b></td>
+        <td>A later reader assumes the work exists, so it is <b>omitted or built twice</b>.</td>
+        <td><code>git.md:26</code> says the Role worktree is added <span class="del">only when absent</span>. <b>Story 1.20 also resets a clean one.</b></td></tr>
+    <tr><td><b>A sentence omits a fact that is needed</b></td>
+        <td>The reader has <b>no answer</b> and must guess. Two readers can <b>guess differently</b>.</td>
+        <td>The spine names <span class="del"><code>login_host_command</code></span>, but <b>no file says its type, default or meaning</b>.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="behaviour">3. Behaviour changes</h2>
+
+<p class="progress">Reviewed <span id="reviewed">0</span> of 2</p>
+
+<div class="card" id="item-31">
+  <h3>3.1 How to close Story 1.21 <span class="badge need">your decision</span> <span class="badge open">clauses A1-A4, E1-E9, H1-H10</span></h3>
+  <dl>
+    <dt>Current</dt><dd>The spine says a host helper runs <span class="chg"><code>login_host_command</code></span>, "default <code>tart-box</code>". <strong class="hl"><code>tart-box</code> has no login command.</strong> It sits in <code>~/bin</code>, outside the repo. Its <code>ssh</code> command does not pass a command to the guest.</dd>
+    <dt>After</dt><dd><b>Option 1 — defer.</b> Tag Story 1.21 <span class="add">[POST-MVP]</span>. Use <code>celestia login --code</code> in the MVP. 4 clauses, 1 of them in the <span class="term" tabindex="0" data-tip="The product requirements document. FR-39 is its login requirement.">PRD</span>.<br>
+      <b>Option 2 — local flag (recommended).</b> Add <span class="add"><code>celestia login --clipboard</code></span>. It runs where <code>celestia</code> runs. No new config key. 9 clauses.<br>
+      <b>Option 3 — host script and wrapper.</b> Keep the config key, add a host script, add an installer step. 10 clauses, one of them outside the repo.</dd>
+    <dt>Reason</dt><dd>Option 2 keeps the PRD promise on the Mac where the MVP runs. <strong class="hl">It needs no script outside the repo and no new config key.</strong> Option 1 is cheaper and also valid. Option 3 serves a VM path that the MVP does not use.</dd>
+    <dt>Observed by</dt><dd><b>You</b>, in the live "Copy code" run. <b>Builder</b>, in the Story 1.21 tests.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before — the code step today</p>
+<pre>1 User clicks Copy code on the page
+2 User opens a terminal
+3 <span class="del">User types: celestia login --code &lt;code&gt;</span>
+4 Runner checks claude auth status
+5 start continues</pre>
+      </div>
+      <div>
+        <p class="label">After — option 2</p>
+<pre>1 User clicks Copy code on the page
+2 <span class="add">Helper sees a new clipboard value</span>
+3 <span class="add">Helper sends it: control.login code</span>
+4 Runner checks claude auth status
+5 start continues</pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="31-done"> Reviewed</label>
+    <label>Decision
+      <select data-key="31-decision">
+        <option value="not decided">not decided</option>
+        <option value="accept">accept option 2</option>
+        <option value="reject">choose option 1 or 3</option>
+        <option value="discuss">discuss</option>
+      </select>
+    </label>
+  </div>
+</div>
+
+<div class="card" id="item-32">
+  <h3>3.2 A rejected code stops the helper <span class="badge need">your decision</span> <span class="badge open">clause E2</span></h3>
+  <dl>
+    <dt>Current</dt><dd>Story 1.21 AC 3 says: on a rejected code the helper <span class="del">keeps waiting</span>.</dd>
+    <dt>After</dt><dd>On a rejected code (<code>CF612</code>) the helper <span class="add">stops and says: run <code>celestia login --clipboard</code> again</span>. It still keeps waiting for a clipboard value that is not a code.</dd>
+    <dt>Reason</dt><dd>The runner waits for the login child to end, then answers <code>CF612</code>, and <code>login.json</code> stays pending (<code>login_coordinator.py:133-139</code>). <strong class="hl">A second code may go to a child that has ended.</strong> Nobody has checked whether Claude Code 2.1.308 ends the child on a wrong code. Stopping is safe in both cases.</dd>
+    <dt>Observed by</dt><dd><b>You</b>, if you type a wrong code in the live run. <b>Builder</b>, in a test with a stand-in runner.</dd>
+  </dl>
+  <div class="diagram">
+    <div class="pair">
+      <div>
+        <p class="label">Before</p>
+<pre>1 Helper sends the code
+2 Runner waits for the child to end
+3 Runner answers CF612
+4 <span class="del">Helper keeps waiting</span>
+5 <span class="del">Next code goes to an ended child</span>
+6 <span class="del">CHILD_GONE or CF612 until the deadline</span></pre>
+      </div>
+      <div>
+        <p class="label">After</p>
+<pre>1 Helper sends the code
+2 Runner waits for the child to end
+3 Runner answers CF612
+4 <span class="add">Helper stops</span>
+5 <span class="add">Helper says: run the command again</span>
+6 <span class="add">User starts a new login</span></pre>
+      </div>
+    </div>
+  </div>
+  <div class="review">
+    <label><input type="checkbox" data-key="32-done"> Reviewed</label>
+    <label>Decision
+      <select data-key="32-decision">
+        <option value="not decided">not decided</option>
+        <option value="accept">accept (stop)</option>
+        <option value="reject">reject (keep waiting)</option>
+        <option value="discuss">discuss</option>
+      </select>
+    </label>
+  </div>
+</div>
+
+<h2 id="documents">4. Document-only changes</h2>
+
+<p>5 clauses: D1-D4 and E9. They correct text to match code and approved Stories. <b>No decision is needed from you in this section.</b> The leader decides them.</p>
+
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Stated before</th><th>Actual</th><th>Effect if unchanged</th></tr></thead>
+  <tbody>
+    <tr><td>D1</td><td><code>designs/04-egress-api/git.md:26</code><br>Role worktree row</td>
+        <td><span class="del">only when absent</span></td>
+        <td><span class="add">reset to <code>origin/staging</code> when clean and held by it; else left, health problem opens</span></td>
+        <td>A reader <b>doubts the Story 1.20 reset</b>. Boundary: <code>epics.md:844-856</code> already approves the behaviour.</td></tr>
+    <tr><td>D2</td><td><code>designs/01-project-structure/modules.md:41</code><br><code>StartFactoryUseCase</code> row</td>
+        <td><span class="del">(no health key)</span></td>
+        <td><span class="add">names <code>worktree-stale:&lt;role&gt;</code></span></td>
+        <td>The key is in <b>no design file</b>. Boundary: <code>epics.md:849-856</code> names it; code <code>start_factory_usecase.py:73</code>.</td></tr>
+    <tr><td>D3</td><td><code>designs/01-project-structure/shared-domain.md:149</code><br>outside-call table</td>
+        <td><span class="del">no <code>ClaudeAuthApi</code> row</span></td>
+        <td><span class="add">row with 4 methods</span></td>
+        <td>The table is <b>not the full list</b> of outside calls. Boundary: the interface exists at <code>claude_auth_api.py:36</code>.</td></tr>
+    <tr><td>D4</td><td><code>designs/04-egress-api/claude-cli.md:68-74</code><br>"Other calls" table</td>
+        <td><span class="del">no <code>auth status</code> or <code>auth login</code> row</span></td>
+        <td><span class="add">two rows</span></td>
+        <td>The table is <b>not the full list</b> of <code>claude</code> calls. Boundary: AD-25 already decides both calls.</td></tr>
+    <tr><td>E9</td><td><code>designs/01-project-structure/configuration.md:28</code><br><code>open_browser</code> row</td>
+        <td><code>celestia login</code> opens the URL</td>
+        <td><span class="add">the <code>--clipboard</code> flag opens it once, with no second open</span></td>
+        <td>A builder could <b>open the browser twice</b>. Boundary: the row already says <code>celestia login</code> opens the URL.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="impact">5. Impact</h2>
+
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:200px">Area</th><th>Impact</th></tr></thead>
+  <tbody>
+    <tr><td>User's work</td><td><span class="v-watch">Option 2 adds one flag.</span> You click Copy code once. In a VM you still run <code>celestia login --code</code>. Option 1 keeps the paste step.</td></tr>
+    <tr><td>Intent and PRD</td><td><b class="v-ok">No clause</b> in option 2. The intent has no text on login. <code>prd.md:179</code> stays true. Option 1 adds one PRD clause (A3).</td></tr>
+    <tr><td>Architecture</td><td><span class="v-watch">1 clause.</span> AD-25, last bullet (<code>ARCHITECTURE-SPINE.md:610</code>), drops <code>login_host_command</code> and <code>tart-box</code>.</td></tr>
+    <tr><td>Agent behaviour</td><td><b class="v-ok">No change.</b> No Agent calls <code>control.login</code> (<code>CF201</code>).</td></tr>
+    <tr><td>Stored data</td><td><b class="v-ok">No change.</b> No new file, no new config key. The clipboard value is never logged or stored.</td></tr>
+    <tr><td>Rollback</td><td><b class="v-ok">One commit.</b> It reverts every document clause.</td></tr>
+    <tr><td>If not applied</td><td><span class="v-watch">Story 1.21 stays blocked.</span> Epic 1 does not close. The four detail gaps stay in the design package.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="process">6. Process before and after</h2>
+
+<h3>6.1 Login on the User's Mac</h3>
+<p>Two complete diagrams. The left one is the flow as it stands. The right one is the flow after option 2. Both show all 6 steps. Colour marks the difference.</p>
+<div class="pair">
+  <div><p class="label">Before</p>
+<pre>1 User runs: celestia start
+  -> CF612 + authorize URL
+2 URL opens in the browser
+  (celestia login, open_browser)
+3 User signs in, clicks Copy code
+4 <span class="del">User runs: celestia login --code CODE</span>
+  -> control.login code
+5 Runner: claude auth status
+  -> logged in, state cleared
+6 start continues</pre></div>
+  <div><p class="label">After (option 2)</p>
+<pre>1 User runs: celestia start
+  -> CF612 + authorize URL
+2 URL opens in the browser
+  (celestia login --clipboard, once)
+3 User signs in, clicks Copy code
+4 <span class="add">Helper reads the clipboard</span>
+  <span class="add">-> control.login code (once)</span>
+5 Runner: claude auth status
+  -> logged in, state cleared
+6 start continues</pre></div>
+</div>
+
+<h3>6.2 How the batch is applied</h3>
+<pre>PROPOSAL          USER APPROVAL     EDIT SOURCES        REGENERATE        VERIFY            COMMIT
+13 clauses ─────▶ option 1, 2    ─▶ spine, epics.md,  ─▶ none: no touched ─▶ grep the retired ─▶ 1 commit,
+with before/      or 3                designs (7 files)   file is generated   name                then Story 1.21
+after + reason                                                                login_host_command  builds</pre>
+
+<h2 id="enables">7. What it enables</h2>
+<div class="scroll">
+<table>
+  <thead><tr><th>Story</th><th>Requires</th><th>Without the clause</th></tr></thead>
+  <tbody>
+    <tr><td><b>1.21</b> The host helper completes the login</td><td>Clauses E1-E9</td><td><strong class="hl">The builder guesses 12 contract points</strong> (G1-G12). Two builders can guess differently.</td></tr>
+    <tr><td><b>1.20</b> Role worktrees follow staging</td><td>Clauses D1, D2</td><td>The egress table says "only when absent". <b>A review can call the reset a defect.</b></td></tr>
+    <tr><td><b>1.19</b> Log in before start</td><td>Clauses D3, D4</td><td>Two outside calls have <b>no design row</b>. A smoke test cannot check them against the design.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="decisions">8. Decisions</h2>
+<ol>
+  <li><span class="badge need">decision</span> <b>How do we close Story 1.21?</b> (1) Defer it to <span class="term" tabindex="0" data-tip="Decided, but not built in the first version. A [POST-MVP] rule is not built.">post-MVP</span>; the MVP uses <code>celestia login --code</code>. (2) Build <code>celestia login --clipboard</code>, local only. (3) Build a host script with a wrapper for VMs. <b>I would pick 2.</b></li>
+  <li><span class="badge need">decision</span> <b>Does the helper stop on a rejected code?</b> (a) Stop and say so. (b) Keep waiting, as the Story says. Applies to options 2 and 3. <b>I would pick (a).</b></li>
+</ol>
+
+<p>Open items for your live run on the Mac, not decisions: DQ-L1 — the real shape of the code Claude Code 2.1.308 shows. DQ-L2 — whether Claude Code ends its login child on a wrong code. Nobody measured them: that needs a real login.</p>
+
+<h2 id="appendix">Appendix — full clause list</h2>
+<details>
+<summary>13 clauses (recommended batch) with path, line, before, after, change and reason</summary>
+<div class="scroll">
+<table>
+  <thead><tr><th>#</th><th>Where</th><th>Before</th><th>After</th><th>Change</th><th>Reason</th></tr></thead>
+  <tbody>
+    <tr><td>E1</td><td><code>ARCHITECTURE-SPINE.md:610</code> — AD-25 last bullet · tier architecture</td>
+        <td><span class="del">host helper (<code>login_host_command</code>, default <code>tart-box</code>)</span></td>
+        <td><span class="add"><code>celestia login --clipboard</code> is the helper; VM relay is post-MVP</span></td>
+        <td>Replace the bullet</td><td><strong class="hl">Default depends on a script outside the repo.</strong></td></tr>
+    <tr><td>E2</td><td><code>epics.md:858-877</code> — Story 1.21 ACs · tier design contract</td>
+        <td><span class="del">configured <code>login_host_command</code>; rejected code keeps waiting</span></td>
+        <td><span class="add">flag <code>--clipboard</code>; rejected code stops; login end stops</span></td>
+        <td>Rewrite ACs 1, 3, 4</td><td>Closes G1, G8, G9, G12.</td></tr>
+    <tr><td>E3</td><td><code>designs/README.md:155</code> — canon User CLI row · tier design contract</td>
+        <td><code>celestia login [--code &lt;code&gt;] [--cancel]</code></td>
+        <td><span class="add"><code>[--code &lt;code&gt; | --clipboard]</code></span></td>
+        <td>Add the flag</td><td>Closes G3.</td></tr>
+    <tr><td>E4</td><td><code>designs/01-project-structure/README.md:145</code> — CLI process row · tier design contract</td>
+        <td><code>auth</code> (<code>auth.status</code> only)</td>
+        <td><span class="add">plus <code>WaitForLoginCodeUseCase</code></span></td>
+        <td>Add the use case</td><td>Closes G3.</td></tr>
+    <tr><td>E5</td><td><code>designs/01-project-structure/shared-domain.md:69</code> — Pure rules · tier design contract</td>
+        <td><span class="del">no code-shape rule</span></td>
+        <td><span class="add"><code>login_code_shape</code>: one token, 1-512 characters, no whitespace</span></td>
+        <td>Add a row</td><td>Closes G6 with a loose rule. <strong class="hl">The real format is unmeasured.</strong></td></tr>
+    <tr><td>E6</td><td><code>designs/01-project-structure/shared-domain.md:149</code> — outside calls · tier design contract</td>
+        <td><span class="del">no clipboard port</span></td>
+        <td><span class="add"><code>ClipboardApi</code> / <code>MacosClipboardApi</code></span></td>
+        <td>Add a row</td><td>Closes G7.</td></tr>
+    <tr><td>E7</td><td><code>designs/04-egress-api/macos-host.md:53</code> — new Clipboard section · tier design contract</td>
+        <td><span class="del">no clipboard call</span></td>
+        <td><span class="add"><code>pbpaste</code>, 1 s poll, baseline ignored, send once</span></td>
+        <td>Add a section</td><td>Closes G7: "once" has a read rule.</td></tr>
+    <tr><td>E8</td><td><code>designs/01-project-structure/modules.md:63</code>, after <code>:71</code> — auth module · tier design contract</td>
+        <td><span class="del">no helper use case</span></td>
+        <td><span class="add"><code>WaitForLoginCodeUseCase</code>; output lines; stop rules</span></td>
+        <td>Add a row</td><td>Closes G3, G8, G11.</td></tr>
+    <tr><td>E9</td><td><code>designs/01-project-structure/configuration.md:28</code> — <code>open_browser</code> · tier detail</td>
+        <td><code>celestia login</code> opens the URL</td>
+        <td><span class="add">the flag opens it once</span></td>
+        <td>Add a clause</td><td>Closes G10. Boundary: the row already states the open.</td></tr>
+    <tr><td>D1</td><td><code>designs/04-egress-api/git.md:26</code> — Role worktree · tier detail</td>
+        <td><span class="del">only when absent</span></td>
+        <td><span class="add">reset when clean and held by <code>origin/staging</code></span></td>
+        <td>Reword the row</td><td>Boundary: <code>epics.md:844-856</code>. True also after the squash-merge fix.</td></tr>
+    <tr><td>D2</td><td><code>designs/01-project-structure/modules.md:41</code> — <code>StartFactoryUseCase</code> · tier detail</td>
+        <td><span class="del">no health key</span></td>
+        <td><span class="add"><code>worktree-stale:&lt;role&gt;</code></span></td>
+        <td>Add a clause</td><td>Boundary: <code>epics.md:849-856</code>.</td></tr>
+    <tr><td>D3</td><td><code>designs/01-project-structure/shared-domain.md:149</code> — outside calls · tier detail</td>
+        <td><span class="del">no <code>ClaudeAuthApi</code> row</span></td>
+        <td><span class="add">row added</span></td>
+        <td>Add a row</td><td>Boundary: <code>claude_auth_api.py:36</code>.</td></tr>
+    <tr><td>D4</td><td><code>designs/04-egress-api/claude-cli.md:68-74</code> — Other calls · tier detail</td>
+        <td><span class="del">no auth rows</span></td>
+        <td><span class="add">two rows</span></td>
+        <td>Add two rows</td><td>Boundary: AD-25 already decides both calls.</td></tr>
+  </tbody>
+</table>
+</div>
+</details>
+
+<footer>Sources: <code>sprint-change-proposal-2026-12-17-epic-1-login-helper.md</code>, <code>plan-epic-1-close.md:114-129</code>, <code>~/bin/tart-box</code> (read only), <code>PRD</code> FR-39. Colour marks the difference; layout is unchanged. Diagram medium: ASCII in <code>&lt;pre&gt;</code>, because the running model is not Opus 5.5.</footer>
+
+<script>
+(function () {
+  var KEY = 'review-pack-celestia-factory-login-helper-2026-12-17';
+  var state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { state = {}; }
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.review input[type="checkbox"]'));
+  var selects = Array.prototype.slice.call(document.querySelectorAll('.review select'));
+  var counter = document.getElementById('reviewed');
+  function refresh() { if (counter) counter.textContent = boxes.filter(function (b) { return b.checked; }).length; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} refresh(); }
+  boxes.forEach(function (b) {
+    b.checked = !!state[b.dataset.key];
+    b.addEventListener('change', function () { state[b.dataset.key] = b.checked; save(); });
+  });
+  selects.forEach(function (s) {
+    if (state[s.dataset.key]) s.value = state[s.dataset.key];
+    s.addEventListener('change', function () { state[s.dataset.key] = s.value; save(); });
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>

@@ -71,6 +71,8 @@ Entries of sessions the runner did not start (the User's own) are ignored.
 | --- | --- | --- | --- |
 | Version check | `~/.celestia/tools/claude/<pin>/claude --version`, 10 s timeout | `StartFactoryUseCase`, before every launch | first word must equal the pin; a missing binary, a failure or a timeout also gives `CF605` |
 | Smoke test | `celestia smoke-test` runs `tools/smoke_wake.py` and the guard tests against a scratch session | upgrade, `control.start` on a new version | pass or fail (`CF606`) |
+| Auth status | `<claude> auth status --json`, 10 s timeout, `CLAUDE_CONFIG_DIR` = the Factory config folder | `LoginCoordinator`, `ReadAuthStatusUseCase`, before every launch | `loggedIn` (bool, required), `authMethod` (string) |
+| Auth login | `<claude> auth login` on a PTY, same config folder; one child at a time; the first `https://claude.com/cai/oauth/authorize` line is the URL; the code goes to its stdin | `LoginCoordinator` (`control.login start`, `code`) | the URL line; exit when the credential is saved or refused |
 | Transcript slice | reads `<CLAUDE_CONFIG_DIR>/projects/<cwd-slug>/<session>.jsonl` as a file | `ReadSessionLogUseCase` | `timestamp`, `type`, `compact_boundary` (AD-5) |
 
 ## Answer handling

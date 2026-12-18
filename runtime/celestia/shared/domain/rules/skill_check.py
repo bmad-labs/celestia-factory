@@ -92,9 +92,14 @@ def not_pushed_message(needs: Iterable[SkillNeed], product: Path) -> str:
     )
 
 
-def role_skill_message(needs: Iterable[SkillNeed], worktree: Path) -> str:
-    """One sentence for a Role worktree that is behind `origin/staging` and lacks a declared skill."""
+def role_skill_message(needs: Iterable[SkillNeed], worktree: Path, stale_note: str | None = None) -> str:
+    """One sentence for a Role worktree that lacks a declared skill.
+
+    `stale_note` is why the start did not move the worktree to `origin/staging`, with its remedy.
+    """
     named = _join(_distinct([_need_text(need) for need in needs]))
+    if stale_note is not None:
+        return f"The {worktree.name} worktree at {worktree} is missing {named}. {stale_note}"
     return (
         f"The {worktree.name} worktree at {worktree} is missing {named}; push or discard its work so it "
         "can follow origin/staging, then start again"

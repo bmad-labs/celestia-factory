@@ -54,9 +54,9 @@ development_status:
   1-16-status-in-plain-words: done
   1-17-locked-runtime-deploy-and-profile-restart-limits: done
   1-18-claude-code-pin-and-smoke-test: done
-  1-19-claude-login-before-the-factory-starts: in-progress
-  1-20-shared-role-worktrees-follow-staging: backlog
-  1-21-host-login-without-a-file: backlog
+  1-19-claude-login-before-the-factory-starts: done
+  1-20-shared-role-worktrees-follow-staging: done
+  1-21-host-login-without-a-file: done
   epic-1-retrospective: done
 
   epic-2: done
@@ -199,6 +199,14 @@ action_items:
   - id: RETRO-1-08
     summary: Pin pytest, ruff and jsonschema versions in the test commands
     status: done
+  - id: RETRO-1-09
+    summary: Add the four close-out harness facts to AGENTS.md section 9 (VM fetch, stop reload, keychain HOME, browser code/auto-send)
+    status: done
+    ref: ".ai-aftifacts/implementation-artifacts/epic-1-retro-2026-12-18.md"
+  - id: RETRO-1-10
+    summary: Set tracker epic-1 done and close the spec frontmatter bookkeeping
+    status: done
+    ref: ".ai-aftifacts/implementation-artifacts/epic-1-retro-2026-12-18.md"
   - id: RETRO-2-01
     summary: TC-2.3-04, its evidence and the story spec answer CF102 for an 
       unknown record name

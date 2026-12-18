@@ -89,6 +89,11 @@ class ErrorCode(Enum):
         Status.REFUSED,
         "This path is outside your worktree; write only inside the worktree the runner gave you",
     )
+    LOGIN_FILE_DENIED = (
+        "CF211",
+        Status.REFUSED,
+        "The Claude Code login file belongs to the User; no session may read it",
+    )
     LOCK_TIMEOUT = (
         "CF301",
         Status.FAILED,

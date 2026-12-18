@@ -277,6 +277,19 @@ def test_should_name_the_worktree_when_a_role_worktree_lacks_a_declared_skill():
     assert "push or discard" in message
 
 
+def test_should_say_why_the_worktree_was_not_moved_when_a_stale_note_is_given():
+    # Arrange
+    needs = (SkillNeed("factory-po", "bmad-spec", None),)
+    note = "It holds 1 uncommitted change. Commit it, then start again."
+    target = role_skill_message
+
+    # Act
+    message = target(needs, Path("/home/work/po"), note)
+
+    # Assert
+    assert message == f"The po worktree at /home/work/po is missing bmad-spec. {note}"
+
+
 def test_should_pin_the_shipped_role_declarations_when_the_skills_are_read():
     # Arrange
     skills = Path(__file__).resolve().parents[5] / "skills"

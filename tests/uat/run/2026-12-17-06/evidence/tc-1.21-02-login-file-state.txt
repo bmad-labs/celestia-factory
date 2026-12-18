@@ -1,0 +1,3 @@
+state=pending
+keys=['deadline', 'started_at', 'state', 'url']
+has_authorize_url=True

@@ -863,17 +863,27 @@ So that I click Copy code once and the Factory continues, with no file to edit.
 
 **Acceptance Criteria:**
 
-**Given** a pending login and a configured `login_host_command`
-**Then** the helper reads the URL with `control.login`, opens it on the host, and waits
+**Given** `celestia login --clipboard` and Claude Code is not logged in
+**Then** it starts or reads the login, opens the URL once (as `celestia login` does; `open_browser` applies), and waits
 
 **Given** the User clicks Copy code on the page
-**Then** the helper reads the clipboard once, sends a code-shaped value through `control.login code`, verifies `claude auth status`, and reports logged in
+**Then** the helper reads a new clipboard value once, sends a code-shaped value through `control.login code`, verifies `claude auth status`, and reports logged in
 
-**Given** a clipboard value that is not code-shaped, or a rejected code
+**Given** a clipboard value that is not code-shaped
 **Then** the helper sends nothing, keeps waiting, and says so in plain words
 
-**Given** no helper is configured, or `celestia login --code <code>` is used
-**Then** the flow works without a clipboard and without a file
+**Given** Claude Code rejects the code (`CF612`)
+**Then** the helper stops and says: run `celestia login --clipboard` again
+
+**Given** the login ends (state `none` or `verified`)
+**Then** the helper stops
+
+**Given** any run of the helper, by the User or by the User's assistant session in the background
+**Then** its stdout, stderr, exit message and logs never hold the clipboard value or the code, and the starter learns only the outcome (`logged in`, `not a code; still waiting`, `rejected; run it again`, `login ended`)
+**And** a Factory Agent that calls it gets `CF201`
+
+**Given** `--clipboard` is not used, or the Factory runs in a VM or container
+**Then** `celestia login --code <code>` works without a clipboard and without a file
 
 ## Epic 2: Agents work as a team and ask the User only when needed
 

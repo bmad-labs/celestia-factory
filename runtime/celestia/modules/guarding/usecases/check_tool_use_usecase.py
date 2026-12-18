@@ -1,9 +1,10 @@
 from celestia.modules.guarding.models.requests.check_tool_use_request import CheckToolUseRequest
 from celestia.modules.guarding.models.responses.hook_decision_response import HookDecisionResponse
 from celestia.modules.guarding.write_guard import WriteGuard
-from celestia.shared.domain.constants.alerts import RULE_GH_WRITE, RULE_HOLDOUT_READ
+from celestia.shared.domain.constants.alerts import RULE_GH_WRITE, RULE_HOLDOUT_READ, RULE_PROTECTED_PATH
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.gh_write_command import GhCommand, gh_command
+from celestia.shared.domain.rules.render_settings import LOGIN_FILE
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -13,8 +14,8 @@ PANE_QUESTION_TOOL = "AskUserQuestion"
 
 class CheckToolUseUseCase:
     """`PreToolUse`: deny a Protected write (CF202), a holdout read (CF203), a `gh` write (CF204), an
-    unreadable command (CF209), a write outside the worktree (CF210) and a pane question (CF208), and
-    report every deny but the unreadable command and the pane question.
+    unreadable command (CF209), a write outside the worktree (CF210), any use of the login file (CF211)
+    and a pane question (CF208), and report every deny but the unreadable command and the pane question.
 
     The decision comes from local data only, so a runner that is down changes no answer; its alert goes
     to `spool/hooks.jsonl` for the next start (AD-9, AD-10, D12, D13). An unreadable command writes no
@@ -29,6 +30,10 @@ class CheckToolUseUseCase:
         if request.tool_name == PANE_QUESTION_TOOL:
             # Before the write and holdout branches: a question is refused for every Role and path.
             return HookDecisionResponse.denied(ErrorCode.PANE_QUESTION_DENIED)
+        if request.names_login_file():
+            # For every Role and tool: the file holds the sign-in URL of the User's login (AD-25).
+            self._guard.report(request, RULE_PROTECTED_PATH, LOGIN_FILE)
+            return HookDecisionResponse.denied(ErrorCode.LOGIN_FILE_DENIED)
         if request.is_write:
             try:
                 refused = self._guard.verdict(request)
