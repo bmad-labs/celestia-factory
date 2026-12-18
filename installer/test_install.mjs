@@ -15,6 +15,7 @@ import {
   askPresetOn,
   findExecutable,
   install,
+  mainBranchProblem,
   mergeGuardHook,
   repoSlug,
   resolveSshAlias,
@@ -97,7 +98,7 @@ test("should copy the 4 trees, write config and print the iTerm2 advice when ins
   }
   assert.equal(
     read(inTarget(".github", "workflows", "factory-quality.yml")),
-    read(PACKAGE_ROOT, "workflows", "factory-quality.yml"),
+    read(PACKAGE_ROOT, "workflows", "factory-quality.yml").replaceAll("__MAIN_BRANCH__", "main"),
   );
   assert.equal(
     read(inTarget("_bmad", "custom", "bmad-build-auto.toml")),
@@ -294,6 +295,181 @@ test("should name the valid presets, copy nothing and exit 2 with CF101 when --s
   assert.deepEqual(listFiles(targetRoot), []);
 });
 
+const WORKFLOW = [".github", "workflows", "factory-quality.yml"];
+
+test("should name the branch in the workflow and factory.toml when --main-branch is given", async () => {
+  // Arrange
+  const target = install;
+
+  // Act
+  const exitCode = await target(options({ mainBranch: "idea/x" }));
+
+  // Assert
+  assert.equal(exitCode, 0);
+  const workflow = read(inTarget(...WORKFLOW));
+  assert.match(workflow, /branches: \["idea\/x", staging\]/);
+  assert.match(workflow, /git merge-base origin\/idea\/x HEAD/);
+  assert.doesNotMatch(workflow, /__MAIN_BRANCH__|origin\/main\b|"main"/);
+  assert.match(read(inTarget(...FACTORY_TOML)), /^main_branch = "idea\/x" +# /m);
+});
+
+test("should name main in the workflow and factory.toml when no branch is given", async () => {
+  // Arrange
+  const target = install;
+
+  // Act
+  const exitCode = await target(options());
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.match(read(inTarget(...WORKFLOW)), /branches: \["main", staging\]/);
+  assert.match(read(inTarget(...FACTORY_TOML)), /^main_branch = "main" +# /m);
+});
+
+test("should keep factory.toml and use its main_branch in the workflow when installing again", async () => {
+  // Arrange
+  await install(options({ mainBranch: "idea/x" }));
+  printed = [];
+  const target = install;
+
+  // Act
+  const exitCode = await target(options());
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.match(read(inTarget(...WORKFLOW)), /branches: \["idea\/x", staging\]/);
+  assert.match(read(inTarget(...FACTORY_TOML)), /^main_branch = "idea\/x"/m);
+});
+
+test("should copy nothing and exit 2 naming both branches when --main-branch differs from factory.toml", async () => {
+  // Arrange
+  await install(options());
+  const cliApp = inTarget(".factory-runtime", "celestia", "apps", "cli_app.py");
+  fs.writeFileSync(cliApp, "# changed\n");
+  const workflow = read(inTarget(...WORKFLOW));
+  printed = [];
+  const target = install;
+
+  // Act
+  const exitCode = await target(options({ mainBranch: "idea/x" }));
+
+  // Assert
+  assert.equal(exitCode, 2);
+  assert.ok(
+    printed.some(
+      (line) =>
+        line.startsWith('CF101: --main-branch "idea/x" differs from main_branch "main" in factory.toml') &&
+        line.includes("change main_branch in factory.toml first"),
+    ),
+  );
+  assert.equal(read(inTarget(...WORKFLOW)), workflow);
+  assert.equal(read(cliApp), "# changed\n");
+});
+
+test("should copy nothing and exit 2 with CF608 when factory.toml sets a Factory branch as main_branch", async () => {
+  // Arrange
+  await install(options());
+  const factoryToml = inTarget(...FACTORY_TOML);
+  fs.writeFileSync(factoryToml, read(factoryToml).replace(/^main_branch = "main"/m, 'main_branch = "staging"'));
+  const workflow = read(inTarget(...WORKFLOW));
+  printed = [];
+  const target = install;
+
+  // Act
+  const exitCode = await target(options());
+
+  // Assert
+  assert.equal(exitCode, 2);
+  assert.ok(printed.some((line) => line.startsWith('CF608: factory.toml: main_branch: "staging" is a Factory branch')));
+  assert.equal(read(inTarget(...WORKFLOW)), workflow);
+});
+
+for (const line of ["main_branch = 'idea/x'", '  main_branch = "idea/x"']) {
+  test(`should name the branch in the workflow when factory.toml holds ${line}`, async () => {
+    // Arrange
+    await install(options());
+    const factoryToml = inTarget(...FACTORY_TOML);
+    fs.writeFileSync(factoryToml, read(factoryToml).replace(/^main_branch = "main"/m, line));
+    const target = install;
+
+    // Act
+    const exitCode = await target(options());
+
+    // Assert
+    assert.equal(exitCode, 0);
+    assert.match(read(inTarget(...WORKFLOW)), /branches: \["idea\/x", staging\]/);
+  });
+}
+
+for (const name of [
+  "",
+  "-x",
+  "a..b",
+  "a b",
+  "a//b",
+  "/a",
+  "a/",
+  ".hidden",
+  "a/.b",
+  "a.",
+  "a.lock",
+  "a.lock/b",
+  "a~1",
+  "a:b",
+  "a@{1}",
+  "HEAD",
+  "head",
+  "HEAD/x",
+  "staging",
+  "Staging",
+  "staging/x",
+  "factory/state",
+  "Factory/State",
+  "factory/state/x",
+  "factory",
+  "story",
+  "story/1-2-a",
+  "setup",
+  "setup/a",
+  "plan",
+  "plan/a",
+  "PLAN/x",
+  "retro",
+  "retro/a",
+  "blueprint",
+  "blueprint/a",
+  "proposal",
+  "proposal/a",
+  "wiki",
+  "wiki/2026-12-18",
+]) {
+  test(`should copy nothing and exit 2 with CF101 when --main-branch is "${name}"`, async () => {
+    // Arrange
+    const target = install;
+
+    // Act
+    const exitCode = await target(options({ mainBranch: name }));
+
+    // Assert
+    assert.equal(exitCode, 2);
+    assert.ok(printed.some((line) => line.startsWith("CF101: --main-branch: ")));
+    assert.deepEqual(listFiles(targetRoot), []);
+  });
+}
+
+for (const name of ["main", "idea/x", "Main", "planning", "factory-x", "stagingx"]) {
+  test(`should accept "${name}" as the main branch`, () => {
+    // Arrange
+    const target = mainBranchProblem;
+
+    // Act
+    const problem = target(name);
+
+    // Assert
+    assert.equal(problem, null);
+  });
+}
+
 test("should print the usage line and exit 2 with CF101 when the command is unknown", () => {
   // Arrange
   const argv = [CLI, "foo"];
@@ -408,6 +584,7 @@ for (const [condition, spawnResult] of [
 for (const [argv, expected] of [
   [["install", "--stack", "rust"], /node, python, go, other/],
   [["install", "--stak", "x"], /Usage: npx celestia-factory install/],
+  [["install", "--main-branch", "staging"], /--main-branch: "staging" is a Factory branch/],
 ]) {
   test(`should exit 2 with CF101 and copy nothing when the CLI gets ${argv.join(" ")}`, () => {
     // Arrange

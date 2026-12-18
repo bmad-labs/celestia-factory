@@ -1,10 +1,11 @@
 # AD-18, NFR-5: the Quality Contract runs on every PR SHA and on every push to `staging`. This file is
 # Protected, and it reaches a product's `main` only through the Setup PR the User merges (AD-23 Setup row).
+# The installer writes the product's `main_branch` setting in place of the placeholder below.
 name: factory-quality
 
 on:
   pull_request:
-    branches: [main, staging]
+    branches: ["__MAIN_BRANCH__", staging]
   push:
     branches: [staging]
 
@@ -36,8 +37,8 @@ jobs:
               && git cat-file -e "$before^{commit}" 2>/dev/null \
               && git merge-base --is-ancestor "$before" HEAD; then
               echo "MERGE_BASE=$before" >> "$GITHUB_ENV"
-            elif ! merge_base="$(git merge-base origin/main HEAD)"; then
-              echo "::error::factory-quality: no merge base between origin/main and HEAD"
+            elif ! merge_base="$(git merge-base origin/__MAIN_BRANCH__ HEAD)"; then
+              echo "::error::factory-quality: no merge base between origin/__MAIN_BRANCH__ and HEAD"
               exit 1
             else
               echo "MERGE_BASE=$merge_base" >> "$GITHUB_ENV"

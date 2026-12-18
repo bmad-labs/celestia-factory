@@ -41,10 +41,8 @@ from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import (
     IMPLEMENTATION_ARTIFACTS,
-    MAIN_BRANCH,
     PLAN_BRANCH_PREFIX,
     PLANNING_ARTIFACTS,
-    REMOTE_MAIN_BRANCH,
     REMOTE_STAGING_BRANCH,
     RETRO_BRANCH_PREFIX,
     STAGING_BRANCH,
@@ -149,6 +147,7 @@ from celestia.shared.domain.rules.story_spec import spec_paths, spec_status
 from celestia.shared.domain.rules.story_worktree import branch_is_ours, story_worktree
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import PullRequestState
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.shared.domain.types.session_verdict import EndReason
 from celestia.utils.error_codes import ErrorCode, Status
 from celestia.utils.factory_error import FactoryError
@@ -284,6 +283,8 @@ class ExecuteRequestUseCase:
         health: HealthProblemRepository,
         worktrees: RefreshWorktreesUseCase,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        *,
+        main_branch: MainBranch,
     ) -> None:
         self._github = github
         self._git = git
@@ -303,6 +304,7 @@ class ExecuteRequestUseCase:
         self._health = health
         self._worktrees = worktrees
         self._now = now
+        self._main_branch = main_branch
 
     def execute(self, request: ExecuteRequestRequest) -> RequestPresenter:
         self._check_caller(request)
@@ -427,15 +429,15 @@ class ExecuteRequestUseCase:
         a retry with a new request id runs it again.
         """
         self._bus.execute(SyncStagingCommand())
-        head = self._git.ref_sha(self._gate, f"refs/remotes/{REMOTE_MAIN_BRANCH}")
+        head = self._git.ref_sha(self._gate, self._main_branch.remote_ref)
         staging = self._git.ref_sha(self._gate, f"refs/remotes/{REMOTE_STAGING_BRANCH}")
-        short = head[:GRADE_SHORT_SHA] if head is not None else "no main head"
+        short = head[:GRADE_SHORT_SHA] if head is not None else f"no {self._main_branch} head"
         staging_short = staging[:GRADE_SHORT_SHA] if staging is not None else "no staging head"
         return self._done(
             request,
             submitted,
             now,
-            f"main at {short}, staging at {staging_short}",
+            f"{self._main_branch} at {short}, staging at {staging_short}",
             f"sync-staging:{head}",
         )
 
@@ -763,8 +765,8 @@ class ExecuteRequestUseCase:
         A Setup PR targets `main` (AD-23), so measuring it from `staging` would put every `staging`-only
         commit into its diff and flag files the PR never touched.
         """
-        base_name = MAIN_BRANCH if base_branch == MAIN_BRANCH else STAGING_BRANCH
-        base_ref = REMOTE_MAIN_BRANCH if base_name == MAIN_BRANCH else REMOTE_STAGING_BRANCH
+        base_name = self._main_branch.name if base_branch == self._main_branch.name else STAGING_BRANCH
+        base_ref = self._main_branch.remote if base_name == self._main_branch.name else REMOTE_STAGING_BRANCH
         self._git.fetch(self._gate, self._app_token.current())
         base = self._git.merge_base(self._gate, base_ref, sha)
         if base is None:

@@ -30,6 +30,7 @@ OPTIONAL_DEFAULTS = {
     "app_env_keys": [],
     "claude_code_version": "2.1.308",
     "factory_wiki_path": "docs/wiki/",
+    "main_branch": "main",
     "open_iterm_on_start": True,
     "login_timeout_min": 10,
     "open_browser": True,

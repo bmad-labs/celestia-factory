@@ -31,6 +31,7 @@ from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.rules.plan_lookahead import next_unit_request_id
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.github_objects import CheckRun
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.shared.files.repositories.yaml_plan_repository import PLAN_PATH, YamlPlanRepository
@@ -177,6 +178,7 @@ def _world(
     plan_repository=None,
     records=None,
     pending=None,
+    main_branch=None,
 ) -> World:
     staging_tree = tmp_path / "merge"
     path = staging_tree / PLAN_PATH
@@ -195,8 +197,9 @@ def _world(
     )
     snapshots = FakeSnapshots(dict(documents or {}), dict(broken or {}))
     git = FakeGit(refs={"origin/staging": staging} if staging is not None else {})
+    main_branch = main_branch or MainBranch()
     if main is not None:
-        git.refs["origin/main"] = main
+        git.refs[main_branch.remote] = main
     bus = bus or FakeBus()
     github = FakeChecks(tuple(checks))
     target = SetRunStateUseCase(
@@ -209,6 +212,7 @@ def _world(
         github,
         pending if pending is not None else FakeEpicRestarts(),
         lambda: NOW,
+        main_branch=main_branch,
     )
     return World(records, snapshots, git, bus, github, target)
 
@@ -381,6 +385,24 @@ def test_should_record_the_origin_main_commit_when_a_setup_story_is_claimed(tmp_
     # Assert
     [record] = _state_records(world)
     assert record.fields["sha"] == main
+
+
+def test_should_record_the_configured_branch_commit_when_a_setup_story_is_claimed(tmp_path):
+    # Arrange
+    idea = "e" * 40
+    setup_plan = PLAN.replace(
+        "    title: Claim the next ready Story\n    kind: feature",
+        "    title: Claim the next ready Story\n    kind: setup",
+    )
+    world = _world(tmp_path, plan=setup_plan, main=idea, main_branch=MainBranch("idea/x"))
+    world.git.refs["origin/main"] = "d" * 40
+
+    # Act
+    world.target.execute(_request())
+
+    # Assert
+    [record] = _state_records(world)
+    assert record.fields["sha"] == idea
 
 
 def test_should_stamp_the_move_with_the_caller_when_the_dm_claims(tmp_path):

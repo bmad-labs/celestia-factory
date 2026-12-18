@@ -18,7 +18,7 @@ from celestia.modules.story.models.requests.set_run_state_request import SetRunS
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.github_api import GitHubApi
-from celestia.shared.domain.constants.branches import REMOTE_MAIN_BRANCH, REMOTE_STAGING_BRANCH
+from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
 from celestia.shared.domain.entities.budget import Budget
 from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.escalation import Escalation
@@ -39,6 +39,7 @@ from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.refused_park import park_move, park_notice, park_reason
 from celestia.shared.domain.rules.review_packet import review_packet, review_refusal
 from celestia.shared.domain.types.github_objects import CheckRun
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -100,6 +101,8 @@ class SetRunStateUseCase:
         github: GitHubApi,
         pending: EpicRestartRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        *,
+        main_branch: MainBranch,
     ) -> None:
         self._git = git
         self._gate = gate
@@ -110,6 +113,7 @@ class SetRunStateUseCase:
         self._github = github
         self._pending = pending
         self._now = now
+        self._main_branch = main_branch
 
     def execute(self, request: SetRunStateRequest) -> RunStatePresenter:
         path = record_source(RUN_STATE, story_id=request.story_id)
@@ -537,9 +541,9 @@ class SetRunStateUseCase:
         return fields
 
     def _claim_sha(self, story: Story | None) -> str:
-        """The commit a claim records: `origin/main` for a setup Story, else `origin/staging` (AD-23)."""
+        """A claim records `origin/<main_branch>` for a setup Story, else `origin/staging` (AD-23)."""
         if story is not None and story.kind == SETUP:
-            return self._ref_sha(REMOTE_MAIN_BRANCH)
+            return self._ref_sha(self._main_branch.remote)
         return self._staging_sha()
 
     def _staging_sha(self) -> str:

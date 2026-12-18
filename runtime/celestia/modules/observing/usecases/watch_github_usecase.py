@@ -58,6 +58,7 @@ from celestia.shared.domain.rules.inbox import RUNNER, inbox_log
 from celestia.shared.domain.rules.pr_grade import SILVER
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.types.github_objects import IssueComment, OpenPull, PullReview
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -92,6 +93,8 @@ class WatchGitHubUseCase:
         health: HealthProblemRepository,
         bus: CommandBus,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        *,
+        main_branch: MainBranch,
     ) -> None:
         self._github = github
         self._records = records
@@ -100,6 +103,7 @@ class WatchGitHubUseCase:
         self._health = health
         self._bus = bus
         self._now = now
+        self._main_branch = main_branch
         # In memory per process: the first inline read starts at "now", so an upgrade reports no history.
         self._inline_since: dict[int, datetime] = {}
         self._inline_failures: dict[int, int] = {}
@@ -417,7 +421,7 @@ class WatchGitHubUseCase:
         except FactoryError as error:
             if error.error_code is not ErrorCode.STAGING_CONFLICT:
                 raise
-            logger.warning("main does not merge into staging: %s", error.message)
+            logger.warning("%s does not merge into staging: %s", self._main_branch, error.message)
 
     def _login(self) -> str | None:
         """The User's GitHub login; a config that does not load reports it and watches nothing."""
@@ -433,9 +437,9 @@ class WatchGitHubUseCase:
         A document without a cursor is valid on the first run: the loop reads the head and stores it.
         """
         try:
-            return self._github.main_sha()
+            return self._github.main_sha(self._main_branch)
         except FactoryError as error:
-            logger.warning("the head of main did not read: %s", error.message)
+            logger.warning("the head of %s did not read: %s", self._main_branch, error.message)
             kept = main_cursor(stored)
             if kept is None:
                 raise

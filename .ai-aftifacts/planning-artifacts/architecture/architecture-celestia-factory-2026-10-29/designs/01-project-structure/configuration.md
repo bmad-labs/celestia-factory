@@ -17,6 +17,7 @@ key refuses the start with `CF604`; a wrong value, an unknown key or a missing P
 | `user_github_login` | string | — (required) | Assignee of Escalations and Release reports (FR-17) |
 | `open_iterm_on_start` | boolean | `true` | `celestia start` opens the iTerm2 view, one tab per Agent (D26) |
 | `factory_wiki_path` | path | `docs/wiki/` | Where the runner publishes the Factory Wiki on `staging` (D17, AD-4) |
+| `main_branch` | string | `main` | The product branch that plays the role of `main` in every AD: the runtime deploy, the `staging` sync, the Blueprint, Proposal and Setup PR base, and the head watch. The installer's `--main-branch` writes it into a new `factory.toml` and into `factory-quality.yml`. `CF608` refuses a name that is not a branch name, and a name that equals, holds or sits under a Factory branch (`staging`, `factory/state`, `HEAD`, `story`, `setup`, `plan`, `retro`, `blueprint`, `proposal`, `wiki`), compared case-folded |
 | `github_app_id` | integer | — (required) | The one Factory App in the MVP, acting as bot and gate (AD-14); post-MVP `bot_app_id` and `gate_app_id` |
 | `github_installation_id` | integer | — (required) | NEW: installation on the product repo, needed to mint tokens |
 | `board_project_number` | integer | — (required) | NEW: the Projects v2 board (FR-6); `0` means no board: no board sync and no board health problem (RD-13) |

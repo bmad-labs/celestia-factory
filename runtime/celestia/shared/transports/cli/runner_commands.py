@@ -141,7 +141,7 @@ def start(
                 raise FactoryError(
                     ErrorCode.CONFIG_MISSING,
                     f"the deploy of {target.sha[:8]} is not on disk; no launchd job names a missing tree. "
-                    "Fix the deploy on `main`, then run `celestia start` again",
+                    "Fix the deploy on the main branch, then run `celestia start` again",
                 )
             launchd_job = job(target.root)
             # launchd does not create the folder of its log files.

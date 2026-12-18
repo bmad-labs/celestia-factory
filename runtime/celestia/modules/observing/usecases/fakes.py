@@ -151,6 +151,7 @@ class FakeGitHub:
     issue_reads: list[str] = field(default_factory=list)
     listed: int = 0
     heads: int = 0
+    head_branches: list[str] = field(default_factory=list)
 
     def issue_comments(self, number: int) -> tuple[IssueComment, ...]:
         self.asked.append(number)
@@ -197,8 +198,9 @@ class FakeGitHub:
             raise self.issue_error
         return self.issues
 
-    def main_sha(self) -> str:
+    def main_sha(self, main_branch) -> str:
         self.heads += 1
+        self.head_branches.append(main_branch.name)
         if self.head_error is not None:
             raise self.head_error
         return self.head

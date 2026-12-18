@@ -16,7 +16,8 @@ MERGE_PATH = "modules/delivery/usecases/execute_request_usecase.py"
 WIKI_PUBLISH_PATH = "modules/publishing/commands/handlers/publish_wiki_handler.py"
 MERGE_PATHS = (MERGE_PATH, WIKI_PUBLISH_PATH)
 WRITES = ("merge_pr", "push")
-FORBIDDEN_NAMES = frozenset({"MAIN_BRANCH", "REMOTE_MAIN_BRANCH"})
+# The main branch is the configured `MainBranch`, held as `main_branch` or `_main_branch`.
+FORBIDDEN_NAMES = frozenset({"DEFAULT_MAIN_BRANCH", "MainBranch", "main_branch", "_main_branch"})
 FORBIDDEN_TEXT = "main"
 
 
@@ -43,9 +44,11 @@ def _calls(path: Path, name: str) -> list[ast.Call]:
 
 
 def _names_main(expression: ast.AST) -> bool:
-    """True when the expression names `MAIN_BRANCH`, `REMOTE_MAIN_BRANCH` or the literal `main`."""
+    """True when the expression names the configured main branch or the literal `main`."""
     for node in ast.walk(expression):
         if isinstance(node, ast.Name) and node.id in FORBIDDEN_NAMES:
+            return True
+        if isinstance(node, ast.Attribute) and node.attr in FORBIDDEN_NAMES:
             return True
         if isinstance(node, ast.Constant) and node.value == FORBIDDEN_TEXT:
             return True

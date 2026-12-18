@@ -20,6 +20,7 @@ from celestia.shared.domain.entities.story import Story
 from celestia.shared.domain.entities.work_unit import WorkUnit
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_snapshot_repository import JsonSnapshotRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
@@ -121,6 +122,7 @@ def _world(
     locks=None,
     process=None,
     snapshots=None,
+    main_branch=None,
 ):
     home = FactoryHome(tmp_path / "home")
     home.work.mkdir(parents=True)
@@ -175,6 +177,7 @@ def _world(
         bus,
         home,
         lambda: NOW,
+        main_branch=main_branch or MainBranch(),
     )
     return World(home, records, snapshots, git, bus, registry, target)
 
@@ -230,6 +233,26 @@ def test_should_create_a_setup_worktree_from_main_and_record_kind_setup_when_the
     assert ("worktree_add", world.home.work, world.worktree, branch, main) in world.git.calls
     [entry] = _worktrees(world)["worktrees"]
     assert (entry["kind"], entry["branch"]) == ("setup", branch)
+
+
+def test_should_create_a_setup_worktree_from_the_configured_branch_when_main_branch_is_set(tmp_path):
+    # Arrange
+    idea = "a" * 40
+    claimed = "b" * 40
+    git = CheckingOutGit(
+        files=(CONTEXT,),
+        refs={"HEAD": claimed, "refs/remotes/origin/main": "c" * 40, "refs/remotes/origin/idea/x": idea},
+    )
+    world = _world(
+        tmp_path, stories=[_story(kind="setup")], claim=claimed, git=git, main_branch=MainBranch("idea/x")
+    )
+    branch = f"setup/{TITLE.casefold().replace(' ', '-')}"
+
+    # Act
+    world.target.execute(_claim())
+
+    # Assert
+    assert ("worktree_add", world.home.work, world.worktree, branch, idea) in world.git.calls
 
 
 def test_should_copy_the_plan_spec_untracked_when_a_setup_story_is_dispatched(tmp_path):

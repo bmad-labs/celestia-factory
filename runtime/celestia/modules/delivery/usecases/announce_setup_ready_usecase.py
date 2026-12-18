@@ -13,6 +13,7 @@ from celestia.shared.domain.rules.github_writes import agent_marker
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.setup_worktree import SETUP
 from celestia.shared.domain.rules.validation_passed import validation_passed
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.utils.factory_error import FactoryError
 
 RUN_STATES = "runs/*/state.jsonl"
@@ -24,7 +25,6 @@ VALIDATOR = "validator"
 OPEN = "OPEN"
 MERGED = "MERGED"
 CLOSED = "CLOSED"
-MAIN = "main"
 SHORT_SHA = 12
 
 logger = logging.getLogger(__name__)
@@ -55,12 +55,15 @@ class AnnounceSetupReadyUseCase:
         plan: PlanRepository,
         config: ConfigRepository,
         github: GitHubApi,
+        *,
+        main_branch: MainBranch,
     ) -> None:
         self._records = records
         self._registry = registry
         self._plan = plan
         self._config = config
         self._github = github
+        self._main_branch = main_branch
         # The PRs this process saw open at the validated head and the ones no announce can come back for,
         # both keyed by the Story and the SHA. The marker on the PR is the restart-safe half.
         self._seen_open: set[tuple[str, str]] = set()
@@ -122,7 +125,12 @@ class AnnounceSetupReadyUseCase:
             logger.info("%s: no open PR names %s; the next loop reads again", run.story_id, branch)
             return
         state = self._github.read_pr(pull.number)
-        if state.state != OPEN or state.head_sha != sha or state.is_draft or state.base_branch != MAIN:
+        if (
+            state.state != OPEN
+            or state.head_sha != sha
+            or state.is_draft
+            or state.base_branch != self._main_branch.name
+        ):
             logger.info(
                 "%s: PR #%d is %s at %s into %s, not open at the validated %s; the next loop reads again",
                 run.story_id,

@@ -504,6 +504,28 @@ def test_should_run_the_registered_obligation_sweep_without_a_wiring_error(tmp_p
     target.executor.shutdown()
 
 
+def test_should_read_the_head_of_the_configured_branch_when_factory_toml_sets_main_branch(tmp_path):
+    # Arrange
+    home = FactoryHome(tmp_path / "h")
+    config_directory = install_config(tmp_path / "config", "node")
+    set_key(config_directory, "main_branch", '"idea/x"')
+    github = FakeGitHub()
+    heads = []
+    github.main_sha = lambda main_branch: heads.append(main_branch.name) or "9" * 40
+    # The cursor already holds that head, so the loop sends no sync over the fake git.
+    home.factory_root.mkdir(parents=True)
+    (home.factory_root / "github-watch.json").write_text(json.dumps({"main_sha": "9" * 40}))
+    target = build_runner(home, REPO, config_directory, _outside(github=github))
+    [entry] = [entry for entry in target.timers["loop"].entries if entry.name == "observing.watch-github"]
+
+    # Act
+    entry.run()
+
+    # Assert
+    assert heads == ["idea/x"]
+    target.executor.shutdown()
+
+
 def test_should_ring_the_current_po_session_from_the_registered_sweep(tmp_path):
     # Arrange: the log holds an earlier PO session and the current one; no plan is at staging.
     home = FactoryHome(tmp_path / "h")

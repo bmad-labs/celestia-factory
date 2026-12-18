@@ -20,16 +20,16 @@ from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.role_title import ROLE_TITLES
 from celestia.shared.domain.types.github_objects import Comment
+from celestia.shared.domain.types.main_branch import MainBranch
 
 # AD-23: the PR kind picks the base, and never the Agent. Wiki publish is the runner's and not here.
 PR_BASES: dict[str, str] = {
     "story": "staging",
     "plan": "staging",
     "retro": "staging",
-    "blueprint": "main",
-    "proposal": "main",
-    "setup": "main",
 }
+# These kinds target the main branch, whose name `factory.toml` `main_branch` gives.
+MAIN_PR_KINDS = frozenset({"blueprint", "proposal", "setup"})
 PR_KIND_ROLES: dict[str, tuple[Role, ...]] = {
     "story": (Role.DEV,),
     "plan": (Role.PO,),
@@ -106,8 +106,10 @@ def outside_action_key(kind: str, target: str, request_id: str) -> str:
     return f"{kind}:{target}:{digest}"
 
 
-def pr_base(kind: str) -> str:
+def pr_base(kind: str, main_branch: MainBranch) -> str:
     """The base branch of a PR kind (AD-23); an unknown kind has no base."""
+    if kind in MAIN_PR_KINDS:
+        return main_branch.name
     return PR_BASES[kind]
 
 

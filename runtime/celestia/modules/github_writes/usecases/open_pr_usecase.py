@@ -34,6 +34,7 @@ from celestia.shared.domain.rules.setup_worktree import (
 )
 from celestia.shared.domain.rules.story_spec import QUICK_FLOW
 from celestia.shared.domain.types.github_objects import NewPullRequest
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -70,6 +71,8 @@ class OpenPrUseCase:
         config: ConfigRepository,
         snapshots: SnapshotRepository,
         plan: PlanRepository,
+        *,
+        main_branch: MainBranch,
     ) -> None:
         self._github = github
         self._sessions = sessions
@@ -78,6 +81,7 @@ class OpenPrUseCase:
         self._config = config
         self._snapshots = snapshots
         self._plan = plan
+        self._main_branch = main_branch
 
     def execute(self, request: OpenPullRequestRequest) -> PullRequestPresenter:
         if not may_open_kind(request.role, request.kind):
@@ -87,7 +91,7 @@ class OpenPrUseCase:
         worktree = own_worktree_for_branch(
             self._git, self._work, request.agent_id, request.role, request.branch, self._snapshots
         )
-        base = pr_base(self._kind(request.kind, worktree))
+        base = pr_base(self._kind(request.kind, worktree), self._main_branch)
         if request.kind == PROPOSAL:
             self._refuse_thin_proposal(worktree, base, request)
         spec_paths: tuple[str, ...] = ()

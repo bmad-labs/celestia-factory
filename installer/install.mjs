@@ -23,6 +23,9 @@ const VERSION_FILE = path.join(RUNTIME_DIRECTORY, "VERSION");
 const QUALITY_FILE = path.join(CONFIG_DIRECTORY, "quality.toml");
 const FACTORY_FILE = path.join(CONFIG_DIRECTORY, "factory.toml");
 const CLAUDE_SETTINGS = path.join(".claude", "settings.json");
+const QUALITY_WORKFLOW = path.join(".github", "workflows", "factory-quality.yml");
+const MAIN_BRANCH_PLACEHOLDER = /__MAIN_BRANCH__/g;
+export const DEFAULT_MAIN_BRANCH = "main";
 const CLI_APP = path.join(RUNTIME_DIRECTORY, "celestia", "apps", "cli_app.py");
 const CLI_SHIM = "celestia";
 const SKIPPED_NAMES = new Set(["__pycache__", "conftest.py", ".gitkeep"]);
@@ -47,6 +50,7 @@ export async function install({
   runToolCheck,
   askPreset,
   stack,
+  mainBranch,
   print,
   homeRoot = path.join(os.homedir(), ".celestia"),
   gitRemote = () => originUrl(targetRoot),
@@ -56,6 +60,33 @@ export async function install({
     print(`CF101: --stack must be one of ${STACK_PRESETS.join(", ")}; got "${stack}". Nothing was copied.`);
     return EXIT_INVALID;
   }
+
+  const factoryPath = path.join(targetRoot, FACTORY_FILE);
+  // The branch a kept factory.toml runs on; a file without the key runs on the default.
+  const configuredBranch = fs.existsSync(factoryPath)
+    ? (readMainBranch(fs.readFileSync(factoryPath, "utf8")) ?? DEFAULT_MAIN_BRANCH)
+    : null;
+  if (mainBranch !== undefined) {
+    const problem = mainBranchProblem(mainBranch);
+    if (problem !== null) {
+      print(`CF101: --main-branch: ${problem}. Nothing was copied.`);
+      return EXIT_INVALID;
+    }
+    if (configuredBranch !== null && configuredBranch !== mainBranch) {
+      print(
+        `CF101: --main-branch "${mainBranch}" differs from main_branch "${configuredBranch}" in factory.toml; ` +
+          "change main_branch in factory.toml first, then install again. Nothing was copied.",
+      );
+      return EXIT_INVALID;
+    }
+  } else if (configuredBranch !== null) {
+    const problem = mainBranchProblem(configuredBranch);
+    if (problem !== null) {
+      print(`CF608: factory.toml: main_branch: ${problem}. Nothing was copied.`);
+      return EXIT_INVALID;
+    }
+  }
+  const branch = mainBranch ?? configuredBranch ?? DEFAULT_MAIN_BRANCH;
 
   const check = await runToolCheck();
   if (check.output) print(check.output);
@@ -70,7 +101,6 @@ export async function install({
 
   const firstInstall = !fs.existsSync(path.join(targetRoot, VERSION_FILE));
   const qualityPath = path.join(targetRoot, QUALITY_FILE);
-  const factoryPath = path.join(targetRoot, FACTORY_FILE);
   const writeQuality = !fs.existsSync(qualityPath);
   const writeFactory = !fs.existsSync(factoryPath);
   const preset = writeQuality || writeFactory ? (stack ?? (await askPreset())) : undefined;
@@ -89,9 +119,12 @@ export async function install({
       .readFileSync(factoryPath, "utf8")
       .replace(/^app_start_command = "" */m, (line) =>
         `app_start_command = ${JSON.stringify(app_start_command)} `.padEnd(line.length),
-      );
+      )
+      .replace(/^main_branch = "main" */m, (line) => `main_branch = ${JSON.stringify(branch)} `.padEnd(line.length));
     fs.writeFileSync(factoryPath, factoryToml);
   }
+  const workflowPath = path.join(targetRoot, QUALITY_WORKFLOW);
+  fs.writeFileSync(workflowPath, fs.readFileSync(workflowPath, "utf8").replace(MAIN_BRANCH_PLACEHOLDER, branch));
 
   const version = fs.readFileSync(path.join(targetRoot, VERSION_FILE), "utf8").trim();
   const guard = mergeGuardHook(targetRoot);
@@ -108,6 +141,44 @@ export async function install({
   if (kept.length > 0) print(`Kept ${kept.length} config files you already have.`);
   if (firstInstall) print(ITERM_ADVICE);
   return EXIT_OK;
+}
+
+// The same rule as MainBranch in the runtime: `/` parts that start with a letter, digit or `_`.
+const BRANCH_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$/;
+// A name that equals, holds or sits under a Factory branch cannot exist next to it as a git ref, and macOS
+// folds case in ref paths, so the compare folds case too.
+const FACTORY_BRANCHES = ["staging", "factory/state", "head"];
+const FACTORY_FOLDERS = ["story", "setup", "plan", "retro", "blueprint", "proposal", "wiki"];
+
+/** Why name cannot be the main branch, or null when it can; MainBranch in the runtime refuses the same names. */
+export function mainBranchProblem(name) {
+  if (
+    !BRANCH_NAME.test(name) ||
+    name.includes("..") ||
+    name.endsWith(".") ||
+    name.endsWith(".lock") ||
+    name.includes(".lock/")
+  ) {
+    return `"${name}" is not a branch name; use letters, digits, _, ., - and / parts`;
+  }
+  if (isFactoryBranch(name.toLowerCase())) {
+    return `"${name}" is a Factory branch; name the product branch the User merges releases into`;
+  }
+  return null;
+}
+
+function isFactoryBranch(folded) {
+  return (
+    FACTORY_BRANCHES.some(
+      (branch) => folded === branch || folded.startsWith(`${branch}/`) || branch.startsWith(`${folded}/`),
+    ) || FACTORY_FOLDERS.some((folder) => folded === folder || folded.startsWith(`${folder}/`))
+  );
+}
+
+/** The `main_branch` a factory.toml sets, as a basic or a literal TOML string, or null when it sets none. */
+function readMainBranch(factoryToml) {
+  const match = /^[ \t]*main_branch[ \t]*=[ \t]*(?:"([^"]*)"|'([^']*)')/m.exec(factoryToml);
+  return match === null ? null : (match[1] ?? match[2]);
 }
 
 /** Remove .factory-runtime/ except config/, and each skill folder the package ships; User files elsewhere stay. */

@@ -12,6 +12,7 @@ from celestia.shared.config.fakes import INSTALLED_DEFAULTS, STACKS, install_con
 from celestia.shared.config.load_config import ConfigError, load_config
 from celestia.shared.domain.entities.config import pronouns_of
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.utils.error_codes import ErrorCode
 
 OPTIONAL_KEYS = [
@@ -21,6 +22,7 @@ OPTIONAL_KEYS = [
     "app_start_command",
     "app_env_keys",
     "factory_wiki_path",
+    "main_branch",
     "open_iterm_on_start",
     "allow_main_merge",
     "allow_production_deploy",
@@ -245,6 +247,53 @@ def test_should_load_board_owner_when_the_key_names_an_org(node_config):
 
     # Assert
     assert config.factory.board_owner == "bmad-labs"
+
+
+def test_should_name_main_when_the_main_branch_key_is_absent(node_config):
+    # Arrange
+    set_key(node_config, "main_branch", None)
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    assert config.factory.main_branch == MainBranch("main")
+
+
+def test_should_load_the_main_branch_when_the_key_names_another_branch(node_config):
+    # Arrange
+    set_key(node_config, "main_branch", '"idea/x"')
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    assert config.factory.main_branch.remote == "origin/idea/x"
+
+
+@pytest.mark.parametrize("name", ["staging", "factory/state", "plan/a", "", "-x", "a..b"])
+def test_should_refuse_cf608_naming_the_key_when_main_branch_is_not_a_product_branch(node_config, name):
+    # Arrange
+    set_key(node_config, "main_branch", json.dumps(name))
+
+    # Act
+    error = _load_error(node_config)
+
+    # Assert
+    assert error.error_code is ErrorCode.CONFIG_INVALID
+    assert error.message.startswith("factory.toml: main_branch: ")
+
+
+def test_should_refuse_cf608_naming_the_key_when_main_branch_is_not_a_string(node_config):
+    # Arrange
+    set_key(node_config, "main_branch", "5")
+
+    # Act
+    error = _load_error(node_config)
+
+    # Assert
+    assert error.error_code is ErrorCode.CONFIG_INVALID
+    assert "main_branch" in error.message
 
 
 def test_should_load_board_project_number_zero_when_no_board_is_set(node_config):

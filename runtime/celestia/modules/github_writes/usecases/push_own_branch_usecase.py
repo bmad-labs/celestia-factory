@@ -9,13 +9,14 @@ from celestia.modules.github_writes.usecases.own_branch import own_worktree_for_
 from celestia.shared.common.utils.with_token import with_token
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
-from celestia.shared.domain.constants.branches import REMOTE_MAIN_BRANCH, SETUP_BRANCH_PREFIX
+from celestia.shared.domain.constants.branches import SETUP_BRANCH_PREFIX
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.protected_path import setup_pr_offenders
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.story_worktree import story_id_of
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -42,6 +43,8 @@ class PushOwnBranchUseCase:
         records: RecordRepository,
         snapshots: SnapshotRepository | None = None,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        *,
+        main_branch: MainBranch,
     ) -> None:
         self._git = git
         self._app_token = app_token
@@ -49,6 +52,7 @@ class PushOwnBranchUseCase:
         self._records = records
         self._snapshots = snapshots
         self._now = now
+        self._main_branch = main_branch
 
     def execute(self, request: PushBranchRequest) -> PushPresenter:
         worktree = own_worktree_for_branch(
@@ -86,16 +90,18 @@ class PushOwnBranchUseCase:
     def _refuse_ticket_tree_commit(self, worktree: Path) -> None:
         """AD-7, AD-23: a setup branch carries product files only, so a Ticket Tree commit is refused.
 
-        The three-dot diff starts at the branch point, so no fetch is needed however far `origin/main`
-        moved since. A missing `origin/main` answers `CF604`, never a pass. The message states the fact
-        and the rule and prints no command: every recipe tried here was wrong in some branch shape, and
-        `origin/main` is not the branch point after a fetch, so the Dev decides how to drop the commit.
+        The three-dot diff starts at the branch point, so no fetch is needed however far
+        `origin/<main_branch>` moved since. A missing `origin/<main_branch>` answers `CF604`, never a pass.
+        The message states the fact and the rule and prints no command: every recipe tried here was wrong in
+        some branch shape, and `origin/<main_branch>` is not the branch point after a fetch, so the Dev
+        decides how to drop the commit.
         """
-        if self._git.ref_sha(worktree, REMOTE_MAIN_BRANCH) is None:
+        if self._git.ref_sha(worktree, self._main_branch.remote) is None:
             raise FactoryError(
-                ErrorCode.CONFIG_MISSING, "origin has no `main` branch; fetch it and push again"
+                ErrorCode.CONFIG_MISSING,
+                f"origin has no `{self._main_branch}` branch; fetch it and push again",
             )
-        offenders = setup_pr_offenders(self._git.changed_paths(worktree, REMOTE_MAIN_BRANCH, "HEAD"))
+        offenders = setup_pr_offenders(self._git.changed_paths(worktree, self._main_branch.remote, "HEAD"))
         if not offenders:
             return
         if len(offenders) == 1:

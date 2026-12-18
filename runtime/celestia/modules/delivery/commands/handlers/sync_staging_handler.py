@@ -18,9 +18,7 @@ from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.constants.branches import (
-    MAIN_BRANCH,
     MERGE_WORKTREE,
-    REMOTE_MAIN_BRANCH,
     REMOTE_STAGING_BRANCH,
     STAGING_BRANCH,
 )
@@ -46,6 +44,7 @@ from celestia.shared.domain.rules.setup_worktree import (
     setup_pulls,
 )
 from celestia.shared.domain.rules.story_spec import spec_paths, spec_status
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -88,6 +87,8 @@ class SyncStagingHandler:
         plan: PlanRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         github: GitHubApi | None = None,
+        *,
+        main_branch: MainBranch,
     ) -> None:
         self._git = git
         self._app_token = app_token
@@ -100,6 +101,7 @@ class SyncStagingHandler:
         self._plan = plan
         self._now = now
         self._github = github
+        self._main_branch = main_branch
 
     def execute(self, command: SyncStagingCommand) -> None:
         # The watch still holds the old head: it saves its cursor only after this command returns.
@@ -184,10 +186,11 @@ class SyncStagingHandler:
 
     def _head(self) -> str:
         """The fetched head of `main`; a repository without one cannot be synced."""
-        head = self._git.ref_sha(self._gate, f"refs/remotes/{REMOTE_MAIN_BRANCH}")
+        head = self._git.ref_sha(self._gate, self._main_branch.remote_ref)
         if head is None:
             raise FactoryError(
-                ErrorCode.CONFIG_MISSING, "origin has no `main` branch; push `main` and start again"
+                ErrorCode.CONFIG_MISSING,
+                f"origin has no `{self._main_branch}` branch; push `{self._main_branch}` and start again",
             )
         return head
 
@@ -209,14 +212,14 @@ class SyncStagingHandler:
         merge = self._gate / MERGE_WORKTREE
         head = self._head()
         staging_sha = self._git.ref_sha(self._gate, f"refs/remotes/{REMOTE_STAGING_BRANCH}")
-        base = REMOTE_MAIN_BRANCH if staging_sha is None else REMOTE_STAGING_BRANCH
+        base = self._main_branch.remote if staging_sha is None else REMOTE_STAGING_BRANCH
         if self._git.is_repository(merge):
             self._git.reset_hard(merge, base)
         else:
             # A `merge/` folder deleted by hand stays registered and blocks `worktree add`.
             self._git.worktree_prune(self._gate)
             self._git.worktree_add_detached(self._gate, merge, base)
-        conflicts = self._git.merge(merge, REMOTE_MAIN_BRANCH, self._app_token.identity())
+        conflicts = self._git.merge(merge, self._main_branch.remote, self._app_token.identity())
         ticket = setup_pr_offenders(conflicts)
         product = [path for path in conflicts if path not in ticket]
         if product:
@@ -229,13 +232,15 @@ class SyncStagingHandler:
                 detail += f"; {', '.join(ticket)} stays staging's"
             raise FactoryError(
                 ErrorCode.STAGING_CONFLICT,
-                f"main does not merge into staging: {detail}; merge main into staging by hand, push "
-                "staging, and start again",
+                f"{self._main_branch} does not merge into staging: {detail}; merge {self._main_branch} into "
+                "staging by hand, push staging, and start again",
             )
         if ticket:
             # A Ticket Tree conflict settles by keeping `staging`'s side, so the merge and the Setup
             # Story's `done` still reach `staging` in this one sync (AD-6, AD-7).
-            left = self._git.merge_keeping_ours(merge, REMOTE_MAIN_BRANCH, ticket, self._app_token.identity())
+            left = self._git.merge_keeping_ours(
+                merge, self._main_branch.remote, ticket, self._app_token.identity()
+            )
             if left:
                 self._refuse_unsettled(head, staging_sha, left)
         # AD-6, AD-7: a Setup Story merged to `main` gets its status-only `done` in this same sync, so
@@ -251,8 +256,9 @@ class SyncStagingHandler:
         self._ask_to_merge(head, staging_sha, paths)
         raise FactoryError(
             ErrorCode.STAGING_CONFLICT,
-            f"main does not merge into staging: Ticket Tree paths could not be settled ({', '.join(paths)}); "
-            "merge main into staging by hand, push staging, and start again",
+            f"{self._main_branch} does not merge into staging: Ticket Tree paths could not be settled "
+            f"({', '.join(paths)}); merge {self._main_branch} into staging by hand, push staging, and start "
+            "again",
         )
 
     def _ask_to_merge(
@@ -264,10 +270,10 @@ class SyncStagingHandler:
         The health problem still opens in the caller, so `celestia status` shows the same fact.
         """
         context = (
-            f"`main` at {head} and `staging` at {staging_sha or 'no branch'} both changed: "
+            f"`{self._main_branch}` at {head} and `staging` at {staging_sha or 'no branch'} both changed: "
             f"{', '.join(conflicts)}. The merge was aborted, so `staging` did not move."
         )
-        recommendation = "merge main into staging by hand"
+        recommendation = f"merge {self._main_branch} into staging by hand"
         if kept:
             context += f" `staging` still holds its side of: {', '.join(kept)}."
             recommendation += f", keep `staging`'s version of {', '.join(kept)}"
@@ -279,11 +285,14 @@ class SyncStagingHandler:
                     role=Role.DELIVERY_MANAGER,
                     request_id=f"runner:sync-staging:{head}:{staging_sha or 'none'}",
                     escalation_kind=EscalationKind.DECISION,
-                    question="May I merge main into staging? It refused on conflicting paths.",
+                    question=f"May I merge {self._main_branch} into staging? It refused on conflicting paths.",
                     context=context,
-                    options=("I merged main into staging by hand", "Leave staging behind main"),
+                    options=(
+                        f"I merged {self._main_branch} into staging by hand",
+                        f"Leave staging behind {self._main_branch}",
+                    ),
                     recommendation=recommendation,
-                    default="staging stays behind main, and the next sync refuses again.",
+                    default=f"staging stays behind {self._main_branch}, and the next sync refuses again.",
                     default_safe=True,
                 )
             )
@@ -349,7 +358,7 @@ class SyncStagingHandler:
             tip = self._git.ref_sha(self._gate, f"refs/remotes/origin/{branch}")
             if tip is None:
                 return False
-            base = self._git.merge_base(self._gate, REMOTE_MAIN_BRANCH, tip)
+            base = self._git.merge_base(self._gate, self._main_branch.remote, tip)
             if base is None:
                 return False
             if base == tip:
@@ -361,7 +370,7 @@ class SyncStagingHandler:
                 return False
             return all(
                 self._git.file_at(self._gate, tip, path)
-                == self._git.file_at(self._gate, REMOTE_MAIN_BRANCH, path)
+                == self._git.file_at(self._gate, self._main_branch.remote, path)
                 for path in changed
             )
         except (FactoryError, OSError) as error:
@@ -431,14 +440,14 @@ class SyncStagingHandler:
         try:
             if recorded_pr is not None:
                 state = self._github.read_pr(recorded_pr)
-                if state.merged_at is not None and state.base_branch == MAIN_BRANCH:
+                if state.merged_at is not None and state.base_branch == self._main_branch.name:
                     return recorded_pr
             sha = run.sha
             if sha is None:
                 return None
             seen: set[int] = set()
             for commit in self._git.commit_ids(self._gate, sha, head):
-                for number in self._github.merged_pulls_for_commit(commit, base=MAIN_BRANCH):
+                for number in self._github.merged_pulls_for_commit(commit, base=self._main_branch.name):
                     if number in seen:
                         continue
                     seen.add(number)
@@ -581,9 +590,12 @@ class SyncStagingHandler:
         if previous == head and not healed:
             return
         if previous == head:
-            text = f"main and staging now agree at {head} after a refused sync. Re-check the planned Stories."
+            text = (
+                f"{self._main_branch} and staging now agree at {head} after a refused sync. Re-check the "
+                "planned Stories."
+            )
         else:
-            text = f"main moved from {previous} to {head}. Re-check the planned Stories."
+            text = f"{self._main_branch} moved from {previous} to {head}. Re-check the planned Stories."
         if drift:
             affected = ", ".join(entry.story_id for entry in drift)
             text += f" Blueprint drift affects {affected}."

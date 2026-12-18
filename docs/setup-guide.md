@@ -70,16 +70,18 @@ gh repo create my-product --private --source=. --push
 
 Existing repository: `cd` into it and make sure `main` is pushed.
 
-Set two variables for the rest of this guide. `SLUG` is `<owner>-<name>` of the GitHub remote, not the folder
-name:
+Set three variables for the rest of this guide. `SLUG` is `<owner>-<name>` of the GitHub remote, not the
+folder name. `MAIN` is the branch your releases go to. Keep `main`, or set the branch you give
+`--main-branch` in step 6, for example `export MAIN=idea/x`:
 
 ```sh
 export PRODUCT="$PWD"
 export SLUG=$(gh repo view --json owner,name --jq '.owner.login + "-" + .name')
-echo "$SLUG"
+export MAIN=main
+echo "$SLUG $MAIN"
 ```
 
-**Check:** `git ls-remote origin main` prints one line.
+**Check:** `git ls-remote origin "$MAIN"` prints one line.
 
 ## 3. Install BMAD-METHOD v6
 
@@ -150,8 +152,12 @@ the App Validator starts your app.
 
 ```sh
 cd "$PRODUCT"
-npx celestia-factory@latest install --stack python
+npx celestia-factory@latest install --stack python --main-branch "$MAIN"
 ```
+
+`--main-branch` names the branch your releases go to; it is `main` when you leave it out. The Factory then
+uses that branch everywhere this guide says `main`, and it never reads or writes the branch called `main`.
+The installer writes the name into `factory.toml` and into the quality workflow.
 
 The installer runs the tool check first. It copies nothing when a tool is missing or too old, and it prints
 the `brew install` line to fix it.
@@ -214,6 +220,7 @@ Optional keys:
 | `app_start_command` | from the preset | the preset command does not start your app |
 | `app_env_keys` | `[]` | your app needs secrets from the keychain while it is tested |
 | `open_browser` | `true` | the Mac has no browser, for example a VM |
+| `main_branch` | `main` | your releases go to another branch; set it with `--main-branch` in step 6, so the quality workflow names it too |
 
 Leave `claude_code_version = "2.1.308"` as it is. A start on another version refuses (`CF605`).
 
@@ -231,23 +238,23 @@ celestia install-check
 This full check reads the tools and every skill the Role skills name. It ends with
 `All 5 tools and <n> skills pass.`
 
-Then commit everything and push it to `main`:
+Then commit everything and push it to `$MAIN`:
 
 ```sh
 git add -A
 git commit -m "chore: install BMAD-METHOD and Celestia Factory"
-git push origin main
+git push origin "$MAIN"
 ```
 
 This push is required. The Agents never read your working tree:
 
-- The runner deploys `.factory-runtime/` from `origin/main`.
+- The runner deploys `.factory-runtime/` from `origin/$MAIN`.
 - The Agents read the skills and the Blueprint from `origin/staging`. `celestia start` creates `staging` from
-  `main` and keeps it up to date.
+  `$MAIN` and keeps it up to date.
 
 A file that is only on your Mac does not reach the Agents.
 
-**Check:** `git status` is clean and `git log origin/main -1` shows your commit.
+**Check:** `git status` is clean and `git log "origin/$MAIN" -1` shows your commit.
 
 ## 10. Set up iTerm2
 
@@ -336,7 +343,7 @@ move a tested release from `staging` to `main`.
 cd "$PRODUCT"
 celestia stop
 npx celestia-factory@latest install
-git add -A && git commit -m "chore: upgrade Celestia Factory" && git push origin main
+git add -A && git commit -m "chore: upgrade Celestia Factory" && git push origin "$MAIN"
 celestia start "$PRODUCT/.ai-aftifacts/planning-artifacts"
 ```
 

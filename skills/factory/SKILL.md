@@ -26,3 +26,4 @@ You run the `celestia` command for the User. Do not call the runner socket yours
 4. `celestia stop` waits for each Agent to save its work. The wait can last about three minutes. Tell the User that it is working, not broken.
 5. `hold` is for one Agent the User is typing to. Do not run `celestia stop` for that.
 6. Add no flag that the User did not ask for.
+7. In the Factory skills, `main` means the branch that `main_branch` in `.factory-runtime/config/factory.toml` names. It is `main` when the key is absent.

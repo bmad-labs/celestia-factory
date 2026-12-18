@@ -30,6 +30,7 @@ from celestia.shared.domain.types.github_objects import (
     PullReview,
     UserIssue,
 )
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.shared.files.repositories.json_snapshot_repository import JsonSnapshotRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.utils.error_codes import ErrorCode
@@ -108,7 +109,15 @@ def _pr(number: int, state: str = "OPEN", merged_at: str | None = None) -> PullR
 
 
 def _target(
-    records, github=None, snapshots=None, config=None, woken=None, synced=None, sync_error=None, health=None
+    records,
+    github=None,
+    snapshots=None,
+    config=None,
+    woken=None,
+    synced=None,
+    sync_error=None,
+    health=None,
+    main_branch=None,
 ):
     """The real record store and bus; each wake and sync notes its command, and an item count."""
     bus = CommandBus()
@@ -133,7 +142,20 @@ def _target(
         health or FakeHealth(),
         bus,
         lambda: NOW,
+        main_branch=main_branch or MainBranch(),
     )
+
+
+def test_should_read_the_head_of_the_configured_branch_when_main_branch_is_set(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    github = FakeGitHub()
+
+    # Act
+    _target(records, github, main_branch=MainBranch("idea/x")).execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.head_branches == ["idea/x"]
 
 
 def test_should_write_one_user_reply_item_and_wake_the_opener_when_the_user_comments(tmp_path):
@@ -1510,6 +1532,7 @@ def test_should_keep_the_issue_item_when_the_wake_fails(tmp_path):
         FakeHealth(),
         bus,
         lambda: NOW,
+        main_branch=MainBranch(),
     )
 
     # Act

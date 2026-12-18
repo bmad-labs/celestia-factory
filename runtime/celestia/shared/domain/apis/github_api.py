@@ -17,6 +17,7 @@ from celestia.shared.domain.types.github_objects import (
     Review,
     UserIssue,
 )
+from celestia.shared.domain.types.main_branch import MainBranch
 
 
 class ReviewLineRefused(Exception):
@@ -82,8 +83,8 @@ class GitHubApi(Protocol):
         """`gh pr list --state open --json number,headRefName`: the Plan PRs the watch can see (D21)."""
         ...
 
-    def main_sha(self) -> str:
-        """`gh api repos/<r>/commits/main`: the head of `main`, which the watch stores each loop (D21)."""
+    def main_sha(self, main_branch: MainBranch) -> str:
+        """`gh api repos/<r>/commits/<main_branch>`: the head of `main`, which the watch stores each loop (D21)."""
         ...
 
     def pull_comments(self, number: int) -> tuple[IssueComment, ...]:

@@ -258,6 +258,7 @@ from celestia.shared.domain.rules.bind_caller import bind_caller
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.factory_home import MAX_SOCKET_PATH_BYTES, FactoryHome
 from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.shared.files.repositories.claude_transcript_repository import (
     ClaudeTranscriptRepository,
 )
@@ -410,6 +411,18 @@ class _ConfigWithGoodLoadHook:
         return config
 
 
+def _main_branch(config: ConfigRepository) -> MainBranch:
+    """`factory.toml` `main_branch`, read once: a changed config is a new runtime tree, and `start` reloads.
+
+    An invalid config gets the default: it mints no App token, so no git or GitHub call reads the branch
+    before a valid config arrives with its own tree and its own runner.
+    """
+    try:
+        return config.load().factory.main_branch
+    except FactoryError:
+        return MainBranch()
+
+
 def _running_runtime_sha(home: FactoryHome) -> str | None:
     """The SHA of the deploy this process started from; None when it runs from a checkout.
 
@@ -459,6 +472,7 @@ def build_runner(
     # One pending Claude Code login for `control.login`, the start gate and every launch (FR-39, AD-25).
     login = LoginCoordinator(config_repository, outside.auth, home.login_file)
     app_token = AppTokenOnFirstUse(config_repository, outside.app_token)
+    main_branch = _main_branch(config_repository)
 
     def board_token() -> str | None:
         """The Projects-only PAT, when the User put one in the keychain; a missing item is no start fault."""
@@ -499,6 +513,7 @@ def build_runner(
         lambda folder: TomlConfigRepository(folder / "config", JsonschemaValidator()).load(),
         lambda: runtime_sha,
         lambda: (entry.runtime_sha for entry in registry.sessions()),
+        main_branch=main_branch,
     )
     # The timers hold these lists, so entries added after the runner started run from their next tick.
     entries: dict[str, list[TimerEntry]] = {"tick": [], "loop": [], "token": []}
@@ -598,6 +613,7 @@ def build_runner(
         meters,
         wiki_files,
         login,
+        main_branch,
     )
     for handler in handlers:
         bus.register(handler.command_type, handler.execute)
@@ -733,7 +749,9 @@ def build_runner(
     for timer, named in metering_module.timer_entries(metering).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     observing = _observing_controller(home, records, config_repository, health, sessions.registry, bus)
-    watch_github = WatchGitHubUseCase(github, records, snapshots, config_repository, health, bus)
+    watch_github = WatchGitHubUseCase(
+        github, records, snapshots, config_repository, health, bus, main_branch=main_branch
+    )
     for timer, named in observing_module.timer_entries(watch_github).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     talk = TalkController(
@@ -752,9 +770,16 @@ def build_runner(
         RecordDecisionUseCase(github, records, sessions.registry, bus),
     )
     github_writes = GithubWritesController(
-        PushOwnBranchUseCase(outside.git, app_token, home.work, records, snapshots),
+        PushOwnBranchUseCase(outside.git, app_token, home.work, records, snapshots, main_branch=main_branch),
         OpenPrUseCase(
-            github, sessions.registry, outside.git, home.work, config_repository, snapshots, merge_plan
+            github,
+            sessions.registry,
+            outside.git,
+            home.work,
+            config_repository,
+            snapshots,
+            merge_plan,
+            main_branch=main_branch,
         ),
         PostCommentUseCase(github, sessions.registry),
         OpenIssueUseCase(github, sessions.registry, config_repository),
@@ -786,6 +811,7 @@ def build_runner(
         merge_plan,
         health,
         refresh_worktrees,
+        main_branch=main_branch,
     )
     delivery = DeliveryController(
         execute_request,
@@ -817,7 +843,9 @@ def build_runner(
         refresh_worktrees,
         grade_readiness,
         announce_release,
-        AnnounceSetupReadyUseCase(records, sessions.registry, merge_plan, config_repository, github),
+        AnnounceSetupReadyUseCase(
+            records, sessions.registry, merge_plan, config_repository, github, main_branch=main_branch
+        ),
     )
     for timer, named in delivery_module.timer_entries(delivery).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -831,6 +859,7 @@ def build_runner(
             bus,
             github,
             epic_restart_pending,
+            main_branch=main_branch,
         ),
         RecordHoldoutResultUseCase(records),
         SubmitVerdictUseCase(github, records, snapshots, sessions.registry, bus),
@@ -941,6 +970,7 @@ def _command_handlers(
     meters: FileMeterRepository,
     wiki: WikiRepository,
     login: LoginCoordinator,
+    main_branch: MainBranch,
 ) -> list[
     SyncStagingHandler
     | DispatchStoryHandler
@@ -978,6 +1008,7 @@ def _command_handlers(
             bus,
             merge_plan,
             github=github,
+            main_branch=main_branch,
         ),
         DispatchStoryHandler: DispatchStoryHandler(
             DispatchStoryUseCase(
@@ -991,6 +1022,7 @@ def _command_handlers(
                 outside.process,
                 bus,
                 home,
+                main_branch=main_branch,
             ),
         ),
         GradeReadinessHandler: GradeReadinessHandler(grade_readiness),

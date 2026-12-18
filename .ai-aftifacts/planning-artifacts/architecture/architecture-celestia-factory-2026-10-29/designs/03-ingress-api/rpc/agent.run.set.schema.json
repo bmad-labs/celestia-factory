@@ -50,7 +50,7 @@
           },
           "sha": {
             "$ref": "../../06-data-modeling/_common.schema.json#/$defs/sha",
-            "description": "The SHA the new state is about: on `claimed`, the `origin/staging` commit a `feature` or `fix` Story starts from, or the `origin/main` commit a `kind: setup` Story starts from (AD-23); from `validating` on, the validated, reviewed or graded SHA"
+            "description": "The SHA the new state is about: on `claimed`, the `origin/staging` commit a `feature` or `fix` Story starts from, or the `origin/<main_branch>` commit a `kind: setup` Story starts from (AD-23, the `main_branch` setting); from `validating` on, the validated, reviewed or graded SHA"
           },
           "reason": {
             "type": "string",

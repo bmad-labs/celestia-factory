@@ -15,7 +15,6 @@ from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import (
     IMPLEMENTATION_ARTIFACTS,
-    REMOTE_MAIN_BRANCH,
     REMOTE_STAGING_BRANCH,
     setup_branch,
 )
@@ -43,6 +42,7 @@ from celestia.shared.domain.rules.story_worktree import (
     story_worktree,
 )
 from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.shared.files.repositories.story_spec_files import read_spec_status, spec_matches
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -87,6 +87,8 @@ class DispatchStoryUseCase:
         bus: CommandBus,
         home: FactoryHome,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        *,
+        main_branch: MainBranch,
     ) -> None:
         self._plan = plan
         self._git = git
@@ -99,6 +101,7 @@ class DispatchStoryUseCase:
         self._bus = bus
         self._home = home
         self._now = now
+        self._main_branch = main_branch
 
     def execute(self, command: DispatchStoryCommand) -> DispatchPresenter:
         story = self._plan.story(command.story_id)
@@ -320,8 +323,8 @@ class DispatchStoryUseCase:
     ) -> str:
         """A new worktree on the Story's branch from the claim's `sha`; a branch that exists keeps its work.
 
-        A `kind: setup` Story branches from the fetched `origin/main` on `setup/<slug>` (AD-23); every other
-        Story branches from its claim's SHA on `story/<id>-<slug>`.
+        A `kind: setup` Story branches from the fetched `origin/<main_branch>` on `setup/<slug>` (AD-23);
+        every other Story branches from its claim's SHA on `story/<id>-<slug>`.
         """
         setup = story.kind == SETUP
         branch = recorded or (setup_branch(slug) if setup else story_branch(command.story_id, slug))
@@ -389,12 +392,12 @@ class DispatchStoryUseCase:
         return sha
 
     def _main_start(self) -> str:
-        """The fetched `origin/main` head a Setup Story branches from; a clone without it cannot dispatch."""
-        sha = self._git.ref_sha(self._home.work, f"refs/remotes/{REMOTE_MAIN_BRANCH}")
+        """The fetched `origin/<main_branch>` head a Setup Story branches from; a clone without it refuses."""
+        sha = self._git.ref_sha(self._home.work, self._main_branch.remote_ref)
         if sha is None:
             raise FactoryError(
                 ErrorCode.CONFIG_MISSING,
-                f"the work clone has no `{REMOTE_MAIN_BRANCH}`; fetch it, then let the loop retry",
+                f"the work clone has no `{self._main_branch.remote}`; fetch it, then let the loop retry",
             )
         return sha
 

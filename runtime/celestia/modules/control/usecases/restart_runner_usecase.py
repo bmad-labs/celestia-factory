@@ -152,7 +152,7 @@ class RestartRunnerUseCase:
         """One health problem per failed reload; the launchd child writes the marker, the loop says it."""
         message = (
             f"the runner could not reload into runtime {sha[:8]}; it kept the tree it runs. "
-            "Fix the deploy on `main` and the next loop tries again."
+            "Fix the deploy on the main branch and the next loop tries again."
         )
         try:
             self._health.add(RELOAD_PROBLEM, message, self._now())

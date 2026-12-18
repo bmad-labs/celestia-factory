@@ -17,6 +17,7 @@ from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.github_objects import PullRequest
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -91,6 +92,7 @@ def _target(tmp_path, github=None, role="po", config=None, snapshots=None, files
         config or FakeConfig(),
         snapshots or FakeSnapshots(),
         _plan(tmp_path),
+        main_branch=MainBranch(),
     )
 
 
@@ -189,7 +191,16 @@ def test_should_not_assign_when_the_kind_is_story(tmp_path):
     worktree.mkdir(parents=True)
     git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/story/1-2-login": "c9"})
     sessions = FakeSessions((make_session("lab-1-dev", Role.DEV, "sid", 4321, display_name="Ganyu"),))
-    target = OpenPrUseCase(github, sessions, git, tmp_path, FakeConfig(), FakeSnapshots(), _plan(tmp_path))
+    target = OpenPrUseCase(
+        github,
+        sessions,
+        git,
+        tmp_path,
+        FakeConfig(),
+        FakeSnapshots(),
+        _plan(tmp_path),
+        main_branch=MainBranch(),
+    )
     params = {
         **STORY_PARAMS,
         "request_id": "lab-1-dev:pr:1-2",
@@ -227,7 +238,9 @@ def test_should_record_the_pr_number_in_the_storys_worktree_entry(tmp_path):
         }
     )
     sessions = FakeSessions((make_session("lab-1-dev", Role.DEV, "sid", 4321, display_name="Ganyu"),))
-    target = OpenPrUseCase(github, sessions, git, tmp_path, FakeConfig(), snapshots, _plan(tmp_path))
+    target = OpenPrUseCase(
+        github, sessions, git, tmp_path, FakeConfig(), snapshots, _plan(tmp_path), main_branch=MainBranch()
+    )
     params = {
         **STORY_PARAMS,
         "request_id": "lab-1-dev:pr:1-2",
@@ -258,7 +271,9 @@ def test_should_answer_the_pr_number_when_the_worktree_store_fails_to_record_it(
 
     snapshots = _UnreadableWorktrees()
     sessions = FakeSessions((make_session("lab-1-dev", Role.DEV, "sid", 4321, display_name="Ganyu"),))
-    target = OpenPrUseCase(github, sessions, git, tmp_path, FakeConfig(), snapshots, _plan(tmp_path))
+    target = OpenPrUseCase(
+        github, sessions, git, tmp_path, FakeConfig(), snapshots, _plan(tmp_path), main_branch=MainBranch()
+    )
     params = {
         **STORY_PARAMS,
         "request_id": "lab-1-dev:pr:1-2",
@@ -281,7 +296,16 @@ def test_should_open_a_blueprint_pr_on_main_with_the_summary_first_when_the_po_a
     worktree = tmp_path / "po"
     git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/blueprint/scope": "c9"})
     sessions = FakeSessions((make_session("po", Role.PO, "sid", 4321, display_name="Nahida"),))
-    target = OpenPrUseCase(github, sessions, git, tmp_path, FakeConfig(), FakeSnapshots(), _plan(tmp_path))
+    target = OpenPrUseCase(
+        github,
+        sessions,
+        git,
+        tmp_path,
+        FakeConfig(),
+        FakeSnapshots(),
+        _plan(tmp_path),
+        main_branch=MainBranch(),
+    )
     summary = "The PRD is missing the refund rule."
 
     # Act
@@ -489,7 +513,16 @@ def test_should_open_a_setup_pr_on_main_when_the_dev_agent_asks(tmp_path):
             }
         }
     )
-    target = OpenPrUseCase(github, FakeSessions(()), git, tmp_path, FakeConfig(), snapshots, _plan(tmp_path))
+    target = OpenPrUseCase(
+        github,
+        FakeSessions(()),
+        git,
+        tmp_path,
+        FakeConfig(),
+        snapshots,
+        _plan(tmp_path),
+        main_branch=MainBranch(),
+    )
     params = {
         **PARAMS,
         "kind": "setup",
@@ -502,6 +535,51 @@ def test_should_open_a_setup_pr_on_main_when_the_dev_agent_asks(tmp_path):
 
     # Assert
     assert (result.base, github.pulled[0].base) == ("main", "main")
+
+
+def test_should_open_a_setup_pr_on_the_configured_branch_when_main_branch_is_set(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    worktree = tmp_path / "lab-1" / "story-3-4"
+    worktree.mkdir(parents=True)
+    git = FakeGit(repositories={worktree}, refs={"HEAD": "c9", "refs/heads/setup/ci-workflow": "c9"})
+    snapshots = FakeSnapshots(
+        {
+            "worktrees.json": {
+                "worktrees": [
+                    {
+                        "path": str(worktree),
+                        "kind": "setup",
+                        "branch": "setup/ci-workflow",
+                        "head": "c9",
+                        "dirty": False,
+                    }
+                ]
+            }
+        }
+    )
+    target = OpenPrUseCase(
+        github,
+        FakeSessions(()),
+        git,
+        tmp_path,
+        FakeConfig(),
+        snapshots,
+        _plan(tmp_path),
+        main_branch=MainBranch("idea/x"),
+    )
+    params = {
+        **PARAMS,
+        "kind": "setup",
+        "branch": "setup/ci-workflow",
+        "story_id": "3-4",
+    }
+
+    # Act
+    result = target.execute(OpenPullRequestRequest.from_params(params, DEV))
+
+    # Assert
+    assert (result.base, github.pulled[0].base) == ("idea/x", "idea/x")
 
 
 def test_should_open_a_setup_pr_on_main_when_the_agent_named_the_story_kind(tmp_path):
@@ -528,7 +606,16 @@ def test_should_open_a_setup_pr_on_main_when_the_agent_named_the_story_kind(tmp_
             }
         }
     )
-    target = OpenPrUseCase(github, FakeSessions(()), git, tmp_path, FakeConfig(), snapshots, _plan(tmp_path))
+    target = OpenPrUseCase(
+        github,
+        FakeSessions(()),
+        git,
+        tmp_path,
+        FakeConfig(),
+        snapshots,
+        _plan(tmp_path),
+        main_branch=MainBranch(),
+    )
     params = {
         **PARAMS,
         "kind": "story",
@@ -964,6 +1051,7 @@ def _story_target(tmp_path, github=None, snapshots=None):
         FakeConfig(login="phanes", project_number=3),
         snapshots or FakeSnapshots({"board.json": BOARD}),
         _plan(tmp_path),
+        main_branch=MainBranch(),
     )
 
 
@@ -1054,7 +1142,14 @@ def _proposal_target(tmp_path, github=None, changed=()):
     )
     sessions = FakeSessions((make_session("operations-director", Role.OPERATIONS_DIRECTOR, "sid", 4321),))
     return OpenPrUseCase(
-        github or FakeGitHub(), sessions, git, tmp_path, FakeConfig(), FakeSnapshots(), _plan(tmp_path)
+        github or FakeGitHub(),
+        sessions,
+        git,
+        tmp_path,
+        FakeConfig(),
+        FakeSnapshots(),
+        _plan(tmp_path),
+        main_branch=MainBranch(),
     )
 
 

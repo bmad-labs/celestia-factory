@@ -35,6 +35,7 @@ from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.rules.blueprint_section import section_hash
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.types.github_objects import PullRequestState
+from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
@@ -74,6 +75,7 @@ def _target(
     plan=None,
     escalations=None,
     github=None,
+    main_branch=None,
 ):
     """The handler over in-memory stores; `woken` notes each wake it sends."""
     bus = CommandBus()
@@ -93,6 +95,7 @@ def _target(
         plan or _plan(),
         lambda: NOW,
         github=github,
+        main_branch=main_branch or MainBranch(),
     )
 
 
@@ -2254,6 +2257,50 @@ def test_should_write_one_done_and_merged_when_a_setup_pr_merged_into_main_with_
     ]
     assert moved.fields["pr"] == 7
     assert github.bases == ["main"]
+
+
+def test_should_write_one_done_and_merged_when_a_setup_pr_merged_into_the_configured_branch(tmp_path):
+    # Arrange: the merge sits on `idea/x` only; `main` stays at the commit before it.
+    origin, first = _setup_origin(
+        tmp_path,
+        subject="Set the stack commands (#7)",
+        sprint_text=_sprint(),
+        merge_commit=True,
+    )
+    run_git("branch", "idea/x", "main", cwd=origin)
+    run_git("update-ref", "refs/heads/main", first, cwd=origin)
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    github = FakeMergedPull(base="idea/x")
+    target = _target(
+        RecordingGit(),
+        records=records,
+        origin_url=str(origin),
+        gate=tmp_path / "gate",
+        snapshots=FakeSnapshots(
+            {"github-watch.json": {"main_sha": first}, "worktrees.json": _setup_record()}
+        ),
+        plan=YamlPlanRepository(tmp_path / "gate" / "merge", PyYamlParser(), JsonschemaValidator()),
+        github=github,
+        main_branch=MainBranch("idea/x"),
+    )
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    done = [
+        line
+        for line in run_git("log", "--format=%s", "staging", cwd=origin).splitlines()
+        if line == "4-2: done"
+    ]
+    assert len(done) == 1
+    [moved] = [
+        record for record in records.records("runs/4-2/state.jsonl") if record.fields.get("to") == "merged"
+    ]
+    assert moved.fields["pr"] == 7
+    assert github.bases == ["idea/x"]
+    assert run_git("rev-parse", "main", cwd=origin).strip() == first
 
 
 def test_should_find_the_merged_setup_pr_when_only_the_push_record_names_its_branch(tmp_path):

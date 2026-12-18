@@ -4,12 +4,16 @@ import { parseArgs } from "node:util";
 
 import { EXIT_FAILED, EXIT_INVALID, askPresetOn, install, runToolCheckWithUv } from "./install.mjs";
 
-const USAGE = "Usage: npx celestia-factory install [--stack node|python|go|other]";
+const USAGE = "Usage: npx celestia-factory install [--stack node|python|go|other] [--main-branch <branch>]";
 
 async function main(argv) {
   let parsed;
   try {
-    parsed = parseArgs({ args: argv, options: { stack: { type: "string" } }, allowPositionals: true });
+    parsed = parseArgs({
+      args: argv,
+      options: { stack: { type: "string" }, "main-branch": { type: "string" } },
+      allowPositionals: true,
+    });
   } catch (error) {
     console.log(`CF101: ${error.message}\n${USAGE}`);
     return EXIT_INVALID;
@@ -27,6 +31,7 @@ async function main(argv) {
     runToolCheck: () => runToolCheckWithUv(packageRoot),
     askPreset: () => askPresetOn(process.stdin, process.stdout),
     stack: parsed.values.stack,
+    mainBranch: parsed.values["main-branch"],
     print: (line) => console.log(line),
   });
 }
