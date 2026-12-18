@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/bmad-labs/celestia-factory/compare/v0.1.0...v0.1.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **license:** allow commercial use under PolyForm Shield 1.0.0 ([#5](https://github.com/bmad-labs/celestia-factory/issues/5)) ([538e6c9](https://github.com/bmad-labs/celestia-factory/commit/538e6c9273b76b6175f2ec181e85f594516ae83b))
+
 ## 0.1.0 (2026-12-18)
 
 
