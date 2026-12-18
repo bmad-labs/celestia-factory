@@ -2,10 +2,10 @@
 title: 'Log in to Claude Code before the Factory starts'
 type: 'feature'
 created: '2026-11-09'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 baseline_commit: 'c6f365c'
-review_loop_iteration: 0
+review_loop_iteration: 2
 context: []
 ---
 

@@ -35,7 +35,7 @@ project_key: NOKEY
 tracking_system: file-system
 story_location: .ai-aftifacts/implementation-artifacts
 development_status:
-  epic-1: in-progress
+  epic-1: done
   1-1-repo-scaffold-and-tool-check: done
   1-2-install-the-factory-into-a-product-repo: done
   1-3-validated-factory-settings: done
@@ -199,6 +199,14 @@ action_items:
   - id: RETRO-1-08
     summary: Pin pytest, ruff and jsonschema versions in the test commands
     status: done
+  - id: RETRO-1-09
+    summary: Add the four close-out harness facts to AGENTS.md section 9 (VM fetch, stop reload, keychain HOME, browser code/auto-send)
+    status: done
+    ref: ".ai-aftifacts/implementation-artifacts/epic-1-retro-2026-12-18.md"
+  - id: RETRO-1-10
+    summary: Set tracker epic-1 done and close the spec frontmatter bookkeeping
+    status: done
+    ref: ".ai-aftifacts/implementation-artifacts/epic-1-retro-2026-12-18.md"
   - id: RETRO-2-01
     summary: TC-2.3-04, its evidence and the story spec answer CF102 for an 
       unknown record name

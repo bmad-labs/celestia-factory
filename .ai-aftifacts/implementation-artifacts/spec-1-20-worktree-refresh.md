@@ -2,9 +2,9 @@
 title: '1.20 Refresh a shared Role worktree at start'
 type: 'bugfix'
 created: '2026-11-09'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 2
 baseline_commit: 'b416e547c62b2ff5cc246282eabaf497e006d8cf'
 context:
   - '{project-root}/.ai-aftifacts/planning-artifacts/epics.md'
