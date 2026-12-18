@@ -9,7 +9,7 @@
 Hand over a BMAD-METHOD Blueprint, and a court of agents builds, judges and ships it in their own Domains — calling on you only when it matters.
 
 [![Status: MVP built](https://img.shields.io/badge/status-MVP%20built-green)](#project-status)
-[![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-orange)](LICENSE)
+[![License: PolyForm Shield 1.0.0](https://img.shields.io/badge/license-PolyForm%20Shield%201.0.0-orange)](LICENSE)
 [![Built on BMAD-METHOD](https://img.shields.io/badge/built%20on-BMAD--METHOD-6d28d9)](https://docs.bmad-method.org/)
 [![Runs on Claude Code](https://img.shields.io/badge/runs%20on-Claude%20Code-d97706)](https://claude.com/claude-code)
 
@@ -191,7 +191,7 @@ The project is in the MVP stage; the next milestone is the first complete end-to
 1. Open an issue to discuss a requirement, a risk, a bug, or a better approach before writing code.
 2. Reference the requirement you are discussing by its ID (for example `FR-33` or `NFR-2`) and the Story or report when one exists.
 3. For changes, open a pull request with a short summary first and the details below it — the same style the factory itself uses.
-4. By contributing, you agree that your contribution is licensed under the same terms as the project ([PolyForm Noncommercial 1.0.0](LICENSE)) and that the maintainer may also offer it under a commercial license.
+4. By contributing, you agree that your contribution is licensed under the same terms as the project ([PolyForm Shield 1.0.0](LICENSE)) and that the maintainer may also offer it under a commercial license.
 
 ## Acknowledgements
 
@@ -215,16 +215,16 @@ Celestia Factory would not exist without the ideas shared by these creators. Tha
 
 ## License
 
-Celestia Factory is **source-available**, not open source. It is released under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+Celestia Factory is **source-available**, not open source. It is released under the [PolyForm Shield License 1.0.0](LICENSE).
 
 | You may, free of charge | You need a commercial license to |
 |---|---|
-| Use it for personal projects, study, research and hobby work | Sell or resell it, in whole or in part |
-| Use it in schools, charities, non-profits and public research | Deploy it to offer a paid product or service |
-| Read, change and share it for these noncommercial purposes | Use it inside a company for commercial work |
+| Use it for personal, study and research work | Sell or resell Celestia Factory, in whole or in part |
+| Use it inside a company for commercial work, including client projects | Offer a product or service that competes with Celestia Factory |
+| Read, change and share it, with the license and its notices | Offer a product the licensor provides using Celestia Factory |
 
 **Commercial license:** open an issue titled **"Commercial license"** in this repository and describe your use. You will get a reply about terms.
 
-Third-party components keep their own licenses: BMAD-METHOD (`_bmad/`, `.claude/skills/bmad-*`) and the skills from `bmad-labs/skills` listed in `skills-lock.json`. Versions published before this license change remain under the MIT License for those who received them.
+Third-party components keep their own licenses: BMAD-METHOD (`_bmad/`, `.claude/skills/bmad-*`) and the skills from `bmad-labs/skills` listed in `skills-lock.json`. Versions published before this license change remain under the license they were published under, for those who received them.
 
 This summary is for convenience; the [LICENSE](LICENSE) file is what applies.
