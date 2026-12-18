@@ -2,10 +2,10 @@
 title: '1.21 The host helper completes the login without a file'
 type: 'feature'
 created: '2026-12-17'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 baseline_commit: 'fa90f02fc7e24aedabdfdb20c61ebefca87e0289'
-review_loop_iteration: 0
+review_loop_iteration: 2
 context:
   - '{project-root}/.ai-aftifacts/planning-artifacts/epics.md'
   - '{project-root}/.ai-aftifacts/planning-artifacts/architecture/architecture-celestia-factory-2026-10-29/ARCHITECTURE-SPINE.md'
