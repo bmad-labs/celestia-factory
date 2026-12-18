@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="200" viewBox="0 0 1200 200" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title>Celestia Factory — roadmap, Milestones 1 to 8</title>
+  <defs>
+    <style>
+      .num { font-size: 15px; font-weight: 700; }
+      .title { font-size: 14px; font-weight: 700; fill: #0f172a; }
+      .goal { font-size: 12px; fill: #475569; }
+      .done { font-size: 11px; font-weight: 700; fill: #15803d; }
+      .plan { font-size: 11px; font-weight: 700; fill: #6366f1; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="200" fill="#ffffff"/>
+
+  <!-- Line -->
+  <line x1="110" y1="80" x2="1090" y2="80" stroke="#c7d2fe" stroke-width="4"/>
+  <line x1="110" y1="80" x2="180" y2="80" stroke="#15803d" stroke-width="4"/>
+
+  <!-- 1 MVP -->
+  <rect x="58" y="22" width="104" height="20" rx="10" fill="#dcfce7" stroke="#15803d"/>
+  <text x="110" y="36" class="done" text-anchor="middle">Released v0.1.0</text>
+  <circle cx="110" cy="80" r="20" fill="#15803d"/>
+  <text x="110" y="85" class="num" fill="#ffffff" text-anchor="middle">1</text>
+  <text x="110" y="128" class="title" text-anchor="middle">MVP</text>
+  <text x="110" y="148" class="goal" text-anchor="middle">macOS · Claude Code</text>
+  <text x="110" y="164" class="goal" text-anchor="middle">BMAD v6</text>
+
+  <!-- 2 BMAD v7 -->
+  <text x="250" y="36" class="plan" text-anchor="middle">Planned</text>
+  <circle cx="250" cy="80" r="20" fill="#ffffff" stroke="#6366f1" stroke-width="3"/>
+  <text x="250" y="85" class="num" fill="#4338ca" text-anchor="middle">2</text>
+  <text x="250" y="128" class="title" text-anchor="middle">BMAD v7</text>
+  <text x="250" y="148" class="goal" text-anchor="middle">Blueprints from</text>
+  <text x="250" y="164" class="goal" text-anchor="middle">BMAD-METHOD v7</text>
+
+  <!-- 3 OpenCode -->
+  <text x="390" y="36" class="plan" text-anchor="middle">Planned</text>
+  <circle cx="390" cy="80" r="20" fill="#ffffff" stroke="#6366f1" stroke-width="3"/>
+  <text x="390" y="85" class="num" fill="#4338ca" text-anchor="middle">3</text>
+  <text x="390" y="128" class="title" text-anchor="middle">OpenCode</text>
+  <text x="390" y="148" class="goal" text-anchor="middle">Agents run</text>
+  <text x="390" y="164" class="goal" text-anchor="middle">in OpenCode</text>
+
+  <!-- 4 Linux -->
+  <text x="530" y="36" class="plan" text-anchor="middle">Planned</text>
+  <circle cx="530" cy="80" r="20" fill="#ffffff" stroke="#6366f1" stroke-width="3"/>
+  <text x="530" y="85" class="num" fill="#4338ca" text-anchor="middle">4</text>
+  <text x="530" y="128" class="title" text-anchor="middle">Linux</text>
+  <text x="530" y="148" class="goal" text-anchor="middle">Ubuntu, Debian,</text>
+  <text x="530" y="164" class="goal" text-anchor="middle">headless servers</text>
+
+  <!-- 5 Slack and Telegram -->
+  <text x="670" y="36" class="plan" text-anchor="middle">Planned</text>
+  <circle cx="670" cy="80" r="20" fill="#ffffff" stroke="#6366f1" stroke-width="3"/>
+  <text x="670" y="85" class="num" fill="#4338ca" text-anchor="middle">5</text>
+  <text x="670" y="128" class="title" text-anchor="middle">Slack, Telegram</text>
+  <text x="670" y="148" class="goal" text-anchor="middle">Ask and answer</text>
+  <text x="670" y="164" class="goal" text-anchor="middle">outside GitHub</text>
+
+  <!-- 6 Sandbox image -->
+  <text x="810" y="36" class="plan" text-anchor="middle">Planned</text>
+  <circle cx="810" cy="80" r="20" fill="#ffffff" stroke="#6366f1" stroke-width="3"/>
+  <text x="810" y="85" class="num" fill="#4338ca" text-anchor="middle">6</text>
+  <text x="810" y="128" class="title" text-anchor="middle">Sandbox image</text>
+  <text x="810" y="148" class="goal" text-anchor="middle">Whole factory in</text>
+  <text x="810" y="164" class="goal" text-anchor="middle">a Docker image</text>
+
+  <!-- 7 Web UI -->
+  <text x="950" y="36" class="plan" text-anchor="middle">Planned</text>
+  <circle cx="950" cy="80" r="20" fill="#ffffff" stroke="#6366f1" stroke-width="3"/>
+  <text x="950" y="85" class="num" fill="#4338ca" text-anchor="middle">7</text>
+  <text x="950" y="128" class="title" text-anchor="middle">Web UI</text>
+  <text x="950" y="148" class="goal" text-anchor="middle">Watch and control</text>
+  <text x="950" y="164" class="goal" text-anchor="middle">from a browser</text>
+
+  <!-- 8 Dynamic workflow and gates -->
+  <text x="1090" y="36" class="plan" text-anchor="middle">Planned</text>
+  <circle cx="1090" cy="80" r="20" fill="#ffffff" stroke="#6366f1" stroke-width="3"/>
+  <text x="1090" y="85" class="num" fill="#4338ca" text-anchor="middle">8</text>
+  <text x="1090" y="128" class="title" text-anchor="middle">Workflow &amp; gates</text>
+  <text x="1090" y="148" class="goal" text-anchor="middle">Steps, gates, limits</text>
+  <text x="1090" y="164" class="goal" text-anchor="middle">per product</text>
+</svg>

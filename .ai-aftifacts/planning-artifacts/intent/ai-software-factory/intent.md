@@ -1,6 +1,6 @@
 # Celestia Factory (AI Software Factory) — Business Intent
 
-Source: 3 main sources (IDEA, CHAT, BMAD-DOCS) and 6 background sources (V-FOCUS, V-HARNESS, V-DARK, V-ORG, V-SKILL, RESEARCH). See [memlog.md](memlog.md). Decisions: [memlog.md](memlog.md) C1–C15.
+Source: 4 main sources (IDEA, CHAT, BMAD-DOCS, CHAT-2) and 7 background sources (V-FOCUS, V-HARNESS, V-DARK, V-ORG, V-SKILL, RESEARCH, BMAD-V7). See [memlog.md](memlog.md). Decisions: [memlog.md](memlog.md) C1–C42.
 
 Scope: business need, features, requirements, acceptance criteria (AC). Technical design, technical solution, subtasks, and checklists are out of scope.
 
@@ -10,9 +10,25 @@ Detail:
 - [memlog.md](memlog.md) — reading log, questions, answers, clarifications.
 - [confirm-po.md](confirm-po.md) — business items (the user as PO).
 - [confirm-tech.md](confirm-tech.md) — technical items (the user as tech lead).
-- [sources/](sources/) — verbatim copies of IDEA and CHAT.
+- [sources/](sources/) — verbatim copies of IDEA, CHAT and CHAT-2.
 
-**Source tags:** **S** = IDEA text. **D** = decision from CHAT (C#). **P** = our proposal, waiting for approval (Q# or T#). **?** = open.
+**Source tags:** **S** = IDEA text, or CHAT-2 text for F11–F17. **D** = decision from CHAT (C#). **P** = our proposal, waiting for approval (Q# or T#). **?** = open.
+
+## Milestones
+
+| Milestone | Scope | State |
+| --- | --- | --- |
+| Milestone 1 — MVP | F1–F10 on macOS, Claude Code and BMAD v6 (6.12.4); GitHub is the only place where the user and the factory meet | Released as v0.1.0 (C41) |
+| Milestone 1.5 — First full run | One full Story by the factory, from Story file to merged PR, with real agents on a real repo | Next (README "Project status") |
+| Milestone 2 — BMAD v7 | F11 | Intent only; Q29, T13 |
+| Milestone 3 — OpenCode | F12 | Intent only; Q30, Q31, T14, T21 |
+| Milestone 4 — Linux | F13 | Intent only; Q32, Q33, T15 |
+| Milestone 5 — Slack and Telegram | F14 | Intent only; Q34–Q36, T18 |
+| Milestone 6 — Sandbox image | F15 | Intent only; Q37–Q39, Q47, T16, T17 |
+| Milestone 7 — Web UI | F16 | Intent only; Q40, Q41, T19 |
+| Milestone 8 — Dynamic workflow and gates | F17 | Intent only; Q42–Q44, T20 |
+
+The user set the order of Milestones 2–8 (C42). Roadmap: [`docs/roadmap.md`](../../../../docs/roadmap.md).
 
 ## Goal
 
@@ -122,8 +138,16 @@ Every day: operations director reviews history and metrics → proposal PR → u
 | F7 | Agent settings and memory (diaries, channels, wikis) | IDEA, RESEARCH |
 | F8 | Self-improvement | IDEA, CHAT (C9, C10), V-HARNESS |
 | F9 | Progress on GitHub | CHAT (C12), IDEA |
+| F10 | Term settings | CHAT (C37–C40) |
+| F11 | BMAD v7 support (Milestone 2) | CHAT-2 item 1, BMAD-V7 |
+| F12 | OpenCode support (Milestone 3) | CHAT-2 item 2 |
+| F13 | Linux support (Milestone 4) | CHAT-2 item 3 |
+| F14 | Slack and Telegram channels (Milestone 5) | CHAT-2 item 4 |
+| F15 | Sandbox image (Milestone 6) | CHAT-2 item 5, PRD NFR-2 |
+| F16 | Web UI to manage the factory (Milestone 7) | CHAT-2 item 6 |
+| F17 | Dynamic workflow and gates (Milestone 8) | CHAT-2 item 7 |
 
-Not built: none. Ideas from V-ORG (registry, readiness scorecard, context lake, agent identity) are not in v1, except agent identity as a technical item (T11).
+Not built in Milestone 1: none. Ideas from V-ORG (registry, readiness scorecard, context lake, agent identity) are not in v1, except agent identity as a technical item (T11).
 
 ## Status values
 
@@ -161,12 +185,22 @@ No source defines status values. All rows are proposals.
 | Factory changes | The user approves every one; every merged change can be undone | Q24 |
 | Framework | The factory uses BMAD-METHOD for project management and documents: Sofia-style PO, ticket tree, `bmad-build-auto` per story, delivery manager as orchestrator | C18 |
 | Other business rules | The user accepted all remaining proposals (Q2, Q3, Q5, Q8, Q9, Q11–Q14, Q16, Q18–Q23, Q25–Q27) | C17 |
+| After the MVP | Seven milestones in the user's order: 2 BMAD v7, 3 OpenCode, 4 Linux, 5 Slack and Telegram, 6 sandbox image, 7 web UI, 8 dynamic workflow and gates | C41, C42 |
+
+Milestones 3, 5, 7 and 8 change four Milestone 1 decisions. Each stays in force until its question is answered:
+
+| Milestone 1 decision | Milestone | Q |
+| --- | --- | --- |
+| Start from a Claude Code skill (C5) | 3 — OpenCode (F12) | Q30, Q31 |
+| GitHub is the only place where the user and the factory meet (C12) | 5 — Slack and Telegram (F14) | Q34–Q36 |
+| No custom web UI (PRD §5) | 7 — Web UI (F16) | Q40, Q41 |
+| Fixed story flow, five cycles, five-minute help steps (FR-3.1, FR-4.3, FR-6.7) | 8 — Dynamic workflow and gates (F17) | Q42–Q44 |
 
 ## Biggest gaps
 
-All business items are answered ([confirm-po.md](confirm-po.md)). Only technical items stay open ([confirm-tech.md](confirm-tech.md)). Top items:
+Milestone 1: all items are answered. Milestones 2–8: business items in [confirm-po.md](confirm-po.md#4-after-mvp-milestone-questions), technical items in [confirm-tech.md](confirm-tech.md#after-mvp-milestone-items). Top items:
 
-1. How the factory keeps running with Claude Code closed (T1).
-2. Where factory files live (T2).
-3. Where holdout scenarios are kept so the dev agent cannot read them (T6).
-4. The daily budget amount: a setting the user fills in (Q27).
+1. What the user can change in the workflow and gates, and what stays fixed (Q42, Q43).
+2. Whether the user answers questions in Slack and Telegram, or is only notified there (Q34).
+3. What the web UI can do, and who can open it (Q40, Q41).
+4. BMAD v7 retires skills the factory calls today (T13).

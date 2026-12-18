@@ -722,6 +722,230 @@ Source: CHAT C38 — "The factory need to have term setting. That allow user to 
 - **Given** the user switches term sets
 - **Then** stored records keep using fixed agent ids, so only the shown names change
 
+## Milestones 2–8 — After MVP
+
+F11–F17 come from CHAT-2, one feature per milestone, in the user's order (C42) ([sources/milestone-2-request.md](sources/milestone-2-request.md)). CHAT-2 gives one line per item and no AC. Tag **S** below = CHAT-2 text. Every other AC is a proposal **P**, linked to its open question.
+
+## F11 — BMAD v7 support (Milestone 2)
+
+Terms: **BMAD v7** = BMAD-METHOD 7.x (latest 7.2.1 on 2026-12-18). The MVP uses BMAD v6, 6.12.4 (C41).
+
+### FR-11.1 Build from a BMAD v7 Blueprint
+
+Source: CHAT-2 item 1 — "Support BMAD V7". BMAD-V7.
+
+- As the user
+- I want the factory to work with a Blueprint and a product made with BMAD v7
+- So that I can plan with the current BMAD version
+
+**AC1 — v7 Blueprint starts** [S]
+- **Given** a product with BMAD v7 installed and a Blueprint made with BMAD v7
+- **When** the user starts the factory
+- **Then** the factory plans and builds from that Blueprint, as it does for v6
+
+**AC2 — Version per product** [P Q29]
+- **Given** a product setting that names BMAD v6 or v7
+- **When** the factory starts
+- **Then** it uses the skills and the ticket layout of that version
+- **And** a new product defaults to v7
+
+**AC3 — Missing BMAD skill** [P]
+- **Given** the product lacks a BMAD skill that a role needs for the chosen version
+- **When** the user starts the factory
+- **Then** the factory does not start and names the skill and the install command
+
+**Technical (T13):** v7 moves or retires skills the factory calls and changes the ticket layout.
+
+## F12 — OpenCode support (Milestone 3)
+
+Terms: **OpenCode** = an open-source coding agent tool, an alternative to Claude Code. **Agent tool** = Claude Code or OpenCode: the program each agent runs in.
+
+### FR-12.1 Run the agents in OpenCode
+
+Source: CHAT-2 item 2 — "Support OpenCode".
+
+- As the user
+- I want the agents to run in OpenCode instead of Claude Code
+- So that I can use the agent tool and the models I choose
+
+**AC1 — Agents run in OpenCode** [S]
+- **Given** the user chose OpenCode as the agent tool
+- **When** the factory starts
+- **Then** every agent runs as an OpenCode session and does the same work as in Claude Code
+
+**AC2 — One tool for the factory** [P Q30]
+- **Given** the factory settings
+- **Then** one setting picks the agent tool for the whole factory
+
+**AC3 — Start from OpenCode** [P Q31]
+- **Given** OpenCode is open in the product
+- **When** the user asks OpenCode to start the factory
+- **Then** the factory starts, as it does from Claude Code (C5)
+
+**AC4 — Same rules in both tools** [P]
+- **Given** an agent runs in OpenCode
+- **Then** the same guards hold: protected files, holdout hiding, who may ask the user (NFR-4)
+- **And** the budget counts the cost of OpenCode sessions (NFR-5.3)
+
+**Technical (T14):** the factory depends on Claude Code-only parts.
+
+**Technical (T21):** OpenCode cost must be measured for the budget.
+
+## F13 — Linux support (Milestone 4)
+
+### FR-13.1 Run the factory on Linux
+
+Source: CHAT-2 item 3 — "Support Linux".
+
+- As the user
+- I want to run the factory on a Linux computer
+- So that I am not tied to a Mac and can run it on a server
+
+**AC1 — Factory runs on Linux** [S]
+- **Given** a supported Linux computer with the required tools
+- **When** the user installs and starts the factory
+- **Then** the factory runs as it does on macOS, and keeps running after the user closes the terminal (Q1)
+
+**AC2 — Supported Linux** [P Q33]
+- **Then** Ubuntu 24.04 LTS and Debian 12, on x86-64 and arm64, with or without a desktop, are supported
+
+**AC3 — View on Linux** [P Q32]
+- **Given** the factory runs on Linux
+- **When** the user wants to watch the agents
+- **Then** a terminal can attach to the agents' sessions
+- **And** from Milestone 7 the web UI (F16) also shows each agent's live screen
+
+**Technical (T15):** the macOS-only parts need a Linux replacement.
+
+## F14 — Slack and Telegram channels (Milestone 5)
+
+Terms: **Chat channel** = a place outside GitHub where the factory talks with the user: Slack or Telegram.
+
+### FR-14.1 Talk with the user in Slack or Telegram
+
+Source: CHAT-2 item 4 — "Support difference communication channel than github such as Slack, telegram". C12.
+
+- As the user
+- I want the factory's questions and reports in Slack or Telegram
+- So that I see them where I already talk, also on my phone
+
+**AC1 — Message in the chat channel** [S]
+- **Given** the user turned on Slack or Telegram
+- **When** the factory must ask the user or report to the user
+- **Then** the message arrives in that chat channel
+
+**AC2 — Answer in the chat channel** [P Q34]
+- **Given** a question in the chat channel
+- **When** the user answers there
+- **Then** the factory takes the answer as the user's own written answer (N5)
+- **And** the GitHub issue shows the same question and answer, so GitHub stays the record
+
+**AC3 — More than one channel** [P Q35]
+- **Given** the user turned on more than one channel
+- **Then** each message goes to every channel turned on, and the first answer counts
+
+**AC4 — Same notification rule** [P Q36]
+- **Then** only a decision, a rescue, a finished-feature report or a proposal notifies the user; status updates never do (Q17)
+
+**Technical (T18):** chat channel connections and answer matching.
+
+## F15 — Sandbox image (Milestone 6)
+
+Terms: **Sandbox** = a closed box the factory runs in, so the agents cannot touch the rest of the computer. **Sandbox image** = the ready-made Linux Docker image the factory ships for it.
+
+### FR-15.1 Run the factory in the sandbox image
+
+Source: CHAT-2 item 5 — "Support run in sandbox, provided the sandbox docker image (Linux)". PRD NFR-2: "Post-MVP, the whole Factory runs inside a VM or Linux container, which is the isolation boundary."
+
+- As the user
+- I want to run the factory inside a sandbox image the factory provides
+- So that the agents cannot harm my computer or read files outside the product
+
+**AC1 — Factory provides the image** [S]
+- **Given** a factory release
+- **Then** a sandbox image of the same version is published for the user to run
+
+**AC2 — Whole factory in one sandbox** [P Q37]
+- **Given** the user starts the sandbox image on a product
+- **Then** the runner and all agents run inside that one sandbox
+- **And** the agents can reach only the product, GitHub, the model provider and the chat channels
+
+**AC3 — Add tools** [P Q38]
+- **Given** the product needs a tool the image does not have
+- **When** the user builds an own image on top of the factory image
+- **Then** the agents can use that tool
+
+**AC4 — Sandbox is optional** [P Q39]
+- **Then** the user may still run the factory without the sandbox, on macOS or Linux
+
+**AC5 — Holdouts blocked by the sandbox** [P Q47]
+- **Given** the factory runs in the sandbox
+- **Then** the dev agent cannot read holdout scenarios by any means, shell commands included (NFR-4.4)
+
+**Technical (T16):** secrets and login inside the sandbox.
+
+**Technical (T17):** image contents and release.
+
+## F16 — Web UI to manage the factory (Milestone 7)
+
+### FR-16.1 Manage the factory from a browser
+
+Source: CHAT-2 item 6 — "Add web UI for manage factory". PRD §5: "No custom web UI; GitHub and Claude Code are the only surfaces."
+
+- As the user
+- I want a web page that shows and controls the factory
+- So that I can manage it without terminal commands, also when it runs on Linux or in the sandbox
+
+**AC1 — See the factory** [S]
+- **Given** the factory runs
+- **When** the user opens the web UI
+- **Then** it shows what runs, what it costs today, and what needs the user, with the same facts as `celestia status`
+
+**AC2 — Control and answer** [P Q40]
+- **Given** the web UI is open
+- **Then** the user can start, pause, resume and stop the factory, answer questions, see each agent's live screen, and read the records
+
+**AC3 — Settings by PR** [P Q40, Q44]
+- **Given** the user changes a setting in the web UI
+- **Then** the change goes out as a PR the user merges; nothing applies before the merge (Q24)
+
+**AC4 — Who can open it** [P Q41]
+- **Then** the web UI opens only on the same computer and only after a login; the factory has one user (C4)
+
+**Technical (T19):** web UI delivery and access.
+
+## F17 — Dynamic workflow and gates (Milestone 8)
+
+Terms: **Workflow** = the steps a story goes through, for example plan, code, test, app validation, review. **Gate** = a point where the work waits for an approval, by the user or by a rule.
+
+### FR-17.1 Change the workflow and the gates
+
+Source: CHAT-2 item 7 — "Allow dynamic config workflow, gate for factory".
+
+- As the user
+- I want to change the factory's steps and gates per product
+- So that the factory fits how each product must be built and checked
+
+**AC1 — Change by config** [S]
+- **Given** a product
+- **When** the user changes its workflow or gate config
+- **Then** the factory follows the new config for the next story
+
+**AC2 — What can change** [P Q42]
+- **Then** the user can add, remove and reorder story steps, choose which gates wait for the user, and set the numbers: cycle cap (now 5, FR-4.3), help-step time (now 5 minutes, FR-6.7) and PR grade rules (FR-4.5)
+
+**AC3 — Fixed safety rules** [P Q43]
+- **Given** a config that turns off a fixed safety rule
+- **When** the factory reads it
+- **Then** the factory refuses the config and names the rule
+- **And** the fixed rules are: no agent merges into main, the dev agent never sees holdout scenarios, the Blueprint and factory rules change only by the user's merge, the daily budget stop
+
+**AC4 — Change by the user's merge** [P Q44]
+- **Given** a config change
+- **Then** it applies only after the user merges its PR, and it can be undone (Q24)
+
+**Technical (T20):** config form and check.
+
 ## Not built
 
 | Source | Title | Reason |

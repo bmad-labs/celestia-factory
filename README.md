@@ -28,6 +28,7 @@ Hand over a BMAD-METHOD Blueprint, and a court of agents builds, judges and ship
 - [Key concepts](#key-concepts)
 - [Stack](#stack)
 - [Project status](#project-status)
+- [Roadmap](#roadmap)
 - [Repository layout](#repository-layout)
 - [Documentation](#documentation)
 - [Contributing](#contributing)
@@ -130,6 +131,15 @@ These versions are fixed in the [architecture spine](.ai-aftifacts/planning-arti
 | Automated tests and UAT evidence | ✅ Done — unit, e2e, UAT cases and run evidence under `tests/` |
 | Open deferred items | 📋 Tracked in [`.ai-aftifacts/implementation-artifacts/deferred-work.md`](.ai-aftifacts/implementation-artifacts/deferred-work.md) |
 | First end-to-end factory run (full Story by the court on a real repo) | 🔜 Next milestone — see [live demo runbook](docs/demo/live-demo.md) |
+| Milestones 2–8 (after the MVP) | 📝 Intent written, questions open — see [Roadmap](#roadmap) |
+
+## Roadmap
+
+<p align="center">
+  <img src="docs/assets/roadmap-compact.svg" alt="Roadmap: 1 MVP (released v0.1.0), 2 BMAD v7, 3 OpenCode, 4 Linux, 5 Slack and Telegram, 6 Sandbox image, 7 Web UI, 8 Dynamic workflow and gates" width="100%">
+</p>
+
+Details and open questions: [`docs/roadmap.md`](docs/roadmap.md). Requirements: features F11–F17 in the [business intent](.ai-aftifacts/planning-artifacts/intent/ai-software-factory/intent.md#milestones).
 
 ## Repository layout
 
@@ -182,6 +192,7 @@ These versions are fixed in the [architecture spine](.ai-aftifacts/planning-arti
 - **Engineering guides** — [`.knowledge-base/technical/`](.knowledge-base/technical/): Clean Architecture and the coding and testing standards the factory code follows
 - **Setup** — [Setup guide](docs/setup-guide.md): every step from an empty repo to a running Factory; [GitHub App setup](docs/setup-github-app.md): create the Factory App, install it, put its key in the keychain, and fill the settings
 - **Live demo** — [`docs/demo/live-demo.md`](docs/demo/live-demo.md): runbook, exact commands and claims for a live demo
+- **Roadmap** — [`docs/roadmap.md`](docs/roadmap.md): Milestone 1 (MVP), Milestones 2–8 in order, and the later list
 - **Tests and UAT** — [`tests/uat/test-plan.md`](tests/uat/test-plan.md) and [`tests/uat/testcases/`](tests/uat/testcases/): case plan, Given/When/Then cases and evidence runs
 
 ## Contributing
