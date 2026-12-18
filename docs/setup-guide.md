@@ -56,7 +56,8 @@ Each version is at or above the minimum in the table.
 ## 2. Prepare the product repository
 
 The Factory needs a GitHub repository with a `main` branch on `origin`. The `origin` remote must be a
-`github.com` URL.
+`github.com` URL. An SSH host alias also works when `~/.ssh/config` gives it `HostName github.com` or
+`HostName ssh.github.com`, for example `git@work.github.com:acme/shop.git`.
 
 New repository:
 
@@ -348,7 +349,7 @@ settings stay.
 | --- | --- | --- |
 | `CF607` on `npx celestia-factory install`, `claude ... missing` | the pinned Claude Code is not installed yet | step 5 |
 | `CF607` naming another tool | a tool is missing or too old | run the `Install:` line it prints |
-| `celestia: the origin remote is not github.com/<owner>/<name>` | no GitHub `origin` | step 2 |
+| `celestia: the origin remote is not github.com/<owner>/<name>` | no GitHub `origin`, or an SSH alias whose `HostName` is not `github.com` or `ssh.github.com` | step 2; check `ssh -G <alias> \| grep '^hostname '` |
 | `CF604` naming a key | a required setting is empty | step 8, then push |
 | `CF604 ... keychain item celestia.<slug>.app-key is missing` | wrong keychain service or account | step 7; the slug comes from the remote |
 | `CF605` | `claude_code_version` is not the installed version | keep `2.1.308`, or install the version you pinned |

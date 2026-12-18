@@ -1,11 +1,12 @@
 import base64
 import os
+import re
 import shutil
 import subprocess
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from celestia.shared.domain.constants.timings import GIT_COMMAND_TIMEOUT
+from celestia.shared.domain.constants.timings import GIT_COMMAND_TIMEOUT, SSH_CONFIG_TIMEOUT
 from celestia.shared.domain.types.app_identity import AppIdentity
 from celestia.shared.domain.types.file_change import FileChange
 from celestia.utils.error_codes import ErrorCode
@@ -37,6 +38,14 @@ _GITHUB_REFUSED = (
     "Repository not found",
 )
 _AUTH_HEADER_KEY = "http.https://github.com/.extraheader"
+GITHUB_HOST = "github.com"
+# The SSH names of github.com: the default port, and port 443 for networks that block port 22.
+_GITHUB_SSH_HOSTS = frozenset({GITHUB_HOST, "ssh.github.com"})
+# An SSH remote, scp-like `user@host:path` or `ssh://user@host/path`. The host must start with a letter
+# or digit, so it can never reach `ssh` as an option.
+_SSH_REMOTE = re.compile(
+    r"(?P<user>ssh://[^@/]+@|[^@/:]+@)(?P<host>[A-Za-z0-9][A-Za-z0-9_.-]*)(?P<path>[:/].+)"
+)
 
 type Run = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -263,8 +272,23 @@ class GitCliApi:
         self._network(worktree, ["push", "origin", f"HEAD:refs/heads/{branch}"], token)
 
     def remote_url(self, path: Path) -> str | None:
+        """`origin` of the repo at `path`, with an SSH host alias of github.com written as `github.com`.
+
+        A User with two GitHub accounts names each one by a `Host` alias in `~/.ssh/config`, so `origin`
+        can read `git@work.github.com:acme/shop.git` while it is a github.com repo.
+        """
         completed = self._call(path, ["remote", "get-url", "origin"])
-        return completed.stdout.strip() if completed.returncode == 0 else None
+        if completed.returncode != 0:
+            return None
+        url = completed.stdout.strip()
+        match = _SSH_REMOTE.fullmatch(url)
+        if (
+            match is None
+            or match["host"] == GITHUB_HOST
+            or self._ssh_host_name(match["host"]) not in _GITHUB_SSH_HOSTS
+        ):
+            return url
+        return f"{match['user']}{GITHUB_HOST}{match['path']}"
 
     def toplevel(self, path: Path) -> Path | None:
         completed = self._call(path, ["rev-parse", "--show-toplevel"])
@@ -349,6 +373,29 @@ class GitCliApi:
         if arguments[0] == "push" and any(marker in error for marker in _REJECTED_PUSH):
             raise FactoryError(ErrorCode.PUSH_REJECTED, f"{command}: {error}")
         raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, f"{command}: {error}")
+
+    def _ssh_host_name(self, host: str) -> str | None:
+        """The `HostName` that `~/.ssh/config` gives `host`; `ssh -G` prints the config and never connects."""
+        try:
+            completed = self._run(
+                ["ssh", "-G", host],
+                capture_output=True,
+                encoding="utf-8",
+                errors="replace",
+                stdin=subprocess.DEVNULL,
+                env=self._environment,
+                timeout=SSH_CONFIG_TIMEOUT.total_seconds(),
+                check=False,
+            )
+        except OSError, subprocess.TimeoutExpired:
+            return None
+        if completed.returncode != 0:
+            return None
+        for line in completed.stdout.splitlines():
+            key, _, value = line.partition(" ")
+            if key == "hostname":
+                return value.strip()
+        return None
 
     def _call(
         self,

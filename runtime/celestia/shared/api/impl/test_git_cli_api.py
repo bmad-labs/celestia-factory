@@ -635,6 +635,86 @@ def test_should_return_origin_url_when_repo_has_a_remote(tmp_path, origin):
     assert result == str(origin)
 
 
+SSH_CONFIG_OF_ALIAS = "user git\nhostname github.com\nport 22\n"
+
+
+@pytest.mark.parametrize(
+    ("remote", "ssh_config", "expected"),
+    [
+        ("git@work.github.com:acme/shop.git", SSH_CONFIG_OF_ALIAS, "git@github.com:acme/shop.git"),
+        (
+            "ssh://git@work.github.com/acme/shop.git",
+            SSH_CONFIG_OF_ALIAS,
+            "ssh://git@github.com/acme/shop.git",
+        ),
+        (
+            "git@work.github.com:acme/shop.git",
+            "hostname ssh.github.com\nport 443\n",
+            "git@github.com:acme/shop.git",
+        ),
+    ],
+)
+def test_should_write_the_host_as_github_when_origin_uses_an_ssh_alias_of_github(
+    remote, ssh_config, expected
+):
+    # Arrange
+    mock_run = FakeRun((0, f"{remote}\n", ""), (0, ssh_config, ""))
+    target = GitCliApi(mock_run, environment={})
+
+    # Act
+    result = target.remote_url(STATE)
+
+    # Assert
+    assert result == expected
+    assert mock_run.calls[1][0] == ["ssh", "-G", "work.github.com"]
+    assert mock_run.calls[1][1]["stdin"] is subprocess.DEVNULL
+    assert mock_run.calls[1][1]["timeout"] == 10
+
+
+@pytest.mark.parametrize(
+    "ssh_answer",
+    [
+        (0, "user git\nhostname gitlab.com\n", ""),
+        (255, "", "ssh: Could not resolve hostname"),
+        OSError("ssh not found"),
+        subprocess.TimeoutExpired("ssh", 120),
+    ],
+)
+def test_should_keep_the_url_as_read_when_the_ssh_host_is_not_github(ssh_answer):
+    # Arrange
+    remote = "git@work.example.com:acme/shop.git"
+    target = GitCliApi(FakeRun((0, f"{remote}\n", ""), ssh_answer), environment={})
+
+    # Act
+    result = target.remote_url(STATE)
+
+    # Assert
+    assert result == remote
+
+
+@pytest.mark.parametrize(
+    "remote",
+    [
+        "git@github.com:acme/shop.git",
+        "https://github.com/acme/shop.git",
+        "https://user@work.github.com/acme/shop.git",
+        "git@-oProxyCommand=x:acme/shop.git",
+        "/srv/shop.git",
+    ],
+)
+def test_should_not_call_ssh_when_origin_is_not_an_ssh_alias(remote):
+    # Arrange
+    mock_run = FakeRun((0, f"{remote}\n", ""))
+    target = GitCliApi(mock_run, environment={})
+
+    # Act
+    result = target.remote_url(STATE)
+
+    # Assert
+    assert result == remote
+    assert len(mock_run.calls) == 1
+
+
 def test_should_return_none_when_folder_has_no_origin(tmp_path):
     # Arrange
     target = GitCliApi()

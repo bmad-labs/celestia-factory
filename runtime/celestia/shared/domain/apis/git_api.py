@@ -129,7 +129,10 @@ class GitApi(Protocol):
         ...
 
     def remote_url(self, path: Path) -> str | None:
-        """The URL of `origin` in the repo at `path`, or None when there is none."""
+        """The URL of `origin` in the repo at `path`, or None when there is none.
+
+        An SSH host alias whose HostName is github.com comes back with the host written as `github.com`.
+        """
         ...
 
     def toplevel(self, path: Path) -> Path | None:
