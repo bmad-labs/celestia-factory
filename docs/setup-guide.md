@@ -1,0 +1,363 @@
+# Set up Celestia Factory on a new repository
+
+This guide takes one product repository from nothing to a running Factory. Do the steps in order. Each step
+ends with a check. Do not go to the next step until the check passes.
+
+The Factory runs on macOS only in this version. It works on a repository on `github.com`.
+
+| Step | What you do | Time |
+| --- | --- | --- |
+| [1](#1-install-the-tools) | Install the tools | 10 min |
+| [2](#2-prepare-the-product-repository) | Prepare the product repository | 5 min |
+| [3](#3-install-bmad-method-v6) | Install BMAD-METHOD v6 | 2 min |
+| [4](#4-add-the-blueprint) | Add the Blueprint | your planning time |
+| [5](#5-install-the-pinned-claude-code) | Install the pinned Claude Code | 3 min |
+| [6](#6-install-the-factory) | Install the Factory | 2 min |
+| [7](#7-create-the-github-app) | Create the GitHub App | 10 min |
+| [8](#8-fill-the-settings) | Fill the settings | 5 min |
+| [9](#9-check-and-push) | Check and push | 2 min |
+| [10](#10-set-up-iterm2) | Set up iTerm2 | 1 min |
+| [11](#11-sign-in-claude-code) | Sign in Claude Code | 2 min |
+| [12](#12-start-the-factory) | Start the Factory | 3 min |
+
+## What you need
+
+- A Mac with [Homebrew](https://brew.sh/).
+- A Claude subscription. The Agents run on it.
+- A GitHub account with admin rights on the product repository, or on the organisation that owns it.
+
+## 1. Install the tools
+
+```sh
+brew install uv tmux git gh node
+brew install --cask iterm2
+gh auth login
+```
+
+| Tool | Minimum version | Used for |
+| --- | --- | --- |
+| `uv` | 0.11 | runs the runner, the `celestia` CLI and the hooks |
+| `tmux` | 3.6b | keeps the Agent sessions alive |
+| `git` | any | the product repository |
+| `gh` | 2.103 | your own GitHub calls in this guide |
+| Node.js | 26 | the installer and the pinned Claude Code install |
+| iTerm2 | 3.6.10 | the window you watch the Factory in |
+
+Python 3.14 needs no separate install: `uv` downloads it on first use.
+
+**Check:**
+
+```sh
+uv --version && tmux -V && gh --version | head -1 && node --version
+```
+
+Each version is at or above the minimum in the table.
+
+## 2. Prepare the product repository
+
+The Factory needs a GitHub repository with a `main` branch on `origin`. The `origin` remote must be a
+`github.com` URL.
+
+New repository:
+
+```sh
+mkdir -p ~/Projects/my-product && cd ~/Projects/my-product
+git init -b main
+git commit --allow-empty -m "chore: start the repository"
+gh repo create my-product --private --source=. --push
+```
+
+Existing repository: `cd` into it and make sure `main` is pushed.
+
+Set two variables for the rest of this guide. `SLUG` is `<owner>-<name>` of the GitHub remote, not the folder
+name:
+
+```sh
+export PRODUCT="$PWD"
+export SLUG=$(gh repo view --json owner,name --jq '.owner.login + "-" + .name')
+echo "$SLUG"
+```
+
+**Check:** `git ls-remote origin main` prints one line.
+
+## 3. Install BMAD-METHOD v6
+
+The Factory uses BMAD-METHOD v6, pinned at 6.12.4. The Agents call BMAD skills such as `bmad-spec`,
+`bmad-build` and `bmad-retrospective`. All of them come with the BMAD core and the `bmm` module.
+
+Install BMAD before the Factory. The Factory then adds its overrides in `_bmad/custom/`.
+
+```sh
+cd "$PRODUCT"
+npx bmad-method@6.12.4 install --directory . --modules bmm --tools claude-code --yes
+```
+
+**Check:** `ls .claude/skills | grep -c '^bmad-'` prints a number above 0, and `_bmad/` exists.
+
+## 4. Add the Blueprint
+
+The Blueprint is the planning folder the Factory builds from. Put it in
+`.ai-aftifacts/planning-artifacts/` (spell the folder name exactly like this). It needs four parts:
+
+| Folder | Part | Required |
+| --- | --- | --- |
+| `intent/` | business intent | yes |
+| `prds/` | PRD | yes |
+| `architecture/` | architecture | yes |
+| `design/`, or `architecture/**/designs/` | technical design | yes |
+| any `SPEC.md` | spec | no: a missing spec gives one warning |
+| `holdouts/` | Holdout Scenarios: checks the Dev Agent never sees | no |
+
+`celestia start` refuses when a required part is missing, and names the part.
+
+You can write the Blueprint with BMAD skills in Claude Code: `bmad-prd`, `bmad-architecture`, `bmad-spec`.
+To try the Factory first, copy the small demo Blueprint from the Factory repository:
+[`docs/demo/blueprint/`](demo/blueprint/).
+
+Also write a User Priorities file. It is a short Markdown list of what matters most to you, for example
+`docs/priorities.md`. The PO Agent reads it before it plans.
+
+```sh
+mkdir -p docs && printf '# Priorities\n\n1. Ship the smallest working version first.\n' > docs/priorities.md
+```
+
+**Check:** `ls .ai-aftifacts/planning-artifacts` shows `intent`, `prds`, `architecture`, and `design` or a
+`designs/` folder under `architecture/`.
+
+## 5. Install the pinned Claude Code
+
+The Factory uses its own Claude Code, version 2.1.308, apart from your own `claude`. An upgrade of your
+`claude` therefore cannot break a running Story.
+
+`celestia start` installs it. But the installer in step 6 checks for it first, and it refuses on a Mac that
+does not have it yet (`CF607`). Install it once by hand:
+
+```sh
+P="$HOME/.celestia/tools/claude/2.1.308"
+npm install -g --prefix "$P" @anthropic-ai/claude-code@2.1.308
+ln "$(readlink -f "$P/bin/claude")" "$P/claude"
+```
+
+The download is about 273 MB. The `ln` line makes `$P/claude` a real file. The Factory refuses a symlink.
+
+**Check:** `"$P/claude" --version` prints `2.1.308 (Claude Code)`.
+
+## 6. Install the Factory
+
+Pick the stack preset of your product: `node`, `python`, `go` or `other`. It sets the quality checks and how
+the App Validator starts your app.
+
+```sh
+cd "$PRODUCT"
+npx celestia-factory@latest install --stack python
+```
+
+The installer runs the tool check first. It copies nothing when a tool is missing or too old, and it prints
+the `brew install` line to fix it.
+
+| It writes | What it is |
+| --- | --- |
+| `.factory-runtime/` | the runtime; `config/` holds your settings |
+| `.claude/skills/factory*` | the Factory skill and one skill per Role |
+| `.claude/settings.json` | a `SessionStart` hook that guards Factory sessions; your other keys stay |
+| `_bmad/custom/` | the Factory's BMAD overrides |
+| `.github/workflows/factory-quality.yml` | the quality check on every PR and on `staging` |
+| `~/.celestia/<owner>-<name>/bin/celestia` | the `celestia` command for this repository |
+
+Put the command on your `PATH` for this shell:
+
+```sh
+export PATH="$HOME/.celestia/$SLUG/bin:$PATH"
+```
+
+**Check:** the output says `Installed Celestia Factory <version>`, and `celestia install-check --tools-only`
+ends with `All 5 tools pass.`
+
+## 7. Create the GitHub App
+
+The Factory writes to GitHub as one GitHub App: branches, PRs, reviews, Escalation issues, the
+`factory/graded` check, and the merge to `staging`.
+
+Follow [GitHub App setup](setup-github-app.md), sections 1 to 4:
+
+1. Create the App with Contents, Pull requests, Issues, Checks and Projects set to read and write.
+2. Install it on the product repository only.
+3. Note the App ID and the installation ID: `gh api repos/<owner>/<repo>/installation --jq .id`.
+4. Put the private key in the keychain, under service `celestia.$SLUG.app-key` and account = App ID.
+
+**Check**, without printing the key:
+
+```sh
+security find-generic-password -s "celestia.$SLUG.app-key" >/dev/null && echo "key present"
+```
+
+## 8. Fill the settings
+
+Edit `.factory-runtime/config/factory.toml`. Fill every required key:
+
+```toml
+budget_usd_per_day = "25"                    # daily budget, list-price USD
+user_priorities_path = "docs/priorities.md"  # the file from step 4
+user_github_login = "<your-login>"           # gets Escalations and reports
+github_app_id = 1234567                      # step 7
+github_installation_id = 89012345            # step 7
+board_project_number = 0                     # 0 = no Progress Board; or the number in the board URL
+```
+
+Optional keys:
+
+| Key | Default | Set it when |
+| --- | --- | --- |
+| `max_labs` | `5` | you want fewer Stories built at the same time |
+| `always_review` | `[]` | some paths must always wait for you, for example `["src/auth/**"]` |
+| `app_start_command` | from the preset | the preset command does not start your app |
+| `app_env_keys` | `[]` | your app needs secrets from the keychain while it is tested |
+| `open_browser` | `true` | the Mac has no browser, for example a VM |
+
+Leave `claude_code_version = "2.1.308"` as it is. A start on another version refuses (`CF605`).
+
+For a Progress Board, see [GitHub App setup, section 6](setup-github-app.md#6-the-progress-board).
+
+**Check:** no required key is `""`. `celestia start` names an empty key with `CF604`.
+
+## 9. Check and push
+
+```sh
+cd "$PRODUCT"
+celestia install-check
+```
+
+This full check reads the tools and every skill the Role skills name. It ends with
+`All 5 tools and <n> skills pass.`
+
+Then commit everything and push it to `main`:
+
+```sh
+git add -A
+git commit -m "chore: install BMAD-METHOD and Celestia Factory"
+git push origin main
+```
+
+This push is required. The Agents never read your working tree:
+
+- The runner deploys `.factory-runtime/` from `origin/main`.
+- The Agents read the skills and the Blueprint from `origin/staging`. `celestia start` creates `staging` from
+  `main` and keeps it up to date.
+
+A file that is only on your Mac does not reach the Agents.
+
+**Check:** `git status` is clean and `git log origin/main -1` shows your commit.
+
+## 10. Set up iTerm2
+
+The Factory view is one iTerm2 window with two tabs, `Factory` and `Labs`. Set this once:
+
+- **Settings → General → tmux**: set "When attaching, restore windows as" to "Tabs in the attaching window".
+  If you skip this, each tab opens as its own window.
+- If a Chat / Diff / Code Review bar fills every pane: **iTerm2 → Uninstall Claude Code Integration**.
+
+Open iTerm2 once before the first start. The Factory opens its view through AppleScript, and that fails when
+iTerm2 has never run.
+
+## 11. Sign in Claude Code
+
+```sh
+celestia auth
+```
+
+If it prints `Claude Code is logged in (claude.ai).`, go to step 12. The pinned Claude Code shares the macOS
+keychain with your own `claude`, so an earlier login often counts.
+
+Otherwise, the login needs the runner, and `celestia start` brings the runner up:
+
+```sh
+celestia start "$PRODUCT/.ai-aftifacts/planning-artifacts"   # refuses with CF612 and a sign-in URL
+celestia login --clipboard
+```
+
+`celestia login --clipboard` opens the sign-in URL. Sign in. If the page shows a code, copy it: the command
+reads it from the clipboard and sends it once. If you prefer to type it: `celestia login --code <code>`.
+
+Never put the code in a file or a chat.
+
+**Check:** `celestia auth` prints `Claude Code is logged in (claude.ai).`
+
+## 12. Start the Factory
+
+```sh
+cd "$PRODUCT"
+celestia start "$PRODUCT/.ai-aftifacts/planning-artifacts"
+```
+
+Expected, in this shape:
+
+```
+Started on /Users/you/Projects/my-product/.ai-aftifacts/planning-artifacts. Agents running: Nahida,
+Zhongli, Domain Keeper, Neuvillette, Asmoday. No health problem. Opened the Factory view in iTerm2
+(Factory and Labs tabs).
+```
+
+The first start takes longer: it creates `staging` and the work clones under `~/.celestia/$SLUG/`.
+
+**Check:**
+
+```sh
+celestia status
+```
+
+```
+Running. 5 working.
+Budget used today: 0 %. No health problem.
+No question for you.
+```
+
+The PO Agent now reads the Blueprint, posts what it understood, and splits the work into Epics and Stories.
+It asks you to approve the plan. The question shows in its pane and in `celestia status`. Answer it in the
+pane.
+
+## Day-to-day commands
+
+| Command | What it does |
+| --- | --- |
+| `celestia status` | what runs, what it costs, what needs you; `--json` for a machine |
+| `celestia open` | open the iTerm2 view again |
+| `celestia pause` | finish the current step, start no new Story |
+| `celestia resume` | carry on from the last recorded state |
+| `celestia hold <agent>` | stop wake lines in one Agent's pane while you type there; `--off` to release |
+| `celestia stop` | each Agent saves its work, then the Factory stops; this can take 3 minutes |
+
+Gold PRs merge to `staging` by themselves. Silver PRs wait for you. The Factory never merges to `main`: you
+move a tested release from `staging` to `main`.
+
+## Upgrade the Factory
+
+```sh
+cd "$PRODUCT"
+celestia stop
+npx celestia-factory@latest install
+git add -A && git commit -m "chore: upgrade Celestia Factory" && git push origin main
+celestia start "$PRODUCT/.ai-aftifacts/planning-artifacts"
+```
+
+The installer replaces the Factory folders. It keeps every file in `.factory-runtime/config/`, so your
+settings stay.
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `CF607` on `npx celestia-factory install`, `claude ... missing` | the pinned Claude Code is not installed yet | step 5 |
+| `CF607` naming another tool | a tool is missing or too old | run the `Install:` line it prints |
+| `celestia: the origin remote is not github.com/<owner>/<name>` | no GitHub `origin` | step 2 |
+| `CF604` naming a key | a required setting is empty | step 8, then push |
+| `CF604 ... keychain item celestia.<slug>.app-key is missing` | wrong keychain service or account | step 7; the slug comes from the remote |
+| `CF605` | `claude_code_version` is not the installed version | keep `2.1.308`, or install the version you pinned |
+| `CF612` and a URL on `start` | Claude Code is signed out | step 11 |
+| `CF614` on `start` | a skill is missing on `origin/staging` | commit and push `.claude/skills`, then start again |
+| `start` says the Blueprint has no intent, PRD, ... | a required Blueprint part is missing on `origin/staging` | step 4, then push |
+| `CF502 ... HTTP 404` | the App is not installed on the repository | install it (step 7) |
+| `uv is missing; run brew install uv` | the shell has no Homebrew on `PATH` | use a login shell, or `export PATH="/opt/homebrew/bin:$PATH"` |
+| `Open the Factory view with: … (-2740)` | iTerm2 never ran | open iTerm2 once, then `celestia open` |
+| Two iTerm2 windows instead of two tabs | the tmux setting | step 10 |
+
+For more GitHub App faults, see [GitHub App setup, troubleshooting](setup-github-app.md#troubleshooting).
