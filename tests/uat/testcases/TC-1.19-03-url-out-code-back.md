@@ -4,8 +4,10 @@ Proves Story 1.19 acceptance criterion 3: in the guest, `celestia login` prints 
 it on the host; the User pastes the code back through `celestia login --code`; `auth status` turns true,
 and no port is forwarded.
 
-**Status**: BLOCKED. It needs the User's own Claude account sign-in in a browser on the host. The agent
-cannot sign in for the User. Run it live with the User at Epic 1 close.
+**Status**: PASS 2026-12-18 (live run `tests/uat/run/2026-12-18-02/`): guest printed the redacted URL,
+the User signed in on the host, the host clipboard watcher sent the copied code through
+`celestia login --code`, and `auth status` turned verified with no port forwarded. The User's own
+sign-in was needed; the case was run live at Epic 1 close.
 
 **Host / environment**: the VM `factory-lab` and the User's Mac. The real pinned Claude Code 2.1.308 in
 the guest at `$CELESTIA_ROOT/tools/claude/2.1.308/claude` (`$CELESTIA_ROOT` is the real `$HOME/.celestia`),
@@ -95,5 +97,9 @@ tart-box stop
 
 ## Observed
 
-Blocked; run by the User. The earlier written case used the demo home and machine paths; fixed in the
-verifier commit: this case uses the run-owned `$FACTORY_HOME` and `$RUN_DIR` variables.
+PASS 2026-12-18, run `tests/uat/run/2026-12-18-02/`: guest printed the redacted authorize URL
+(`url-out-ok`), `open_browser = false`; the User signed in on the host and the host clipboard watcher
+sent the copied code to the guest `celestia login --code` (`code-back-ok`); `registry/login.json` was
+gone, listen ports were unchanged with no Factory listener, and no token string appeared in evidence.
+The earlier written case used the demo home and machine paths; fixed in the verifier commit: this case
+uses the run-owned `$FACTORY_HOME` and `$RUN_DIR` variables.

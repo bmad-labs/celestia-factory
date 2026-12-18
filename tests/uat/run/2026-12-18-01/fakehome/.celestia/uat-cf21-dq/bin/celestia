@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /opt/homebrew/bin/uv run --no-project /Users/tannt/Work/GIT/Personal/Sources/celestia-factory/tests/uat/run/2026-12-18-01/runtime/celestia/apps/cli_app.py "$@"

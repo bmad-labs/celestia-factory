@@ -12,8 +12,9 @@ User also measures the two live observations the design leaves open: the real co
 what the child does when it refuses a wrong code (DQ-L2). The agent cannot drive a real account
 sign-in, the real browser or the real host clipboard, so this case is BLOCKED for the User.
 
-**Status**: BLOCKED. Live case for the User at the keyboard; not run on the VM and not run by the
-agent. Record the verdict only after the User observes it.
+**Status**: PASS 2026-12-18 (live run `tests/uat/run/2026-12-18-01/`): real Claude Code 2.1.308,
+browser and clipboard on the User's Mac; helper exited 0 with the two expected stdout sentences,
+`auth status` answered `loggedIn: true`, secrets absent, DQ-L1/DQ-L2 recorded in `-shape-notes.md`.
 
 **Harness gate**: Control NO for the agent — the real account sign-in, page button click and host
 clipboard belong to the User; the agent cannot type a real code or click a real browser button.
@@ -121,5 +122,13 @@ rm -rf "$FACTORY_HOME" "$RUNTIME_DIR" "$RUN_DIR/priorities.md"
 
 ## Observed
 
-BLOCKED for the User; the agent cannot sign in, open the real browser or click Copy code. No UAT PASS
-is claimed. The User's live result is the only evidence that can close this case and DQ-L1/DQ-L2.
+PASS 2026-12-18, run `tests/uat/run/2026-12-18-01/`: the User signed in with the real browser and
+clicked Copy code; the helper exited 0 with the exact two-line stdout (`live-stdout-ok`), empty stderr
+(`live-stderr-empty-ok`), `claude auth status --json` exited 0 with `loggedIn: true`
+(`live-auth-ok`, `live-auth-stderr-empty-ok`), `registry/login.json` gone (`live-login-gone-ok`), no
+child remained (`no-child-ok`), and the live clipboard value was absent from evidence/records
+(`secret-absent-ok`; URL query absent). DQ-L1/DQ-L2 live observations are in
+`tests/uat/run/2026-12-18-01/evidence/tc-1.21-04-shape-notes.md`: real code is 65–512 ASCII characters,
+no whitespace, letters/digits/underscore/other punctuation; Claude Code 2.1.308 stays running after a
+wrong code with `CF612` and `registry/login.json` pending. Browser auto-send path is covered by the
+helper's 5 s `control.login status` poll.
