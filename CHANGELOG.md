@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/bmad-labs/celestia-factory/compare/v0.1.2...v0.2.0) (2026-12-18)
+
+
+### Features
+
+* add a main_branch setting for the branch that plays the role of main ([#9](https://github.com/bmad-labs/celestia-factory/issues/9)) ([9450956](https://github.com/bmad-labs/celestia-factory/commit/9450956efeeb572497d228118b1efe76e3d3f7d8))
+
 ## [0.1.2](https://github.com/bmad-labs/celestia-factory/compare/v0.1.1...v0.1.2) (2026-12-18)
 
 
