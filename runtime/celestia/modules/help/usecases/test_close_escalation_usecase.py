@@ -117,6 +117,59 @@ def test_should_refuse_an_agent_that_did_not_open_it_when_another_agent_closes_i
     assert github.closed == []
 
 
+def test_should_close_a_runner_escalation_when_the_operations_director_acted_on_the_answer(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    opened = _seed(records, opener="runner", answer=True)
+    github = FakeGitHub()
+    target = _target(records, github)
+
+    # Act
+    target.execute(_request(records, OD))
+
+    # Assert
+    assert github.closed == [57]
+    [closed] = records.records(ESCALATION_LOG)[-1:]
+    assert (closed.kind, closed.agent) == ("escalation.closed", "operations-director")
+    assert closed.fields == {"escalation_id": opened.id, "outcome": PARAMS["outcome"]}
+
+
+def test_should_keep_a_runner_escalation_open_when_nobody_answered_and_the_operations_director_closes_it(
+    tmp_path,
+):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    _seed(records, opener="runner")
+    github = FakeGitHub()
+    target = _target(records, github)
+
+    # Act
+    act = lambda: target.execute(_request(records, OD))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.STATE_MOVE_INVALID
+    assert github.closed == []
+
+
+def test_should_refuse_a_runner_escalation_when_the_delivery_manager_closes_it(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    _seed(records, opener="runner", answer=True)
+    github = FakeGitHub()
+    target = _target(records, github)
+
+    # Act
+    act = lambda: target.execute(_request(records, DM))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.NOT_OWNER
+    assert github.closed == []
+
+
 def test_should_refuse_a_role_that_cannot_ask_the_user_when_a_dev_closes_it(tmp_path):
     # Arrange
     records = repository(tmp_path, NOW)

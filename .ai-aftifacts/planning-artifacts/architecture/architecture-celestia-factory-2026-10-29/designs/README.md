@@ -103,7 +103,7 @@ whole by its one owner, old version kept in `archive/` (AD-5).
 | `turn.ended` | `<agent-dir>/turns.jsonl` | log | runner, for the owner's `celestia turn done`, or for the Stop contract after 8 blocks | A turn ended with nothing next (`none`, with the Agent's reason) or unsettled (`unsettled`) (AD-26) |
 | `channel.created`, `channel.member-added`, `channel.message` | `channels/<name>.jsonl`; Lab channels in `labs/<lab-id>/channels/` (D24) | log | runner: for the sender's `celestia channel create` or `channel post`; for `dm-*`, from the `PostToolUse` hook; for the shared `general` header at start and a Lab's `general` header at Lab create, on its own | A Channel opens, gains a member, or carries a message (AD-3) |
 | `help.opened`, `help.replied`, `help.moved-up` | `help/requests.jsonl` | log | requester; helper; runner or requester | A Help Request opens, gets an answer or a wait reply, or moves up a step (FR-34) |
-| `escalation.opened`, `escalation.answered`, `escalation.default-used`, `escalation.closed` | `escalations.jsonl` | log | DM, RL or OD; recording Agent; runner; opener | An Escalation issue opens, the User answers, the deadline uses a safe default, or it closes (FR-17) |
+| `escalation.opened`, `escalation.answered`, `escalation.default-used`, `escalation.closed` | `escalations.jsonl` | log | DM, RL or OD; recording Agent; runner; opener, or OD for a runner Escalation | An Escalation issue opens, the User answers, the deadline uses a safe default, or it closes (FR-17) |
 | `decision.recorded` | `decisions.jsonl` | log | Agent that heard the User, `celestia decision record` | The User approved or answered in words (FR-18, AD-14) |
 | `run.state-changed` | `runs/<story-id>/state.jsonl` | log | owner of the target state (AD-11) | A Story's run state changes (Status transitions) |
 | `run.build-result` | `runs/<story-id>/state.jsonl` | log | runner | The runner read a Lab run result from the spec, `git status` and `HEAD` (AD-6) |
@@ -207,7 +207,7 @@ Escalation at once (FR-16).
 | — | `open` | `celestia escalation open` posts the GitHub issue (FR-17 fields, deadline 24 h by default) | DM, RL or OD |
 | `open` | `answered` | The User answered; the Agent that saw it wrote a Decision Record | recording Agent |
 | `open` | `default-used` | Deadline passed (sleep skipped) and `default_safe: true` | runner |
-| `answered`, `default-used` | `closed` | The opener acted on the answer and closed the issue | opener |
+| `answered`, `default-used` | `closed` | The opener acted on the answer and closed the issue; for an Escalation the runner opened, the Operations Director acted on the answer and closed it | opener; OD for a runner Escalation |
 
 ## Decision register
 

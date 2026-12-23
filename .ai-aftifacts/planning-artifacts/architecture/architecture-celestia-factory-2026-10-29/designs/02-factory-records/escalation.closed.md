@@ -5,7 +5,7 @@
 | Kind | `escalation.closed` |
 | File | `.factory/escalations.jsonl` |
 | Class | log |
-| Writer | opener (`celestia escalation open` with `close`) |
+| Writer | opener, or the Operations Director for an Escalation the runner opened (`celestia escalation open` with `close`) |
 | Module | `help` |
 | Schema | [`P_ESCALATION_CLOSED`](P_ESCALATION_CLOSED.schema.json); record schema [`escalation.closed.schema.json`](escalation.closed.schema.json) |
 | Written when | The opener acted on the answer and closed the issue. |

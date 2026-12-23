@@ -1106,7 +1106,7 @@
     "path": "escalations.jsonl",
     "class": "log",
     "schema": "P_ESCALATION_CLOSED",
-    "writer": "opener (`celestia escalation open` with `close`)",
+    "writer": "opener, or the Operations Director for an Escalation the runner opened (`celestia escalation open` with `close`)",
     "module": "help",
     "when": "The opener acted on the answer and closed the issue.",
     "readers": "SM-1; the Operations Director.",
