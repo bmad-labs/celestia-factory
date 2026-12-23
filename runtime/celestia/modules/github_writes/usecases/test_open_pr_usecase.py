@@ -174,6 +174,19 @@ def test_should_assign_the_user_when_the_architect_opens_blueprint_pr_157_with_n
     assert (opened.base, opened.assignee) == ("main", "phanes")
 
 
+def test_should_assign_an_enterprise_managed_user_when_the_login_holds_an_underscore(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(tmp_path, github)
+
+    # Act
+    target.execute(_request(PO, draft=True, assignee="mona_acme"))
+
+    # Assert
+    [opened] = github.pulled
+    assert opened.assignee == "mona_acme"
+
+
 def test_should_keep_the_typed_assignee_when_the_kind_is_plan(tmp_path):
     # Arrange: every other kind keeps what the Role typed.
     github = FakeGitHub()
@@ -437,8 +450,9 @@ def test_should_open_no_second_draft_pr_when_the_first_one_exists(tmp_path):
         ({"draft": 1}, "draft"),
         ({"assignee": ""}, "assignee"),
         ({"assignee": "octo cat"}, "assignee"),
+        ({"assignee": "_octocat"}, "assignee"),
     ],
-    ids=["draft-string", "draft-number", "assignee-empty", "assignee-space"],
+    ids=["draft-string", "draft-number", "assignee-empty", "assignee-space", "assignee-leading-underscore"],
 )
 def test_should_refuse_cf101_naming_the_field_when_draft_or_assignee_is_malformed(changes, field):
     # Arrange
