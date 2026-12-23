@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/bmad-labs/celestia-factory/compare/v0.2.0...v0.3.0) (2026-12-23)
+
+
+### Features
+
+* make the product repo layout configurable ([#11](https://github.com/bmad-labs/celestia-factory/issues/11)) ([e7d2cb6](https://github.com/bmad-labs/celestia-factory/commit/e7d2cb6b05abb2ba5bcc10e10435c3148bc2a750))
+
 ## [0.2.0](https://github.com/bmad-labs/celestia-factory/compare/v0.1.2...v0.2.0) (2026-12-18)
 
 
