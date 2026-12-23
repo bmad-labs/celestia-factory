@@ -10,8 +10,9 @@ from celestia.utils.factory_error import FactoryError
 
 # The PR kinds whose PR names its Factory Story (AD-23).
 STORY_ID_KINDS = frozenset({"story", "setup"})
-# A GitHub login: letters, digits and hyphens, at most 39 characters, never starting with a hyphen.
-LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
+# A GitHub login: letters, digits, hyphens and underscores, at most 39 characters, starting with a letter
+# or digit. An Enterprise Managed User login is `<handle>_<shortcode>`, so the underscore is a real login.
+LOGIN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9_-]{0,38})$")
 
 
 @dataclass(frozen=True)
@@ -84,6 +85,7 @@ def _assignee(value: object) -> str | None:
     if not isinstance(value, str) or not LOGIN.match(value):
         raise FactoryError(
             ErrorCode.INPUT_INVALID,
-            "assignee: one GitHub login, letters, digits and hyphens; use the User's `user_github_login`",
+            "assignee: one GitHub login, letters, digits, hyphens and underscores; use the User's "
+            "`user_github_login`",
         )
     return value
