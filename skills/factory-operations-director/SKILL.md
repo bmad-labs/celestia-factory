@@ -132,7 +132,9 @@ only when the Factory can go on without the User. At the deadline the runner use
 leaves an unsafe one alone, so the work waits.
 
 When you acted on the answer, close it: `celestia escalation open` with `close` (the escalation id) and
-`outcome`. Never close an Escalation nobody answered.
+`outcome`. Never close an Escalation nobody answered. You also close an Escalation the runner opened (an
+overdue row, a staging sync conflict, a session restart cap) once the User answered it and you acted on
+the answer. An Escalation another Agent opened stays that Agent's to close.
 
 When a budget or a plan-limit guard turns on, the runner sends you one notice for the day. Open one
 Escalation for it with two options: raise the budget, or wait (default, safe).

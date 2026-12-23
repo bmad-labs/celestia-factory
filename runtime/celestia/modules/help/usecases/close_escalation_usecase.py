@@ -64,7 +64,7 @@ class CloseEscalationUseCase:
         )
         if escalation is None:
             raise FactoryError(ErrorCode.RECORD_UNKNOWN, f"No Escalation {request.escalation_id}")
-        if escalation.opener != request.agent_id:
+        if not _may_close(escalation.opener, request):
             raise FactoryError(
                 ErrorCode.NOT_OWNER, f"Escalation {request.escalation_id} is not yours to close"
             )
@@ -160,3 +160,15 @@ class CloseEscalationUseCase:
         if escalation is None:
             raise FactoryError(ErrorCode.RECORD_UNKNOWN, f"No Escalation {escalation_id}")
         return EscalationPresenter(escalation.id, escalation.issue, issue_url(self._repo, escalation.issue))
+
+
+def _may_close(opener: str, request: CloseEscalationRequest) -> bool:
+    """The opener closes its own Escalation; the Operations Director also closes one the runner opened.
+
+    The runner is not an Agent and acts on no answer, and the User's reply to its Escalation reaches the
+    Operations Director, which owns Factory health. Another Agent's Escalation stays its own: closing it
+    early could drop the work that Agent still owes on the answer (AD-11).
+    """
+    if opener == request.agent_id:
+        return True
+    return opener == RUNNER and request.role is Role.OPERATIONS_DIRECTOR

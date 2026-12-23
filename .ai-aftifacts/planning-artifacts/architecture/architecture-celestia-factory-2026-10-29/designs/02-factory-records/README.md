@@ -31,7 +31,7 @@ call returns (AD-5). A reader ignores kinds and fields it does not know.
 | `escalation.opened` | Escalation Opened | `escalations.jsonl` | DM, Review Lead or Operations Director (`celestia escalation open`) | `P_ESCALATION_OPENED` | [escalation.opened](escalation.opened.md) |
 | `escalation.answered` | Escalation Answered | `escalations.jsonl` | the Agent that recorded the User's answer (`celestia decision record`) | `P_ESCALATION_ANSWERED` | [escalation.answered](escalation.answered.md) |
 | `escalation.default-used` | Escalation Default Used | `escalations.jsonl` | runner | `P_ESCALATION_DEFAULT` | [escalation.default-used](escalation.default-used.md) |
-| `escalation.closed` | Escalation Closed | `escalations.jsonl` | opener (`celestia escalation open` with `close`) | `P_ESCALATION_CLOSED` | [escalation.closed](escalation.closed.md) |
+| `escalation.closed` | Escalation Closed | `escalations.jsonl` | opener, or the Operations Director for an Escalation the runner opened (`celestia escalation open` with `close`) | `P_ESCALATION_CLOSED` | [escalation.closed](escalation.closed.md) |
 | `decision.recorded` | Decision Recorded | `decisions.jsonl` | the Agent that heard the User (`celestia decision record`) | `P_DECISION` | [decision.recorded](decision.recorded.md) |
 | `run.state-changed` | Run State Changed | `runs/<story-id>/state.jsonl` | the writer of the target state (canon Status transitions) | `P_RUN_STATE` | [run.state-changed](run.state-changed.md) |
 | `run.build-result` | Run Build Result | `runs/<story-id>/state.jsonl` | runner | `P_BUILD_RESULT` | [run.build-result](run.build-result.md) |
