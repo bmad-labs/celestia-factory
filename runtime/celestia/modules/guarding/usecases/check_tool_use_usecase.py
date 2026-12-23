@@ -43,7 +43,7 @@ class CheckToolUseUseCase:
                 return HookDecisionResponse.denied(refused.code)
             return HookDecisionResponse.allow()
         if request.role is not Role.VALIDATOR:
-            target = request.holdout_target()
+            target = request.holdout_target(self._guard.holdouts)
             if target is not None:
                 self._guard.report(request, RULE_HOLDOUT_READ, target)
                 return HookDecisionResponse.denied(ErrorCode.HOLDOUT_READ_DENIED)

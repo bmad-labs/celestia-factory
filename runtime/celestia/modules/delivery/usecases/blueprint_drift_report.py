@@ -15,7 +15,6 @@ from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.plan_repository import PlanRepository
 from celestia.shared.domain.rules.blueprint_drift import DRIFT_KEY, Drift, blueprint_drift, section_hashes
-from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -24,19 +23,21 @@ UNREADABLE = "the plan at staging could not be read; request the grade again"
 DRIFT_UNREADABLE = "blueprint:drift:unreadable"
 
 
-def drift_at(git: GitApi, plan: PlanRepository, root: Path, ref: str) -> tuple[Drift, ...]:
+def drift_at(git: GitApi, plan: PlanRepository, root: Path, ref: str, plan_index: str) -> tuple[Drift, ...]:
     """The drift at `ref`; an absent plan answers no drift, and a failed read raises.
+
+    `plan_index` is the layout's `factory-plan.yaml` path.
 
     A document `ref` does not hold counts as drifted: the Story names a section a reader cannot find.
     A plan or document that is in the tree but does not read raises `PLAN_INVALID`, so the caller
     writes no drift that it cannot prove.
     """
     tree = git.ls_tree(root, ref)
-    text = git.file_at(root, ref, PLAN_INDEX)
+    text = git.file_at(root, ref, plan_index)
     if text is None:
-        if PLAN_INDEX in tree:
+        if plan_index in tree:
             raise FactoryError(ErrorCode.PLAN_INVALID, UNREADABLE)
-        logger.warning("%s at %s is absent; a repo with no plan has no drift", PLAN_INDEX, ref)
+        logger.warning("%s at %s is absent; a repo with no plan has no drift", plan_index, ref)
         return ()
     if not text.strip():
         raise FactoryError(ErrorCode.PLAN_INVALID, UNREADABLE)
@@ -59,6 +60,7 @@ def read_drift(
     root: Path,
     ref: str,
     now: datetime,
+    plan_index: str,
 ) -> tuple[Drift, ...] | None:
     """`drift_at` with one owner for the unreadable key: a clean or absent read closes it.
 
@@ -66,7 +68,7 @@ def read_drift(
     stays as it was. An absent plan is not a fault: it closes the unreadable key and opens nothing.
     """
     try:
-        drift = drift_at(git, plan, root, ref)
+        drift = drift_at(git, plan, root, ref, plan_index)
     except (FactoryError, OSError) as error:
         logger.warning("the Blueprint drift at %s did not read: %r", ref, error)
         health.add(DRIFT_UNREADABLE, f"the Blueprint drift did not read: {error}", now)

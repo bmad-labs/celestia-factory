@@ -48,6 +48,7 @@ from celestia.shared.api.impl.spool_file_api import SpoolFileApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.config.fakes import install_config, set_key
+from celestia.shared.config.toml_config_repository import TomlConfigRepository
 from celestia.shared.domain.constants.branches import READINESS_WORKTREE
 from celestia.shared.domain.entities.budget import Budget
 from celestia.shared.domain.entities.control import LOGIN_RESUMED
@@ -67,6 +68,7 @@ from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.file_change import FileChange
 from celestia.shared.domain.types.github_objects import CheckRun, PullRequestState
 from celestia.shared.domain.types.github_repo import GitHubRepo
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
 from celestia.shared.files.repositories.file_runtime_repository import tree_digest
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
@@ -526,6 +528,25 @@ def test_should_read_the_head_of_the_configured_branch_when_factory_toml_sets_ma
     target.executor.shutdown()
 
 
+def test_should_read_the_layout_once_from_factory_toml_when_the_runner_is_built(tmp_path):
+    # Arrange
+    config_directory = install_config(tmp_path / "config", "node")
+    factory = config_directory / "factory.toml"
+    factory.write_text(factory.read_text().replace("\ndesign = []", '\ndesign = ["docs/designs/**"]'))
+    broken = tmp_path / "broken"
+    broken.mkdir()
+
+    # Act
+    layouts = [
+        runner_app._product_layout(TomlConfigRepository(folder, JsonschemaValidator()))
+        for folder in (config_directory, broken)
+    ]
+
+    # Assert
+    assert layouts[0].blueprint.design == ("docs/designs/**",)
+    assert layouts[1] == DEFAULT_LAYOUT
+
+
 def test_should_ring_the_current_po_session_from_the_registered_sweep(tmp_path):
     # Arrange: the log holds an earlier PO session and the current one; no plan is at staging.
     home = FactoryHome(tmp_path / "h")
@@ -901,7 +922,12 @@ def test_should_refuse_with_cf604_and_open_no_window_when_main_holds_no_runtime(
 
     # Act
     result, _ = asyncio.run(
-        _call_while_serving(target, home, "control.start", {"blueprint_path": str(blueprint)})
+        _call_while_serving(
+            target,
+            home,
+            "control.start",
+            {"blueprint_path": str(blueprint), "blueprint_relative_path": BLUEPRINT_RELATIVE},
+        )
     )
 
     # Assert
@@ -1388,6 +1414,33 @@ def test_should_serve_agent_wiki_write_into_the_labs_folder_when_a_lab_agent_cal
     assert (folder / "testing/seed-user.md").read_text() == "# Seed user\n\nShare one.\n"
     assert (folder / "index.md").read_text() == "# Index\n\n- [testing/seed-user.md](testing/seed-user.md)\n"
     assert len((folder / "log.md").read_text().splitlines()) == 1
+
+
+def test_should_refuse_cf103_when_an_agent_command_names_the_configured_holdouts_folder(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    home = _guard_home(tmp_path, monkeypatch)
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session("po", Role.PO, GUARD_SESSION, os.getpid(), display_name="Nahida")
+    )
+    config_directory = install_config(tmp_path / "config", "node")
+    factory = config_directory / "factory.toml"
+    factory.write_text(factory.read_text().replace('\nholdouts = ""', '\nholdouts = "qa/scenarios"'))
+    target = build_runner(home, REPO, config_directory, _outside())
+    # The knowledge request checks only `text` and `evidence`, so the topic reaches the socket's own check.
+    params = {
+        "request_id": "po:wiki-propose:seed-user",
+        "slug": "seed-user",
+        "topic": "qa/scenarios/HS-1.md",
+        "text": "Share the App Validator's seed user.",
+    }
+
+    # Act
+    result, _ = asyncio.run(_call_while_serving(target, home, "agent.wiki.propose", params))
+
+    # Assert
+    assert (result["status"], result["code"]) == ("refused", "CF103")
 
 
 def test_should_serve_agent_wiki_propose_with_one_record_when_a_bound_session_calls_it(tmp_path, monkeypatch):

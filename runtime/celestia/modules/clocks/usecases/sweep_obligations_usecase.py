@@ -50,9 +50,9 @@ from celestia.shared.domain.rules.health_digest import (
 )
 from celestia.shared.domain.rules.inbox import NOTICE, inbox_log, notice, summary
 from celestia.shared.domain.rules.obligations import open_obligations, overdue_actions, overdue_rows
-from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX
 from celestia.shared.domain.rules.restart_limits import stuck_cause
 from celestia.shared.domain.types.health_problem import HealthProblem
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.shared.files.repositories.obligation_logs import read_obligation_logs
 from celestia.utils.factory_error import FactoryError
 
@@ -116,7 +116,9 @@ class SweepObligationsUseCase:
         git: GitApi,
         gate: Path,
         repo_slug: str,
+        layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
+        self._layout = layout
         self._records = records
         self._registry = registry
         self._health = health
@@ -242,7 +244,7 @@ class SweepObligationsUseCase:
     def _plan_present(self) -> bool:
         """True when `staging`'s head holds the plan; a read fault counts as present, so it rings nobody."""
         try:
-            return PLAN_INDEX in self._git.ls_tree(self._gate, REMOTE_STAGING_BRANCH)
+            return self._layout.plan_index in self._git.ls_tree(self._gate, REMOTE_STAGING_BRANCH)
         except (FactoryError, OSError) as error:
             logger.warning(
                 "the plan at %s did not read; the plan row waits: %s", REMOTE_STAGING_BRANCH, error

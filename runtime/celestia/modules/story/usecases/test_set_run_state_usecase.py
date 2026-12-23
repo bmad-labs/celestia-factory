@@ -32,11 +32,14 @@ from celestia.shared.domain.rules.plan_lookahead import next_unit_request_id
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.github_objects import CheckRun
 from celestia.shared.domain.types.main_branch import MainBranch
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
-from celestia.shared.files.repositories.yaml_plan_repository import PLAN_PATH, YamlPlanRepository
+from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
+
+PLAN_PATH = DEFAULT_LAYOUT.plan_index
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 DM = Caller("delivery-manager", Role.DELIVERY_MANAGER, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")

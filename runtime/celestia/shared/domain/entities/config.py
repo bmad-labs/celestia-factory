@@ -5,6 +5,7 @@ from typing import Any
 
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.main_branch import MainBranch
+from celestia.shared.domain.types.product_layout import ProductLayout
 
 _LAB_MEMBER_ID = re.compile(r"lab-([1-9]\d*)-(dev|validator)")
 _LAB_MEMBER_TITLES = {"dev": "Dev Agent", "validator": "App Validator"}
@@ -77,6 +78,7 @@ class FactorySettings:
     login_timeout_min: int = 10
     open_browser: bool = True
     main_branch: MainBranch = field(default_factory=MainBranch)
+    layout: ProductLayout = field(default_factory=ProductLayout)
     timeouts: TimeoutSettings = field(default_factory=TimeoutSettings)
 
 

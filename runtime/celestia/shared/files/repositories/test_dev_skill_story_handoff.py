@@ -57,7 +57,7 @@ def test_should_end_the_before_code_section_at_the_build_auto_run_when_the_dev_r
         "kind: setup",
         "`## Implementation Notes`",
         "uncommitted",
-        "commit nothing under `.ai-aftifacts/`",
+        "commit nothing under `$CELESTIA_PLANNING_ARTIFACTS/`, `$CELESTIA_IMPLEMENTATION_ARTIFACTS/` or",
         "Story Handover Note",
         "`celestia handover write --scope story --story-id <id> --request-id <new id> --text",
         '--text "$(awk \'/^## Implementation Notes/{f=1;next} f && /^## /{exit} f\' "<spec path>")"',

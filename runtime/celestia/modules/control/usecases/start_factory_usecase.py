@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 from functools import cache
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from celestia.modules.auth.commands.require_login_command import RequireLoginCommand
 from celestia.modules.control.models.presenters.factory_status_presenter import FactoryStatusPresenter
@@ -52,7 +52,7 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.skill_repository import SkillRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
-from celestia.shared.domain.rules.blueprint_parts import check_blueprint
+from celestia.shared.domain.rules.blueprint_parts import check_blueprint, listing_roots, repo_files
 from celestia.shared.domain.rules.first_prompt import first_prompt
 from celestia.shared.domain.rules.lab_slot import live_labs
 from celestia.shared.domain.rules.merge_record import merged_head
@@ -67,6 +67,7 @@ from celestia.shared.domain.rules.skill_check import (
     skill_lines,
 )
 from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, BlueprintPart, ProductLayout
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -119,7 +120,9 @@ class StartFactoryUseCase:
         records: RecordRepository,
         skills: SkillRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
+        self._layout = layout
         self._blueprints = blueprints
         self._config = config
         self._claude = claude
@@ -155,7 +158,7 @@ class StartFactoryUseCase:
                 "A stop or restart is still running, and its sessions hold their ids; run "
                 "`celestia start` again when it has finished",
             )
-        warning = self._check_blueprint(request.blueprint_path)
+        warning = self._check_blueprint(request)
         # The pinned install is proved before anything launches: a failed test refuses `CF606` (AD-22).
         pin = self._prepare_claude_code.execute(PrepareClaudeCodeRequest())
         # An unauthenticated Claude Code refuses before any window exists, naming the sign-in URL
@@ -191,9 +194,8 @@ class StartFactoryUseCase:
         # Every open Lab keeps its App Validator: a stop ends it, and the next start brings it back (D17).
         self._launch_open_labs(pin, running)
         self._hold_awake()
-        headline = (
-            f"Started on {request.blueprint_path}. Agents running: {', '.join(running)}.{skill_text}{warning}"
-        )
+        started_on = request.blueprint_path or self._product_root(request)
+        headline = f"Started on {started_on}. Agents running: {', '.join(running)}.{skill_text}{warning}"
         return FactoryStatusPresenter.running(headline, self._health.problems())
 
     def _hold_awake(self) -> None:
@@ -211,16 +213,24 @@ class StartFactoryUseCase:
             except FactoryError as error:
                 logger.warning("the label %s was not created: %s", name, error.message)
 
-    def _check_blueprint(self, blueprint: Path) -> str:
-        """Refuse on a missing required part; return the one warning for missing optional parts."""
-        files = self._blueprints.files(blueprint)
-        if files is None:
+    def _check_blueprint(self, request: StartFactoryRequest) -> str:
+        """Refuse on a missing required part; return the one warning for missing optional parts.
+
+        The parts are read in the User's checkout, under each part glob's folder (FR-1).
+        """
+        blueprint = request.blueprint_path
+        if blueprint is not None and self._blueprints.files(blueprint) is None:
             raise FactoryError(ErrorCode.INPUT_INVALID, f"control.start: {blueprint} is not a folder")
-        check = check_blueprint(files)
+        self._refuse_outside_repo(request)
+        parts = self._parts(request)
+        check = check_blueprint(
+            self._tree_files(parts, lambda root: self._local_folder(request, root)), parts
+        )
+        where = blueprint or self._product_root(request)
         if check.missing:
             raise FactoryError(
                 ErrorCode.CONFIG_MISSING,
-                f"The Blueprint at {blueprint} has no {', no '.join(check.missing)}; add them and start again",
+                f"The Blueprint at {where} has no {', no '.join(check.missing)}; add them and start again",
             )
         if not check.optional_missing:
             return ""
@@ -229,7 +239,7 @@ class StartFactoryUseCase:
             f" Warning: the Blueprint has no {' and no '.join(check.optional_missing)}; "
             f"the Factory goes on without {pronoun}."
         )
-        logger.warning("start on %s:%s", blueprint, warning)
+        logger.warning("start on %s:%s", where, warning)
         return warning
 
     def _check_pushed_blueprint(self, request: StartFactoryRequest) -> None:
@@ -239,27 +249,50 @@ class StartFactoryUseCase:
         a part that exists only on the User's Mac is missing.
         """
         relative = request.blueprint_relative_path
-        if relative is None:
+        where = relative.as_posix() if relative is not None else self._layout.planning_artifacts
+        parts = self._parts(request)
+        staging = self._home.work / STAGING_WORKTREE
+        missing = check_blueprint(self._tree_files(parts, lambda root: staging / root), parts).missing
+        if missing:
+            raise FactoryError(
+                ErrorCode.CONFIG_MISSING,
+                f"The Blueprint at {where} is not pushed: {REMOTE_STAGING_BRANCH} has no "
+                f"{', no '.join(missing)}; commit and push them, then start again",
+            )
+
+    def _refuse_outside_repo(self, request: StartFactoryRequest) -> None:
+        """A start path with no path below the repo root names a Blueprint the Agents can never read."""
+        if request.blueprint_path is not None and request.blueprint_relative_path is None:
             raise FactoryError(
                 ErrorCode.CONFIG_MISSING,
                 f"The Blueprint at {request.blueprint_path} is outside the product repo; the Agents read "
                 f"only {REMOTE_STAGING_BRANCH}, so move it inside the repo, commit and push it, then start "
                 "again",
             )
-        files = self._blueprints.files(self._home.work / STAGING_WORKTREE / relative)
-        if files is None:
-            raise FactoryError(
-                ErrorCode.CONFIG_MISSING,
-                f"The Blueprint at {relative.as_posix()} is not pushed: {REMOTE_STAGING_BRANCH} has no "
-                "such folder; commit and push it, then start again",
-            )
-        missing = check_blueprint(files).missing
-        if missing:
-            raise FactoryError(
-                ErrorCode.CONFIG_MISSING,
-                f"The Blueprint at {relative.as_posix()} is not pushed: {REMOTE_STAGING_BRANCH} has no "
-                f"{', no '.join(missing)}; commit and push them, then start again",
-            )
+
+    def _parts(self, request: StartFactoryRequest) -> tuple[BlueprintPart, ...]:
+        """The `[layout]` parts; a start path replaces the planning folder in the default globs only."""
+        relative = request.blueprint_relative_path
+        if request.blueprint_path is None or relative is None:
+            return self._layout.blueprint_parts()
+        try:
+            return self._layout.blueprint_parts(relative.as_posix())
+        except ValueError as error:
+            raise FactoryError(ErrorCode.INPUT_INVALID, f"control.start: {error}") from None
+
+    def _tree_files(self, parts: tuple[BlueprintPart, ...], folder: Callable[[str], Path]) -> list[str]:
+        """The repo-relative files under the folders the part globs can match; `folder` places a root."""
+        return repo_files({root: self._blueprints.files(folder(root)) for root in listing_roots(parts)})
+
+    def _local_folder(self, request: StartFactoryRequest, root: str) -> Path:
+        """Where a listing root sits in the User's checkout: below the Blueprint path the User named when
+        the root is inside the start path's base, else below the product root."""
+        relative = request.blueprint_relative_path
+        if request.blueprint_path is not None and relative is not None:
+            base, below = PurePosixPath(relative.as_posix()), PurePosixPath(root)
+            if below.is_relative_to(base):
+                return request.blueprint_path / below.relative_to(base)
+        return self._product_root(request) / root
 
     def _check_skills(self, request: StartFactoryRequest, stale_notes: dict[Role, str]) -> str:
         """Refuse `CF614` when a skill a Role skill names is absent, before any Agent launches.
@@ -322,24 +355,31 @@ class StartFactoryUseCase:
             return ProductSkills((), ())
 
     def _product_root(self, request: StartFactoryRequest) -> Path:
-        """The User's product repo: the Blueprint path without the relative path the client sent.
+        """The User's product repo: `product_path`, else the Blueprint path without its relative path.
 
         A repo-root Blueprint (`relative` is `.`) is the product itself. A path that does not end with
         the relative path names no product root, so its own folder is the best answer; the
         pushed-Blueprint check handles that mismatch.
         """
+        if request.product_path is not None:
+            return request.product_path
+        blueprint = request.blueprint_path
+        if blueprint is None:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID, "control.start: product_path or blueprint_path is required"
+            )
         relative = request.blueprint_relative_path
         if relative is None or not relative.parts:
-            return request.blueprint_path
-        if len(relative.parts) > len(request.blueprint_path.parts):
-            return request.blueprint_path.parent
-        tail = Path(*request.blueprint_path.parts[-len(relative.parts) :])
+            return blueprint
+        if len(relative.parts) > len(blueprint.parts):
+            return blueprint.parent
+        tail = Path(*blueprint.parts[-len(relative.parts) :])
         if tail != relative:
-            return request.blueprint_path.parent
+            return blueprint.parent
         depth = len(relative.parts) - 1
-        if depth >= len(request.blueprint_path.parents):
-            return request.blueprint_path.parent
-        return request.blueprint_path.parents[depth]
+        if depth >= len(blueprint.parents):
+            return blueprint.parent
+        return blueprint.parents[depth]
 
     def _prepare_work_clone(self, pin: str) -> dict[Role, str]:
         """`staging/` follows `origin/staging` with read-only files; a Role worktree is made once and then

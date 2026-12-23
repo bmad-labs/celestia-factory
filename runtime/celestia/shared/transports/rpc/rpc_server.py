@@ -17,6 +17,7 @@ from celestia.shared.domain.rules.agent_commands import AGENT_PREFIX, METHODS, m
 from celestia.shared.domain.rules.holdout_path import first_holdout
 from celestia.shared.domain.rules.turn_outcome import OUTCOME_METHODS
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.shared.domain.types.schema_violation import SchemaViolation
 from celestia.utils.error_codes import ErrorCode, Status
 from celestia.utils.factory_error import FactoryError
@@ -61,8 +62,10 @@ class RpcServer:
         read_only_methods: frozenset[str] = frozenset(),
         answer_timeout: timedelta = RUNNER_ANSWER_TIMEOUT,
         on_outcome: Callable[[Caller, str], None] | None = None,
+        layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
         self._socket_path = socket_path
+        self._holdouts = layout.holdouts_folder
         self._lock_path = lock_path
         self._read_only_methods = read_only_methods
         self._lock: int | None = None
@@ -161,7 +164,7 @@ class RpcServer:
             refusal = _refusal(caller, method)
             if refusal is not None:
                 return Response.failure(refusal)
-            problem = _input_problem(method, params, self._validator)
+            problem = _input_problem(method, params, self._validator, self._holdouts)
             if problem is not None:
                 return problem
             if handler is None:
@@ -233,7 +236,9 @@ def _refusal(caller: Caller | None, method: str) -> ErrorCode | None:
     return None
 
 
-def _input_problem(method: str, params: dict[str, Any], validator: SchemaValidator) -> Response | None:
+def _input_problem(
+    method: str, params: dict[str, Any], validator: SchemaValidator, holdouts: str
+) -> Response | None:
     """`CF101` for input that breaks the command's schema, `CF103` for a holdout path (AD-10)."""
     if not method.startswith(AGENT_PREFIX):
         return None
@@ -243,7 +248,7 @@ def _input_problem(method: str, params: dict[str, Any], validator: SchemaValidat
     violation = validator.first_violation(params, command.schema)
     if violation is not None:
         return Response.failure(ErrorCode.INPUT_INVALID, _input_message(violation))
-    if first_holdout(params) is not None:
+    if first_holdout(params, holdouts) is not None:
         return Response.failure(ErrorCode.HOLDOUT_PATH_REFUSED)
     return None
 

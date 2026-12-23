@@ -259,6 +259,7 @@ from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.factory_home import MAX_SOCKET_PATH_BYTES, FactoryHome
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.domain.types.main_branch import MainBranch
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.shared.files.repositories.claude_transcript_repository import (
     ClaudeTranscriptRepository,
 )
@@ -423,6 +424,18 @@ def _main_branch(config: ConfigRepository) -> MainBranch:
         return MainBranch()
 
 
+def _product_layout(config: ConfigRepository) -> ProductLayout:
+    """`factory.toml` `[layout]`, read once, as `main_branch` is: a changed config is a new runtime tree.
+
+    An invalid config gets the default layout: it starts no Agent, so no guard or plan read uses it
+    before a valid config arrives with its own runner.
+    """
+    try:
+        return config.load().factory.layout
+    except FactoryError:
+        return DEFAULT_LAYOUT
+
+
 def _running_runtime_sha(home: FactoryHome) -> str | None:
     """The SHA of the deploy this process started from; None when it runs from a checkout.
 
@@ -473,6 +486,7 @@ def build_runner(
     login = LoginCoordinator(config_repository, outside.auth, home.login_file)
     app_token = AppTokenOnFirstUse(config_repository, outside.app_token)
     main_branch = _main_branch(config_repository)
+    layout = _product_layout(config_repository)
 
     def board_token() -> str | None:
         """The Projects-only PAT, when the User put one in the keychain; a missing item is no start fault."""
@@ -567,19 +581,20 @@ def build_runner(
         github=github,
         app_token=app_token,
         bus=bus,
+        layout=layout,
     )
     # The plan and the tip come from the readiness worktree, because `delivery.readiness` fetches and
     # resets that tree earlier on the same loop tick, and a Story's `done` status lives in its spec there.
     announce_release = AnnounceReleaseUseCase(
         records,
-        YamlPlanRepository(home.gate / READINESS_WORKTREE, PyYamlParser(), JsonschemaValidator()),
+        YamlPlanRepository(home.gate / READINESS_WORKTREE, PyYamlParser(), JsonschemaValidator(), layout),
         outside.git,
         home.gate / READINESS_WORKTREE,
         bus,
     )
     # The plan and `origin/staging` come from the gate's merge tree, the tree the board sync resets, so a
     # Story merged less than one loop ago can answer `CF411` until that sync runs.
-    merge_plan = YamlPlanRepository(home.gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator())
+    merge_plan = YamlPlanRepository(home.gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator(), layout)
     # The Epic restart the merge asks for, and the loop entry that retries one a refusal held back.
     # One repository for the use case and the claim gate: both read `registry/epic-restart.json`.
     epic_restart_pending = JsonEpicRestartRepository(home.epic_restart_file)
@@ -614,6 +629,7 @@ def build_runner(
         wiki_files,
         login,
         main_branch,
+        layout,
     )
     for handler in handlers:
         bus.register(handler.command_type, handler.execute)
@@ -690,6 +706,7 @@ def build_runner(
         outside.git,
         home.gate,
         repo.slug,
+        layout=layout,
     )
     run_health_digest = RunHealthDigestUseCase(
         records,
@@ -730,6 +747,7 @@ def build_runner(
         pause,
         resume,
         runtime_sha,
+        layout,
     )
     for timer, named in control_module.timer_entries(control).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -748,7 +766,9 @@ def build_runner(
     )
     for timer, named in metering_module.timer_entries(metering).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
-    observing = _observing_controller(home, records, config_repository, health, sessions.registry, bus)
+    observing = _observing_controller(
+        home, records, config_repository, health, sessions.registry, bus, layout
+    )
     watch_github = WatchGitHubUseCase(
         github, records, snapshots, config_repository, health, bus, main_branch=main_branch
     )
@@ -760,6 +780,7 @@ def build_runner(
         PostToChannelUseCase(records, bus),
         ReadInboxUseCase(records),
         SetContactsUseCase(snapshots),
+        layout=layout,
     )
     help = HelpController(
         OpenHelpUseCase(records, bus),
@@ -770,7 +791,9 @@ def build_runner(
         RecordDecisionUseCase(github, records, sessions.registry, bus),
     )
     github_writes = GithubWritesController(
-        PushOwnBranchUseCase(outside.git, app_token, home.work, records, snapshots, main_branch=main_branch),
+        PushOwnBranchUseCase(
+            outside.git, app_token, home.work, records, snapshots, main_branch=main_branch, layout=layout
+        ),
         OpenPrUseCase(
             github,
             sessions.registry,
@@ -780,6 +803,7 @@ def build_runner(
             snapshots,
             merge_plan,
             main_branch=main_branch,
+            layout=layout,
         ),
         PostCommentUseCase(github, sessions.registry),
         OpenIssueUseCase(github, sessions.registry, config_repository),
@@ -812,6 +836,7 @@ def build_runner(
         health,
         refresh_worktrees,
         main_branch=main_branch,
+        layout=layout,
     )
     delivery = DeliveryController(
         execute_request,
@@ -839,6 +864,7 @@ def build_runner(
             home,
             outside.clock(records),
             snapshots=snapshots,
+            layout=layout,
         ),
         refresh_worktrees,
         grade_readiness,
@@ -870,6 +896,7 @@ def build_runner(
         ProposeWikiChangeUseCase(records, wiki_files, lesson_evidence),
         WriteWikiPageUseCase(records, wiki_files, lesson_evidence),
         DeclineWikiProposalUseCase(records),
+        layout=layout,
     )
     lint_wikis = LintWikisUseCase(
         records,
@@ -919,6 +946,7 @@ def build_runner(
         JsonschemaValidator(),
         control_module.READ_ONLY_METHODS,
         on_outcome=sessions_controller.note_outcome,
+        layout=layout,
     )
     intervals = {
         "tick": RUNNER_TICK_INTERVAL,
@@ -971,6 +999,7 @@ def _command_handlers(
     wiki: WikiRepository,
     login: LoginCoordinator,
     main_branch: MainBranch,
+    layout: ProductLayout,
 ) -> list[
     SyncStagingHandler
     | DispatchStoryHandler
@@ -995,7 +1024,7 @@ def _command_handlers(
     | SummarizeStoryCostHandler
 ]:
     """One instance of each class in the modules' `COMMAND_HANDLERS`; a class not built here fails the start."""
-    merge_plan = YamlPlanRepository(home.gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator())
+    merge_plan = YamlPlanRepository(home.gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator(), layout)
     built = {
         SyncStagingHandler: SyncStagingHandler(
             outside.git,
@@ -1009,10 +1038,11 @@ def _command_handlers(
             merge_plan,
             github=github,
             main_branch=main_branch,
+            layout=layout,
         ),
         DispatchStoryHandler: DispatchStoryHandler(
             DispatchStoryUseCase(
-                YamlPlanRepository(home.gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator()),
+                YamlPlanRepository(home.gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator(), layout),
                 outside.git,
                 app_token,
                 records,
@@ -1023,24 +1053,28 @@ def _command_handlers(
                 bus,
                 home,
                 main_branch=main_branch,
+                layout=layout,
             ),
         ),
         GradeReadinessHandler: GradeReadinessHandler(grade_readiness),
         ParkStoryHandler: ParkStoryHandler(ParkStoryUseCase(snapshots, sessions.registry, bus)),
         AnnounceRetroHandler: AnnounceRetroHandler(
-            AnnounceRetroUseCase(records, merge_plan, home.gate / MERGE_WORKTREE, outside.git, bus)
+            AnnounceRetroUseCase(
+                records, merge_plan, home.gate / MERGE_WORKTREE, outside.git, bus, layout=layout
+            )
         ),
         SyncBoardHandler: SyncBoardHandler(
             outside.git,
             app_token,
             home.gate / MERGE_WORKTREE,
-            YamlPlanRepository(home.gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator()),
+            YamlPlanRepository(home.gate / MERGE_WORKTREE, PyYamlParser(), JsonschemaValidator(), layout),
             github,
             config,
             snapshots,
             health,
             records,
             PyYamlParser(),
+            layout=layout,
         ),
         PublishWikiHandler: PublishWikiHandler(
             outside.git,
@@ -1053,7 +1087,7 @@ def _command_handlers(
             home.gate,
         ),
         LaunchSessionHandler: _launch_session_handler(
-            home, outside, config, sessions, records, runtime, login
+            home, outside, config, sessions, records, runtime, login, layout
         ),
         WakeAgentHandler: WakeAgentHandler(
             config,
@@ -1115,6 +1149,7 @@ def _launch_session_handler(
     records: RecordRepository,
     runtime: FileRuntimeRepository,
     login: LoginCoordinator,
+    layout: ProductLayout,
 ) -> LaunchSessionHandler:
     def deploy() -> RuntimeDeploy:
         """The locked deploy of `main`; a launch without one is a runner that could not deploy."""
@@ -1137,6 +1172,7 @@ def _launch_session_handler(
         home,
         deploy,
         UserClaudeSettingsRepository(Path.home() / ".claude" / "settings.json"),
+        layout=layout,
     )
 
 
@@ -1157,6 +1193,7 @@ def _control_controller(
     pause: PauseFactoryUseCase,
     resume: ResumeFactoryUseCase,
     runtime_sha: str | None,
+    layout: ProductLayout,
 ) -> ControlController:
     prepare_claude_code = PrepareClaudeCodeUseCase(config, outside.install, outside.smoke, health)
     start = StartFactoryUseCase(
@@ -1183,6 +1220,7 @@ def _control_controller(
         stop,
         records,
         FileSkillRepository(),
+        layout=layout,
     )
     watch_power = WatchPowerUseCase(outside.power, snapshots, health)
     return ControlController(
@@ -1234,9 +1272,10 @@ def _observing_controller(
     health: JsonHealthProblemRepository,
     registry: JsonRegistryRepository,
     bus: CommandBus,
+    layout: ProductLayout,
 ) -> ObservingController:
     """`hook.alert`, `hook.message-sent` and the spool drain; the one record store the commit checks."""
-    record_alert = RecordAlertUseCase(records, home.state_worktree.is_dir, bus, registry)
+    record_alert = RecordAlertUseCase(records, home.state_worktree.is_dir, bus, registry, layout=layout)
     record_sent_message = RecordSentMessageUseCase(records, config, health, registry, bus)
     return ObservingController(
         record_alert, record_sent_message, DrainSpoolUseCase(SpoolFileApi(home.spool), record_alert, registry)

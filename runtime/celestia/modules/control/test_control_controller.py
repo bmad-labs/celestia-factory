@@ -54,7 +54,11 @@ def controller(config):
         records, bus, stops = FakeRecords(), FakeBus(), FakeStops()
         start = StartFactoryUseCase(
             FakeBlueprints(
-                {Path("/bp"): BLUEPRINT, FactoryHome(Path("/home")).work / "staging" / RELATIVE: BLUEPRINT}
+                {
+                    Path("/bp"): BLUEPRINT,
+                    Path("/product") / RELATIVE: BLUEPRINT,
+                    FactoryHome(Path("/home")).work / "staging" / RELATIVE: BLUEPRINT,
+                }
             ),
             FakeConfig(config),
             FakeClaude(),
@@ -186,6 +190,10 @@ def test_should_raise_cf102_when_hold_names_no_agent(controller):
     ("method", "params"),
     [
         ("start", {}),
+        ("start", {"blueprint_relative_path": "bp"}),
+        ("start", {"product_path": "/product", "blueprint_relative_path": "bp"}),
+        ("start", {"product_path": "product"}),
+        ("start", {"product_path": ""}),
         ("start", {"blueprint_path": ""}),
         ("start", {"blueprint_path": 3}),
         ("start", {"blueprint_path": "/bp", "extra": 1}),
@@ -223,3 +231,14 @@ def test_should_refuse_cf302_when_hold_names_neither_action(controller):
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.STATE_MOVE_INVALID
+
+
+def test_should_start_on_the_product_root_when_start_names_no_blueprint(controller):
+    # Arrange
+    target = controller()
+
+    # Act
+    result = target.start(USER, {"product_path": "/product"})
+
+    # Assert
+    assert result.data["summary"].startswith("Started on /product.")

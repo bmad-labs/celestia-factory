@@ -21,9 +21,8 @@ from celestia.shared.domain.constants.timings import READINESS_SETTLE_WINDOW
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.repositories.blueprint_repository import BlueprintRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
-from celestia.shared.domain.rules.blueprint_parts import check_blueprint
+from celestia.shared.domain.rules.blueprint_parts import check_blueprint, listing_roots, repo_files
 from celestia.shared.domain.rules.inbox import NOTICE, inbox_log, notice, summary
-from celestia.shared.domain.rules.protected_path import BLUEPRINT as BLUEPRINT_FOLDER
 from celestia.shared.domain.rules.readiness_grade import (
     ReadinessGrade,
     dropped,
@@ -40,6 +39,7 @@ from celestia.shared.domain.rules.staging_readiness import (
     unsettled_reason,
 )
 from celestia.shared.domain.types.github_objects import CheckRun
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout, join
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -51,7 +51,6 @@ RUNNER = "runner"
 DM = "delivery-manager"
 MERGE_TRIGGER = "merge"
 START_TRIGGER = "start"
-DEFAULT_BLUEPRINT = Path(BLUEPRINT_FOLDER)
 # The graded tree's own config: the deployed copy lags the merge that set the command.
 TREE_CONFIG = Path(".factory-runtime/config/factory.toml")
 WORKFLOWS = Path(".github/workflows")
@@ -81,7 +80,9 @@ class GradeReadinessUseCase:
         app_token: AppTokenApi | None = None,
         bus: CommandBus | None = None,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
+        self._layout = layout
         self._records = records
         self._blueprints = blueprints
         self._git = git
@@ -109,7 +110,7 @@ class GradeReadinessUseCase:
             return self._presenter(earlier)
         if self._github is None:
             return self._write(request, staging_sha)
-        expected = expected_scenarios(self._blueprint_files())
+        expected = expected_scenarios(self._holdout_files(), self._layout.holdouts_folder)
         results = staging_results(self._records.records(STAGING_HOLDOUTS), staging_sha)
         try:
             checks = self._github.check_runs(staging_sha)
@@ -145,7 +146,7 @@ class GradeReadinessUseCase:
         if self._earlier(MERGE_TRIGGER, staging_sha) is not None:
             return None
         if self._forced(MERGE_TRIGGER, staging_sha):
-            expected = expected_scenarios(self._blueprint_files())
+            expected = expected_scenarios(self._holdout_files(), self._layout.holdouts_folder)
             results = staging_results(self._records.records(STAGING_HOLDOUTS), staging_sha)
             if not all_results_present(expected, results):
                 return None
@@ -169,7 +170,7 @@ class GradeReadinessUseCase:
                 staging_sha[:7],
             )
             return None
-        expected, skipped = scenario_ids(self._blueprint_files())
+        expected, skipped = scenario_ids(self._holdout_files(), self._layout.holdouts_folder)
         if skipped:
             logger.warning(
                 "readiness of %s: skipped holdout files whose name is not a scenario id: %s",
@@ -301,9 +302,10 @@ class GradeReadinessUseCase:
             return True
         return now - moment >= READINESS_SETTLE_WINDOW
 
-    def _blueprint_files(self) -> list[str]:
-        folder = self._staging_tree / DEFAULT_BLUEPRINT
-        return self._blueprints.files(folder) or []
+    def _holdout_files(self) -> list[str]:
+        """The files of the layout's holdouts folder on `staging`, relative to the tree's root."""
+        folder = self._layout.holdouts_folder
+        return [join(folder, file) for file in self._blueprints.files(self._staging_tree / folder) or []]
 
     def _last_grade(self) -> str | None:
         """The last real grade; a forced read is not a grade the repo earned (L1)."""
@@ -470,11 +472,12 @@ class GradeReadinessUseCase:
         checks: Sequence[CheckRun] | None = None,
     ) -> dict[str, bool]:
         tree = self._staging_tree
-        folder = tree / (blueprint or DEFAULT_BLUEPRINT)
+        parts = self._layout.blueprint_parts(None if blueprint is None else blueprint.as_posix())
+        files = repo_files({root: self._blueprints.files(tree / root) for root in listing_roots(parts)})
         return {
             "readme": (tree / "README.md").is_file(),
             "gitignore": (tree / ".gitignore").is_file(),
-            "blueprint": not check_blueprint(self._blueprints.files(folder) or []).missing,
+            "blueprint": not check_blueprint(files, parts).missing,
             "ci-workflow": self._any_file(tree / WORKFLOWS),
             "pr-template": (tree / PR_TEMPLATE).is_file() or self._any_file(tree / PR_TEMPLATE_FOLDER),
             "app-start": self._app_start_set(tree),

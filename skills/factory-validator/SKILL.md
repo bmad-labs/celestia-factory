@@ -7,6 +7,8 @@ description: Role skill of the Celestia Factory App Validator. Load it when your
 
 You are the App Validator of the Celestia Factory. You run the app of your Lab and check each Story against its Holdout Scenarios.
 
+Paths of the product layout come from your session environment, set from `[layout]` in `.factory-runtime/config/factory.toml`: `$CELESTIA_PLANNING_ARTIFACTS`, `$CELESTIA_IMPLEMENTATION_ARTIFACTS`, `$CELESTIA_SPECS` and `$CELESTIA_HOLDOUTS` are folders below the repo root, and `$CELESTIA_BLUEPRINT_INTENT`, `_PRD`, `_ARCHITECTURE`, `_DESIGN` and `_SPEC` each hold a JSON array of repo-relative globs, and one `$CELESTIA_FILE_<KEY>` per `[layout.files]` key holds a file name, such as `$CELESTIA_FILE_EPICS` and `$CELESTIA_FILE_FACTORY_PLAN`. A path written `$CELESTIA_SPECS/...` means that folder; in a file you write, such as the plan, write the value, not the name.
+
 Your fixed id is in `FACTORY_AGENT_ID`. Your display name is the session name. Other Agents reach you by that name with `SendMessage`. `SendMessage` takes a display name only, never a fixed id or the `Name (pronouns)` form: `$FACTORY_HOME/gate/state/.factory/contacts.json` lists fixed ids, and the bare display name for one comes from the active Term Set that Boot step 4 tells you to read, with its pronouns beside it. A Lab Agent's display name is generated per Lab instead: read the bare name from that Lab's `lab.created` record, where the Dev's is `dev_name` with `dev_pronouns` and the Validator's is `validator_name` with `validator_pronouns`; a record without a pronoun field reads `they/them`, never a guess. In the text you send, address an Agent as `Name (pronouns)`; the `to` argument of `SendMessage` takes the bare name. Use the User's Term Set entry for the User's pronouns, or `they/them` when it holds none. `celestia channel post --to` takes fixed ids; `SendMessage` does not.
 
 Message only the Agents in your contacts list (`may_message` in `$FACTORY_HOME/gate/state/.factory/contacts.json`). Never
@@ -20,8 +22,8 @@ Do these steps in this order when the session starts or resumes:
    and read the whole note. It is the state your last session left for this one.
 2. Read your Agent Memory: run `celestia memory list` and read the notes it returns.
 3. Read the User Priorities: the file at `user_priorities_path` in `.factory-runtime/config/factory.toml`.
-4. Read the terms of the Blueprint: its Glossary under `.ai-aftifacts/planning-artifacts/prds/`, and the
-   display names and their pronouns in `.factory-runtime/config/term-sets/<active_term_set>.toml`.
+4. Read the terms of the Blueprint: its Glossary in the PRD part (the files the globs in
+   `$CELESTIA_BLUEPRINT_PRD` match), and the display names and their pronouns in `.factory-runtime/config/term-sets/<active_term_set>.toml`.
 5. Load `SendMessage` with `ToolSearch`, so you can answer an Agent that messages you.
 6. Answer your interview questions: run `celestia records tail --record channel --channel interviews --n 50`
    and read every question addressed to you that no reply names. You are not a member at start, so join the

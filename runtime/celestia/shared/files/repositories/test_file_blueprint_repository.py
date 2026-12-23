@@ -47,3 +47,19 @@ def test_should_skip_hidden_entries_and_node_modules_when_listing(tmp_path):
 
     # Assert
     assert result == ["prds/p.md"]
+
+
+def test_should_list_a_hidden_root_folder_and_skip_hidden_entries_below_it_when_it_is_listed(tmp_path):
+    # Arrange
+    root = tmp_path / ".ai-artifacts" / "planning-artifacts"
+    (root / "intent" / ".cache").mkdir(parents=True)
+    (root / "intent" / "intent.md").write_text("intent\n")
+    (root / "intent" / ".cache" / "x.md").write_text("x\n")
+    (root / ".DS_Store").write_text("x\n")
+    target = FileBlueprintRepository()
+
+    # Act
+    result = target.files(root)
+
+    # Assert
+    assert result == ["intent/intent.md"]

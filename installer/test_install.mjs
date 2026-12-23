@@ -16,6 +16,7 @@ import {
   findExecutable,
   install,
   mainBranchProblem,
+  readTomlString,
   mergeGuardHook,
   repoSlug,
   resolveSshAlias,
@@ -251,11 +252,134 @@ test("should write the python quality.toml and app_start_command when the User p
 
   // Assert
   assert.equal(exitCode, 0);
+  // No BMAD config: jscpd skips the folder that holds the default planning folder.
+  const planning = readTomlString(read(PACKAGE_ROOT, "runtime", "config", "factory.toml"), "layout", "planning_artifacts");
   assert.equal(
     read(inTarget(".factory-runtime", "config", "quality.toml")),
-    read(PACKAGE_ROOT, "installer", "presets", "python", "quality.toml"),
+    read(PACKAGE_ROOT, "installer", "presets", "python", "quality.toml").replace(
+      "__OUTPUT_FOLDER__",
+      path.posix.dirname(planning),
+    ),
   );
   assert.match(read(inTarget(...FACTORY_TOML)), /^app_start_command = "uv run main.py"/m);
+});
+
+const BMAD_CONFIG = `[core]
+output_folder = "{project-root}/.ai-artifacts"
+
+[modules.bmm]
+planning_artifacts = "{project-root}/.ai-artifacts/planning-artifacts"
+implementation_artifacts = '{project-root}/.ai-artifacts/implementation-artifacts'
+`;
+
+/** The globs after `--ignore` in a quality.toml jscpd command. */
+function jscpdIgnores(qualityToml) {
+  const match = /--ignore \\"([^"\\]*)\\"/.exec(qualityToml);
+  assert.ok(match, "the duplication command names no --ignore list");
+  return match[1].split(",");
+}
+
+function writeBmadConfig(text) {
+  fs.mkdirSync(inTarget("_bmad"), { recursive: true });
+  fs.writeFileSync(inTarget("_bmad", "config.toml"), text);
+}
+
+test("should seed the layout folders and the jscpd folder from the BMAD config when it is a new install", async () => {
+  // Arrange
+  writeBmadConfig(BMAD_CONFIG);
+  const target = install;
+
+  // Act
+  const exitCode = await target(options({ stack: "python" }));
+
+  // Assert
+  assert.equal(exitCode, 0);
+  const factoryToml = read(inTarget(...FACTORY_TOML));
+  assert.equal(readTomlString(factoryToml, "layout", "planning_artifacts"), ".ai-artifacts/planning-artifacts");
+  assert.equal(readTomlString(factoryToml, "layout", "implementation_artifacts"), ".ai-artifacts/implementation-artifacts");
+  assert.equal(readTomlString(factoryToml, "layout", "specs"), ".ai-artifacts/specs");
+  assert.ok(jscpdIgnores(read(inTarget(...QUALITY_TOML))).includes("**/.ai-artifacts/**"));
+  assert.ok(printed.includes("Layout: planning_artifacts, implementation_artifacts, specs come from _bmad/config.toml."));
+});
+
+test("should keep the default and name it when the BMAD config holds no readable value for a folder", async () => {
+  // Arrange
+  writeBmadConfig('[core]\noutput_folder = "/abs/out"\n[modules.bmm]\nplanning_artifacts = "{project-root}/plan"\n');
+  const template = read(PACKAGE_ROOT, "runtime", "config", "factory.toml");
+  const target = install;
+
+  // Act
+  await target(options({ stack: "python" }));
+
+  // Assert
+  const factoryToml = read(inTarget(...FACTORY_TOML));
+  assert.equal(readTomlString(factoryToml, "layout", "planning_artifacts"), "plan");
+  assert.equal(readTomlString(factoryToml, "layout", "specs"), readTomlString(template, "layout", "specs"));
+  assert.ok(
+    printed.some(
+      (line) =>
+        line.startsWith("Layout: _bmad/config.toml gave no usable value for implementation_artifacts (not set), specs") &&
+        line.includes(`specs = ${readTomlString(template, "layout", "specs")}`),
+    ),
+  );
+  // A one-segment planning folder has the repo root as its parent, so jscpd skips the folder itself.
+  assert.ok(jscpdIgnores(read(inTarget(...QUALITY_TOML))).includes("**/plan/**"));
+});
+
+for (const [value, why] of [
+  ["{project-root}/../outside", "holds a .. part"],
+  ["{project-root}/.", "the repo root"],
+  ["{project-root}/.git/plan", "inside .git/"],
+  ["{project-root}/_bmad/plan", "inside _bmad/"],
+  ["{project-root}/.claude/plan", "inside .claude/"],
+  ["{project-root}/.factory-runtime/plan", "inside .factory-runtime/"],
+]) {
+  test(`should keep the default and say why when the BMAD planning folder is ${value}`, async () => {
+    // Arrange
+    writeBmadConfig(`[modules.bmm]\nplanning_artifacts = "${value}"\n`);
+    const template = read(PACKAGE_ROOT, "runtime", "config", "factory.toml");
+    const target = install;
+
+    // Act
+    await target(options({ stack: "python" }));
+
+    // Assert
+    const planning = readTomlString(template, "layout", "planning_artifacts");
+    assert.equal(readTomlString(read(inTarget(...FACTORY_TOML)), "layout", "planning_artifacts"), planning);
+    assert.ok(printed.some((line) => line.includes(`planning_artifacts (${why})`)), printed.join("\n"));
+    assert.ok(jscpdIgnores(read(inTarget(...QUALITY_TOML))).includes(`**/${path.posix.dirname(planning)}/**`));
+  });
+}
+
+test("should keep the defaults and say so when the product has no BMAD config", async () => {
+  // Arrange
+  const template = read(PACKAGE_ROOT, "runtime", "config", "factory.toml");
+  const target = install;
+
+  // Act
+  await target(options());
+
+  // Assert
+  assert.equal(
+    readTomlString(read(inTarget(...FACTORY_TOML)), "layout", "planning_artifacts"),
+    readTomlString(template, "layout", "planning_artifacts"),
+  );
+  assert.ok(printed.some((line) => line.startsWith("Layout: no _bmad/config.toml, so factory.toml keeps the defaults")));
+});
+
+test("should leave an existing factory.toml and its layout alone when the product is installed again", async () => {
+  // Arrange
+  await install(options());
+  const kept = read(inTarget(...FACTORY_TOML)).replace(/^specs = .*$/m, 'specs = "docs/specs"');
+  fs.writeFileSync(inTarget(...FACTORY_TOML), kept);
+  writeBmadConfig(BMAD_CONFIG);
+  const target = install;
+
+  // Act
+  await target(options());
+
+  // Assert
+  assert.equal(read(inTarget(...FACTORY_TOML)), kept);
 });
 
 test("should write the other preset when stdin is not a terminal and no --stack is given", async () => {

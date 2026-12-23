@@ -138,7 +138,9 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     start_command = commands.add_parser("start", help="start the runner if needed, then start the Factory")
     start_command.add_argument(
-        "blueprint_path", help="initiative folder with intent, PRD, architecture, design"
+        "blueprint_path",
+        nargs="?",
+        help="Blueprint folder for this start's check; without it the check reads factory.toml [layout]",
     )
     open_command = commands.add_parser(
         "open", help="open the Factory view in iTerm2, one tab for the court and one for the Labs"
@@ -258,11 +260,19 @@ def _runner_command(
         return _deploy_runtime(home, repo(), runtime).execute_for_start()
 
     launchd = launchd or MacosLaunchdApi(Path.home() / "Library" / "LaunchAgents")
-    # The runner does not run in the CLI's folder, so a relative path would point elsewhere.
-    blueprint = Path(arguments.blueprint_path)
-    blueprint_path = str(blueprint.absolute())
-    # The Agents read `staging` of the work clone, so the runner needs the path below the repo root.
-    relative_path = blueprint_relative_path(git, Path.cwd(), blueprint)
+    product = git.toplevel(Path.cwd())
+    blueprint_path = relative_path = None
+    if arguments.blueprint_path is not None:
+        # The runner does not run in the CLI's folder, so a relative path would point elsewhere.
+        blueprint = Path(arguments.blueprint_path)
+        blueprint_path = str(blueprint.absolute())
+        # The Agents read `staging` of the work clone, so the runner needs the path below the repo root.
+        relative_path = blueprint_relative_path(git, Path.cwd(), blueprint)
+    elif product is None:
+        return Response.failure(
+            ErrorCode.INPUT_INVALID,
+            "celestia start: run it inside the product repo, or name the Blueprint folder",
+        )
     starting = RunnerRpcApi(home.socket, answer_timeout=RUNNER_START_ANSWER_TIMEOUT)
     return start(
         blueprint_path,
@@ -272,6 +282,7 @@ def _runner_command(
         job,
         runtime.deployed,
         deploy,
+        product_path=None if product is None else str(product),
     )
 
 

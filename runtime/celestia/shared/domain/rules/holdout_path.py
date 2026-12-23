@@ -9,21 +9,32 @@ import shlex
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-# The Blueprint's own folder, without the leading `.ai-aftifacts/` so an absolute path matches too.
-HOLDOUT_FOLDER = "planning-artifacts/holdouts"
-# A relative path names the folder without the Blueprint prefix. Only a path that starts with the
-# folder, or names it after a shell boundary, matches: a wildcard segment such as `**/holdouts/` is a
+# A relative path can name the folder by its last segment alone. Only a path that starts with that
+# segment, or names it after a shell boundary, matches: a wildcard segment such as `**/holdouts/` is a
 # pattern, not a path into the real folder, and the boundary keeps a name such as `staging-holdouts/` out.
-BARE_FOLDER = re.compile(r"(?:^|(?<=[\s\"'=:]))(?:\./)?holdouts/")
+_BOUNDARY = r"(?:^|(?<=[\s\"'=:]))(?:\./)?"
+_PATH_BOUNDARY = r"(?:^|(?<=[\s\"'=:/]))(?:\./)?"
 # A `Bash` alert records the command's first word, never its text (AD-10), so only the tool can say the
 # command named the folder: the rule fires for `Bash` on no other call.
 COMMAND_TOOL = "Bash"
 
 
-def is_holdout(text: str) -> bool:
-    """True when `text` names a path under the Blueprint's holdout folder; the comparison folds case."""
+def is_holdout(text: str, folder: str) -> bool:
+    """True when `text` names a path under `folder`, the layout's holdouts folder; the comparison folds case.
+
+    The whole folder matches at the start, after a `/` or after a shell boundary, so an absolute path
+    matches whatever the folder's depth. The folder's last two segments also match anywhere, for a path
+    written from inside the artifact root, and its last segment matches at the start or after a shell
+    boundary, for a path written from inside the planning folder.
+    """
     normalized = text.replace("\\", "/").casefold()
-    return HOLDOUT_FOLDER in normalized or BARE_FOLDER.search(normalized) is not None
+    folder = folder.casefold()
+    parts = folder.split("/")
+    if re.search(f"{_PATH_BOUNDARY}{re.escape(folder)}/", normalized) is not None:
+        return True
+    if len(parts) > 1 and "/".join(parts[-2:]) in normalized:
+        return True
+    return re.search(f"{_BOUNDARY}{re.escape(parts[-1])}/", normalized) is not None
 
 
 def strip_exclude_pathspecs(command: str) -> str:
@@ -64,30 +75,30 @@ def _is_exclude_pathspec(word: str) -> bool:
     return any(part == "exclude" for part in word[2:end].split(","))
 
 
-def alert_names_holdout(tool: str, target: str) -> bool:
+def alert_names_holdout(tool: str, target: str, folder: str) -> bool:
     """True when a `holdout-read` alert's call named the folder, and False for a scan that only reached it.
 
     A `Read`, `Grep` or `Glob` alert carries the path or pattern that matched, so the target says it; a
     `Bash` alert carries the command's first word, so its rule alone says it. A scan refused for reaching
     the folder carries its own path, which names no holdout.
     """
-    return tool == COMMAND_TOOL or is_holdout(target)
+    return tool == COMMAND_TOOL or is_holdout(target, folder)
 
 
-def first_holdout(value: Any) -> str | None:
-    """The first path or ref under the holdout folder in `value`, nested lists and objects included."""
+def first_holdout(value: Any, folder: str) -> str | None:
+    """The first path or ref under `folder` in `value`, nested lists and objects included."""
     if isinstance(value, str):
-        return value if is_holdout(value) else None
+        return value if is_holdout(value, folder) else None
     if isinstance(value, Mapping):
-        return _first(value.values())
+        return _first(value.values(), folder)
     if isinstance(value, Iterable) and not isinstance(value, bytes):
-        return _first(value)
+        return _first(value, folder)
     return None
 
 
-def _first(values: Iterable[Any]) -> str | None:
+def _first(values: Iterable[Any], folder: str) -> str | None:
     for item in values:
-        found = first_holdout(item)
+        found = first_holdout(item, folder)
         if found is not None:
             return found
     return None

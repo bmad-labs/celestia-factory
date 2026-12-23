@@ -7,8 +7,11 @@ from pathlib import Path
 
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
 from celestia.shared.files.repositories.po_skill_section import plan_example, section
-from celestia.shared.files.repositories.yaml_plan_repository import PLAN_PATH, YamlPlanRepository
+from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
+
+PLAN_PATH = DEFAULT_LAYOUT.plan_index
 
 REPO_ROOT = Path(__file__).resolve().parents[5]
 SCRIPT = ".claude/skills/bmad-sprint-planning/scripts/sprint_plan.py"
@@ -20,7 +23,7 @@ QUICK_SPEC = ".ai-aftifacts/specs/spec-password-reset/stories/1-reset-by-email-l
 COUNT_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
 
 STEPS = [
-    ".ai-aftifacts/planning-artifacts/epics.md",
+    "$CELESTIA_PLANNING_ARTIFACTS/$CELESTIA_FILE_EPICS",
     "bmad-create-epics-and-stories",
     ".claude/skills/bmad-create-epics-and-stories/templates/epics-template.md",
     "## Epic <N>: <title>",
@@ -31,14 +34,14 @@ STEPS = [
     "--stories-dir",
     "--project",
     "--date",
-    ".ai-aftifacts/implementation-artifacts/sprint-status.yaml",
+    "$CELESTIA_IMPLEMENTATION_ARTIFACTS/$CELESTIA_FILE_SPRINT_STATUS",
     ".claude/skills/bmad-build/compile-epic-context.md",
-    ".ai-aftifacts/implementation-artifacts/epic-<N>-context.md",
+    "$CELESTIA_IMPLEMENTATION_ARTIFACTS/$CELESTIA_FILE_EPIC_CONTEXT`, with the Epic number for its first `*`",
     "flow: project",
     "reason:",
-    "spec-<epic>-<story>-<slug>.md",
+    "$CELESTIA_FILE_STORY_SPEC_PREFIX<epic>-<story>-<slug>.md",
     "A Lab never compiles epic context",
-    "in the order its `### Story <N>.<M>` heading has in `epics.md`",
+    "in the order its `### Story <N>.<M>` heading has in `$CELESTIA_FILE_EPICS`",
 ]
 
 # The headings of the installed template, plus one Epic and two Stories the PO writes.
@@ -234,9 +237,9 @@ def _command(tmp_path: Path, epics: Path) -> str:
     text = block.group(1)
     # The status path starts with the stories dir, so it is replaced first.
     for value, replacement in {
-        ".ai-aftifacts/implementation-artifacts/sprint-status.yaml": str(tmp_path / STATUS),
-        ".ai-aftifacts/implementation-artifacts": str(tmp_path),
-        EPICS: str(epics),
+        '"$CELESTIA_IMPLEMENTATION_ARTIFACTS/$CELESTIA_FILE_SPRINT_STATUS"': str(tmp_path / STATUS),
+        '"$CELESTIA_IMPLEMENTATION_ARTIFACTS"': str(tmp_path),
+        '"$CELESTIA_PLANNING_ARTIFACTS/$CELESTIA_FILE_EPICS"': str(epics),
         '"<project name from _bmad/config.toml>"': "Acme",
     }.items():
         assert value in text, f"the section's command lost {value}"

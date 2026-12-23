@@ -3,7 +3,8 @@
 from celestia.shared.domain.rules.github_writes import PR_BASES
 from celestia.shared.domain.rules.plan_pr_only import plan_pr_only
 from celestia.shared.domain.rules.read_back import read_back
-from celestia.shared.files.repositories.po_skill_section import SKILL, section
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
+from celestia.shared.files.repositories.po_skill_section import SKILL, section, with_layout
 
 PLAN_STEPS = [
     "`summary`",
@@ -409,13 +410,15 @@ def test_should_list_the_same_paths_as_the_rule_when_the_po_reads_the_plan_pr_se
     # Arrange
     plan_section = section("### The Plan PR")
     documented = [
-        line.removeprefix("- ").strip("`")
+        with_layout(line.removeprefix("- ").strip("`"))
         for line in plan_section.splitlines()
-        if line.startswith("- `.ai-aftifacts/")
+        if line.startswith("- `$CELESTIA_")
     ]
 
     # Act
-    refused = [path for path in documented if plan_pr_only((path.replace("**", "x"),)) is not None]
+    refused = [
+        path for path in documented if plan_pr_only((path.replace("**", "x"),), DEFAULT_LAYOUT) is not None
+    ]
 
     # Assert
     assert refused == []
@@ -453,7 +456,7 @@ def test_should_name_the_unit_path_and_the_bmad_spec_source_before_the_po_asks()
     path = ".ai-aftifacts/specs/spec-reset/SPEC.md"
 
     # Act
-    spec_rule = skill.index("Commit `SPEC.md` before the Plan PR opens")
+    spec_rule = skill.index("Commit `$CELESTIA_FILE_SPEC` before the Plan PR opens")
     intro = skill[skill.index("Ask the split question") : skill.index("Pick one flow")]
     asked = intro.index("its `path`, where `bmad-spec` comes from")
     stories = intro.index("and every Story")
@@ -470,7 +473,10 @@ def test_should_name_the_unit_path_and_the_bmad_spec_source_before_the_po_asks()
     assert "commit them before you run `celestia pr open`" not in plan_pr
     assert "commit and push them before you run `celestia pr open`" in plan_pr
     assert "It reads the pushed head" in plan_pr
-    assert "Commit and push every file the plan names, `SPEC.md` included, before the PR opens" in approval
+    assert (
+        "Commit and push every file the plan names, `$CELESTIA_FILE_SPEC` included, before the PR opens"
+        in approval
+    )
     assert f"**The spec**\n\n- `{path}`" in body
     assert "BMAD is not installed in this repo" in body
     assert body.index("No gap is open.") < body.index("**The spec**") < body.index("**Always review**")

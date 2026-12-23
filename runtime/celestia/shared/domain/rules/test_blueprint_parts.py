@@ -1,6 +1,16 @@
 import pytest
 
-from celestia.shared.domain.rules.blueprint_parts import BlueprintCheck, check_blueprint
+from celestia.shared.domain.rules.blueprint_parts import (
+    BlueprintCheck,
+    check_blueprint,
+    listing_roots,
+    repo_files,
+)
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, BlueprintGlobs, ProductLayout
+
+# The default parts with the repo root as their base and `holdouts/` as the holdouts folder, so the paths
+# below read as Blueprint paths.
+PARTS = ProductLayout(holdouts="holdouts").blueprint_parts(".")
 
 FULL = [
     "intent/ai-software-factory/intent.md",
@@ -50,7 +60,54 @@ def test_should_name_absent_parts_when_the_blueprint_files_are_checked(files, ex
     target = check_blueprint
 
     # Act
-    result = target(files)
+    result = target(files, PARTS)
 
     # Assert
     assert result == expected
+
+
+DESIGN_OUTSIDE = ProductLayout(blueprint=BlueprintGlobs(design=("docs/designs/**",)))
+PLANNING = DEFAULT_LAYOUT.planning_artifacts
+
+
+def test_should_find_the_design_part_when_design_sits_outside_the_planning_folder():
+    # Arrange
+    files = [f"{PLANNING}/intent/i.md", f"{PLANNING}/prds/p.md", f"{PLANNING}/architecture/a.md"]
+    parts = DESIGN_OUTSIDE.blueprint_parts()
+
+    # Act
+    result = check_blueprint([*files, "docs/designs/board.md"], parts)
+
+    # Assert
+    assert result == BlueprintCheck((), ("spec", "Holdout Scenarios"))
+
+
+@pytest.mark.parametrize(
+    ("parts", "roots"),
+    [
+        (DEFAULT_LAYOUT.blueprint_parts(), (PLANNING,)),
+        (DESIGN_OUTSIDE.blueprint_parts(), (PLANNING, "docs/designs")),
+        (DEFAULT_LAYOUT.blueprint_parts("."), (".",)),
+    ],
+    ids=["default-lists-the-planning-folder", "a-part-outside-adds-its-folder", "a-root-base-lists-the-repo"],
+)
+def test_should_list_each_part_folder_once_when_the_listing_roots_are_read(parts, roots):
+    # Arrange
+    target = listing_roots
+
+    # Act
+    result = target(parts)
+
+    # Assert
+    assert result == roots
+
+
+def test_should_join_each_root_to_its_files_when_the_listings_are_combined():
+    # Arrange
+    listings = {"docs": ["a.md", "b/c.md"], ".": ["README.md"], "gone": None}
+
+    # Act
+    result = repo_files(listings)
+
+    # Assert
+    assert result == ["docs/a.md", "docs/b/c.md", "README.md"]

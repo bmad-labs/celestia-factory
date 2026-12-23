@@ -11,6 +11,7 @@ from celestia.modules.talk.usecases.post_to_channel_usecase import PostToChannel
 from celestia.modules.talk.usecases.read_inbox_usecase import ReadInboxUseCase
 from celestia.modules.talk.usecases.set_contacts_usecase import SetContactsUseCase
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.utils.response import Response
 
 
@@ -25,7 +26,9 @@ class TalkController:
         post_to_channel: PostToChannelUseCase,
         read_inbox: ReadInboxUseCase,
         set_contacts: SetContactsUseCase,
+        layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
+        self._holdouts = layout.holdouts_folder
         self._create_channel = create_channel
         self._add_channel_member = add_channel_member
         self._post_to_channel = post_to_channel
@@ -41,7 +44,9 @@ class TalkController:
         return Response.ok(presenter.message, presenter.to_data())
 
     def agent_channel_post(self, caller: Caller, params: dict[str, Any]) -> Response:
-        presenter = self._post_to_channel.execute(PostToChannelRequest.from_params(params, caller))
+        presenter = self._post_to_channel.execute(
+            PostToChannelRequest.from_params(params, caller, self._holdouts)
+        )
         return Response.ok(presenter.message, presenter.to_data())
 
     def agent_inbox(self, caller: Caller, params: dict[str, Any]) -> Response:

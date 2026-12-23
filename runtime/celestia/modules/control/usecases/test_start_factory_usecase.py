@@ -62,6 +62,7 @@ from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.health_problem import HealthProblem
 from celestia.shared.domain.types.main_branch import MainBranch
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, BlueprintGlobs, ProductLayout
 from celestia.shared.files.repositories.file_blueprint_repository import FileBlueprintRepository
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_health_problem_repository import (
@@ -131,11 +132,13 @@ def _target(
     load_app_env=None,
     home=None,
     skills=None,
+    blueprints=None,
+    layout=DEFAULT_LAYOUT,
 ):
     home = home or HOME
     staged = list(blueprint) if staging_blueprint is None else list(staging_blueprint)
     return StartFactoryUseCase(
-        FakeBlueprints({BLUEPRINT: list(blueprint), home.work / "staging" / RELATIVE: staged}),
+        blueprints or FakeBlueprints({BLUEPRINT: list(blueprint), home.work / "staging" / RELATIVE: staged}),
         FakeConfig(config, config_error),
         claude or FakeClaude(),
         bus or FakeBus(),
@@ -156,6 +159,7 @@ def _target(
         stops or FakeStops(),
         records or FakeRecords(),
         skills or FakeSkills(),
+        layout=layout,
     )
 
 
@@ -924,7 +928,8 @@ def test_should_refuse_with_cf604_when_a_blueprint_part_exists_only_in_the_user_
 
 def test_should_refuse_with_cf604_when_the_blueprint_is_outside_the_product_repo(config):
     # Arrange
-    target = _target(config)
+    mock_bus = FakeBus()
+    target = _target(config, bus=mock_bus)
     request = StartFactoryRequest(BLUEPRINT)
 
     # Act
@@ -935,6 +940,7 @@ def test_should_refuse_with_cf604_when_the_blueprint_is_outside_the_product_repo
         act()
     assert raised.value.error_code is ErrorCode.CONFIG_MISSING
     assert "outside the product repo" in raised.value.message
+    assert mock_bus.commands == []
 
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
@@ -2177,3 +2183,125 @@ def test_should_clear_the_sessions_problem_when_a_later_start_reads_the_log(conf
     # Assert
     assert damaged is True
     assert "sessions:lab-1-validator" not in health.open
+
+
+PRODUCT = Path("/product")
+DESIGN_FILES = [
+    file for file in FULL_BLUEPRINT if not file.startswith(("design/", "architecture/arch-shop/designs"))
+]
+
+
+def test_should_check_the_layout_parts_in_the_product_when_the_start_names_no_path(config):
+    # Arrange
+    mock_bus = FakeBus()
+    target = _target(config, bus=mock_bus)
+
+    # Act
+    result = target.execute(StartFactoryRequest(product_path=PRODUCT))
+
+    # Assert
+    assert result.summary.startswith("Started on /product. Agents running:")
+    assert GradeReadinessCommand("start", None) in mock_bus.commands
+
+
+def test_should_refuse_cf604_naming_the_part_when_a_configured_part_has_no_file(config):
+    # Arrange
+    layout = ProductLayout(blueprint=BlueprintGlobs(intent=("docs/intent/**",)))
+    mock_git = FakeGit()
+    target = _target(config, git=mock_git, layout=layout)
+
+    # Act
+    act = lambda: target.execute(StartFactoryRequest(product_path=PRODUCT))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.CONFIG_MISSING
+    assert raised.value.message == "The Blueprint at /product has no intent; add them and start again"
+    assert mock_git.calls == []
+
+
+def test_should_find_the_design_part_when_the_layout_puts_it_outside_the_planning_folder(config):
+    # Arrange
+    layout = ProductLayout(blueprint=BlueprintGlobs(design=("docs/designs/**",)))
+    folders = {
+        BLUEPRINT: DESIGN_FILES,
+        PRODUCT / "docs/designs": ["board.md"],
+        WORK / "staging" / RELATIVE: DESIGN_FILES,
+        WORK / "staging/docs/designs": ["board.md"],
+    }
+    target = _target(config, blueprints=FakeBlueprints(folders), layout=layout)
+
+    # Act
+    result = target.execute(StartFactoryRequest(product_path=PRODUCT))
+
+    # Assert
+    assert result.state == "running"
+
+
+def test_should_read_the_parts_under_the_start_path_when_the_start_names_one(config):
+    # Arrange
+    start_path = Path(".ai-artifacts/x")
+    mock_bus = FakeBus()
+    folders = {PRODUCT / start_path: FULL_BLUEPRINT, WORK / "staging" / start_path: FULL_BLUEPRINT}
+    target = _target(config, bus=mock_bus, blueprints=FakeBlueprints(folders))
+
+    # Act
+    result = target.execute(StartFactoryRequest(PRODUCT / start_path, start_path, PRODUCT))
+
+    # Assert
+    assert result.state == "running"
+    assert GradeReadinessCommand("start", start_path) in mock_bus.commands
+
+
+def test_should_refuse_cf604_naming_the_part_when_the_start_path_lacks_one(config):
+    # Arrange
+    start_path = Path(".ai-artifacts/x")
+    files = [file for file in FULL_BLUEPRINT if not file.startswith("prds/")]
+    target = _target(config, blueprints=FakeBlueprints({PRODUCT / start_path: files}))
+
+    # Act
+    act = lambda: target.execute(StartFactoryRequest(PRODUCT / start_path, start_path, PRODUCT))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.CONFIG_MISSING
+    assert raised.value.message == (
+        f"The Blueprint at {PRODUCT / start_path} has no PRD; add them and start again"
+    )
+
+
+def test_should_list_a_hidden_planning_folder_when_the_layout_renames_the_artifact_root(config, tmp_path):
+    # Arrange
+    layout = ProductLayout(planning_artifacts=".ai-artifacts/planning-artifacts")
+    home = FactoryHome(tmp_path / "home")
+    product = tmp_path / "product"
+    for tree in (product, home.work / "staging"):
+        for part in ("intent/i.md", "prds/p.md", "architecture/a.md", "design/d.md", "design/.hidden/x.md"):
+            path = tree / ".ai-artifacts/planning-artifacts" / part
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("text\n")
+    target = _target(config, home=home, blueprints=FileBlueprintRepository(), layout=layout)
+
+    # Act
+    result = target.execute(StartFactoryRequest(product_path=product))
+
+    # Assert
+    assert result.state == "running"
+    assert "no spec and no Holdout Scenarios" in result.summary
+
+
+def test_should_refuse_cf101_when_the_start_path_sits_in_a_factory_owned_folder(config):
+    # Arrange
+    start_path = Path("_bmad/plan")
+    target = _target(config, blueprints=FakeBlueprints({PRODUCT / start_path: FULL_BLUEPRINT}))
+
+    # Act
+    act = lambda: target.execute(StartFactoryRequest(PRODUCT / start_path, start_path, PRODUCT))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert raised.value.message.startswith("control.start: blueprint path: '_bmad/plan' sits inside _bmad/")

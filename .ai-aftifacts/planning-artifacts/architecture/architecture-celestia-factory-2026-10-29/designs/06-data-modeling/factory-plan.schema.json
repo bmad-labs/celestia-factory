@@ -104,8 +104,7 @@
                 "doc": {
                   "type": "string",
                   "minLength": 1,
-                  "pattern": "^\\.ai-aftifacts/planning-artifacts/(intent|prds|architecture|design|holdouts)/",
-                  "description": "A Blueprint file inside the planning folder; never a BMAD file"
+                  "description": "A Blueprint file: a path the `[layout]` Protected Blueprint globs match (intent, PRD, architecture, design, holdouts); never a BMAD file. The plan read checks it against the layout"
                 },
                 "anchor": {
                   "type": "string",

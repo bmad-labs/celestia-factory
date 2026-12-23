@@ -17,6 +17,7 @@ from celestia.shared.domain.rules.protected_path import setup_pr_offenders
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.story_worktree import story_id_of
 from celestia.shared.domain.types.main_branch import MainBranch
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -45,7 +46,9 @@ class PushOwnBranchUseCase:
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         *,
         main_branch: MainBranch,
+        layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
+        self._layout = layout
         self._git = git
         self._app_token = app_token
         self._work = work
@@ -101,7 +104,9 @@ class PushOwnBranchUseCase:
                 ErrorCode.CONFIG_MISSING,
                 f"origin has no `{self._main_branch}` branch; fetch it and push again",
             )
-        offenders = setup_pr_offenders(self._git.changed_paths(worktree, self._main_branch.remote, "HEAD"))
+        offenders = setup_pr_offenders(
+            self._git.changed_paths(worktree, self._main_branch.remote, "HEAD"), self._layout
+        )
         if not offenders:
             return
         if len(offenders) == 1:

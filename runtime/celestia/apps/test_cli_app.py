@@ -433,6 +433,26 @@ def test_should_exit_three_with_cf201_when_registered_session_asks_status(tmp_pa
     assert json.loads(capsys.readouterr().out)["code"] == "CF201"
 
 
+def test_should_check_the_layout_parts_in_the_checkout_when_the_start_names_no_blueprint(
+    product_checkout, capsys, view
+):
+    # Arrange
+    _record_deploy(product_checkout / "h")
+    with ExitStack() as stack:
+        launchd = LaunchdStartingRunner(product_checkout / "LaunchAgents", stack)
+        target = main
+
+        # Act
+        exit_code = target(
+            ["start"], environment=ENVIRONMENT, launchd=launchd, tmux=view["tmux"], iterm=view["iterm"]
+        )
+
+    # Assert
+    # The runner got the checkout root; the scratch checkout holds no Blueprint part (CF604).
+    assert exit_code == 3
+    assert capsys.readouterr().out.startswith(f"The Blueprint at {product_checkout.resolve()} has no intent")
+
+
 def test_should_write_plist_start_runner_and_send_start_when_runner_is_down(product_checkout, capsys, view):
     # Arrange
     _record_deploy(product_checkout / "h")

@@ -5,7 +5,7 @@ The Gold checks read two outside facts: the CI check runs of the graded SHA and 
 report a drop that no merge caused. After `READINESS_SETTLE_WINDOW` the caller grades what exists; these
 rules also name what was missing, for that warning.
 
-Expected Holdout Scenario ids are the file-name stems under the Blueprint `holdouts/` folder. Names only:
+Expected Holdout Scenario ids are the file-name stems under the layout's holdouts folder. Names only:
 AD-10 forbids reading the file text here.
 """
 
@@ -17,7 +17,6 @@ from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.rules.quality_contract import GATE_CHECK
 from celestia.shared.domain.types.github_objects import CheckRun
 
-HOLDOUTS_FOLDER = "holdouts"
 HOLDOUT_RESULT = "holdout.result"
 STAGING_TARGET = "staging"
 PASS = "pass"
@@ -30,25 +29,24 @@ GREEN_CONCLUSIONS = (SUCCESS, "neutral")
 SCENARIO_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
-def scenario_ids(files: Iterable[str]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+def scenario_ids(files: Iterable[str], folder: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """The valid scenario ids and the stems the schema cannot hold, both sorted and unique.
 
-    `files` are relative to the Blueprint root, as `BlueprintRepository.files` answers them. An empty
-    valid set is allowed: a repo with no Holdout Scenario passes the check (D4).
+    `files` and `folder`, the layout's holdouts folder, are relative to one root. An empty valid set is
+    allowed: a repo with no Holdout Scenario passes the check (D4).
     """
+    holdouts = PurePosixPath(folder)
     names = tuple(
-        PurePosixPath(path).stem
-        for path in files
-        if PurePosixPath(path).parent.parts[:1] == (HOLDOUTS_FOLDER,)
+        PurePosixPath(path).stem for path in files if PurePosixPath(path).parent.is_relative_to(holdouts)
     )
     valid = tuple(dict.fromkeys(sorted(name for name in names if SCENARIO_ID.fullmatch(name))))
     skipped = tuple(dict.fromkeys(sorted(name for name in names if not SCENARIO_ID.fullmatch(name))))
     return valid, skipped
 
 
-def expected_scenarios(files: Iterable[str]) -> tuple[str, ...]:
+def expected_scenarios(files: Iterable[str], folder: str) -> tuple[str, ...]:
     """The valid scenario ids only; `scenario_ids` also answers the skipped stems."""
-    return scenario_ids(files)[0]
+    return scenario_ids(files, folder)[0]
 
 
 def staging_results(records: Iterable[Record], sha: str) -> dict[str, str]:

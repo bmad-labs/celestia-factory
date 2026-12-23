@@ -31,10 +31,15 @@
       "request": {
         "type": "object",
         "properties": {
+          "product_path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Absolute path of the User's product checkout root; the CLI sends it when it runs inside the repo"
+          },
           "blueprint_path": {
             "type": "string",
             "minLength": 1,
-            "description": "Initiative folder with intent, PRD, architecture, technical design"
+            "description": "Optional absolute Blueprint folder for this start's check; without it the check reads [layout]"
           },
           "blueprint_relative_path": {
             "type": "string",
@@ -42,8 +47,17 @@
             "description": "The Blueprint path below the repo root; omitted when it sits outside the repo"
           }
         },
-        "required": [
-          "blueprint_path"
+        "anyOf": [
+          {
+            "required": [
+              "product_path"
+            ]
+          },
+          {
+            "required": [
+              "blueprint_path"
+            ]
+          }
         ],
         "additionalProperties": false
       }

@@ -3,8 +3,6 @@ from pathlib import Path
 import pytest
 
 from celestia.shared.domain.rules.story_spec import (
-    PROJECT_SPECS,
-    QUICK_SPECS,
     frontmatter_lines,
     quick_unit,
     spec_folder,
@@ -16,10 +14,13 @@ from celestia.shared.domain.rules.story_spec import (
     spec_status,
     story_of_spec,
 )
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, LayoutFiles, ProductLayout
 
 ROOT = Path("/repo")
 UNIT = "epic-4"
 QUICK_UNIT = "spec-add-login"
+PROJECT_SPECS = DEFAULT_LAYOUT.implementation_artifacts
+QUICK_SPECS = DEFAULT_LAYOUT.specs
 
 
 @pytest.mark.parametrize(
@@ -34,7 +35,7 @@ def test_should_name_the_folder_and_pattern_when_a_flow_is_given(flow, story_id,
     given = (flow, unit)
 
     # Act
-    answer = (spec_folder(*given).as_posix(), spec_pattern(flow, story_id))
+    answer = (spec_folder(*given, DEFAULT_LAYOUT).as_posix(), spec_pattern(flow, story_id, DEFAULT_LAYOUT))
 
     # Assert
     assert answer == (folder, pattern)
@@ -52,7 +53,7 @@ def test_should_read_the_slug_when_a_spec_name_is_given(name, flow, story_id, sl
     spec = ROOT / name
 
     # Act
-    answer = spec_slug(spec, flow, story_id)
+    answer = spec_slug(spec, flow, story_id, DEFAULT_LAYOUT)
 
     # Assert
     assert answer == slug
@@ -139,7 +140,7 @@ def test_should_name_the_spec_folder_when_a_missing_spec_is_named(story_id, fold
     given = story_id
 
     # Act
-    answer = spec_folder_hint(given)
+    answer = spec_folder_hint(given, DEFAULT_LAYOUT)
 
     # Assert
     assert answer == folder
@@ -173,7 +174,7 @@ def test_should_find_the_project_spec_when_the_commit_holds_it():
     found = ("README.md", f"{PROJECT_SPECS}/spec-4-5-build.md")
 
     # Act
-    answer = spec_paths(found, "4-5")
+    answer = spec_paths(found, "4-5", DEFAULT_LAYOUT)
 
     # Assert
     assert answer == (f"{PROJECT_SPECS}/spec-4-5-build.md",)
@@ -185,7 +186,7 @@ def test_should_find_the_quick_spec_when_the_story_names_its_unit():
     found = (f"{folder}/1-add-login.md",)
 
     # Act
-    answer = spec_paths(found, "add-login.1")
+    answer = spec_paths(found, "add-login.1", DEFAULT_LAYOUT)
 
     # Assert
     assert answer == (f"{folder}/1-add-login.md",)
@@ -196,7 +197,7 @@ def test_should_skip_another_units_spec_when_it_carries_the_same_story_number():
     found = (f"{QUICK_SPECS}/spec-refunds/stories/1-refund-fee.md",)
 
     # Act
-    answer = spec_paths(found, "add-login.1")
+    answer = spec_paths(found, "add-login.1", DEFAULT_LAYOUT)
 
     # Assert
     assert answer == ()
@@ -208,7 +209,7 @@ def test_should_find_one_spec_when_two_units_hold_a_story_one():
     found = (own, f"{QUICK_SPECS}/spec-refunds/stories/1-refund-fee.md")
 
     # Act
-    answer = spec_paths(found, "add-login.1")
+    answer = spec_paths(found, "add-login.1", DEFAULT_LAYOUT)
 
     # Assert
     assert answer == (own,)
@@ -219,7 +220,7 @@ def test_should_answer_both_specs_in_path_order_when_the_commit_holds_two():
     found = (f"{PROJECT_SPECS}/spec-4-5-second.md", f"{PROJECT_SPECS}/spec-4-5-build.md")
 
     # Act
-    answer = spec_paths(found, "4-5")
+    answer = spec_paths(found, "4-5", DEFAULT_LAYOUT)
 
     # Assert
     assert answer == (
@@ -234,7 +235,7 @@ def test_should_answer_no_spec_when_the_commit_holds_none(found):
     given = found
 
     # Act
-    answer = spec_paths(given, "4-5")
+    answer = spec_paths(given, "4-5", DEFAULT_LAYOUT)
 
     # Assert
     assert answer == ()
@@ -257,7 +258,47 @@ def test_should_answer_the_story_id_when_the_path_is_a_spec(path, expected):
     given = path
 
     # Act
-    answer = story_of_spec(given)
+    answer = story_of_spec(given, DEFAULT_LAYOUT)
 
     # Assert
     assert answer == expected
+
+
+# A product that keeps its implementation records in `plan`, its quick specs three folders deep, and other BMAD
+# file names.
+RENAMED = ProductLayout(
+    implementation_artifacts="plan",
+    specs="docs/work/specs",
+    files=LayoutFiles(story_spec_prefix="story-", stories_folder="tasks"),
+)
+
+
+@pytest.mark.parametrize(
+    ("path", "story_id"),
+    [
+        ("plan/story-4-5-build.md", "4-5"),
+        ("docs/work/specs/spec-add-login/tasks/1-add-login.md", "add-login.1"),
+        ("plan/spec-4-5-build.md", None),
+        ("docs/work/specs/spec-add-login/stories/1-add-login.md", None),
+    ],
+)
+def test_should_read_the_story_from_the_renamed_layout_when_a_spec_path_is_given(path, story_id):
+    # Arrange
+    target = story_of_spec
+
+    # Act
+    answer = target(path, RENAMED)
+
+    # Assert
+    assert answer == story_id
+
+
+def test_should_find_both_flows_under_the_renamed_layout_when_the_commit_is_read():
+    # Arrange
+    found = ("plan/story-4-5-build.md", "docs/work/specs/spec-add-login/tasks/1-add-login.md", "plan/x.md")
+
+    # Act
+    answer = (spec_paths(found, "4-5", RENAMED), spec_paths(found, "add-login.1", RENAMED))
+
+    # Assert
+    assert answer == (("plan/story-4-5-build.md",), ("docs/work/specs/spec-add-login/tasks/1-add-login.md",))

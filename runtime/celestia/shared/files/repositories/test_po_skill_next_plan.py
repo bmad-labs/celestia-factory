@@ -42,7 +42,7 @@ def test_should_open_the_next_units_plan_pr_when_the_last_story_is_claimed():
             "the next unit's plan is due now",
             "open its draft Plan PR with the split question",
             "whose read-back and question the record covers after the answer",
-            "`factory-plan.yaml`",
+            "`$CELESTIA_FILE_FACTORY_PLAN`",
         )
     )
 

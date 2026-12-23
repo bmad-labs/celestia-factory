@@ -19,6 +19,7 @@ from celestia.shared.domain.rules.plan_retro import (
     retro_request_id,
     retro_target,
 )
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.utils.factory_error import FactoryError
 
 DM = "delivery-manager"
@@ -44,7 +45,9 @@ class AnnounceRetroUseCase:
         git: GitApi,
         bus: CommandBus | None = None,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
+        self._layout = layout
         self._records = records
         self._plan = plan
         self._gate = gate
@@ -114,7 +117,7 @@ class AnnounceRetroUseCase:
     def _document(self, unit: WorkUnit) -> str | None:
         """The newest retrospective file that unit has on `origin/staging`; None when the read fails."""
         try:
-            return retro_file(unit, self._git.ls_tree(self._gate, REMOTE_STAGING_BRANCH))
+            return retro_file(unit, self._git.ls_tree(self._gate, REMOTE_STAGING_BRANCH), self._layout)
         except (FactoryError, OSError) as error:
             logger.warning(
                 "%s: staging's tree did not read for the previous retrospective: %r", unit.id, error

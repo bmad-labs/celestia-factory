@@ -4,8 +4,11 @@ from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.domain.rules.plan_check import plan_problem
 from celestia.shared.domain.rules.readiness_grade import CHECKS
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
 from celestia.shared.files.repositories.po_skill_section import plan_example, section
-from celestia.shared.files.repositories.yaml_plan_repository import PLAN_PATH, YamlPlanRepository
+from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
+
+PLAN_PATH = DEFAULT_LAYOUT.plan_index
 
 STEPS = [
     "celestia records tail --record readiness --n 1",

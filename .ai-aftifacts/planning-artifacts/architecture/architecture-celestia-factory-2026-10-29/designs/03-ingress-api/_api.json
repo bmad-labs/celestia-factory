@@ -4581,14 +4581,19 @@
       "user"
     ],
     "requirements": "FR-1, AD-22",
-    "description": "Start the Factory on a Blueprint, or resume a stopped one.",
+    "description": "Start the Factory on the product's Blueprint, or resume a stopped one. The Blueprint check reads the factory.toml [layout] parts in the product checkout and on staging; a blueprint_path replaces the planning folder as the base of the default part globs for this start only.",
     "input": {
       "type": "object",
       "properties": {
+        "product_path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Absolute path of the User's product checkout root; the CLI sends it when it runs inside the repo"
+        },
         "blueprint_path": {
           "type": "string",
           "minLength": 1,
-          "description": "Initiative folder with intent, PRD, architecture, technical design"
+          "description": "Optional absolute Blueprint folder for this start's check; without it the check reads [layout]"
         },
         "blueprint_relative_path": {
           "type": "string",
@@ -4596,8 +4601,17 @@
           "description": "The Blueprint path below the repo root; omitted when it sits outside the repo"
         }
       },
-      "required": [
-        "blueprint_path"
+      "anyOf": [
+        {
+          "required": [
+            "product_path"
+          ]
+        },
+        {
+          "required": [
+            "blueprint_path"
+          ]
+        }
       ],
       "additionalProperties": false
     },
@@ -4674,7 +4688,7 @@
       ],
       [
         "CF101",
-        "Input does not match the schema, or blueprint_path is not an absolute folder"
+        "Input does not match the schema, names neither product_path nor blueprint_path, or a path is not an absolute folder"
       ],
       [
         "CF604",
@@ -4709,7 +4723,7 @@
       {
         "title": "Start",
         "request": {
-          "blueprint_path": ".ai-aftifacts/planning-artifacts"
+          "product_path": "/Users/you/Projects/shop"
         },
         "response": {
           "status": "ok",
@@ -4727,7 +4741,9 @@
       {
         "title": "Budget not set",
         "request": {
-          "blueprint_path": ".ai-aftifacts/planning-artifacts"
+          "product_path": "/Users/you/Projects/shop",
+          "blueprint_path": "/Users/you/Projects/shop/.ai-artifacts/planning-artifacts",
+          "blueprint_relative_path": ".ai-artifacts/planning-artifacts"
         },
         "response": {
           "status": "refused",

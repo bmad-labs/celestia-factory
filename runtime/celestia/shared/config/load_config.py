@@ -21,6 +21,7 @@ from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.claude_provider import canonical_model
 from celestia.shared.domain.rules.lab_slot import lab_name_key
 from celestia.shared.domain.types.main_branch import MainBranch
+from celestia.shared.domain.types.product_layout import ProductLayout
 from celestia.utils.error_codes import ErrorCode
 
 SCHEMAS = Path(__file__).resolve().parent / "schemas"
@@ -243,7 +244,17 @@ def _factory_settings(factory: dict[str, Any]) -> FactorySettings:
     settings["timeouts"] = TimeoutSettings(**settings.get("timeouts", {}))
     if "main_branch" in settings:
         settings["main_branch"] = _main_branch(settings["main_branch"])
+    if "layout" in settings:
+        settings["layout"] = product_layout(settings["layout"])
     return FactorySettings(**settings)
+
+
+def product_layout(document: Any) -> ProductLayout:
+    """`[layout]` as the one `ProductLayout`; `CF608` names the key of a wrong value."""
+    try:
+        return ProductLayout.from_document(document)
+    except (ValueError, TypeError) as error:
+        raise ConfigError(ErrorCode.CONFIG_INVALID, f"{FACTORY_FILE}: {error}") from None
 
 
 def _main_branch(name: str) -> MainBranch:

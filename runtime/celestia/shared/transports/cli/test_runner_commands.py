@@ -467,6 +467,18 @@ def test_should_send_the_pushed_blueprint_path_when_the_start_names_one(tmp_path
     ]
 
 
+def test_should_send_only_the_product_root_when_the_start_names_no_blueprint(tmp_path):
+    # Arrange
+    mock_runner = FakeRunner()
+    target = start
+
+    # Act
+    target(None, None, mock_runner, FakeLaunchd(tmp_path), _no_job, product_path="/product")
+
+    # Assert
+    assert mock_runner.calls == [("control.start", {"product_path": "/product"})]
+
+
 class FakeTopLevel:
     """`GitApi.toplevel` only: the root of the checkout, or None outside a work tree."""
 

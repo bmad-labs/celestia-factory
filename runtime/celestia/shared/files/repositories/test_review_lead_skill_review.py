@@ -63,7 +63,7 @@ def test_should_give_the_reviewer_the_plan_entry_when_a_story_pr_is_reviewed():
     missing = [
         wording
         for wording in (
-            "`git show origin/staging:.ai-aftifacts/implementation-artifacts/factory-plan.yaml`",
+            '`git show "origin/staging:$CELESTIA_IMPLEMENTATION_ARTIFACTS/$CELESTIA_FILE_FACTORY_PLAN"`',
             "`touches`",
             "`dependencies`",
             "`blueprint_refs`",

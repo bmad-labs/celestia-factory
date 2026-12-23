@@ -9,6 +9,7 @@ from celestia.modules.guarding.usecases.fakes import RUNNER_DOWN, FakeRunner, Fa
 from celestia.modules.guarding.write_guard import WriteGuard
 from celestia.shared.domain.rules.render_settings import render_settings
 from celestia.shared.domain.types.guard_paths import GuardPaths
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, BlueprintGlobs, ProductLayout
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -1172,7 +1173,9 @@ ROLES = sorted(path.stem for path in TEMPLATES.glob("*.json"))
 def test_should_deny_cf208_in_every_rendered_settings_template_when_the_agent_asks(role):
     # Arrange
     template = (TEMPLATES / f"{role}.json").read_text()
-    settings = render_settings(template, Path(HOME), "n-1", f"lab-1-{role}", role)
+    settings = render_settings(
+        template, Path(HOME), "n-1", f"lab-1-{role}", role, DEFAULT_LAYOUT.holdouts_folder
+    )
     [pretool] = settings["hooks"]["PreToolUse"]
     target = _use_case()
 
@@ -1269,3 +1272,55 @@ def test_should_allow_the_tool_when_it_names_a_product_file_called_registry_logi
     # Assert
     assert decision.stdout is None
     assert all(params.get("rule") != "protected-path" for _method, params in runner.calls)
+
+
+# A product with `.ai-artifacts/` folders, its holdouts in `qa/scenarios` and its design in `docs/designs/`.
+CONFIGURED_PATHS = GuardPaths(
+    "docs/priorities.md",
+    "docs/wiki/",
+    ProductLayout(
+        planning_artifacts=".ai-artifacts/planning-artifacts",
+        holdouts="qa/scenarios",
+        blueprint=BlueprintGlobs(design=("docs/designs/**",)),
+    ),
+)
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "tool_input"),
+    [
+        ("Read", {"file_path": f"{WORKTREE}/qa/scenarios/a.md"}),
+        ("Grep", {"pattern": "lockout", "path": "qa/scenarios"}),
+        ("Bash", {"command": "cat qa/scenarios/a.md"}),
+    ],
+)
+def test_should_deny_cf203_and_alert_when_a_read_names_the_configured_holdouts(tool_name, tool_input):
+    # Arrange
+    runner = FakeRunner()
+    target = _use_case(runner, paths=CONFIGURED_PATHS)
+
+    # Act
+    decision = target.execute(CheckToolUseRequest.from_hook_input(_input(tool_name, tool_input), ENVIRONMENT))
+
+    # Assert
+    assert decision.stdout["hookSpecificOutput"]["permissionDecisionReason"].startswith("CF203")
+    assert [params["rule"] for _, params in runner.calls] == ["holdout-read"]
+
+
+def test_should_deny_cf202_when_a_dev_edit_targets_the_configured_design_folder():
+    # Arrange
+    worktree = "/Users/u/.celestia/acme-shop/work/lab-1/story-4-4"
+    environment = {
+        **ENVIRONMENT,
+        "FACTORY_AGENT_ID": "lab-1-dev",
+        "FACTORY_ROLE": "dev",
+        "FACTORY_WORKTREE": worktree,
+    }
+    target = _use_case(paths=CONFIGURED_PATHS, branch="story/4-4-build")
+    edit = _input("Edit", {"file_path": f"{worktree}/docs/designs/x.md"}, cwd=worktree)
+
+    # Act
+    decision = target.execute(CheckToolUseRequest.from_hook_input(edit, environment))
+
+    # Assert
+    assert decision.stdout["hookSpecificOutput"]["permissionDecisionReason"].startswith("CF202")

@@ -8,13 +8,14 @@ from celestia.shared.domain.apis.yaml_parser import YamlParser
 from celestia.shared.domain.entities.story import BlueprintRef, Story
 from celestia.shared.domain.entities.work_unit import WorkUnit
 from celestia.shared.domain.rules.plan_check import plan_problem
+from celestia.shared.domain.rules.protected_path import is_blueprint_file
 from celestia.shared.domain.rules.story_spec import spec_problem
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.shared.files.repositories import schema_files
 from celestia.shared.files.repositories.story_spec_files import read_spec_status, spec_matches
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
-PLAN_PATH = ".ai-aftifacts/implementation-artifacts/factory-plan.yaml"
 PLAN_SCHEMA = "06-data-modeling/factory-plan.schema.json"
 
 
@@ -25,10 +26,18 @@ class YamlPlanRepository:
     spec is found by its flow. The Factory never writes a plan or BMAD file.
     """
 
-    def __init__(self, staging: Path, parser: YamlParser, validator: SchemaValidator) -> None:
+    def __init__(
+        self,
+        staging: Path,
+        parser: YamlParser,
+        validator: SchemaValidator,
+        layout: ProductLayout = DEFAULT_LAYOUT,
+    ) -> None:
         self._staging = staging
         self._parser = parser
         self._validator = validator
+        self._layout = layout
+        self._plan = layout.plan_index
         self._schema: dict[str, Any] | None = None
 
     def work_units(self) -> list[WorkUnit]:
@@ -53,7 +62,7 @@ class YamlPlanRepository:
                 return story
         raise FactoryError(
             ErrorCode.UNKNOWN_STORY,
-            f"{story_id} is not a Story in {PLAN_PATH}; add it to the plan, or use an id the plan has",
+            f"{story_id} is not a Story in {self._plan}; add it to the plan, or use an id the plan has",
         )
 
     def _with_spec(self, story: Story, flow: str) -> Story:
@@ -62,13 +71,13 @@ class YamlPlanRepository:
         return replace(story, spec_file=spec, status=read_spec_status(spec))
 
     def _read(self) -> tuple[list[WorkUnit], list[Story]]:
-        path = self._staging / PLAN_PATH
+        path = self._staging / self._plan
         if not path.exists():
             return [], []
-        text = _text(path)
+        text = _text(path, self._plan)
         if not text.strip():
             raise FactoryError(
-                ErrorCode.PLAN_INVALID, f"{PLAN_PATH} is empty; write the plan or delete the file"
+                ErrorCode.PLAN_INVALID, f"{self._plan} is empty; write the plan or delete the file"
             )
         return self._entries(text)
 
@@ -77,24 +86,35 @@ class YamlPlanRepository:
         document: Any = self._parse(text)
         if document is None:
             raise FactoryError(
-                ErrorCode.PLAN_INVALID, f"{PLAN_PATH} is empty; write the plan or delete the file"
+                ErrorCode.PLAN_INVALID, f"{self._plan} is empty; write the plan or delete the file"
             )
         violation = self._validator.first_violation(document, self._plan_schema())
         if violation is not None:
             where = "/".join(str(part) for part in violation.path) or "plan"
-            raise FactoryError(ErrorCode.PLAN_INVALID, f"{PLAN_PATH} {where}: {violation.reason}")
+            raise FactoryError(ErrorCode.PLAN_INVALID, f"{self._plan} {where}: {violation.reason}")
         work_units = [_work_unit(entry) for entry in document["work_units"]]
         stories = [_story(entry, order) for order, entry in enumerate(document["stories"], start=1)]
-        problem = plan_problem(work_units, stories)
+        problem = plan_problem(work_units, stories) or self._ref_problem(stories)
         if problem is not None:
-            raise FactoryError(ErrorCode.PLAN_INVALID, f"{PLAN_PATH}: {problem}")
+            raise FactoryError(ErrorCode.PLAN_INVALID, f"{self._plan}: {problem}")
         return work_units, stories
+
+    def _ref_problem(self, stories: list[Story]) -> str | None:
+        """A Blueprint ref outside the Protected Blueprint globs of `[layout]`, which is no Blueprint file."""
+        for story in stories:
+            for ref in story.blueprint_refs:
+                if not is_blueprint_file(ref.doc, self._layout):
+                    return (
+                        f"Story {story.id} blueprint_refs doc {ref.doc} is not a Blueprint file; name a file "
+                        f"under {', '.join(self._layout.protected_blueprint)}"
+                    )
+        return None
 
     def _parse(self, text: str) -> object:
         try:
             return self._parser.parse(text)
         except ValueError as error:
-            raise FactoryError(ErrorCode.PLAN_INVALID, f"{PLAN_PATH}: {error}") from None
+            raise FactoryError(ErrorCode.PLAN_INVALID, f"{self._plan}: {error}") from None
 
     def _plan_schema(self) -> dict[str, Any]:
         if self._schema is None:
@@ -118,20 +138,18 @@ class YamlPlanRepository:
 
     def _spec_file(self, story: Story, flow: str) -> Path | None:
         """The Story's BMAD spec, found by the prefix BMAD names it with; None before BMAD writes it."""
-        matches = spec_matches(self._staging, flow, story.id, story.unit)
+        matches = spec_matches(self._staging, flow, story.id, story.unit, self._layout)
         problem = spec_problem(matches, self._staging, story.id)
         if problem is not None:
-            raise FactoryError(ErrorCode.PLAN_INVALID, f"{PLAN_PATH}: {problem}")
+            raise FactoryError(ErrorCode.PLAN_INVALID, f"{self._plan}: {problem}")
         return matches[0] if matches else None
 
 
-def _text(path: Path) -> str:
+def _text(path: Path, plan: str) -> str:
     try:
         return path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as error:
-        raise FactoryError(
-            ErrorCode.PLAN_INVALID, f"{PLAN_PATH}: the plan could not be read ({error})"
-        ) from None
+        raise FactoryError(ErrorCode.PLAN_INVALID, f"{plan}: the plan could not be read ({error})") from None
 
 
 def _work_unit(entry: Mapping[str, Any]) -> WorkUnit:

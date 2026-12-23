@@ -46,11 +46,7 @@ from celestia.shared.api.impl.git_test_repos import make_origin, push_change, ru
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.bus.command_bus import CommandBus
-from celestia.shared.domain.constants.branches import (
-    IMPLEMENTATION_ARTIFACTS,
-    PLANNING_ARTIFACTS,
-    REMOTE_STAGING_BRANCH,
-)
+from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
 from celestia.shared.domain.entities.config import TermSet
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
@@ -73,6 +69,7 @@ from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import CheckRun, Comment, Issue, PullRequestState
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.domain.types.main_branch import MainBranch
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.shared.files.repositories.json_health_problem_repository import (
     JsonHealthProblemRepository,
 )
@@ -88,7 +85,8 @@ PR = 51
 UNIT = "epic-3"
 TOKEN = "ghs_secret"
 REPO = GitHubRepo("acme", "shop")
-PLAN_INDEX = ".ai-aftifacts/implementation-artifacts/factory-plan.yaml"
+PLAN_INDEX = DEFAULT_LAYOUT.plan_index
+IMPLEMENTATION_ARTIFACTS = DEFAULT_LAYOUT.implementation_artifacts
 SPRINT = ".ai-aftifacts/implementation-artifacts/sprint-status.yaml"
 EPICS = ".ai-aftifacts/planning-artifacts/epics.md"
 STAGING_PLAN = "# the plan already on staging\n" + (
@@ -435,6 +433,7 @@ def _world(
     head_files=None,
     records_wrapper=None,
     main_branch=None,
+    layout=DEFAULT_LAYOUT,
 ) -> World:
     origin = make_origin(tmp_path)
     # The Factory's own working branch exists on every installed product repo (AD-7).
@@ -538,6 +537,7 @@ def _world(
         worktrees,
         lambda: NOW,
         main_branch=main_branch or MainBranch(),
+        layout=layout,
     )
     return World(
         origin,
@@ -1006,30 +1006,52 @@ def test_should_refuse_cf402_when_the_plan_head_shares_no_history_with_staging(t
     assert run_git("rev-parse", "plan/epic-9", cwd=world.origin).strip() == head
 
 
-def test_should_pass_the_bmad_roots_it_read_when_the_plan_paths_are_checked(tmp_path, monkeypatch):
+def test_should_pass_the_injected_layout_when_the_plan_paths_are_checked(tmp_path, monkeypatch):
     # Arrange
     seen: dict = {}
 
-    def spy(paths, planning_root, implementation_root):
-        seen.update(paths=tuple(paths), planning=planning_root, implementation=implementation_root)
+    def spy(paths, layout):
+        seen.update(paths=tuple(paths), layout=layout)
 
     monkeypatch.setattr(execute_request_usecase, "plan_pr_only", spy)
-    world = _world(tmp_path)
+    layout = ProductLayout(specs="docs/work/specs")
+    world = _world(tmp_path, layout=layout)
     _seed_decision(world.records, sha=world.head)
 
     # Act
     world.target.execute(_request(sha=world.head))
 
     # Assert
-    assert seen == {
-        "paths": (PLAN_INDEX,),
-        "planning": PLANNING_ARTIFACTS,
-        "implementation": IMPLEMENTATION_ARTIFACTS,
-    }
-    assert (PLANNING_ARTIFACTS, IMPLEMENTATION_ARTIFACTS) == (
-        ".ai-aftifacts/planning-artifacts",
-        ".ai-aftifacts/implementation-artifacts",
+    assert seen["paths"] == (PLAN_INDEX,)
+    assert seen["layout"] is layout
+
+
+RENAMED = ProductLayout(
+    planning_artifacts=".ai-artifacts/planning-artifacts",
+    implementation_artifacts=".ai-artifacts/implementation-artifacts",
+    specs=".ai-artifacts/specs",
+)
+
+
+def test_should_merge_a_plan_pr_that_changes_the_moved_epics_file_when_the_layout_renames_the_folders(
+    tmp_path,
+):
+    # Arrange
+    world = _world(
+        tmp_path,
+        layout=RENAMED,
+        seed_staging=[(RENAMED.plan_index, STAGING_PLAN)],
+        head_files=[(RENAMED.plan_index, PLAN_TEXT), (RENAMED.epics, "# Epics\n\nOne more sentence.\n")],
     )
+    _seed_decision(world.records, sha=world.head)
+
+    # Act
+    result = world.target.execute(_request(sha=world.head))
+
+    # Assert
+    assert result.to_data()["state"] == "accepted"
+    assert [event[0] for event in world.github.events] == ["check", "merge"]
+    assert _records_of(world.records, "request.refused") == []
 
 
 def test_should_send_no_board_sync_when_the_plan_pr_merges(tmp_path):

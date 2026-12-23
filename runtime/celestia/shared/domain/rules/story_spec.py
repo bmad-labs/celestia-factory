@@ -12,8 +12,8 @@ import re
 from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 
-QUICK_SPECS = ".ai-aftifacts/specs"
-PROJECT_SPECS = ".ai-aftifacts/implementation-artifacts"
+from celestia.shared.domain.types.product_layout import ProductLayout
+
 FRONTMATTER = "---"
 PROJECT_FLOW = "project"
 QUICK_FLOW = "quick"
@@ -25,17 +25,18 @@ BOM = "\ufeff"
 STATUS_LINE = re.compile(r"""^status:\s*(['"]?)([A-Za-z0-9._-]+)\1(?P<tail>\s*(?:#.*)?)$""")
 
 
-def spec_folder(flow: str, unit_id: str) -> Path:
+def spec_folder(flow: str, unit_id: str, layout: ProductLayout) -> Path:
     """The folder a Story's spec lives in, relative to the tree's root."""
     if flow == QUICK_FLOW:
-        return Path(QUICK_SPECS) / unit_id / "stories"
-    return Path(PROJECT_SPECS)
+        return Path(layout.specs) / unit_id / layout.files.stories_folder
+    return Path(layout.implementation_artifacts)
 
 
-def spec_pattern(flow: str, story_id: str) -> str:
+def spec_pattern(flow: str, story_id: str, layout: ProductLayout) -> str:
     """The file-name pattern BMAD gives a Story's spec."""
-    prefix = story_id.split(".", 1)[1] if flow == QUICK_FLOW else story_id
-    return f"{prefix}-*.md" if flow == QUICK_FLOW else f"spec-{prefix}-*.md"
+    if flow == QUICK_FLOW:
+        return f"{story_id.split('.', 1)[1]}-*.md"
+    return f"{layout.files.story_spec_prefix}{story_id}-*.md"
 
 
 def quick_unit(story_id: str) -> str:
@@ -43,23 +44,23 @@ def quick_unit(story_id: str) -> str:
     return f"spec-{story_id.split('.', 1)[0]}"
 
 
-def spec_folder_hint(story_id: str) -> str:
+def spec_folder_hint(story_id: str, layout: ProductLayout) -> str:
     """The folder a Story's spec lives in, relative to the tree's root: a real path, never a glob.
 
     A caller with no plan cannot name the Story's flow, but the id does: a quick-flow id holds a dot.
     """
     if "." in story_id:
-        return spec_folder(QUICK_FLOW, quick_unit(story_id)).as_posix()
-    return spec_folder(PROJECT_FLOW, story_id).as_posix()
+        return spec_folder(QUICK_FLOW, quick_unit(story_id), layout).as_posix()
+    return spec_folder(PROJECT_FLOW, story_id, layout).as_posix()
 
 
-def spec_paths(found: Iterable[str], story_id: str) -> tuple[str, ...]:
+def spec_paths(found: Iterable[str], story_id: str, layout: ProductLayout) -> tuple[str, ...]:
     """This Story's spec paths among `found`, the file paths one commit holds, relative to its root.
 
     The commit is what the branch pushes, so a spec the worktree deleted or renamed away still counts,
     and a draft the Dev Agent never committed is not one the PR carries.
     """
-    folders = _spec_name_patterns(story_id)
+    folders = _spec_name_patterns(story_id, layout)
     matches = []
     for path in found:
         folder, _, name = path.rpartition("/")
@@ -68,18 +69,22 @@ def spec_paths(found: Iterable[str], story_id: str) -> tuple[str, ...]:
     return tuple(sorted(matches))
 
 
-def _spec_name_patterns(story_id: str) -> tuple[tuple[str, str], ...]:
+def _spec_name_patterns(story_id: str, layout: ProductLayout) -> tuple[tuple[str, str], ...]:
     """The folder and the file-name pattern of a spec for this Story, in the flow its id names."""
-    wanted = [(PROJECT_SPECS, spec_pattern(PROJECT_FLOW, story_id))]
+    wanted = [(layout.implementation_artifacts, spec_pattern(PROJECT_FLOW, story_id, layout))]
     if "." in story_id:
-        folder = spec_folder(QUICK_FLOW, quick_unit(story_id)).as_posix()
-        wanted.append((folder, spec_pattern(QUICK_FLOW, story_id)))
+        folder = spec_folder(QUICK_FLOW, quick_unit(story_id), layout).as_posix()
+        wanted.append((folder, spec_pattern(QUICK_FLOW, story_id, layout)))
     return tuple(wanted)
 
 
-def spec_slug(spec: Path, flow: str, story_id: str) -> str:
+def spec_slug(spec: Path, flow: str, story_id: str, layout: ProductLayout) -> str:
     """The slug BMAD wrote into a story spec's file name, after the Story's own prefix."""
-    prefix = f"{story_id.split('.', 1)[1]}-" if flow == QUICK_FLOW else f"spec-{story_id}-"
+    prefix = (
+        f"{story_id.split('.', 1)[1]}-"
+        if flow == QUICK_FLOW
+        else f"{layout.files.story_spec_prefix}{story_id}-"
+    )
     return spec.stem.removeprefix(prefix)
 
 
@@ -102,27 +107,27 @@ def spec_status(text: str | None) -> str | None:
     return None
 
 
-def story_of_spec(path: str) -> str | None:
+def story_of_spec(path: str, layout: ProductLayout) -> str | None:
     """The Factory Story id a spec path names, in either flow; None for a path that is not a spec.
 
     A project-flow spec is `spec-<epic>-<story>-<slug>.md`; a quick-flow one is
     `<spec-slug>/stories/<n>-<slug>.md`, whose Story id is `<spec-slug>.<n>` (AD-6). The slug is BMAD's,
     so only the prefix is read.
     """
-    parts = PurePosixPath(path).parts
-    name = parts[-1] if parts else ""
-    project = re.fullmatch(r"spec-(\d+-\d+)-.+\.md", name)
-    if project is not None and parts[:2] == PurePosixPath(PROJECT_SPECS).parts and len(parts) == 3:
+    candidate = PurePosixPath(path)
+    name = candidate.name
+    project = re.fullmatch(rf"{re.escape(layout.files.story_spec_prefix)}(\d+-\d+)-.+\.md", name)
+    if project is not None and candidate.parent == PurePosixPath(layout.implementation_artifacts):
         return project.group(1)
     quick = re.fullmatch(r"(\d+)-.+\.md", name)
+    unit = candidate.parent.parent
     if (
         quick is not None
-        and len(parts) == 5
-        and parts[:2] == PurePosixPath(QUICK_SPECS).parts
-        and parts[3] == "stories"
-        and parts[2].startswith("spec-")
+        and candidate.parent.name == layout.files.stories_folder
+        and unit.parent == PurePosixPath(layout.specs)
+        and unit.name.startswith("spec-")
     ):
-        return f"{parts[2][len('spec-') :]}.{quick.group(1)}"
+        return f"{unit.name[len('spec-') :]}.{quick.group(1)}"
     return None
 
 

@@ -9,6 +9,7 @@ from celestia.shared.domain.rules.plan_change import (
     running_specs,
     stay_refusal,
 )
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, LayoutFiles, ProductLayout
 
 DECISION = "0199a6f0-0530-7000-8000-000000000053"
 
@@ -174,7 +175,7 @@ def test_should_name_the_running_spec_when_a_running_story_owns_it():
     runs = [Run("billing.3", state=RunState.BUILDING)]
 
     # Act
-    found = running_specs(paths, runs)
+    found = running_specs(paths, runs, DEFAULT_LAYOUT)
 
     # Assert
     assert found == (("billing.3", paths[0]),)
@@ -186,7 +187,7 @@ def test_should_ignore_the_spec_when_its_story_is_parked_or_merged():
     runs = [Run("billing.3", state=RunState.PARKED), Run("billing.4", state=RunState.MERGED)]
 
     # Act
-    found = running_specs(paths, runs)
+    found = running_specs(paths, runs, DEFAULT_LAYOUT)
 
     # Assert
     assert found == ()
@@ -198,7 +199,7 @@ def test_should_ignore_a_changed_file_when_it_is_not_a_spec():
     runs = [Run("billing.3", state=RunState.BUILDING)]
 
     # Act
-    found = running_specs(paths, runs)
+    found = running_specs(paths, runs, DEFAULT_LAYOUT)
 
     # Assert
     assert found == ()
@@ -345,3 +346,24 @@ def test_should_not_report_a_change_when_the_same_dependencies_move_order():
 
     # Assert
     assert found == ()
+
+
+# A product that keeps its implementation records in `plan`, its quick specs three folders deep, and other BMAD
+# file names.
+RENAMED = ProductLayout(
+    implementation_artifacts="plan",
+    specs="docs/work/specs",
+    files=LayoutFiles(story_spec_prefix="story-", stories_folder="tasks"),
+)
+
+
+def test_should_name_the_running_spec_when_the_layout_renames_the_folders_and_names():
+    # Arrange
+    paths = ("docs/work/specs/spec-billing/tasks/3-export.md", "plan/story-4-2-pay.md", "plan/spec-4-3-x.md")
+    runs = [Run("billing.3", state=RunState.BUILDING), Run("4-2", state=RunState.BUILDING)]
+
+    # Act
+    found = running_specs(paths, runs, RENAMED)
+
+    # Assert
+    assert found == (("billing.3", paths[0]), ("4-2", paths[1]))

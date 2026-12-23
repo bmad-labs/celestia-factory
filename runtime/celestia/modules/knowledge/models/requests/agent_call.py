@@ -14,15 +14,15 @@ def bound_caller(caller: Caller) -> tuple[str, Role]:
     return caller.agent_id, caller.role
 
 
-def refuse_holdout(text: str, evidence: tuple[str, ...] = ()) -> None:
-    """`CF103` when the page text or a ref names a holdout path; the runner serves none of them (AD-10)."""
-    found = first_holdout(text)
+def refuse_holdout(text: str, holdouts: str, evidence: tuple[str, ...] = ()) -> None:
+    """`CF103` when the page text or a ref names a path under `holdouts`; the runner serves none (AD-10)."""
+    found = first_holdout(text, holdouts)
     if found is not None:
         raise FactoryError(
             ErrorCode.HOLDOUT_PATH_REFUSED,
             f"text: {found} names a holdout path; Factory commands do not serve it",
         )
-    found = first_holdout(evidence)
+    found = first_holdout(evidence, holdouts)
     if found is not None:
         raise FactoryError(
             ErrorCode.HOLDOUT_PATH_REFUSED,

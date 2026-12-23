@@ -13,10 +13,12 @@ from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.enums.role import Role
-from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.main_branch import MainBranch
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
 from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
+
+PLAN_INDEX = DEFAULT_LAYOUT.plan_index
 
 PO = Caller("po", Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 # A plan that adds no unit: the same text at the merge base and at the pushed head the PR opens at.

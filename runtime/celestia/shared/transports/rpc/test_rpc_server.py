@@ -15,6 +15,7 @@ from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.runner_rpc_api import RunnerRpcApi
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.shared.transports.rpc.rpc_server import RpcServer, RunnerAlreadyRunningError
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -72,7 +73,7 @@ METHODS = {
 
 
 @contextmanager
-def serving(bind_caller, methods=METHODS, executor=None, on_outcome=None):
+def serving(bind_caller, methods=METHODS, executor=None, on_outcome=None, layout=DEFAULT_LAYOUT):
     """Runs the server on its own event loop thread, as the runner does."""
     loop = asyncio.new_event_loop()
     executor = executor or ThreadPoolExecutor(max_workers=1)
@@ -85,6 +86,7 @@ def serving(bind_caller, methods=METHODS, executor=None, on_outcome=None):
         JsonschemaValidator(),
         frozenset({"control.status"}),
         on_outcome=on_outcome,
+        layout=layout,
     )
     thread = threading.Thread(target=loop.run_forever, daemon=True)
     thread.start()
@@ -558,3 +560,16 @@ def test_should_mark_nothing_when_the_method_is_refused():
     # Assert
     assert result["code"] == "CF201"
     assert marked == []
+
+
+def test_should_refuse_with_cf103_when_an_input_text_names_the_configured_holdouts_folder():
+    # Arrange
+    post = {**CHANNEL_MESSAGE, "text": "Read qa/scenarios/HS-1.md"}
+    with serving(lambda peer_pid: PO, layout=ProductLayout(holdouts="qa/scenarios")):
+        target = RunnerRpcApi(SOCKET)
+
+        # Act
+        result = target.call("agent.channel.post", post)
+
+    # Assert
+    assert result["code"] == "CF103"

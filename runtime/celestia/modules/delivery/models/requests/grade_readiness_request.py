@@ -6,8 +6,8 @@ from pathlib import Path
 class GradeReadinessRequest:
     """One readiness grade: why it runs, the Blueprint to read, and, after a merge, the grade it replaces.
 
-    `blueprint` is the start's path below the repo root; None reads the canon
-    `.ai-aftifacts/planning-artifacts`, which is the only path a merge grade has.
+    `blueprint` is the start's path below the repo root, the base of the default part globs; None reads
+    the `[layout]` parts, which is the only Blueprint a merge grade has.
     """
 
     trigger: str

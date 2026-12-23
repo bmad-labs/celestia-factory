@@ -12,20 +12,21 @@ from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH, STAGING_BRANCH
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.types.github_objects import CheckRun, PullRequestState
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
 from celestia.shared.files.repositories.file_blueprint_repository import FileBlueprintRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 STAGING_SHA = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
-BLUEPRINT = ".ai-aftifacts/planning-artifacts"
+BLUEPRINT = DEFAULT_LAYOUT.planning_artifacts
 BLUEPRINT_FILES = (
     f"{BLUEPRINT}/intent/intent.md",
     f"{BLUEPRINT}/prds/prd-shop/prd.md",
     f"{BLUEPRINT}/architecture/arch-shop/ARCHITECTURE-SPINE.md",
     f"{BLUEPRINT}/architecture/arch-shop/designs/README.md",
 )
-HOLDOUTS = (f"{BLUEPRINT}/holdouts/HS-01.md", f"{BLUEPRINT}/holdouts/HS-02.md")
+HOLDOUTS = (f"{DEFAULT_LAYOUT.holdouts_folder}/HS-01.md", f"{DEFAULT_LAYOUT.holdouts_folder}/HS-02.md")
 # Every file a Silver repo has, including the graded tree's own config, which `app-start` reads.
 READY_FILES = (
     "README.md",

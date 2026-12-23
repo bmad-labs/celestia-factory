@@ -109,7 +109,7 @@ def test_should_hand_off_at_in_review_when_the_completion_step_is_read(wording):
     [
         "`git rev-parse --abbrev-ref HEAD`",
         "`setup/` branch is the exception",
-        "commit nothing under `.ai-aftifacts/`",
+        "commit nothing under `$CELESTIA_PLANNING_ARTIFACTS/`, `$CELESTIA_IMPLEMENTATION_ARTIFACTS/` or",
         "leave `## Implementation Notes` and the `in-review` flip in the worktree",
         "Story Handover Note",
         "`celestia handover write --scope story --story-id <story id> --request-id <new id> --text",

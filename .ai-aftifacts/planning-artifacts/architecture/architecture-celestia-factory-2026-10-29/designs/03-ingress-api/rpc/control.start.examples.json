@@ -1,7 +1,7 @@
 [
   {
     "request": {
-      "blueprint_path": ".ai-aftifacts/planning-artifacts"
+      "product_path": "/Users/you/Projects/shop"
     },
     "response": {
       "status": "ok",
@@ -18,7 +18,9 @@
   },
   {
     "request": {
-      "blueprint_path": ".ai-aftifacts/planning-artifacts"
+      "product_path": "/Users/you/Projects/shop",
+      "blueprint_path": "/Users/you/Projects/shop/.ai-artifacts/planning-artifacts",
+      "blueprint_relative_path": ".ai-artifacts/planning-artifacts"
     },
     "response": {
       "status": "refused",

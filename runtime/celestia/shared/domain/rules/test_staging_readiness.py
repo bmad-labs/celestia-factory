@@ -59,7 +59,7 @@ def test_should_name_the_holdout_file_stems_when_the_blueprint_paths_are_read(fi
     target = expected_scenarios
 
     # Act
-    scenarios = target(files)
+    scenarios = target(files, "holdouts")
 
     # Assert
     assert scenarios == expected
@@ -362,7 +362,7 @@ def test_should_name_the_skipped_stems_when_a_holdout_file_name_is_invalid():
     files = ["holdouts/checkout works.md", "holdouts/HS-01.md", "holdouts/HS 02.md"]
 
     # Act
-    valid, skipped = target(files)
+    valid, skipped = target(files, "holdouts")
 
     # Assert
     assert valid == ("HS-01",)
@@ -379,3 +379,14 @@ def test_should_name_the_missing_gate_when_only_the_neutral_carrier_posted():
 
     # Assert
     assert answer == "factory-quality not posted"
+
+
+def test_should_name_the_stems_of_the_configured_folder_when_the_layout_moves_the_holdouts():
+    # Arrange
+    files = ["qa/scenarios/HS-01.md", "qa/scenarios/deep/HS-02.md", "qa/other/HS-03.md", "holdouts/HS-04.md"]
+
+    # Act
+    scenarios = expected_scenarios(files, "qa/scenarios")
+
+    # Assert
+    assert scenarios == ("HS-01", "HS-02")

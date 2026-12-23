@@ -99,8 +99,10 @@ npx bmad-method@6.12.4 install --directory . --modules bmm --tools claude-code -
 
 ## 4. Add the Blueprint
 
-The Blueprint is the planning folder the Factory builds from. Put it in
-`.ai-aftifacts/planning-artifacts/` (spell the folder name exactly like this). It needs four parts:
+The Blueprint is the planning folder the Factory builds from. By default it is
+`.ai-aftifacts/planning-artifacts/` (spell the folder name exactly like this). The installer in step 6 reads your
+BMAD config, `_bmad/config.toml`, and writes your own folders into the `[layout]` table of `factory.toml`, so a
+product whose BMAD output folder is, for example, `.ai-artifacts/` keeps it. The Blueprint needs four parts:
 
 | Folder | Part | Required |
 | --- | --- | --- |
@@ -113,6 +115,9 @@ The Blueprint is the planning folder the Factory builds from. Put it in
 
 `celestia start` refuses when a required part is missing, and names the part.
 
+A part can sit outside the planning folder. Name its globs in `[layout.blueprint]` of `factory.toml`, relative to
+the repo root, for example `design = ["docs/designs/**"]`. The Protected Files hook then guards that folder too.
+
 You can write the Blueprint with BMAD skills in Claude Code: `bmad-prd`, `bmad-architecture`, `bmad-spec`.
 To try the Factory first, copy the small demo Blueprint from the Factory repository:
 [`docs/demo/blueprint/`](demo/blueprint/).
@@ -124,8 +129,8 @@ Also write a User Priorities file. It is a short Markdown list of what matters m
 mkdir -p docs && printf '# Priorities\n\n1. Ship the smallest working version first.\n' > docs/priorities.md
 ```
 
-**Check:** `ls .ai-aftifacts/planning-artifacts` shows `intent`, `prds`, `architecture`, and `design` or a
-`designs/` folder under `architecture/`.
+**Check:** `ls <planning folder>` shows `intent`, `prds`, `architecture`, and `design` or a `designs/` folder
+under `architecture/`, or `[layout.blueprint]` names where each part sits.
 
 ## 5. Install the pinned Claude Code
 
@@ -221,6 +226,7 @@ Optional keys:
 | `app_env_keys` | `[]` | your app needs secrets from the keychain while it is tested |
 | `open_browser` | `true` | the Mac has no browser, for example a VM |
 | `main_branch` | `main` | your releases go to another branch; set it with `--main-branch` in step 6, so the quality workflow names it too |
+| `[layout]` | from `_bmad/config.toml`, else `.ai-aftifacts/...` | your BMAD folders, holdouts folder or Blueprint parts sit elsewhere. Keys: `planning_artifacts`, `implementation_artifacts`, `specs`, `holdouts`, `[layout.blueprint]` part globs, `[layout.files]` file names. Every path is relative to the repo root; a bad one refuses with `CF608` and names the key. Keep the top-level keys above this table |
 
 Leave `claude_code_version = "2.1.308"` as it is. A start on another version refuses (`CF605`).
 
@@ -279,7 +285,7 @@ keychain with your own `claude`, so an earlier login often counts.
 Otherwise, the login needs the runner, and `celestia start` brings the runner up:
 
 ```sh
-celestia start "$PRODUCT/.ai-aftifacts/planning-artifacts"   # refuses with CF612 and a sign-in URL
+cd "$PRODUCT" && celestia start   # refuses with CF612 and a sign-in URL
 celestia login --clipboard
 ```
 
@@ -294,13 +300,17 @@ Never put the code in a file or a chat.
 
 ```sh
 cd "$PRODUCT"
-celestia start "$PRODUCT/.ai-aftifacts/planning-artifacts"
+celestia start
 ```
+
+Without a path, the start checks the Blueprint parts that `[layout]` in `factory.toml` names. To check another
+folder for this one start, name it: `celestia start "$PRODUCT/<folder>"`. That folder then replaces the planning
+folder in the default part globs; the guards keep `[layout]`.
 
 Expected, in this shape:
 
 ```
-Started on /Users/you/Projects/my-product/.ai-aftifacts/planning-artifacts. Agents running: Nahida,
+Started on /Users/you/Projects/my-product. Agents running: Nahida,
 Zhongli, Domain Keeper, Neuvillette, Asmoday. No health problem. Opened the Factory view in iTerm2
 (Factory and Labs tabs).
 ```
@@ -344,7 +354,7 @@ cd "$PRODUCT"
 celestia stop
 npx celestia-factory@latest install
 git add -A && git commit -m "chore: upgrade Celestia Factory" && git push origin "$MAIN"
-celestia start "$PRODUCT/.ai-aftifacts/planning-artifacts"
+celestia start
 ```
 
 The installer replaces the Factory folders. It keeps every file in `.factory-runtime/config/`, so your

@@ -13,9 +13,6 @@ PLAN_BRANCH_PREFIX = "plan/"
 RETRO_BRANCH_PREFIX = "retro/"
 # The head branch of every Setup PR: `setup/<slug>` from `main` (AD-7, AD-23 Setup row).
 SETUP_BRANCH_PREFIX = "setup/"
-# The BMAD layout the Factory reads: the plan, its specs and its implementation records (AD-6, D3).
-PLANNING_ARTIFACTS = ".ai-aftifacts/planning-artifacts"
-IMPLEMENTATION_ARTIFACTS = ".ai-aftifacts/implementation-artifacts"
 # The gate clone's runner-only merge workspace, `~/.celestia/<repo>/gate/merge/`.
 MERGE_WORKTREE = "merge"
 # The gate clone's Wiki publish checkout, `~/.celestia/<repo>/gate/wiki/`: its own tree, so a publish

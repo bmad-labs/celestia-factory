@@ -27,3 +27,4 @@ You run the `celestia` command for the User. Do not call the runner socket yours
 5. `hold` is for one Agent the User is typing to. Do not run `celestia stop` for that.
 6. Add no flag that the User did not ask for.
 7. In the Factory skills, `main` means the branch that `main_branch` in `.factory-runtime/config/factory.toml` names. It is `main` when the key is absent.
+8. In the Factory skills, a `$CELESTIA_*` name is a product layout path from `[layout]` in `.factory-runtime/config/factory.toml`, set in every Agent session: `$CELESTIA_PLANNING_ARTIFACTS`, `$CELESTIA_IMPLEMENTATION_ARTIFACTS`, `$CELESTIA_SPECS`, `$CELESTIA_HOLDOUTS`, one `$CELESTIA_BLUEPRINT_<PART>` JSON array of globs per Blueprint part, and one `$CELESTIA_FILE_<KEY>` file name per `[layout.files]` key.

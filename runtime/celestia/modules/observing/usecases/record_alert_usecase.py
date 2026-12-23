@@ -14,6 +14,7 @@ from celestia.shared.domain.repositories.record_repository import RecordReposito
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.rules.holdout_path import alert_names_holdout
 from celestia.shared.domain.rules.inbox import ITEM, NOTICE, RUNNER, inbox_log, summary
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -41,8 +42,10 @@ class RecordAlertUseCase:
         bus: CommandBus,
         registry: RegistryRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
         self._records = records
+        self._holdouts = layout.holdouts_folder
         self._state_ready = state_ready
         self._bus = bus
         self._registry = registry
@@ -60,7 +63,7 @@ class RecordAlertUseCase:
         )
         appended = self._records.append(ALERT_LOG, record)
         if request.rule == RULE_HOLDOUT_READ:
-            if bound and alert_names_holdout(request.tool, request.target):
+            if bound and alert_names_holdout(request.tool, request.target, self._holdouts):
                 self._mark_holdout_read(request.session_id)
             self._notice_delivery_manager(request, appended.id)
             self._wake_delivery_manager()

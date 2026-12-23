@@ -19,8 +19,6 @@ READ_TOOLS = frozenset({"Read", "Grep", "Glob"})
 SCAN_TOOLS = frozenset({"Grep", "Glob"})
 PATH_FIELDS = ("file_path", "path", "notebook_path")
 READ_FIELDS = (*PATH_FIELDS, "pattern")
-# The folder as a worktree holds it; a scan path that is an ancestor of it reads the holdouts.
-HOLDOUT_FOLDER = Path(".ai-aftifacts/planning-artifacts/holdouts")
 
 
 @dataclass(frozen=True)
@@ -106,8 +104,10 @@ class CheckToolUseRequest:
                     return True
         return False
 
-    def holdout_target(self) -> str | None:
+    def holdout_target(self, holdouts: str) -> str | None:
         """What an alert reports when this call names a holdout, and None when it names none.
+
+        `holdouts` is the layout's folder as a worktree holds it.
 
         A file tool is matched on its paths and its `pattern`. `Bash` is matched on its `command` only,
         never its `description`, and the target is that command's first word, so the alert carries no
@@ -118,16 +118,16 @@ class CheckToolUseRequest:
         """
         if self.tool_name == "Bash":
             readable = strip_exclude_pathspecs(self.command)
-            return self.command.split()[0] if is_holdout(readable) else None
+            return self.command.split()[0] if is_holdout(readable, holdouts) else None
         if self.tool_name not in READ_TOOLS:
             return None
         named = [self.tool_input[name] for name in READ_FIELDS if isinstance(self.tool_input.get(name), str)]
-        found = next((text for text in named if is_holdout(text)), None)
+        found = next((text for text in named if is_holdout(text, holdouts)), None)
         if found is not None or self.tool_name not in SCAN_TOOLS:
             return found
-        return self._scan_target()
+        return self._scan_target(holdouts)
 
-    def _scan_target(self) -> str | None:
+    def _scan_target(self, holdouts: str) -> str | None:
         """The scan path when it can reach the holdouts, and None when it names a folder outside them.
 
         A scan that names no path scans the hook's `cwd`, so its target is `.` and it is judged from there.
@@ -138,8 +138,8 @@ class CheckToolUseRequest:
         try:
             root = self._worktree_root().resolve()
             scanned = (path if path.is_absolute() else self.worktree / path).resolve()
-            holdouts = (root / HOLDOUT_FOLDER).resolve()
-            above = holdouts.is_relative_to(scanned) or root.is_relative_to(scanned)
+            folder = (root / holdouts).resolve()
+            above = folder.is_relative_to(scanned) or root.is_relative_to(scanned)
         except OSError, RuntimeError:
             return target
         return target if above else None

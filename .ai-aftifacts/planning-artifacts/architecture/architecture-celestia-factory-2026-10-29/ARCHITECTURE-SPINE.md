@@ -79,6 +79,8 @@ The v1 MVP favors a Factory that runs, so the User can experiment first (User, 2
 
 **`main` is a setting.** In every AD, `main` is the product branch that `factory.toml` `main_branch` names (default `main`): the runtime deploy, the `main` → `staging` sync, the Blueprint, Proposal and Setup PR base, and the head watch use it; `staging`, `factory/state` and every Factory branch prefix keep their names.
 
+**The product layout is a setting.** In every AD, the BMAD folders `.ai-aftifacts/planning-artifacts`, `.ai-aftifacts/implementation-artifacts` and `.ai-aftifacts/specs`, the holdouts folder, the Blueprint part folders and the BMAD file names are the defaults of `factory.toml` `[layout]`. One `ProductLayout` value holds them; every rule, guard, schema check, settings template and Role skill reads its paths from it, and the Agents read them from `CELESTIA_*` session variables. Factory branch names, record streams, timings and `.factory-runtime/` paths are not layout.
+
 ![Celestia Factory — allowed dependencies](diagrams/dependency-rules.svg)
 
 <details>
@@ -223,6 +225,8 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 | Dev Agent dispatch, first run | `bmad-build-auto` folder + id | `bmad-build-auto` epic story id + pointer to its `### Story <N>.<M>` section in `epics.md` |
 | Dev Agent dispatch, any later run | the existing story spec path | the existing story spec path (found by the prefix `spec-<epic>-<story>-`) |
 
+The paths in this table are the `[layout]` defaults; the folders and file names follow `planning_artifacts`, `implementation_artifacts`, `specs` and `[layout.files]`.
+
   - BMAD files keep BMAD's format. One Factory index for the whole project, `.ai-aftifacts/implementation-artifacts/factory-plan.yaml`, lists:
     - every **work unit** — a project-flow Epic or a quick-flow spec folder — with its `flow`, its BMAD path and the reason for the flow;
     - every Story across both flows, in one global build order, by Factory Story id, with `depends_on` (Factory Story ids, across flows), `touches` (path globs), `blueprint_refs` (AD-19) and `kind` (`feature`, `fix`, `setup`).
@@ -297,7 +301,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 - **Prevents:** an Agent editing guards to switch them off; the walls blocking the Roles that must author Protected changes.
 - **Rule:**
   - Protected globs:
-    - Blueprint: `.ai-aftifacts/planning-artifacts/{intent,prds,architecture,design}/**`, `.ai-aftifacts/planning-artifacts/holdouts/**`;
+    - Blueprint: the union of the `[layout]` intent, PRD, architecture and design globs, plus `<holdouts>/**`. The defaults are `.ai-aftifacts/planning-artifacts/{intent,prds,architecture,design}/**`, `.ai-aftifacts/planning-artifacts/architecture/**/designs/**` and `.ai-aftifacts/planning-artifacts/holdouts/**`; a part may sit outside the planning folder, for example `docs/designs/**`;
     - User Priorities: the path set in `factory.toml`;
     - Factory: `.factory-runtime/**`, `.claude/**`, `.mcp.json`, `_bmad/custom/**` (including `bmad-build-auto.toml`, AD-6);
     - CI: `.github/workflows/**`.
@@ -314,12 +318,12 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 - **Binds:** FR-8, FR-9, FR-15, FR-32, T6
 - **Prevents:** holdout content reaching the Dev Agent or the Review Lead through file tools, `Bash` file reads, transcripts, the app under test, or messages; anyone believing the holdouts are secret from git.
 - **Rule:**
-  - Holdouts stay in the repo at `.ai-aftifacts/planning-artifacts/holdouts/` as plain files. They are not encrypted and not moved [ADOPTED].
+  - Holdouts stay in the repo at the `[layout]` holdouts folder, `<planning_artifacts>/holdouts/` by default (`.ai-aftifacts/planning-artifacts/holdouts/`), as plain files. They are not encrypted and not moved [ADOPTED].
   - **Accepted risk** [ADOPTED, User 2026-10-30]. Holdouts are in the git history of the shared work clone. `git log -p`, `git show`, `git cat-file` and `git grep <rev>` print them, and no hook or sandbox rule can stop that (R3). The User accepts this risk. The guards below stop honest mistakes and plain file reads. They do not stop an Agent that reads git history on purpose.
   - **Guards on disk**, for every Agent except the App Validator, in every worktree:
-    - a permission deny rule `Read(//<abs>/holdouts/**)` for the `Read` tool and subagents. The path needs the double slash; a single slash is silently ignored;
+    - a permission deny rule `Read(//<abs>/<holdouts>/**)` for the `Read` tool and subagents, where `<holdouts>` is the `[layout]` holdouts folder. The path needs the double slash; a single slash is silently ignored;
     - [POST-MVP] sandbox `denyRead` on the holdout path for everything that runs in `Bash` (AD-15). In the MVP, `Bash` can read holdouts: an accepted risk.
-  - The `PreToolUse` hook is a tripwire only. It matches the `Bash` `command` field (never the `description`) and other tools' paths, denies, logs, and alerts the runner. It fails closed.
+  - The `PreToolUse` hook is a tripwire only. It reads the holdouts folder from `[layout]`, matches the `Bash` `command` field (never the `description`) and other tools' paths, denies, logs, and alerts the runner. It fails closed.
   - The runner refuses any holdout path in `celestia` commands: it runs outside the sandbox.
   - A transcript that holds holdout text is never resumed by a non-Validator Role (R12). The session registry carries `holdout_read` for it, set from a `guard.alert` with `rule: holdout-read`, and the resume path refuses such a session for every Role but the App Validator.
   - The App Validator reads holdouts directly from its own worktree. It runs them in every Lab loop (FR-8). Each run tests a clean checkout of a committed SHA, started in a separate sandbox that cannot read the holdout path [POST-MVP; in the MVP the app runs unsandboxed]. Browser output (traces, video, screenshots) goes outside the holdout path and is deleted when the run ends (R8).
@@ -574,6 +578,8 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
 | Proposal | Operations Director | `.factory-runtime/**`, `.claude/**`, `_bmad/custom/**`, `.github/workflows/**` | bot | `main` | User |
 | Setup (FR-1: CI, app start) | Dev Agent | as Story, plus `.github/workflows/**` and `.factory-runtime/config/**` | bot | `main` | User; the runner writes its `done` on the `main` → `staging` sync |
 | Wiki publish | runner (copy of `.factory/wiki/`) | `factory_wiki_path` only | gate | `staging` | gate, after the path check (AD-4) |
+
+The Plan, Retro and Blueprint Change paths in this table are the `factory.toml` `[layout]` defaults: the folders follow `planning_artifacts`, `implementation_artifacts`, `specs` and `holdouts`, the file names follow `[layout.files]`, and "Blueprint globs" are the `[layout.blueprint]` part globs.
 
 - **Setup status lives in the worktree.** A `kind: setup` Story's spec status is read from its worktree, where the `in-review` flip stays uncommitted. The setup PR carries product files only, never a Ticket Tree file, and the committed spec on `main` stays `ready-for-dev` until the `main` → `staging` sync writes the status-only `done` (AD-6, AD-7).
 

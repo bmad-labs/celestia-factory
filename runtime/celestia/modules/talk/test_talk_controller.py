@@ -16,6 +16,7 @@ from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.rules.record_files import channel_file, record_source
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 from celestia.utils.response import Response
@@ -31,7 +32,7 @@ CALLER = Caller("lab-1-dev", Role.DEV, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 PO = Caller("po", Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 
 
-def _controller(records=None, bus=None):
+def _controller(records=None, bus=None, layout=DEFAULT_LAYOUT):
     records = records or FakeRecords()
     return TalkController(
         CreateChannelUseCase(records),
@@ -39,6 +40,7 @@ def _controller(records=None, bus=None):
         PostToChannelUseCase(records, bus or CommandBus()),
         ReadInboxUseCase(records),
         SetContactsUseCase(FakeSnapshots(), lambda: NOW),
+        layout=layout,
     )
 
 
@@ -336,3 +338,26 @@ def test_should_refuse_with_cf201_when_another_role_sets_the_contacts():
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.ROLE_NOT_ALLOWED
+
+
+def test_should_refuse_with_cf103_when_a_post_refs_the_configured_holdouts_folder():
+    # Arrange
+    records = FakeRecords()
+    _seed_channel(records)
+    target = _controller(records, layout=ProductLayout(holdouts="qa/scenarios"))
+    params = {
+        "request_id": "lab-1-dev:post:0013",
+        "channel": "lab-1-general",
+        "to": ["lab-1-validator"],
+        "topic": "test data",
+        "text": "See the scenario.",
+        "refs": ["qa/scenarios/HS-1.md"],
+    }
+
+    # Act
+    act = lambda: target.agent_channel_post(CALLER, params)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.HOLDOUT_PATH_REFUSED

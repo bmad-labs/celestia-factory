@@ -3,6 +3,8 @@
 import re
 from pathlib import Path
 
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
+
 SKILL = Path(__file__).resolve().parents[5] / "skills" / "factory-po" / "SKILL.md"
 
 
@@ -22,8 +24,16 @@ def section(heading: str, skill: Path = SKILL) -> str:
     return "\n".join(lines[start:end])
 
 
+def with_layout(text: str) -> str:
+    """`text` with each `$CELESTIA_*` name the skill writes replaced by its default layout value, and the
+    examples' `<PRD file>` by a file the default PRD glob matches."""
+    for name, value in sorted(DEFAULT_LAYOUT.environment().items(), key=lambda item: -len(item[0])):
+        text = text.replace(f"${name}", value)
+    return text.replace("<PRD file>", f"{DEFAULT_LAYOUT.planning_artifacts}/prds/prd.md")
+
+
 def plan_example(heading: str) -> str:
-    """The one ```yaml block of `heading` that opens with `version: 1`."""
+    """The one ```yaml block of `heading` that opens with `version: 1`, with the default layout's paths."""
     blocks: list[str] = []
     block: list[str] = []
     fenced = False
@@ -39,4 +49,4 @@ def plan_example(heading: str) -> str:
             block.append(line)
     examples = [text for text in blocks if text.startswith("version: 1")]
     assert len(examples) == 1, f"{SKILL} needs one plan example in {heading}, found {len(examples)}"
-    return examples[0]
+    return with_layout(examples[0])

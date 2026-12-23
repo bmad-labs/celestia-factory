@@ -27,8 +27,43 @@ key refuses the start with `CF604`; a wrong value, an unknown key or a missing P
 | `claude_code_version` | string | `2.1.308` | Pinned Claude Code; start refuses on drift (`CF605`) |
 | `login_timeout_min` | integer | `10` | How long a pending Claude Code login waits before its child is stopped and its state cleared (FR-39, AD-25) |
 | `open_browser` | boolean | `true` | `celestia login` opens the printed authorize URL in the User's browser; `false` leaves it for the User, as on a VM or container host; `celestia login --clipboard` opens the URL once through the same `start` call and never opens it again; when `open_browser` is `false` or the open fails, `--clipboard` prints `Sign in at <url>` before waiting (FR-39) |
+| `[layout]` | table | today's BMAD layout, below | The product layout (AD-6, AD-9, AD-10): see the next table. A file without the table behaves as before |
 | `allow_main_merge`, `allow_production_deploy` | boolean | `false` | [POST-MVP] AD-24 switches; the MVP refuses `true` |
 | `deploy_mode`, `deploy_command`, `deploy_workflow` | string | — | [POST-MVP] AD-24 |
+
+## `factory.toml` `[layout]` — the product layout
+
+One table names where the product keeps its BMAD artifacts and Blueprint parts. Every path is relative to the repo
+root with `/`, so a part may sit outside the planning folder. The runtime reads only this table; one domain value,
+`ProductLayout`, holds it, and every rule, guard, schema check, settings template and Role skill reads its paths
+from it. On a new install the installer seeds `planning_artifacts`, `implementation_artifacts` and `specs`
+(`<output_folder>/specs`) from the product's `_bmad/config.toml`, with `{project-root}/` removed; with no BMAD config,
+or a key it cannot read, it keeps the default and prints which. An existing `factory.toml` is never rewritten.
+
+| Key | Type | Default | Used for |
+| --- | --- | --- | --- |
+| `planning_artifacts` | path | `.ai-aftifacts/planning-artifacts` | The BMAD planning folder: `epics.md`, the change proposals, the base of the default part globs |
+| `implementation_artifacts` | path | `.ai-aftifacts/implementation-artifacts` | Project-flow Story specs, `sprint-status.yaml`, epic context, retrospectives, `factory-plan.yaml` |
+| `specs` | path | `.ai-aftifacts/specs` | Quick-flow spec folders |
+| `holdouts` | path | `""` = `<planning_artifacts>/holdouts` | The Holdout Scenarios folder: the deny rule, the tripwire and the runner refusal (AD-10) |
+| `[layout.blueprint]` `intent`, `prd`, `architecture`, `design`, `spec` | list of globs | `[]` = `<planning>/intent/**`, `<planning>/prds/**`, `<planning>/architecture/**`, `<planning>/design/**` plus `<planning>/architecture/**/designs/**`, `<planning>/**/<files.spec>` | The Blueprint parts the start check and the readiness grade look for; intent, PRD, architecture and design are required, spec is optional. The Protected Blueprint globs (AD-9) are the intent, PRD, architecture and design globs plus `<holdouts>/**` |
+| `[layout.files]` `epics`, `sprint_status`, `stories`, `stories_folder`, `spec`, `retrospective`, `story_spec_prefix`, `epic_context`, `epic_retro`, `change_proposal`, `factory_plan` | file name | `epics.md`, `sprint-status.yaml`, `stories.yaml`, `stories`, `SPEC.md`, `RETROSPECTIVE.md`, `spec-`, `epic-*-context.md`, `epic-*-retro-*.md`, `sprint-change-proposal-*.md`, `factory-plan.yaml` | BMAD and Factory file names; one path segment each. In `epic_context` and `epic_retro` the first `*` is the Epic number |
+
+Changing a folder, `holdouts` included, moves no file. Move the files in the same PR that changes `[layout]`:
+a file left in the old folder loses its guards, and a holdout left there is readable by every Agent.
+
+The `CELESTIA_FILE_<KEY>` session variables carry the `[layout.files]` names, one per key, for example
+`CELESTIA_FILE_EPICS` and `CELESTIA_FILE_FACTORY_PLAN`.
+
+`CF608` refuses the table at config load and names the key: an absolute path, a `..` part, a path inside `.git/`,
+`.factory-runtime/`, `.claude/` or `_bmad/`, a holdouts folder that is the repo root, an empty glob, an unknown key,
+a file name with a `/`, or an `epic_context` or `epic_retro` without a `*`. It also refuses `.` for
+`planning_artifacts`, `implementation_artifacts` or `specs`; a `*`, `?` or `[` in a folder or in a literal file name
+(every name but `epic_context`, `epic_retro` and `change_proposal`); a part glob whose first segment is a wildcard;
+`implementation_artifacts` and `specs` that are the same folder or hold one another; a holdouts folder inside
+either of them or matched by a part glob; and `implementation_artifacts` or `specs` matched by a part glob. `celestia start [blueprint path]`: a path
+replaces `planning_artifacts` as the base of the default part globs for that start's check (start check and readiness
+grade) only, while the Holdout Scenarios part keeps the `[layout]` holdouts folder; part lists set in `[layout.blueprint]` still win, and the guards and Protected globs keep `[layout]`.
 
 **Stack presets (D28).** The installer asks for the product's stack: `node`, `python`, `go` or `other`. The preset sets
 the stack settings: `app_start_command`, `test_command` and the `quality.toml` check commands. `test_command` is the
@@ -162,14 +197,17 @@ Set by the runner's launch function, the same on start and resume (AD-1). The ru
 | `GH_TOKEN` | secret | read from `secrets/app-token` by a `gh` wrapper at call time | Agent reads of GitHub with `gh` (D12) |
 | `GH_CONFIG_DIR` | path | `~/.celestia/<repo>/gh/` | Factory `gh` calls never use the User's own `gh` login (D22); also set for Agents' `gh` |
 | `PATH` and the login env | string | captured once with `$SHELL -lic env` | The User's CLI tools (AD-15) |
+| `CELESTIA_PLANNING_ARTIFACTS`, `CELESTIA_IMPLEMENTATION_ARTIFACTS`, `CELESTIA_SPECS`, `CELESTIA_HOLDOUTS` | path | the `[layout]` folders, `CELESTIA_HOLDOUTS` resolved | Role skills name these variables instead of literal paths |
+| `CELESTIA_BLUEPRINT_INTENT`, `_PRD`, `_ARCHITECTURE`, `_DESIGN`, `_SPEC` | JSON array | the part's repo-relative globs, defaults applied | Where each Blueprint part sits |
+| `CELESTIA_FILE_<KEY>` | file name | one per `[layout.files]` key: `CELESTIA_FILE_EPICS`, `_SPRINT_STATUS`, `_STORIES`, `_STORIES_FOLDER`, `_SPEC`, `_RETROSPECTIVE`, `_STORY_SPEC_PREFIX`, `_EPIC_CONTEXT`, `_EPIC_RETRO`, `_CHANGE_PROPOSAL`, `_FACTORY_PLAN` | Role skills name these variables instead of literal BMAD file names |
 
 Claude Code sets `CLAUDE_CODE_MESSAGING_SOCKET` and `CLAUDE_CODE_MESSAGING_TOKEN` in every session it starts. The
 `SessionStart` report saves both in the registry entry, and a wake sends the token as the socket's `auth` line
 before the doorbell: 2.1.308 drops a message that arrives without it.
 
-A hook reads `user_priorities_path` and `factory_wiki_path` from `factory.toml` with `tomllib`, without the schema
-load: a broken `quality.toml`, Profile or Term Set must not deny every write. A `factory.toml` it cannot read
-refuses the call (`CF608`).
+A hook reads `user_priorities_path`, `factory_wiki_path` and `[layout]` from `factory.toml` with `tomllib`, without
+the schema load: a broken `quality.toml`, Profile or Term Set must not deny every write. A `factory.toml` it cannot
+read, or a `[layout]` it cannot build, refuses the call (`CF608`).
 
 ## Pinned in every `--settings` file
 
@@ -177,7 +215,7 @@ refuses the call (`CF608`).
 | --- | --- | --- |
 | `disableAllHooks` | `false` | A project setting cannot silence Factory hooks (AD-9) |
 | `permissions.defaultMode` | the Role's mode (never `bypassPermissions`) | AD-15 |
-| `permissions.deny` | `Read(//<abs>/holdouts/**)` for every Role but the App Validator | AD-10 |
+| `permissions.deny` | `Read(//<home>/work/*/<holdouts>/**)` and `Read(//<home>/work/*/*/<holdouts>/**)` for every Role but the App Validator; the templates hold `{{holdouts}}`, the `[layout]` holdouts folder | AD-10 |
 | `permissions.allow` | `Bash`, `Edit`, `Write`; `Read(//<home>/.celestia/<repo>/work/lab-*/**)` for shared Agents | AD-8, AD-15 |
 | `crossSessionInbound` | `accept` | AD-3, AD-12 |
 | `cleanupPeriodDays` | `30` | AD-1 |

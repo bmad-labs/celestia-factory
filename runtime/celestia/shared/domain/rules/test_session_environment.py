@@ -4,6 +4,7 @@ import pytest
 
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.session_environment import session_environment
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
 
 HOME = Path("/Users/u/.celestia/acme-shop")
 
@@ -40,7 +41,7 @@ def test_should_drop_the_variable_when_its_name_looks_like_a_secret_or_shell_sta
     login = {name: "value", "EDITOR": "vim"}
 
     # Act
-    result = session_environment(login, HOME, "po", Role.PO, HOME / "work" / "po")
+    result = session_environment(login, HOME, "po", Role.PO, HOME / "work" / "po", DEFAULT_LAYOUT)
 
     # Assert
     assert name not in result
@@ -57,7 +58,7 @@ def test_should_set_factory_variables_over_the_login_env_and_put_bin_first_on_pa
     worktree = HOME / "work" / "review-lead"
 
     # Act
-    result = session_environment(login, HOME, "review-lead", Role.REVIEW_LEAD, worktree)
+    result = session_environment(login, HOME, "review-lead", Role.REVIEW_LEAD, worktree, DEFAULT_LAYOUT)
 
     # Assert
     assert result == {
@@ -74,6 +75,7 @@ def test_should_set_factory_variables_over_the_login_env_and_put_bin_first_on_pa
         "FACTORY_WORKTREE": str(worktree),
         "GH_CONFIG_DIR": f"{HOME}/gh",
         "PATH": f"{HOME}/bin:/opt/homebrew/bin:/usr/bin",
+        **DEFAULT_LAYOUT.environment(),
     }
 
 
@@ -82,7 +84,7 @@ def test_should_put_the_feedback_survey_off_in_the_agent_environment_when_a_role
     login = {}
 
     # Act
-    result = session_environment(login, HOME, "po", Role.PO, HOME / "work" / "po")
+    result = session_environment(login, HOME, "po", Role.PO, HOME / "work" / "po", DEFAULT_LAYOUT)
 
     # Assert
     assert result["CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY"] == "1"
@@ -93,7 +95,7 @@ def test_should_put_only_bin_on_path_when_the_login_env_has_no_path():
     login = {}
 
     # Act
-    result = session_environment(login, HOME, "po", Role.PO, HOME / "work" / "po")
+    result = session_environment(login, HOME, "po", Role.PO, HOME / "work" / "po", DEFAULT_LAYOUT)
 
     # Assert
     assert result["PATH"] == f"{HOME}/bin"
@@ -118,7 +120,7 @@ def test_should_name_the_worktree_when_any_role_environment_is_built(agent_id, r
     worktree = HOME / "work" / agent_id
 
     # Act
-    result = session_environment({}, HOME, agent_id, role, worktree)
+    result = session_environment({}, HOME, agent_id, role, worktree, DEFAULT_LAYOUT)
 
     # Assert
     assert result["FACTORY_WORKTREE"] == str(worktree)
@@ -130,7 +132,7 @@ def test_should_add_the_lab_values_when_the_session_is_an_app_validator():
 
     # Act
     result = session_environment(
-        login, HOME, "lab-2-validator", Role.VALIDATOR, HOME / "work" / "lab-2-validator"
+        login, HOME, "lab-2-validator", Role.VALIDATOR, HOME / "work" / "lab-2-validator", DEFAULT_LAYOUT
     )
 
     # Assert
@@ -146,7 +148,9 @@ def test_should_add_no_lab_value_when_the_session_is_a_dev_agent():
     login = {}
 
     # Act
-    result = session_environment(login, HOME, "lab-2-dev", Role.DEV, HOME / "work" / "lab-2-dev")
+    result = session_environment(
+        login, HOME, "lab-2-dev", Role.DEV, HOME / "work" / "lab-2-dev", DEFAULT_LAYOUT
+    )
 
     # Assert
     assert [name for name in result if name.startswith("FACTORY_LAB_")] == []
@@ -158,7 +162,12 @@ def test_should_add_no_lab_value_when_the_session_is_a_shared_agent():
 
     # Act
     result = session_environment(
-        login, HOME, "delivery-manager", Role.DELIVERY_MANAGER, HOME / "work" / "delivery-manager"
+        login,
+        HOME,
+        "delivery-manager",
+        Role.DELIVERY_MANAGER,
+        HOME / "work" / "delivery-manager",
+        DEFAULT_LAYOUT,
     )
 
     # Assert
@@ -170,7 +179,9 @@ def test_should_add_no_lab_value_when_a_validator_id_names_no_lab():
     login = {}
 
     # Act
-    result = session_environment(login, HOME, "validator", Role.VALIDATOR, HOME / "work" / "validator")
+    result = session_environment(
+        login, HOME, "validator", Role.VALIDATOR, HOME / "work" / "validator", DEFAULT_LAYOUT
+    )
 
     # Assert
     assert [name for name in result if name.startswith("FACTORY_LAB_")] == []

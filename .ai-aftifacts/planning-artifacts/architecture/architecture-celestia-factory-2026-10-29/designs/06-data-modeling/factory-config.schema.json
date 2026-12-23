@@ -88,6 +88,147 @@
       "type": "string",
       "description": "The product branch that plays the role of `main`: the runtime deploy, the `staging` sync, Blueprint, Proposal and Setup PR bases, and the head watch use it (default \"main\")"
     },
+    "layout": {
+      "type": "object",
+      "description": "The product layout: the BMAD artifact folders, the holdouts folder, one repo-relative glob list per Blueprint part, and the BMAD and Factory file names; absent keys keep today's layout (configuration.md)",
+      "properties": {
+        "planning_artifacts": {
+          "type": "string",
+          "minLength": 1,
+          "description": "BMAD planning folder, relative to the repo root; the default is in configuration.md"
+        },
+        "implementation_artifacts": {
+          "type": "string",
+          "minLength": 1,
+          "description": "BMAD implementation folder, relative to the repo root; the default is in configuration.md"
+        },
+        "specs": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Quick-flow spec folder, relative to the repo root; the default is in configuration.md"
+        },
+        "holdouts": {
+          "type": "string",
+          "description": "Holdout Scenarios folder, relative to the repo root; \"\" = <planning_artifacts>/holdouts (AD-10)"
+        },
+        "blueprint": {
+          "type": "object",
+          "description": "Repo-relative globs per Blueprint part; an empty list takes the default under planning_artifacts",
+          "properties": {
+            "intent": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "prd": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "architecture": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "design": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "spec": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "files": {
+          "type": "object",
+          "description": "BMAD and Factory file names, one path segment each",
+          "properties": {
+            "epics": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"epics.md\""
+            },
+            "sprint_status": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"sprint-status.yaml\""
+            },
+            "stories": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"stories.yaml\""
+            },
+            "stories_folder": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"stories\""
+            },
+            "spec": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"SPEC.md\""
+            },
+            "retrospective": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"RETROSPECTIVE.md\""
+            },
+            "story_spec_prefix": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"spec-\""
+            },
+            "epic_context": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"epic-*-context.md\"; the first `*` is the Epic number"
+            },
+            "epic_retro": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"epic-*-retro-*.md\"; the first `*` is the Epic number"
+            },
+            "change_proposal": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"sprint-change-proposal-*.md\""
+            },
+            "factory_plan": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"factory-plan.yaml\""
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "allow_main_merge": {
       "const": false,
       "description": "MVP: must be false (AD-24 is post-MVP)"

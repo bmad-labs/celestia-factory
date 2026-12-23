@@ -6,7 +6,7 @@ Ports: `KeychainApi`, `PowerApi`, `ProcessTreeApi`, `ItermApi`, `ClipboardApi`, 
 ## launchd (runner under `KeepAlive`, AD-1)
 
 `celestia start` writes `~/Library/LaunchAgents/dev.celestia.<repo>.runner.plist` and runs
-`launchctl bootstrap gui/<uid> <plist>` when the runner socket does not answer (first `launchctl bootout gui/<uid>/<label>`, whose failure is ignored, so a changed plist takes effect, then up to 5 s until `launchctl print gui/<uid>/<label>` fails, because a bootstrap right after a bootout fails with "Bootstrap failed: 5"). The launchd job is built only on this path, so a running runner needs neither `uv` nor the `origin` remote, and the CLI sends `blueprint_path` as an absolute path; it creates `logs/` first, because launchd does not create the folder of its log files. `celestia stop` sends `control.stop`, then `launchctl bootout`.
+`launchctl bootstrap gui/<uid> <plist>` when the runner socket does not answer (first `launchctl bootout gui/<uid>/<label>`, whose failure is ignored, so a changed plist takes effect, then up to 5 s until `launchctl print gui/<uid>/<label>` fails, because a bootstrap right after a bootout fails with "Bootstrap failed: 5"). The launchd job is built only on this path, so a running runner needs neither `uv` nor the `origin` remote, and the CLI sends `product_path`, the checkout root, and an optional `blueprint_path`, both as absolute paths; it creates `logs/` first, because launchd does not create the folder of its log files. `celestia stop` sends `control.stop`, then `launchctl bootout`.
 
 | Key | Value |
 | --- | --- |

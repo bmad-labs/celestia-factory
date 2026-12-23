@@ -21,8 +21,8 @@
       "Read(/{{home}}/work/lab-*/**)"
     ],
     "deny": [
-      "Read(/{{home}}/work/*/.ai-aftifacts/planning-artifacts/holdouts/**)",
-      "Read(/{{home}}/work/*/*/.ai-aftifacts/planning-artifacts/holdouts/**)",
+      "Read(/{{home}}/work/*/{{holdouts}}/**)",
+      "Read(/{{home}}/work/*/*/{{holdouts}}/**)",
       "Read(/{{home}}/secrets/**)",
       "Read(/{{home}}/registry/login.json)"
     ]
