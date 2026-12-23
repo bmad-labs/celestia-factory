@@ -223,6 +223,7 @@ Optional keys:
 | `max_labs` | `5` | you want fewer Stories built at the same time |
 | `always_review` | `[]` | some paths must always wait for you, for example `["src/auth/**"]` |
 | `app_start_command` | from the preset | the preset command does not start your app |
+| `test_command` | from the preset | your tests do not run with the preset command, or the repo root has no `package.json`, `pyproject.toml` or `go.mod` |
 | `app_env_keys` | `[]` | your app needs secrets from the keychain while it is tested |
 | `open_browser` | `true` | the Mac has no browser, for example a VM |
 | `main_branch` | `main` | your releases go to another branch; set it with `--main-branch` in step 6, so the quality workflow names it too |

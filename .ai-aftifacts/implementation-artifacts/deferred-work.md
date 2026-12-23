@@ -297,9 +297,6 @@ A Story that fixes an item removes it here and from the spec it came from. The E
   summary: `CheckRun` carries `name`, `status` and `conclusion` only, so the PR Grade can read the `quality-weakened` carrier by name and conclusion but not the `weakened-test` against `loosened-quality` kind.
   evidence: high. `github_objects.py:50-55` and `04-egress-api/github.md:36` name no output field. Story 5.6 must reuse `quality_contract.weakenings()` on the diff or the design must widen the read. Blocker: Story 5.6 and the design package.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-1-quality-contract-runs-in-ci-on-every-pr.md`
-  summary: A product repo whose test entry point is not the stack default cannot name its own test command.
-  evidence: medium. `quality.toml` holds five checks (AD-18) and D28's stack settings are `app_start_command` and the check commands only (`configuration.md:29-32`), so `quality_app.py` sniffs `npm test`, `uv run pytest` or `go test ./...` by manifest. Blocker: the design package must add a `test_command` stack setting, or an AC that makes `tests` a check.
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-1-quality-contract-runs-in-ci-on-every-pr.md`
   summary: The check-run names (`factory-quality`, `factory-quality/<check>`, `factory-quality/contract`, `quality-weakened`) are this Story's interface with Story 5.6, and no design row names them.
   evidence: medium. The sequence diagram shows `factory-quality` only (`07-sequences/02-validate-and-review.puml:68`). Blocker: `bmad-correct-course` on `04-egress-api/github.md` and `designs/README.md` (a D-number for the CI check-run contract).
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-5-1-quality-contract-runs-in-ci-on-every-pr.md`
@@ -602,3 +599,6 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-main-branch-setting.md`
   summary: The `main_branch` name rule lives in Python `MainBranch` and installer `mainBranchProblem` with no shared fixture, and `factory-config.schema.json` states no pattern for the key.
   evidence: low. Both tables now cover every rule branch; a drift would show only where one side's table misses a case. Unblock: one JSON fixture of names both test suites read.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-test-command-setting.md`
+  summary: A PR that changes `test_command` (for example to `true`) is not reported as a weakening, and the `app-start` readiness check does not look at `test_command`.
+  evidence: medium. `quality_app.py` reads `test_command` from the head worktree only, while `quality.toml` checks are compared head to base by `weakenings()`; `grade_readiness_usecase.py` `_app_start_set` reads `app_start_command` only. `factory.toml` is Protected and only a setup Story or the User writes it, which limits the risk.

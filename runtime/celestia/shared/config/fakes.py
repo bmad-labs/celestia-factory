@@ -43,7 +43,7 @@ def install_config(config_directory: Path, stack: str) -> Path:
         INSTALLED_DEFAULTS, config_directory, ignore=shutil.ignore_patterns("*.py", "__pycache__")
     )
     shutil.copy(PRESETS / stack / "quality.toml", config_directory / "quality.toml")
-    app_start_command = json.dumps(STACKS[stack]["app_start_command"])
-    for key, value in {**USER_KEYS, "app_start_command": app_start_command}.items():
+    stack_settings = {key: json.dumps(STACKS[stack][key]) for key in ("app_start_command", "test_command")}
+    for key, value in {**USER_KEYS, **stack_settings}.items():
         set_key(config_directory, key, value)
     return config_directory

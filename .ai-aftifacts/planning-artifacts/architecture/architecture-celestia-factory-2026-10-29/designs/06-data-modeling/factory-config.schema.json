@@ -62,6 +62,10 @@
       "type": "string",
       "description": "From the stack preset; \"\" = not set; a setup Story sets it (D28)"
     },
+    "test_command": {
+      "type": "string",
+      "description": "The factory-quality/tests command, from the stack preset; \"\" = not set: the check sniffs the root manifest (D28)"
+    },
     "app_env_keys": {
       "type": "array",
       "items": {

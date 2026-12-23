@@ -11,6 +11,7 @@ github_installation_id = ""                   # required; to mint installation t
 board_project_number = ""                     # required; the Projects v2 board (FR-6); 0 = no board, no sync, no health row (RD-13)
 board_owner = ""                              # the board's owner; "" = user_github_login (RD-7)
 app_start_command = ""                        # from the stack preset; "" = not set (D28); how the App Validator starts the app (FR-1)
+test_command = ""                             # from the stack preset; "" = not set: the tests check sniffs package.json, pyproject.toml, go.mod (D28)
 app_env_keys = []                             # keychain items loaded for the app under test only (AD-22)
 claude_code_version = "2.1.308"               # pinned; start refuses on drift (CF605)
 login_timeout_min = 10                        # a pending Claude Code login stops after this (FR-39, AD-25)

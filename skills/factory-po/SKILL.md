@@ -308,7 +308,7 @@ and `failed_checks`: the ids that answered no.
 | `blueprint` | Nothing: the start refuses a repo without the required Blueprint parts, so this check never fails on a running Factory. |
 | `ci-workflow` | Add the CI workflow under `.github/workflows/`. |
 | `pr-template` | Add `.github/pull_request_template.md`, or one file under `.github/PULL_REQUEST_TEMPLATE/`. |
-| `app-start` | Set `app_start_command` and every empty Quality Contract command. |
+| `app-start` | Set `app_start_command`, `test_command` and every empty Quality Contract command. |
 
 Plan one `kind: setup` Story for each failed check of the Bronze and Silver tiers, at the front of the
 `stories` list, before any feature Story. `ci-green` and `holdouts-on-staging` are Gold checks: a setup
@@ -316,8 +316,11 @@ Story never fixes them, and a `gold` repo needs no setup Story at all.
 
 A stack setting that is not set is `""` in the config: the `other` preset leaves it empty (D28). Then the
 `app-start` check fails, and its one setup Story does more than set a command: it reads the product repo
-and sets `app_start_command` in `.factory-runtime/config/factory.toml` and every empty
-`checks.<name>.command` in `quality.toml`, so the Quality Contract runs from the first feature Story.
+and sets `app_start_command` and `test_command` in `.factory-runtime/config/factory.toml` and every empty
+`checks.<name>.command` in `quality.toml`, so the Quality Contract runs from the first feature Story. A repo
+with no `package.json`, `pyproject.toml` or `go.mod` at its root needs `test_command`, or every PR fails
+`factory-quality/tests`. CI sets up only `uv` and the toolchains those manifests name, so a command for any
+other toolchain installs it, for example `uvx --from platformio pio test -e native`.
 
 Order the setup Stories with `depends_on` when one needs another, and give each one `touches` globs that
 name the files it changes. This example puts one setup Story before one feature Story:

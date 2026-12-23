@@ -118,13 +118,16 @@ export async function install({
   const template = fs.readFileSync(path.join(packageRoot, "runtime", "config", "factory.toml"), "utf8");
   const layout = seedLayout(targetRoot, template);
   if (writeFactory) {
-    const { app_start_command } = JSON.parse(fs.readFileSync(path.join(presets, "stacks.json"), "utf8"))[preset];
+    const { app_start_command, test_command } = JSON.parse(
+      fs.readFileSync(path.join(presets, "stacks.json"), "utf8"),
+    )[preset];
     // A TOML basic string accepts every JSON string escape, so JSON.stringify writes a valid TOML value.
     const factoryToml = fs
       .readFileSync(factoryPath, "utf8")
       .replace(/^app_start_command = "" */m, (line) =>
         `app_start_command = ${JSON.stringify(app_start_command)} `.padEnd(line.length),
       )
+      .replace(/^test_command = "" */m, (line) => `test_command = ${JSON.stringify(test_command)} `.padEnd(line.length))
       .replace(/^main_branch = "main" */m, (line) => `main_branch = ${JSON.stringify(branch)} `.padEnd(line.length));
     fs.writeFileSync(factoryPath, withLayoutFolders(factoryToml, layout.folders));
   }
