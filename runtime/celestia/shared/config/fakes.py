@@ -1,7 +1,6 @@
 """Test helpers: lay out a config folder as the installer does."""
 
 import json
-import re
 import shutil
 from pathlib import Path
 
@@ -20,13 +19,21 @@ USER_KEYS = {
 
 
 def set_key(config_directory: Path, key: str, toml_value: str | None) -> None:
-    """Replace the line of key in factory.toml, add it when absent, or remove it when toml_value is None."""
+    """Replace the top-level line of key in factory.toml, add it when absent, or remove it when toml_value
+    is None. A new key goes above the first table, where TOML keeps top-level keys."""
     path = config_directory / "factory.toml"
-    text = path.read_text(encoding="utf-8")
-    line = "" if toml_value is None else f"{key} = {toml_value}\n"
-    text, count = re.subn(rf"^{re.escape(key)} = .*\n", line, text, flags=re.MULTILINE)
-    if count == 0:
-        text += line
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    first_table = next((index for index, text in enumerate(lines) if text.startswith("[")), len(lines))
+    top, tables = lines[:first_table], lines[first_table:]
+    line = [] if toml_value is None else [f"{key} = {toml_value}\n"]
+    found = next((index for index, text in enumerate(top) if text.startswith(f"{key} = ")), None)
+    if found is not None:
+        top[found : found + 1] = line
+    else:
+        if top and not top[-1].endswith("\n"):
+            top[-1] += "\n"
+        top += line
+    text = "".join(top + tables)
     path.write_text(text, encoding="utf-8")
 
 

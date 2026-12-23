@@ -240,7 +240,8 @@ class ErrorCode(Enum):
             "`factory-plan.yaml` breaks a rule: a duplicate Story or work-unit id, a `depends_on` that "
             "names no Story, a dependency cycle, a Story the plan lists before its dependency, a Story "
             "whose id or unit does not match its flow, a setup slug another Story holds, an ambiguous "
-            "spec file, or a schema violation; the message names the Story id, the slug, the cycle, or "
+            "spec file, a Blueprint ref outside the `[layout]` Blueprint globs, or a schema violation; the "
+            "message names the Story id, the slug, the cycle, or "
             "the JSON path; fix the plan in a Plan PR and read it again"
         ),
     )

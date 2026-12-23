@@ -2,6 +2,7 @@ import pytest
 
 from celestia.shared.domain.rules.diff_paths import changes
 from celestia.shared.domain.rules.staging_move import staging_move_harmless
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, LayoutFiles, ProductLayout
 
 WIKI = "docs/wiki/"
 
@@ -37,7 +38,7 @@ def test_should_answer_for_each_kind_of_move_when_staging_moved(name, diff, expe
     target = staging_move_harmless
 
     # Act
-    result = target(diff, WIKI)
+    result = target(diff, WIKI, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is expected, name
@@ -53,7 +54,7 @@ def test_should_refuse_a_rename_when_the_diff_shows_no_content():
     )
 
     # Act
-    result = staging_move_harmless(diff, WIKI)
+    result = staging_move_harmless(diff, WIKI, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is False
@@ -64,7 +65,7 @@ def test_should_refuse_a_moved_sprint_status_when_the_value_is_not_a_status():
     diff = _diff(f"{SPRINT}", "1-2-login: done", "1-2-login: finished")
 
     # Act
-    result = staging_move_harmless(diff, WIKI)
+    result = staging_move_harmless(diff, WIKI, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is False
@@ -75,7 +76,7 @@ def test_should_pass_a_wiki_move_when_no_wiki_path_is_configured():
     diff = _diff("docs/wiki/login.md", "old", "new")
 
     # Act
-    result = staging_move_harmless(diff, "")
+    result = staging_move_harmless(diff, "", layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is False
@@ -105,7 +106,7 @@ def test_should_keep_the_grade_when_staging_moved_only_by_the_plan_file():
     diff = _diff(PLAN, "-  - id: 9-17", "+  - id: 9-18")
 
     # Act
-    result = staging_move_harmless(diff, WIKI, ticket_tree=True)
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is True
@@ -116,7 +117,7 @@ def test_should_keep_the_grade_when_staging_moved_only_by_a_quick_flow_story_spe
     diff = _diff(QUICK_SPEC, "-status: in-progress", "+status: in-review")
 
     # Act
-    result = staging_move_harmless(diff, WIKI, ticket_tree=True)
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is True
@@ -127,7 +128,7 @@ def test_should_keep_the_grade_when_staging_moved_only_by_a_retro_file():
     diff = _diff(RETRO, "- two findings", "+ three findings")
 
     # Act
-    result = staging_move_harmless(diff, WIKI, ticket_tree=True)
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is True
@@ -138,7 +139,7 @@ def test_should_refuse_when_a_setup_sync_brought_a_product_file():
     diff = _diff("README.md", "- old", "+ new")
 
     # Act
-    result = staging_move_harmless(diff, WIKI, ticket_tree=True)
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is False
@@ -149,7 +150,7 @@ def test_should_keep_todays_answer_when_the_plan_path_reads_a_plan_file_move():
     diff = _diff(PLAN, "-  - id: 9-17", "+  - id: 9-18")
 
     # Act
-    result = staging_move_harmless(diff, WIKI)
+    result = staging_move_harmless(diff, WIKI, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is False
@@ -163,7 +164,7 @@ def test_should_keep_the_grade_when_staging_moved_only_by_a_project_flow_story_s
     diff = _diff(SPEC, "- A paragraph", "+ Another paragraph")
 
     # Act
-    result = staging_move_harmless(diff, WIKI, ticket_tree=True)
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is True
@@ -174,7 +175,7 @@ def test_should_keep_the_grade_when_staging_moved_only_by_a_quick_units_plan_fil
     diff = _diff(f"{QUICK_UNIT}/stories.yaml", "- status: in-progress", "+ status: done")
 
     # Act
-    result = staging_move_harmless(diff, WIKI, ticket_tree=True)
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is True
@@ -185,7 +186,7 @@ def test_should_keep_the_grade_when_staging_moved_only_by_a_quick_units_spec():
     diff = _diff(f"{QUICK_UNIT}/SPEC.md", "- One requirement", "+ Two requirements")
 
     # Act
-    result = staging_move_harmless(diff, WIKI, ticket_tree=True)
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is True
@@ -196,7 +197,7 @@ def test_should_keep_the_grade_when_staging_moved_only_by_a_quick_units_retro():
     diff = _diff(f"{QUICK_UNIT}/RETROSPECTIVE.md", "- two findings", "+ three findings")
 
     # Act
-    result = staging_move_harmless(diff, WIKI, ticket_tree=True)
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is True
@@ -217,7 +218,38 @@ def test_should_refuse_a_product_file_named_like_a_ticket_tree_file(path):
     diff = _diff(path, "- old", "+ new")
 
     # Act
-    result = staging_move_harmless(diff, WIKI, ticket_tree=True)
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is False
+
+
+# A product that keeps its implementation records in `plan`, its quick specs three folders deep, and other BMAD
+# file names.
+RENAMED = ProductLayout(
+    implementation_artifacts="plan",
+    specs="docs/work/specs",
+    files=LayoutFiles(story_spec_prefix="story-", stories_folder="tasks"),
+)
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("plan/story-4-5-build.md", True),
+        ("plan/factory-plan.yaml", True),
+        ("docs/work/specs/spec-a/tasks/1-a.md", True),
+        ("docs/work/specs/spec-a/stories.yaml", True),
+        ("docs/work/specs/spec-a/stories/1-a.md", False),
+        (".ai-aftifacts/implementation-artifacts/factory-plan.yaml", False),
+    ],
+)
+def test_should_follow_the_renamed_layout_when_a_ticket_tree_file_moved_staging(path, expected):
+    # Arrange
+    diff = _diff(path, "a", "b")
+
+    # Act
+    result = staging_move_harmless(diff, WIKI, ticket_tree=True, layout=RENAMED)
+
+    # Assert
+    assert result is expected

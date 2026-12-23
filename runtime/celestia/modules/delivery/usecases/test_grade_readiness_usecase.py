@@ -36,6 +36,7 @@ from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH, STA
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.rules.inbox import NOTICE, inbox_log, notice, summary
 from celestia.shared.domain.types.github_objects import CheckRun
+from celestia.shared.domain.types.product_layout import BlueprintGlobs, ProductLayout
 from celestia.shared.files.repositories.file_blueprint_repository import FileBlueprintRepository
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
@@ -1465,3 +1466,34 @@ def test_should_name_the_drop_and_rise_merges_on_their_own_records(tmp_path):
     assert (drop.fields["merge_pr"], drop.fields["grade"]) == (42, "silver")
     _assert_records_valid(records)
     assert (rise.fields["merge_pr"], rise.fields["fix_story_id"]) == (43, "5-9")
+
+
+def test_should_pass_the_blueprint_check_when_the_layout_moves_the_folders_and_the_design(tmp_path):
+    # Arrange
+    layout = ProductLayout(
+        planning_artifacts=".ai-artifacts/planning-artifacts",
+        blueprint=BlueprintGlobs(design=("docs/designs/**",)),
+    )
+    planning = layout.planning_artifacts
+    files = (
+        "README.md",
+        ".gitignore",
+        f"{planning}/intent/i.md",
+        f"{planning}/prds/p.md",
+        f"{planning}/architecture/a.md",
+        "docs/designs/d.md",
+        ".github/workflows/ci.yml",
+        ".github/pull_request_template.md",
+    )
+    records = FakeRecords()
+    tree = ready_tree(tmp_path, files=files)
+    target = GradeReadinessUseCase(
+        records, FileBlueprintRepository(), FakeGit(refs={"HEAD": STAGING_SHA}), tree, layout=layout
+    )
+
+    # Act
+    target.execute(GradeReadinessRequest("start"))
+
+    # Assert
+    [record] = records.paths[READINESS_LOG]
+    assert record.fields["failed_checks"] == GOLD_UNPROVEN

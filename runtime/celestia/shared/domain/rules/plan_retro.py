@@ -11,14 +11,11 @@ import posixpath
 from collections.abc import Sequence
 from pathlib import PurePosixPath
 
-from celestia.shared.domain.constants.branches import IMPLEMENTATION_ARTIFACTS
 from celestia.shared.domain.entities.work_unit import WorkUnit
 from celestia.shared.domain.rules.story_spec import PROJECT_FLOW, QUICK_FLOW
+from celestia.shared.domain.types.product_layout import ProductLayout, join
 
 RETRO = "runner:retro"
-RETROSPECTIVE = "RETROSPECTIVE.md"
-PROJECT_RETRO = "{unit}-retro-*.md"
-SPECS_ROOT = ".ai-aftifacts/specs"
 
 
 def retro_request_id(unit: WorkUnit, story_id: str, ending: str) -> str:
@@ -46,15 +43,19 @@ def previous_unit(unit: WorkUnit, units: Sequence[WorkUnit]) -> WorkUnit | None:
     return units[index - 1]
 
 
-def retro_document(unit: WorkUnit) -> str:
-    """Where BMAD keeps that unit's retrospective: a glob for a project unit, a fixed path for a quick one."""
+def retro_document(unit: WorkUnit, layout: ProductLayout) -> str:
+    """Where BMAD keeps that unit's retrospective: a glob for a project unit, a fixed path for a quick one.
+
+    A project unit's id is `epic-<N>`, so its Epic number replaces the first `*` of `files.epic_retro`.
+    """
     if unit.flow == QUICK_FLOW:
-        return f"{SPECS_ROOT}/{unit.id}/{RETROSPECTIVE}"
-    return f"{IMPLEMENTATION_ARTIFACTS}/{PROJECT_RETRO.format(unit=unit.id)}"
+        return join(layout.specs, f"{unit.id}/{layout.files.retrospective}")
+    number = unit.id.removeprefix("epic-")
+    return join(layout.implementation_artifacts, layout.files.epic_retro.replace("*", number, 1))
 
 
-def retro_file(unit: WorkUnit, paths: Sequence[str]) -> str | None:
+def retro_file(unit: WorkUnit, paths: Sequence[str], layout: ProductLayout) -> str | None:
     """The newest path that unit's retrospective pattern matches, or None when the tree holds none."""
-    pattern = retro_document(unit)
+    pattern = retro_document(unit, layout)
     found = [path for path in paths if PurePosixPath(path).full_match(pattern)]
     return max(found, default=None)

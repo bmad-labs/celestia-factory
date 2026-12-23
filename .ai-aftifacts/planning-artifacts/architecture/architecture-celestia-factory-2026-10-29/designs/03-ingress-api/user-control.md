@@ -5,7 +5,7 @@ The User controls the Factory from their own Claude Code with the `factory` skil
 
 | User says (skill) | CLI | Socket method | Requirements |
 | --- | --- | --- | --- |
-| "start the factory on `<blueprint>`" | `celestia start <blueprint path>` | `control.start` | FR-1 |
+| "start the factory", or "start the factory on `<blueprint>`" | `celestia start [blueprint path]`; without a path the check reads `factory.toml` `[layout]` | `control.start` | FR-1 |
 | "open the factory" | `celestia open` | none: opens the iTerm2 view (D26); a refused or failed open answers `CF613` with one sentence, no AppleScript text, and exit 1, while a missing app, a missing session or the settings pair keeps the printed attach command and exit 0 | FR-2 |
 | "factory status" | `celestia status` | `control.status` | FR-2 |
 | "pause the factory" | `celestia pause` | `control.pause` | FR-2 |

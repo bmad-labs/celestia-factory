@@ -14,6 +14,7 @@ from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.entities.story import Story
 from celestia.shared.domain.entities.work_unit import WorkUnit
 from celestia.shared.domain.rules.story_spec import story_of_spec
+from celestia.shared.domain.types.product_layout import ProductLayout
 
 Entries = tuple[list[WorkUnit], list[Story]]
 
@@ -76,7 +77,9 @@ def _story_refusal(base: list[Story], head: list[Story], unit: str) -> str | Non
     return None
 
 
-def running_specs(paths: tuple[str, ...], runs: list[Run]) -> tuple[tuple[str, str], ...]:
+def running_specs(
+    paths: tuple[str, ...], runs: list[Run], layout: ProductLayout
+) -> tuple[tuple[str, str], ...]:
     """Each `(Story id, spec path)` pair whose Story is running while the PR changes its spec.
 
     A parked or merged Story holds nothing, so its spec may change (AD-20); a `merging` Story still owns
@@ -85,7 +88,7 @@ def running_specs(paths: tuple[str, ...], runs: list[Run]) -> tuple[tuple[str, s
     running = {run.story_id for run in runs if run.story_id and run.running()}
     found = []
     for path in paths:
-        story_id = story_of_spec(path)
+        story_id = story_of_spec(path, layout)
         if story_id is not None and story_id in running:
             found.append((story_id, path))
     return tuple(found)

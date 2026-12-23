@@ -25,6 +25,10 @@ const FACTORY_FILE = path.join(CONFIG_DIRECTORY, "factory.toml");
 const CLAUDE_SETTINGS = path.join(".claude", "settings.json");
 const QUALITY_WORKFLOW = path.join(".github", "workflows", "factory-quality.yml");
 const MAIN_BRANCH_PLACEHOLDER = /__MAIN_BRANCH__/g;
+const OUTPUT_FOLDER_PLACEHOLDER = /__OUTPUT_FOLDER__/g;
+const BMAD_CONFIG = path.join("_bmad", "config.toml");
+const PROJECT_ROOT_PREFIX = "{project-root}/";
+export const LAYOUT_FOLDERS = ["planning_artifacts", "implementation_artifacts", "specs"];
 export const DEFAULT_MAIN_BRANCH = "main";
 const CLI_APP = path.join(RUNTIME_DIRECTORY, "celestia", "apps", "cli_app.py");
 const CLI_SHIM = "celestia";
@@ -111,7 +115,8 @@ export async function install({
     copyTree(path.join(packageRoot, source), path.join(targetRoot, destination), targetRoot, kept);
   }
   const presets = path.join(packageRoot, "installer", "presets");
-  if (writeQuality) fs.copyFileSync(path.join(presets, preset, "quality.toml"), qualityPath);
+  const template = fs.readFileSync(path.join(packageRoot, "runtime", "config", "factory.toml"), "utf8");
+  const layout = seedLayout(targetRoot, template);
   if (writeFactory) {
     const { app_start_command } = JSON.parse(fs.readFileSync(path.join(presets, "stacks.json"), "utf8"))[preset];
     // A TOML basic string accepts every JSON string escape, so JSON.stringify writes a valid TOML value.
@@ -121,7 +126,15 @@ export async function install({
         `app_start_command = ${JSON.stringify(app_start_command)} `.padEnd(line.length),
       )
       .replace(/^main_branch = "main" */m, (line) => `main_branch = ${JSON.stringify(branch)} `.padEnd(line.length));
-    fs.writeFileSync(factoryPath, factoryToml);
+    fs.writeFileSync(factoryPath, withLayoutFolders(factoryToml, layout.folders));
+  }
+  if (writeQuality) {
+    // Read after the seed, so jscpd skips the folder this factory.toml names.
+    const planning =
+      readTomlString(fs.readFileSync(factoryPath, "utf8"), "layout", "planning_artifacts") ??
+      readTomlString(template, "layout", "planning_artifacts");
+    const qualityToml = fs.readFileSync(path.join(presets, preset, "quality.toml"), "utf8");
+    fs.writeFileSync(qualityPath, qualityToml.replace(OUTPUT_FOLDER_PLACEHOLDER, jscpdFolder(layout.outputFolder, planning)));
   }
   const workflowPath = path.join(targetRoot, QUALITY_WORKFLOW);
   fs.writeFileSync(workflowPath, fs.readFileSync(workflowPath, "utf8").replace(MAIN_BRANCH_PLACEHOLDER, branch));
@@ -138,6 +151,7 @@ export async function install({
   } else if (stack !== undefined) {
     print(`quality.toml and factory.toml exist, so --stack ${stack} was not used.`);
   }
+  if (writeFactory) print(layout.note);
   if (kept.length > 0) print(`Kept ${kept.length} config files you already have.`);
   if (firstInstall) print(ITERM_ADVICE);
   return EXIT_OK;
@@ -179,6 +193,89 @@ function isFactoryBranch(folded) {
 function readMainBranch(factoryToml) {
   const match = /^[ \t]*main_branch[ \t]*=[ \t]*(?:"([^"]*)"|'([^']*)')/m.exec(factoryToml);
   return match === null ? null : (match[1] ?? match[2]);
+}
+
+/**
+ * The [layout] folders a new factory.toml gets from the product's _bmad/config.toml, with `{project-root}/`
+ * removed: planning_artifacts and implementation_artifacts of [modules.bmm], and specs as `<output_folder>/specs`
+ * of [core]. A key the BMAD config does not hold as a usable `{project-root}/` path keeps the template's default,
+ * and `note` names it and why. `outputFolder` is null when the BMAD config names no usable one.
+ */
+export function seedLayout(targetRoot, template) {
+  const defaults = (keys) => keys.map((key) => `${key} = ${readTomlString(template, "layout", key)}`).join(", ");
+  const bmadPath = path.join(targetRoot, BMAD_CONFIG);
+  if (!fs.existsSync(bmadPath)) {
+    return {
+      folders: {},
+      outputFolder: null,
+      note: `Layout: no ${BMAD_CONFIG}, so factory.toml keeps the defaults ${defaults(LAYOUT_FOLDERS)}.`,
+    };
+  }
+  const bmad = fs.readFileSync(bmadPath, "utf8");
+  const output = projectPath(readTomlString(bmad, "core", "output_folder"));
+  const read = {
+    planning_artifacts: projectPath(readTomlString(bmad, "modules.bmm", "planning_artifacts")),
+    implementation_artifacts: projectPath(readTomlString(bmad, "modules.bmm", "implementation_artifacts")),
+    specs: output.value === null ? { value: null, why: `output_folder: ${output.why}` } : { value: `${output.value}/specs` },
+  };
+  const folders = Object.fromEntries(
+    Object.entries(read).filter(([, entry]) => entry.value !== null).map(([key, entry]) => [key, entry.value]),
+  );
+  const kept = LAYOUT_FOLDERS.filter((key) => !(key in folders));
+  const note =
+    kept.length === 0
+      ? `Layout: ${LAYOUT_FOLDERS.join(", ")} come from ${BMAD_CONFIG}.`
+      : `Layout: ${BMAD_CONFIG} gave no usable value for ${kept.map((key) => `${key} (${read[key].why})`).join(", ")}, ` +
+        `so factory.toml keeps the defaults ${defaults(kept)}.`;
+  return { folders, outputFolder: output.value, note };
+}
+
+/** `factoryToml` with each [layout] folder in `folders` written over the template's line. */
+function withLayoutFolders(factoryToml, folders) {
+  let text = factoryToml;
+  for (const [key, value] of Object.entries(folders)) {
+    text = text.replace(new RegExp(`^${key} = .*$`, "m"), `${key} = ${JSON.stringify(value)}`);
+  }
+  return text;
+}
+
+// The same refusals as ProductLayout in the runtime: folders the Factory, git, Claude Code and BMAD own.
+const RESERVED_ROOTS = [".git", ".factory-runtime", ".claude", "_bmad"];
+
+/** `{value}`: a `{project-root}/` path without the prefix; `{value: null, why}` for a value the layout refuses. */
+function projectPath(value) {
+  if (value === null) return { value: null, why: "not set" };
+  if (!value.startsWith(PROJECT_ROOT_PREFIX)) return { value: null, why: "not a {project-root}/ path" };
+  const parts = value.slice(PROJECT_ROOT_PREFIX.length).split("/").filter((part) => part !== "" && part !== ".");
+  if (parts.length === 0) return { value: null, why: "the repo root" };
+  if (parts.includes("..")) return { value: null, why: "holds a .. part" };
+  if (RESERVED_ROOTS.includes(parts[0].toLowerCase())) return { value: null, why: `inside ${parts[0]}/` };
+  if (parts.some((part) => /[*?[]/.test(part))) return { value: null, why: "holds a wildcard" };
+  return { value: parts.join("/") };
+}
+
+/** The folder jscpd skips: the BMAD output folder, else the folder that holds the planning folder, or the
+ * planning folder itself when it sits at the repo root. */
+function jscpdFolder(outputFolder, planning) {
+  if (outputFolder !== null) return outputFolder;
+  const parent = path.posix.dirname(planning);
+  return parent === "." ? planning : parent;
+}
+
+/** The string value of `key` in the TOML `table`, basic or literal, or null when the table does not set it. */
+export function readTomlString(text, table, key) {
+  let current = "";
+  for (const line of text.split("\n")) {
+    const header = /^\s*\[([^\[\]]+)\]\s*(?:#.*)?$/.exec(line);
+    if (header !== null) {
+      current = header[1].trim();
+      continue;
+    }
+    if (current !== table) continue;
+    const match = new RegExp(`^\\s*${key}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(line);
+    if (match !== null) return match[1] ?? match[2];
+  }
+  return null;
 }
 
 /** Remove .factory-runtime/ except config/, and each skill folder the package ships; User files elsewhere stay. */

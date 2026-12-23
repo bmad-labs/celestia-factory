@@ -5,6 +5,7 @@ from celestia.modules.talk.models.requests.agent_call import bound_agent
 from celestia.shared.domain.rules.channel import ref_problem
 from celestia.shared.domain.rules.holdout_path import first_holdout
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -27,10 +28,12 @@ class PostToChannelRequest:
     reply_to: str | None = None
 
     @classmethod
-    def from_params(cls, params: dict[str, Any], caller: Caller) -> PostToChannelRequest:
+    def from_params(
+        cls, params: dict[str, Any], caller: Caller, holdouts: str = DEFAULT_LAYOUT.holdouts_folder
+    ) -> PostToChannelRequest:
         agent_id = bound_agent(caller)
         refs = tuple(params.get("refs") or ())
-        _check_refs(refs)
+        _check_refs(refs, holdouts)
         return cls(
             agent_id,
             str(params["request_id"]),
@@ -60,11 +63,11 @@ class PostToChannelRequest:
         return fields
 
 
-def _check_refs(refs: tuple[str, ...]) -> None:
+def _check_refs(refs: tuple[str, ...], holdouts: str) -> None:
     problem = ref_problem(refs)
     if problem is not None:
         raise FactoryError(ErrorCode.INPUT_INVALID, problem)
-    holdout = first_holdout(refs)
+    holdout = first_holdout(refs, holdouts)
     if holdout is not None:
         raise FactoryError(
             ErrorCode.HOLDOUT_PATH_REFUSED,

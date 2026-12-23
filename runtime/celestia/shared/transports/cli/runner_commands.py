@@ -110,7 +110,7 @@ def _no_deploy() -> RuntimeDeploy:
 
 
 def start(
-    blueprint_path: str,
+    blueprint_path: str | None,
     blueprint_relative_path: str | None,
     runner: RunnerApi,
     launchd: LaunchdApi,
@@ -120,8 +120,11 @@ def start(
     wait: timedelta = RUNNER_START_WAIT,
     monotonic: Callable[[], float] = time.monotonic,
     sleep: Callable[[float], None] = time.sleep,
+    product_path: str | None = None,
 ) -> Response:
     """`celestia start`: load the launchd job when the runner does not answer, or runs another deploy.
+
+    `blueprint_path` is optional: without it the runner checks the `[layout]` parts in `product_path`.
 
     A runner keeps its own code until launchd reloads it, so a deploy `main` made after this runner
     started leaves every later launch on the old tree; `control.status` names the tree it runs and
@@ -150,9 +153,12 @@ def start(
             _wait_until_running(runner, launchd_job, wait, monotonic, sleep)
     except FactoryError as error:
         return Response.failure(error.error_code, error.message)
-    params = {"blueprint_path": blueprint_path}
-    if blueprint_relative_path is not None:
-        params["blueprint_relative_path"] = blueprint_relative_path
+    named = {
+        "blueprint_path": blueprint_path,
+        "blueprint_relative_path": blueprint_relative_path,
+        "product_path": product_path,
+    }
+    params = {name: value for name, value in named.items() if value is not None}
     return call_runner(runner, "control.start", params)
 
 

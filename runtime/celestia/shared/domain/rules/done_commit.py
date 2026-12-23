@@ -12,11 +12,9 @@ push.
 
 import re
 
-from celestia.shared.domain.constants.branches import IMPLEMENTATION_ARTIFACTS
 from celestia.shared.domain.rules.diff_paths import changes
 from celestia.shared.domain.rules.story_spec import STATUS_LINE, frontmatter_lines
 
-SPRINT_STATUS = f"{IMPLEMENTATION_ARTIFACTS}/sprint-status.yaml"
 DONE = "done"
 # AD-6, `git.md:31`: the `done` commit's message and the trailer that names who wrote it.
 MESSAGE = "{story_id}: done"
@@ -87,29 +85,30 @@ def sprint_status_done(text: str, story_id: str) -> tuple[str, tuple[str, ...]] 
     return "\n".join(lines), tuple(changed)
 
 
-def done_diff_only(diff_text: str, spec_path: str, keys: tuple[str, ...]) -> bool:
-    """True when the diff moves only `spec_path`'s `status:` line and `keys` of `sprint-status.yaml`.
+def done_diff_only(diff_text: str, spec_path: str, keys: tuple[str, ...], sprint_status: str) -> bool:
+    """True when the diff moves only `spec_path`'s `status:` line and `keys` of `sprint_status`, the
+    layout's `sprint-status.yaml`.
 
     A block whose content the diff cannot show -- a rename, a mode change, a new or deleted file, a binary
     -- is refused, and so is an empty diff: the runner merges what it can read.
     """
-    return _status_only(diff_text, spec_path, keys)
+    return _status_only(diff_text, spec_path, keys, sprint_status)
 
 
-def status_lines_only(diff_text: str, spec_path: str) -> bool:
+def status_lines_only(diff_text: str, spec_path: str, sprint_status: str) -> bool:
     """True when every block is a status move: `spec_path` to `done`, or sprint keys already `done`.
 
     This is the same proof without a caller-supplied key list, so a merge that replays its own `done`
     commit can recognise it from the diff alone.
     """
-    return _status_only(diff_text, spec_path, None)
+    return _status_only(diff_text, spec_path, None, sprint_status)
 
 
-def _status_only(diff_text: str, spec_path: str, keys: tuple[str, ...] | None) -> bool:
+def _status_only(diff_text: str, spec_path: str, keys: tuple[str, ...] | None, sprint_status: str) -> bool:
     if any(line.startswith(_UNREADABLE) for line in diff_text.splitlines()):
         return False
     blocks = changes(diff_text)
-    return bool(blocks) and all(_moved(path, lines, spec_path, keys) for path, lines in blocks)
+    return bool(blocks) and all(_moved(path, lines, spec_path, keys, sprint_status) for path, lines in blocks)
 
 
 def _frontmatter_window(text: str, lines: list[str]) -> list[tuple[int, str]]:
@@ -138,7 +137,9 @@ def _epic_done(values: dict[str, str], epic_key: str, story_id: str) -> bool:
     )
 
 
-def _moved(path: str, lines: list[str], spec_path: str, keys: tuple[str, ...] | None) -> bool:
+def _moved(
+    path: str, lines: list[str], spec_path: str, keys: tuple[str, ...] | None, sprint_status: str
+) -> bool:
     """One block: a `status:` line moved to `done` in the spec, or the named sprint keys moved to it."""
     added = [line[1:] for line in lines if line.startswith("+")]
     removed = [line[1:] for line in lines if line.startswith("-")]
@@ -148,7 +149,7 @@ def _moved(path: str, lines: list[str], spec_path: str, keys: tuple[str, ...] | 
         return all(_status(line) == DONE for line in added) and all(
             _status(line) is not None for line in removed
         )
-    if path == SPRINT_STATUS:
+    if path == sprint_status:
         return _sprint_moved(added, removed, keys)
     return False
 

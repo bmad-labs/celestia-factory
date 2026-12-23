@@ -3,7 +3,7 @@
 | Item | Value |
 | --- | --- |
 | Method | `control.start` |
-| Description | Start the Factory on a Blueprint, or resume a stopped one. |
+| Description | Start the Factory on the product's Blueprint, or resume a stopped one. The Blueprint check reads the factory.toml [layout] parts in the product checkout and on staging; a blueprint_path replaces the planning folder as the base of the default part globs for this start only. |
 | Group | control |
 | Called by | `user` |
 | Handled by | `control` · `ControlController` → `StartFactoryUseCase` |
@@ -15,7 +15,8 @@
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
-| `blueprint_path` | string | Yes | Initiative folder with intent, PRD, architecture, technical design |
+| `product_path` | string | No | Absolute path of the User's product checkout root; the CLI sends it when it runs inside the repo |
+| `blueprint_path` | string | No | Optional absolute Blueprint folder for this start's check; without it the check reads [layout] |
 | `blueprint_relative_path` | string | No | The Blueprint path below the repo root; omitted when it sits outside the repo |
 
 ## Result
@@ -41,7 +42,7 @@ In the order the handler checks them.
 | Status | Code | Name | When |
 | --- | --- | --- | --- |
 | refused | CF201 | `ROLE_NOT_ALLOWED` | Called from inside an Agent session: only the User controls the Factory |
-| invalid | CF101 | `INPUT_INVALID` | Input does not match the schema, or blueprint_path is not an absolute folder |
+| invalid | CF101 | `INPUT_INVALID` | Input does not match the schema, names neither product_path nor blueprint_path, or a path is not an absolute folder |
 | refused | CF604 | `CONFIG_MISSING` | A required setting or Blueprint part is missing |
 | refused | CF608 | `CONFIG_INVALID` | A setting is invalid: wrong value, unknown key, or missing Profile or Term Set file |
 | refused | CF605 | `CLAUDE_VERSION_MISMATCH` | claude version differs from the pin |
@@ -57,7 +58,7 @@ In the order the handler checks them.
 **On the socket**
 
 ```json
-{"jsonrpc": "2.0", "id": 7, "method": "control.start", "params": {"blueprint_path": ".ai-aftifacts/planning-artifacts"}}
+{"jsonrpc": "2.0", "id": 7, "method": "control.start", "params": {"product_path": "/Users/you/Projects/shop"}}
 ```
 
 **Result** (stdout, and the JSON-RPC `result`)
@@ -82,7 +83,7 @@ In the order the handler checks them.
 **On the socket**
 
 ```json
-{"jsonrpc": "2.0", "id": 7, "method": "control.start", "params": {"blueprint_path": ".ai-aftifacts/planning-artifacts"}}
+{"jsonrpc": "2.0", "id": 7, "method": "control.start", "params": {"product_path": "/Users/you/Projects/shop", "blueprint_path": "/Users/you/Projects/shop/.ai-artifacts/planning-artifacts", "blueprint_relative_path": ".ai-artifacts/planning-artifacts"}}
 ```
 
 **Result** (stdout, and the JSON-RPC `result`)

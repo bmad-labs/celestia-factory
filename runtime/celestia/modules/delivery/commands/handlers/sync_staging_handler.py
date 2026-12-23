@@ -45,6 +45,7 @@ from celestia.shared.domain.rules.setup_worktree import (
 )
 from celestia.shared.domain.rules.story_spec import spec_paths, spec_status
 from celestia.shared.domain.types.main_branch import MainBranch
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -89,7 +90,9 @@ class SyncStagingHandler:
         github: GitHubApi | None = None,
         *,
         main_branch: MainBranch,
+        layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
+        self._layout = layout
         self._git = git
         self._app_token = app_token
         self._origin_url = origin_url
@@ -123,6 +126,7 @@ class SyncStagingHandler:
             self._gate / MERGE_WORKTREE,
             HEAD,
             self._now(),
+            self._layout.plan_index,
         )
         if drift is not None:
             reconcile_drift(self._health, drift, self._now())
@@ -145,7 +149,7 @@ class SyncStagingHandler:
             return
         for entry in drift:
             try:
-                paths = spec_paths(tree, entry.story_id)
+                paths = spec_paths(tree, entry.story_id, self._layout)
                 if len(paths) > 1:
                     logger.warning(
                         "Story %s has more than one spec file: %s; its drift item is skipped",
@@ -220,7 +224,7 @@ class SyncStagingHandler:
             self._git.worktree_prune(self._gate)
             self._git.worktree_add_detached(self._gate, merge, base)
         conflicts = self._git.merge(merge, self._main_branch.remote, self._app_token.identity())
-        ticket = setup_pr_offenders(conflicts)
+        ticket = setup_pr_offenders(conflicts, self._layout)
         product = [path for path in conflicts if path not in ticket]
         if product:
             # A product-file conflict is never the runner's to resolve (git.md:42): one Escalation.
@@ -528,7 +532,7 @@ class SyncStagingHandler:
         for story in stories:
             if story.id in candidates:
                 continue
-            paths = spec_paths(tree, story.id)
+            paths = spec_paths(tree, story.id, self._layout)
             if len(paths) != 1:
                 continue
             try:
@@ -546,7 +550,7 @@ class SyncStagingHandler:
         """One status-only `done` commit for one Story on the merge worktree; a spec that cannot be
         read, or that already says `done`, writes nothing for that Story alone."""
         found = self._git.ls_tree(merge, HEAD)
-        paths = spec_paths(found, story_id)
+        paths = spec_paths(found, story_id, self._layout)
         if len(paths) != 1:
             logger.warning(
                 "Story %s holds %d specs in the merged tree; no `done` is written", story_id, len(paths)
@@ -556,7 +560,7 @@ class SyncStagingHandler:
         text = self._git.file_at(merge, HEAD, spec)
         after = None if text is None else done_commit.spec_status_done(text)
         sprint: tuple[str, tuple[str, ...]] | None = None
-        sprint_text = self._git.file_at(merge, HEAD, done_commit.SPRINT_STATUS)
+        sprint_text = self._git.file_at(merge, HEAD, self._layout.sprint_status)
         if sprint_text is not None and done_commit.sprint_has_story(sprint_text, story_id):
             sprint = done_commit.sprint_status_done(sprint_text, story_id)
         if after is None and sprint is None:
@@ -565,7 +569,7 @@ class SyncStagingHandler:
             (merge / spec).write_text(after, encoding="utf-8")
         if sprint is not None:
             sprint_after, _ = sprint
-            (merge / done_commit.SPRINT_STATUS).write_text(sprint_after, encoding="utf-8")
+            (merge / self._layout.sprint_status).write_text(sprint_after, encoding="utf-8")
         before = self._git.ref_sha(merge, HEAD)
         if before is None:
             return
@@ -575,9 +579,11 @@ class SyncStagingHandler:
             self._app_token.identity(),
             done_commit.TRAILER,
         )
-        diff = self._git.diff(merge, before, head, (spec, done_commit.SPRINT_STATUS))
+        diff = self._git.diff(merge, before, head, (spec, self._layout.sprint_status))
         changed = self._git.changed_paths(merge, before, head)
-        if set(changed) - {spec, done_commit.SPRINT_STATUS} or not done_commit.status_lines_only(diff, spec):
+        if set(changed) - {spec, self._layout.sprint_status} or not done_commit.status_lines_only(
+            diff, spec, self._layout.sprint_status
+        ):
             raise FactoryError(
                 ErrorCode.DONE_DIFF_INVALID,
                 f"the `done` commit of Story {story_id} changes more than its status lines",

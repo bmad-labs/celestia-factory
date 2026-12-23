@@ -25,6 +25,7 @@ from celestia.shared.domain.rules.render_settings import (
 )
 from celestia.shared.domain.rules.transcript_path import transcript_path
 from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, BlueprintGlobs, ProductLayout
 from celestia.shared.files.repositories.file_claude_config_repository import FileClaudeConfigRepository
 from celestia.shared.files.repositories.file_session_env_repository import FileSessionEnvRepository
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
@@ -85,6 +86,7 @@ class Launcher:
         lock_error=None,
         registry=None,
         login=None,
+        layout=DEFAULT_LAYOUT,
     ):
         self.home = FactoryHome(tmp_path / "home")
         self.run = FakeRun(self._answer)
@@ -122,6 +124,7 @@ class Launcher:
             now=lambda: NOW,
             new_session_id=lambda: SESSION,
             new_marker=lambda: "n-1",
+            layout=layout,
         )
 
     def _answer(self, argv):
@@ -550,7 +553,7 @@ def test_should_render_the_holdout_and_secrets_deny_rules_when_a_non_validator_s
     # Assert
     settings = json.loads((launcher.home.settings / "po.json").read_text())
     assert settings["permissions"]["deny"] == [
-        *holdout_deny_rules(launcher.home.root),
+        *holdout_deny_rules(launcher.home.root, DEFAULT_LAYOUT.holdouts_folder),
         secrets_deny_rule(launcher.home.root),
         login_deny_rule(launcher.home.root),
     ]
@@ -901,3 +904,30 @@ def test_should_refuse_cf612_and_open_no_pane_when_claude_code_is_not_logged_in(
     assert launcher.run.argvs == []
     # A launch refusal reaches logs, records and an Agent's inbox, so its gate never names the URL.
     assert (gate.calls, gate.revealed) == (1, False)
+
+
+def test_should_name_the_configured_holdouts_in_the_deny_rules_and_env_when_the_layout_moves_them(
+    tmp_path, config
+):
+    # Arrange
+    layout = ProductLayout(
+        planning_artifacts=".ai-artifacts/planning-artifacts",
+        implementation_artifacts=".ai-artifacts/implementation-artifacts",
+        specs=".ai-artifacts/specs",
+        blueprint=BlueprintGlobs(design=("docs/designs/**",)),
+    )
+    launcher = Launcher(tmp_path, config, layout=layout)
+
+    # Act
+    launcher.target.execute(_command(launcher.home))
+
+    # Assert
+    settings = json.loads((launcher.home.settings / "po.json").read_text())
+    root = launcher.home.root
+    assert settings["permissions"]["deny"][:2] == [
+        f"Read(/{root}/work/*/.ai-artifacts/planning-artifacts/holdouts/**)",
+        f"Read(/{root}/work/*/*/.ai-artifacts/planning-artifacts/holdouts/**)",
+    ]
+    environment = json.loads(launcher.home.session_env(SESSION).read_text())
+    assert environment["CELESTIA_HOLDOUTS"] == ".ai-artifacts/planning-artifacts/holdouts"
+    assert json.loads(environment["CELESTIA_BLUEPRINT_DESIGN"]) == ["docs/designs/**"]

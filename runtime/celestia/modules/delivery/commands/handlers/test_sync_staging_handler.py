@@ -36,12 +36,15 @@ from celestia.shared.domain.rules.blueprint_section import section_hash
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.types.github_objects import PullRequestState
 from celestia.shared.domain.types.main_branch import MainBranch
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
 from celestia.shared.files.repositories.json_health_problem_repository import JsonHealthProblemRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
-from celestia.shared.files.repositories.yaml_plan_repository import PLAN_PATH, YamlPlanRepository
+from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
+
+PLAN_PATH = DEFAULT_LAYOUT.plan_index
 
 URL = "https://github.com/acme/shop.git"
 GATE = Path("/home/.celestia/acme-shop/gate")

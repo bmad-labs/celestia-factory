@@ -56,6 +56,11 @@ class WriteGuard:
         self._branch_of = branch_of
         self._scratchpad_root = scratchpad_root
 
+    @property
+    def holdouts(self) -> str:
+        """The layout's holdouts folder, which the read tripwire refuses (AD-10)."""
+        return self._paths.layout.holdouts_folder
+
     def verdict(self, request: CheckToolUseRequest) -> GuardRefusal | None:
         """The first refused path, or None when every path the write names passes."""
         root = request.worktree_root
@@ -88,6 +93,7 @@ class WriteGuard:
                 self._paths.priorities,
                 self._paths.wiki,
                 branch,
+                layout=self._paths.layout,
             ):
                 continue
             self.report(request, RULE_PROTECTED_PATH, path)

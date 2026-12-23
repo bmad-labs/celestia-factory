@@ -20,7 +20,6 @@ BOARD_PROBLEM = "board:sync"
 EPIC_FIELD = "Epic"
 ORDER_FIELD = "Order"
 STATUS_FIELD = "Status"
-STORIES = "stories.yaml"
 UNIT_SEPARATOR = " · "
 _PROJECT_FLOW = "project"
 _MISSING_BOARD = re.compile(

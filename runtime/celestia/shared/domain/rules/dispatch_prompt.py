@@ -12,9 +12,6 @@ from celestia.shared.domain.rules.first_prompt import first_prompt
 
 PROJECT_FLOW = "project"
 QUICK_FLOW = "quick"
-EPICS = ".ai-aftifacts/planning-artifacts/epics.md"
-QUICK_UNIT = ".ai-aftifacts/specs/spec-add-login/SPEC.md"
-SPEC = ".ai-aftifacts/implementation-artifacts/spec-4-3-dispatch-a-fresh-dev-agent.md"
 
 
 def dispatch_prompt(flow: str, story_id: str, spec_path: str | None, unit_path: str) -> str:

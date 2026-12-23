@@ -6,6 +6,7 @@ from celestia.shared.domain.rules.plan_retro import (
     retro_request_id,
     retro_target,
 )
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
 
 EPIC_5 = WorkUnit(
     "epic-5",
@@ -55,7 +56,7 @@ def test_should_name_the_previous_units_retro_document_when_the_plan_lists_one_b
     unit = EPIC_6
 
     # Act
-    before = (previous_unit(unit, UNITS), retro_document(QUICK))
+    before = (previous_unit(unit, UNITS), retro_document(QUICK, DEFAULT_LAYOUT))
 
     # Assert
     assert before == (QUICK, ".ai-aftifacts/specs/spec-reset/RETROSPECTIVE.md")
@@ -66,7 +67,7 @@ def test_should_name_the_previous_projects_retro_pattern_when_the_unit_follows_a
     unit = QUICK
 
     # Act
-    before = (previous_unit(unit, UNITS), retro_document(EPIC_5))
+    before = (previous_unit(unit, UNITS), retro_document(EPIC_5, DEFAULT_LAYOUT))
 
     # Assert
     assert before == (
@@ -139,7 +140,7 @@ def test_should_pick_the_newest_matching_retrospective_file_when_the_tree_holds_
     )
 
     # Act
-    found = retro_file(EPIC_5, paths)
+    found = retro_file(EPIC_5, paths, DEFAULT_LAYOUT)
 
     # Assert
     assert found == ".ai-aftifacts/implementation-artifacts/epic-5-retro-2026-11-06.md"

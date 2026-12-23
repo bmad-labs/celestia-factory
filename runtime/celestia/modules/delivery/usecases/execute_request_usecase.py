@@ -40,9 +40,7 @@ from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import (
-    IMPLEMENTATION_ARTIFACTS,
     PLAN_BRANCH_PREFIX,
-    PLANNING_ARTIFACTS,
     REMOTE_STAGING_BRANCH,
     RETRO_BRANCH_PREFIX,
     STAGING_BRANCH,
@@ -118,9 +116,9 @@ from celestia.shared.domain.rules.plan_change import (
     running_specs,
     stay_refusal,
 )
-from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX, plan_pr_only
+from celestia.shared.domain.rules.plan_pr_only import plan_pr_only
 from celestia.shared.domain.rules.pr_grade import GOLD, SILVER, Grade, pr_grade
-from celestia.shared.domain.rules.protected_path import DM_SPRINT_STATUS, story_pr_offenders
+from celestia.shared.domain.rules.protected_path import story_pr_offenders
 from celestia.shared.domain.rules.quality_contract import CONTRACT_PATH, contract_of, is_test_file
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.retro_pr_only import retro_pr_only, retro_unit
@@ -148,6 +146,7 @@ from celestia.shared.domain.rules.story_worktree import branch_is_ours, story_wo
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import PullRequestState
 from celestia.shared.domain.types.main_branch import MainBranch
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.shared.domain.types.session_verdict import EndReason
 from celestia.utils.error_codes import ErrorCode, Status
 from celestia.utils.factory_error import FactoryError
@@ -285,7 +284,9 @@ class ExecuteRequestUseCase:
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         *,
         main_branch: MainBranch,
+        layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
+        self._layout = layout
         self._github = github
         self._git = git
         self._app_token = app_token
@@ -506,6 +507,7 @@ class ExecuteRequestUseCase:
                 state.head_branch,
                 settings.user_priorities_path,
                 settings.factory_wiki_path,
+                self._layout,
             ),
             changed,
             drifted=drifted,
@@ -786,7 +788,9 @@ class ExecuteRequestUseCase:
         does not read refuses with `PLAN_INVALID`, because a Bronze record would name an unproved cause.
         """
         try:
-            drift = drift_at(self._git, self._plan, self._gate, REMOTE_STAGING_BRANCH)
+            drift = drift_at(
+                self._git, self._plan, self._gate, REMOTE_STAGING_BRANCH, self._layout.plan_index
+            )
         except (FactoryError, OSError) as error:
             logger.warning("Story %s: the Blueprint drift did not read: %r", story_id, error)
             raise FactoryError(ErrorCode.PLAN_INVALID, UNREADABLE) from error
@@ -935,7 +939,7 @@ class ExecuteRequestUseCase:
         """
         pr, sha = request.pr, request.sha
         if state.merged_at is not None:
-            self._epic_restart(request.work_unit or retro_unit(state.head_branch, ()))
+            self._epic_restart(request.work_unit or retro_unit(state.head_branch, (), self._layout))
             self._publish_wiki()
             return self._done(request, submitted, now, already_merged_outcome(pr), merge_key(pr, sha))
         self._check_retro_pr(state)
@@ -986,7 +990,7 @@ class ExecuteRequestUseCase:
         and the sessions would carry their context into the next Epic. That PR is refused before the
         merge, so nothing lands that the edge cannot follow.
         """
-        unit = request.work_unit or retro_unit(state.head_branch, changed)
+        unit = request.work_unit or retro_unit(state.head_branch, changed, self._layout)
         if unit is None:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
@@ -1098,6 +1102,7 @@ class ExecuteRequestUseCase:
                 self._gate,
                 REMOTE_STAGING_BRANCH,
                 now,
+                self._layout.plan_index,
             )
             if drift is not None:
                 reconcile_drift(self._health, drift, now)
@@ -1177,7 +1182,7 @@ class ExecuteRequestUseCase:
         running Story's spec either. A parked or merged Story holds nothing and may change.
         """
         runs = [Run.from_records(records) for records in self._run_states()]
-        touched = running_specs(changed, runs)
+        touched = running_specs(changed, runs, self._layout)
         if touched:
             story_id, path = touched[0]
             raise FactoryError(
@@ -1201,7 +1206,7 @@ class ExecuteRequestUseCase:
 
     def _entries_at(self, ref: str) -> Entries:
         """The plan units and Stories one commit holds; a commit with no plan file holds neither."""
-        return self._plan.entries(self._git.file_at(self._gate, ref, PLAN_INDEX) or "")
+        return self._plan.entries(self._git.file_at(self._gate, ref, self._layout.plan_index) or "")
 
     def _merge_story(self, request: ExecuteRequestRequest, submitted: Record, now: datetime) -> Record:
         """AD-16's Story branch: the PR's shape, the grade at X, the head, then `merging` and the commit.
@@ -1310,10 +1315,12 @@ class ExecuteRequestUseCase:
             head = state.head_sha
             if self._git.ref_sha(self._gate, f"{head}~1") != sha:
                 return False
-            specs = spec_paths(self._git.ls_tree(self._gate, head), story_id)
+            specs = spec_paths(self._git.ls_tree(self._gate, head), story_id, self._layout)
             if len(specs) != 1:
                 return False
-            return done_commit.status_lines_only(self._git.diff(self._gate, sha, head), specs[0])
+            return done_commit.status_lines_only(
+                self._git.diff(self._gate, sha, head), specs[0], self._layout.sprint_status
+            )
         except (FactoryError, OSError) as error:
             logger.warning("PR %s: the head was not read: %r", state.number, error)
             return False
@@ -1578,7 +1585,7 @@ class ExecuteRequestUseCase:
         """
         self._open_worktree(state.head_sha)
         found = self._git.ls_tree(self._approve_worktree, HEAD)
-        specs = spec_paths(found, story_id)
+        specs = spec_paths(found, story_id, self._layout)
         if len(specs) != 1:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
@@ -1602,7 +1609,7 @@ class ExecuteRequestUseCase:
         keys: tuple[str, ...] = ()
         if edited is not None:
             text, keys, _ = edited
-            (self._approve_worktree / done_commit.SPRINT_STATUS).write_text(text, encoding="utf-8")
+            (self._approve_worktree / self._layout.sprint_status).write_text(text, encoding="utf-8")
         head = self._git.commit_all(
             self._approve_worktree,
             done_commit.MESSAGE.format(story_id=story_id),
@@ -1610,21 +1617,24 @@ class ExecuteRequestUseCase:
             done_commit.TRAILER,
         )
         changed = self._git.changed_paths(self._approve_worktree, sha, head)
-        if set(changed) - ({spec} | ({done_commit.SPRINT_STATUS} if edited else set())):
+        if set(changed) - ({spec} | ({self._layout.sprint_status} if edited else set())):
             raise FactoryError(
                 ErrorCode.DONE_DIFF_INVALID,
                 f"the `done` commit of Story {story_id} changes more than its status lines",
             )
         moved = self._git.diff(self._approve_worktree, sha, head, (spec,))
-        if after is not None and not done_commit.done_diff_only(moved, spec, keys):
+        if after is not None and not done_commit.done_diff_only(
+            moved, spec, keys, self._layout.sprint_status
+        ):
             raise FactoryError(
                 ErrorCode.DONE_DIFF_INVALID,
                 f"the `done` commit of Story {story_id} changes more than its status lines",
             )
         if edited is not None and not done_commit.done_diff_only(
-            self._git.diff(self._approve_worktree, edited[2], head, (done_commit.SPRINT_STATUS,)),
+            self._git.diff(self._approve_worktree, edited[2], head, (self._layout.sprint_status,)),
             spec,
             keys,
+            self._layout.sprint_status,
         ):
             raise FactoryError(
                 ErrorCode.DONE_DIFF_INVALID,
@@ -1643,10 +1653,10 @@ class ExecuteRequestUseCase:
         against: `staging` when it holds the file, the graded SHA when the PR carries the first copy. None
         when the PR holds no such file; `CF404` when it holds one with no line for this Story.
         """
-        if done_commit.SPRINT_STATUS not in found:
+        if self._layout.sprint_status not in found:
             return None
-        staged = self._git.file_at(self._approve_worktree, REMOTE_STAGING_BRANCH, done_commit.SPRINT_STATUS)
-        path = self._approve_worktree / done_commit.SPRINT_STATUS
+        staged = self._git.file_at(self._approve_worktree, REMOTE_STAGING_BRANCH, self._layout.sprint_status)
+        path = self._approve_worktree / self._layout.sprint_status
         if staged is None:
             text, base = path.read_text(encoding="utf-8"), sha
         else:
@@ -1654,7 +1664,7 @@ class ExecuteRequestUseCase:
         if not done_commit.sprint_has_story(text, story_id):
             raise FactoryError(
                 ErrorCode.DONE_DIFF_INVALID,
-                f"`{done_commit.SPRINT_STATUS}` holds no line for Story {story_id}; the `done` commit "
+                f"`{self._layout.sprint_status}` holds no line for Story {story_id}; the `done` commit "
                 "cannot move it",
             )
         edited = done_commit.sprint_status_done(text, story_id)
@@ -2209,7 +2219,7 @@ class ExecuteRequestUseCase:
         """
         wiki = self._config.load().factory.factory_wiki_path
         moved = self._git.diff(self._gate, base, REMOTE_STAGING_BRANCH)
-        offender = staging_move_offender(moved, wiki, ticket_tree)
+        offender = staging_move_offender(moved, wiki, ticket_tree, layout=self._layout)
         if offender is None:
             return
         if ticket_tree:
@@ -2234,7 +2244,7 @@ class ExecuteRequestUseCase:
     def _check_paths(self, pr: int, base: str, sha: str) -> tuple[str, ...]:
         """Step 4: every path the PR changes is a Ticket Tree file."""
         changed = self._git.changed_paths(self._gate, base, sha)
-        offender = plan_pr_only(changed, PLANNING_ARTIFACTS, IMPLEMENTATION_ARTIFACTS)
+        offender = plan_pr_only(changed, self._layout)
         if offender is not None:
             raise FactoryError(
                 ErrorCode.PLAN_PATH_REFUSED,
@@ -2247,34 +2257,36 @@ class ExecuteRequestUseCase:
         """AD-23's Retro row: every changed path is a Retro output, with a document the head still holds."""
         changed = self._git.changed_paths(self._gate, base, sha)
         tree = self._git.ls_tree(self._gate, sha)
-        offender = retro_pr_only(changed, tree)
+        offender = retro_pr_only(changed, tree, self._layout)
         if offender is None:
             return changed
-        if offender == DM_SPRINT_STATUS and DM_SPRINT_STATUS not in tree:
+        sprint = self._layout.sprint_status
+        files = self._layout.files
+        keeps = (
+            f"adds or updates at least one retrospective document (`{files.epic_retro}` or "
+            f"`{files.retrospective}`), and carries nothing else. Keep that change out of the Retro PR"
+        )
+        if offender == sprint and sprint not in tree:
             raise FactoryError(
                 ErrorCode.PLAN_PATH_REFUSED,
-                f"PR {pr} changes {offender}; its head drops `{DM_SPRINT_STATUS}`. A Retro PR keeps "
-                "`sprint-status.yaml` when it has one, adds or updates at least one retrospective "
-                "document (`epic-*-retro-*.md` or `RETROSPECTIVE.md`), and carries nothing else. Keep "
-                "that change out of the Retro PR",
+                f"PR {pr} changes {offender}; its head drops `{sprint}`. A Retro PR keeps "
+                f"`{files.sprint_status}` when it has one, {keeps}",
             )
         raise FactoryError(
             ErrorCode.PLAN_PATH_REFUSED,
-            f"PR {pr} changes {offender}; a Retro PR keeps `sprint-status.yaml`, adds or updates at "
-            "least one retrospective document (`epic-*-retro-*.md` or `RETROSPECTIVE.md`), and carries "
-            "nothing else. Keep that change out of the Retro PR",
+            f"PR {pr} changes {offender}; a Retro PR keeps `{files.sprint_status}`, {keeps}",
         )
 
     def _approve(self, state: PullRequestState, work_unit: str, decision: Record) -> tuple[str, str, str]:
         """Step 5: one commit on the PR head that stamps `approved_by` on the unit, pushed by the gate."""
         self._open_worktree(state.head_sha)
-        path = self._approve_worktree / PLAN_INDEX
+        path = self._approve_worktree / self._layout.plan_index
         before = path.read_text(encoding="utf-8")
         after = with_approved_by(before, work_unit, decision.id)
         if after is None:
             raise FactoryError(
                 ErrorCode.GRADE_BLOCKS_MERGE,
-                f"`{PLAN_INDEX}` has no work unit {work_unit}; the Decision Record names a unit this "
+                f"`{self._layout.plan_index}` has no work unit {work_unit}; the Decision Record names a unit this "
                 "plan does not hold",
             )
         path.write_text(after, encoding="utf-8")

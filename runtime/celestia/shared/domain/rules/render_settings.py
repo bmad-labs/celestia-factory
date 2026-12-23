@@ -9,8 +9,6 @@ PINNED = (("disableAllHooks", False), ("crossSessionInbound", "accept"), ("clean
 # The one status line every Role runs, and its refresh; a file without it meters nothing (AD-13).
 STATUS_LINE_COMMAND = "bin/celestia-statusline"
 STATUS_LINE_REFRESH_SECONDS = 30
-# The holdout folder as a worktree holds it (AD-10).
-HOLDOUT_FOLDER = ".ai-aftifacts/planning-artifacts/holdouts"
 # The runner's secrets for the app under test, which only the App Validator sources (AD-22).
 SECRETS_FOLDER = "secrets"
 # The one pending login: its URL is a secret, so every Role's settings deny it (AD-25).
@@ -34,13 +32,17 @@ HOOK_PINS = (
 )
 
 
-def render_settings(template: str, home: Path, marker: str, agent_id: str, role: str) -> dict[str, Any]:
-    """Fill `{{home}}`, `{{marker}}`, `{{agent_id}}` and `{{role}}` of a Role template.
+def render_settings(
+    template: str, home: Path, marker: str, agent_id: str, role: str, holdouts: str
+) -> dict[str, Any]:
+    """Fill `{{home}}`, `{{marker}}`, `{{agent_id}}`, `{{role}}` and `{{holdouts}}` of a Role template.
+
+    `holdouts` is the layout's holdouts folder, relative to a worktree root (AD-10).
 
     Raises ValueError when it is not JSON or holds a placeholder the renderer does not fill, TypeError when
     it is JSON but not an object. An unfilled placeholder would leave the Agent unguarded.
     """
-    values = {"home": str(home), "marker": marker, "agent_id": agent_id, "role": role}
+    values = {"home": str(home), "marker": marker, "agent_id": agent_id, "role": role, "holdouts": holdouts}
     text = template
     for name, value in values.items():
         text = text.replace("{{" + name + "}}", _json_text(value))
@@ -52,13 +54,13 @@ def render_settings(template: str, home: Path, marker: str, agent_id: str, role:
     return document
 
 
-def holdout_deny_rules(home: Path) -> tuple[str, ...]:
-    """The `Read` deny rules that hide the holdout folder in every worktree (AD-10).
+def holdout_deny_rules(home: Path, holdouts: str) -> tuple[str, ...]:
+    """The `Read` deny rules that hide `holdouts`, the layout's folder, in every worktree (AD-10).
 
     One rule per worktree depth, because a settings file is written once and a Lab or Story worktree
     appears after it. The path needs the double slash: Claude Code silently ignores a single one.
     """
-    return tuple(f"Read(/{home}/work/{depth}/{HOLDOUT_FOLDER}/**)" for depth in HOLDOUT_WORKTREE_DEPTHS)
+    return tuple(f"Read(/{home}/work/{depth}/{holdouts}/**)" for depth in HOLDOUT_WORKTREE_DEPTHS)
 
 
 def secrets_deny_rule(home: Path) -> str:

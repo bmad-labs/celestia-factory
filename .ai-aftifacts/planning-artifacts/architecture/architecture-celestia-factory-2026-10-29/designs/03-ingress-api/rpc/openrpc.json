@@ -3324,16 +3324,25 @@
     },
     {
       "name": "control.start",
-      "summary": "Start the Factory on a Blueprint, or resume a stopped one.",
+      "summary": "Start the Factory on the product's Blueprint, or resume a stopped one. The Blueprint check reads the factory.toml [layout] parts in the product checkout and on staging; a blueprint_path replaces the planning folder as the base of the default part globs for this start only.",
       "paramStructure": "by-name",
       "params": [
         {
-          "name": "blueprint_path",
-          "required": true,
+          "name": "product_path",
+          "required": false,
           "schema": {
             "type": "string",
             "minLength": 1,
-            "description": "Initiative folder with intent, PRD, architecture, technical design"
+            "description": "Absolute path of the User's product checkout root; the CLI sends it when it runs inside the repo"
+          }
+        },
+        {
+          "name": "blueprint_path",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional absolute Blueprint folder for this start's check; without it the check reads [layout]"
           }
         },
         {

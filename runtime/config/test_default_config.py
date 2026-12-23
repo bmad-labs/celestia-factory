@@ -1,9 +1,11 @@
 import json
 import re
 import tomllib
+from dataclasses import asdict, fields
 from pathlib import Path
 
 import pytest
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, BlueprintGlobs
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG = REPO_ROOT / "runtime" / "config"
@@ -36,6 +38,14 @@ OPTIONAL_DEFAULTS = {
     "open_browser": True,
     "allow_main_merge": False,
     "allow_production_deploy": False,
+    "layout": {
+        "planning_artifacts": DEFAULT_LAYOUT.planning_artifacts,
+        "implementation_artifacts": DEFAULT_LAYOUT.implementation_artifacts,
+        "specs": DEFAULT_LAYOUT.specs,
+        "holdouts": "",
+        "blueprint": {part.name: [] for part in fields(BlueprintGlobs)},
+        "files": asdict(DEFAULT_LAYOUT.files),
+    },
 }
 # configuration.md Profile table column → Role skill names.
 PROFILE_COLUMNS = {
@@ -248,13 +258,14 @@ def test_should_end_every_measured_command_in_its_number_producer_when_a_preset_
 
 # A `npx jscpd .` run scans every folder, so tool folders and their duplicates count against the product
 # (R15: a clean product read 6.77 %). The preset passes the ignore list instead, so a product needs no file.
+# The installer writes the BMAD output folder over `__OUTPUT_FOLDER__`.
 JSCPD_IGNORED_FOLDERS = {
     "**/.venv/**",
     "**/venv/**",
     "**/.claude/**",
     "**/.factory-runtime/**",
     "**/_bmad/**",
-    "**/.ai-aftifacts/**",
+    "**/__OUTPUT_FOLDER__/**",
     "**/node_modules/**",
     "**/vendor/**",
     "**/__pycache__/**",

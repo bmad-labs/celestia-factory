@@ -9,16 +9,16 @@ a mode change is refused.
 import pytest
 
 from celestia.shared.domain.rules.done_commit import (
-    SPRINT_STATUS,
     done_diff_only,
     spec_status_done,
     sprint_has_story,
     sprint_status_done,
     status_lines_only,
 )
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, LayoutFiles, ProductLayout
 
 SPEC = ".ai-aftifacts/implementation-artifacts/spec-5-7-gold-prs.md"
-SPRINT = SPRINT_STATUS
+SPRINT = DEFAULT_LAYOUT.sprint_status
 STORY = "5-7"
 
 
@@ -228,7 +228,7 @@ def test_should_answer_whether_the_diff_moves_only_the_named_lines(name, diff, k
     given, wanted = diff, keys
 
     # Act
-    answer = done_diff_only(given, SPEC, wanted)
+    answer = done_diff_only(given, SPEC, wanted, SPRINT)
 
     # Assert
     assert answer is expected, name
@@ -239,7 +239,7 @@ def test_should_refuse_a_rename_when_the_diff_shows_no_content():
     diff = f"diff --git a/{SPEC} b/{SPEC}\nsimilarity index 100%\nrename from {SPEC}\nrename to {SPEC}\n"
 
     # Act
-    answer = done_diff_only(diff, SPEC, ())
+    answer = done_diff_only(diff, SPEC, (), SPRINT)
 
     # Assert
     assert answer is False
@@ -250,7 +250,7 @@ def test_should_refuse_a_mode_change_when_the_diff_shows_no_content():
     diff = f"diff --git a/{SPEC} b/{SPEC}\nold mode 100644\nnew mode 100755\n"
 
     # Act
-    answer = done_diff_only(diff, SPEC, ())
+    answer = done_diff_only(diff, SPEC, (), SPRINT)
 
     # Assert
     assert answer is False
@@ -283,7 +283,7 @@ def test_should_accept_any_done_key_when_the_diff_is_read_without_a_key_list():
     )
 
     # Act
-    answer = status_lines_only(diff, SPEC)
+    answer = status_lines_only(diff, SPEC, SPRINT)
 
     # Assert
     assert answer is True
@@ -294,7 +294,33 @@ def test_should_refuse_a_third_path_when_the_diff_is_read_without_a_key_list():
     diff = _diff(SPEC, "status: 'in-review'", "status: 'done'") + _diff("src/stray.py", None, "STRAY = True")
 
     # Act
-    answer = status_lines_only(diff, SPEC)
+    answer = status_lines_only(diff, SPEC, SPRINT)
 
     # Assert
     assert answer is False
+
+
+# A product that keeps its implementation records in `plan`, its quick specs three folders deep, and other BMAD
+# file names.
+RENAMED = ProductLayout(
+    implementation_artifacts="plan",
+    specs="docs/work/specs",
+    files=LayoutFiles(story_spec_prefix="story-", stories_folder="tasks"),
+)
+
+
+def test_should_accept_the_renamed_sprint_status_when_the_layout_moves_the_records():
+    # Arrange
+    spec, sprint = "plan/story-5-7-gold-prs.md", RENAMED.sprint_status
+    diff = _diff(spec, "status: 'in-review'", "status: 'done'") + _diff(
+        sprint, "  5-7-gold-prs: review", "  5-7-gold-prs: done"
+    )
+
+    # Act
+    answers = (
+        done_diff_only(diff, spec, ("5-7-gold-prs",), sprint),
+        done_diff_only(diff, spec, ("5-7-gold-prs",), SPRINT),
+    )
+
+    # Assert
+    assert answers == (True, False)

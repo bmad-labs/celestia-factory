@@ -39,6 +39,7 @@ from celestia.shared.domain.rules.tmux_tabs import tab_of
 from celestia.shared.domain.rules.transcript_path import transcript_path
 from celestia.shared.domain.types.agent_status import AgentStatus
 from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.shared.domain.types.session_launch import SessionLaunch
 from celestia.shared.domain.types.tmux_window import TmuxWindow
 from celestia.shared.files.repositories.factory_files import replace_file
@@ -86,7 +87,9 @@ class LaunchSessionHandler:
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         new_session_id: Callable[[], str] = lambda: str(uuid.uuid4()),
         new_marker: Callable[[], str] = _new_marker,
+        layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
+        self._layout = layout
         self._config = config
         self._login = login
         self._claude = claude
@@ -125,7 +128,8 @@ class LaunchSessionHandler:
         deployed = self._runtime()
         marker = self._new_marker()
         settings_repository = self._settings(deployed)
-        settings = self._render_settings(command, marker, provider, settings_repository)
+        holdouts = self._layout.holdouts_folder
+        settings = self._render_settings(command, marker, provider, settings_repository, holdouts)
         self._claude_config.link_user_skills()
         self._claude_config.trust([command.cwd])
         launch = SessionLaunch(
@@ -138,7 +142,12 @@ class LaunchSessionHandler:
             command.first_prompt,
         )
         environment = session_environment(
-            self._login_env.environment(), self._home.root, command.agent_id, command.role, command.cwd
+            self._login_env.environment(),
+            self._home.root,
+            command.agent_id,
+            command.role,
+            command.cwd,
+            self._layout,
         )
         env_file = self._session_env.write(session_id, environment)
         argv = [
@@ -327,14 +336,17 @@ class LaunchSessionHandler:
         marker: str,
         provider: ClaudeProvider,
         settings_repository: SettingsRepository,
+        holdouts: str,
     ) -> dict:
         try:
             template = settings_repository.template(command.role)
-            settings = render_settings(template, self._home.root, marker, command.agent_id, str(command.role))
+            settings = render_settings(
+                template, self._home.root, marker, command.agent_id, str(command.role), holdouts
+            )
         except (ValueError, TypeError) as error:
             raise FactoryError(ErrorCode.CONFIG_INVALID, f"settings/{command.role}.json: {error}") from None
         broken = broken_pins(
-            settings, marker, (*self._holdout_deny(command.role), login_deny_rule(self._home.root))
+            settings, marker, (*self._holdout_deny(command.role, holdouts), login_deny_rule(self._home.root))
         )
         if broken:
             raise FactoryError(ErrorCode.CONFIG_INVALID, f"settings/{command.role}.json: {'; '.join(broken)}")
@@ -352,9 +364,9 @@ class LaunchSessionHandler:
             settings["apiKeyHelper"] = provider.key_helper
         return settings
 
-    def _holdout_deny(self, role: Role) -> tuple[str, ...]:
+    def _holdout_deny(self, role: Role, holdouts: str) -> tuple[str, ...]:
         """AD-10: every Role but the App Validator hides the holdout folder from the `Read` tool."""
-        return () if role is Role.VALIDATOR else holdout_deny_rules(self._home.root)
+        return () if role is Role.VALIDATOR else holdout_deny_rules(self._home.root, holdouts)
 
     def _key_helper(self, key_name: str) -> Path:
         """Write the script Claude Code calls for the inherited key; it holds no secret itself."""

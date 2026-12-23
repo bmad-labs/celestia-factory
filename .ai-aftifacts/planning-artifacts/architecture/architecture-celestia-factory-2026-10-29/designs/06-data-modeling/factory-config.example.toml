@@ -19,3 +19,16 @@ factory_wiki_path = "docs/wiki/"              # where the Factory Wiki is publis
 open_iterm_on_start = true                    # D26: celestia start opens the iTerm2 view (tmux -CC); default true
 allow_main_merge = false                      # [POST-MVP] AD-24; the MVP refuses true
 allow_production_deploy = false               # [POST-MVP] AD-24; the MVP refuses true
+
+# The product layout (configuration.md). Every path is relative to the repo root; absent keys keep the defaults.
+[layout]
+planning_artifacts = ".ai-artifacts/planning-artifacts"    # default .ai-aftifacts/planning-artifacts
+implementation_artifacts = ".ai-artifacts/implementation-artifacts"
+specs = ".ai-artifacts/specs"
+holdouts = ""                                 # "" = <planning_artifacts>/holdouts
+
+[layout.blueprint]
+design = ["docs/designs/**"]                  # a part outside the planning folder; empty lists take the defaults
+
+[layout.files]
+epics = "epics.md"                            # one path segment; epic_context and epic_retro need a * for the Epic number

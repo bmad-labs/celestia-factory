@@ -12,8 +12,10 @@ from celestia.shared.domain.rules.render_settings import (
     render_settings,
     secrets_deny_rule,
 )
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
 
 HOME = Path('/Users/u/.celestia/a"b')
+HOLDOUTS = DEFAULT_LAYOUT.holdouts_folder
 TEMPLATES = Path(__file__).resolve().parents[4] / "settings"
 GOOD = {
     "disableAllHooks": False,
@@ -83,7 +85,7 @@ def test_should_fill_every_placeholder_as_json_text_when_the_template_is_rendere
     )
 
     # Act
-    result = render_settings(template, HOME, "n-1", "lab-1-dev", "dev")
+    result = render_settings(template, HOME, "n-1", "lab-1-dev", "dev", HOLDOUTS)
 
     # Assert
     assert result == {
@@ -98,7 +100,7 @@ def test_should_raise_when_the_template_is_not_a_json_object(template, error):
     home = HOME
 
     # Act
-    act = lambda: render_settings(template, home, "n-1", "po", "po")
+    act = lambda: render_settings(template, home, "n-1", "po", "po", HOLDOUTS)
 
     # Assert
     with pytest.raises(error):
@@ -168,10 +170,10 @@ def test_should_name_every_missing_hook_when_a_rendered_file_has_no_working_hook
 
 def test_should_refuse_a_template_that_holds_a_placeholder_the_renderer_does_not_fill():
     # Arrange
-    template = '{"permissions": {"deny": ["Read({{holdouts}}/**)"]}}'
+    template = '{"permissions": {"deny": ["Read({{repo}}/**)"]}}'
 
     # Act
-    act = lambda: render_settings(template, HOME, "n-1", "po", "po")
+    act = lambda: render_settings(template, HOME, "n-1", "po", "po", HOLDOUTS)
 
     # Assert
     with pytest.raises(ValueError) as raised:
@@ -198,7 +200,7 @@ def test_should_render_the_agent_identity_and_keep_every_pin_when_a_shipped_temp
     lab_read = f"Read(/{HOME}/work/lab-*/**)"
 
     # Act
-    result = render_settings(template, HOME, "n-1", str(role), str(role))
+    result = render_settings(template, HOME, "n-1", str(role), str(role), HOLDOUTS)
 
     # Assert
     assert (result["env"]["FACTORY_AGENT_ID"], result["env"]["FACTORY_ROLE"]) == (str(role), str(role))
@@ -212,7 +214,7 @@ def test_should_name_the_two_worktree_depths_when_the_holdout_rules_are_rendered
     home = HOME
 
     # Act
-    rules = holdout_deny_rules(home)
+    rules = holdout_deny_rules(home, HOLDOUTS)
 
     # Assert
     assert rules == (
@@ -225,10 +227,10 @@ def test_should_name_the_two_worktree_depths_when_the_holdout_rules_are_rendered
 def test_should_carry_the_holdout_and_secrets_deny_rules_when_a_non_validator_template_is_rendered(role):
     # Arrange
     template = (TEMPLATES / f"{role}.json").read_text()
-    required = (*holdout_deny_rules(HOME), secrets_deny_rule(HOME), login_deny_rule(HOME))
+    required = (*holdout_deny_rules(HOME, HOLDOUTS), secrets_deny_rule(HOME), login_deny_rule(HOME))
 
     # Act
-    result = render_settings(template, HOME, "n-1", str(role), str(role))
+    result = render_settings(template, HOME, "n-1", str(role), str(role), HOLDOUTS)
 
     # Assert
     assert result["permissions"]["deny"] == list(required)
@@ -240,7 +242,7 @@ def test_should_hide_only_the_pending_login_when_the_validator_template_is_rende
     template = (TEMPLATES / "validator.json").read_text()
 
     # Act
-    result = render_settings(template, HOME, "n-1", "validator", "validator")
+    result = render_settings(template, HOME, "n-1", "validator", "validator", HOLDOUTS)
 
     # Assert
     assert result["permissions"]["deny"] == [login_deny_rule(HOME)]
@@ -298,7 +300,7 @@ def test_should_match_the_pane_question_in_every_shipped_template_when_the_guard
     template = (TEMPLATES / f"{role}.json").read_text()
 
     # Act
-    result = render_settings(template, HOME, "n-1", str(role), str(role))
+    result = render_settings(template, HOME, "n-1", str(role), str(role), HOLDOUTS)
 
     # Assert
     [pretool] = result["hooks"]["PreToolUse"]
@@ -313,7 +315,7 @@ def test_should_register_the_guards_and_the_doorbell_with_their_timeouts_when_a_
     template = (TEMPLATES / f"{role}.json").read_text()
 
     # Act
-    result = render_settings(template, HOME, "n-1", str(role), str(role))
+    result = render_settings(template, HOME, "n-1", str(role), str(role), HOLDOUTS)
 
     # Assert
     assert result["hooks"] == {
@@ -428,7 +430,7 @@ def test_should_hide_the_commit_trailer_when_any_role_settings_file_renders(temp
     text = template.read_text()
 
     # Act
-    result = render_settings(text, HOME, "n-1", template.stem, template.stem)
+    result = render_settings(text, HOME, "n-1", template.stem, template.stem, HOLDOUTS)
 
     # Assert
     assert result["attribution"] == {"commit": "", "pr": "", "sessionUrl": False}
@@ -440,7 +442,7 @@ def test_should_disable_the_feedback_survey_when_any_role_settings_render(templa
     text = template.read_text()
 
     # Act
-    result = render_settings(text, HOME, "n-1", template.stem, template.stem)
+    result = render_settings(text, HOME, "n-1", template.stem, template.stem, HOLDOUTS)
 
     # Assert
     assert result["env"]["CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY"] == "1"
@@ -452,7 +454,7 @@ def test_should_hold_a_permission_request_hook_when_any_role_settings_render(rol
     template = (TEMPLATES / f"{role}.json").read_text()
 
     # Act
-    result = render_settings(template, HOME, "n-1", str(role), str(role))
+    result = render_settings(template, HOME, "n-1", str(role), str(role), HOLDOUTS)
 
     # Assert
     assert result["hooks"]["PermissionRequest"] == [
@@ -536,7 +538,7 @@ def test_should_name_the_status_line_and_its_refresh_when_a_shipped_template_is_
     template = (TEMPLATES / f"{role}.json").read_text()
 
     # Act
-    result = render_settings(template, HOME, "n-1", str(role), str(role))
+    result = render_settings(template, HOME, "n-1", str(role), str(role), HOLDOUTS)
 
     # Assert
     assert result["statusLine"] == {
@@ -568,3 +570,19 @@ def test_should_hide_the_commit_trailer_when_a_design_settings_file_is_read(name
 
     # Assert
     assert settings["attribution"] == {"commit": "", "pr": "", "sessionUrl": False}
+
+
+def test_should_name_the_configured_folder_when_the_layout_moves_the_holdouts():
+    # Arrange
+    holdouts = ".ai-artifacts/planning-artifacts/holdouts"
+    template = (TEMPLATES / "po.json").read_text()
+
+    # Act
+    result = render_settings(template, HOME, "n-1", "po", "po", holdouts)
+
+    # Assert
+    assert result["permissions"]["deny"][:2] == [
+        f"Read(/{HOME}/work/*/{holdouts}/**)",
+        f"Read(/{HOME}/work/*/*/{holdouts}/**)",
+    ]
+    assert list(holdout_deny_rules(HOME, holdouts)) == result["permissions"]["deny"][:2]

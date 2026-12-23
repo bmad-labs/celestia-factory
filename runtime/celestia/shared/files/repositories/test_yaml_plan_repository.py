@@ -4,9 +4,12 @@ from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.domain.entities.story import BlueprintRef, Story
 from celestia.shared.domain.entities.work_unit import WorkUnit
-from celestia.shared.files.repositories.yaml_plan_repository import PLAN_PATH, YamlPlanRepository
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, BlueprintGlobs, ProductLayout
+from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
+
+PLAN_PATH = DEFAULT_LAYOUT.plan_index
 
 SHA = "9f2c1b7e4a6d8c0b3e5f7a9c1d3e5f7a9b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e"
 PRD = ".ai-aftifacts/planning-artifacts/prds/prd.md"
@@ -591,3 +594,83 @@ def test_should_name_the_shipped_schema_and_answer_cf610_when_the_schema_is_not_
         act()
     assert raised.value.error_code is ErrorCode.PLAN_INVALID
     assert str(schemas / "06-data-modeling" / "factory-plan.schema.json") in raised.value.message
+
+
+def test_should_refuse_cf610_naming_the_story_when_a_blueprint_ref_is_outside_the_blueprint_globs(tmp_path):
+    # Arrange
+    _write(tmp_path, PLAN.replace(f"doc: {PRD}", "doc: .ai-aftifacts/planning-artifacts/epics.md", 1))
+    target = _target(tmp_path)
+
+    # Act
+    act = target.stories
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.PLAN_INVALID
+    assert (
+        "Story 1-1 blueprint_refs doc .ai-aftifacts/planning-artifacts/epics.md is not a Blueprint file"
+        in (raised.value.message)
+    )
+
+
+def test_should_accept_a_ref_to_the_configured_design_folder_when_the_layout_moves_it(tmp_path):
+    # Arrange
+    layout = ProductLayout(blueprint=BlueprintGlobs(design=("docs/designs/**",)))
+    path = _write(tmp_path, PLAN.replace(f"doc: {PRD}", "doc: docs/designs/login.md", 1))
+    target = YamlPlanRepository(tmp_path, PyYamlParser(), JsonschemaValidator(), layout)
+
+    # Act
+    stories = target.stories()
+
+    # Assert
+    assert stories[0].blueprint_refs[0].doc == "docs/designs/login.md"
+    assert path == tmp_path / layout.plan_index
+
+
+def test_should_read_the_plan_from_the_configured_folder_when_the_layout_moves_it(tmp_path):
+    # Arrange
+    layout = ProductLayout(implementation_artifacts=".ai-artifacts/implementation-artifacts")
+    path = tmp_path / ".ai-artifacts/implementation-artifacts/factory-plan.yaml"
+    path.parent.mkdir(parents=True)
+    path.write_text(PLAN, encoding="utf-8")
+    target = YamlPlanRepository(tmp_path, PyYamlParser(), JsonschemaValidator(), layout)
+
+    # Act
+    units = target.work_units()
+
+    # Assert
+    assert [unit.id for unit in units] == ["epic-1", "spec-reset"]
+
+
+@pytest.mark.parametrize(
+    "doc",
+    [
+        ".ai-aftifacts/planning-artifacts/prds/../prds/prd.md",
+        "src/../.ai-aftifacts/planning-artifacts/prds/prd.md",
+    ],
+)
+def test_should_refuse_cf610_when_a_blueprint_ref_holds_a_parent_segment(tmp_path, doc):
+    # Arrange
+    _write(tmp_path, PLAN.replace(f"doc: {PRD}", f"doc: {doc}", 1))
+    target = _target(tmp_path)
+
+    # Act
+    act = target.stories
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.PLAN_INVALID
+
+
+def test_should_accept_a_ref_in_another_letter_case_when_the_guard_folds_case(tmp_path):
+    # Arrange
+    _write(tmp_path, PLAN.replace(f"doc: {PRD}", "doc: .ai-aftifacts/planning-artifacts/PRDs/prd.md", 1))
+    target = _target(tmp_path)
+
+    # Act
+    stories = target.stories()
+
+    # Assert
+    assert stories[0].blueprint_refs[0].doc == ".ai-aftifacts/planning-artifacts/PRDs/prd.md"

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.types.product_layout import ProductLayout
 
 STATE_CHANGED = "run.state-changed"
 BUILD_RESULT = "run.build-result"
@@ -20,9 +21,6 @@ BLOCKED = "blocked"
 DONE = "done"
 # A turn that ends here is a background subagent still building: it has no build result to report (AC4).
 PRE_BUILD_STATUSES = ("draft", "ready-for-dev", "in-progress")
-# AD-6 `:228`: a Story PR carries only that Story's own spec, and never one of these four paths.
-PLAN_FILE = "factory-plan.yaml"
-TICKET_TREE = ("sprint-status.yaml", "epics.md", "epic-*-context.md", PLAN_FILE)
 # AD-6 `:237`: the evidence a Lab run leaves behind, which never enters a Story PR.
 EVIDENCE = ("bmad-build-auto-result-*.md", "*.patch")
 # The schema requires a full commit SHA, and a run can end with none: `git`'s null object id says
@@ -132,6 +130,7 @@ def build_outcome(
     spec_paths: tuple[str, ...],
     story_id: str,
     dev_live: bool,
+    layout: ProductLayout,
 ) -> BuildOutcome | None:
     """The result these facts give, or None when the turn did nothing a build result describes.
 
@@ -164,7 +163,7 @@ def build_outcome(
     if len(spec_paths) > 1:
         found = ", ".join(spec_paths)
         return BuildOutcome(BLOCKED, f"Story {story_id} has more than one spec file, {found}; keep one")
-    ticket = next((path for path in changed if _ticket_tree(path)), None)
+    ticket = next((path for path in changed if _ticket_tree(path, layout)), None)
     if ticket is not None:
         return BuildOutcome(
             BLOCKED,
@@ -179,10 +178,17 @@ def build_outcome(
     return BuildOutcome(IN_REVIEW)
 
 
-def _ticket_tree(path: str) -> bool:
-    """True for one of AD-6's four Ticket Tree files, whichever folder the branch changes it in."""
+def _ticket_tree(path: str, layout: ProductLayout) -> bool:
+    """True for one of AD-6's four Ticket Tree files, whichever folder the branch changes it in.
+
+    AD-6 `:228`: a Story PR carries only that Story's own spec, and never one of these four.
+    """
+    files = layout.files
     name = Path(path).name
-    return any(fnmatch.fnmatch(name, pattern) for pattern in TICKET_TREE)
+    return any(
+        fnmatch.fnmatch(name, pattern)
+        for pattern in (files.sprint_status, files.epics, files.epic_context, files.factory_plan)
+    )
 
 
 def _evidence(path: str) -> bool:

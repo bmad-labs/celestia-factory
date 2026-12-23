@@ -16,7 +16,6 @@ from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
-from celestia.shared.domain.constants.branches import IMPLEMENTATION_ARTIFACTS
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run, RunMoveRefused
 from celestia.shared.domain.entities.session import Session
@@ -50,14 +49,13 @@ from celestia.shared.domain.rules.setup_worktree import (
     recorded_worktree_branch,
 )
 from celestia.shared.domain.rules.story_spec import (
-    PROJECT_SPECS,
-    QUICK_SPECS,
     spec_folder_hint,
     spec_paths,
     spec_status,
 )
 from celestia.shared.domain.rules.story_worktree import branch_is_ours, story_worktree
 from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -126,7 +124,9 @@ class ReadBuildResultUseCase:
         clock: ClockApi,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         snapshots: SnapshotRepository | None = None,
+        layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
+        self._layout = layout
         self._records = records
         self._registry = registry
         self._git = git
@@ -473,7 +473,7 @@ class ReadBuildResultUseCase:
             else self._committed_specs(worktree, head, story_id)
         )
         paths = tuple(path for path, _ in specs)
-        spec_path = paths[0] if paths else spec_folder_hint(story_id)
+        spec_path = paths[0] if paths else spec_folder_hint(story_id, self._layout)
         outcome = build_outcome(
             spec_status(specs[0][1]) if specs else None,
             head,
@@ -484,6 +484,7 @@ class ReadBuildResultUseCase:
             paths,
             story_id,
             live,
+            self._layout,
         )
         if outcome is None:
             # A turn that ended before a verdict leaves no wait behind (G3).
@@ -666,7 +667,7 @@ class ReadBuildResultUseCase:
         if head is None:
             return ()
         found = []
-        for path in spec_paths(self._git.ls_tree(worktree, head), story_id):
+        for path in spec_paths(self._git.ls_tree(worktree, head), story_id, self._layout):
             text = self._git.file_at(worktree, head, path)
             if text is not None:
                 found.append((path, text))
@@ -696,7 +697,7 @@ class ReadBuildResultUseCase:
         its PR carries the spec (`_committed_specs`).
         """
         found = []
-        for folder in (QUICK_SPECS, PROJECT_SPECS):
+        for folder in (self._layout.specs, self._layout.implementation_artifacts):
             root = worktree / folder
             if not root.is_dir():
                 continue
@@ -704,12 +705,13 @@ class ReadBuildResultUseCase:
                 path.relative_to(worktree).as_posix() for path in root.rglob("*.md") if path.is_file()
             )
         return tuple(
-            (path, (worktree / path).read_text(encoding="utf-8")) for path in spec_paths(found, story_id)
+            (path, (worktree / path).read_text(encoding="utf-8"))
+            for path in spec_paths(found, story_id, self._layout)
         )
 
     def _keep_evidence(self, worktree: Path, story_id: str) -> list[str]:
         """Move the run's own result file and saved patches out of the worktree, before the PR exists."""
-        folder = worktree / IMPLEMENTATION_ARTIFACTS
+        folder = worktree / self._layout.implementation_artifacts
         if not folder.is_dir():
             return []
         target = self._home.factory_root / RUNS / story_id

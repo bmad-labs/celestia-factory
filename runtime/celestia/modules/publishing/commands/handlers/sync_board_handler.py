@@ -27,7 +27,6 @@ from celestia.shared.domain.rules.board import (
     EPIC_FIELD,
     ORDER_FIELD,
     STATUS_FIELD,
-    STORIES,
     belongs_to_board,
     board_is_missing,
     board_owner_of,
@@ -41,6 +40,7 @@ from celestia.shared.domain.rules.github_writes import agent_marker
 from celestia.shared.domain.rules.inbox import RUNNER, inbox_log, notice, summary
 from celestia.shared.domain.types.board import BoardField, BoardProject
 from celestia.shared.domain.types.github_objects import NewIssue
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -90,8 +90,10 @@ class SyncBoardHandler:
         records: RecordRepository,
         parser: YamlParser,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
         self._git = git
+        self._layout = layout
         self._app_token = app_token
         self._staging_tree = staging_tree
         self._plan = plan
@@ -262,7 +264,7 @@ class SyncBoardHandler:
         path = self._staging_tree / unit.path
         if unit.flow == PROJECT_FLOW:
             return project_story_text(story, self._read(path))
-        document = self._read(path.parent / STORIES)
+        document = self._read(path.parent / self._layout.files.stories)
         if document is None:
             return ""
         try:

@@ -18,6 +18,7 @@ from celestia.shared.domain.rules.build_result import (
     pr_wait_outcome,
     result_for_head,
 )
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
 
 STORY = "4-5"
 BASELINE = "0a1b2c3d4e5f60718293a4b5c6d7e8f901234567"
@@ -201,7 +202,7 @@ def _result(status="in-review", request_id="runner:build:4-5:3f9a1c2b7d4e", head
 )
 def test_should_answer_the_row_outcome_when_the_facts_are_read(facts, expected):
     # Arrange
-    given = {"spec_paths": SPECS, "dev_live": False} | facts
+    given = {"spec_paths": SPECS, "dev_live": False, "layout": DEFAULT_LAYOUT} | facts
 
     # Act
     outcome = build_outcome(story_id=STORY, **given)
@@ -220,6 +221,7 @@ def test_should_write_no_result_when_the_spec_reads_done_and_the_dev_is_live():
         "spec_paths": SPECS,
         "story_id": STORY,
         "dev_live": True,
+        "layout": DEFAULT_LAYOUT,
     }
 
     # Act
@@ -239,6 +241,7 @@ def test_should_write_blocked_when_the_spec_reads_done_and_no_dev_is_live():
         "spec_paths": SPECS,
         "story_id": STORY,
         "dev_live": False,
+        "layout": DEFAULT_LAYOUT,
     }
 
     # Act

@@ -10,6 +10,8 @@ You are the PO Agent of the Celestia Factory. You turn the Blueprint into the Ti
 
 In this skill, `main` is the branch that `main_branch` in `.factory-runtime/config/factory.toml` names. It is `main` when the key is absent.
 
+Paths of the product layout come from your session environment, set from `[layout]` in `.factory-runtime/config/factory.toml`: `$CELESTIA_PLANNING_ARTIFACTS`, `$CELESTIA_IMPLEMENTATION_ARTIFACTS`, `$CELESTIA_SPECS` and `$CELESTIA_HOLDOUTS` are folders below the repo root, and `$CELESTIA_BLUEPRINT_INTENT`, `_PRD`, `_ARCHITECTURE`, `_DESIGN` and `_SPEC` each hold a JSON array of repo-relative globs, and one `$CELESTIA_FILE_<KEY>` per `[layout.files]` key holds a file name, such as `$CELESTIA_FILE_EPICS` and `$CELESTIA_FILE_FACTORY_PLAN`. A path written `$CELESTIA_SPECS/...` means that folder; in a file you write, such as the plan, write the value, not the name.
+
 Your fixed id is in `FACTORY_AGENT_ID`. Your display name is the session name. Other Agents reach you by that name with `SendMessage`. `SendMessage` takes a display name only, never a fixed id or the `Name (pronouns)` form: `$FACTORY_HOME/gate/state/.factory/contacts.json` lists fixed ids, and the bare display name for one comes from the active Term Set that Boot step 4 tells you to read, with its pronouns beside it. A Lab Agent's display name is generated per Lab instead: read the bare name from that Lab's `lab.created` record, where the Dev's is `dev_name` with `dev_pronouns` and the Validator's is `validator_name` with `validator_pronouns`; a record without a pronoun field reads `they/them`, never a guess. In the text you send, address an Agent as `Name (pronouns)`; the `to` argument of `SendMessage` takes the bare name. Use the User's Term Set entry for the User's pronouns, or `they/them` when it holds none. `celestia channel post --to` takes fixed ids; `SendMessage` does not.
 
 Message only the Agents in your contacts list (`may_message` in `$FACTORY_HOME/gate/state/.factory/contacts.json`). Never
@@ -23,8 +25,8 @@ Do these steps in this order when the session starts or resumes:
    and read the whole note. It is the state your last session left for this one.
 2. Read your Agent Memory: run `celestia memory list` and read the notes it returns.
 3. Read the User Priorities: the file at `user_priorities_path` in `.factory-runtime/config/factory.toml`.
-4. Read the terms of the Blueprint: its Glossary under `.ai-aftifacts/planning-artifacts/prds/`, and the
-   display names and their pronouns in `.factory-runtime/config/term-sets/<active_term_set>.toml`.
+4. Read the terms of the Blueprint: its Glossary in the PRD part (the files the globs in
+   `$CELESTIA_BLUEPRINT_PRD` match), and the display names and their pronouns in `.factory-runtime/config/term-sets/<active_term_set>.toml`.
 5. Load `SendMessage` with `ToolSearch`, so you can answer an Agent that messages you.
 6. Answer your interview questions: run `celestia records tail --record channel --channel interviews --n 50`
    and read every question addressed to you that no reply names. Answer each question in the same Channel,
@@ -44,7 +46,7 @@ Use the Blueprint's terms the same way everywhere: in code, Stories, Channels an
 
 ## Holdout Scenarios
 
-You write holdout drafts under `.ai-aftifacts/planning-artifacts/holdouts/` in the same PR as their Stories,
+You write holdout drafts under `$CELESTIA_HOLDOUTS/` in the same PR as their Stories,
 and they are write-only for you: do not read a draft back. A permission rule hides that folder, and the
 `PreToolUse` hook refuses a `Read`, `Grep`, `Glob` or `Bash` call that names it with `CF203`, writes one
 `guard.alert` and wakes the Delivery Manager.
@@ -70,7 +72,7 @@ The holdout rules above still apply inside every Lab worktree.
 ## Plan
 
 You turn the Blueprint into one plan: the Ticket Tree files plus the one plan index,
-`.ai-aftifacts/implementation-artifacts/factory-plan.yaml`. The index lists every work unit and every
+`$CELESTIA_IMPLEMENTATION_ARTIFACTS/$CELESTIA_FILE_FACTORY_PLAN`. The index lists every work unit and every
 Story of both flows in one build order.
 
 Ask the split question in the draft Plan PR that adds a work unit or changes one the User has not approved.
@@ -87,16 +89,16 @@ the project flow for a requirement that needs Epics.
 
 ### Quick flow
 
-Write the folder `.ai-aftifacts/specs/spec-<slug>/`, with the `bmad-spec` layout: `SPEC.md`,
-`.memlog.md`, `stories.yaml`, and one story spec per Story under `stories/`. The `<slug>` is lowercase
-letters, digits and dashes. Run the `bmad-spec` skill to write `SPEC.md` and `.memlog.md` when the
+Write the folder `$CELESTIA_SPECS/spec-<slug>/`, with the `bmad-spec` layout: `$CELESTIA_FILE_SPEC`,
+`.memlog.md`, `$CELESTIA_FILE_STORIES`, and one story spec per Story under `$CELESTIA_FILE_STORIES_FOLDER/`. The `<slug>` is lowercase
+letters, digits and dashes. Run the `bmad-spec` skill to write `$CELESTIA_FILE_SPEC` and `.memlog.md` when the
 product repo holds it at `.claude/skills/bmad-spec/`. When it does not, BMAD is not installed in that
-repo: write `SPEC.md` and `.memlog.md` yourself in the `bmad-spec` layout, and say so in the plan.
-Never hand-edit a `SPEC.md` the skill wrote: it derives it from `.memlog.md`. `bmad-spec` writes no
-`stories.yaml` without a conversation, so write that file and the story specs yourself. Commit
-`SPEC.md` before the Plan PR opens, so the head the User approves already holds it.
+repo: write `$CELESTIA_FILE_SPEC` and `.memlog.md` yourself in the `bmad-spec` layout, and say so in the plan.
+Never hand-edit a `$CELESTIA_FILE_SPEC` the skill wrote: it derives it from `.memlog.md`. `bmad-spec` writes no
+`$CELESTIA_FILE_STORIES` without a conversation, so write that file and the story specs yourself. Commit
+`$CELESTIA_FILE_SPEC` before the Plan PR opens, so the head the User approves already holds it.
 
-`stories.yaml` is one top-level list, top to bottom in run order:
+`$CELESTIA_FILE_STORIES` is one top-level list, top to bottom in run order:
 
 ```yaml
 - id: "1"
@@ -113,20 +115,20 @@ story spec before the build; `done_checkpoint: true` pauses after the Story is d
 appends your own free text to the Dev Agent's dispatch prompt.
 Never write a `status` field: a Story's status lives in its story spec frontmatter.
 
-Name each story spec `stories/<id>-<slug>.md`, with the `stories.yaml` id first. Keep exactly one
+Name each story spec `$CELESTIA_FILE_STORIES_FOLDER/<id>-<slug>.md`, with the `$CELESTIA_FILE_STORIES` id first. Keep exactly one
 `stories/<id>-*.md` file for each id, so the Factory finds that spec and never sees two. Start it from
 `.claude/skills/bmad-build/spec-template.md` at `status: 'draft'`, and give it the problem, the
 approach, the boundaries, and checkable acceptance criteria. The Dev Agent plans from it before it
 builds.
 
-Then add the work unit and its Stories to `factory-plan.yaml`:
+Then add the work unit and its Stories to `$CELESTIA_FILE_FACTORY_PLAN`:
 
 ```yaml
 version: 1
 work_units:
   - id: spec-password-reset
     flow: quick
-    path: .ai-aftifacts/specs/spec-password-reset/SPEC.md
+    path: $CELESTIA_SPECS/spec-password-reset/$CELESTIA_FILE_SPEC
     reason: One small, self-contained requirement.
 stories:
   - id: password-reset.1
@@ -136,7 +138,7 @@ stories:
     depends_on: []
     touches: ["src/auth/reset/**"]
     blueprint_refs:
-      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+      - doc: <PRD file>
         anchor: fr-14-reset
         sha256: 1a3c5e7a9c1e3a5c7e9a1c3e5a7c9e1a3c5e7a9c1e3a5c7e9a1c3e5a7c9e1a3c
 ```
@@ -164,14 +166,17 @@ tool you name in the Plan PR's gaps belongs here.
 These rules make the plan read on the first try:
 
 - The work unit `id` is `spec-<slug>`, with the slug of the folder, and `path` is that folder's
-  `SPEC.md`.
+  `$CELESTIA_FILE_SPEC`.
 - A Story `id` is `<slug>.<id>`: the folder slug minus its `spec-` prefix, a dot, then the
-  `stories.yaml` id. The folder `spec-password-reset` gives the example `password-reset.1`.
+  `$CELESTIA_FILE_STORIES` id. The folder `spec-password-reset` gives the example `password-reset.1`.
 - `depends_on` may name a Story of another work unit. Every id it names must be in the plan, and the
   plan must list that Story earlier.
 - `touches` are repo-relative globs. Two Stories with overlapping globs never run at once, so list
   them one after the other, and give the second one a `depends_on` entry on the first.
-- Each `blueprint_refs` entry names a Blueprint section. `anchor` is the heading's GitHub slug, without
+- Each `blueprint_refs` entry names a Blueprint section. `doc` is a repo-relative file that the globs of
+  its part match: `$CELESTIA_BLUEPRINT_INTENT`, `_PRD`, `_ARCHITECTURE` or `_DESIGN`, or a file under
+  `$CELESTIA_HOLDOUTS`. In the examples, `<PRD file>` stands for such a file of the PRD part; write its
+  real path. The plan read refuses any other `doc` (`CF610`). `anchor` is the heading's GitHub slug, without
   the `#`. `sha256` is 64 lowercase hex characters over that section's text.
   A Story with no Blueprint section to cite does not enter the plan.
 - A second requirement appends its work unit and its Stories to the same file, in dependency order,
@@ -182,7 +187,7 @@ These rules make the plan read on the first try:
 A requirement that needs Epics uses the project flow. It writes three BMAD artifacts, then one work unit
 and its Stories.
 
-**Write `epics.md`.** Write `.ai-aftifacts/planning-artifacts/epics.md` in the
+**Write `$CELESTIA_FILE_EPICS`.** Write `$CELESTIA_PLANNING_ARTIFACTS/$CELESTIA_FILE_EPICS` in the
 `bmad-create-epics-and-stories` format: the Overview, the Requirements Inventory, the FR Coverage Map,
 the Epic List, then one `## Epic <N>: <title>` section per Epic, and inside it one
 `### Story <N>.<M>: <title>` section per Story. Start from
@@ -202,13 +207,13 @@ earlier Epic drops that Epic's keys.
 ### Story 4.2: Send a daily digest
 ```
 
-**Generate `sprint-status.yaml`.** Run the `bmad-sprint-planning` script:
+**Generate `$CELESTIA_FILE_SPRINT_STATUS`.** Run the `bmad-sprint-planning` script:
 
 ```bash
 uv run .claude/skills/bmad-sprint-planning/scripts/sprint_plan.py generate \
-  --epic-file .ai-aftifacts/planning-artifacts/epics.md \
-  --status-file .ai-aftifacts/implementation-artifacts/sprint-status.yaml \
-  --stories-dir .ai-aftifacts/implementation-artifacts \
+  --epic-file "$CELESTIA_PLANNING_ARTIFACTS/$CELESTIA_FILE_EPICS" \
+  --status-file "$CELESTIA_IMPLEMENTATION_ARTIFACTS/$CELESTIA_FILE_SPRINT_STATUS" \
+  --stories-dir "$CELESTIA_IMPLEMENTATION_ARTIFACTS" \
   --project "<project name from _bmad/config.toml>" \
   --date "$(date '+%m-%d-%Y %H:%M')"
 ```
@@ -222,17 +227,18 @@ Epic/Story-like heading check. An untouched template has no Epic and no Story, s
 report: it exits `1` with `{"ok": false, "error": "no epics or stories parsed …"}`. Act only on a
 warning whose `file:line` names a Story or Epic heading you wrote: fix that heading and run the script
 again. A `dropped_orphans` entry means the file lost an Epic it had before: put that `## Epic` section
-back before the Plan PR. Never hand-edit `sprint-status.yaml`: the script owns its keys, and it keeps
+back before the Plan PR. Never hand-edit `$CELESTIA_FILE_SPRINT_STATUS`: the script owns its keys, and it keeps
 the statuses the file already has.
 
 **Compile the epic context.** For each new Epic, follow
 `.claude/skills/bmad-build/compile-epic-context.md` and write
-`.ai-aftifacts/implementation-artifacts/epic-<N>-context.md`. Its first line is
+`$CELESTIA_IMPLEMENTATION_ARTIFACTS/$CELESTIA_FILE_EPIC_CONTEXT`, with the Epic number for its first `*`.
+Its first line is
 `# Epic <N> Context: <title>`. Compile the new Epics only. A Lab never compiles epic context: it halts
 `blocked` with `epic context missing` when the file is absent.
 
 **Add the plan entries.** The work unit is `epic-<N>`, with `flow: project`,
-`path: .ai-aftifacts/planning-artifacts/epics.md`, and one line of `reason`. Each Story entry carries the
+`path: $CELESTIA_PLANNING_ARTIFACTS/$CELESTIA_FILE_EPICS`, and one line of `reason`. Each Story entry carries the
 same seven fields as the quick flow: `id`, `unit`, `title`, `kind`, `depends_on`, `touches` and
 `blueprint_refs`. Write the id as the BMAD heading `### Story <N>.<M>` with a dash in place of the dot:
 Story `4.1` gives `4-1`. Quick and project units sit in one `work_units` list in run order, and their
@@ -243,11 +249,11 @@ version: 1
 work_units:
   - id: epic-4
     flow: project
-    path: .ai-aftifacts/planning-artifacts/epics.md
+    path: $CELESTIA_PLANNING_ARTIFACTS/$CELESTIA_FILE_EPICS
     reason: Notifications touch the whole app and need several Stories with one design.
   - id: spec-password-reset
     flow: quick
-    path: .ai-aftifacts/specs/spec-password-reset/SPEC.md
+    path: $CELESTIA_SPECS/spec-password-reset/$CELESTIA_FILE_SPEC
     reason: One small, self-contained requirement.
 stories:
   - id: 4-1
@@ -257,7 +263,7 @@ stories:
     depends_on: []
     touches: ["src/notify/**"]
     blueprint_refs:
-      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+      - doc: <PRD file>
         anchor: fr-20-notifications
         sha256: 2b4d6f8a0c2e4a6c8e0a2c4e6a8c0e2a4c6e8a0c2e4a6c8e0a2c4e6a8c0e2a4c
   - id: 4-2
@@ -267,7 +273,7 @@ stories:
     depends_on: ["4-1"]
     touches: ["src/notify/digest/**"]
     blueprint_refs:
-      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+      - doc: <PRD file>
         anchor: fr-20-notifications
         sha256: 2b4d6f8a0c2e4a6c8e0a2c4e6a8c0e2a4c6e8a0c2e4a6c8e0a2c4e6a8c0e2a4c
   - id: password-reset.1
@@ -277,14 +283,14 @@ stories:
     depends_on: []
     touches: ["src/auth/reset/**"]
     blueprint_refs:
-      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+      - doc: <PRD file>
         anchor: fr-14-reset
         sha256: 1a3c5e7a9c1e3a5c7e9a1c3e5a7c9e1a3c5e7a9c1e3a5c7e9a1c3e5a7c9e1a3c
 ```
 
-List every project Story of an Epic in the order its `### Story <N>.<M>` heading has in `epics.md`.
+List every project Story of an Epic in the order its `### Story <N>.<M>` heading has in `$CELESTIA_FILE_EPICS`.
 A project Story gets no spec file from you: the Dev Agent writes
-`.ai-aftifacts/implementation-artifacts/spec-<epic>-<story>-<slug>.md` when it starts that Story.
+`$CELESTIA_IMPLEMENTATION_ARTIFACTS/$CELESTIA_FILE_STORY_SPEC_PREFIX<epic>-<story>-<slug>.md` when it starts that Story.
 A new Epic needs the User's Decision Record before its Plan PR merges (FR-5).
 
 The write list and the Plan PR rules below apply to both flows.
@@ -321,7 +327,7 @@ version: 1
 work_units:
   - id: spec-checkout
     flow: quick
-    path: .ai-aftifacts/specs/spec-checkout/SPEC.md
+    path: $CELESTIA_SPECS/spec-checkout/$CELESTIA_FILE_SPEC
     reason: One small, self-contained requirement.
 stories:
   - id: checkout.setup
@@ -331,7 +337,7 @@ stories:
     depends_on: []
     touches: [".factory-runtime/config/**"]
     blueprint_refs:
-      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+      - doc: <PRD file>
         anchor: fr-1-app-start
         sha256: 3c5e7a9c1e3a5c7e9a1c3e5a7c9e1a3c5e7a9c1e3a5c7e9a1c3e5a7c9e1a3c5e
   - id: checkout.1
@@ -341,7 +347,7 @@ stories:
     depends_on: ["checkout.setup"]
     touches: ["src/checkout/**"]
     blueprint_refs:
-      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+      - doc: <PRD file>
         anchor: fr-2-checkout
         sha256: 4d6f8a0c2e4a6c8e0a2c4e6a8c0e2a4c6e8a0c2e4a6c8e0a2c4e6a8c0e2a4c6e
 ```
@@ -437,22 +443,22 @@ Write the body in two parts:
 
 The runner adds two parts. The spec part names the `path` of every work unit this PR adds, and where
 `bmad-spec` comes from: `.claude/skills/bmad-spec/` in the product repo, or, when BMAD is not
-installed there, that you wrote `SPEC.md` in its layout yourself. The always-review part carries the
+installed there, that you wrote `$CELESTIA_FILE_SPEC` in its layout yourself. The always-review part carries the
 always-review areas from `factory.toml` (`always_review`), or the note that none are named and the User
 can add some. Do not write either part yourself.
 
-The branch must already hold every file the plan names, `SPEC.md` included: commit and push them before
+The branch must already hold every file the plan names, `$CELESTIA_FILE_SPEC` included: commit and push them before
 you run `celestia pr open`. It reads the pushed head, so a commit the push never carried leaves the PR
 refused. A Plan PR that names a file it does not carry moves the head with a spec-only commit after the
 answer, which is the defect FR-42 removes.
 
 A Plan PR carries Ticket Tree files only. These are the paths you may write:
 
-- `.ai-aftifacts/specs/**`
-- `.ai-aftifacts/planning-artifacts/epics.md`
-- `.ai-aftifacts/implementation-artifacts/factory-plan.yaml`
-- `.ai-aftifacts/implementation-artifacts/sprint-status.yaml`
-- `.ai-aftifacts/implementation-artifacts/epic-*-context.md`
+- `$CELESTIA_SPECS/**`
+- `$CELESTIA_PLANNING_ARTIFACTS/$CELESTIA_FILE_EPICS`
+- `$CELESTIA_IMPLEMENTATION_ARTIFACTS/$CELESTIA_FILE_FACTORY_PLAN`
+- `$CELESTIA_IMPLEMENTATION_ARTIFACTS/$CELESTIA_FILE_SPRINT_STATUS`
+- `$CELESTIA_IMPLEMENTATION_ARTIFACTS/$CELESTIA_FILE_EPIC_CONTEXT`
 
 The runner checks every path of the PR before it merges one. A change outside this list is refused
 `CF412` and the answer names the path: move that change to a Story PR. The Protected Files write hook
@@ -472,7 +478,7 @@ apply. The loop for a new unit or a first split:
 1. Ask first. Finish the split, write and push the plan for the unit, then open its Plan PR as
    `### The Plan PR` says: a draft whose read-back is the summary and whose top carries
    `**The question**`, assigned to the User, and stop. Its head is the commit the record covers. Commit
-   and push every file the plan names, `SPEC.md` included, before the PR opens. Send the Delivery
+   and push every file the plan names, `$CELESTIA_FILE_SPEC` included, before the PR opens. Send the Delivery
    Manager nothing and record nothing until the User answers in plain words. One question at a time:
    while one waits, a second split's question waits too. Before you wait, write the question in your
    Handover Note: run `celestia handover write` with a `--request-id` for the note, `--scope story`,
@@ -545,7 +551,7 @@ The runner rings you when the last Story of a work unit moves to `claimed`, not 
 That Story still builds, so the next unit's plan is due now: finish its plan and open its draft Plan PR
 with the split question before the current unit ends, so the Labs do not sit idle (AD-20). The item's
 summary names the unit that is ending, and its `ref` is that unit's path in the Blueprint; read
-`factory-plan.yaml` in your worktree to see the build order and where the next unit starts.
+`$CELESTIA_FILE_FACTORY_PLAN` in your worktree to see the build order and where the next unit starts.
 
 Plan that requirement the same way as the first: the quick flow for one small, self-contained
 requirement, the project flow when it needs an Epic, and one draft Plan PR, whose read-back and
@@ -565,11 +571,11 @@ the `bmad-correct-course` skill, in your own worktree, on a `blueprint/<slug>` b
 A Blueprint Change PR writes Blueprint parts only. On a `blueprint/<slug>` branch the Protected Files hook
 narrows your row to these globs, and refuses any other Protected path (`CF202`):
 
-- `.ai-aftifacts/planning-artifacts/intent/**`
-- `.ai-aftifacts/planning-artifacts/prds/**`
-- `.ai-aftifacts/planning-artifacts/holdouts/**`
+- the intent globs in `$CELESTIA_BLUEPRINT_INTENT`
+- the PRD globs in `$CELESTIA_BLUEPRINT_PRD`
+- `$CELESTIA_HOLDOUTS/**`
 
-The Architect owns `architecture/**` and `design/**`. Do not write them: ask the Architect to propose that
+The Architect owns the `$CELESTIA_BLUEPRINT_ARCHITECTURE` and `$CELESTIA_BLUEPRINT_DESIGN` globs. Do not write them: ask the Architect to propose that
 part.
 
 Run `celestia push` with `request_id` and `branch`, then `celestia pr open` with `request_id`,

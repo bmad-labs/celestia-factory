@@ -10,6 +10,7 @@ from celestia.shared.api.impl.git_test_repos import make_origin, push_change, ru
 from celestia.shared.domain.rules.protected_path import setup_pr_offenders
 from celestia.shared.domain.types.app_identity import AppIdentity
 from celestia.shared.domain.types.file_change import FileChange
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -372,7 +373,7 @@ def test_should_answer_the_raw_path_when_a_conflict_path_holds_a_non_ascii_name(
 
     # Assert
     assert conflicts == [NON_ASCII_SPEC]
-    assert setup_pr_offenders(conflicts) == (NON_ASCII_SPEC,)
+    assert setup_pr_offenders(conflicts, DEFAULT_LAYOUT) == (NON_ASCII_SPEC,)
 
 
 def test_should_not_delete_the_path_when_checkout_ours_fails():

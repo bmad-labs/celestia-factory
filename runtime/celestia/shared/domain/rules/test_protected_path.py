@@ -12,6 +12,7 @@ from celestia.shared.domain.rules.protected_path import (
 )
 from celestia.shared.domain.rules.story_spec import spec_folder, spec_pattern
 from celestia.shared.domain.rules.story_worktree import story_branch, story_worktree
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, BlueprintGlobs, ProductLayout
 
 WORKTREE = Path("/Users/u/.celestia/acme-shop/work/review-lead")
 PRIORITIES = "docs/priorities.md"
@@ -62,7 +63,7 @@ def test_should_answer_the_role_row_when_a_path_inside_the_worktree_is_checked(r
     worktree = WORKTREE
 
     # Act
-    result = may_write(role, worktree, worktree / path, PRIORITIES, WIKI)
+    result = may_write(role, worktree, worktree / path, PRIORITIES, WIKI, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is expected
@@ -83,7 +84,9 @@ def test_should_refuse_a_guard_file_to_every_role_when_the_path_is_a_guard(path)
     worktree = WORKTREE
 
     # Act
-    answers = [may_write(role, worktree, worktree / path, PRIORITIES, WIKI) for role in roles]
+    answers = [
+        may_write(role, worktree, worktree / path, PRIORITIES, WIKI, layout=DEFAULT_LAYOUT) for role in roles
+    ]
 
     # Assert
     assert answers == [False] * len(roles)
@@ -98,7 +101,7 @@ def test_should_refuse_a_path_outside_the_worktree_when_it_escapes(path):
     worktree = WORKTREE
 
     # Act
-    result = may_write(Role.PO, worktree, Path(path), PRIORITIES, WIKI)
+    result = may_write(Role.PO, worktree, Path(path), PRIORITIES, WIKI, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is False
@@ -109,7 +112,7 @@ def test_should_refuse_a_relative_path_outside_the_worktree_when_it_walks_up():
     worktree = WORKTREE
 
     # Act
-    result = may_write(Role.PO, worktree, Path("../../po/epics.md"), PRIORITIES, WIKI)
+    result = may_write(Role.PO, worktree, Path("../../po/epics.md"), PRIORITIES, WIKI, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is False
@@ -206,7 +209,9 @@ def test_should_refuse_the_user_priorities_and_the_wiki_path_to_every_role(prior
     worktree = WORKTREE
 
     # Act
-    answers = [may_write(role, worktree, worktree / path, priorities, wiki) for role in roles]
+    answers = [
+        may_write(role, worktree, worktree / path, priorities, wiki, layout=DEFAULT_LAYOUT) for role in roles
+    ]
 
     # Assert
     assert answers == [False] * len(roles)
@@ -217,7 +222,14 @@ def test_should_allow_a_ticket_tree_file_when_the_role_row_names_only_protected_
     worktree = WORKTREE
 
     # Act
-    result = may_write(Role.REVIEW_LEAD, worktree, WORKTREE / ".ai-aftifacts/epics.md", PRIORITIES, WIKI)
+    result = may_write(
+        Role.REVIEW_LEAD,
+        worktree,
+        WORKTREE / ".ai-aftifacts/epics.md",
+        PRIORITIES,
+        WIKI,
+        layout=DEFAULT_LAYOUT,
+    )
 
     # Assert
     assert result is True
@@ -228,7 +240,7 @@ def test_should_allow_nested_source_prose_that_holds_no_protected_folder_name():
     path = WORKTREE / "src/claude/settings.py"
 
     # Act
-    result = may_write(Role.DEV, WORKTREE, path, PRIORITIES, WIKI)
+    result = may_write(Role.DEV, WORKTREE, path, PRIORITIES, WIKI, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is True
@@ -239,8 +251,10 @@ def test_should_read_the_same_answers_when_the_worktree_is_given_relative():
     worktree = Path("work/review-lead")
 
     # Act
-    inside = may_write(Role.ARCHITECT, worktree, Path("src/a.py"), PRIORITIES, WIKI)
-    refused = may_write(Role.REVIEW_LEAD, worktree, Path(".github/workflows/ci.yml"), PRIORITIES, WIKI)
+    inside = may_write(Role.ARCHITECT, worktree, Path("src/a.py"), PRIORITIES, WIKI, layout=DEFAULT_LAYOUT)
+    refused = may_write(
+        Role.REVIEW_LEAD, worktree, Path(".github/workflows/ci.yml"), PRIORITIES, WIKI, layout=DEFAULT_LAYOUT
+    )
 
     # Assert
     assert (inside, refused) == (True, False)
@@ -251,7 +265,7 @@ def test_should_keep_the_worktree_prefix_when_a_path_shares_its_first_letters():
     sibling = Path("/Users/u/.celestia/acme-shop/work/review-lead-2/.github/workflows/ci.yml")
 
     # Act
-    result = may_write(Role.REVIEW_LEAD, WORKTREE, sibling, PRIORITIES, WIKI)
+    result = may_write(Role.REVIEW_LEAD, WORKTREE, sibling, PRIORITIES, WIKI, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is False
@@ -262,7 +276,7 @@ def test_should_allow_a_path_that_names_the_worktree_itself_when_no_protected_fo
     path = Path("/Users/u/.celestia/acme-shop/work/review-lead/./src/../src/a.py")
 
     # Act
-    result = may_write(Role.REVIEW_LEAD, WORKTREE, path, PRIORITIES, WIKI)
+    result = may_write(Role.REVIEW_LEAD, WORKTREE, path, PRIORITIES, WIKI, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is True
@@ -289,7 +303,7 @@ def test_should_select_the_ad23_row_by_branch_when_the_hook_checks_a_write(role,
     worktree = WORKTREE
 
     # Act
-    result = may_write(role, worktree, worktree / path, PRIORITIES, WIKI, branch)
+    result = may_write(role, worktree, worktree / path, PRIORITIES, WIKI, branch, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is expected
@@ -316,7 +330,7 @@ def test_should_apply_the_blueprint_change_row_when_the_branch_is_a_blueprint_br
     branch = "blueprint/scope" if role is Role.PO else "blueprint/design"
 
     # Act
-    result = may_write(role, worktree, worktree / path, PRIORITIES, WIKI, branch)
+    result = may_write(role, worktree, worktree / path, PRIORITIES, WIKI, branch, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is expected
@@ -334,6 +348,7 @@ def test_should_keep_the_role_row_when_the_branch_is_not_a_blueprint_branch():
         PRIORITIES,
         WIKI,
         "plan/epic-3",
+        layout=DEFAULT_LAYOUT,
     )
 
     # Assert
@@ -358,7 +373,7 @@ def test_should_refuse_every_ticket_tree_path_when_the_branch_is_a_blueprint_bra
     branch = "blueprint/scope" if role is Role.PO else "blueprint/design"
 
     # Act
-    result = may_write(role, worktree, worktree / path, PRIORITIES, WIKI, branch)
+    result = may_write(role, worktree, worktree / path, PRIORITIES, WIKI, branch, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is False
@@ -370,7 +385,9 @@ def test_should_allow_the_ticket_tree_paths_when_the_branch_is_a_plan_branch(pat
     worktree = WORKTREE
 
     # Act
-    result = may_write(Role.PO, worktree, worktree / path, PRIORITIES, WIKI, "plan/epic-3")
+    result = may_write(
+        Role.PO, worktree, worktree / path, PRIORITIES, WIKI, "plan/epic-3", layout=DEFAULT_LAYOUT
+    )
 
     # Assert
     assert result is True
@@ -390,7 +407,9 @@ def test_should_refuse_every_path_outside_the_blueprint_globs_when_the_branch_is
     worktree = WORKTREE
 
     # Act
-    result = may_write(Role.PO, worktree, worktree / path, PRIORITIES, WIKI, "Blueprint/scope")
+    result = may_write(
+        Role.PO, worktree, worktree / path, PRIORITIES, WIKI, "Blueprint/scope", layout=DEFAULT_LAYOUT
+    )
 
     # Assert
     assert result is False
@@ -402,7 +421,7 @@ def test_should_allow_the_blueprint_glob_when_the_branch_carries_another_case():
     path = worktree / ".ai-aftifacts/planning-artifacts/prds/prd.md"
 
     # Act
-    result = may_write(Role.PO, worktree, path, PRIORITIES, WIKI, "Blueprint/scope")
+    result = may_write(Role.PO, worktree, path, PRIORITIES, WIKI, "Blueprint/scope", layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is True
@@ -418,7 +437,9 @@ def test_should_allow_the_change_proposal_at_the_blueprint_root_when_the_branch_
     branch = "blueprint/scope" if role is Role.PO else "blueprint/design"
 
     # Act
-    result = may_write(role, worktree, worktree / CHANGE_PROPOSAL, PRIORITIES, WIKI, branch)
+    result = may_write(
+        role, worktree, worktree / CHANGE_PROPOSAL, PRIORITIES, WIKI, branch, layout=DEFAULT_LAYOUT
+    )
 
     # Assert
     assert result is True
@@ -430,7 +451,7 @@ def test_should_refuse_the_change_proposal_under_implementation_artifacts_on_a_b
     path = worktree / ".ai-aftifacts/implementation-artifacts/sprint-change-proposal-2026-11-03-x.md"
 
     # Act
-    result = may_write(Role.PO, worktree, path, PRIORITIES, WIKI, "blueprint/scope")
+    result = may_write(Role.PO, worktree, path, PRIORITIES, WIKI, "blueprint/scope", layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is False
@@ -443,7 +464,7 @@ def test_should_refuse_a_holdout_draft_when_the_branch_is_not_a_blueprint_branch
     path = worktree / ".ai-aftifacts/planning-artifacts/holdouts/HS-7.md"
 
     # Act
-    result = may_write(Role.PO, worktree, path, PRIORITIES, WIKI, branch)
+    result = may_write(Role.PO, worktree, path, PRIORITIES, WIKI, branch, layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is False
@@ -455,7 +476,7 @@ def test_should_allow_a_prd_when_the_branch_is_a_plan_branch():
     path = worktree / ".ai-aftifacts/planning-artifacts/prds/prd.md"
 
     # Act
-    result = may_write(Role.PO, worktree, path, PRIORITIES, WIKI, "plan/epic-3")
+    result = may_write(Role.PO, worktree, path, PRIORITIES, WIKI, "plan/epic-3", layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is True
@@ -467,7 +488,7 @@ def test_should_allow_a_story_its_own_spec_when_the_branch_is_a_story_branch():
     path = worktree / ".ai-aftifacts/implementation-artifacts/spec-1-1-login.md"
 
     # Act
-    result = may_write(Role.DEV, worktree, path, PRIORITIES, WIKI, "story/1-1-login")
+    result = may_write(Role.DEV, worktree, path, PRIORITIES, WIKI, "story/1-1-login", layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is True
@@ -501,7 +522,7 @@ def test_should_allow_a_lab_roles_own_paths_when_the_worktree_names_the_story(ro
     given = (worktree, worktree / path)
 
     # Act
-    result = may_write(role, given[0], given[1], PRIORITIES, WIKI, "story/4-4-build")
+    result = may_write(role, given[0], given[1], PRIORITIES, WIKI, "story/4-4-build", layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is True
@@ -514,7 +535,9 @@ def test_should_refuse_a_ticket_tree_path_when_a_lab_role_writes_another_storys_
     worktree = LAB
 
     # Act
-    result = may_write(role, worktree, worktree / path, PRIORITIES, WIKI, "story/4-4-build")
+    result = may_write(
+        role, worktree, worktree / path, PRIORITIES, WIKI, "story/4-4-build", layout=DEFAULT_LAYOUT
+    )
 
     # Assert
     assert result is False
@@ -533,7 +556,9 @@ def test_should_refuse_every_ticket_tree_path_when_the_worktree_names_no_story(r
     worktree = WORKTREE
 
     # Act
-    result = may_write(role, worktree, worktree / path, PRIORITIES, WIKI, "story/4-4-build")
+    result = may_write(
+        role, worktree, worktree / path, PRIORITIES, WIKI, "story/4-4-build", layout=DEFAULT_LAYOUT
+    )
 
     # Assert
     assert result is False
@@ -556,7 +581,15 @@ def test_should_own_only_the_quick_spec_of_its_unit_when_a_lab_role_writes_one(
     story_id = "password-reset.1" if worktree == QUICK_LAB else "4-4"
 
     # Act
-    result = may_write(role, worktree, worktree / path, PRIORITIES, WIKI, story_branch(story_id, "build"))
+    result = may_write(
+        role,
+        worktree,
+        worktree / path,
+        PRIORITIES,
+        WIKI,
+        story_branch(story_id, "build"),
+        layout=DEFAULT_LAYOUT,
+    )
 
     # Assert
     assert result is expected
@@ -574,11 +607,13 @@ def test_should_allow_the_spec_when_the_worktree_and_the_spec_name_come_from_the
 ):
     # Arrange
     worktree = story_worktree(WORKTREE.parent, lab_id, story_id)
-    name = spec_pattern(flow, story_id).replace("*", "a-slug")
-    path = worktree / spec_folder(flow, unit_id) / name
+    name = spec_pattern(flow, story_id, DEFAULT_LAYOUT).replace("*", "a-slug")
+    path = worktree / spec_folder(flow, unit_id, DEFAULT_LAYOUT) / name
 
     # Act
-    result = may_write(Role.DEV, worktree, path, PRIORITIES, WIKI, story_branch(story_id, "a-slug"))
+    result = may_write(
+        Role.DEV, worktree, path, PRIORITIES, WIKI, story_branch(story_id, "a-slug"), layout=DEFAULT_LAYOUT
+    )
 
     # Assert
     assert result is True
@@ -593,7 +628,9 @@ def test_should_allow_its_own_spec_when_the_worktree_is_an_alias_of_the_story_fo
     spec = alias / ".ai-aftifacts" / "implementation-artifacts" / "spec-4-4-a-build.md"
 
     # Act
-    result = may_write(Role.DEV, alias, spec, PRIORITIES, WIKI, story_branch("4-4", "a-build"))
+    result = may_write(
+        Role.DEV, alias, spec, PRIORITIES, WIKI, story_branch("4-4", "a-build"), layout=DEFAULT_LAYOUT
+    )
 
     # Assert
     assert result is True
@@ -608,7 +645,9 @@ def test_should_refuse_another_storys_spec_when_the_worktree_is_an_alias(tmp_pat
     spec = alias / ".ai-aftifacts" / "implementation-artifacts" / "spec-4-3-a-build.md"
 
     # Act
-    result = may_write(Role.DEV, alias, spec, PRIORITIES, WIKI, story_branch("4-4", "a-build"))
+    result = may_write(
+        Role.DEV, alias, spec, PRIORITIES, WIKI, story_branch("4-4", "a-build"), layout=DEFAULT_LAYOUT
+    )
 
     # Assert
     assert result is False
@@ -625,7 +664,7 @@ def test_should_refuse_a_ticket_tree_file_when_a_symlink_in_the_worktree_reaches
     link.symlink_to(ticket_tree / "epic-4-context.md")
 
     # Act
-    result = may_write(Role.DEV, worktree, link, PRIORITIES, WIKI, "story/4-4-build")
+    result = may_write(Role.DEV, worktree, link, PRIORITIES, WIKI, "story/4-4-build", layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is False
@@ -641,7 +680,7 @@ def test_should_allow_a_source_file_when_the_symlink_stays_inside_the_worktree(t
     link.symlink_to(real)
 
     # Act
-    result = may_write(Role.DEV, worktree, link, PRIORITIES, WIKI, "story/4-4-build")
+    result = may_write(Role.DEV, worktree, link, PRIORITIES, WIKI, "story/4-4-build", layout=DEFAULT_LAYOUT)
 
     # Assert
     assert result is True
@@ -652,7 +691,7 @@ def test_should_allow_the_path_when_a_dev_path_is_inside_the_row():
     paths = ("src/auth/lock.py",)
 
     # Act
-    target = story_pr_offenders(paths, "4-4", "story/4-4-build", PRIORITIES, WIKI)
+    target = story_pr_offenders(paths, "4-4", "story/4-4-build", PRIORITIES, WIKI, DEFAULT_LAYOUT)
 
     # Assert
     assert target == ()
@@ -663,7 +702,7 @@ def test_should_refuse_the_path_when_a_dev_path_is_outside_the_row():
     paths = (".github/workflows/ci.yml",)
 
     # Act
-    target = story_pr_offenders(paths, "4-4", "story/4-4-build", PRIORITIES, WIKI)
+    target = story_pr_offenders(paths, "4-4", "story/4-4-build", PRIORITIES, WIKI, DEFAULT_LAYOUT)
 
     # Assert
     assert target == (".github/workflows/ci.yml",)
@@ -674,7 +713,7 @@ def test_should_allow_a_workflow_when_the_branch_is_a_setup_branch():
     paths = (".github/workflows/ci.yml",)
 
     # Act
-    target = story_pr_offenders(paths, "4-4", "setup/4-4-ci", PRIORITIES, WIKI)
+    target = story_pr_offenders(paths, "4-4", "setup/4-4-ci", PRIORITIES, WIKI, DEFAULT_LAYOUT)
 
     # Assert
     assert target == ()
@@ -685,7 +724,7 @@ def test_should_allow_the_storys_own_spec_when_the_story_pr_adds_it():
     spec = ".ai-aftifacts/implementation-artifacts/spec-4-4-a-build.md"
 
     # Act
-    target = story_pr_offenders((spec,), "4-4", "story/4-4-build", PRIORITIES, WIKI)
+    target = story_pr_offenders((spec,), "4-4", "story/4-4-build", PRIORITIES, WIKI, DEFAULT_LAYOUT)
 
     # Assert
     assert target == ()
@@ -696,7 +735,7 @@ def test_should_refuse_another_storys_spec_when_the_story_pr_adds_it():
     spec = ".ai-aftifacts/implementation-artifacts/spec-4-3-a-build.md"
 
     # Act
-    target = story_pr_offenders((spec,), "4-4", "story/4-4-build", PRIORITIES, WIKI)
+    target = story_pr_offenders((spec,), "4-4", "story/4-4-build", PRIORITIES, WIKI, DEFAULT_LAYOUT)
 
     # Assert
     assert target == (spec,)
@@ -708,8 +747,10 @@ def test_should_answer_as_before_when_may_write_reads_a_dev_path():
     path = worktree / "src" / "auth" / "lock.py"
 
     # Act
-    allowed = may_write(Role.DEV, worktree, path, PRIORITIES, WIKI, "story/4-4-build")
-    refused = may_write(Role.DEV, worktree, worktree / "epics.md", PRIORITIES, WIKI, "story/4-4-build")
+    allowed = may_write(Role.DEV, worktree, path, PRIORITIES, WIKI, "story/4-4-build", layout=DEFAULT_LAYOUT)
+    refused = may_write(
+        Role.DEV, worktree, worktree / "epics.md", PRIORITIES, WIKI, "story/4-4-build", layout=DEFAULT_LAYOUT
+    )
 
     # Assert
     assert (allowed, refused) == (True, False)
@@ -720,7 +761,7 @@ def test_should_refuse_a_ticket_tree_file_when_the_branch_is_a_setup_branch():
     sprint = ".ai-aftifacts/implementation-artifacts/sprint-status.yaml"
 
     # Act
-    target = story_pr_offenders((sprint,), "4-4", "setup/ci-workflow", PRIORITIES, WIKI)
+    target = story_pr_offenders((sprint,), "4-4", "setup/ci-workflow", PRIORITIES, WIKI, DEFAULT_LAYOUT)
 
     # Assert
     assert target == (sprint,)
@@ -729,8 +770,8 @@ def test_should_refuse_a_ticket_tree_file_when_the_branch_is_a_setup_branch():
 @pytest.mark.parametrize(
     "spec",
     [
-        LAB / f"{spec_folder('project', '4-4')}/spec-4-4-a-build.md",
-        QUICK_LAB / f"{spec_folder('quick', 'spec-password-reset')}/1-a-build.md",
+        LAB / f"{spec_folder('project', '4-4', DEFAULT_LAYOUT)}/spec-4-4-a-build.md",
+        QUICK_LAB / f"{spec_folder('quick', 'spec-password-reset', DEFAULT_LAYOUT)}/1-a-build.md",
     ],
 )
 def test_should_allow_the_storys_own_spec_when_the_branch_is_a_setup_branch(spec):
@@ -738,7 +779,9 @@ def test_should_allow_the_storys_own_spec_when_the_branch_is_a_setup_branch(spec
     worktree = QUICK_LAB if spec.is_relative_to(QUICK_LAB) else LAB
 
     # Act
-    allowed = may_write(Role.DEV, worktree, spec, PRIORITIES, WIKI, "setup/ci-workflow")
+    allowed = may_write(
+        Role.DEV, worktree, spec, PRIORITIES, WIKI, "setup/ci-workflow", layout=DEFAULT_LAYOUT
+    )
 
     # Assert
     assert allowed is True
@@ -749,7 +792,7 @@ def test_should_refuse_the_storys_own_spec_when_a_setup_pr_carries_it():
     spec = ".ai-aftifacts/implementation-artifacts/spec-4-4-a-build.md"
 
     # Act
-    offenders = story_pr_offenders((spec,), "4-4", "setup/ci-workflow", PRIORITIES, WIKI)
+    offenders = story_pr_offenders((spec,), "4-4", "setup/ci-workflow", PRIORITIES, WIKI, DEFAULT_LAYOUT)
 
     # Assert
     assert offenders == (spec,)
@@ -766,7 +809,7 @@ def test_should_name_each_ticket_tree_path_when_setup_offenders_are_read():
     )
 
     # Act
-    offenders = setup_pr_offenders(paths)
+    offenders = setup_pr_offenders(paths, DEFAULT_LAYOUT)
 
     # Assert
     assert offenders == paths
@@ -777,7 +820,7 @@ def test_should_keep_a_product_file_out_when_setup_offenders_are_read():
     paths = ("config/stack.toml", ".github/workflows/ci.yml", ".gitignore")
 
     # Act
-    offenders = setup_pr_offenders(paths)
+    offenders = setup_pr_offenders(paths, DEFAULT_LAYOUT)
 
     # Assert
     assert offenders == ()
@@ -862,6 +905,53 @@ def test_should_refuse_a_write_when_a_scratchpad_symlink_points_outside(tmp_path
 
     # Act
     result = is_own_scratchpad(link, cwd, SESSION, root)
+
+    # Assert
+    assert result is False
+
+
+# A product with `.ai-artifacts/` folders and its technical design in `docs/designs/` (acceptance criteria).
+CONFIGURED = ProductLayout(
+    planning_artifacts=".ai-artifacts/planning-artifacts",
+    implementation_artifacts=".ai-artifacts/implementation-artifacts",
+    specs=".ai-artifacts/specs",
+    blueprint=BlueprintGlobs(design=("docs/designs/**",)),
+)
+
+
+@pytest.mark.parametrize(
+    ("role", "path", "branch", "expected"),
+    [
+        (Role.DEV, "docs/designs/x.md", "story/4-4-build", False),
+        (Role.DEV, ".ai-artifacts/planning-artifacts/intent/i.md", "story/4-4-build", False),
+        (Role.DEV, ".ai-artifacts/planning-artifacts/holdouts/HS-1.md", "story/4-4-build", False),
+        (Role.DEV, ".ai-aftifacts/planning-artifacts/intent/i.md", "story/4-4-build", True),
+        (Role.ARCHITECT, "docs/designs/x.md", "blueprint/design", True),
+        (Role.PO, "docs/designs/x.md", "blueprint/scope", False),
+        (Role.PO, ".ai-artifacts/planning-artifacts/holdouts/HS-1.md", "blueprint/scope", True),
+        (Role.PO, ".ai-artifacts/planning-artifacts/epics.md", "plan/epic-3", True),
+        (Role.DEV, ".ai-artifacts/planning-artifacts/epics.md", "story/4-4-build", False),
+    ],
+)
+def test_should_guard_the_configured_layout_when_the_product_moves_its_blueprint(
+    role, path, branch, expected
+):
+    # Arrange
+    worktree = LAB
+
+    # Act
+    result = may_write(role, worktree, worktree / path, PRIORITIES, WIKI, branch, layout=CONFIGURED)
+
+    # Assert
+    assert result is expected
+
+
+def test_should_fold_case_when_a_configured_blueprint_glob_holds_capitals():
+    # Arrange
+    layout = ProductLayout(blueprint=BlueprintGlobs(design=("Docs/Designs/**",)))
+
+    # Act
+    result = may_write(Role.DEV, LAB, LAB / "docs/designs/x.md", PRIORITIES, WIKI, layout=layout)
 
     # Assert
     assert result is False

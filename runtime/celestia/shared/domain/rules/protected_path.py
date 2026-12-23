@@ -23,17 +23,10 @@ from celestia.shared.domain.rules.story_spec import (
     spec_pattern,
 )
 from celestia.shared.domain.rules.story_worktree import story_id_of
+from celestia.shared.domain.types.product_layout import ProductLayout
 
-BLUEPRINT = ".ai-aftifacts/planning-artifacts"
-IMPLEMENTATION = ".ai-aftifacts/implementation-artifacts"
-
-# AD-9.
-PROTECTED = (
-    f"{BLUEPRINT}/intent/**",
-    f"{BLUEPRINT}/prds/**",
-    f"{BLUEPRINT}/architecture/**",
-    f"{BLUEPRINT}/design/**",
-    f"{BLUEPRINT}/holdouts/**",
+# AD-9: the Protected globs beside the Blueprint's, which `ProductLayout.protected_blueprint` names.
+FACTORY_PROTECTED = (
     ".factory-runtime/**",
     ".claude/**",
     ".mcp.json",
@@ -45,51 +38,6 @@ PROTECTED = (
 # The rest of `.factory-runtime/` stays inside the Operations Director's Proposal row.
 GUARD_FILES = (".claude/settings*.json",)
 
-# AD-9, AD-23 Blueprint Change row: the PO writes scope, the Architect writes design. `WRITABLE` names
-# the shared tuples, so a change to a row happens once.
-PO_SCOPE = (f"{BLUEPRINT}/intent/**", f"{BLUEPRINT}/prds/**")
-# `bmad-correct-course` writes its proposal at the Blueprint root, on whichever Role runs it.
-CHANGE_PROPOSAL = f"{BLUEPRINT}/sprint-change-proposal-*.md"
-PO_BLUEPRINT = (*PO_SCOPE, f"{BLUEPRINT}/holdouts/**", CHANGE_PROPOSAL)
-ARCHITECT_BLUEPRINT = (f"{BLUEPRINT}/architecture/**", f"{BLUEPRINT}/design/**", CHANGE_PROPOSAL)
-
-# AD-9: the Ticket Tree files of the PO's rows. They are not Protected, so `may_write` reaches them before
-# its Protected check; this tuple composes the PO's row, and a Blueprint Change PR never gets them.
-TICKET_TREE = (
-    "epics.md",
-    f"{BLUEPRINT}/epics.md",
-    ".ai-aftifacts/specs/**",
-    f"{IMPLEMENTATION}/spec-*.md",
-    f"{IMPLEMENTATION}/sprint-status.yaml",
-    f"{IMPLEMENTATION}/epic-*-context.md",
-    f"{IMPLEMENTATION}/factory-plan.yaml",
-)
-
-# AD-23 Retro row: the three outputs a Retro PR carries, and the two of them that are the document itself.
-DM_RETRO_DOCUMENTS = (
-    f"{IMPLEMENTATION}/epic-*-retro-*.md",
-    ".ai-aftifacts/specs/*/RETROSPECTIVE.md",
-)
-DM_SPRINT_STATUS = f"{IMPLEMENTATION}/sprint-status.yaml"
-DM_RETRO_OUTPUTS = (*DM_RETRO_DOCUMENTS, DM_SPRINT_STATUS)
-
-# AD-23 rows; only the Protected globs above change an answer. The Ticket Tree entries are not Protected,
-# so every Role reaches them with the second half of `may_write`.
-WRITABLE: dict[Role, tuple[str, ...]] = {
-    Role.PO: (*TICKET_TREE, *PO_SCOPE),
-    Role.ARCHITECT: ARCHITECT_BLUEPRINT,
-    Role.DELIVERY_MANAGER: DM_RETRO_OUTPUTS,
-    Role.REVIEW_LEAD: (),
-    Role.VALIDATOR: (),
-    Role.OPERATIONS_DIRECTOR: (
-        ".factory-runtime/**",
-        ".claude/**",
-        "_bmad/custom/**",
-        ".github/workflows/**",
-    ),
-    Role.DEV: (),
-}
-
 # AD-23 Setup row: "as Story, plus `.github/workflows/**` and `.factory-runtime/config/**`". Only the
 # Dev Agent authors a setup Story, so only its row grows.
 SETUP = "setup/"
@@ -97,12 +45,53 @@ SETUP_WRITABLE: dict[Role, tuple[str, ...]] = {
     Role.DEV: (".github/workflows/**", ".factory-runtime/config/**"),
 }
 
-# AD-23 Blueprint Change row: the Blueprint globs alone. No other Role has a row, so it writes none of them.
 BLUEPRINT_BRANCH = "blueprint/"
-BLUEPRINT_WRITABLE: dict[Role, tuple[str, ...]] = {
-    Role.PO: PO_BLUEPRINT,
-    Role.ARCHITECT: ARCHITECT_BLUEPRINT,
-}
+
+
+def protected(layout: ProductLayout) -> tuple[str, ...]:
+    """AD-9: the Protected globs, the layout's Blueprint globs first."""
+    return (*layout.protected_blueprint, *FACTORY_PROTECTED)
+
+
+def blueprint_writable(role: Role, layout: ProductLayout) -> tuple[str, ...]:
+    """AD-9, AD-23 Blueprint Change row: the PO writes scope and holdouts, the Architect writes design.
+
+    `bmad-correct-course` writes its proposal at the planning root, on whichever Role runs it. No other
+    Role has a row, so it writes none of the Blueprint globs.
+    """
+    if role is Role.PO:
+        return (*layout.scope_globs, f"{layout.holdouts_folder}/**", layout.change_proposal)
+    if role is Role.ARCHITECT:
+        return (*layout.design_globs, layout.change_proposal)
+    return ()
+
+
+def retro_documents(layout: ProductLayout) -> tuple[str, ...]:
+    """AD-23 Retro row: the two outputs that are the retrospective document itself."""
+    return (layout.epic_retro, layout.quick_retro)
+
+
+def retro_outputs(layout: ProductLayout) -> tuple[str, ...]:
+    """AD-23 Retro row: the three outputs a Retro PR carries."""
+    return (*retro_documents(layout), layout.sprint_status)
+
+
+def writable(role: Role, layout: ProductLayout) -> tuple[str, ...]:
+    """AD-23 rows; only the Protected globs change an answer.
+
+    The Ticket Tree entries are not Protected, so every Role reaches them with the second half of
+    `may_write`; the PO's row names them, and a Blueprint Change PR never gets them.
+    """
+    if role is Role.PO:
+        return (*layout.ticket_tree, *layout.scope_globs)
+    if role is Role.ARCHITECT:
+        return blueprint_writable(role, layout)
+    if role is Role.DELIVERY_MANAGER:
+        return retro_outputs(layout)
+    if role is Role.OPERATIONS_DIRECTOR:
+        return (".factory-runtime/**", ".claude/**", "_bmad/custom/**", ".github/workflows/**")
+    return ()
+
 
 # AD-9: the two Roles that run in a Lab. They hold no AD-23 Ticket Tree row, so the guard reads their own
 # Story spec instead; the PO and the Delivery Manager keep theirs.
@@ -153,6 +142,8 @@ def may_write(
     priorities: str,
     wiki: str,
     branch: str = "",
+    *,
+    layout: ProductLayout,
 ) -> bool:
     """True when `role` may write `path` inside `worktree` (AD-9, AD-23).
 
@@ -173,6 +164,7 @@ def may_write(
         priorities,
         wiki,
         branch,
+        layout,
         setup_spec=True,
     )
 
@@ -183,6 +175,7 @@ def story_pr_offenders(
     branch: str,
     priorities: str,
     wiki: str,
+    layout: ProductLayout,
 ) -> tuple[str, ...]:
     """Every path a Story PR changes that the Dev Agent's AD-23 row refuses, in the order given.
 
@@ -193,13 +186,25 @@ def story_pr_offenders(
     for path in paths:
         relative = _relative_text(path)
         if relative is None or not _allowed(
-            relative, story_id, Role.DEV, priorities, wiki, branch, setup_spec=False
+            relative, story_id, Role.DEV, priorities, wiki, branch, layout, setup_spec=False
         ):
             offenders.append(path)
     return tuple(offenders)
 
 
-def setup_pr_offenders(paths: tuple[str, ...] | list[str]) -> tuple[str, ...]:
+def is_blueprint_file(path: str, layout: ProductLayout) -> bool:
+    """True when `path` is a repo-relative file the Protected Blueprint globs match (AD-9).
+
+    The guard's own match decides, case-folded; a path with a `..` part is never one, even when it
+    normalizes back into the Blueprint.
+    """
+    if ".." in PurePosixPath(path).parts:
+        return False
+    relative = _relative_text(path)
+    return relative is not None and _matches(relative, layout.protected_blueprint)
+
+
+def setup_pr_offenders(paths: tuple[str, ...] | list[str], layout: ProductLayout) -> tuple[str, ...]:
     """Every path that is a Ticket Tree file, in the order given (AD-23).
 
     A Setup PR carries product files only, so any Ticket Tree path refuses the push. A path outside the
@@ -208,7 +213,7 @@ def setup_pr_offenders(paths: tuple[str, ...] | list[str]) -> tuple[str, ...]:
     offenders = []
     for path in paths:
         relative = _relative_text(path)
-        if relative is None or _matches(relative, TICKET_TREE):
+        if relative is None or _matches(relative, layout.ticket_tree):
             offenders.append(path)
     return tuple(offenders)
 
@@ -220,6 +225,7 @@ def _allowed(
     priorities: str,
     wiki: str,
     branch: str,
+    layout: ProductLayout,
     setup_spec: bool,
 ) -> bool:
     """One relative path against the guard, the configured paths and the Role's AD-23 row.
@@ -234,19 +240,19 @@ def _allowed(
     # A Blueprint Change PR writes Blueprint globs only (AD-23): the row answers here, before the
     # Protected check can pass a Ticket Tree or any other plain file.
     if branch.casefold().startswith(BLUEPRINT_BRANCH):
-        return _matches(relative, BLUEPRINT_WRITABLE.get(role, ()))
-    if not _matches(relative, PROTECTED):
+        return _matches(relative, blueprint_writable(role, layout))
+    if not _matches(relative, protected(layout)):
         # A Lab run writes no Ticket Tree file but its own Story spec (AD-9, R56). A Setup PR carries
         # product files only, so the grade still refuses a committed spec (AD-23, J13); the write itself
         # is allowed, because the build flips the spec in the worktree and never commits it.
-        if role in LAB_ROLES and _matches(relative, TICKET_TREE):
-            own = _own_spec(relative, story_id)
+        if role in LAB_ROLES and _matches(relative, layout.ticket_tree):
+            own = _own_spec(relative, story_id, layout)
             return own and (setup_spec or not branch.casefold().startswith(SETUP))
         return True
-    return _matches(relative, _row(role, branch))
+    return _matches(relative, _row(role, branch, layout))
 
 
-def _own_spec(relative: PurePosixPath, story_id: str) -> bool:
+def _own_spec(relative: PurePosixPath, story_id: str, layout: ProductLayout) -> bool:
     """True when `relative` is the spec of `story_id`, in the layout `story_spec` names for its flow.
 
     A quick-flow Story id is `<spec-slug>.<id>`, so its unit folder is `spec-<spec-slug>` and its file
@@ -260,17 +266,19 @@ def _own_spec(relative: PurePosixPath, story_id: str) -> bool:
     if "." in own:
         layouts.append((QUICK_FLOW, f"spec-{own.split('.', 1)[0]}"))
     return any(
-        relative.full_match((spec_folder(flow, unit_id) / spec_pattern(flow, own)).as_posix())
+        relative.full_match(
+            (spec_folder(flow, unit_id, layout) / spec_pattern(flow, own, layout)).as_posix().casefold()
+        )
         for flow, unit_id in layouts
     )
 
 
-def _row(role: Role, branch: str) -> tuple[str, ...]:
+def _row(role: Role, branch: str, layout: ProductLayout) -> tuple[str, ...]:
     """The AD-23 row the branch selects: `setup/*` adds the Setup globs, any other branch adds none."""
-    writable = WRITABLE.get(role, ())
+    row = writable(role, layout)
     if branch.startswith(SETUP):
-        return writable + SETUP_WRITABLE.get(role, ())
-    return writable
+        return row + SETUP_WRITABLE.get(role, ())
+    return row
 
 
 def _relative(worktree: Path, path: Path) -> PurePosixPath | None:
@@ -305,7 +313,8 @@ def _below(worktree: Path, path: Path) -> PurePosixPath | None:
 
 
 def _matches(relative: PurePosixPath, globs: tuple[str, ...]) -> bool:
-    return any(relative.full_match(glob) for glob in globs)
+    """`relative` is case-folded, as APFS compares names, so each glob is folded too."""
+    return any(relative.full_match(glob.casefold()) for glob in globs)
 
 
 def _path_globs(path: str) -> tuple[str, ...]:

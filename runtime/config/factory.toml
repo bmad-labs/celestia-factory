@@ -20,3 +20,31 @@ factory_wiki_path = "docs/wiki/"              # where the Factory Wiki is publis
 open_iterm_on_start = true                    # D26: celestia start opens the iTerm2 view (tmux -CC)
 allow_main_merge = false                      # [POST-MVP] AD-24; the MVP refuses true
 allow_production_deploy = false               # [POST-MVP] AD-24; the MVP refuses true
+
+# The product layout (configuration.md). Every path is relative to the repo root. An empty part list takes the
+# default under planning_artifacts; holdouts = "" means <planning_artifacts>/holdouts. A bad path refuses with CF608.
+[layout]
+planning_artifacts = ".ai-aftifacts/planning-artifacts"
+implementation_artifacts = ".ai-aftifacts/implementation-artifacts"
+specs = ".ai-aftifacts/specs"
+holdouts = ""
+
+[layout.blueprint]
+intent = []                                   # default <planning>/intent/**
+prd = []                                      # default <planning>/prds/**
+architecture = []                             # default <planning>/architecture/**
+design = []                                   # default <planning>/design/** and <planning>/architecture/**/designs/**
+spec = []                                     # default <planning>/**/SPEC.md (files.spec)
+
+[layout.files]
+epics = "epics.md"
+sprint_status = "sprint-status.yaml"
+stories = "stories.yaml"
+stories_folder = "stories"
+spec = "SPEC.md"
+retrospective = "RETROSPECTIVE.md"
+story_spec_prefix = "spec-"
+epic_context = "epic-*-context.md"            # the first * is the Epic number
+epic_retro = "epic-*-retro-*.md"              # the first * is the Epic number
+change_proposal = "sprint-change-proposal-*.md"
+factory_plan = "factory-plan.yaml"

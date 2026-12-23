@@ -13,6 +13,7 @@ from celestia.shared.config.load_config import ConfigError, load_config
 from celestia.shared.domain.entities.config import pronouns_of
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.main_branch import MainBranch
+from celestia.shared.domain.types.product_layout import ProductLayout
 from celestia.utils.error_codes import ErrorCode
 
 OPTIONAL_KEYS = [
@@ -873,3 +874,64 @@ def test_should_keep_rd_1_defaults_when_factory_toml_holds_no_timeouts_table(nod
         timeouts.build_pr_wait_min,
         timeouts.metric_reading_stale_min,
     ) == (5, 15, 5)
+
+
+def _set_layout(config_directory: Path, tables: str) -> None:
+    """Replace the shipped `[layout]` tables, which close `factory.toml`, with `tables`."""
+    path = config_directory / "factory.toml"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text[: text.index("\n[layout]")] + "\n" + tables, encoding="utf-8")
+
+
+def test_should_keep_todays_layout_when_factory_toml_holds_no_layout_table(node_config):
+    # Arrange
+    _set_layout(node_config, "")
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    assert config.factory.layout == ProductLayout()
+
+
+def test_should_load_the_layout_when_factory_toml_moves_the_folders_and_a_part(node_config):
+    # Arrange
+    _set_layout(
+        node_config,
+        '[layout]\nplanning_artifacts = ".ai-artifacts/planning-artifacts"\n'
+        '[layout.blueprint]\ndesign = ["docs/designs/**"]\n[layout.files]\nepics = "plan.md"\n',
+    )
+
+    # Act
+    layout = load_config(node_config, JsonschemaValidator()).factory.layout
+
+    # Assert
+    assert (layout.holdouts_folder, layout.blueprint.design, layout.epics) == (
+        ".ai-artifacts/planning-artifacts/holdouts",
+        ("docs/designs/**",),
+        ".ai-artifacts/planning-artifacts/plan.md",
+    )
+
+
+@pytest.mark.parametrize(
+    ("tables", "key"),
+    [
+        ('[layout]\nspecs = "../x"\n', "layout.specs"),
+        ('[layout]\nspecs = "/abs"\n', "layout.specs"),
+        ('[layout]\nspecs = ".claude/x"\n', "layout.specs"),
+        ('[layout]\nholdouts = "."\n', "layout.holdouts"),
+        ('[layout.files]\nepics = "a/b.md"\n', "layout.files"),
+        ('[layout.files]\nepic_retro = "retro.md"\n', "layout.files.epic_retro"),
+        ("[layout]\nfoo = 1\n", "layout"),
+    ],
+)
+def test_should_refuse_cf608_naming_the_key_when_a_layout_value_is_wrong(node_config, tables, key):
+    # Arrange
+    _set_layout(node_config, tables)
+
+    # Act
+    error = _load_error(node_config)
+
+    # Assert
+    assert error.error_code is ErrorCode.CONFIG_INVALID
+    assert error.message.startswith(f"factory.toml: {key}")

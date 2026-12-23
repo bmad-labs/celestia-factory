@@ -1,14 +1,13 @@
 import pytest
 
-from celestia.shared.domain.rules.dispatch_prompt import (
-    EPICS,
-    QUICK_UNIT,
-    SPEC,
-    dispatch_prompt,
-)
+from celestia.shared.domain.rules.dispatch_prompt import dispatch_prompt
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
 
 FIRST_LINE = "Load the factory-dev skill and follow its boot read order."
-QUICK_FOLDER = ".ai-aftifacts/specs/spec-add-login"
+EPICS = DEFAULT_LAYOUT.epics
+QUICK_FOLDER = f"{DEFAULT_LAYOUT.specs}/spec-add-login"
+QUICK_UNIT = f"{QUICK_FOLDER}/{DEFAULT_LAYOUT.files.spec}"
+SPEC = f"{DEFAULT_LAYOUT.implementation_artifacts}/spec-4-3-dispatch-a-fresh-dev-agent.md"
 
 
 def test_should_start_with_the_dev_skill_line_when_a_prompt_is_built():

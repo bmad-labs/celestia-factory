@@ -14,7 +14,6 @@ from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.constants.branches import (
-    IMPLEMENTATION_ARTIFACTS,
     REMOTE_STAGING_BRANCH,
     setup_branch,
 )
@@ -43,6 +42,7 @@ from celestia.shared.domain.rules.story_worktree import (
 )
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.main_branch import MainBranch
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.shared.files.repositories.story_spec_files import read_spec_status, spec_matches
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -55,7 +55,6 @@ TRASH = ".trash"
 TRASH_BRANCH = "trash"
 DONE = "done"
 SETUP = "setup"
-EPIC_CONTEXT = "epic-*-context.md"
 DEV_AGENT = "dev"
 HEAD = "HEAD"
 
@@ -89,7 +88,9 @@ class DispatchStoryUseCase:
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         *,
         main_branch: MainBranch,
+        layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
+        self._layout = layout
         self._plan = plan
         self._git = git
         self._app_token = app_token
@@ -131,12 +132,12 @@ class DispatchStoryUseCase:
         specs = (
             self._specs(worktree, unit, story)
             if reuse
-            else spec_matches(worktree, unit, story.id, story.unit)
+            else spec_matches(worktree, unit, story.id, story.unit, self._layout)
         )
         if reuse and any(read_spec_status(spec) == DONE for spec in specs):
             return DispatchPresenter(command.story_id, False)
         if not reuse and specs:
-            slug = spec_slug(specs[0], unit.flow, story.id)
+            slug = spec_slug(specs[0], unit.flow, story.id, self._layout)
         created = None
         new_branch = False
         owned = False
@@ -232,7 +233,7 @@ class DispatchStoryUseCase:
 
     def _specs(self, worktree: Path, unit: WorkUnit, story: Story) -> tuple[Path, ...]:
         """Every spec this Story's branch holds; more than one is the plan read's CF610."""
-        matches = spec_matches(worktree, unit.flow, story.id, story.unit)
+        matches = spec_matches(worktree, unit.flow, story.id, story.unit, self._layout)
         problem = spec_problem(matches, worktree, story.id)
         if problem is not None:
             raise FactoryError(ErrorCode.PLAN_INVALID, f"{worktree}: {problem}")
@@ -409,7 +410,7 @@ class DispatchStoryUseCase:
         this dispatch ever adds the file. The unit's own spec (a quick unit's `SPEC.md`, or the Epic file a
         project-flow unit names) is copied the same way, so the Dev never starts without its design.
         """
-        found = spec_paths(self._git.ls_tree(self._home.work, REMOTE_STAGING_BRANCH), story.id)
+        found = spec_paths(self._git.ls_tree(self._home.work, REMOTE_STAGING_BRANCH), story.id, self._layout)
         self._copy_staging_file(worktree, unit.path)
         if len(found) == 1:
             self._copy_staging_file(worktree, found[0])
@@ -427,9 +428,9 @@ class DispatchStoryUseCase:
 
     def _touch_context(self, worktree: Path) -> None:
         """AD-8: every committed epic context reads as current, so BMAD's file-time check passes (R56)."""
-        folder = worktree / IMPLEMENTATION_ARTIFACTS
+        folder = worktree / self._layout.implementation_artifacts
         if folder.is_dir():
-            for path in sorted(folder.glob(EPIC_CONTEXT)):
+            for path in sorted(folder.glob(self._layout.files.epic_context)):
                 path.touch()
 
     def _record_worktree(

@@ -6,12 +6,15 @@
 from pathlib import Path
 
 from celestia.shared.domain.rules.story_spec import spec_folder, spec_pattern, spec_status
+from celestia.shared.domain.types.product_layout import ProductLayout
 
 
-def spec_matches(root: Path, flow: str, story_id: str, unit_id: str) -> tuple[Path, ...]:
+def spec_matches(
+    root: Path, flow: str, story_id: str, unit_id: str, layout: ProductLayout
+) -> tuple[Path, ...]:
     """Every story spec a Story of this flow can have under `root`, in path order."""
-    folder = root / spec_folder(flow, unit_id)
-    return tuple(sorted(folder.glob(spec_pattern(flow, story_id)))) if folder.is_dir() else ()
+    folder = root / spec_folder(flow, unit_id, layout)
+    return tuple(sorted(folder.glob(spec_pattern(flow, story_id, layout)))) if folder.is_dir() else ()
 
 
 def read_spec_status(spec: Path | None) -> str | None:

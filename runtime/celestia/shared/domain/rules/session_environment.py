@@ -5,6 +5,7 @@ from pathlib import Path
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.lab_slot import port_base
 from celestia.shared.domain.rules.record_files import lab_of
+from celestia.shared.domain.types.product_layout import ProductLayout
 
 # A name that looks like a secret never leaves the User's login shell for an Agent (AD-15).
 SECRET_NAME = re.compile(
@@ -28,12 +29,13 @@ SHELL_STATE_NAMES = frozenset(
 
 
 def session_environment(
-    login: Mapping[str, str], home: Path, agent_id: str, role: Role, worktree: Path
+    login: Mapping[str, str], home: Path, agent_id: str, role: Role, worktree: Path, layout: ProductLayout
 ) -> dict[str, str]:
     """The env of an Agent window: the User's login env without secret-looking names, then the Factory's
     own variables, the same on start and resume (configuration.md, Environment variables).
 
     `worktree` is the one the launch gave the session; the hooks judge every write against it (AD-23).
+    `layout` gives the `CELESTIA_*` variables, so a Role skill names the product's folders, not literals.
     The App Validator alone also gets its Lab's three values, because it starts the app and no other Role
     does (AD-20 `:522`, `app-under-test.md:9`)."""
     kept = {
@@ -56,6 +58,7 @@ def session_environment(
         "FACTORY_WORKTREE": str(worktree),
         "GH_CONFIG_DIR": str(home / "gh"),
         "PATH": f"{home / 'bin'}:{login_path}" if login_path else str(home / "bin"),
+        **layout.environment(),
     }
     if role is Role.VALIDATOR:
         environment.update(_lab_environment(agent_id))

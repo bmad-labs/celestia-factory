@@ -23,7 +23,7 @@ from celestia.shared.domain.rules.github_writes import (
     outside_action_key,
     pr_base,
 )
-from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX, plan_pr_only
+from celestia.shared.domain.rules.plan_pr_only import plan_pr_only
 from celestia.shared.domain.rules.proposal import cost_proposal, proposal_problem
 from celestia.shared.domain.rules.read_back import read_back
 from celestia.shared.domain.rules.setup_worktree import (
@@ -35,6 +35,7 @@ from celestia.shared.domain.rules.setup_worktree import (
 from celestia.shared.domain.rules.story_spec import QUICK_FLOW
 from celestia.shared.domain.types.github_objects import NewPullRequest
 from celestia.shared.domain.types.main_branch import MainBranch
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -73,7 +74,9 @@ class OpenPrUseCase:
         plan: PlanRepository,
         *,
         main_branch: MainBranch,
+        layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
+        self._layout = layout
         self._github = github
         self._sessions = sessions
         self._git = git
@@ -199,7 +202,7 @@ class OpenPrUseCase:
         if units is None:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
-                f"`{PLAN_INDEX}` is not in `{head_ref}`, so the plan this PR carries cannot be read; "
+                f"`{self._layout.plan_index}` is not in `{head_ref}`, so the plan this PR carries cannot be read; "
                 "commit the plan and push the branch before `celestia pr open`",
             )
         return units
@@ -213,7 +216,7 @@ class OpenPrUseCase:
 
     def _units_at(self, worktree: Path, ref: str) -> list[WorkUnit] | None:
         """The plan units one commit holds; None when that commit holds no plan text."""
-        text = self._git.file_at(worktree, ref, PLAN_INDEX)
+        text = self._git.file_at(worktree, ref, self._layout.plan_index)
         if text is None or not text.strip():
             return None
         return self._plan.entries(text)[0]
@@ -222,18 +225,23 @@ class OpenPrUseCase:
         """`CF101` naming the path, before the wrong head opens, when the head cannot carry it (FR-42)."""
         for unit in units:
             path = _plan_path(unit.path)
-            if path.is_absolute() or ".." in path.parts or plan_pr_only((path.as_posix(),)) is not None:
+            if (
+                path.is_absolute()
+                or ".." in path.parts
+                or plan_pr_only((path.as_posix(),), self._layout) is not None
+            ):
                 raise FactoryError(
                     ErrorCode.INPUT_INVALID,
                     f"`{unit.path}` is not a Plan path, and work unit {unit.id} names it; a Plan PR carries "
-                    "only `.ai-aftifacts/specs/**`, `epics.md`, the plan index, `sprint-status.yaml` and an "
-                    "epic context. Correct the plan and open the PR again",
+                    f"only {', '.join(f'`{glob}`' for glob in self._layout.plan_paths)}. Correct the plan "
+                    "and open the PR again",
                 )
             named = path.as_posix()
             if unit.flow == QUICK_FLOW:
                 # The read-back promises this file, so the pushed head must hold it: the path itself when
                 # it names a `SPEC.md`, else the `SPEC.md` inside the folder it names.
-                wanted = named if named.endswith("SPEC.md") else f"{named}/SPEC.md"
+                spec = self._layout.files.spec
+                wanted = named if path.name == spec else f"{named}/{spec}"
                 if wanted in head:
                     continue
                 raise FactoryError(

@@ -2,8 +2,11 @@
 
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
 from celestia.shared.files.repositories.po_skill_section import plan_example
-from celestia.shared.files.repositories.yaml_plan_repository import PLAN_PATH, YamlPlanRepository
+from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
+
+PLAN_PATH = DEFAULT_LAYOUT.plan_index
 
 STORY_SPEC = ".ai-aftifacts/specs/spec-password-reset/stories/1-reset-by-email-link.md"
 

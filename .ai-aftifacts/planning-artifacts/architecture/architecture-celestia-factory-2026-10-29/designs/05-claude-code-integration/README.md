@@ -19,7 +19,7 @@ https://code.claude.com/docs/en/statusline, https://code.claude.com/docs/en/sett
 
 ## `--settings` per Role
 
-The runner renders one file per Agent at each launch, from the Role template in `.factory-runtime/settings/<role>.json` (placeholders `{{home}}`, `{{marker}}`, `{{agent_id}}`, `{{role}}`), into `~/.celestia/<repo>/settings/<agent-id>.json`, mode `0600`. The Dev Agent file is
+The runner renders one file per Agent at each launch, from the Role template in `.factory-runtime/settings/<role>.json` (placeholders `{{home}}`, `{{marker}}`, `{{agent_id}}`, `{{role}}`, and `{{holdouts}}`, the `factory.toml` `[layout]` holdouts folder), into `~/.celestia/<repo>/settings/<agent-id>.json`, mode `0600`. The Dev Agent file is
 the worked example ([`settings/dev.settings.json`](settings/dev.settings.json)); the others differ only in:
 
 | Role | Difference from the Dev Agent file |

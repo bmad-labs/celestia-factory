@@ -14,13 +14,15 @@ from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.enums.role import Role
-from celestia.shared.domain.rules.plan_pr_only import PLAN_INDEX
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.github_objects import PullRequest
 from celestia.shared.domain.types.main_branch import MainBranch
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.shared.files.repositories.yaml_plan_repository import YamlPlanRepository
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
+
+PLAN_INDEX = DEFAULT_LAYOUT.plan_index
 
 PO = Caller("po", Role.PO, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 DEV = Caller("lab-1-dev", Role.DEV, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
@@ -44,8 +46,8 @@ PUSHED = "origin/plan/epic-2"
 SPEC = ".ai-aftifacts/specs/spec-reset/SPEC.md"
 
 
-def _plan(tmp_path):
-    return YamlPlanRepository(tmp_path / "merge", PyYamlParser(), JsonschemaValidator())
+def _plan(tmp_path, layout=DEFAULT_LAYOUT):
+    return YamlPlanRepository(tmp_path / "merge", PyYamlParser(), JsonschemaValidator(), layout)
 
 
 def _plan_text(*units, flow="quick", path=None):
@@ -79,7 +81,7 @@ def _plan_adds_nothing():
     return _plan_files(text, fork=text)
 
 
-def _target(tmp_path, github=None, role="po", config=None, snapshots=None, files=None):
+def _target(tmp_path, github=None, role="po", config=None, snapshots=None, files=None, layout=DEFAULT_LAYOUT):
     worktree = tmp_path / role
     refs = {"HEAD": "c9", "refs/heads/plan/epic-2": "c9", "refs/heads/blueprint/design": "c9"}
     git = FakeGit(repositories={worktree}, refs=refs, files=_plan_adds_nothing() if files is None else files)
@@ -91,8 +93,9 @@ def _target(tmp_path, github=None, role="po", config=None, snapshots=None, files
         Path(tmp_path),
         config or FakeConfig(),
         snapshots or FakeSnapshots(),
-        _plan(tmp_path),
+        _plan(tmp_path, layout),
         main_branch=MainBranch(),
+        layout=layout,
     )
 
 
@@ -1200,3 +1203,23 @@ def test_should_open_a_proposal_pr_on_main_when_the_operations_director_asks(tmp
     [opened] = github.pulled
     assert (result.base, opened.base) == ("main", "main")
     assert (opened.branch, opened.title) == ("proposal/cheaper-review", "Move the Review Lead to Sonnet")
+
+
+def test_should_open_the_plan_pr_when_a_quick_unit_sits_under_the_renamed_specs_folder(tmp_path):
+    # Arrange
+    layout = ProductLayout(
+        implementation_artifacts=".ai-artifacts/implementation-artifacts", specs=".ai-artifacts/specs"
+    )
+    spec = ".ai-artifacts/specs/spec-reset/SPEC.md"
+    files = {
+        f"{PUSHED}:{layout.plan_index}": _plan_text("spec-reset", path=spec),
+        f"{PUSHED}:{spec}": "# A spec\n",
+    }
+    github = FakeGitHub()
+    target = _target(tmp_path, github, files=files, layout=layout)
+
+    # Act
+    target.execute(_request(PO))
+
+    # Assert
+    assert f"- `{spec}`" in github.pulled[0].body

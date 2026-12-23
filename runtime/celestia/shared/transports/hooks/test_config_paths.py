@@ -1,6 +1,7 @@
 import pytest
 
 from celestia.shared.domain.types.guard_paths import GuardPaths
+from celestia.shared.domain.types.product_layout import ProductLayout
 from celestia.shared.transports.hooks.config_paths import DEFAULT_WIKI_PATH, guard_paths
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -84,3 +85,46 @@ def test_should_ignore_a_key_that_is_not_a_string_and_keep_its_default(tmp_path)
 
     # Assert
     assert paths == GuardPaths("", DEFAULT_WIKI_PATH)
+
+
+def test_should_read_the_layout_table_when_the_file_names_one(tmp_path):
+    # Arrange
+    directory = _config(
+        tmp_path,
+        FACTORY_TOML
+        + '[layout]\nholdouts = "qa/scenarios"\n[layout.blueprint]\ndesign = ["docs/designs/**"]\n',
+    )
+
+    # Act
+    layout = guard_paths(directory).layout
+
+    # Assert
+    assert (layout.holdouts_folder, layout.blueprint.design) == ("qa/scenarios", ("docs/designs/**",))
+
+
+def test_should_keep_the_default_layout_when_the_file_holds_no_layout_table(tmp_path):
+    # Arrange
+    directory = _config(tmp_path)
+
+    # Act
+    layout = guard_paths(directory).layout
+
+    # Assert
+    assert layout == ProductLayout()
+
+
+@pytest.mark.parametrize(
+    "table", ['[layout]\nspecs = "../x"\n', "[layout]\nfoo = 1\n", "[layout]\nspecs = 5\n"]
+)
+def test_should_refuse_cf608_when_the_layout_table_is_wrong(tmp_path, table):
+    # Arrange
+    directory = _config(tmp_path, FACTORY_TOML + table)
+
+    # Act
+    act = lambda: guard_paths(directory)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.CONFIG_INVALID
+    assert raised.value.message.startswith("factory.toml: layout.")
