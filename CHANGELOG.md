@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.2](https://github.com/bmad-labs/celestia-factory/compare/v0.3.1...v0.3.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* accept an underscore in a GitHub login ([6d3d1d8](https://github.com/bmad-labs/celestia-factory/commit/6d3d1d8f86a0c06f4492f0b57d296bd4d10b9ce9))
+* let the Operations Director close an Escalation the runner opened ([cad86aa](https://github.com/bmad-labs/celestia-factory/commit/cad86aa3c631d6a063332b023ca6b4adc7d829e1))
+
 ## [0.3.1](https://github.com/bmad-labs/celestia-factory/compare/v0.3.0...v0.3.1) (2026-12-23)
 
 
