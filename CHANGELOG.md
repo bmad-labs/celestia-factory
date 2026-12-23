@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/bmad-labs/celestia-factory/compare/v0.3.0...v0.3.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* read the test_command setting in the Quality Contract ([#13](https://github.com/bmad-labs/celestia-factory/issues/13)) ([1e58116](https://github.com/bmad-labs/celestia-factory/commit/1e58116556ef7a1e9702235403dd5e05ab71e02a))
+
 ## [0.3.0](https://github.com/bmad-labs/celestia-factory/compare/v0.2.0...v0.3.0) (2026-12-23)
 
 
