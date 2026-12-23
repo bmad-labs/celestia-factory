@@ -23,6 +23,7 @@ key refuses the start with `CF604`; a wrong value, an unknown key or a missing P
 | `board_project_number` | integer | — (required) | NEW: the Projects v2 board (FR-6); `0` means no board: no board sync and no board health problem (RD-13) |
 | `board_owner` | string | `user_github_login` | Owner of the Projects v2 board: the User's login, or the org for an org-owned repo (FR-6, RD-7) |
 | `app_start_command` | string | from the stack preset; `""` = not set (D28) | How the App Validator starts the app in a Lab worktree (FR-1) |
+| `test_command` | string | from the stack preset; `""` = not set (D28) | The command the `factory-quality/tests` check runs. When it is not set, the check uses the root manifest: `package.json` → `npm test`, `pyproject.toml` → `uv run pytest`, `go.mod` → `go test ./...`; a repo with none fails the check as `no test command`. CI sets up only `uv` and the manifest toolchains, so a command for another toolchain installs it, for example `uvx --from platformio pio test -e native`. A `factory.toml` that is present but unreadable, or a `test_command` that is not a string, fails the check |
 | `app_env_keys` | list of strings | `[]` | Keychain items the runner loads into `secrets/` for the app under test (AD-22) |
 | `claude_code_version` | string | `2.1.308` | Pinned Claude Code; start refuses on drift (`CF605`) |
 | `login_timeout_min` | integer | `10` | How long a pending Claude Code login waits before its child is stopped and its state cleared (FR-39, AD-25) |

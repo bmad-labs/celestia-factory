@@ -14,7 +14,7 @@ PLANNING = REPO_ROOT / ".ai-aftifacts" / "planning-artifacts"
 DESIGNS = PLANNING / "architecture" / "architecture-celestia-factory-2026-10-29" / "designs"
 PRD = PLANNING / "prds" / "prd-celestia-factory-2026-10-29" / "prd.md"
 
-# The 6 User keys and the stack setting app_start_command ship as "" (D28).
+# The 6 User keys and the stack settings app_start_command and test_command ship as "" (D28).
 EMPTY_KEYS = [
     "budget_usd_per_day",
     "user_priorities_path",
@@ -23,6 +23,7 @@ EMPTY_KEYS = [
     "github_installation_id",
     "board_project_number",
     "app_start_command",
+    "test_command",
 ]
 OPTIONAL_DEFAULTS = {
     "max_labs": 5,
@@ -355,5 +356,21 @@ def test_should_set_app_start_command_for_each_stack_when_stacks_json_ships():
         "node": "npm run dev",
         "python": "uv run main.py",
         "go": "go run .",
+        "other": "",
+    }
+
+
+def test_should_set_test_command_for_each_stack_when_stacks_json_ships():
+    # Arrange
+    path = PRESETS / "stacks.json"
+
+    # Act
+    target = json.loads(path.read_text(encoding="utf-8"))
+
+    # Assert
+    assert {stack: preset["test_command"] for stack, preset in target.items()} == {
+        "node": "npm test",
+        "python": "uv run pytest",
+        "go": "go test ./...",
         "other": "",
     }

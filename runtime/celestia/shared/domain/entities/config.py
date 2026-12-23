@@ -74,6 +74,7 @@ class FactorySettings:
     open_iterm_on_start: bool = True
     factory_wiki_path: str = "docs/wiki/"
     app_start_command: str | None = None
+    test_command: str | None = None
     app_env_keys: tuple[str, ...] = ()
     login_timeout_min: int = 10
     open_browser: bool = True

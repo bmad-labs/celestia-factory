@@ -192,6 +192,7 @@ test("should use the preset only for factory.toml when quality.toml exists and f
   assert.equal(exitCode, 0);
   assert.equal(read(inTarget(...QUALITY_TOML)), "# mine\n");
   assert.match(read(inTarget(...FACTORY_TOML)), /^app_start_command = "npm run dev"/m);
+  assert.match(read(inTarget(...FACTORY_TOML)), /^test_command = "npm test"/m);
   assert.ok(printed.includes("Stack preset node: wrote factory.toml."));
 });
 
@@ -262,6 +263,7 @@ test("should write the python quality.toml and app_start_command when the User p
     ),
   );
   assert.match(read(inTarget(...FACTORY_TOML)), /^app_start_command = "uv run main.py"/m);
+  assert.match(read(inTarget(...FACTORY_TOML)), /^test_command = "uv run pytest"/m);
 });
 
 const BMAD_CONFIG = `[core]
@@ -398,6 +400,7 @@ test("should write the other preset when stdin is not a terminal and no --stack 
     read(PACKAGE_ROOT, "installer", "presets", "other", "quality.toml"),
   );
   assert.match(read(inTarget(...FACTORY_TOML)), /^app_start_command = ""/m);
+  assert.match(read(inTarget(...FACTORY_TOML)), /^test_command = ""/m);
 });
 
 test("should name the valid presets, copy nothing and exit 2 with CF101 when --stack is unknown", async () => {

@@ -21,6 +21,7 @@ OPTIONAL_KEYS = [
     "active_term_set",
     "always_review",
     "app_start_command",
+    "test_command",
     "app_env_keys",
     "factory_wiki_path",
     "main_branch",
@@ -150,12 +151,14 @@ def test_should_load_with_the_preset_stack_settings_when_a_stack_is_installed(tm
     # Arrange
     config_directory = install_config(tmp_path / "config", stack)
     expected_app_start_command = STACKS[stack]["app_start_command"] or None
+    expected_test_command = STACKS[stack]["test_command"] or None
 
     # Act
     config = load_config(config_directory, JsonschemaValidator())
 
     # Assert
     assert config.factory.app_start_command == expected_app_start_command
+    assert config.factory.test_command == expected_test_command
     assert len(config.quality_checks) == 5
     assert all((check.command is None) == (stack == "other") for check in config.quality_checks)
 
@@ -176,11 +179,13 @@ def test_should_use_the_configuration_defaults_when_optional_keys_are_absent(nod
     assert config.factory.always_review == ()
     assert config.factory.app_env_keys == ()
     assert config.factory.app_start_command is None
+    assert config.factory.test_command is None
 
 
 def test_should_mark_stack_settings_not_set_when_they_hold_only_spaces(node_config):
     # Arrange
     set_key(node_config, "app_start_command", '"   "')
+    set_key(node_config, "test_command", '"   "')
     quality = node_config / "quality.toml"
     quality.write_text(quality.read_text(encoding="utf-8").replace('"npm run lint"', '" "'))
 
@@ -189,6 +194,7 @@ def test_should_mark_stack_settings_not_set_when_they_hold_only_spaces(node_conf
 
     # Assert
     assert config.factory.app_start_command is None
+    assert config.factory.test_command is None
     assert config.quality_checks[0].command is None
 
 

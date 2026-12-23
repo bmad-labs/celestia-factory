@@ -21,13 +21,6 @@ deferred:
       reuse `quality_contract.weakenings()` on the diff or the design must widen the read. Blocker:
       Story 5.6 and the design package. Severity: medium.
   - summary: >-
-      A product repo whose test entry point is not the stack default cannot name its own test command.
-    evidence: >-
-      `quality.toml` holds five checks (AD-18) and D28's stack settings are `app_start_command` and the
-      check commands only (`configuration.md:29-32`), so `quality_app.py` sniffs `npm test`,
-      `uv run pytest` or `go test ./...` by manifest. Blocker: the design package must add a
-      `test_command` stack setting, or an AC that makes `tests` a check. Severity: medium.
-  - summary: >-
       The check-run names (`factory-quality`, `factory-quality/<check>`, `factory-quality/contract`,
       `quality-weakened`) are this Story's interface with Story 5.6, and no design row names them.
     evidence: >-

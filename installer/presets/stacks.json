@@ -1,6 +1,6 @@
 {
-  "node": { "app_start_command": "npm run dev" },
-  "python": { "app_start_command": "uv run main.py" },
-  "go": { "app_start_command": "go run ." },
-  "other": { "app_start_command": "" }
+  "node": { "app_start_command": "npm run dev", "test_command": "npm test" },
+  "python": { "app_start_command": "uv run main.py", "test_command": "uv run pytest" },
+  "go": { "app_start_command": "go run .", "test_command": "go test ./..." },
+  "other": { "app_start_command": "", "test_command": "" }
 }

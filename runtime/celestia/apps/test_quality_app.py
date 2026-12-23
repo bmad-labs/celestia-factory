@@ -3,6 +3,8 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from celestia.apps import quality_app
 
 # A `package.json` whose test script passes, so the app sniffs `npm test` without a real test suite.
@@ -205,6 +207,103 @@ def test_should_fail_the_tests_run_when_no_manifest_names_a_test_command(tmp_pat
     assert bodies["factory-quality-tests"]["conclusion"] == "failure"
     assert bodies["factory-quality-tests"]["output"]["title"] == "no test command"
     assert bodies["factory-quality"]["conclusion"] == "failure"
+
+
+def _trees_without_manifest(tmp_path, factory_toml=None):
+    """Head and base with the contract and no root manifest; `factory_toml` is written when given."""
+    head = tmp_path / "head"
+    base = tmp_path / "base"
+    for tree in (head, base):
+        (tree / ".factory-runtime" / "config").mkdir(parents=True)
+        (tree / ".factory-runtime" / "config" / "quality.toml").write_text(
+            _quality_toml(PASSING_CHECKS), encoding="utf-8"
+        )
+        if factory_toml is not None:
+            (tree / ".factory-runtime" / "config" / "factory.toml").write_text(factory_toml, encoding="utf-8")
+        (tree / "duplication.txt").write_text("3\n", encoding="utf-8")
+        _commit(tree)
+    return head, base
+
+
+def test_should_run_the_configured_test_command_when_factory_toml_sets_it(tmp_path):
+    # Arrange
+    head, base = _trees_without_manifest(tmp_path, 'test_command = "echo firmware tests passed"\n')
+    out = tmp_path / "out"
+
+    # Act
+    exit_code, _printed = _run(head, base, out)
+
+    # Assert
+    bodies = _bodies(out)
+    assert exit_code == 0
+    assert bodies["factory-quality-tests"]["conclusion"] == "success"
+    assert bodies["factory-quality"]["conclusion"] == "success"
+
+
+def test_should_fail_the_configured_tests_run_when_the_test_command_fails(tmp_path):
+    # Arrange
+    head, base = _trees_without_manifest(tmp_path, 'test_command = "exit 4"\n')
+    out = tmp_path / "out"
+
+    # Act
+    exit_code, _printed = _run(head, base, out)
+
+    # Assert
+    bodies = _bodies(out)
+    assert exit_code == 1
+    assert bodies["factory-quality-tests"]["conclusion"] == "failure"
+
+
+def test_should_sniff_the_manifest_when_the_test_command_is_blank(tmp_path):
+    # Arrange
+    head, base = _trees_without_manifest(tmp_path, 'test_command = "  "\n')
+    out = tmp_path / "out"
+
+    # Act
+    exit_code, _printed = _run(head, base, out)
+
+    # Assert
+    bodies = _bodies(out)
+    assert exit_code == 1
+    assert bodies["factory-quality-tests"]["output"]["title"] == "no test command"
+
+
+def test_should_run_the_configured_test_command_over_the_manifest_when_both_exist(tmp_path):
+    # Arrange
+    head, base = _trees_without_manifest(tmp_path, 'test_command = "exit 5"\n')
+    for tree in (head, base):
+        (tree / "package.json").write_text('{"scripts": {"test": "exit 0"}}', encoding="utf-8")
+        _commit(tree)
+    out = tmp_path / "out"
+
+    # Act
+    exit_code, _printed = _run(head, base, out)
+
+    # Assert
+    bodies = _bodies(out)
+    assert exit_code == 1
+    assert bodies["factory-quality-tests"]["conclusion"] == "failure"
+
+
+@pytest.mark.parametrize(
+    ("factory_toml", "title"),
+    [
+        ("test_command = [\n", ".factory-runtime/config/factory.toml is not readable TOML"),
+        ("test_command = 5\n", ".factory-runtime/config/factory.toml test_command is not a string"),
+    ],
+)
+def test_should_fail_the_tests_run_when_factory_toml_is_unreadable_or_mistyped(tmp_path, factory_toml, title):
+    # Arrange
+    head, base = _trees_without_manifest(tmp_path, factory_toml)
+    out = tmp_path / "out"
+
+    # Act
+    exit_code, _printed = _run(head, base, out)
+
+    # Assert
+    bodies = _bodies(out)
+    assert exit_code == 1
+    assert bodies["factory-quality-tests"]["output"]["title"] == title
 
 
 def test_should_name_the_last_output_line_when_a_zero_check_fails(tmp_path):

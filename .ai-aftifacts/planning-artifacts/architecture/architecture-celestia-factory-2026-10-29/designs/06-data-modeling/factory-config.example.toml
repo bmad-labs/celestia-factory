@@ -10,6 +10,7 @@ github_app_id = 1234567                       # required; the one Factory App in
 github_installation_id = 89012345             # required; to mint installation tokens
 board_project_number = 3                      # required; the Projects v2 board (FR-6)
 app_start_command = "make dev"                # required; how the App Validator starts the app (FR-1)
+test_command = "make test"                    # the factory-quality/tests command; "" = sniff the root manifest (D28)
 app_env_keys = ["DATABASE_URL"]               # keychain items loaded for the app under test only (AD-22)
 claude_code_version = "2.1.308"               # pinned; start refuses on drift (CF605)
 login_timeout_min = 10                        # a pending Claude Code login stops after this (FR-39, AD-25)
