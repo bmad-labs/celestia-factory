@@ -67,7 +67,7 @@ cat "$RUN_DIR/evidence/tc-21206-dm-notices.txt"
 . "$RUN_DIR/env.sh"
 python3 "$RUN_DIR/write-session.py" delivery-manager delivery-manager "Domain Keeper" >/dev/null
 celestia escalation open <<'JSON' > "$RUN_DIR/evidence/tc-21206-open.json"
-{"request_id": "delivery-manager:escalation:uat:budget", "escalation_kind": "decision", "question": "Raise today's budget, or wait for tomorrow?", "context": "The budget guard is on: today's budget is spent, so no new Story starts.", "options": ["Raise the budget", "Wait for tomorrow"], "recommendation": "Raise the budget", "default": "Wait for tomorrow; the Stories wait", "default_safe": true}
+{"request_id": "delivery-manager:escalation:uat:budget", "escalation_kind": "decision", "question": "Raise today's budget, or wait for tomorrow?", "context": "The budget guard is on: today's budget is spent, so no new Story starts.", "options": ["Raise the budget", "Wait for tomorrow"], "recommendation": "Raise the budget", "default": "Wait for tomorrow; the Stories wait", "default_safe": true, "work": "The Factory builds the sign-in page of the shop.", "steps": ["Write the code", "Review the code", "You decide", "Merge the code"], "current_step": 3, "recommended_option": 1, "option_effects": ["The Factory goes on with: Raise the budget.", "The Factory goes on with: Wait for tomorrow."]}
 JSON
 cat "$RUN_DIR/evidence/tc-21206-open.json"
 grep '"issue", "create"' "$UAT_GH_LOG" | tail -1 > "$RUN_DIR/evidence/tc-21206-call.jsonl"

@@ -16,7 +16,7 @@ row, and the runner then does nothing more.
 
 | Key | Opened by | Owner | Settled by | Deadline |
 | --- | --- | --- | --- | --- |
-| `item:<item id>` | `inbox.item` | the item's `to` | an outcome of the owner's session after `inbox.acked` for this item (see below) | `item_outcome_wait_min` after the item; the unacked part is the existing tick re-wake (D16) |
+| `item:<item id>` | `inbox.item` | the item's `to` | an outcome of the owner's session after `inbox.acked` for this item, or at most 2 min before it (see below) | `item_outcome_wait_min` after the item; the unacked part is the existing tick re-wake (D16) |
 | `run:<story>:claimed:<record id>` | `run.state-changed` `to: claimed` | the Delivery Manager | `to: building`, `to: parked` (also the runner's park of a claim whose dispatch a live session refused; the park names the holder) | `claim_wait_min` after the claim |
 | `run:<story>:building:<push record id>` | the newest `branch.pushed` of a Story with no `run.build-result` at its `sha` | the Lab's Dev Agent | `run.build-result` at that `sha`, or a newer `branch.pushed` of the same Story | `build_result_wait_min` after the push record |
 | `run:<story>:validating:<record id>` | `run.state-changed` `to: validating` | the App Validator until every result at the SHA is in; then the Delivery Manager | the Validator: a `holdout.result` for each check; the DM: `to: reviewing`, `to: claimed`, `to: parked`, or an Escalation on the Story | the Validator: `busy_no_progress_min`; the DM: `review_wait_min` after the last result |
@@ -42,6 +42,10 @@ session's registry entry as it happens, because some writes (`pr open`, `comment
 
 An `item:` row settles on a record of the owner after the ack, or on the owner's registry outcome mark after
 the ack, so an item answered by `pr open`, `comment` or `issue open` closes too.
+
+An Agent may do the work first and ack the item last. An outcome before the ack also settles the item when it came
+after the item arrived and at most 2 min before the ack. Measured case: a push came 57 s before the ack, and the
+User was asked about work that was done. A longer bound would hide an item the Agent never handled.
 
 The Agent decides which outcome is right. The runner judges only that there is one.
 
@@ -69,8 +73,9 @@ On every runner loop, for each overdue row:
    next health digest. The digest's item goes to the Delivery Manager, as every digest item does; when the
    Delivery Manager owns the obligation, the item goes to the Operations Director instead.
 3. If the row is still open `escalate_after_min` after its deadline, write one `obligation.overdue`
-   `action: escalation` and open one Escalation to the User that names the Story, the owner, what is missing and
-   the default. An owner has at most one open Escalation: a later overdue row of the same owner is added to that
+   `action: escalation` and open one Escalation to the User that names the Story by its title, the owner by name and
+   job, what is missing and the default. For a message it names the sender and quotes the message. Row keys and ids
+   go in its `Technical details` only (`04-egress-api/github.md`). An owner has at most one open Escalation: a later overdue row of the same owner is added to that
    question, not asked again.
 
 ## A session that cannot act

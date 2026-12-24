@@ -69,13 +69,35 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Review | `body` | `summary` + marker | verdict and finding count only |
 | Review | `comments[]` | one per finding with a line: `path`, `line`, `side: RIGHT`, body `<n>. [<severity>] <cites>: <text>` | a finding with no line becomes its own issue comment on the PR (FR-9) |
 | Open issue | `--title` | Escalation `question`; else `celestia issue open` `title` | ≤ 120 characters |
-| Open issue | body | Escalation: FR-17 fields + marker | code quoted inline (FR-20) |
+| Open issue | body | Escalation: the shared layout below + marker | code quoted inline (FR-20) |
 | Open issue | `--label` | `factory:escalation`, `factory:release`, `factory:story` | |
 | Open issue | `--assignee` | `user_github_login` | only for DM, Review Lead, Operations Director (`CF201` otherwise) |
 | Merge | `--match-head-commit` | the head after the `done` commit (AD-16) | GitHub refuses if the head moved |
 | Merge | `--subject` | `<Factory Story id>: <PR title> (#<n>)`, built from `read_pr`'s `title` | the retrospective matches commits by Story id; a Setup PR is merged by the User, so its title starts with that id and becomes the squash subject |
 | Merge gate check | JSON | `name: factory/graded` (DQ-1), `head_sha`, `status: completed`, `conclusion: success`, `external_id: merge:<pr>:<sha>`, `output.title` = grade, `output.summary` = checks passed | |
 | Assign a PR | `--add-assignee` | `user_github_login` (config `factory.user_github_login`, `config.py:56`) | always the User; the runner writes it, so the Agent gate `may_assign_user` does not apply (`github_writes.py:125-127`) |
+
+## Text the User reads
+
+The User reads no source and no Factory document. The runner draws every Escalation body, its own and an Agent's,
+in one layout (`shared/domain/rules/user_message.py`):
+
+1. The work: what the Factory was doing (`work`).
+2. The problem (`context`).
+3. A Mermaid picture of the `steps`, with `current_step` marked. The runner encodes each label, so no label breaks it.
+4. The question (`question`).
+5. A numbered reply table: the reply (`options`) and what happens (`option_effects`). The recommended row is marked.
+   The User may answer with the number alone, unless the effect asks for more words.
+6. The reason for the recommendation (`recommendation`).
+7. The default, with its deadline in the Mac's local time.
+8. A collapsed `Technical details` block: ids, SHAs, UTC times, Agent ids and `details`. They stand nowhere else.
+
+A record written before this layout has no `work`, `steps` or effects; its body leaves those parts out.
+
+An Agent text that holds a raw record id (UUIDv7) is refused `CF101` before any call to GitHub: every Escalation text
+but `details`, the `outcome` that closes one, a comment, an issue or PR title and body, a verdict's `summary` and
+findings, and a Decision Record's `question` and `where`. The User's own words are never checked. The message quotes the id. An id inside a fenced code
+block or a `<details>` block is allowed. Agent-to-Agent messages, Diaries and Wikis are not checked.
 
 ## Answer handling
 

@@ -120,6 +120,11 @@ request = {
     "context": "PR 55 failed review 5 times. The Review Lead reads PRD FR-12 as admin-only; the Lab built a "
                "timer:\n" + fence + "py\nif attempts >= 5: lock_until = now + timedelta(minutes=15)\n" + fence,
     "options": ["Unlock after 15 minutes", "Admin unlocks only"],
+    "option_effects": ["A locked user can sign in again by itself.", "A locked user asks an admin."],
+    "recommended_option": 1,
+    "work": "The Factory builds the sign-in page of the shop.",
+    "steps": ["Write the code", "Review the code", "You decide", "Merge the code"],
+    "current_step": 3,
     "recommendation": "Unlock after 15 minutes",
     "default": "Story 5-5 waits; other Stories go on",
     "default_safe": False,
@@ -142,7 +147,7 @@ row = json.loads(open(sys.argv[2], encoding="utf-8").read().splitlines()[-1])
 print("labels:", [argv[i + 1] for i, word in enumerate(argv) if word == "--label"])
 print("assignee:", argv[argv.index("--assignee") + 1])
 print("repo:", argv[argv.index("--repo") + 1])
-print("body-code-quoted:", body.count("```") == 2 and "lock_until = now" in body)
+print("body-code-quoted:", body.count("```") == 4 and "lock_until = now" in body)
 print("record:", row["kind"], row["agent"], row["escalation_kind"])
 print("link:", row["story_id"], row["pr"])
 print("options:", len(row["options"]), "recommendation:", bool(row["recommendation"]))

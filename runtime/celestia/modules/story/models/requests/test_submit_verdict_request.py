@@ -80,3 +80,18 @@ def test_should_refuse_cf101_naming_the_field_when_a_guard_fails(changes, detail
         act()
     assert refused.value.error_code is ErrorCode.INPUT_INVALID
     assert refused.value.message == detail
+
+
+@pytest.mark.parametrize("name", ["summary", "text", "cites"])
+def test_should_refuse_a_raw_record_id_when_a_verdict_shows_one(name):
+    # Arrange
+    shown = "See 01a24939-546a-76a7-8299-9057865b81a1"
+    changes = {"summary": shown} if name == "summary" else {"findings": [{**FINDING, name: shown}]}
+
+    # Act
+    act = lambda: SubmitVerdictRequest.from_params(_params(**changes), REVIEW_LEAD)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.message.startswith(f"{name}: ")

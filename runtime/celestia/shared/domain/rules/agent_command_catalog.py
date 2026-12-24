@@ -662,7 +662,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
     {
         "command": "celestia escalation open",
         "method": "agent.escalation.open",
-        "description": "Ask the User one question as a GitHub issue assigned to them, with options, your pick and a default; or close one you opened.",
+        "description": "Ask the User one question as a GitHub issue assigned to them, in plain words, with the steps, the replies, what each reply does, your pick and a default; or close one you opened.",
         "roles": (
             "delivery-manager", "review-lead", "operations-director",
         ),
@@ -680,24 +680,75 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                                                     'rescue',
                                                                     'silver-review'],
                                                            'description': 'Why the User is asked'},
+                                       'work': {'type': 'string',
+                                                'minLength': 1,
+                                                'maxLength': 20000,
+                                                'description': 'What the Factory was doing, from '
+                                                               'zero, in plain words. The User '
+                                                               'reads it first'},
                                        'question': {'type': 'string',
                                                     'minLength': 1,
-                                                    'maxLength': 300},
+                                                    'maxLength': 300,
+                                                    'description': 'One plain question; it is also '
+                                                                   'the issue title'},
                                        'context': {'type': 'string',
                                                    'minLength': 1,
                                                    'maxLength': 20000,
-                                                   'description': 'Short; quote the code inline '
-                                                                  '(FR-20)'},
+                                                   'description': 'The problem in plain words; '
+                                                                  'quote the code inline (FR-20)'},
+                                       'steps': {'type': 'array',
+                                                 'items': {'type': 'string',
+                                                           'minLength': 1,
+                                                           'maxLength': 60},
+                                                 'minItems': 2,
+                                                 'maxItems': 6,
+                                                 'description': 'Short plain step labels in order. '
+                                                                'The runner draws the picture from '
+                                                                'them; send no Mermaid text'},
+                                       'current_step': {'type': 'integer',
+                                                        'minimum': 1,
+                                                        'maximum': 6,
+                                                        'description': 'The number in `steps`, '
+                                                                       'from 1, where the work is '
+                                                                       'now'},
                                        'options': {'type': 'array',
                                                    'items': {'type': 'string', 'minLength': 1},
-                                                   'minItems': 2},
-                                       'recommendation': {'type': 'string', 'minLength': 1},
-                                       'default': {'type': 'string', 'minLength': 1},
+                                                   'minItems': 2,
+                                                   'description': 'The replies; the User may '
+                                                                  'answer with the number of one'},
+                                       'option_effects': {'type': 'array',
+                                                          'items': {'type': 'string',
+                                                                    'minLength': 1},
+                                                          'minItems': 2,
+                                                          'description': 'What happens after each '
+                                                                         'reply, one per option, '
+                                                                         'in the order of '
+                                                                         '`options`'},
+                                       'recommended_option': {'type': 'integer',
+                                                              'minimum': 1,
+                                                              'description': 'The number in '
+                                                                             '`options`, from 1, '
+                                                                             'that you recommend'},
+                                       'recommendation': {'type': 'string',
+                                                          'minLength': 1,
+                                                          'description': 'The reason for the reply '
+                                                                         'you recommend'},
+                                       'default': {'type': 'string',
+                                                   'minLength': 1,
+                                                   'description': 'What the Factory does when the '
+                                                                  'deadline passes'},
                                        'default_safe': {'type': 'boolean'},
                                        'deadline_hours': {'type': 'integer',
                                                           'minimum': 1,
                                                           'maximum': 168,
                                                           'description': 'Default 24'},
+                                       'details': {'type': 'string',
+                                                   'minLength': 1,
+                                                   'maxLength': 20000,
+                                                   'description': 'Ids, SHAs and raw facts for the '
+                                                                  'collapsed `Technical details` '
+                                                                  'block; the only field that may '
+                                                                  'hold them'},
                                        'story_id': {'type': 'string',
                                                     'pattern': '^([1-9][0-9]*-[1-9][0-9]*|[a-z0-9][a-z0-9-]*\\.[A-Za-z0-9][A-Za-z0-9._-]*)$',
                                                     'description': 'Factory Story id: project flow '
@@ -715,14 +766,20 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                                                   'by time'}},
                         'required': ['request_id',
                                      'escalation_kind',
+                                     'work',
                                      'question',
                                      'context',
+                                     'steps',
+                                     'current_step',
                                      'options',
+                                     'option_effects',
+                                     'recommended_option',
                                      'recommendation',
                                      'default',
                                      'default_safe'],
                         'additionalProperties': False,
-                        'allOf': [{'if': {'properties': {'escalation_kind': {'const': 'silver-review'}}},
+                        'allOf': [{'if': {'properties': {'escalation_kind': {'const': 'silver-review'}},
+                                          'required': ['escalation_kind']},
                                    'then': {'required': ['pr', 'sha']}}]},
                        {'type': 'object',
                         'properties': {'request_id': {'type': 'string',
@@ -744,7 +801,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),
-            ("CF101", "Input does not match the schema"),
+            ("CF101", "Input does not match the schema, a list has the wrong length, or a text holds a raw record id outside a fenced code block or `<details>`"),
             ("CF104", "Request id reused with other input"),
             ("CF201", "Your Role cannot ask the User"),
             ("CF303", "close: you did not open it"),
@@ -1302,7 +1359,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),
-            ("CF101", "Input does not match the schema"),
+            ("CF101", "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`"),
             ("CF104", "Request id reused with other input"),
             ("CF201", "Your Role cannot open this PR kind (AD-23)"),
             ("CF206", "Not your branch"),
@@ -1339,7 +1396,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),
-            ("CF101", "Input does not match the schema"),
+            ("CF101", "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`"),
             ("CF104", "Request id reused with other input"),
             ("CF501", "GitHub did not answer"),
             ("CF502", "GitHub refused"),
@@ -1374,7 +1431,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),
-            ("CF101", "Input does not match the schema"),
+            ("CF101", "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`"),
             ("CF104", "Request id reused with other input"),
             ("CF201", "Your Role cannot assign the User"),
             ("CF501", "GitHub did not answer"),

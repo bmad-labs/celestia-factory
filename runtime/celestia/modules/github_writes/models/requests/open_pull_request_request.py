@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from celestia.modules.github_writes.models.requests.agent_call import bound_caller
+from celestia.modules.github_writes.models.requests.agent_call import bound_caller, user_text
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
@@ -60,9 +60,9 @@ class OpenPullRequestRequest:
             request_id=str(params["request_id"]),
             kind=kind,
             branch=str(params["branch"]),
-            title=str(params["title"]),
-            summary=str(params["summary"]),
-            body=str(params["body"]),
+            title=user_text(params, "title"),
+            summary=user_text(params, "summary"),
+            body=user_text(params, "body"),
             story_id=story_id,
             draft=draft,
             assignee=_assignee(assignee),

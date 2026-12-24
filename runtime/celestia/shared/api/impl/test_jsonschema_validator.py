@@ -1,4 +1,5 @@
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
+from celestia.shared.domain.rules.agent_command_catalog import COMMANDS
 from celestia.shared.domain.types.schema_violation import SchemaViolation
 
 SCHEMA = {
@@ -96,3 +97,65 @@ def test_should_name_the_unknown_field_when_unevaluated_properties_is_the_only_f
     assert violation == SchemaViolation(
         (), "Unevaluated properties are not allowed ('surprise' was unexpected)"
     )
+
+
+def test_should_name_the_missing_field_when_the_schema_allows_two_shapes():
+    # Arrange
+    target = JsonschemaValidator()
+    text = {"type": "string"}
+    schema = {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "oneOf": [
+            {
+                "properties": {"close": text, "outcome": text},
+                "required": ["close", "outcome"],
+                "additionalProperties": False,
+            },
+            {
+                "properties": {"question": text, "work": text, "steps": text, "effects": text},
+                "required": ["question", "work", "steps", "effects"],
+                "additionalProperties": False,
+            },
+        ],
+    }
+
+    # Act
+    violations = [
+        target.first_violation(document, schema)
+        for document in ({"question": "q"}, {"close": "c"}, {"question": "q", "steps": "s", "effects": "e"})
+    ]
+
+    # Assert
+    assert violations == [
+        SchemaViolation((), "'work' is a required property"),
+        SchemaViolation((), "'outcome' is a required property"),
+        SchemaViolation((), "'work' is a required property"),
+    ]
+
+
+def test_should_name_the_misspelled_field_when_an_escalation_call_holds_one():
+    # Arrange
+    target = JsonschemaValidator()
+    [schema] = [entry["schema"] for entry in COMMANDS if entry["method"] == "agent.escalation.open"]
+    document = {
+        "request_id": "dm:escalation:1",
+        "escalation_kind": "rescue",
+        "question": "May the Factory go on?",
+        "context": "Words",
+        "options": ["Yes", "No"],
+        "recommendation": "Yes",
+        "default": "It waits",
+        "default_safe": True,
+        "work": "Words",
+        "steps": ["One", "Two"],
+        "current_step": 1,
+        "option_efects": ["It goes on.", "It waits."],
+        "recommended_option": 1,
+    }
+
+    # Act
+    violation = target.first_violation(document, schema)
+
+    # Assert
+    assert violation is not None
+    assert "option_ef" in violation.reason

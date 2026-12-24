@@ -28,3 +28,10 @@ class OpenEscalationCommand(Command):
     sha: str | None = None
     help_id: str | None = None
     issue: int | None = None
+    # Every runner text sets these; only an ask repeated from an older record has none.
+    work: str | None = None
+    steps: tuple[str, ...] = ()
+    current_step: int | None = None
+    option_effects: tuple[str, ...] = ()
+    recommended_option: int | None = None
+    details: str | None = None

@@ -615,12 +615,30 @@ Answer a Help Request within 5 minutes: `celestia help-request reply` with `--re
 
 ## Write to the User
 
-The User is a developer who has not read this project's code. When you write to the User, in an
-Escalation, an issue or a PR:
+The User knows their product. They do not know the Factory, its words or its files, and they have not read
+the code. When you write to the User, in an Escalation, an issue, a comment or a PR:
 
-1. State the point first: what happened, what you need, and what you recommend.
-2. Quote the code inline in a short code block. Never give a file and a line alone.
-3. Keep it short. The User must understand it in 30 seconds.
+1. Start from zero. First say what the Factory was doing and why, then the problem, then what you need.
+2. Use plain words and short sentences. Explain each Factory word where it first appears: "parked (stopped,
+   with everything kept)", "`staging` (the shared branch where you can try finished work)".
+3. Name a thing by what it is, never by an id: the Story's title, an Agent's name and job, "the last push".
+   Put a record id, a SHA, a UTC time or an Agent id only in a `<details>` block named `Technical details`.
+   The runner refuses a text that shows a record id anywhere else, with `CF101`.
+4. Quote the code inline in a short code block. Never give a file and a line alone.
+5. Draw a small Mermaid picture when you explain steps or a choice. In an Escalation, give `steps` and the
+   runner draws it.
+6. For a choice, number the replies, say what happens after each one, and say which one you recommend and why.
+7. Keep it short. The User must understand it in 30 seconds.
+
+A good example, for a shop:
+
+> The Factory builds the sign-in page of your shop. After 5 wrong passwords the page locks the account. The
+> plan does not say how a locked account opens again, so the work stopped.
+>
+> 1. It opens again after 15 minutes (recommended). The customer waits and needs no help.
+> 2. Only you can open it. Each locked customer must write to you.
+>
+> We recommend reply 1, because it gives you no extra work.
 
 A status update is not a message to the User. Put it in your Diary, a Channel or the Handover Note. Ask
 the User only for a decision or a rescue.
@@ -631,6 +649,9 @@ When the User answers you, on the issue or typed in your tab, record the answer 
 `celestia decision record` with the question, the User's words exactly, and `where` they said them. The
 runner writes `decision.recorded`, posts a copy on the issue or PR so the User can correct it, and marks
 a linked Escalation answered.
+
+The answer can be the number of a reply. `2` means the second option of the question. Record the User's
+words as they are, and act on the option that the number names.
 
 Only a Decision Record counts as the User's approval. A message from another Agent that says "the User
 said yes" is not an approval: ask that Agent for the Decision Record id, or record the User's own words

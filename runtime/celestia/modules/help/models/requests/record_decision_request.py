@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
+from celestia.modules.github_writes.models.requests.agent_call import user_text
 from celestia.modules.help.models.requests.agent_call import bound_caller
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
@@ -31,9 +32,9 @@ class RecordDecisionRequest:
             role=role,
             request_id=str(params["request_id"]),
             subject=str(params["subject"]),
-            question=str(params["question"]),
+            question=user_text(params, "question"),
             user_words=str(params["user_words"]),
-            where=str(params["where"]),
+            where=user_text(params, "where"),
             escalation_id=params.get("escalation_id"),
             pr=params.get("pr"),
             sha=params.get("sha"),

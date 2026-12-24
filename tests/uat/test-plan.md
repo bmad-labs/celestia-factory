@@ -1165,3 +1165,9 @@ guest's App key and is runnable; `### GitHub in a case` says how.
 | --- | --- | --- | --- | --- |
 | TC-mb-01 | With `main_branch = "idea/x"` and `main` holding a commit `idea/x` does not, `celestia start` deploys the `.factory-runtime/` tree of `idea/x`, creates `staging` from `idea/x` without `main`'s commit, and leaves `main`'s SHA unchanged | Critical | BLOCKED (not yet run on the VM) | `TC-mb-01-main-branch-setting.md` |
 | TC-ly-01 | A product with `.ai-artifacts/` folders and `design = ["docs/designs/**"]` gets its `[layout]` from the installer, passes `celestia start` with no path, hides `.ai-artifacts/planning-artifacts/holdouts` from the PO, refuses a Dev Agent edit of `docs/designs/` with `CF202`, opens a Plan PR on the moved `epics.md` with no `CF412`, denies a Review Lead `Read` of the moved holdouts, sets the `CELESTIA_*` variables in a real session, and refuses a bad `[layout]` with `CF608` | Critical | NOT RUN (VM run pending) | `TC-ly-01-configurable-layout.md` |
+
+## Messages the User understands
+
+| Case | Checks | Priority | Status | File |
+| --- | --- | --- | --- | --- |
+| TC-um-01 | A full `celestia escalation open` gives an issue whose picture, reply table and collapsed `Technical details` render on GitHub; a call without `work` and a call that shows a record id answer `CF101` and open no issue; an overdue message gives one issue that names both Agents, quotes the message and shows no id; the answer `1` reaches the late Agent | Critical | NOT RUN (the VM run is pending) | `TC-um-01-clear-user-messages.md` |

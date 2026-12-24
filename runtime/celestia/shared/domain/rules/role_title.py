@@ -16,3 +16,15 @@ ROLE_TITLES = {
 def role_title(role: Role | None) -> str | None:
     """The Glossary name of a Role; None for no Role."""
     return ROLE_TITLES.get(role) if role is not None else None
+
+
+# One Role's work in words a reader with no Factory knowledge understands.
+ROLE_JOBS = {
+    Role.PO: "plans the work",
+    Role.ARCHITECT: "decides the technical design",
+    Role.DELIVERY_MANAGER: "hands out the work and merges it",
+    Role.REVIEW_LEAD: "reviews the code",
+    Role.OPERATIONS_DIRECTOR: "keeps the Factory itself healthy",
+    Role.DEV: "writes the code",
+    Role.VALIDATOR: "tests the product",
+}

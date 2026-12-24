@@ -26,7 +26,7 @@ Proves Story 2.12 acceptance criteria 4 and the owner rule: `celestia escalation
 . "$RUN_DIR/env.sh"
 python3 "$RUN_DIR/write-session.py" delivery-manager delivery-manager "Domain Keeper" >/dev/null
 celestia escalation open <<'JSON' > "$RUN_DIR/evidence/tc-21204-open.json"
-{"request_id": "delivery-manager:escalation:uat:close", "escalation_kind": "decision", "question": "Unlock after 15 minutes, or only by an admin?", "context": "PR 42 failed review 5 times.", "options": ["Unlock after 15 minutes", "Admin unlocks only"], "recommendation": "Unlock after 15 minutes", "default": "Story 1-2 waits", "default_safe": false}
+{"request_id": "delivery-manager:escalation:uat:close", "escalation_kind": "decision", "question": "Unlock after 15 minutes, or only by an admin?", "context": "PR 42 failed review 5 times.", "options": ["Unlock after 15 minutes", "Admin unlocks only"], "recommendation": "Unlock after 15 minutes", "default": "Story 1-2 waits", "default_safe": false, "work": "The Factory builds the sign-in page of the shop.", "steps": ["Write the code", "Review the code", "You decide", "Merge the code"], "current_step": 3, "recommended_option": 1, "option_effects": ["The Factory goes on with: Unlock after 15 minutes.", "The Factory goes on with: Admin unlocks only."]}
 JSON
 cat "$RUN_DIR/evidence/tc-21204-open.json"
 ESCALATION_ID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["escalation_id"])' \
@@ -127,7 +127,7 @@ cat "$RUN_DIR/evidence/tc-21204-not-owner.json" "$RUN_DIR/evidence/tc-21204-not-
 . "$RUN_DIR/env.sh"
 python3 "$RUN_DIR/write-session.py" delivery-manager delivery-manager "Domain Keeper" >/dev/null
 celestia escalation open <<'JSON' > "$RUN_DIR/evidence/tc-21204-open-unanswered.json"
-{"request_id": "delivery-manager:escalation:uat:unanswered", "escalation_kind": "decision", "question": "Wait, or try again?", "context": "The job failed.", "options": ["Wait", "Try again"], "recommendation": "Try again", "default": "Wait", "default_safe": true}
+{"request_id": "delivery-manager:escalation:uat:unanswered", "escalation_kind": "decision", "question": "Wait, or try again?", "context": "The job failed.", "options": ["Wait", "Try again"], "recommendation": "Try again", "default": "Wait", "default_safe": true, "work": "The Factory builds the sign-in page of the shop.", "steps": ["Write the code", "Review the code", "You decide", "Merge the code"], "current_step": 3, "recommended_option": 2, "option_effects": ["The Factory goes on with: Wait.", "The Factory goes on with: Try again."]}
 JSON
 UNANSWERED_ID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["escalation_id"])' \
   "$RUN_DIR/evidence/tc-21204-open-unanswered.json")"

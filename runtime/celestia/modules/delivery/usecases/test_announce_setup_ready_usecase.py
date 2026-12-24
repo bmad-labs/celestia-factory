@@ -5,6 +5,7 @@ import pytest
 
 from celestia.modules.delivery.usecases.announce_setup_ready_usecase import AnnounceSetupReadyUseCase
 from celestia.modules.delivery.usecases.fakes import FakeRecords
+from celestia.modules.help.usecases.fakes import machine_words
 from celestia.modules.sessions.usecases.fakes import FakeRegistry
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
@@ -204,8 +205,12 @@ def test_should_assign_the_user_and_comment_once_when_setup_readme_passed_at_424
     assert github.assigned == [(PULL, LOGIN)]
     assert set(github.looked_up) == {BRANCH}
     [body] = github.bodies
-    assert "Validated at 42452415a1b2" in body
-    assert "Ready for you to merge into main." in body
+    visible, _, block = body.partition("<details>")
+    assert "This pull request is ready. Please merge it." in visible
+    assert "`main`, your main branch" in visible
+    assert "(we are here)" in visible
+    assert machine_words(body) == []
+    assert f"- Tested commit: `{SHA}`" in block
     assert f"key=setup-ready:{STORY}:{SHA}" in body
     assert github.calls == ["assign", "comment"]
 

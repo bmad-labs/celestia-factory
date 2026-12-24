@@ -119,8 +119,8 @@ cat "$RUN_DIR/evidence/tc-5801-grade.json" "$RUN_DIR/evidence/tc-5801-comments.t
 ```  
 **Then** the grade is `silver` (verify: `python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["records"][0]["grade"])' "$RUN_DIR/evidence/tc-5801-grades.json"` prints `silver`)  
 **And** the PR holds exactly one comment (verify: `grep -c '^comments 1$' "$RUN_DIR/evidence/tc-5801-comments.txt"` prints `1`)  
-**And** the comment's first line names the grade and the PR (verify: `grep -c '^\*\*Silver\*\* — PR #51 needs your review\.$' "$RUN_DIR/evidence/tc-5801-comments.txt"` prints `1`)  
-**And** one numbered line names the flag and its path (verify: `grep -c 'always-review. at .src/auth/login.py.$' "$RUN_DIR/evidence/tc-5801-comments.txt"` prints `1`)  
+**And** the comment's first line names the grade and the PR (verify: `grep -c '^\*\*Pull request #51 needs your approval\*\*$' "$RUN_DIR/evidence/tc-5801-comments.txt"` prints `1`)  
+**And** one numbered line names the path and says in plain words why it needs a look (verify: `grep -c '^1\. .src/auth/login.py.: you asked to see every change of this file$' "$RUN_DIR/evidence/tc-5801-comments.txt"` prints `1`)  
 **And** the added line is quoted inside a diff fence (verify: `grep -c '^+LOCKED = True$' "$RUN_DIR/evidence/tc-5801-comments.txt"` prints `1`)  
 **And** the comment carries the AD-16 marker and its key (verify: `grep -c 'factory-agent=runner; key=comment:pr-51:' "$RUN_DIR/evidence/tc-5801-comments.txt"` prints `1`)  
 

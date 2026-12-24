@@ -1,6 +1,9 @@
 """Story 9.20: the obligation rows and the sweep's actions (AD-26, FR-17, FR-27)."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+
+import pytest
 
 from celestia.shared.domain.entities.config import TimeoutSettings
 from celestia.shared.domain.entities.fakes import make_session
@@ -899,27 +902,75 @@ def test_should_settle_an_item_when_the_owner_marked_an_outcome_after_the_ack():
     assert rows == ()
 
 
-def test_should_keep_an_item_open_when_the_outcome_mark_is_before_the_ack():
+@pytest.mark.parametrize(
+    ("before_ack", "settled"),
+    [
+        (timedelta(seconds=57), True),
+        (timedelta(minutes=2), True),
+        (timedelta(minutes=2, seconds=1), False),
+        # The item arrived 10 minutes before the ack.
+        (timedelta(minutes=11), False),
+    ],
+)
+@pytest.mark.parametrize("source", ["record", "session"])
+def test_should_settle_an_item_only_when_the_outcome_is_at_most_two_minutes_before_the_ack(
+    before_ack, settled, source
+):
     # Arrange
     item = _item(DEV, NOW)
-    acked_at = NOW + timedelta(minutes=2)
+    acked_at = NOW + timedelta(minutes=10)
+    outcome_at = acked_at - before_ack
     records = {"agents/lab-1-dev/inbox.jsonl": [item, _ack(DEV, item.id, acked_at)]}
-    sessions = (
-        make_session(
-            DEV,
-            Role.DEV,
-            "sid",
-            1,
-            status=SessionStatus.IDLE,
-            last_outcome_at=acked_at - timedelta(minutes=1),
-        ),
-    )
+    session = make_session(DEV, Role.DEV, "sid", 1, status=SessionStatus.IDLE)
+    if source == "record":
+        records["requests.jsonl"] = [_outcome(DEV, outcome_at)]
+    else:
+        session = replace(session, last_outcome_at=outcome_at)
 
     # Act
-    rows = open_obligations(records, sessions, SETTINGS, NOW + timedelta(minutes=3))
+    rows = open_obligations(records, (session,), SETTINGS, NOW + timedelta(minutes=30))
+
+    # Assert
+    assert [row.key for row in rows] == ([] if settled else [f"item:{item.id}"])
+
+
+def test_should_keep_an_item_open_when_the_outcome_is_before_its_arrival():
+    # Arrange: the work is one minute before the ack, but older than the item.
+    item = _item(DEV, NOW)
+    acked_at = NOW + timedelta(seconds=30)
+    records = {
+        "agents/lab-1-dev/inbox.jsonl": [item, _ack(DEV, item.id, acked_at)],
+        "requests.jsonl": [_outcome(DEV, NOW - timedelta(seconds=30))],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW + timedelta(minutes=30))
 
     # Assert
     assert [row.key for row in rows] == [f"item:{item.id}"]
+
+
+def test_should_have_no_overdue_row_when_the_push_and_the_message_came_just_before_the_ack():
+    # Arrange: the recorded false alarm. The Dev pushed and reported, and acked its item 57 s later.
+    day = datetime(2026, 12, 23, tzinfo=UTC)
+    item = _item(DEV, day.replace(hour=18, minute=34, second=55))
+    records = {
+        "agents/lab-1-dev/inbox.jsonl": [
+            item,
+            _ack(DEV, item.id, day.replace(hour=18, minute=37, second=57)),
+        ],
+        "branches.jsonl": [_push(None, SHA, day.replace(hour=18, minute=37), "push-1")],
+    }
+    reported_at = day.replace(hour=18, minute=37, second=26)
+    sessions = (
+        make_session(DEV, Role.DEV, "sid", 1, status=SessionStatus.IDLE, last_outcome_at=reported_at),
+    )
+
+    # Act
+    rows = open_obligations(records, sessions, SETTINGS, day.replace(hour=19, minute=30))
+
+    # Assert
+    assert rows == ()
 
 
 def _obligation(opened_at: datetime, deadline: datetime):

@@ -1,6 +1,6 @@
-"""FR-33, FR-12: the one PR comment a Silver grade posts, so the User can judge it in 30 seconds.
+"""FR-33, FR-12: the words of a Silver grade, so the User can judge the pull request in 30 seconds.
 
-A Silver grade asks the User; the ask names the grade, every risk flag with the path a reader opens, and
+A Silver grade asks the User; the ask explains the grade, names every risk with the path a reader opens, and
 each path's changed lines quoted once from the graded diff. The body is one deterministic text: the same
 grade at the same SHA always writes the same comment, so `comment_once` finds it instead of posting again.
 """
@@ -17,6 +17,7 @@ from celestia.shared.domain.rules.risk_flags import (
     WEAKENED_TEST,
     RiskFlag,
 )
+from celestia.shared.domain.rules.user_message import picture, reply_table, sentence_start
 
 # A quote long enough to judge a flag and short enough to read on a phone. The character bounds keep one
 # minified line from filling the Escalation context (`text` caps at 20 000) and the PR comment (65 536).
@@ -30,24 +31,59 @@ CONTEXT_CHARS = 20_000
 CONTEXT_QUOTE_CHARS = CONTEXT_CHARS // 10
 # GitHub caps a comment body at 65 536; a wide always-review PR must still post its ask.
 COMMENT_CHARS = 65_000
-SHA_CHARS = 12
 ELLIPSIS = "…"
 FENCE = "```diff"
-HEADING = "**Silver** — PR #{pr} needs your review."
-ACTION = (
-    "**Approve** it and I merge it as it is. **Comment with the changes** you want and it goes back "
-    "to the Lab."
+STEPS = ("Write the code", "Test it", "Review the code", "You approve it", "Merge into staging")
+CURRENT_STEP = 4
+OPTIONS = ("Approve the merge", "Send it back with changes")
+EFFECTS = (
+    "The Factory merges the pull request into `staging`, the shared branch where you can try finished work.",
+    "Write what to change after the number. The Factory changes the code, tests it and asks for a new review.",
 )
+SILVER = (
+    "The Factory graded this pull request **Silver**. Silver means: all automatic checks passed and the "
+    "reviewer approved the code, but the change touches something that only you can approve."
+)
+HEADING = "\n\n".join(
+    [
+        "**Pull request #{pr} needs your approval**",
+        SILVER,
+        picture(STEPS, CURRENT_STEP),
+        "**What to look at**",
+    ]
+)
+ACTION = "\n\n".join(
+    [
+        "**Your reply**",
+        "Answer with a comment on this pull request. The number alone is enough for reply 1.",
+        reply_table(OPTIONS, EFFECTS, 1),
+        (
+            "We recommend reply 1 if you want each change above. If you do not answer, the pull request waits "
+            "and nothing is merged."
+        ),
+    ]
+)
+# What each flag means, in words that need no Factory document. The two breaking flags come only from a
+# finding the approving review left open (`finding_flags`), so their words name the reviewer's remark.
+FLAG_WORDS = {
+    ALWAYS_REVIEW: "you asked to see every change of this file",
+    MAJOR_UPGRADE: "a package moves to a new major version, which can break the product",
+    BREAKING_SCHEMA: "the reviewer left an open remark about this change of the stored data",
+    BREAKING_API: "the reviewer left an open remark about this file",
+    LOOSENED_QUALITY: "an automatic quality check is less strict than before",
+    WEAKENED_TEST: "a test checks less than before",
+    UNPLANNED_DEPENDENCY: "a new package that the plan does not name",
+}
 # One next step per flag: FR-17's recommendation, tied to the code the User is looking at (J24).
 RECOMMENDATIONS = {
-    ALWAYS_REVIEW: "Read the area's logic before you approve: this path is one you always review.",
+    ALWAYS_REVIEW: "Read the changed lines before you approve.",
     MAJOR_UPGRADE: "Run the product's checks against the new major before you approve.",
     BREAKING_SCHEMA: "Check the migration and every caller of the changed schema.",
-    BREAKING_API: "Check every caller of the changed API.",
+    BREAKING_API: "Read the reviewer's remark on this file, and check the code that calls it.",
     LOOSENED_QUALITY: "Read why the quality check was loosened before you approve.",
     WEAKENED_TEST: "Read the test that lost cases before you approve.",
 }
-ESCALATION_HEADING = "PR {pr} at `{sha}` is Silver. Every risk flag, its changed lines and the next step:"
+ESCALATION_HEADING = f"{SILVER}\n\nThese are the changes to look at, with the code and what to check:"
 
 
 def recommendation(flag: RiskFlag) -> str:
@@ -127,10 +163,10 @@ def _groups(flags: Sequence[RiskFlag]) -> list[list[tuple[int, RiskFlag]]]:
 
 
 def review_comment(pr: int, flags: Sequence[RiskFlag], quotes: Mapping[str, str]) -> str:
-    """The ask: one line naming the grade and the PR, each path's numbered lines, its code, the answer.
+    """The ask: the grade in plain words, each path's numbered lines, its code, then the replies.
 
     The body is cut at `COMMENT_CHARS` on a line boundary: a kept fence stays closed, the marker names the
-    flags left out, and the answer stays the last line.
+    flags left out, and the replies stay last.
     """
     groups = _groups(flags)
     lines = [HEADING.format(pr=pr), ""]
@@ -185,7 +221,7 @@ def _room(lines: list[str], extra: list[str], room: int) -> bool:
     return len("\n".join([*lines, *extra])) <= room
 
 
-def escalation_context(pr: int, sha: str, flags: Sequence[RiskFlag], quotes: Mapping[str, str]) -> str:
+def escalation_context(flags: Sequence[RiskFlag], quotes: Mapping[str, str]) -> str:
     """The Escalation's context: one block per path, one next step per distinct recommendation (FR-33, J24).
 
     The PR comment and the Escalation quote the same lines from one `quotes` map, so the User reads one
@@ -193,7 +229,7 @@ def escalation_context(pr: int, sha: str, flags: Sequence[RiskFlag], quotes: Map
     recommendation under the numbers it covers. The recommendation sits after the code, because a generic
     sentence at the end is what J24 found unusable.
     """
-    lines = [ESCALATION_HEADING.format(pr=pr, sha=sha[:SHA_CHARS])]
+    lines = [ESCALATION_HEADING]
     kept: list[str] = []
     kept_flags = 0
     for index, group in enumerate(_groups(flags)):
@@ -270,6 +306,7 @@ def _kept(line: str) -> bool:
 
 
 def _flag_line(number: int, flag: RiskFlag) -> str:
-    """One numbered flag; a flag that names no path keeps its name alone, and a subject follows it."""
-    line = f"{number}. `{flag.flag}` at `{flag.path}`" if flag.path else f"{number}. `{flag.flag}`"
+    """One numbered risk in plain words: the path a reader opens, what changed, and the package it names."""
+    words = FLAG_WORDS.get(flag.flag, "the change needs a human look")
+    line = f"{number}. `{flag.path}`: {words}" if flag.path else f"{number}. {sentence_start(words)}"
     return f"{line}: {flag.subject}" if flag.subject else line

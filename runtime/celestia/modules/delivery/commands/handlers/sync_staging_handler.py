@@ -273,15 +273,23 @@ class SyncStagingHandler:
         Its request id names both heads, so a second refusal for the same heads finds the first issue.
         The health problem still opens in the caller, so `celestia status` shows the same fact.
         """
+        main = f"`{self._main_branch}`"
+        paths = "\n".join(f"- `{path}`" for path in conflicts)
         context = (
-            f"`{self._main_branch}` at {head} and `staging` at {staging_sha or 'no branch'} both changed: "
-            f"{', '.join(conflicts)}. The merge was aborted, so `staging` did not move."
+            f"Both branches changed the same files, so Git cannot join them by itself:\n\n{paths}\n\n"
+            "The Factory stopped the copy, and `staging` did not change."
         )
-        recommendation = f"merge {self._main_branch} into staging by hand"
+        recommendation = (
+            f"Only you can say which version of these files is right. Merge {main} into `staging` by hand, "
+            "push `staging`, and then send reply 1."
+        )
         if kept:
-            context += f" `staging` still holds its side of: {', '.join(kept)}."
-            recommendation += f", keep `staging`'s version of {', '.join(kept)}"
-        recommendation += ", push staging, then ask `celestia request sync-staging` again"
+            kept_paths = "\n".join(f"- `{path}`" for path in kept)
+            context += (
+                "\n\nThese planning files conflict too, and for them the `staging` version is the right "
+                f"one:\n\n{kept_paths}"
+            )
+            recommendation += " Keep the `staging` version of each planning file named above."
         try:
             self._bus.execute(
                 OpenEscalationCommand(
@@ -289,15 +297,39 @@ class SyncStagingHandler:
                     role=Role.DELIVERY_MANAGER,
                     request_id=f"runner:sync-staging:{head}:{staging_sha or 'none'}",
                     escalation_kind=EscalationKind.DECISION,
-                    question=f"May I merge {self._main_branch} into staging? It refused on conflicting paths.",
+                    question=f"Can you merge {main} into `staging` by hand?",
                     context=context,
                     options=(
-                        f"I merged {self._main_branch} into staging by hand",
-                        f"Leave staging behind {self._main_branch}",
+                        f"I merged {main} into `staging` by hand",
+                        f"Leave `staging` behind {main}",
                     ),
                     recommendation=recommendation,
-                    default=f"staging stays behind {self._main_branch}, and the next sync refuses again.",
+                    default=f"`staging` stays without the newest changes of {main}.",
                     default_safe=True,
+                    work=(
+                        f"The Factory works with two branches. {main} is your main branch. `staging` is the "
+                        "shared branch where the Factory collects finished work, so that you can try it "
+                        f"first. When {main} changes, the Factory copies the change into `staging`."
+                    ),
+                    steps=(
+                        "Your main branch changed",
+                        "Copy the change into staging",
+                        "You settle the conflict",
+                        "The copy is complete",
+                    ),
+                    current_step=3,
+                    option_effects=(
+                        "The Factory tries the copy again, and `staging` then holds both sets of changes.",
+                        (
+                            f"`staging` misses the newest changes of {main}. The Factory asks again when one of "
+                            "the two branches changes and they still conflict."
+                        ),
+                    ),
+                    recommended_option=1,
+                    details=(
+                        f"- `{self._main_branch}`: `{head}`\n- `staging`: `{staging_sha or 'no branch'}`\n"
+                        "- Next command for the Delivery Manager after reply 1: `celestia request sync-staging`"
+                    ),
                 )
             )
         except Exception as error:  # noqa: BLE001 -- the refusal stands; the next loop reports it again

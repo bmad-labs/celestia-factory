@@ -4,7 +4,7 @@
 | --- | --- |
 | Method | `agent.escalation.open` |
 | Command | `celestia escalation open` (JSON on stdin; `celestia escalation open --help` prints this contract) |
-| Description | Ask the User one question as a GitHub issue assigned to them, with options, your pick and a default; or close one you opened. |
+| Description | Ask the User one question as a GitHub issue assigned to them, in plain words, with the steps, the replies, what each reply does, your pick and a default; or close one you opened. |
 | Group | help |
 | Called by | `delivery-manager`, `review-lead`, `operations-director` |
 | Handled by | `help` · `HelpController` → `OpenEscalationUseCase, CloseEscalationUseCase` |
@@ -20,13 +20,19 @@ Variant 1:
 | --- | --- | --- | --- |
 | `request_id` | string (requestId) | Yes | Idempotency key you choose, unique per call. Retry with the same key after a cut call |
 | `escalation_kind` | string | Yes | Why the User is asked. Values: `decision`, `rescue`, `silver-review` |
-| `question` | string | Yes |  |
-| `context` | string (text) | Yes | Short; quote the code inline (FR-20) |
-| `options` | array of string | Yes |  |
-| `recommendation` | string | Yes |  |
-| `default` | string | Yes |  |
+| `work` | string (text) | Yes | What the Factory was doing, from zero, in plain words. The User reads it first |
+| `question` | string | Yes | One plain question; it is also the issue title |
+| `context` | string (text) | Yes | The problem in plain words; quote the code inline (FR-20) |
+| `steps` | array of string | Yes | Short plain step labels in order. The runner draws the picture from them; send no Mermaid text |
+| `current_step` | integer | Yes | The number in `steps`, from 1, where the work is now |
+| `options` | array of string | Yes | The replies; the User may answer with the number of one |
+| `option_effects` | array of string | Yes | What happens after each reply, one per option, in the order of `options` |
+| `recommended_option` | integer | Yes | The number in `options`, from 1, that you recommend |
+| `recommendation` | string | Yes | The reason for the reply you recommend |
+| `default` | string | Yes | What the Factory does when the deadline passes |
 | `default_safe` | boolean | Yes |  |
 | `deadline_hours` | integer | No | Default 24 |
+| `details` | string (text) | No | Ids, SHAs and raw facts for the collapsed `Technical details` block; the only field that may hold them |
 | `story_id` | string (storyId) | No | Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6) |
 | `pr` | integer (prNumber) | No | GitHub pull request number |
 | `sha` | string (sha) | No | Full git commit SHA |
@@ -62,7 +68,7 @@ In the order the handler checks them.
 | Status | Code | Name | When |
 | --- | --- | --- | --- |
 | refused | CF207 | `SESSION_NOT_FACTORY` | The caller is not inside a session the runner started |
-| invalid | CF101 | `INPUT_INVALID` | Input does not match the schema |
+| invalid | CF101 | `INPUT_INVALID` | Input does not match the schema, a list has the wrong length, or a text holds a raw record id outside a fenced code block or `<details>` |
 | invalid | CF104 | `REQUEST_ID_REUSED` | Request id reused with other input |
 | refused | CF201 | `ROLE_NOT_ALLOWED` | Your Role cannot ask the User |
 | refused | CF303 | `NOT_OWNER` | close: you did not open it |
@@ -78,14 +84,14 @@ In the order the handler checks them.
 
 ```sh
 celestia escalation open <<'JSON'
-{"request_id": "delivery-manager:escalation:1-2:rescue", "escalation_kind": "rescue", "question": "Should a locked account unlock by itself after 15 minutes, or only by an admin?", "context": "PR 42 failed review 5 times:\n```py\nif attempts >= 5: lock_until = now + timedelta(minutes=15)\n```", "options": ["Unlock after 15 minutes", "Admin unlocks only"], "recommendation": "Unlock after 15 minutes", "default": "Story 1-2 waits; other Stories go on", "default_safe": false, "story_id": "1-2", "pr": 42}
+{"request_id": "delivery-manager:escalation:1-2:rescue", "escalation_kind": "rescue", "work": "The Factory is building the login page of your shop. One part of it locks an account after 5 wrong passwords.", "question": "Should a locked account unlock by itself after 15 minutes, or only by an admin?", "context": "The plan does not say how a locked account opens again. The builder made a timer, and the reviewer refused it 5 times:\n```py\nif attempts >= 5: lock_until = now + timedelta(minutes=15)\n```", "steps": ["Write the code", "Test it", "Review it", "Merge it"], "current_step": 3, "options": ["Unlock after 15 minutes", "Admin unlocks only"], "option_effects": ["The timer stays as it is, and the review goes on.", "The builder removes the timer and adds an unlock button for admins."], "recommended_option": 1, "recommendation": "Your customers can log in again without help, and 15 minutes still stops a password robot.", "default": "The login page waits. The Factory goes on with other work.", "default_safe": false, "story_id": "1-2", "pr": 42}
 JSON
 ```
 
 **On the socket**
 
 ```json
-{"jsonrpc": "2.0", "id": 7, "method": "agent.escalation.open", "params": {"request_id": "delivery-manager:escalation:1-2:rescue", "escalation_kind": "rescue", "question": "Should a locked account unlock by itself after 15 minutes, or only by an admin?", "context": "PR 42 failed review 5 times:\n```py\nif attempts >= 5: lock_until = now + timedelta(minutes=15)\n```", "options": ["Unlock after 15 minutes", "Admin unlocks only"], "recommendation": "Unlock after 15 minutes", "default": "Story 1-2 waits; other Stories go on", "default_safe": false, "story_id": "1-2", "pr": 42}}
+{"jsonrpc": "2.0", "id": 7, "method": "agent.escalation.open", "params": {"request_id": "delivery-manager:escalation:1-2:rescue", "escalation_kind": "rescue", "work": "The Factory is building the login page of your shop. One part of it locks an account after 5 wrong passwords.", "question": "Should a locked account unlock by itself after 15 minutes, or only by an admin?", "context": "The plan does not say how a locked account opens again. The builder made a timer, and the reviewer refused it 5 times:\n```py\nif attempts >= 5: lock_until = now + timedelta(minutes=15)\n```", "steps": ["Write the code", "Test it", "Review it", "Merge it"], "current_step": 3, "options": ["Unlock after 15 minutes", "Admin unlocks only"], "option_effects": ["The timer stays as it is, and the review goes on.", "The builder removes the timer and adds an unlock button for admins."], "recommended_option": 1, "recommendation": "Your customers can log in again without help, and 15 minutes still stops a password robot.", "default": "The login page waits. The Factory goes on with other work.", "default_safe": false, "story_id": "1-2", "pr": 42}}
 ```
 
 **Result** (stdout, and the JSON-RPC `result`)
@@ -110,14 +116,14 @@ JSON
 
 ```sh
 celestia escalation open <<'JSON'
-{"request_id": "lab-1-dev:escalation:x", "escalation_kind": "decision", "question": "?", "context": "x", "options": ["a", "b"], "recommendation": "a", "default": "a", "default_safe": true}
+{"request_id": "lab-1-dev:escalation:x", "escalation_kind": "decision", "work": "x", "question": "?", "context": "x", "steps": ["a", "b"], "current_step": 1, "options": ["a", "b"], "option_effects": ["a", "b"], "recommended_option": 1, "recommendation": "a", "default": "a", "default_safe": true}
 JSON
 ```
 
 **On the socket**
 
 ```json
-{"jsonrpc": "2.0", "id": 7, "method": "agent.escalation.open", "params": {"request_id": "lab-1-dev:escalation:x", "escalation_kind": "decision", "question": "?", "context": "x", "options": ["a", "b"], "recommendation": "a", "default": "a", "default_safe": true}}
+{"jsonrpc": "2.0", "id": 7, "method": "agent.escalation.open", "params": {"request_id": "lab-1-dev:escalation:x", "escalation_kind": "decision", "work": "x", "question": "?", "context": "x", "steps": ["a", "b"], "current_step": 1, "options": ["a", "b"], "option_effects": ["a", "b"], "recommended_option": 1, "recommendation": "a", "default": "a", "default_safe": true}}
 ```
 
 **Result** (stdout, and the JSON-RPC `result`)

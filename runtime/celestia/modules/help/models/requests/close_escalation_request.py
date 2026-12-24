@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
+from celestia.modules.github_writes.models.requests.agent_call import user_text
 from celestia.modules.help.models.requests.agent_call import bound_caller
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
@@ -24,5 +25,5 @@ class CloseEscalationRequest:
             role=role,
             request_id=str(params["request_id"]),
             escalation_id=str(params["close"]),
-            outcome=str(params["outcome"]),
+            outcome=user_text(params, "outcome"),
         )

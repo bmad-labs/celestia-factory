@@ -32,5 +32,11 @@ class OpenEscalationHandler:
                 sha=command.sha,
                 help_id=command.help_id,
                 issue=command.issue,
+                work=command.work,
+                steps=command.steps,
+                current_step=command.current_step,
+                option_effects=command.option_effects,
+                recommended_option=command.recommended_option,
+                details=command.details,
             )
         )

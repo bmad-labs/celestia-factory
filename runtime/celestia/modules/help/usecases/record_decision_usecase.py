@@ -31,6 +31,7 @@ from celestia.shared.domain.rules.github_writes import (
     issue_or_pr_number,
     outside_action_key,
 )
+from celestia.shared.domain.rules.user_message import reply_number
 from celestia.shared.domain.types.github_objects import Comment
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -70,7 +71,7 @@ class RecordDecisionUseCase:
         number = self._copy_target(request, escalation)
         key = outside_action_key("decision", str(number), request.request_id)
         copy = self._github.find_comment(number, key, review_thread=False) or self._post_copy(
-            number, key, request
+            number, key, request, escalation
         )
         record = self._records.append(
             DECISIONS_LOG,
@@ -107,14 +108,19 @@ class RecordDecisionUseCase:
     def _keep_paused(self, escalation: Escalation | None, request: RecordDecisionRequest) -> None:
         """A User who chose to keep the Factory paused gets a User pause, so no tick resumes it.
 
-        The answer is free words, so only the option's exact label counts as the choice. Only the
+        The answer is the option's number or free words that name it (`names_keep_paused`). Only the
         runner's own Escalation offers it, and a User pause outranks every runner reason.
         """
         if escalation is None or escalation.opener != RUNNER:
             return
         if KEEP_PAUSED_OPTION not in escalation.options:
             return
-        if not names_keep_paused(request.user_words):
+        number = reply_number(request.user_words, len(escalation.options))
+        if number is not None:
+            keeps = escalation.options[number - 1] == KEEP_PAUSED_OPTION
+        else:
+            keeps = names_keep_paused(request.user_words)
+        if not keeps:
             return
         self._bus.execute(PauseFactoryCommand())
 
@@ -153,9 +159,14 @@ class RecordDecisionUseCase:
             "post_on: the copy needs an issue or a pull request; name its URL, or link an Escalation",
         )
 
-    def _post_copy(self, number: int, key: str, request: RecordDecisionRequest) -> Comment:
+    def _post_copy(
+        self, number: int, key: str, request: RecordDecisionRequest, escalation: Escalation | None
+    ) -> Comment:
         """The one `gh issue comment`: the User's words, under the Agent's header and marker (github.md)."""
-        text = copy_text(request.question, request.user_words, request.where)
+        options = escalation.options if escalation is not None else ()
+        reply = reply_number(request.user_words, len(options))
+        chosen = options[reply - 1] if reply is not None else None
+        text = copy_text(request.question, request.user_words, request.where, chosen)
         body = body_for(
             text,
             display_name_of(request.agent_id, self._sessions.sessions()),

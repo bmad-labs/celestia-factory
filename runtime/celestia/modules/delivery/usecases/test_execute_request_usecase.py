@@ -20,6 +20,7 @@ from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRe
 from celestia.modules.delivery.usecases.reconcile_runs_usecase import _request_from
 from celestia.modules.help.commands.handlers.open_escalation_handler import OpenEscalationHandler
 from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
+from celestia.modules.help.usecases.fakes import machine_words
 from celestia.modules.help.usecases.open_escalation_usecase import OpenEscalationUseCase
 from celestia.modules.metering.commands.record_run_cost_command import RecordRunCostCommand
 from celestia.modules.metering.commands.summarize_story_cost_command import (
@@ -113,6 +114,7 @@ class FakeGitHub:
     state: PullRequestState
     error: FactoryError | None = None
     events: list[tuple] = field(default_factory=list)
+    issue_bodies: list[str] = field(default_factory=list)
     reads: int = 0
     checks: tuple = ()
     checked_shas: list[str] = field(default_factory=list)
@@ -153,6 +155,7 @@ class FakeGitHub:
     def open_issue(self, request) -> Issue:
         number = 77 + len([event for event in self.events if event[0] == "issue"])
         self.events.append(("issue", request.title, request.assignee))
+        self.issue_bodies.append(request.body)
         return Issue(number, f"https://github.com/acme/shop/issues/{number}")
 
     def close_issue(self, number: int) -> None:
@@ -4490,13 +4493,19 @@ def test_should_open_one_silver_review_escalation_when_the_grade_is_silver(tmp_p
     ]
     assert escalation.fields["escalation_kind"] == "silver-review"
     assert (escalation.fields["pr"], escalation.fields["sha"]) == (PR, head)
-    assert "1. `always-review` at `src/payments/refund.py`" in escalation.fields["context"]
+    assert "1. `src/payments/refund.py`: you asked to see every change" in escalation.fields["context"]
+    assert head not in escalation.fields["context"]
+    assert escalation.fields["current_step"] == 4
+    assert len(escalation.fields["option_effects"]) == 2
+    [issue_body] = world.github.issue_bodies
+    assert machine_words(issue_body) == []
+    assert head in issue_body.partition("<details>")[2]
     assert "+REFUND = True" in escalation.fields["context"]
-    assert "Read the area's logic before you approve" in escalation.fields["context"]
+    assert "Read the changed lines before you approve" in escalation.fields["context"]
     assert (
         "Read every flag; approve only when its risk is acceptable" not in escalation.fields["recommendation"]
     )
-    assert _events(world.github, "issue")[0][1].startswith(f"Approve merging PR {PR}?")
+    assert _events(world.github, "issue")[0][1].startswith(f"May the Factory merge pull request #{PR}?")
     assert len(_events(world.github, "issue")) == 1
     # The first question is the issue body; the comment path starts at the second grade (AC 2).
     assert [number for number, _, _ in world.github.posted if number == 77] == []
@@ -4733,9 +4742,13 @@ def test_should_open_a_new_record_on_the_same_issue_when_a_superseded_sha_is_gra
     assert len(_events(world.github, "issue")) == issues_before
     newest = opened[-1]
     assert (newest.fields["issue"], newest.fields["sha"]) == (77, first)
+    layout = ("work", "steps", "current_step", "option_effects", "recommended_option", "question", "options")
+    assert [newest.fields[name] for name in layout] == [opened[0].fields[name] for name in layout]
     ask = [body for number, body, _ in world.github.posted if number == 77]
     assert len(ask) == 2
-    assert first[:12] in ask[-1]
+    assert first in ask[-1].partition("<details>")[2]
+    assert machine_words(ask[-1]) == []
+    assert "**Why we recommend reply 1**" in ask[-1]
     assert [record.fields["outcome"] for record in _silver_closed(world)] == [
         f"superseded by {second[:12]}",
         f"superseded by {first[:12]}",
@@ -4904,8 +4917,8 @@ def test_should_quote_two_flags_codes_and_two_recommendations_when_the_escalatio
         record for record in world.records.records("escalations.jsonl") if record.kind == "escalation.opened"
     ]
     context = escalation.fields["context"]
-    assert "1. `unplanned-dependency` at `pyproject.toml`" in context
-    assert "2. `unplanned-dependency` at `uv.lock`" in context
+    assert "1. `pyproject.toml`: a new package that the plan does not name" in context
+    assert "2. `uv.lock`: a new package that the plan does not name" in context
     assert "httpx==0.27.0" in context
     assert '+name = "httpx"' in context
     assert context.count("Approve if httpx 0.27.0 is a package you want in this product") == 2
@@ -5918,8 +5931,9 @@ def test_should_post_one_comment_with_the_code_when_the_grade_is_silver(tmp_path
     [(number, body, in_reply_to)] = world.github.posted
     assert (number, in_reply_to) == (PR, None)
     assert body.splitlines()[0] == "**[runner · Delivery Manager]**"
-    assert "**Silver** — PR #51 needs your review." in body
-    assert "1. `always-review` at `src/payments/refund.py`" in body
+    assert "**Pull request #51 needs your approval**" in body
+    assert machine_words(body) == []
+    assert "1. `src/payments/refund.py`: you asked to see every change" in body
     assert "+REFUND = True" in body
     assert "<!-- factory-agent=runner;" in body
     assert f"key=comment:pr-{PR}:" in body
@@ -7042,3 +7056,23 @@ def test_should_write_the_setup_done_when_the_delivery_manager_requests_sync_sta
     assert refused.to_data()["code"] == "CF609"
     assert accepted.to_data()["state"] == "accepted"
     assert "status: done" in run_git("show", f"staging:{SETUP_REQUEST_SPEC}", cwd=world.origin)
+
+
+def test_should_name_the_story_by_its_title_when_the_silver_question_opens(tmp_path):
+    # Arrange
+    plan = FakePlan((SimpleNamespace(id=GRADE_STORY, title="The graded Story", dependencies=()),))
+
+    # Act
+    works = []
+    for name, stories in (("known", plan), ("unknown", FakePlan())):
+        world = _gold_world(tmp_path / name, config=FakeConfig(always_review=("src/payments",)), plan=stories)
+        head = _push(world, tmp_path / name, "src/payments/refund.py", "REFUND = True\n", "payments")
+        _seed_reviewing(world.records, head)
+        _seed_holdout(world.records, head)
+        _seed_verdict(world.snapshots, head)
+        world.target.execute(_grade_request(head))
+        works.append(_silver_opened(world)[0].fields["work"])
+
+    # Assert
+    assert "The Factory built “The graded Story”." in works[0]
+    assert "The Factory built one piece of your product." in works[1]

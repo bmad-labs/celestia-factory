@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import PurePosixPath
 
 from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX
-from celestia.shared.domain.constants.timings import RUNNER_LOOP_INTERVAL
+from celestia.shared.domain.constants.timings import OUTCOME_BEFORE_ACK_WINDOW, RUNNER_LOOP_INTERVAL
 from celestia.shared.domain.entities.config import TimeoutSettings
 from celestia.shared.domain.entities.obligation import (
     ESCALATION,
@@ -53,7 +53,7 @@ VERDICT = "review.verdict"
 TURNS = "turns.jsonl"
 NOT_AN_OUTCOME = frozenset({"inbox.item", "inbox.acked", "session.started", "session.ended"})
 SETTLED_BY: Mapping[str, tuple[str, ...]] = {
-    "item": ("the owner's outcome after its ack",),
+    "item": ("the owner's outcome after its ack, or at most 2 min before it",),
     "claimed": ("a run.state-changed move",),
     "building": ("a run.build-result at its sha", "a newer branch.pushed of the same Story"),
     "validating": ("a holdout.result", "a run.state-changed move", "an Escalation on the Story"),
@@ -226,11 +226,12 @@ def _item_settled(
     records: Sequence[Record],
     sessions: tuple[Session, ...],
 ) -> bool:
-    """True on the item's ack, plus an outcome after it except for `notice` and `health` items.
+    """True on the item's ack, plus an outcome near or after it except for `notice` and `health` items.
 
     A stop notice asks for no outcome, so its ack is the whole answer. Every other item waits for a record
     the owner wrote after the ack, a `channel.message` from it (RD-14), or the owner's registry outcome
-    mark after the ack, which is how a `pr open`, `comment` or `issue open` answer settles.
+    mark after the ack, which is how a `pr open`, `comment` or `issue open` answer settles. An outcome
+    between the item's arrival and the ack settles it too, inside `OUTCOME_BEFORE_ACK_WINDOW`.
     """
     if ack is None:
         return False
@@ -239,14 +240,26 @@ def _item_settled(
     acked_at = _moment(ack.time)
     if acked_at is None:
         return False
+    arrived_at = _moment(item.time)
     return any(
-        _is_outcome(record, owner) and (_at := _moment(record.time)) is not None and _at >= acked_at
+        _is_outcome(record, owner) and _answers(_moment(record.time), arrived_at, acked_at)
         for record in records
     ) or any(
-        session.agent_id == owner
-        and session.last_outcome_at is not None
-        and session.last_outcome_at >= acked_at
+        session.agent_id == owner and _answers(session.last_outcome_at, arrived_at, acked_at)
         for session in sessions
+    )
+
+
+def _answers(outcome_at: datetime | None, arrived_at: datetime | None, acked_at: datetime) -> bool:
+    """True for an outcome after the ack, or one after the arrival and just before the ack."""
+    if outcome_at is None:
+        return False
+    if outcome_at >= acked_at:
+        return True
+    return (
+        arrived_at is not None
+        and outcome_at > arrived_at
+        and acked_at - outcome_at <= OUTCOME_BEFORE_ACK_WINDOW
     )
 
 

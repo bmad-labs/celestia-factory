@@ -842,6 +842,10 @@ class SweepClock:
         return AwakeDuration((self.at - moment).total_seconds())
 
 
+class SweepPlan:
+    """A plan with no Story: these sweeps have none, so no title is read."""
+
+
 class SweepGit:
     def ls_tree(self, path, ref):
         return ()
@@ -917,6 +921,7 @@ def test_should_hit_the_cap_when_a_starting_tick_sits_between_two_stuck_episodes
         SweepGit(),
         Path("/gate"),
         "acme-shop",
+        SweepPlan(),
     )
     sweep.execute(SweepObligationsRequest())
 
@@ -1044,6 +1049,7 @@ def test_should_hit_the_cap_on_the_second_deaf_episode_when_boot_tick_keeps_the_
         SweepGit(),
         Path("/gate"),
         "acme-shop",
+        SweepPlan(),
     )
     sweep.execute(SweepObligationsRequest())
 
@@ -1184,6 +1190,7 @@ def test_should_not_restart_again_when_a_new_item_clears_the_deaf_key():
         SweepGit(),
         Path("/gate"),
         "acme-shop",
+        SweepPlan(),
     )
     sweep.execute(SweepObligationsRequest())
 

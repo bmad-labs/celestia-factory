@@ -3,14 +3,27 @@
     "request": {
       "request_id": "delivery-manager:escalation:1-2:rescue",
       "escalation_kind": "rescue",
+      "work": "The Factory is building the login page of your shop. One part of it locks an account after 5 wrong passwords.",
       "question": "Should a locked account unlock by itself after 15 minutes, or only by an admin?",
-      "context": "PR 42 failed review 5 times:\n```py\nif attempts >= 5: lock_until = now + timedelta(minutes=15)\n```",
+      "context": "The plan does not say how a locked account opens again. The builder made a timer, and the reviewer refused it 5 times:\n```py\nif attempts >= 5: lock_until = now + timedelta(minutes=15)\n```",
+      "steps": [
+        "Write the code",
+        "Test it",
+        "Review it",
+        "Merge it"
+      ],
+      "current_step": 3,
       "options": [
         "Unlock after 15 minutes",
         "Admin unlocks only"
       ],
-      "recommendation": "Unlock after 15 minutes",
-      "default": "Story 1-2 waits; other Stories go on",
+      "option_effects": [
+        "The timer stays as it is, and the review goes on.",
+        "The builder removes the timer and adds an unlock button for admins."
+      ],
+      "recommended_option": 1,
+      "recommendation": "Your customers can log in again without help, and 15 minutes still stops a password robot.",
+      "default": "The login page waits. The Factory goes on with other work.",
       "default_safe": false,
       "story_id": "1-2",
       "pr": 42
@@ -31,12 +44,23 @@
     "request": {
       "request_id": "lab-1-dev:escalation:x",
       "escalation_kind": "decision",
+      "work": "x",
       "question": "?",
       "context": "x",
+      "steps": [
+        "a",
+        "b"
+      ],
+      "current_step": 1,
       "options": [
         "a",
         "b"
       ],
+      "option_effects": [
+        "a",
+        "b"
+      ],
+      "recommended_option": 1,
       "recommendation": "a",
       "default": "a",
       "default_safe": true

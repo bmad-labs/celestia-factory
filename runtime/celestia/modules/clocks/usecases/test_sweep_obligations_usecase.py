@@ -9,6 +9,7 @@ from celestia.modules.clocks.models.requests.sweep_obligations_request import (
     SweepObligationsRequest,
 )
 from celestia.modules.clocks.usecases.sweep_obligations_usecase import SweepObligationsUseCase
+from celestia.modules.help.usecases.fakes import escalation_body, machine_words
 from celestia.modules.help.usecases.fakes import repository as record_repository
 from celestia.shared.domain.entities.config import TimeoutSettings
 from celestia.shared.domain.entities.fakes import make_session
@@ -26,6 +27,7 @@ from celestia.utils.factory_error import FactoryError
 
 NOW = datetime(2026, 12, 6, 2, 51, tzinfo=UTC)
 STORY = "todo-cli.1"
+STORY_TITLE = "Add a task to the list"
 LAB = "lab-1"
 DEV = "lab-1-dev"
 VALIDATOR = "lab-1-validator"
@@ -313,6 +315,15 @@ def _validating_logs(deadline_minutes_ago: int = 1) -> dict[str, list[Record]]:
     }
 
 
+class FakePlan:
+    """The plan with one Story title; every other Story is not in it, as the real read refuses it."""
+
+    def story(self, story_id):
+        if story_id != STORY:
+            raise FactoryError(ErrorCode.UNKNOWN_STORY, f"{story_id}: no such Story")
+        return SimpleNamespace(title=STORY_TITLE)
+
+
 def _target(records, clock, sessions=(), health=None, bus=None, git=None, settings=None):
     return SweepObligationsUseCase(
         records,
@@ -324,6 +335,7 @@ def _target(records, clock, sessions=(), health=None, bus=None, git=None, settin
         git or FakeGit(),
         Path("/gate"),
         "acme-shop",
+        FakePlan(),
     )
 
 
@@ -1144,7 +1156,15 @@ def test_should_ask_the_escalation_question_in_plain_english_for_a_building_row(
 
     # Assert
     [command] = bus.commands
-    assert command.question == (f"Albedo has 1 overdue row(s): {key}. How should the Factory go on?")
+    assert command.question == "Albedo is late with one step. What should the Factory do?"
+    assert "Albedo, the Dev Agent (writes the code), has the next step." in command.work
+    assert f"“{STORY_TITLE}”" in command.work
+    assert "to report the result of the build" in command.context
+    assert machine_words(escalation_body(command, NOW)) == []
+    assert "The Factory reminded Albedo" in command.context
+    assert command.steps[command.current_step - 1] == "Write the code"
+    assert key in command.details
+    assert key not in command.context
 
 
 def test_should_ask_the_escalation_question_in_plain_english_for_an_item_row():
@@ -1173,7 +1193,59 @@ def test_should_ask_the_escalation_question_in_plain_english_for_an_item_row():
 
     # Assert
     [command] = bus.commands
-    assert command.question == (f"Domain Keeper has 1 overdue row(s): {key}. How should the Factory go on?")
+    assert command.question == "Domain Keeper has not answered a message. What should the Factory do?"
+    assert "Another Agent sent Domain Keeper a message" in command.context
+    assert key in command.details
+
+
+def test_should_name_the_sender_and_quote_the_message_when_a_message_is_overdue():
+    # Arrange: the message is in the channel log, and only the sender's session names the Story.
+    text = f"Please start {VALIDATOR} on {VALIDATING_ID} at {SHA}, due 2026-12-06T02:30:00Z"
+    message = Record.create(
+        "runner",
+        "channel.message",
+        "runner:dm:sid:1",
+        {"channel": "dm-dev", "from": DEV, "to": ["delivery-manager"], "text": text},
+        NOW - timedelta(minutes=40),
+    )
+    item = Record.create(
+        "runner",
+        "inbox.item",
+        "runner:dm-item:1",
+        {"to": "delivery-manager", "item": "message", "ref": message.id, "summary": "Direct message"},
+        NOW - timedelta(minutes=40),
+    )
+    deadline = NOW - timedelta(minutes=30)
+    records = FakeRecords(
+        {
+            inbox_log("delivery-manager"): [item],
+            "channels/dm-dev.jsonl": [message],
+            "obligations.jsonl": _done_trio(f"item:{item.id}", item.id, deadline),
+        }
+    )
+    clock = FakeClock(
+        NOW,
+        {NOW - timedelta(minutes=40): timedelta(minutes=40), deadline: timedelta(minutes=30)},
+    )
+    sessions = (
+        make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid", 1, display_name="Domain Keeper"),
+        make_session(DEV, Role.DEV, "sid-2", 2, display_name="Albedo", story_id=STORY),
+    )
+    bus = FakeBus()
+    target = _target(records, clock, sessions=sessions, bus=bus)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [command] = bus.commands
+    assert "Albedo, the Dev Agent (writes the code), sent Domain Keeper a message" in command.context
+    assert "> Please start the App Validator on (an id) at (a commit), due " in command.context
+    assert f"It is about “{STORY_TITLE}”." in command.context
+    shown = command.work + command.context + command.question + command.recommendation
+    assert not any(hidden in shown for hidden in (VALIDATING_ID, SHA, "02:30:00Z", DEV, VALIDATOR))
+    assert machine_words(escalation_body(command, NOW)) == []
+    assert text in command.details
 
 
 def test_should_ask_the_dm_to_decide_the_next_step_when_a_validating_row_waits_after_its_results():
@@ -1195,9 +1267,9 @@ def test_should_ask_the_dm_to_decide_the_next_step_when_a_validating_row_waits_a
 
     # Assert
     [command] = bus.commands
-    assert command.question == (
-        f"Domain Keeper has 1 overdue row(s): {VALIDATING_KEY}. How should the Factory go on?"
-    )
+    assert command.question == "Domain Keeper is late with one step. What should the Factory do?"
+    assert "to choose the next step after the tests" in command.context
+    assert VALIDATING_KEY in command.details
 
 
 def test_should_ask_the_validator_to_record_the_result_when_a_validating_row_has_none():
@@ -1219,9 +1291,9 @@ def test_should_ask_the_validator_to_record_the_result_when_a_validating_row_has
 
     # Assert
     [command] = bus.commands
-    assert command.question == (
-        f"Kaveh has 1 overdue row(s): {VALIDATING_KEY}. How should the Factory go on?"
-    )
+    assert command.question == "Kaveh is late with one step. What should the Factory do?"
+    assert "to report the test results" in command.context
+    assert VALIDATING_KEY in command.details
 
 
 def test_should_ask_the_owner_to_read_and_ack_a_notice_when_a_notice_item_is_overdue():
@@ -1256,7 +1328,9 @@ def test_should_ask_the_owner_to_read_and_ack_a_notice_when_a_notice_item_is_ove
 
     # Assert
     [command] = bus.commands
-    assert command.question == (f"Domain Keeper has 1 overdue row(s): {key}. How should the Factory go on?")
+    assert command.question == "Domain Keeper is late with one step. What should the Factory do?"
+    assert "Domain Keeper got a notice" in command.context
+    assert key in command.details
 
 
 def test_should_keep_the_owner_and_the_summary_in_a_ring_with_a_long_summary():
@@ -1478,7 +1552,9 @@ def test_should_open_one_escalation_naming_three_rows_when_asmoday_owns_three_ov
     # Assert
     [command] = _owner_commands(bus)
     for item in items:
-        assert f"item:{item.id}" in command.question
+        assert f"item:{item.id}" in command.details
+        assert item.id not in command.context
+    assert command.question == "ASMODAY is late with 3 steps. What should the Factory do?"
     assert command.request_id.startswith("runner:obligation:owner:delivery-manager:")
     assert {record.fields["obligation"] for record in _overdue_records(records)} == {
         f"item:{item.id}" for item in items
@@ -1497,9 +1573,9 @@ def test_should_name_deaf_session_as_the_cause_when_the_owner_is_deaf():
 
     # Assert
     [command] = _owner_commands(bus)
-    assert "The runner knows the cause: deaf-session." in command.question
-    assert command.options[0] == "Keep waiting for the runner's restart"
-    assert "deaf-session" in command.recommendation
+    assert "does not hear new messages" in command.context
+    assert command.options[0] == "Wait for the automatic restart"
+    assert "deaf-session" in command.details
 
 
 def test_should_open_the_owner_escalation_when_the_restart_limit_is_reached():
@@ -1526,7 +1602,8 @@ def test_should_open_the_owner_escalation_when_the_restart_limit_is_reached():
     # Assert
     [command] = _owner_commands(bus)
     assert command.request_id.startswith("runner:obligation:owner:delivery-manager:")
-    assert "the restart limit is reached (blocked-session)" in command.recommendation
+    assert "as often as its limit allows" in command.context
+    assert "the restart limit is reached (blocked-session)" in command.details
 
 
 def test_should_open_no_second_owner_escalation_when_another_row_is_overdue():
@@ -1570,9 +1647,9 @@ def test_should_name_blocked_session_as_the_cause_when_the_owner_waits_on_a_prom
 
     # Assert
     [command] = _owner_commands(bus)
-    assert "The runner knows the cause: blocked-session." in command.question
-    assert command.options[0] == "Keep waiting for the runner's restart"
-    assert "blocked-session" in command.recommendation
+    assert "waits at a prompt" in command.context
+    assert command.options[0] == "Wait for the automatic restart"
+    assert "blocked-session" in command.details
 
 
 def test_should_name_blocked_session_as_the_cause_when_a_waiting_session_has_a_deaf_key():
@@ -1597,7 +1674,7 @@ def test_should_name_blocked_session_as_the_cause_when_a_waiting_session_has_a_d
 
     # Assert
     [command] = _owner_commands(bus)
-    assert "The runner knows the cause: blocked-session." in command.question
+    assert "waits at a prompt" in command.context
 
 
 def test_should_name_every_overdue_row_when_one_is_not_due_to_escalate():
@@ -1641,8 +1718,8 @@ def test_should_name_every_overdue_row_when_one_is_not_due_to_escalate():
 
     # Assert
     [command] = _owner_commands(bus)
-    assert key_a in command.question
-    assert key_b in command.question
+    assert key_a in command.details
+    assert key_b in command.details
 
 
 def test_should_go_on_with_the_next_marker_when_one_owner_open_fails():
@@ -1691,8 +1768,9 @@ def test_should_offer_a_hand_restart_and_name_the_display_when_the_limit_is_reac
     # Assert
     [command] = _owner_commands(bus)
     assert "celestia stop" in command.options[0]
-    assert command.recommendation.startswith("ASMODAY")
-    assert "delivery-manager: the runner" not in command.recommendation
+    assert command.question == "ASMODAY gets stuck again and again. What should the Factory do?"
+    assert machine_words(escalation_body(command, NOW)) == []
+    assert "delivery-manager" not in command.context + command.recommendation + command.work
 
 
 def test_should_open_one_owner_escalation_when_a_limit_marker_and_rows_share_the_owner():
@@ -1716,7 +1794,7 @@ def test_should_open_one_owner_escalation_when_a_limit_marker_and_rows_share_the
 
     # Assert
     [command] = _owner_commands(bus)
-    assert "overdue row(s)" in command.question
+    assert "is late with 3 steps" in command.question
 
 
 def test_should_name_the_overdue_rows_when_the_restart_limit_opens_the_question():
@@ -1762,7 +1840,7 @@ def test_should_name_the_overdue_rows_when_the_restart_limit_opens_the_question(
 
     # Assert
     [command] = _owner_commands(bus)
-    assert key in command.question
+    assert key in command.details
 
 
 def test_should_not_record_the_escalation_when_an_owner_question_is_already_open():
@@ -2028,4 +2106,107 @@ def test_should_open_a_new_owner_question_when_the_first_is_closed_and_the_rows_
     # Assert
     [second] = _owner_commands(bus)
     assert second.request_id != first.request_id
-    assert "overdue row(s)" in second.question
+    assert "is late with" in second.question
+
+
+class _BrokenChannels(FakeRecords):
+    """A store whose channel logs do not read."""
+
+    def records(self, path):
+        if path.startswith("channels/"):
+            raise OSError("the channel log is damaged")
+        return super().records(path)
+
+
+def _ask_about_a_message(session, *, story_seen=None, store=FakeRecords):
+    """The one question the sweep asks when a message to the DM is late and `session` sent it."""
+    opened_at = NOW - timedelta(minutes=40)
+    deadline = NOW - timedelta(minutes=30)
+    message = Record.create(
+        "runner",
+        "channel.message",
+        "runner:dm:sid:1",
+        {"channel": "dm-lab", "from": session.agent_id, "to": ["delivery-manager"], "text": "Please look"},
+        opened_at,
+    )
+    item = Record.create(
+        "runner",
+        "inbox.item",
+        "runner:dm-item:1",
+        {"to": "delivery-manager", "item": "message", "ref": message.id, "summary": "Direct message"},
+        opened_at,
+    )
+    records = store(
+        {
+            inbox_log("delivery-manager"): [item],
+            "channels/dm-lab.jsonl": [message],
+            "obligations.jsonl": _done_trio(f"item:{item.id}", item.id, deadline),
+        }
+    )
+    clock = FakeClock(NOW, {opened_at: timedelta(minutes=40), deadline: timedelta(minutes=30)})
+    owner = make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid", 1, display_name="Domain Keeper")
+    mates = (story_seen,) if story_seen is not None else ()
+    bus = FakeBus()
+    _target(records, clock, sessions=(owner, session, *mates), bus=bus).execute(SweepObligationsRequest())
+    [command] = bus.commands
+    return command
+
+
+def test_should_still_ask_when_the_channel_log_does_not_read():
+    # Arrange
+    sender = make_session(DEV, Role.DEV, "sid-2", 2, display_name="Albedo", story_id=STORY)
+
+    # Act
+    command = _ask_about_a_message(sender, store=_BrokenChannels)
+
+    # Assert
+    assert "Another Agent sent Domain Keeper a message" in command.context
+    assert "Please look" not in command.context
+
+
+def test_should_name_no_story_when_the_plan_does_not_hold_it():
+    # Arrange
+    sender = make_session(DEV, Role.DEV, "sid-2", 2, display_name="Albedo", story_id="gone-1")
+
+    # Act
+    command = _ask_about_a_message(sender)
+
+    # Assert
+    assert "It is about" not in command.context
+    assert "gone-1" not in command.context + command.work
+
+
+def test_should_name_the_story_of_the_lab_when_the_validator_sent_the_message():
+    # Arrange
+    sender = make_session(VALIDATOR, Role.VALIDATOR, "sid-2", 2, display_name="Kaveh")
+    dev = make_session(DEV, Role.DEV, "sid-3", 3, display_name="Albedo", story_id=STORY)
+
+    # Act
+    command = _ask_about_a_message(sender, story_seen=dev)
+
+    # Assert
+    assert f"It is about “{STORY_TITLE}”." in command.context
+
+
+def test_should_name_no_story_when_the_session_started_after_the_message():
+    # Arrange
+    sender = make_session(DEV, Role.DEV, "sid-2", 2, display_name="Albedo", story_id=STORY, started_at=NOW)
+
+    # Act
+    command = _ask_about_a_message(sender)
+
+    # Assert
+    assert STORY_TITLE not in command.context + command.work
+
+
+def test_should_give_the_reminder_count_and_the_minutes_when_the_steps_are_late():
+    # Arrange
+    sender = make_session(DEV, Role.DEV, "sid-2", 2, display_name="Albedo", story_id=STORY)
+
+    # Act
+    command = _ask_about_a_message(sender)
+
+    # Assert
+    [sentence] = [line for line in command.context.splitlines() if "The Factory reminded" in line]
+    assert "2 times" in sentence
+    assert "30 minutes" in sentence
