@@ -1175,3 +1175,10 @@ guest's App key and is runnable; `### GitHub in a case` says how.
 | TC-pq-01 | A Silver grade at a new SHA edits the one question comment while the User has not answered, keeps both request keys and closes the first record; after the User writes, the next question is a new comment; no issue opens and nothing closes on GitHub | Critical | PASS 2026-12-24 (VM, run `tests/uat/run/2026-12-24-01/`) | `TC-pq-01-a-new-commit-edits-the-open-question.md` |
 | TC-pq-02 | The PR holds one grade label: `silver`, then `gold` alone; a label GitHub refuses leaves the grade standing | High | PASS 2026-12-24 (VM, run `tests/uat/run/2026-12-24-01/`) | `TC-pq-02-the-grade-is-a-label-on-the-pr.md` |
 | TC-pq-03 | Within one loop the open Setup, Blueprint and Proposal PRs of the Factory hold `Manual`, a Setup PR keeps `silver` beside it, a Story PR and a PR the User opened hold no label, and two more loops write nothing | High | PASS 2026-12-24 (VM, run `tests/uat/run/2026-12-24-02/`) | `TC-pq-03-a-pr-for-the-user-to-merge-carries-manual.md` |
+
+## The Operations Director updates the Factory
+
+| Case | Checks | Priority | Status | File |
+| --- | --- | --- | --- | --- |
+| TC-9.29-01 | launchd starts the runner through the launcher; an update that does not run is replaced by the last good one after three starts, with one health problem, one Escalation and one item for the Operations Director; a repair clears it; a second update waits for the hour; an update that does not load is never installed | Critical | PASS 2026-12-24 (VM, run `tests/uat/run/2026-12-24-04/`) | `TC-9.29-01-a-broken-factory-update-goes-back.md` |
+| TC-9.30-01 | An approved Proposal and an approved design PR merge without the User; one issue of the day holds both rows; the User's comment reaches the Operations Director; no verdict, another Role, the label `Manual`, a User-only path, a runtime that does not load, a moved head and the switch off refuse the merge | Critical | PASS 2026-12-24 (VM, run `tests/uat/run/2026-12-24-04/`) | `TC-9.30-01-a-safe-factory-change-merges-without-the-user.md` |

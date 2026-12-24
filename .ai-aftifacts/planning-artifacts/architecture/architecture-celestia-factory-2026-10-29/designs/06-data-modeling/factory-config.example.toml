@@ -18,6 +18,7 @@ open_browser = true                           # celestia login opens the sign-in
 main_branch = "main"                          # the branch that plays the role of main: deploy, staging sync, Setup PR base
 factory_wiki_path = "docs/wiki/"              # where the Factory Wiki is published on staging (D17)
 open_iterm_on_start = true                    # D26: celestia start opens the iTerm2 view (tmux -CC); default true
+director_merges_proposals = true              # AD-9: the Operations Director's safe changes merge without the User; default false
 allow_main_merge = false                      # [POST-MVP] AD-24; the MVP refuses true
 allow_production_deploy = false               # [POST-MVP] AD-24; the MVP refuses true
 

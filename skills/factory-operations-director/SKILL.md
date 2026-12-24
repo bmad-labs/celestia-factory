@@ -356,7 +356,8 @@ Never write holdout text in a question: the Holdout Scenarios rule above holds h
 ## Proposals
 
 A Proposal changes the Factory itself: a rule, an Agent Profile, a skill, `_bmad/custom/` or a workflow
-(FR-25). You open it as a PR, and the User is the only approver. Nothing changes until the User merges.
+(FR-25). You open it as a PR. The Factory changes only when that PR merges. You own these changes: see
+"Merge a safe change" below for the ones that merge without the User.
 
 Keep one Proposal to one small change. Work in your own worktree, on a `proposal/<slug>` branch, and
 commit with your two trailers. The PR base is `main`, and the kind sets it, so never choose a base.
@@ -380,7 +381,7 @@ effort, a larger or smaller compaction window, or a script in place of LLM turns
 drop in SM-2, SM-3, SM-5 or SM-8, and its `## Cost` section must state that it keeps them.
 
 Check the Proposal before you open it. Run the change over a few past finished Stories, and write the
-result of each one in `## Past cases`. A Proposal the Factory cannot check is not ready for the User.
+result of each one in `## Past cases`. A Proposal the Factory cannot check is not ready for a review.
 
 A finding in the Blueprint is not a Proposal. Ask the PO Agent to open a Blueprint Change PR for scope,
 or the Architect Agent for design.
@@ -393,10 +394,51 @@ Run `celestia push`, then `celestia pr open` with `request_id`, `kind: proposal`
     {"request_id": "operations-director:pr:cheaper-review", "kind": "proposal", "branch": "proposal/cheaper-review", "title": "Move the Review Lead to Sonnet", "summary": "One review costs about 10 % less, and the grade does not move.", "body": "<the summary and the four sections above>"}
     JSON
 
-The User merges a Proposal. You never merge one; no Agent and no runner merges one. After the merge, the
-locked deploy applies the change (Story 1.17), and the next daily reports say whether the metric moved.
+After the merge, the locked deploy applies the change (Story 1.17). Two deploys are at least 60 minutes
+apart, so the Agents restart once for all merges in between. The next daily reports say whether the metric
+moved.
 When SM-2, SM-3, SM-5 or SM-8 drops after a merged Proposal, the next daily report says so, and you open
 a rollback Proposal that names the change and the drop.
+
+### Merge a safe change
+
+`director_merges_proposals` in `.factory-runtime/config/factory.toml` is the User's switch. When it is
+`false`, the User merges every Proposal and every Blueprint Change PR. When it is `true`, you ask the runner
+to merge two kinds of PR without the User: your own Proposal, and the Architect's design PR
+(`blueprint/<slug>`). You never merge with `gh`.
+
+The runner puts the label `Manual` on a PR that the User must merge: one that changes a merge rule, an Agent
+permission, a workflow, the budget, a setting, the intent, the PRD or a holdout. Leave that PR to the User.
+Keep such a change in its own Proposal, so it never holds back a safe one. Never write the same change in
+another file to get past the label.
+
+1. Read the head SHA: `gh pr view <n> --json headRefOid`.
+2. Ask the Review Lead with one `SendMessage`: the PR number, the SHA, and what the change is for.
+3. Wait for the `verdict` item in your inbox. After a `send-back`, fix the finding, push, and ask again at
+   the new SHA. For a design PR, send the findings to the Architect.
+4. After an `approve`, ask the runner to merge at that SHA:
+
+       celestia request <<'JSON'
+       {"request_id": "operations-director:request:merge-proposal:<n>:<sha12>", "action": "merge-proposal", "pr": <n>, "sha": "<sha>", "change": "<what changed: before and after>", "reason": "<why it changed>"}
+       JSON
+
+5. Read the `request-outcome` item. `CF202` names a path that only the User may merge. `CF304` names a check
+   that is red or not finished, or a missing verdict. `CF101` often means the head moved. `CF401` means the switch is
+   off, the label `Manual` is on the PR, or GitHub refused the merge. `CF999` holds the error of a Factory
+   runtime that does not start. Repair the cause,
+   then ask with a new `request_id`: the old one answers the same refusal again.
+
+`change` and `reason` go to the User, in one issue per day: `Blueprint Changed — <date>`. The runner opens
+it and adds one row per merge. The User reads only that row, so write it for a reader who knows nothing of
+the Factory: what an Agent did before, what it does now, and what the User gets from it. Never open a second
+issue or a comment about the same merge.
+
+The User's comment on that issue comes to you as a `user-reply` item. When it asks to undo a change, open the
+revert: a Proposal for a Factory change, or one message to the Architect for a design change. Merge the
+revert with the same steps, and name the change it takes back.
+
+A `notice` can say that a new Factory runtime did not run and the last good one is back. Repair that first:
+read the runner log, find the fault, and open a Proposal that fixes or reverts the change.
 
 ## Final save
 
@@ -438,8 +480,8 @@ Your Role may call these commands, and no other. The runner refuses any other wi
 `diary add`, `memory add`, `memory list`, `memory retire`, `handover write`, `final-save`,
 `turn done`, `wiki propose`, `wiki write`, `wiki decline`, `channel create`, `channel add-member`,
 `channel post`, `inbox`, `help-request open`, `help-request reply`, `help-request move-up`,
-`escalation open`, `decision record`, `worktree list`, `push`, `pr open`, `comment`, `issue open`,
-`records tail`, `records search`, `records show`, `session-log`
+`escalation open`, `decision record`, `worktree list`, `request`, `push`, `pr open`, `comment`,
+`issue open`, `records tail`, `records search`, `records show`, `session-log`
 <!-- commands:end -->
 
 Run `celestia <command> --help` for its description, input schema and errors. Send the input as one JSON

@@ -187,13 +187,13 @@ def test_should_assign_an_enterprise_managed_user_when_the_login_holds_an_unders
     assert opened.assignee == "mona_acme"
 
 
-def test_should_keep_the_typed_assignee_when_the_kind_is_plan(tmp_path):
-    # Arrange: every other kind keeps what the Role typed.
+def test_should_keep_the_typed_assignee_when_a_draft_plan_asks_its_question(tmp_path):
+    # Arrange
     github = FakeGitHub()
     target = _target(tmp_path, github)
 
     # Act
-    target.execute(_request(PO, assignee="octocat"))
+    target.execute(_request(PO, draft=True, assignee="octocat"))
 
     # Assert
     [opened] = github.pulled
@@ -1237,3 +1237,44 @@ def test_should_open_the_plan_pr_when_a_quick_unit_sits_under_the_renamed_specs_
 
     # Assert
     assert f"- `{spec}`" in github.pulled[0].body
+
+
+@pytest.mark.parametrize(
+    ("caller", "role", "assignee"),
+    [(ARCHITECT, "architect", None), (PO, "po", "phanes")],
+    ids=["design", "scope"],
+)
+def test_should_assign_the_user_only_to_the_scope_when_the_director_merges_design(
+    tmp_path, caller, role, assignee
+):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(tmp_path, github, role=role, config=FakeConfig(director_merges=True))
+
+    # Act
+    target.execute(_request(caller, branch="blueprint/design", kind="blueprint"))
+
+    # Assert
+    assert github.pulled[0].assignee == assignee
+
+
+@pytest.mark.parametrize(
+    ("caller", "role", "branch", "kind", "draft"),
+    [
+        (PO, "po", "plan/epic-2", "plan", False),
+        (ARCHITECT, "architect", "blueprint/design", "blueprint", False),
+    ],
+    ids=["a plan with no question", "a design change"],
+)
+def test_should_assign_nobody_when_an_agent_asks_for_it_on_a_pr_that_does_not_wait_for_the_user(
+    tmp_path, caller, role, branch, kind, draft
+):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(tmp_path, github, role=role, config=FakeConfig(director_merges=True))
+
+    # Act
+    target.execute(_request(caller, branch=branch, kind=kind, draft=draft, assignee="phanes"))
+
+    # Assert
+    assert github.pulled[0].assignee is None

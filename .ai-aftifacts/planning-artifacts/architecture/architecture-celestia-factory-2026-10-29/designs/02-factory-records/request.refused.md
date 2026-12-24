@@ -24,7 +24,7 @@
 | `request_id` | string (requestId) | Yes | Idempotency key. A second write with the same key and the same fields returns the first record |
 | **P_REQUEST_REFUSED** |  |  | The runner refused a request |
 | `request_ref` | string (uuid7) | Yes | UUIDv7, lower-case hex; sorts by time |
-| `action` | string | Yes | Privileged action the DM asks the runner for (AD-16, D15). Values: `merge`, `grade`, `sync-staging`, `lab-create`, `lab-destroy`, `board-status` |
+| `action` | string | Yes | Privileged action the DM, or the Operations Director for `merge-proposal`, asks the runner for (AD-16, D15). Values: `merge`, `grade`, `sync-staging`, `lab-create`, `lab-destroy`, `board-status`, `merge-proposal` |
 | `code` | string (errorCode) | Yes | Factory code (01-project-structure/error-codes.md) |
 | `message` | string | Yes |  |
 

@@ -75,6 +75,10 @@ class GitHubApi(Protocol):
         """`gh issue close <n> --reason completed`: closing a closed issue is harmless, so a retry is safe."""
         ...
 
+    def edit_issue(self, number: int, body: str) -> None:
+        """`gh issue edit <n> --body-file -`: replace the whole body, so a repeat is harmless (D32)."""
+        ...
+
     def issue_comments(self, number: int) -> tuple[IssueComment, ...]:
         """`gh issue view <n> --json comments`: every comment of the issue, oldest first (D21)."""
         ...
@@ -88,11 +92,15 @@ class GitHubApi(Protocol):
         ...
 
     def read_pr(self, number: int) -> PullRequestState:
-        """`gh pr view <n> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title`."""
+        """`gh pr view <n> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft,labels`."""
         ...
 
     def open_pulls(self) -> tuple[OpenPull, ...]:
         """`gh pr list --state open`: each open PR's branches, labels and opener, for the watch (D21)."""
+        ...
+
+    def pull_paths(self, number: int) -> tuple[str, ...]:
+        """`gh api repos/<r>/pulls/<n>/files --paginate`: every changed path, the old name of a moved file too."""
         ...
 
     def main_sha(self, main_branch: MainBranch) -> str:
@@ -128,6 +136,10 @@ class GitHubApi(Protocol):
 
     def repo_check_runs(self, sha: str) -> tuple[CheckRun, ...]:
         """The runs of the repo's own GitHub Actions workflows at one SHA, which no gate reads."""
+        ...
+
+    def other_check_runs(self, sha: str) -> tuple[CheckRun, ...]:
+        """The runs of every app that is neither the Factory nor GitHub Actions, such as an outside CI."""
         ...
 
     def pull_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> int | None:

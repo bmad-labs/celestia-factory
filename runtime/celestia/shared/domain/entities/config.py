@@ -78,6 +78,7 @@ class FactorySettings:
     app_env_keys: tuple[str, ...] = ()
     login_timeout_min: int = 10
     open_browser: bool = True
+    director_merges_proposals: bool = False
     main_branch: MainBranch = field(default_factory=MainBranch)
     layout: ProductLayout = field(default_factory=ProductLayout)
     timeouts: TimeoutSettings = field(default_factory=TimeoutSettings)

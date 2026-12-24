@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "change-issues.schema.json",
+  "title": "change-issues",
+  "description": "`.factory/change-issues.json`: the open `Blueprint Changed` issues and their rows (D32). Writer: runner",
+  "type": "object",
+  "required": [
+    "issues"
+  ],
+  "properties": {
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "date",
+          "seen_until",
+          "posted",
+          "changes"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "description": "The day of the merges, in the Mac's time zone"
+          },
+          "issue": {
+            "$ref": "_common.schema.json#/$defs/issueNumber"
+          },
+          "seen_until": {
+            "$ref": "_common.schema.json#/$defs/date"
+          },
+          "posted": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Rows the issue body holds"
+          },
+          "changes": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "pr",
+                "change",
+                "reason",
+                "merged_at"
+              ],
+              "properties": {
+                "pr": {
+                  "$ref": "_common.schema.json#/$defs/prNumber"
+                },
+                "change": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 600
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 600
+                },
+                "merged_at": {
+                  "$ref": "_common.schema.json#/$defs/date"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

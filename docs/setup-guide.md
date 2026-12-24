@@ -226,6 +226,7 @@ Optional keys:
 | `test_command` | from the preset | your tests do not run with the preset command, or the repo root has no `package.json`, `pyproject.toml` or `go.mod` |
 | `app_env_keys` | `[]` | your app needs secrets from the keychain while it is tested |
 | `open_browser` | `true` | the Mac has no browser, for example a VM |
+| `director_merges_proposals` | `false` | the Operations Director may merge safe changes to the Factory and to the design without you. The Review Lead checks each one, and one issue per day lists them: `Blueprint Changed — <date>`. Merge rules, permissions, workflows, the budget, settings and the product scope still wait for you with the label `Manual`. After you set it to `true`, remove that label from an open PR you want to hand over |
 | `main_branch` | `main` | your releases go to another branch; set it with `--main-branch` in step 6, so the quality workflow names it too |
 | `[layout]` | from `_bmad/config.toml`, else `.ai-aftifacts/...` | your BMAD folders, holdouts folder or Blueprint parts sit elsewhere. Keys: `planning_artifacts`, `implementation_artifacts`, `specs`, `holdouts`, `[layout.blueprint]` part globs, `[layout.files]` file names. Every path is relative to the repo root; a bad one refuses with `CF608` and names the key. Keep the top-level keys above this table |
 

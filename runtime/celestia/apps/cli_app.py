@@ -36,6 +36,7 @@ from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
 from celestia.shared.api.impl.npm_claude_install_api import NpmClaudeInstallApi
 from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
 from celestia.shared.api.impl.runner_rpc_api import RUNNER_NOT_RUNNING, RunnerRpcApi
+from celestia.shared.api.impl.runtime_start_check import RuntimeStartCheck
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.config.toml_config_repository import TomlConfigRepository
 from celestia.shared.domain.apis.claude_auth_api import ClaudeAuthApi
@@ -320,7 +321,7 @@ def _deploy_runtime(
         _shims(home),
         JsonHealthProblemRepository(home.health_file),
         home.gate,
-        _check_config,
+        _check_runtime,
         keep_shas=lambda: _session_shas(home),
         main_branch=config.load().factory.main_branch,
     )
@@ -347,6 +348,11 @@ def _export_checkout(archive: Path) -> None:
 
 def _check_config(folder: Path) -> None:
     TomlConfigRepository(folder / "config", JsonschemaValidator()).load()
+
+
+def _check_runtime(folder: Path) -> None:
+    _check_config(folder)
+    RuntimeStartCheck(_uv())(folder)
 
 
 def _shims(home: FactoryHome) -> FileRuntimeShimsRepository:

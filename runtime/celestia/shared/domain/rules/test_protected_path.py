@@ -4,11 +4,14 @@ import pytest
 
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.protected_path import (
+    USER_ONLY,
+    changes_runtime,
     inside_worktree,
     is_own_scratchpad,
     may_write,
     setup_pr_offenders,
     story_pr_offenders,
+    user_only_path,
 )
 from celestia.shared.domain.rules.story_spec import spec_folder, spec_pattern
 from celestia.shared.domain.rules.story_worktree import story_branch, story_worktree
@@ -987,3 +990,83 @@ def test_should_allow_only_the_design_files_the_touches_name_when_a_story_pr_cha
 
     # Assert
     assert offenders == expected
+
+
+PLANNING = DEFAULT_LAYOUT.planning_artifacts
+RUNTIME_CODE = ".factory-runtime/celestia"
+
+
+@pytest.mark.parametrize(
+    ("branch", "path", "free"),
+    [
+        ("proposal/x", ".claude/skills/factory-dev/SKILL.md", True),
+        ("proposal/x", "_bmad/custom/bmad-build.toml", True),
+        ("proposal/x", f"{RUNTIME_CODE}/modules/talk/talk_controller.py", True),
+        ("proposal/x", ".factory-runtime/VERSION", True),
+        ("proposal/x", ".github/workflows/ci.yml", False),
+        ("proposal/x", ".claude/settings.json", False),
+        ("proposal/x", ".Claude/Settings.local.json", False),
+        ("proposal/x", ".mcp.json", False),
+        ("proposal/x", ".factory-runtime/config/factory.toml", False),
+        ("proposal/x", ".factory-runtime/config/profiles/dev.toml", False),
+        ("proposal/x", ".factory-runtime/settings/dev.json", False),
+        ("proposal/x", f"{RUNTIME_CODE}/modules/guarding/usecases/guard.py", False),
+        ("proposal/x", f"{RUNTIME_CODE}/modules/delivery/usecases/merge_proposal_usecase.py", False),
+        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/protected_path.py", False),
+        ("proposal/x", f"{RUNTIME_CODE}/shared/transports/hooks/hook_io.py", False),
+        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/gh_write_command.py", False),
+        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/types/product_layout.py", False),
+        ("proposal/x", ".factory-runtime/../src/app.py", False),
+        ("proposal/x", "src/app.py", False),
+        ("proposal/x", f"{PLANNING}/architecture/ARCHITECTURE-SPINE.md", False),
+        ("blueprint/x", f"{PLANNING}/architecture/ARCHITECTURE-SPINE.md", True),
+        ("blueprint/x", f"{PLANNING}/prds/prd.md", False),
+        ("blueprint/x", f"{DEFAULT_LAYOUT.holdouts_folder}/HS-01.md", False),
+        ("blueprint/x", ".claude/skills/factory-dev/SKILL.md", False),
+        ("setup/x", ".claude/skills/factory-dev/SKILL.md", False),
+    ],
+)
+def test_should_name_the_path_when_only_the_user_may_merge_it(branch, path, free):
+    # Arrange
+    expected = None if free else path
+
+    # Act
+    answer = user_only_path(branch, (path,), DEFAULT_LAYOUT)
+
+    # Assert
+    assert answer == expected
+
+
+def test_should_name_every_user_only_file_that_exists_when_the_list_is_read():
+    # Arrange
+    runtime = Path(__file__).resolve().parents[4]
+    listed = [glob for glob in USER_ONLY if glob.startswith(".factory-runtime/celestia/")]
+
+    # Act
+    missing = [
+        glob
+        for glob in listed
+        if not (runtime / glob.removeprefix(".factory-runtime/").removesuffix("/**")).exists()
+    ]
+
+    # Assert
+    assert missing == []
+
+
+@pytest.mark.parametrize(
+    ("paths", "expected"),
+    [
+        ((".factory-runtime/VERSION", ".claude/x.md"), True),
+        ((".Factory-Runtime/celestia/a.py",), True),
+        ((".claude/x.md",), False),
+    ],
+)
+def test_should_ask_for_the_start_check_when_the_runtime_changes(paths, expected):
+    # Arrange
+    target = changes_runtime
+
+    # Act
+    answer = target(paths)
+
+    # Assert
+    assert answer is expected

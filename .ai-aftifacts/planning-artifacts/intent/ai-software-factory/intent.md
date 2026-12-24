@@ -122,7 +122,7 @@ User makes Blueprint (BMAD) → user asks Claude Code to start the factory
   → user tests release on staging
       → problem → new issue → back into the factory
       → right → user moves it on (Q13)
-Every day: operations director reviews history and metrics → proposal PR → user merges or not
+Every day: operations director reviews history and metrics → proposal PR → review lead checks → merged and listed in the day's "Blueprint Changed" issue (safety, money, settings: user merges or not)
 ```
 
 ## Features

@@ -437,7 +437,7 @@ def test_should_read_a_pull_request_with_its_branches_and_merge_time_when_the_me
         "view",
         "42",
         "--json",
-        "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft",
+        "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft,labels",
         "--repo",
         "acme/shop",
     ]
@@ -2285,3 +2285,76 @@ def test_should_list_only_the_repos_own_workflow_jobs_when_the_packet_asks_for_t
 
     # Assert
     assert [run.name for run in runs] == ["unit"]
+
+
+def test_should_list_the_runs_of_any_other_app_when_the_merge_reads_them():
+    # Arrange
+    runs = [
+        {"name": slug, "status": "completed", "conclusion": "failure", "app": {"slug": slug}}
+        for slug in ("github-actions", "celestia-factory", "outside-ci")
+    ]
+    target = _target(FakeRun((0, json.dumps({"total_count": 3, "check_runs": runs}), "")))
+
+    # Act
+    found = target.other_check_runs("abc123")
+
+    # Assert
+    assert [(run.name, run.conclusion) for run in found] == [("outside-ci", "failure")]
+
+
+def test_should_read_the_labels_of_a_pull_request_when_the_merge_reads_it():
+    # Arrange
+    answer = {
+        "number": 42,
+        "url": PR_URL,
+        "headRefOid": "abc123",
+        "headRefName": "proposal/x",
+        "baseRefName": "main",
+        "state": "OPEN",
+        "title": "x",
+        "labels": [{"name": "Manual"}, {"name": "silver"}],
+    }
+    target = _target(FakeRun((0, json.dumps(answer), "")))
+
+    # Act
+    pull = target.read_pr(42)
+
+    # Assert
+    assert pull.labels == ("Manual", "silver")
+
+
+def test_should_name_both_paths_of_a_moved_file_when_the_changed_paths_are_read():
+    # Arrange
+    pages = json.dumps([{"filename": "new.py", "previous_filename": "old.py"}]) + json.dumps(
+        [{"filename": "second-page.py"}]
+    )
+    mock_run = FakeRun((0, pages, ""))
+    target = _target(mock_run)
+
+    # Act
+    paths = target.pull_paths(42)
+
+    # Assert
+    assert paths == ("new.py", "old.py", "second-page.py")
+    assert mock_run.argvs[0] == ["gh", "api", "repos/acme/shop/pulls/42/files", "--paginate"]
+
+
+def test_should_send_the_whole_body_on_stdin_when_an_issue_is_edited():
+    # Arrange
+    mock_run = FakeRun((0, "", ""))
+    target = _target(mock_run)
+
+    # Act
+    target.edit_issue(143, "the new body")
+
+    # Assert
+    assert mock_run.argvs[0] == [
+        "gh",
+        "issue",
+        "edit",
+        "143",
+        "--body-file",
+        "-",
+        "--repo",
+        "acme/shop",
+    ]

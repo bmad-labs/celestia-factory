@@ -35,8 +35,10 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Edit the open question comment | `gh api repos/<r>/issues/comments/<id> --method PATCH --input -` | bot | `OpenEscalationUseCase` (`pr`), `PostCommentUseCase` (`question`) | `id`, `html_url` | `gh issue view <n> --repo <r> --json comments` (a question marker by the bot); for a PR also its reviews |
 | Set the grade label | `gh label create <grade> --repo <r> --color <hex> --force` for `gold`, `silver`, `bronze`, then `gh pr edit <n> --repo <r> --add-label <grade> --remove-label <other> --remove-label <other>` | bot | `ExecuteRequestUseCase` (`grade`) | exit code; a failure is logged | — (setting twice is harmless) |
 | Set the `Manual` label | `gh label create Manual --repo <r> --color <hex> --force`, then `gh pr edit <n> --repo <r> --add-label Manual` | bot | `WatchGitHubUseCase` | exit code; a failure is logged and the next loop tries again | the `labels` of the open PR list: a PR that has it gets no write |
-| Assign a PR | `gh pr edit <n> --repo <r> --add-assignee <login>` | bot | `AnnounceSetupReadyUseCase`, `OpenEscalationUseCase` (`pr`), `PostCommentUseCase` (`question`) | exit code | — (adding the same assignee twice is harmless) |
+| Changed paths of a PR | `gh api repos/<r>/pulls/<n>/files --paginate` | bot | `WatchGitHubUseCase` (the `Manual` label) | `[].filename`, `[].previous_filename` | — |
+| Assign a PR | `gh pr edit <n> --repo <r> --add-assignee <login>` | bot | `WatchGitHubUseCase` (a design PR that waits for the User), `AnnounceSetupReadyUseCase`, `OpenEscalationUseCase` (`pr`), `PostCommentUseCase` (`question`) | exit code | — (adding the same assignee twice is harmless) |
 | Open issue | `gh issue create --repo <r> --title <title> --body-file - --label <label> --assignee <login>` | bot | `OpenIssueUseCase`, `OpenEscalationUseCase` | issue URL on stdout | `gh issue list --repo <r> --app <app-slug> --state all --limit 50 --json number,url,body` |
+| Edit an issue body | `gh issue edit <n> --repo <r> --body-file -` | bot | `ReportChangesUseCase` | exit code; a failure keeps the rows for the next loop | — (the whole body is written each time, so a repeat is harmless) |
 | Close issue | `gh issue close <n> --repo <r> --reason completed` | bot | `CloseEscalationUseCase` (never with a PR number: the command would close the PR) | exit code | — (closing twice is harmless) |
 | CI results by SHA | `gh api repos/<r>/commits/<sha>/check-runs --paginate` | gate | `ExecuteRequestUseCase` (`grade`), `SubmitVerdictUseCase` (`CF304`), `SetRunStateUseCase` (`reviewing`, `CF304`), `GradeReadinessUseCase` (`ci-green`) | `check_runs[].name`, `status`, `conclusion`, `app.slug`, `id`, `external_id`, `output.title`, `output.summary`, `started_at`; `SetRunStateUseCase` also lists the other `github-actions` runs in the review packet, and no gate reads them | — |
 | PR of a merged commit | `gh api repos/<r>/commits/<sha>/pulls` | gate | `GradeReadinessUseCase` | the PR number whose `merged_at` is newest and whose base is `staging`; none for a sync push | — |
@@ -109,9 +111,32 @@ base is `main_branch`) it says that the User presses **Merge** after reply 1, be
 ## The `Manual` label
 
 A PR that only the User can merge carries `Manual`: an open PR the Factory opened, whose base is `main_branch` and whose
-branch starts with `blueprint/`, `proposal/` or `setup/`. The watch adds it within one loop, also to a PR that is already
+branch starts with `setup/`, or with `blueprint/` or `proposal/` when the PR changes a path AD-9 keeps for the User or when
+`director_merges_proposals` is `false`. The User may put it on any other `blueprint/` or `proposal/` PR: `merge-proposal` then
+refuses that PR. The watch adds it within one loop, also to a PR that is already
 open. It is separate from the grade label: a Setup PR can carry both, and a new grade leaves `Manual` in place. The Factory
 never puts it on a PR it merges itself (Story, Plan, Retro, Wiki).
+
+A PR is assigned to the User only while it waits for them, because GitHub sends a notice for every event of an assigned PR:
+a draft Plan PR with the split question, a PR with an open question, a validated Setup PR, a Blueprint Change of the PO, and
+a design PR when it carries `Manual`. A Story, a Proposal, a Retro and a design PR that merges without the User have no
+assignee.
+
+## The issue "Blueprint Changed" (D32)
+
+One issue per day lists every change that merged without the User. Its title is `Blueprint Changed — <YYYY-MM-DD>`, the day
+in the Mac's time zone, and its assignee is the User. The first merge of the day opens it; each later one edits its body, so
+the User gets one notification per day. The body is plain words and one table:
+
+| Column | Holds |
+| --- | --- |
+| What changed | the request's `change`: the old and the new behavior, in words the User knows |
+| Why | the request's `reason` |
+| Pull request | `#<n>` |
+
+Below the table it says how to undo a change: write "undo #<n>" in a comment. The comment reaches the Operations Director,
+who opens the revert. The User closes the issue after the review. The runner reads the comments of an issue that nobody closed for 7 days, because each open one costs two reads per loop. The body ends with the marker
+`<!-- factory-agent=runner; key=change-issue:<first pr>:<date> -->`, which finds the issue after a lost answer.
 
 ## One question comment per place (`ask_once`)
 

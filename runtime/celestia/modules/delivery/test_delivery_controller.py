@@ -102,6 +102,14 @@ class StubRequest:
         return self.presenter
 
 
+class StubChanges:
+    def __init__(self) -> None:
+        self.runs = 0
+
+    def execute(self) -> None:
+        self.runs += 1
+
+
 def _target(
     request=None,
     reconcile=None,
@@ -110,6 +118,7 @@ def _target(
     readiness=None,
     release=None,
     setup_ready=None,
+    changes=None,
 ):
     return DeliveryController(
         request or StubRequest(),
@@ -119,6 +128,7 @@ def _target(
         readiness or StubReadiness(),
         release or StubRelease(),
         setup_ready or StubSetupReady(),
+        changes or StubChanges(),
     )
 
 
@@ -290,3 +300,15 @@ def test_should_run_the_setup_ready_announce_when_its_loop_entry_fires():
 
     # Assert
     assert setup_ready.loops == 1
+
+
+def test_should_report_the_changes_when_the_loop_entry_runs():
+    # Arrange
+    changes = StubChanges()
+    target = _target(changes=changes)
+
+    # Act
+    target.changes()
+
+    # Assert
+    assert changes.runs == 1

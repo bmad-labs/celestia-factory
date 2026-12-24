@@ -7,7 +7,8 @@ import stat
 import tarfile
 import tempfile
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,10 @@ DEPLOY_RECORD = "runtime.json"
 # A copy in flight: a unique folder, so a CLI deploy and a runner deploy never share one.
 STAGING_SUFFIX = ".tmp"
 ARCHIVE_SUFFIX = ".tar"
+# Beside the record in `registry/`. The launcher in the launchd job reads and writes them by these names.
+STARTS_FILE = "runner-starts"
+GOOD_FILE = "runtime-good"
+RETURNED_FILE = "runtime-returned"
 # A copy older than ten minutes was left by a killed process: no deploy takes that long.
 STALE_COPY_SECONDS = 600
 
@@ -64,19 +69,7 @@ class FileRuntimeRepository:
         running_sha: str | None = None,
         keep: Iterable[str] | None = (),
     ) -> RuntimeDeploy:
-        archive: Path | None = None
-        staging = self._runtime_folder / f".{sha}{STAGING_SUFFIX}"
-        try:
-            self._runtime_folder.mkdir(parents=True, exist_ok=True)
-            self._sweep_stale()
-            # A unique folder and archive per copy: the CLI and the runner can deploy at the same time.
-            staging = Path(
-                tempfile.mkdtemp(prefix=f".{sha}.", suffix=STAGING_SUFFIX, dir=self._runtime_folder)
-            )
-            archive = staging.with_name(staging.name + ARCHIVE_SUFFIX)
-            export(archive)
-            _extract(archive, staging)
-            check(staging)
+        with self._checked_copy(sha, export, check) as staging:
             deployed = self._runtime_folder / sha
             self._discard(deployed)
             staging.rename(deployed)
@@ -89,11 +82,67 @@ class FileRuntimeRepository:
             if keep is not None:
                 self._prune(record.sha, running_sha, keep)
             return record
+
+    def try_out(self, sha: str, export: Callable[[Path], None], check: Callable[[Path], None]) -> None:
+        with self._checked_copy(sha, export, check):
+            pass
+
+    @contextmanager
+    def _checked_copy(
+        self, sha: str, export: Callable[[Path], None], check: Callable[[Path], None]
+    ) -> Iterator[Path]:
+        """The tree in a staging folder, once `check` accepts it; what is left of it goes at the end."""
+        self._runtime_folder.mkdir(parents=True, exist_ok=True)
+        self._sweep_stale()
+        # A unique folder and archive per copy: the CLI and the runner can deploy at the same time.
+        staging = Path(tempfile.mkdtemp(prefix=f".{sha}.", suffix=STAGING_SUFFIX, dir=self._runtime_folder))
+        archive = staging.with_name(staging.name + ARCHIVE_SUFFIX)
+        try:
+            export(archive)
+            _extract(archive, staging)
+            check(staging)
+            yield staging
         finally:
             if staging.exists():
                 self._discard(staging)
-            if archive is not None:
-                archive.unlink(missing_ok=True)
+            archive.unlink(missing_ok=True)
+
+    def use(self, sha: str) -> RuntimeDeploy | None:
+        root = self._runtime_folder / sha
+        if not root.is_dir():
+            return None
+        record = RuntimeDeploy(sha, tree_digest(root), self._clock(), root)
+        self._record(record)
+        return record
+
+    def good(self) -> str | None:
+        return self._marker(GOOD_FILE)
+
+    def mark_good(self, sha: str) -> None:
+        if self.good() != sha:
+            replace_file(self._record_file.with_name(GOOD_FILE), f"{sha}\n".encode())
+        self.clear_starts(sha)
+
+    def clear_starts(self, sha: str) -> None:
+        if self._marker(STARTS_FILE) == sha:
+            self._record_file.with_name(STARTS_FILE).unlink(missing_ok=True)
+
+    def returned(self) -> str | None:
+        return self._marker(RETURNED_FILE)
+
+    def give_up(self, sha: str) -> None:
+        replace_file(self._record_file.with_name(RETURNED_FILE), f"{sha}\n".encode())
+
+    def clear_returned(self) -> None:
+        self._record_file.with_name(RETURNED_FILE).unlink(missing_ok=True)
+
+    def _marker(self, name: str) -> str | None:
+        """The SHA a marker file starts with, or None when the file is absent or empty."""
+        try:
+            words = self._record_file.with_name(name).read_text(encoding="utf-8").split()
+        except FileNotFoundError:
+            return None
+        return words[0] if words else None
 
     def digest(self, sha: str) -> str | None:
         root = self._runtime_folder / sha
@@ -145,7 +194,8 @@ class FileRuntimeRepository:
         Every other old tree costs its whole copy. A tree that will not go is a warning: the deploy
         already succeeded, and the next one tries again.
         """
-        protected = {live, running, *keep} - {None}
+        # The launcher returns to the good tree when a new one does not run (AD-1).
+        protected = {live, running, self.good(), *keep} - {None}
         trees = sorted(
             (
                 path

@@ -1,0 +1,30 @@
+{
+  "next_pr": 42,
+  "next_issue": 61,
+  "next_comment": 3001,
+  "main_sha": "b198b48b5d120159aacb5aa336f836b1521e1280",
+  "prs": [],
+  "issues": [
+    {
+      "number": 60,
+      "url": "https://github.com/acme/uat37/issues/60",
+      "title": "Do you want to repair the Factory update yourself?",
+      "body": "**[runner \u00b7 Operations Director]**\n\n**What the Factory was doing**\n\nThe Factory updates its own program when a change of it reaches your main branch.\n\n**The problem**\n\nThe newest update of the Factory did not run. The Factory went back to the last version that worked, and it runs now. The newest change is: Make the runner faster\n\n**Where the work is now**\n\n```mermaid\nflowchart LR\n    s1[\"A change was merged\"]\n    s2[\"The new version did not start<br/>(we are here)\"]\n    s3[\"The change is repaired\"]\n    s1 --> s2 --> s3\n    classDef current fill:#ffe08a,stroke:#8a6100,stroke-width:3px,color:#000000\n    class s2 current\n```\n\n**The question**\n\nDo you want to repair the Factory update yourself?\n\n**Your reply**\n\nAnswer with a comment on this issue. The number is enough, unless the table asks you for more words.\n\n| Reply | Your choice | What happens |\n| --- | --- | --- |\n| **1** (recommended) | No, the Operations Director repairs it | You do nothing. The Factory installs the repaired version when it is merged. |\n| **2** | Yes, I repair it | The Factory stays on the last good version until you merge a repair. |\n\n**Why we recommend reply 1**\n\nLet the Operations Director repair it. The Factory runs in the meantime.\n\n**If you do not answer**\n\nYou have until Friday 25 December 2026 at 16:50 (the time on your Mac). After that: The Operations Director repairs the update.\n\nThis is safe, so the Factory does it without you.\n\n<details>\n<summary>Technical details</summary>\n\n- Asked by: `runner`\n- Request: `runner:runtime-returned:71518619c6a02ac452001907d6940f972b315821`\n- Kind: `rescue`\n- Deadline: `2026-12-25T16:50:27Z`\n\nRuntime tree that did not run: 71518619c6a02ac452001907d6940f972b315821\n\n</details>\n\n<!-- factory-agent=runner; key=escalation:runner:5a9ecf0e1c05 -->",
+      "labels": [
+        "factory:escalation"
+      ],
+      "assignee": "octocat"
+    }
+  ],
+  "comments": {},
+  "reviews": [],
+  "labels": [],
+  "pulls": [],
+  "merges": [],
+  "check_runs": [],
+  "checks": {},
+  "commit_pulls": {},
+  "pr_labels": {},
+  "pr_assignees": {},
+  "merged_pulls": {}
+}

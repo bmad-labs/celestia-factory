@@ -1,0 +1,2 @@
+inside the hour: deployed_is_C=0
+after the hour: deployed_is_D=0

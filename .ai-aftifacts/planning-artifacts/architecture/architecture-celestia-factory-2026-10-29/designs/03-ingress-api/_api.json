@@ -3373,10 +3373,11 @@
     "controller": "DeliveryController",
     "useCase": "ExecuteRequestUseCase",
     "callers": [
-      "delivery-manager"
+      "delivery-manager",
+      "operations-director"
     ],
-    "requirements": "AD-16, D14",
-    "description": "Delivery Manager only: ask the runner to grade, merge, sync staging, or create or destroy a Lab. A `merge` of a Story PR names `story_id`; a `merge` of a Plan PR names `work_unit`. The runner checks every precondition; the outcome comes to your inbox.",
+    "requirements": "AD-16, D14, D32",
+    "description": "Delivery Manager: ask the runner to grade, merge, sync staging, or create or destroy a Lab. A `merge` of a Story PR names `story_id`; a `merge` of a Plan PR names `work_unit`. Operations Director: `merge-proposal` alone, for a Proposal PR or a design-only Blueprint Change PR the Review Lead approved. The runner checks every precondition; the outcome comes to your inbox.",
     "input": {
       "type": "object",
       "properties": {
@@ -3390,7 +3391,8 @@
             "grade",
             "sync-staging",
             "lab-create",
-            "lab-destroy"
+            "lab-destroy",
+            "merge-proposal"
           ]
         },
         "story_id": {
@@ -3482,6 +3484,18 @@
             "validator"
           ],
           "additionalProperties": false
+        },
+        "change": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "merge-proposal: what changed, before and after, in the User's words; it goes into the day's `Blueprint Changed` issue"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "merge-proposal: why it changed, in the User's words"
         }
       },
       "required": [
@@ -3569,6 +3583,23 @@
               "work_unit"
             ]
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "merge-proposal"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "pr",
+              "sha",
+              "change",
+              "reason"
+            ]
+          }
         }
       ]
     },
@@ -3614,7 +3645,7 @@
       ],
       [
         "CF201",
-        "Not the Delivery Manager"
+        "Not the Delivery Manager, or not the Operations Director for `merge-proposal`"
       ],
       [
         "CF410",
@@ -3676,6 +3707,26 @@
           "message": "Accepted; the outcome comes to your inbox",
           "data": {
             "request_record_id": "0199a6f0-0401-7000-8000-000000000401",
+            "state": "accepted"
+          }
+        }
+      },
+      {
+        "title": "Merge a Proposal",
+        "request": {
+          "request_id": "operations-director:request:merge-proposal:141:3f9a1c2b7d4e",
+          "action": "merge-proposal",
+          "pr": 141,
+          "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+          "change": "A Dev Agent that restarts keeps its own name. Before, it took the name of its Lab.",
+          "reason": "You saw two Agents with the same name."
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Accepted; the outcome comes to your inbox",
+          "data": {
+            "request_record_id": "0199a6f0-0402-7000-8000-000000000402",
             "state": "accepted"
           }
         }
@@ -3851,7 +3902,7 @@
         "assignee": {
           "type": "string",
           "minLength": 1,
-          "description": "GitHub login to assign the PR to (RD-6): the User's `user_github_login` for a Plan PR's split question; absent means no assignee"
+          "description": "GitHub login to assign the PR to (RD-6): the User's `user_github_login` for a Plan PR's split question; the runner leaves it out on any PR that is not a draft Plan PR"
         }
       },
       "required": [

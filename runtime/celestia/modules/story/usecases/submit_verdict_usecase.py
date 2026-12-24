@@ -17,6 +17,7 @@ from celestia.shared.domain.repositories.registry_repository import RegistryRepo
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.github_writes import agent_marker, display_name_of
 from celestia.shared.domain.rules.inbox import ITEM, inbox_log
+from celestia.shared.domain.rules.protected_path import BLUEPRINT_BRANCH, PROPOSAL_BRANCH
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.review_packet import review_refusal
 from celestia.shared.domain.rules.review_verdict import (
@@ -48,6 +49,10 @@ HOLDOUTS = "holdouts"
 REVIEW_VERDICT = "review.verdict"
 RUNNER = "runner"
 DM = Role.DELIVERY_MANAGER.value
+DIRECTOR = Role.OPERATIONS_DIRECTOR.value
+# The PRs a verdict names with no Story id. The Operations Director merges the second pair (AD-16).
+DM_PREFIXES = (PLAN_BRANCH_PREFIX, RETRO_BRANCH_PREFIX)
+DIRECTOR_PREFIXES = (PROPOSAL_BRANCH, BLUEPRINT_BRANCH)
 COMMENT_ID = "comment_id"
 
 
@@ -61,8 +66,9 @@ class SubmitVerdictUseCase:
     a plan/retro verdict has no run, so it reads its PR first and the branch kind answers `CF101`. CI and
     the holdouts are read only for a call that will post. The review is posted before the verdict file,
     because `review_url` is a required field of the document. The review's own comments are read next, so
-    the file names each finding's thread; then the DM is rung once, and the PR comments come last and are
-    best effort, so a post that fails leaves the file and the item behind for the next call.
+    the file names each finding's thread; then the Role that asks for the merge is rung once, and the PR
+    comments come last and are best effort, so a post that fails leaves the file and the item behind for
+    the next call.
 
     Every PR comment carries the canon marker of `github.md:21`, whose key names this PR, the short SHA,
     the Story and the finding: it is stable across retries with any `request_id`, so the completion step
@@ -114,13 +120,13 @@ class SubmitVerdictUseCase:
             # A cut between the review and the file, or inside the comment loop, is repaired here: the
             # file is written from the review, then the comments it left missing are posted.
             logger.warning("%s: the review of %s is already posted; no second one", _owner(request), path)
-            self._record(path, request, posted, numbered)
+            self._record(path, request, posted, numbered, _merger(state))
             return VerdictPresenter(path, posted.url)
         # CI and the holdouts are read only for a Story PR that will post.
         if before is not None:
             self._check_checks(request, before)
         review = self._post(request, numbered)
-        self._record(path, request, review, numbered)
+        self._record(path, request, review, numbered, _merger(state))
         return VerdictPresenter(path, review.url)
 
     def _answer_file(
@@ -153,7 +159,8 @@ class SubmitVerdictUseCase:
         url = _written_url(document, path)
         stored = review_id(url)
         # A cut between the file and its item is repaired here: the retry rings this verdict once.
-        self._ensure_item(request, path)
+        if not self._has_item(request):
+            self._ring(request, path, _merger(self._github.read_pr(request.pr)))
         if stored is not None:
             # Best effort: a file that points at a review GitHub no longer serves is still the answer.
             self._finish(request, Review(stored, url), numbered, strict=False)
@@ -213,23 +220,24 @@ class SubmitVerdictUseCase:
     def _check_kind(self, request: SubmitVerdictRequest) -> PullRequestState:
         """The PR's branch kind against the Story id: `CF101` when the two disagree.
 
-        A verdict with no `story_id` skips the run and CI checks, so it may only name a `plan/*` or
-        `retro/*` PR: a Story PR that sent none would otherwise skip `CF304` and the holdouts. A Story id
+        A verdict with no `story_id` skips the run and CI checks, so it may only name a PR kind that has
+        no Story: a Story PR that sent none would otherwise skip `CF304` and the holdouts. A Story id
         on one of those PR kinds would skip them the other way, so it is refused too.
         """
         state = self._github.read_pr(request.pr)
-        prefixes = (PLAN_BRANCH_PREFIX, RETRO_BRANCH_PREFIX)
+        prefixes = (*DM_PREFIXES, *DIRECTOR_PREFIXES)
+        kinds = ", ".join(f"`{prefix}<slug>`" for prefix in prefixes)
         if request.story_id is None and not state.head_branch.startswith(prefixes):
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
-                f"story_id: PR {request.pr} comes from {state.head_branch}; only a `plan/<slug>` or "
-                "`retro/<slug>` PR may carry a verdict with no Story id",
+                f"story_id: PR {request.pr} comes from {state.head_branch}; only a PR from {kinds} "
+                "may carry a verdict with no Story id",
             )
         if request.story_id is not None and state.head_branch.startswith(prefixes):
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
-                f"story_id: PR {request.pr} comes from {state.head_branch}; a `plan/<slug>` or "
-                "`retro/<slug>` PR carries no Story id",
+                f"story_id: PR {request.pr} comes from {state.head_branch}; a PR from {kinds} "
+                "carries no Story id",
             )
         return state
 
@@ -273,8 +281,9 @@ class SubmitVerdictUseCase:
         request: SubmitVerdictRequest,
         review: Review,
         numbered: list[tuple[int, Finding]],
+        merger: str,
     ) -> None:
-        """Read the review's comments, write their ids, ring the DM once, then post the PR comments.
+        """Read the review's comments, write their ids, ring the merger once, then post the PR comments.
 
         The read is strict: a review whose comments do not read answers `CF502` with no file, and the
         retry adopts the review and writes the file then. The PR comments stay last, so their failure
@@ -283,34 +292,36 @@ class SubmitVerdictUseCase:
         comments = self._github.review_comments(request.pr, review.id)
         numbered = _with_ids(numbered, comments)
         self._write(path, request, review, numbered)
-        self._ensure_item(request, path)
+        if not self._has_item(request):
+            self._ring(request, path, merger)
         self._finish(request, review, numbered, comments, strict=True)
 
-    def _ensure_item(self, request: SubmitVerdictRequest, path: str) -> None:
-        """Write and ring this verdict's item once; an item already in the DM's inbox is the answer."""
+    def _has_item(self, request: SubmitVerdictRequest) -> bool:
+        """Whether this verdict's item is written already; the inbox tells it without a read of the PR."""
         key = _item_key(request)
-        if self._records.find_by_request_id(inbox_log(DM), key) is None:
-            self._ring(request, path)
+        return any(
+            self._records.find_by_request_id(inbox_log(merger), key) is not None for merger in (DM, DIRECTOR)
+        )
 
-    def _ring(self, request: SubmitVerdictRequest, path: str) -> None:
-        """One `verdict` item to the DM, then one wake; a failed wake never hides a written verdict."""
+    def _ring(self, request: SubmitVerdictRequest, path: str, merger: str) -> None:
+        """One `verdict` item to the Role that asks for the merge, then one wake; a failed wake never hides a written verdict."""
         item = Record.create(
             RUNNER,
             ITEM,
             _item_key(request),
             {
-                "to": DM,
+                "to": merger,
                 "item": VERDICT_ITEM,
                 "ref": path,
                 "summary": verdict_item_summary(request.verdict, len(request.findings)),
             },
             self._now(),
         )
-        self._records.append(inbox_log(DM), item)
+        self._records.append(inbox_log(merger), item)
         try:
-            self._bus.execute(WakeAgentCommand(DM, VERDICT_ITEM))
+            self._bus.execute(WakeAgentCommand(merger, VERDICT_ITEM))
         except Exception as error:  # noqa: BLE001 -- the item is written; the tick rings again (D16)
-            logger.warning("%s: the verdict wake failed: %r", DM, error)
+            logger.warning("%s: the verdict wake failed: %r", merger, error)
 
     def _finish(
         self,
@@ -388,6 +399,11 @@ class SubmitVerdictUseCase:
             fields = {"story_id": request.story_id, **fields}
         record = Record.create(request.agent_id, REVIEW_VERDICT, request.request_id, fields, self._now())
         self._snapshots.replace(path, record.to_dict())
+
+
+def _merger(state: PullRequestState) -> str:
+    """The Role that asks the runner to merge this PR kind, so the verdict goes to it (AD-16)."""
+    return DIRECTOR if state.head_branch.startswith(DIRECTOR_PREFIXES) else DM
 
 
 def _owner(request: SubmitVerdictRequest) -> str:

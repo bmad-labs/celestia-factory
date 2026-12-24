@@ -2433,7 +2433,7 @@
     },
     {
       "name": "agent.request",
-      "summary": "Delivery Manager only: ask the runner to grade, merge, sync staging, or create or destroy a Lab. A `merge` of a Story PR names `story_id`; a `merge` of a Plan PR names `work_unit`. The runner checks every precondition; the outcome comes to your inbox.",
+      "summary": "Delivery Manager: ask the runner to grade, merge, sync staging, or create or destroy a Lab. A `merge` of a Story PR names `story_id`; a `merge` of a Plan PR names `work_unit`. Operations Director: `merge-proposal` alone, for a Proposal PR or a design-only Blueprint Change PR the Review Lead approved. The runner checks every precondition; the outcome comes to your inbox.",
       "paramStructure": "by-name",
       "params": [
         {
@@ -2453,7 +2453,8 @@
               "grade",
               "sync-staging",
               "lab-create",
-              "lab-destroy"
+              "lab-destroy",
+              "merge-proposal"
             ]
           }
         },
@@ -2569,6 +2570,26 @@
               "validator"
             ],
             "additionalProperties": false
+          }
+        },
+        {
+          "name": "change",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "merge-proposal: what changed, before and after, in the User's words; it goes into the day's `Blueprint Changed` issue"
+          }
+        },
+        {
+          "name": "reason",
+          "required": false,
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "merge-proposal: why it changed, in the User's words"
           }
         }
       ],
@@ -2780,7 +2801,7 @@
           "schema": {
             "type": "string",
             "minLength": 1,
-            "description": "GitHub login to assign the PR to (RD-6): the User's `user_github_login` for a Plan PR's split question; absent means no assignee"
+            "description": "GitHub login to assign the PR to (RD-6): the User's `user_github_login` for a Plan PR's split question; the runner leaves it out on any PR that is not a draft Plan PR"
           }
         }
       ],
@@ -5019,9 +5040,10 @@
           "sync-staging",
           "lab-create",
           "lab-destroy",
-          "board-status"
+          "board-status",
+          "merge-proposal"
         ],
-        "description": "Privileged action the DM asks the runner for (AD-16, D15)"
+        "description": "Privileged action the DM, or the Operations Director for `merge-proposal`, asks the runner for (AD-16, D15)"
       },
       "ResponseStatus": {
         "enum": [

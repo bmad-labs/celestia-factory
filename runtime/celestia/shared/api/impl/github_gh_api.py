@@ -219,6 +219,9 @@ class GitHubGhApi:
     def close_issue(self, number: int) -> None:
         self._call(["issue", "close", str(number), "--reason", "completed"], None, write=True)
 
+    def edit_issue(self, number: int, body: str) -> None:
+        self._call(["issue", "edit", str(number), "--body-file", "-"], body, write=True)
+
     def issue_comments(self, number: int) -> tuple[IssueComment, ...]:
         answer = self._json(["issue", "view", str(number), "--json", "comments"])
         return tuple(
@@ -282,7 +285,7 @@ class GitHubGhApi:
                 "view",
                 str(number),
                 "--json",
-                "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft",
+                "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft,labels",
             ]
         )
         merged_at = answer.get("mergedAt") if isinstance(answer, dict) else None
@@ -296,6 +299,7 @@ class GitHubGhApi:
             merged_at if isinstance(merged_at, str) and merged_at else None,
             _text(answer, "title"),
             answer.get("isDraft") is True if isinstance(answer, dict) else False,
+            tuple(_text(label, "name") for label in answer.get("labels", [])),
         )
 
     def open_pulls(self) -> tuple[OpenPull, ...]:
@@ -313,6 +317,14 @@ class GitHubGhApi:
             )
             for entry in answer
         )
+
+    def pull_paths(self, number: int) -> tuple[str, ...]:
+        paths: list[str] = []
+        for entry in self._documents(["api", f"repos/{self._repo}/pulls/{number}/files", "--paginate"]):
+            paths.append(_text(entry, "filename"))
+            if "previous_filename" in entry:
+                paths.append(_text(entry, "previous_filename"))
+        return tuple(paths)
 
     def main_sha(self, main_branch: MainBranch) -> str:
         # A `/` in the branch name would split the path, so it is quoted with the rest of the name.
@@ -401,6 +413,13 @@ class GitHubGhApi:
         slug = self._token.identity().slug
         return self._check_runs(
             sha, lambda run: _app_slug(run) == ACTIONS_APP and not _factory_run(run, slug)
+        )
+
+    def other_check_runs(self, sha: str) -> tuple[CheckRun, ...]:
+        """The runs of every other app, such as an outside CI: a red one still stops a merge."""
+        slug = self._token.identity().slug
+        return self._check_runs(
+            sha, lambda run: _app_slug(run) != ACTIONS_APP and not _factory_run(run, slug)
         )
 
     def _check_runs(self, sha: str, kept: Callable[[Any], bool]) -> tuple[CheckRun, ...]:

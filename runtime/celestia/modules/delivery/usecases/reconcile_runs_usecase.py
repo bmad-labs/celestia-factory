@@ -12,7 +12,7 @@ from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
-from celestia.shared.domain.constants.requests import DONE, REFUSED, REQUESTS_LOG, SUBMITTED
+from celestia.shared.domain.constants.requests import DONE, MERGE_PROPOSAL, REFUSED, REQUESTS_LOG, SUBMITTED
 from celestia.shared.domain.entities.config import name_of
 from celestia.shared.domain.entities.control import CONTROL, ControlState
 from celestia.shared.domain.entities.run import RUNNER, Run, RunMoveRefused
@@ -42,7 +42,18 @@ DELIVERY_MANAGER = "delivery-manager"
 # A claim starts the dispatch; the Dev Agent's boot moves the run to `building`. Both need a live session.
 DISPATCHED_STATES = (RunState.CLAIMED, RunState.BUILDING)
 # The fields `ExecuteRequestRequest` takes back from a `request.submitted` record, in its own order.
-REQUEST_FIELDS = ("action", "story_id", "pr", "sha", "lab_id", "work_unit", "names", "board_status")
+REQUEST_FIELDS = (
+    "action",
+    "story_id",
+    "pr",
+    "sha",
+    "lab_id",
+    "work_unit",
+    "names",
+    "board_status",
+    "change",
+    "reason",
+)
 
 
 class ReconcileRunsUseCase:
@@ -271,7 +282,7 @@ def _newest_move_id(records) -> str | None:
 
 
 def _request_from(record) -> ExecuteRequestRequest:
-    """The request one `request.submitted` record holds, as the Delivery Manager asked it.
+    """The request one `request.submitted` record holds, as the Role that owns the action asked it.
 
     The record keeps the bare names and the two pronouns apart, so the rebuild puts the object form back
     and the replayed ask writes the same record. A record written before the pronoun fields keeps its bare
@@ -281,7 +292,8 @@ def _request_from(record) -> ExecuteRequestRequest:
     fields = record.fields
     params = {"request_id": record.request_id}
     params.update({name: fields[name] for name in REQUEST_FIELDS if name in fields})
-    request = ExecuteRequestRequest.from_params(params, Caller(str(record.agent), Role.DELIVERY_MANAGER))
+    role = Role.OPERATIONS_DIRECTOR if fields.get("action") == MERGE_PROPOSAL else Role.DELIVERY_MANAGER
+    request = ExecuteRequestRequest.from_params(params, Caller(str(record.agent), role))
     names = request.names
     if not isinstance(names, dict):
         return request

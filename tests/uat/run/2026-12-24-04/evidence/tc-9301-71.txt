@@ -1,0 +1,2 @@
+main_moved_early=1
+main_is_71=0

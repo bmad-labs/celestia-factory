@@ -73,3 +73,28 @@ def test_should_place_the_verdict_section_between_the_review_and_the_help_sectio
 
     # Assert
     assert places == sorted(places)
+
+
+@pytest.mark.parametrize(
+    "wording",
+    [
+        "`proposal/<slug>`",
+        "`blueprint/<slug>`",
+        "you are the last reader",
+        "weakens a rule that protects the User",
+        "also a skill text",
+        "no test covers the change",
+        "changes what the product must do",
+        "with no `story_id`",
+        "goes to the Operations Director",
+    ],
+)
+def test_should_name_the_send_back_rules_when_the_review_lead_reads_a_factory_change(wording):
+    # Arrange
+    prose = _prose(section("## Review a Factory or design change", REVIEW_LEAD_SKILL))
+
+    # Act
+    missing = wording not in prose
+
+    # Assert
+    assert missing is False

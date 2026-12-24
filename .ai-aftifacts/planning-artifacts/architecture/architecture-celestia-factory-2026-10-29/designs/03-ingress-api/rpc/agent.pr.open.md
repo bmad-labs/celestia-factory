@@ -24,7 +24,7 @@
 | `body` | string (text) | Yes | What was built, what was decided and why |
 | `story_id` | string (storyId) | No | Factory Story id. Required for `story` and `setup`; the runner writes a Setup Story's `done` on the `main` → `staging` sync |
 | `draft` | boolean | No | Open the PR as a draft (RD-6): the PO's Plan PR with the split question, assigned to the User |
-| `assignee` | string | No | GitHub login to assign the PR to (RD-6): the User's `user_github_login` for a Plan PR's split question; absent means no assignee |
+| `assignee` | string | No | GitHub login to assign the PR to (RD-6): the User's `user_github_login` for a Plan PR's split question; the runner leaves it out on any PR that is not a draft Plan PR |
 
 Conditional rules:
 

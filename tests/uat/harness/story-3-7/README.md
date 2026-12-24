@@ -33,8 +33,17 @@ Files:
 | `write-session.py` | registers one shell as a session on the deployed SHA: `write-session.py <agent_id> <role> <display_name> [<story_id>]` with `SESSION_PID` in the environment; pass `<story_id>` for a Dev Agent session, which the read hook needs. `SESSION_ID` names the session id, for a case that adopts the id a dispatch launched; without it the id is derived from the agent id |
 | `claude-stand-in.py` | answers `--version` and `agents --json` from the scratch registry; a launch records its `argv` in `registry/claude-argv.jsonl` and sleeps, so the pane stays alive and a case can read the prompt |
 | `seed-silver.sh` | puts one commit on the Story branch of PR 51 and seeds the run, the Holdout result, the verdict and the CI answer a grade at that commit reads |
+| `push-factory-change.sh` | puts files on a branch from `main`, or on `main` itself; with `PR=<n>` it also opens that PR in the stand-in, with a green check |
+| `as-agent.sh` | runs one `celestia` command as one Agent, for a case with more than one Role |
 | `start-harness.sh`, `stop-harness.sh` | the lifecycle above |
 
 No real GitHub, keychain, product repo or tmux server is touched. The App token is a stand-in in the scratch
 runtime copy (`uat-token-N`). The launchd reload is a stand-in too: the runner keeps its first process, because a
 launchd process would not see the stand-in `gh`.
+
+Two settings, exported before `start-harness.sh fresh`:
+
+| Setting | Effect |
+| --- | --- |
+| `UAT_DIRECTOR_MERGES=1` | `director_merges_proposals = true` in the scratch `factory.toml` |
+| `UAT_REAL_LAUNCHD=1` | the reload is real: launchd loads the job `dev.celestia.acme-uat37.runner` in the guest and starts the runner through its launcher. The stand-ins still answer. `stop-harness.sh` removes the job |

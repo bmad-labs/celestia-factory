@@ -77,6 +77,7 @@ from celestia.shared.files.repositories.json_registry_repository import JsonRegi
 from celestia.shared.files.repositories.json_snapshot_repository import JsonSnapshotRepository
 from celestia.shared.files.repositories.json_stop_repository import JsonStopRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
+from celestia.shared.transports.rpc.rpc_server import RunnerAlreadyRunningError
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -419,7 +420,7 @@ def test_should_serve_status_naming_config_problem_and_publish_nothing_when_conf
     assert result["data"]["summary"].splitlines()[1].endswith("1 health problem.")
     assert mode == 0o600
     assert not home.socket.exists()
-    assert [len(timer.entries) for timer in target.timers.values()] == [8, 18, 0]
+    assert [len(timer.entries) for timer in target.timers.values()] == [8, 20, 0]
     assert git.calls == []
 
 
@@ -477,8 +478,10 @@ def test_should_commit_journaled_write_and_reject_stray_inside_state_worktree_wh
                 "delivery.reconcile",
                 "delivery.readiness",
                 "delivery.release",
+                "delivery.changes",
                 "knowledge.wiki-lint",
                 "knowledge.daily-review",
+                "control.watch-runtime",
                 "control.restart-runner",
             ],
         ),
@@ -797,9 +800,11 @@ def test_should_close_the_config_problem_and_add_publishing_entries_when_a_start
         "delivery.reconcile",
         "delivery.readiness",
         "delivery.release",
+        "delivery.changes",
         "knowledge.wiki-lint",
         "knowledge.daily-review",
         "publishing.loop",
+        "control.watch-runtime",
         "control.restart-runner",
         "publishing.token",
     ]
@@ -3021,3 +3026,51 @@ def test_should_allow_the_turn_when_turn_done_was_the_outcome(tmp_path, monkeypa
     # that callback the turn has no outcome and the answer is a block.
     assert check["data"] == {}
     assert getattr(target.server._on_outcome, "__func__", None) is SessionsController.note_outcome
+
+
+class StoppedRunner:
+    """A runner whose `serve` ends at once: a clean stop, or another runner that holds the socket."""
+
+    def __init__(self, error=None):
+        self.error = error
+
+    async def serve(self, stop):
+        if self.error is not None:
+            raise self.error
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [(None, 0), (RunnerAlreadyRunningError("another runner"), 1)],
+    ids=["a stop", "a second runner"],
+)
+def test_should_forget_the_counted_start_when_the_runner_ends_on_purpose(tmp_path, monkeypatch, error, code):
+    # Arrange
+    monkeypatch.chdir(tmp_path)  # a relative home keeps the socket path under macOS's 104 bytes
+    starts = tmp_path / "home" / "registry" / "runner-starts"
+    starts.parent.mkdir(parents=True)
+    starts.write_text(f"{SHA} 2\n")
+    monkeypatch.setattr(runner_app, "RUNTIME", tmp_path / "home" / "runtime" / SHA)
+    monkeypatch.setattr(runner_app, "real_outside_calls", lambda *arguments: None)
+    monkeypatch.setattr(runner_app, "build_runner", lambda *arguments: StoppedRunner(error))
+
+    # Act
+    result = runner_app.main(["--home", "home", "--repo", "acme/shop"])
+
+    # Assert
+    assert (result, starts.exists()) == (code, False)
+
+
+def test_should_know_its_deploy_when_the_factory_home_is_behind_a_link(tmp_path, monkeypatch):
+    # Arrange
+    tree = tmp_path / "disk" / "runtime" / SHA
+    tree.mkdir(parents=True)
+    (tmp_path / "home").symlink_to(tmp_path / "disk")
+    monkeypatch.setattr(runner_app, "RUNTIME", tree.resolve())
+    target = runner_app._running_runtime_sha
+
+    # Act
+    sha = target(FactoryHome(tmp_path / "home"))
+
+    # Assert
+    assert sha == SHA

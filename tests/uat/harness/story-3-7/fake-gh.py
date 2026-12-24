@@ -10,6 +10,8 @@ adds, and `item-edit`'s `--single-select-option-id`, the flag a `SINGLE_SELECT` 
 Story 5.3 adds the review calls: `pulls/<n>/reviews` on `POST` and on `--paginate`, and a seeded
 `commits/<sha>/check-runs` answer from `$UAT_GH_STATE`'s `checks` map, because the verdict's `CF304` gate
 reads CI at the SHA. A scripted `failures` entry can answer the first review `POST` with `HTTP 422`.
+A Proposal adds `pulls/<n>/files`, `issue edit` and a merge into `main`; its PR is an entry of `pulls` with its
+`headRefOid`.
 A question about a PR adds three calls: `pr edit` keeps the PR's labels and assignees in `pr_labels` and
 `pr_assignees`, `PATCH issues/comments/<id>` edits one comment, and `issue view` answers the state too.
 When `$UAT_BOARD_STATE` names `"app_can_write": false`, every `project` call is refused while
@@ -66,6 +68,7 @@ def main() -> int:
         ("commit_pulls", {}),
         ("pr_labels", {}),
         ("pr_assignees", {}),
+        ("merged_pulls", {}),
     ):
         state.setdefault(key, value)
     with open(LOG, "a", encoding="utf-8") as handle:
@@ -116,6 +119,9 @@ def _pull_view(state: dict, number: int) -> dict:
     answer = dict(state.get("pr") or {})
     if not answer or int(answer.get("number", -1)) != int(number):
         answer = next((dict(pr) for pr in state["prs"] if int(pr["number"]) == int(number)), {})
+    if not answer:
+        listed = next((pr for pr in state["pulls"] if int(pr["number"]) == int(number)), {})
+        answer = {**listed, **state["merged_pulls"].get(str(number), {})}
     answer.setdefault("number", int(number))
     answer.setdefault("url", f"https://github.com/{REPO}/pull/{number}")
     # `gh pr view --json title` always answers a title, so the stand-in must too; a seed that omits it is
@@ -126,6 +132,7 @@ def _pull_view(state: dict, number: int) -> dict:
     answer.setdefault("baseRefName", "staging")
     answer.setdefault("state", "OPEN")
     answer.setdefault("mergedAt", None)
+    answer["labels"] = [{"name": name} for name in state["pr_labels"].get(str(number), [])]
     answer["comments"] = state["comments"].get(str(number), [])
     # `gh pr view --json reviews` names a review by node id, its author, its state and its time; a posted
     # review keeps the REST shape, so the two are mapped here.
@@ -218,15 +225,20 @@ def _answer(state: dict, board: dict, arguments: list[str], body: str) -> str | 
         answer = _pull_view(state, int(rest[1]))
         if "--match-head-commit" in rest:
             answer["headRefOid"] = flag(rest, "--match-head-commit")
-        head = answer["headRefOid"]
+        head, base = answer["headRefOid"], answer["baseRefName"]
         subprocess.run(
-            ["git", "--git-dir", os.environ["UAT_ORIGIN"], "update-ref", "refs/heads/staging", head],
+            ["git", "--git-dir", os.environ["UAT_ORIGIN"], "update-ref", f"refs/heads/{base}", head],
             check=True,
             capture_output=True,
         )
         answer["state"] = "MERGED"
         answer["mergedAt"] = now()
-        state["pr"] = {key: value for key, value in answer.items() if key != "comments"}
+        merged = {key: value for key, value in answer.items() if key != "comments"}
+        if base == "main":
+            state["main_sha"] = head
+            state["merged_pulls"][str(rest[1])] = merged
+        else:
+            state["pr"] = merged
         state["pulls"] = [pull for pull in state["pulls"] if int(pull["number"]) != int(rest[1])]
         return None
     if command == "issue" and rest[0] == "list":
@@ -264,6 +276,9 @@ def _answer(state: dict, board: dict, arguments: list[str], body: str) -> str | 
             }
         )
         return url
+    if command == "issue" and rest[0] == "edit":
+        next(issue for issue in state["issues"] if int(issue["number"]) == int(rest[1]))["body"] = body
+        return None
     if command == "issue" and rest[0] == "view":
         is_pr = int(rest[1]) == int((state.get("pr") or {}).get("number", -1))
         issue_state = _pull_view(state, int(rest[1]))["state"] if is_pr else "OPEN"
@@ -302,6 +317,9 @@ def _answer(state: dict, board: dict, arguments: list[str], body: str) -> str | 
         return _review_reply(state, rest, body)
     if command == "api" and rest[0].endswith("/reviews"):
         return json.dumps(state["reviews"])
+    if command == "api" and "/pulls/" in rest[0] and rest[0].endswith("/files"):
+        pull = _pull_view(state, int(rest[0].split("/")[-2]))
+        return json.dumps(_pull_files(pull["baseRefName"], pull["headRefOid"]))
     if command == "api" and "/pulls/" in rest[0] and rest[0].endswith("/comments"):
         return json.dumps(_review_comments(state, int(rest[0].split("/")[-2])))
     if command == "api" and rest[0].startswith(f"repos/{REPO}/issues/") and rest[0].endswith("/comments"):
@@ -313,6 +331,17 @@ def _answer(state: dict, board: dict, arguments: list[str], body: str) -> str | 
         return json.dumps(state["reviews"])
     sys.stderr.write(f"fake gh: unsupported command {arguments}\n")
     return None
+
+
+def _pull_files(base: str, head: str) -> list[dict]:
+    """The changed files of a PR, read from the origin the case pushed the branch to."""
+    names = subprocess.run(
+        ["git", "--git-dir", os.environ["UAT_ORIGIN"], "diff", "--name-only", f"{base}...{head}"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.splitlines()
+    return [{"filename": name} for name in names]
 
 
 def _listed_pull(state: dict, pull: dict) -> dict:

@@ -1,0 +1,15 @@
+// .factory/change-issues.json — one file. The open "Blueprint Changed" issues and their rows (D32).
+// Writer: runner (MergeProposalUseCase adds a row; ReportChangesUseCase moves the rest). A closed issue leaves the list.
+{
+  "issues": [
+    {
+      "date": "2026-12-24",                       // the day of its merges, in the Mac's time zone
+      "issue": 143,                               // absent until GitHub answers the open call
+      "seen_until": "2026-12-24T09:12:00Z",       // the last User comment read
+      "posted": 1,                                // how many rows the issue body holds; fewer than the rows means one more edit
+      "changes": [
+        { "pr": 141, "change": "A Dev Agent that restarts keeps its own name. Before, it took the name of its Lab.", "reason": "You saw two Agents with the same name.", "merged_at": "2026-12-24T09:10:00Z" }
+      ]
+    }
+  ]
+}

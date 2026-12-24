@@ -1,0 +1,89 @@
+gui/501/dev.celestia.acme-uat37.runner = {
+	active count = 1
+	path = /Users/admin/Library/LaunchAgents/dev.celestia.acme-uat37.runner.plist
+	type = LaunchAgent
+	state = running
+
+	program = /bin/sh
+	arguments = {
+		/bin/sh
+		-c
+		program=$4
+tree=${program%/celestia/apps/runner_app.py}
+sha=${tree##*/}
+trees=${tree%/*}
+registry=${trees%/*}/registry
+clears_count() { [ ! -f "$program" ] || grep -q '"--check"' "$program"; }
+if [ "${trees##*/}" = runtime ] && [ -d "$registry" ] && clears_count; then
+  good=$(cat "$registry/runtime-good" 2>/dev/null)
+  counted= count=0
+  [ -f "$registry/runner-starts" ] && read -r counted count < "$registry/runner-starts"
+  [ "$counted" = "$sha" ] || count=0
+  case $count in ''|*[!0-9]*) count=0;; esac
+  if [ "$count" -ge 3 ] && [ -n "$good" ] && [ "$good" != "$sha" ] && [ -d "$trees/$good" ]; then
+    printf '%s\n' "$sha" > "$registry/runtime-returned"
+    uv=$1
+    shift 4
+    set -- "$uv" run --no-project "$trees/$good/celestia/apps/runner_app.py" "$@"
+  else
+    printf '%s %s\n' "$sha" "$((count + 1))" > "$registry/runner-starts"
+  fi
+fi
+exec "$@"
+
+		celestia-runner
+		/tmp/cfuat-37/bin/uv
+		run
+		--no-project
+		/tmp/cfuat-37/home/runtime/14e667b34baf3cb99e35aedf1fcf1d823ce515bf/celestia/apps/runner_app.py
+		--home
+		/tmp/cfuat-37/home
+		--repo
+		acme/uat37
+	}
+
+	stdout path = /tmp/cfuat-37/home/logs/runner.out.log
+	stderr path = /tmp/cfuat-37/home/logs/runner.err.log
+	inherited environment = {
+		SSH_AUTH_SOCK => /private/tmp/com.apple.launchd.wkBnimRV7m/Listeners
+	}
+
+	default environment = {
+		PATH => /usr/bin:/bin:/usr/sbin:/sbin
+	}
+
+	environment = {
+		PATH => /tmp/cfuat-37/bin:/usr/bin:/bin:/usr/sbin:/sbin
+		SSL_CERT_FILE => /etc/ssl/cert.pem
+		XPC_SERVICE_NAME => dev.celestia.acme-uat37.runner
+	}
+
+	domain = gui/501 [100003]
+	asid = 100003
+	minimum runtime = 10
+	exit timeout = 5
+	runs = 1
+	pid = 8132
+	immediate reason = speculative
+	forks = 3
+	execs = 3
+	initialized = 1
+	trampolined = 1
+	started suspended = 0
+	proxy started suspended = 0
+	last exit code = (never exited)
+
+	spawn type = daemon (3)
+	jetsam priority = 40
+	jetsam memory limit (active) = (unlimited)
+	jetsam memory limit (inactive) = (unlimited)
+	jetsamproperties category = daemon
+	jetsam thread limit = 32
+	cpumon = default
+	probabilistic guard malloc policy = {
+		activation rate = 1/1000
+		sample rate = 1/0
+	}
+
+	properties = keepalive | runatload | inferred program | system service | tle system
+}

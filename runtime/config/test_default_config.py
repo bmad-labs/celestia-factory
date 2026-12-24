@@ -37,6 +37,7 @@ OPTIONAL_DEFAULTS = {
     "open_iterm_on_start": True,
     "login_timeout_min": 10,
     "open_browser": True,
+    "director_merges_proposals": False,
     "allow_main_merge": False,
     "allow_production_deploy": False,
     "layout": {

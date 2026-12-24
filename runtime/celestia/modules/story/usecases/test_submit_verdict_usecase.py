@@ -1424,3 +1424,53 @@ def test_should_accept_a_verdict_with_no_story_id_when_the_pr_is_a_retro_branch(
     assert result.to_data()["verdict_path"] == _file_path(request)
     assert (document["verdict"], "story_id" in document) == ("approve", False)
     assert world.github.check_reads == []
+
+
+@pytest.mark.parametrize("branch", ["proposal/names", "blueprint/design"])
+def test_should_send_the_verdict_to_the_director_once_when_the_director_merges_the_pr(tmp_path, branch):
+    # Arrange
+    world = _world(tmp_path, github=FakeReviewGitHub(head_branch=branch))
+    request = _request(story_id=None, verdict="approve", summary="Approve.", findings=[])
+
+    # Act
+    world.target.execute(request)
+    world.target.execute(request)
+
+    # Assert
+    assert len(world.records.records("agents/operations-director/inbox.jsonl")) == 1
+    assert world.records.records("agents/delivery-manager/inbox.jsonl") == []
+    assert [command.agent_id for command in world.bus.executed] == ["operations-director"]
+    assert world.github.pr_reads == [PR]
+
+
+def test_should_ring_the_director_when_the_item_was_lost_after_the_verdict_file(tmp_path, monkeypatch):
+    # Arrange
+    world = _world(tmp_path, github=FakeReviewGitHub(head_branch="proposal/names"))
+    request = _request(story_id=None, verdict="approve", summary="Approve.", findings=[])
+
+    def cut(path, record):
+        raise OSError("the disk is full")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(world.records, "append", cut)
+        with pytest.raises(OSError, match="full"):
+            world.target.execute(request)
+
+    # Act
+    world.target.execute(request)
+
+    # Assert
+    assert len(world.records.records("agents/operations-director/inbox.jsonl")) == 1
+
+
+def test_should_refuse_cf101_when_a_proposal_verdict_names_a_story_id(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path, github=FakeReviewGitHub(head_branch="proposal/names"))
+
+    # Act
+    act = lambda: world.target.execute(_request())
+
+    # Assert
+    with pytest.raises(FactoryError, match="carries no Story id"):
+        act()
+    assert _nothing_posted(world)

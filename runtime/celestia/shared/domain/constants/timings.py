@@ -25,6 +25,17 @@ HEALTH_STALL_WINDOW = timedelta(minutes=30)
 # period, and two periods cover a queue behind another run without hiding a silent CI for a whole hour.
 READINESS_SETTLE_WINDOW = timedelta(minutes=30)
 PARKED_STORIES_PER_LAB = 2
+# Every deploy restarts every Agent, and one product merged 22 Proposals in one day: one hour between two
+# deploys gives one restart for all merges in between (AD-9).
+RUNTIME_DEPLOY_INTERVAL = timedelta(minutes=60)
+# launchd starts an ended runner again after about 10 s, so three starts tell a broken tree from one bad
+# moment within a minute (AD-1).
+RUNTIME_START_LIMIT = 3
+# A new runtime that cannot read `main` could never receive its repair. The deploy itself needs GitHub, so ten
+# loops, about ten minutes, without one read is rarely the network (AD-1).
+RUNTIME_PROOF_LOOPS = 10
+# The start check takes a few seconds; the first run of a changed dependency downloads it (AD-9).
+START_CHECK_TIMEOUT = timedelta(seconds=120)
 # Lab n serves its app on ports from LAB_PORT_BASE + LAB_PORT_STEP * n.
 LAB_PORT_BASE = 4000
 LAB_PORT_STEP = 100

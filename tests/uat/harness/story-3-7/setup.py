@@ -60,6 +60,11 @@ MacosLaunchdApi.write_plist = lambda self, job: Path("/tmp/cfuat-37/launchd.plis
 MacosLaunchdApi.reload_after_exit = lambda self, label, plist: None
 """
 
+# `UAT_REAL_LAUNCHD=1` keeps the real reload: launchd starts the runner through its launcher, and the stand-ins
+# reach that process through the folder of `uv`, which leads the job's PATH.
+REAL_LAUNCHD = os.environ.get("UAT_REAL_LAUNCHD", "") == "1"
+JOB_TOOLS = ("uv", "tmux", "python3.14")
+
 SETTINGS = {
     "budget_usd_per_day": "25",
     "user_priorities_path": '"docs/priorities.md"',
@@ -69,6 +74,8 @@ SETTINGS = {
     "github_installation_id": "7890",
     "board_project_number": "3",
 }
+if os.environ.get("UAT_DIRECTOR_MERGES", "") == "1":
+    SETTINGS["director_merges_proposals"] = "true"
 
 BOARD = {
     "project": {"id": "PVT_board3", "number": 3, "title": "the product board"},
@@ -115,8 +122,9 @@ def runtime() -> None:
     (RUNTIME / "celestia/shared/api/impl/app_token_on_first_use.py").write_text(
         TOKEN_STAND_IN, encoding="utf-8"
     )
-    launchd = RUNTIME / "celestia/shared/api/impl/macos_launchd_api.py"
-    launchd.write_text(launchd.read_text(encoding="utf-8") + LAUNCHD_STAND_IN, encoding="utf-8")
+    if not REAL_LAUNCHD:
+        launchd = RUNTIME / "celestia/shared/api/impl/macos_launchd_api.py"
+        launchd.write_text(launchd.read_text(encoding="utf-8") + LAUNCHD_STAND_IN, encoding="utf-8")
     config(HOME / "config")
     shutil.rmtree(RUNTIME / "config")
     (RUNTIME / "config").mkdir()
@@ -127,7 +135,14 @@ def runtime() -> None:
 def shims() -> None:
     BIN.mkdir(parents=True, exist_ok=True)
     gh = BIN / "gh"
-    gh.write_text(f'#!/bin/sh\nexec python3 "{RUN_DIR}/fake-gh.py" "$@"\n', encoding="utf-8")
+    # launchd passes none of the case's environment, so the stand-in's files are written into the shim.
+    names = ("UAT_GH_STATE", "UAT_GH_LOG", "UAT_BOARD_STATE", "UAT_ORIGIN")
+    defaults = "".join(f'export {name}="${{{name}:-{os.environ[name]}}}"\n' for name in names)
+    gh.write_text(f'#!/bin/sh\n{defaults}exec python3 "{RUN_DIR}/fake-gh.py" "$@"\n', encoding="utf-8")
+    for tool in JOB_TOOLS if REAL_LAUNCHD else ():
+        found = shutil.which(tool)
+        if found is not None:
+            (BIN / tool).symlink_to(found)
     gh.chmod(0o755)
     cli = BIN / "celestia"
     cli.write_text(

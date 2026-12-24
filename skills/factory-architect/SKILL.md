@@ -78,7 +78,12 @@ is lost, and the next Agent reads a Blueprint that contradicts it.
 Write that PR with `bmad-correct-course`, in your own worktree, on a `blueprint/<slug>` branch. On that
 branch you write the `$CELESTIA_BLUEPRINT_ARCHITECTURE` and `$CELESTIA_BLUEPRINT_DESIGN` globs only; the PO
 owns the `$CELESTIA_BLUEPRINT_INTENT` and `$CELESTIA_BLUEPRINT_PRD` globs and `$CELESTIA_HOLDOUTS/**`, and the hook refuses the rest (`CF202`). Run `celestia push`, then `celestia pr open` with
-`kind: blueprint`, which sets the base to `main`. Only the User merges it.
+`kind: blueprint`, which sets the base to `main`.
+
+Then tell the Operations Director with one `SendMessage`: the PR number, what the design said before, what it
+says now, and why. The Operations Director gets the review and the merge. When the PR has the label `Manual`,
+or `director_merges_proposals` in `.factory-runtime/config/factory.toml` is `false`, the User merges it. A
+change of what the product must do is scope: ask the PO for it, and never write it as a design change.
 
 ## Ask for help
 

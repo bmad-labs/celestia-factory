@@ -212,9 +212,10 @@
         "sync-staging",
         "lab-create",
         "lab-destroy",
-        "board-status"
+        "board-status",
+        "merge-proposal"
       ],
-      "description": "Privileged action the DM asks the runner for (AD-16, D15)"
+      "description": "Privileged action the DM, or the Operations Director for `merge-proposal`, asks the runner for (AD-16, D15)"
     },
     "ResponseStatus": {
       "enum": [

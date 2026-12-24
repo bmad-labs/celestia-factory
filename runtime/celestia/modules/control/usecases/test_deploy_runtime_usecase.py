@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -41,6 +41,8 @@ class FakeRuntime:
         self.digest_on_disk = digest_on_disk
         self.error = error
         self.installs = []
+        self.tried = []
+        self.good_ = self.returned_ = None
 
     def deployed(self):
         return self.deployed_
@@ -57,6 +59,24 @@ class FakeRuntime:
 
     def digest(self, sha):
         return self.digest_on_disk if self.deployed_ is not None and self.deployed_.sha == sha else None
+
+    def try_out(self, sha, export, check):
+        self.tried.append(sha)
+        export(self.archive)
+        check(Path(f"/tmp/{sha}"))
+
+    def use(self, sha):
+        self.deployed_ = RuntimeDeploy(sha, "e" * 64, NOW, Path(f"/runtime/{sha}"))
+        return self.deployed_
+
+    def good(self):
+        return self.good_
+
+    def returned(self):
+        return self.returned_
+
+    def clear_returned(self):
+        self.returned_ = None
 
 
 class FakeShims:
@@ -326,3 +346,144 @@ def test_should_deploy_and_cut_staging_from_the_configured_branch_and_leave_main
     assert deployed.sha == run_git("rev-parse", "idea/x:.factory-runtime", cwd=origin).strip()
     assert run_git("rev-parse", "staging", cwd=origin).strip() == idea
     assert run_git("rev-parse", "main", cwd=origin).strip() == main_before
+
+
+def _old_deploy(age):
+    return RuntimeDeploy(OTHER, "e" * 64, NOW - age, Path(f"/runtime/{OTHER}"))
+
+
+def _trees(old="1" * 40, new="1" * 40):
+    return {SPEC: SHA, f"{OTHER}:config": old, f"{SHA}:config": new}
+
+
+@pytest.mark.parametrize(
+    ("minutes", "trees", "installs"),
+    [
+        (59, _trees(), []),
+        (60, _trees(), [SHA]),
+        (1, _trees(new="2" * 40), [SHA]),
+        (1, {SPEC: SHA}, [SHA]),
+    ],
+    ids=["too young", "one hour old", "a changed setting", "a tree git does not know"],
+)
+def test_should_wait_one_hour_between_deploys_unless_a_setting_changed(minutes, trees, installs):
+    # Arrange
+    runtime = FakeRuntime(_old_deploy(timedelta(minutes=minutes)), "e" * 64)
+    target = _deploy(git=FakeGit(repositories={GATE}, trees=trees), runtime=runtime)
+
+    # Act
+    target.execute()
+
+    # Assert
+    assert [sha for sha, _, _ in runtime.installs] == installs
+
+
+def test_should_deploy_at_once_when_the_user_starts_the_factory():
+    # Arrange
+    runtime = FakeRuntime(_old_deploy(timedelta(minutes=1)), "e" * 64)
+    target = _deploy(git=FakeGit(repositories={GATE}, trees=_trees()), runtime=runtime)
+
+    # Act
+    result = target.execute_for_start()
+
+    # Assert
+    assert result.sha == SHA
+
+
+def test_should_make_the_last_good_tree_the_deploy_when_main_still_holds_the_returned_one():
+    # Arrange
+    runtime, shims = FakeRuntime(RuntimeDeploy(SHA, "e" * 64, NOW, Path(f"/runtime/{SHA}"))), FakeShims()
+    runtime.good_, runtime.returned_ = OTHER, SHA
+    target = _deploy(runtime=runtime, shims=shims)
+
+    # Act
+    result = target.execute()
+
+    # Assert
+    assert (result.sha, runtime.installs, runtime.returned_) == (OTHER, [], SHA)
+    assert set(shims.roots) == {Path(f"/runtime/{OTHER}")}
+
+
+def test_should_deploy_the_repair_at_once_and_end_the_return_when_main_moves_on():
+    # Arrange
+    runtime = FakeRuntime(_old_deploy(timedelta(minutes=1)), "e" * 64)
+    runtime.good_, runtime.returned_ = OTHER, "d" * 40
+    target = _deploy(git=FakeGit(repositories={GATE}, trees=_trees()), runtime=runtime)
+
+    # Act
+    result = target.execute()
+
+    # Assert
+    assert (result.sha, runtime.returned_) == (SHA, None)
+
+
+def test_should_end_the_return_when_main_is_back_at_the_good_tree():
+    # Arrange
+    runtime = FakeRuntime(RuntimeDeploy(SHA, "e" * 64, NOW, Path(f"/runtime/{SHA}")), "e" * 64)
+    runtime.good_, runtime.returned_ = SHA, OTHER
+    target = _deploy(runtime=runtime)
+
+    # Act
+    target.execute()
+
+    # Assert
+    assert (runtime.installs, runtime.returned_) == ([], None)
+
+
+def test_should_check_the_runtime_of_a_head_and_deploy_nothing_when_it_is_tried_out():
+    # Arrange
+    runtime, checked = FakeRuntime(), []
+    git = FakeGit(repositories={GATE}, trees={"abc:.factory-runtime": SHA})
+    target = _deploy(git=git, runtime=runtime, check=checked.append)
+
+    # Act
+    target.try_out("abc")
+
+    # Assert
+    assert (runtime.tried, runtime.installs, checked) == ([SHA], [], [Path(f"/tmp/{SHA}")])
+
+
+def test_should_refuse_a_head_that_holds_no_runtime_when_it_is_tried_out():
+    # Arrange
+    target = _deploy(git=FakeGit(repositories={GATE}, trees={}))
+
+    # Act
+    act = lambda: target.try_out("abc")
+
+    # Assert
+    with pytest.raises(FactoryError, match="holds no .factory-runtime"):
+        act()
+
+
+class OfflineGit(FakeGit):
+    def fetch(self, *arguments):
+        raise FactoryError(ErrorCode.UNKNOWN, "no network")
+
+
+def test_should_leave_the_returned_tree_before_the_fetch_when_github_does_not_answer():
+    # Arrange
+    runtime = FakeRuntime(RuntimeDeploy(SHA, "e" * 64, NOW, Path(f"/runtime/{SHA}")))
+    runtime.good_, runtime.returned_ = OTHER, SHA
+    target = _deploy(git=OfflineGit(repositories={GATE}, trees={SPEC: SHA}), runtime=runtime)
+
+    # Act
+    act = target.execute
+
+    # Assert
+    with pytest.raises(FactoryError, match="no network"):
+        act()
+    assert (runtime.deployed_.sha, target.reads_main) == (OTHER, False)
+
+
+def test_should_leave_the_returned_tree_when_the_repair_on_main_does_not_start():
+    # Arrange
+    failed = FactoryError(ErrorCode.UNKNOWN, "the new Factory runtime does not start")
+    runtime = FakeRuntime(RuntimeDeploy(OTHER, "e" * 64, NOW, Path(f"/runtime/{OTHER}")), error=failed)
+    runtime.good_, runtime.returned_ = "a" * 40, OTHER
+    target = _deploy(runtime=runtime)
+
+    # Act
+    result = target.execute()
+
+    # Assert
+    assert (result.sha, runtime.returned_, target.reads_main) == ("a" * 40, OTHER, True)

@@ -587,7 +587,8 @@ Run `celestia push` with `request_id` and `branch`, then `celestia pr open` with
 base yourself. Write `summary` first and in plain words: what is wrong in the Blueprint, and what you
 propose. Put the detail in `body`.
 
-Only the User merges a Blueprint Change PR. The runner and the gate never merge one.
+Only the User merges your Blueprint Change PR, because it changes the scope. The runner and the gate never
+merge one.
 
 Holdout drafts go in the same PR, under `holdouts/`. They are write-only for you: do not read a draft back
 after you write it.

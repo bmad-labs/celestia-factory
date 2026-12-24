@@ -30,6 +30,7 @@ files carry their notes as comments, so the example is also the annotated shape:
 | `.factory/worktrees.json` | Factory | runner | [jsonc](worktrees.jsonc) · [schema](worktrees.schema.json) · [example](worktrees.example.json) |
 | `.factory/github-watch.json` | Factory | runner (`WatchGitHubUseCase`) | [jsonc](github-watch.jsonc) · [schema](github-watch.schema.json) · [example](github-watch.example.json) |
 | `.factory/board.json` | Factory | runner (`SyncBoardCommand`) | [jsonc](board.jsonc) · [schema](board.schema.json) · [example](board.example.json) |
+| `.factory/change-issues.json` | Factory | runner (`MergeProposalUseCase`, `ReportChangesUseCase`) | [jsonc](change-issues.jsonc) · [schema](change-issues.schema.json) · [example](change-issues.example.json) |
 | `~/.celestia/<repo>/registry/sessions.json` | Mac | runner | [jsonc](registry-sessions.jsonc) · [schema](registry-sessions.schema.json) · [example](registry-sessions.example.json) |
 | `~/.celestia/<repo>/registry/stop.json` | stop in progress | runner | runner-only progress, no schema: `mode` is `stop` for the Factory stop or `restart` for a per-session restart; absent when no stop runs. `control.status` reads `stopping` while either mode runs, never `restarting` |
 | `.ai-aftifacts/implementation-artifacts/factory-plan.yaml` | project | PO Agent, by Plan PR | [annotated example](factory-plan.example.yaml) · [schema](factory-plan.schema.json) |
@@ -62,7 +63,7 @@ their path; the Factory reads them (`PlanRepository`, `SyncBoardCommand`) and ne
 
 ```
 .factory/
-├── contacts.json  control.json  budget.json  worktrees.json  github-watch.json  board.json     # snapshots
+├── contacts.json  control.json  budget.json  worktrees.json  github-watch.json  board.json  change-issues.json     # snapshots
 ├── decisions.jsonl  escalations.jsonl  requests.jsonl  labs.jsonl  health.jsonl  alerts.jsonl  # logs
 ├── agents/<fixed id>/                # shared Agents (PO, Architect, DM, Review Lead, Operations Director)
 │   ├── diary/entries.jsonl  memory/entries.jsonl  handover/notes.jsonl

@@ -158,8 +158,13 @@ class FakeConfig:
     """The settings a GitHub write reads: the User's login, the `always_review` globs and the board."""
 
     def __init__(
-        self, login: str = "phanes", always_review: tuple[str, ...] = (), project_number: int = 3
+        self,
+        login: str = "phanes",
+        always_review: tuple[str, ...] = (),
+        project_number: int = 3,
+        director_merges: bool = False,
     ) -> None:
+        self.director_merges = director_merges
         self.login = login
         self.always_review = always_review
         self.project_number = project_number
@@ -171,5 +176,6 @@ class FakeConfig:
                 board_owner=None,
                 always_review=self.always_review,
                 board_project_number=self.project_number,
+                director_merges_proposals=self.director_merges,
             )
         )

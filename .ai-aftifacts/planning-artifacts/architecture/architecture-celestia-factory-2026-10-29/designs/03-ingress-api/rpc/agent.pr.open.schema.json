@@ -75,7 +75,7 @@
           "assignee": {
             "type": "string",
             "minLength": 1,
-            "description": "GitHub login to assign the PR to (RD-6): the User's `user_github_login` for a Plan PR's split question; absent means no assignee"
+            "description": "GitHub login to assign the PR to (RD-6): the User's `user_github_login` for a Plan PR's split question; the runner leaves it out on any PR that is not a draft Plan PR"
           }
         },
         "required": [

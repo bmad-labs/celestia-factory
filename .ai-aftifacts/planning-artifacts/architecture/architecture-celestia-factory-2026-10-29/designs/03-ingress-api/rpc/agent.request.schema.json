@@ -41,7 +41,8 @@
               "grade",
               "sync-staging",
               "lab-create",
-              "lab-destroy"
+              "lab-destroy",
+              "merge-proposal"
             ]
           },
           "story_id": {
@@ -133,6 +134,18 @@
               "validator"
             ],
             "additionalProperties": false
+          },
+          "change": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "merge-proposal: what changed, before and after, in the User's words; it goes into the day's `Blueprint Changed` issue"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "merge-proposal: why it changed, in the User's words"
           }
         },
         "required": [
@@ -218,6 +231,23 @@
             "then": {
               "required": [
                 "work_unit"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "merge-proposal"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "pr",
+                "sha",
+                "change",
+                "reason"
               ]
             }
           }

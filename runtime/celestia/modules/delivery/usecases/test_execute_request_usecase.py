@@ -427,6 +427,20 @@ class NullDocGit:
         return self._git.file_at(path, ref, file)
 
 
+class StubMergeProposal:
+    """The merge of a Proposal as the request use case sees it: an outcome and its key, or a refusal."""
+
+    def __init__(self, error=None):
+        self.requests = []
+        self.error = error
+
+    def execute(self, request, now):
+        self.requests.append(request)
+        if self.error is not None:
+            raise self.error
+        return f"PR {request.pr} squash-merged to main", f"merge:{request.pr}:{request.sha}"
+
+
 def _world(
     tmp_path,
     *,
@@ -444,6 +458,7 @@ def _world(
     records_wrapper=None,
     main_branch=None,
     layout=DEFAULT_LAYOUT,
+    merge_proposal=None,
 ) -> World:
     origin = make_origin(tmp_path)
     # The Factory's own working branch exists on every installed product repo (AD-7).
@@ -545,6 +560,7 @@ def _world(
         plan or FakePlan(),
         health,
         worktrees,
+        merge_proposal or StubMergeProposal(),
         lambda: NOW,
         main_branch=main_branch or MainBranch(),
         layout=layout,
@@ -7301,3 +7317,87 @@ def test_should_ask_the_user_or_send_back_when_a_story_pr_changes_a_design_file(
     record = world.records.records(record_source("grades", story_id=GRADE_STORY))[-1]
     assert record.fields["grade"] == grade
     assert [flag["path"] for flag in record.fields["risk_flags"]] == flagged
+
+
+DIRECTOR = Caller("operations-director", Role.OPERATIONS_DIRECTOR, "7f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+
+
+def _proposal_request(caller=DIRECTOR, **changes) -> ExecuteRequestRequest:
+    params = {
+        "request_id": "operations-director:request:merge-proposal:141:3f9a1c2b7d4e",
+        "action": "merge-proposal",
+        "pr": 141,
+        "sha": "a" * 40,
+        "change": "A Dev Agent keeps its own name.",
+        "reason": "You saw two Agents with the same name.",
+    }
+    return ExecuteRequestRequest.from_params(params | changes, caller)
+
+
+def test_should_merge_a_proposal_once_and_tell_the_director_when_the_director_asks(tmp_path):
+    # Arrange
+    merge_proposal = StubMergeProposal()
+    world = _world(tmp_path, merge_proposal=merge_proposal)
+
+    # Act
+    first = world.target.execute(_proposal_request())
+    second = world.target.execute(_proposal_request())
+
+    # Assert
+    assert first == second
+    assert len(merge_proposal.requests) == 1
+    [submitted] = _records_of(world.records, "request.submitted")
+    assert submitted.fields["change"] == "A Dev Agent keeps its own name."
+    [item] = world.records.records("agents/operations-director/inbox.jsonl")
+    assert item.fields["summary"] == "PR 141 squash-merged to main"
+
+
+def test_should_record_the_refusal_when_the_proposal_may_not_merge(tmp_path):
+    # Arrange
+    error = FactoryError(ErrorCode.PROTECTED_PATH, "PR 141 changes `.mcp.json`")
+    world = _world(tmp_path, merge_proposal=StubMergeProposal(error))
+
+    # Act
+    result = world.target.execute(_proposal_request())
+
+    # Assert
+    assert result.to_data()["code"] == "CF202"
+    [refused] = _records_of(world.records, "request.refused")
+    assert refused.fields["message"] == "PR 141 changes `.mcp.json`"
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [
+        _proposal_request(DM),
+        _proposal_request(DIRECTOR, action="merge"),
+        _proposal_request(DIRECTOR, action="sync-staging"),
+    ],
+    ids=["the Delivery Manager for a Proposal", "the Director for a Story", "the Director for a sync"],
+)
+def test_should_refuse_cf201_when_the_other_role_owns_the_action(tmp_path, request_):
+    # Arrange
+    merge_proposal = StubMergeProposal()
+    world = _world(tmp_path, merge_proposal=merge_proposal)
+
+    # Act
+    act = lambda: world.target.execute(request_)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.ROLE_NOT_ALLOWED
+    assert (merge_proposal.requests, world.records.records("requests.jsonl")) == ([], [])
+
+
+@pytest.mark.parametrize("name", ["change", "reason"])
+def test_should_refuse_cf101_when_a_text_for_the_user_holds_a_record_id(name):
+    # Arrange
+    text = "See 0199a6f0-0402-7000-8000-000000000402."
+
+    # Act
+    act = lambda: _proposal_request(**{name: text})
+
+    # Assert
+    with pytest.raises(FactoryError, match=f"{name}: .*record id"):
+        act()

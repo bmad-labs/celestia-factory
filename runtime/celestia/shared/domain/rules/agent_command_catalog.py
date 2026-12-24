@@ -1128,9 +1128,9 @@ COMMANDS: tuple[dict[str, object], ...] = (
     {
         "command": "celestia request",
         "method": "agent.request",
-        "description": "Delivery Manager only: ask the runner to grade, merge, sync staging, or create or destroy a Lab. A `merge` of a Story PR names `story_id`; a `merge` of a Plan PR names `work_unit`. The runner checks every precondition; the outcome comes to your inbox.",
+        "description": "Delivery Manager: ask the runner to grade, merge, sync staging, or create or destroy a Lab. A `merge` of a Story PR names `story_id`; a `merge` of a Plan PR names `work_unit`. Operations Director: `merge-proposal` alone, for a Proposal PR or a design-only Blueprint Change PR the Review Lead approved. The runner checks every precondition; the outcome comes to your inbox.",
         "roles": (
-            "delivery-manager",
+            "delivery-manager", "operations-director",
         ),
         "schema": (
             {'type': 'object',
@@ -1145,7 +1145,8 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                                 'grade',
                                                 'sync-staging',
                                                 'lab-create',
-                                                'lab-destroy']},
+                                                'lab-destroy',
+                                                'merge-proposal']},
                             'story_id': {'type': 'string',
                                          'pattern': '^([1-9][0-9]*-[1-9][0-9]*|[a-z0-9][a-z0-9-]*\\.[A-Za-z0-9][A-Za-z0-9._-]*)$',
                                          'description': 'Factory Story id: project flow '
@@ -1245,7 +1246,18 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                                                                            'pronouns'],
                                                                               'additionalProperties': False}]}},
                                       'required': ['lab', 'dev', 'validator'],
-                                      'additionalProperties': False}},
+                                      'additionalProperties': False},
+                            'change': {'type': 'string',
+                                       'minLength': 1,
+                                       'maxLength': 600,
+                                       'description': 'merge-proposal: what changed, before and '
+                                                      "after, in the User's words; it goes into "
+                                                      "the day's `Blueprint Changed` issue"},
+                            'reason': {'type': 'string',
+                                       'minLength': 1,
+                                       'maxLength': 600,
+                                       'description': 'merge-proposal: why it changed, in the '
+                                                      "User's words"}},
              'required': ['request_id', 'action'],
              'additionalProperties': False,
              'allOf': [{'if': {'properties': {'action': {'const': 'lab-create'}}},
@@ -1258,13 +1270,15 @@ COMMANDS: tuple[dict[str, object], ...] = (
                         'then': {'required': ['pr', 'sha']}},
                        {'if': {'properties': {'action': {'const': 'merge'}},
                                'not': {'required': ['story_id']}},
-                        'then': {'required': ['work_unit']}}]}
+                        'then': {'required': ['work_unit']}},
+                       {'if': {'properties': {'action': {'const': 'merge-proposal'}}},
+                        'then': {'required': ['pr', 'sha', 'change', 'reason']}}]}
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),
             ("CF101", "Input does not match the schema"),
             ("CF104", "Request id reused with other input"),
-            ("CF201", "Not the Delivery Manager"),
+            ("CF201", "Not the Delivery Manager, or not the Operations Director for `merge-proposal`"),
             ("CF410", "Paused"),
             ("CF411", "Unknown Story"),
             ("CF601", "The runner does not answer; run the command again in a minute"),
@@ -1350,8 +1364,9 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                          'minLength': 1,
                                          'description': 'GitHub login to assign the PR to (RD-6): '
                                                         "the User's `user_github_login` for a Plan "
-                                                        "PR's split question; absent means no "
-                                                        'assignee'}},
+                                                        "PR's split question; the runner leaves it "
+                                                        'out on any PR that is not a draft Plan '
+                                                        'PR'}},
              'required': ['request_id', 'kind', 'branch', 'title', 'summary', 'body'],
              'additionalProperties': False,
              'allOf': [{'if': {'properties': {'kind': {'enum': ['story', 'setup']}}},

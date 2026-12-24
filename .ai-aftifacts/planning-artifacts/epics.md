@@ -311,6 +311,8 @@ FR-17, FR-20: Epic 9, Story 9.25 - the Silver ask reads in 30 seconds
 FR-1, AD-7, AD-23: Epic 9, Story 9.26 - a Setup PR carries product files only
 FR-17, AD-23, AD-26: Epic 9, Story 9.27 - no Agent waits on a permission prompt
 FR-27, FR-39, AD-13, AD-25: Epic 9, Story 9.28 - a lost Claude login pauses the Factory and asks once
+FR-25, FR-27, AD-1, AD-9: Epic 9, Story 9.29 - a broken Factory update returns to the last good one
+FR-25, FR-26, NFR-2, AD-9, AD-16, AD-21, AD-23: Epic 9, Story 9.30 - the Operations Director updates the Factory and the design
 
 ## Epic List
 
@@ -2881,3 +2883,66 @@ Escalation that says to run `celestia login`
 
 **Given** `celestia login --code` that ends with `loggedIn: true`
 **Then** the pause ends, the Escalation closes with a comment, and the court resumes with no restart
+
+### Story 9.29: A broken Factory update returns to the last good one
+
+As the User,
+I want a Factory update that does not run to be replaced without my help,
+So that a wrong change never stops the Factory for long (FR-25, FR-27, AD-1, AD-9).
+
+**Acceptance Criteria:**
+
+**Given** a runtime tree on `main` that does not load
+**Then** its start check fails, the tree is not deployed, and the old runtime keeps running
+
+**Given** a new runtime that ends 3 times before its first complete loop
+**Then** the launcher starts the last good runtime
+
+**Given** a new runtime that runs but cannot read `main` in its first 10 loops
+**Then** the Factory goes back to the last good runtime in the same way
+
+**Given** that return
+**Then** the sessions move back to that runtime, the bad tree is not deployed again, one health problem and one
+Escalation open, and the Operations Director gets one item
+
+**Given** a new tree on `main` after a return
+**Then** it deploys at once, and the health problem closes when it completes one loop
+
+**Given** a deploy less than 60 minutes ago and a new tree with the same `config/`
+**Then** the runner deploys it only when the 60 minutes are over; a changed `config/` deploys at once
+
+### Story 9.30: The Operations Director updates the Factory and the design by itself
+
+As the User,
+I want safe changes to the Factory and to the design to merge without me, and one issue per day that lists them,
+So that I decide only about safety, money, settings and product scope (FR-25, FR-26, NFR-2, AD-9, AD-16, AD-21, AD-23).
+
+**Acceptance Criteria:**
+
+**Given** `director_merges_proposals` is `true`, and a Proposal PR or a design-only Blueprint Change PR with a Review
+Lead `approve` at its head, green or absent checks and a passed start check
+**When** the Operations Director requests `merge-proposal`
+**Then** the runner squash-merges that head to `main`
+
+**Given** a PR that changes a path AD-9 keeps for the User
+**Then** the PR gets the label `Manual`, and `merge-proposal` is refused `CF202` with the path named
+
+**Given** the switch is `false`, a head other than `sha`, no `approve`, a red or unfinished check, a failed start check or
+the label `Manual`
+**Then** `merge-proposal` is refused with the reason, and nothing merges
+
+**Given** any other Role as the caller
+**Then** `merge-proposal` is refused `CF201`
+
+**Given** a PR that does not wait for the User
+**Then** it is not assigned to the User, so GitHub sends no notice about it
+
+**Given** the first merge of a day
+**Then** one issue `Blueprint Changed — <date>` opens, assigned to the User, with what changed, why, how to undo it, and
+the PR
+
+**Given** a later merge on that day
+**Then** the same issue gets one more row, and no second issue or comment appears
+
+**Given** the User's comment on that issue
+**Then** the Operations Director gets one `user-reply` item with the User's words

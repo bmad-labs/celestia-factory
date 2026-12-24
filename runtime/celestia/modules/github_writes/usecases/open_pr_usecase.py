@@ -11,6 +11,7 @@ from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
 from celestia.shared.domain.entities.work_unit import WorkUnit
+from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.plan_repository import PlanRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
@@ -110,7 +111,7 @@ class OpenPrUseCase:
             bmad_installed = BMAD_SKILL in head
         existing = self._github.find_pr(request.branch)
         if existing is not None:
-            if request.kind == BLUEPRINT:
+            if self._waits_for_user(request):
                 # A retried N7 open returns the PR the first call made; the assign happens only at open,
                 # so the User is added here too. `assign` is idempotent (AD-16).
                 self._github.assign(existing.number, self._config.load().factory.user_github_login)
@@ -133,16 +134,30 @@ class OpenPrUseCase:
                 title=self._title(request),
                 body=body,
                 draft=request.draft,
-                assignee=(
-                    self._config.load().factory.user_github_login
-                    if request.kind == BLUEPRINT
-                    else request.assignee
-                ),
+                assignee=self._assignee(request),
             )
         )
         if request.story_id is not None:
             self._record_pr(worktree, pr.number)
         return PullRequestPresenter(pr.number, pr.url, base)
+
+    def _assignee(self, request: OpenPullRequestRequest) -> str | None:
+        """The User, only on a PR that waits for them: GitHub sends every event of an assigned PR.
+
+        A draft Plan PR holds the split question; any other assignee an Agent asks for is left out.
+        """
+        if self._waits_for_user(request):
+            return self._config.load().factory.user_github_login
+        return request.assignee if request.kind == PLAN and request.draft else None
+
+    def _waits_for_user(self, request: OpenPullRequestRequest) -> bool:
+        """True for a Blueprint Change the User merges, so GitHub tells the User about it.
+
+        The Architect's branch holds design only, so with the switch on it merges without the User (AD-9).
+        """
+        if request.kind != BLUEPRINT:
+            return False
+        return request.role is not Role.ARCHITECT or not self._config.load().factory.director_merges_proposals
 
     def _record_pr(self, worktree: Path, number: int) -> None:
         """Name the Story's PR in its worktree entry, so a later sync can answer for a moved head.
