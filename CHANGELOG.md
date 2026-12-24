@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/bmad-labs/celestia-factory/compare/v0.3.2...v0.4.0) (2026-12-24)
+
+
+### Features
+
+* explain every GitHub question to the User in plain words ([#17](https://github.com/bmad-labs/celestia-factory/issues/17)) ([05bff46](https://github.com/bmad-labs/celestia-factory/commit/05bff46063c1fa60b646c2d809fe73d8a2e43866))
+
 ## [0.3.2](https://github.com/bmad-labs/celestia-factory/compare/v0.3.1...v0.3.2) (2026-12-23)
 
 
