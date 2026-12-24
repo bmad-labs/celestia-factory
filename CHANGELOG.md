@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/bmad-labs/celestia-factory/compare/v0.8.0...v0.9.0) (2026-12-24)
+
+
+### Features
+
+* let the Operations Director merge safe Factory and design changes ([#29](https://github.com/bmad-labs/celestia-factory/issues/29)) ([26eebb9](https://github.com/bmad-labs/celestia-factory/commit/26eebb97bee1464b3aef59b0fa5013beda34e646))
+
 ## [0.8.0](https://github.com/bmad-labs/celestia-factory/compare/v0.7.0...v0.8.0) (2026-12-24)
 
 
