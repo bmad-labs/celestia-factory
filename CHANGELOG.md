@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/bmad-labs/celestia-factory/compare/v0.4.0...v0.5.0) (2026-12-24)
+
+
+### Features
+
+* run the default Agent Profiles on Opus 5.6 and Sonnet 5.6 ([#19](https://github.com/bmad-labs/celestia-factory/issues/19)) ([c789000](https://github.com/bmad-labs/celestia-factory/commit/c7890004a37936fddb18f6dcc4e8aec400961a20))
+
 ## [0.4.0](https://github.com/bmad-labs/celestia-factory/compare/v0.3.2...v0.4.0) (2026-12-24)
 
 
