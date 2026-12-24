@@ -142,6 +142,7 @@ class FakeTmux:
         self.session_panes = tuple(session_panes)
         self.print_error = print_error
         self.printed: list[tuple[str, str, str]] = []
+        self.closed: list[tuple[str, str]] = []
         self.tails: list[str] = []
         self.ended = 0
         self.enters = 0
@@ -183,6 +184,14 @@ class FakeTmux:
 
     def panes_with_sessions(self):
         return self.session_panes
+
+    def close_session_pane(self, window_id, session_id, pid=None):
+        if self.kill_error is not None:
+            raise self.kill_error
+        if window_id in self.gone:
+            return False
+        self.closed.append((window_id, session_id))
+        return True
 
     def print_pane_end(self, window_id, session_id, line, pid=None):
         if self.print_error is not None:

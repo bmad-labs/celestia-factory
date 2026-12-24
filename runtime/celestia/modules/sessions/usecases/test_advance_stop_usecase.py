@@ -21,6 +21,7 @@ from celestia.shared.domain.entities.shutdown import (
     ShutdownPhase,
 )
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.pane_end_line import FINISHED_REASONS
 from celestia.shared.domain.types.session_verdict import END_REASONS
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -241,7 +242,7 @@ def test_should_record_the_end_path_beside_the_agent_when_the_session_ends():
     assert [path for path, _ in records.appended] == ["agents/po/sessions.jsonl"]
 
 
-@pytest.mark.parametrize("reason", sorted(END_REASONS - {"lab-destroyed"}))
+@pytest.mark.parametrize("reason", sorted(END_REASONS - FINISHED_REASONS - {"lab-destroyed"}))
 def test_should_keep_the_pane_and_print_the_end_line_when_a_session_ends(reason):
     # Arrange
     tmux = FakeTmux()
@@ -254,6 +255,21 @@ def test_should_keep_the_pane_and_print_the_end_line_when_a_session_ends(reason)
     # Assert
     assert tmux.killed == []
     assert tmux.printed == [("@7", "s-po", f"session ended {reason} at 2026-11-02T09:00:11Z")]
+
+
+@pytest.mark.parametrize("reason", sorted(FINISHED_REASONS))
+def test_should_close_the_pane_when_the_session_finished_its_work(reason):
+    # Arrange
+    tmux = FakeTmux()
+    stop = _stop(phase=ShutdownPhase.TERM, final_save_at=NOW, term_at=NOW, end_reason=reason)
+    target = _target(stop, tmux=tmux, clock=Clock(NOW + timedelta(seconds=11)))
+
+    # Act
+    target.execute(AdvanceStopRequest())
+
+    # Assert
+    assert tmux.closed == [("@7", "s-po")]
+    assert tmux.printed == []
 
 
 def test_should_close_the_panes_when_the_lab_is_destroyed():

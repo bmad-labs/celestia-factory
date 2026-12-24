@@ -57,15 +57,18 @@ A shutdown notice belongs to the session run it was written for.
 
 ### RD-5 End of a session's pane
 
-A pane stays after its session ends, with one line that says what happened.
+A pane closes when its session finished its work. It stays after any other end, with one line that says
+what happened.
 
-- `StopSessionCommand` leaves the pane and prints `session ended <reason> at <time>` as the last line.
-  The reason is the `end_reason` of the session record (`story-end`, `stop`, `crash`, `window-closed`,
-  `runtime-update`, `lab-destroyed`).
+- **A finished session closes its pane.** `story-end` and `epic-restart` save the work first, and the Agent's
+  next session has a new id, so no relaunch would replace the pane.
+- Any other end leaves the pane and prints `session ended <reason> at <time>` as the last line.
+  The reason is the `end_reason` of the session record (`stop`, `crash`, `window-closed`,
+  `runtime-update`, `signal-restart`).
 - **A destroyed Lab closes its panes.** When the Delivery Manager's `lab-destroy` request succeeds, the
   runner ends the Lab's remaining sessions and closes their panes; the placeholder pane returns only when
-  the tab is rebuilt for a later Lab. The Labs tab therefore holds a pane per live or ended-but-not-destroyed
-  session, never a pane for a destroyed Lab.
+  the tab is rebuilt for a later Lab. The Labs tab therefore holds a pane per live session or per session
+  that ended before its work was finished, never a pane for a destroyed Lab.
 - A resumed session (`window-closed`) replaces its pane as `AD-1` already says.
 
 ### RD-6 The split question goes in a draft Plan PR

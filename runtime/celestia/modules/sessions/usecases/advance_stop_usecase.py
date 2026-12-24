@@ -15,7 +15,7 @@ from celestia.shared.domain.entities.shutdown import SessionShutdown, Shutdown, 
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.stop_repository import StopRepository
-from celestia.shared.domain.rules.pane_end_line import pane_end_line
+from celestia.shared.domain.rules.pane_end_line import closes_pane, pane_end_line
 from celestia.shared.domain.rules.record_files import agent_dir, lab_of
 from celestia.shared.domain.rules.session_end import recorded_end_reason
 from celestia.shared.domain.types.session_verdict import EndReason
@@ -140,7 +140,7 @@ class AdvanceStopUseCase:
         return shutdown.with_session(replace(step, phase=ShutdownPhase.DONE))
 
     def _end_pane(self, entry: Session, step_reason: EndReason, record: Record) -> None:
-        """A destroyed Lab closes every pane of its Agents; every other end keeps its pane (RD-5).
+        """A destroyed Lab closes every pane of its Agents, a finished session its own; others stay (RD-5).
 
         The step's reason decides, because an earlier `crash` record for the same launch must not turn a
         destroy into a kept pane. The line names the record's own reason and time, so a retried tick
@@ -151,11 +151,14 @@ class AdvanceStopUseCase:
                 self._close_lab_panes(entry.agent_id)
                 return
             end_reason = recorded_end_reason(record)
+            if closes_pane(end_reason):
+                self._tmux.close_session_pane(entry.window_id, entry.session_id, entry.pid)
+                return
             line = pane_end_line(end_reason, moment_of(record.time) or self._now())
             if not self._tmux.print_pane_end(entry.window_id, entry.session_id, line, entry.pid):
                 logger.debug("%s: window %s was already gone", entry.agent_id, entry.window_id)
         except (FactoryError, OSError) as error:
-            logger.warning("%s: window %s was not kept: %r", entry.agent_id, entry.window_id, error)
+            logger.warning("%s: window %s was not kept or closed: %r", entry.agent_id, entry.window_id, error)
 
     def _close_lab_panes(self, agent_id: str) -> None:
         """Close every pane whose option (or, untagged, pid) names one of the Lab's Agents."""

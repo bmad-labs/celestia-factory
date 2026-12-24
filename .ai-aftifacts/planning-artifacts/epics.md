@@ -2409,7 +2409,10 @@ So that the screen and `status` match the records (FR-45, NFR-3).
 **Then** the runner finds the placeholder by its pane option and kills it, and the tab shows one pane
 per Agent
 
-**Given** a session ends
+**Given** a session finishes its work (`story-end`, `epic-restart`)
+**Then** its pane closes
+
+**Given** a session ends for another reason, and its Lab is not destroyed
 **Then** its pane stays with `session ended <reason> at <time>` as the last line
 
 **Given** a Lab is destroyed

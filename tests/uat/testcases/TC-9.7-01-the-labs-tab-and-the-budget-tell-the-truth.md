@@ -1,8 +1,8 @@
 # TC-9.7-01: The Labs tab and the budget tell the truth
 
 Proves Story 9.7 (`epics.md:2374-2401`; CAP-7 `SPEC.md:102-118`; D7, D8, D9, D19; FR-45, NFR-3;
-AD-13): the Labs tab holds one pane per Agent, an ended session keeps its pane with
-`session ended <reason> at <time>`, a destroyed Lab closes its panes, an old first-seen meter reading
+AD-13): the Labs tab holds one pane per Agent, a finished session closes its pane,
+a destroyed Lab closes its panes, an old first-seen meter reading
 adds $0 while a new session counts in full, and every status line names the Role, the model, the effort
 and the running subagent count.
 
@@ -80,10 +80,10 @@ grep -c ' 1$' "$RUN_DIR/evidence/tc-9701-s1-panes-before.txt" \
 
 ---
 
-### Scenario 2: an ended session keeps its pane with the end line
+### Scenario 2: a finished session closes its pane
 
 **Priority**: Critical
-**Design Ref**: `epics.md:2387-2388`; RD-5; `tmux.md:17`; G3
+**Design Ref**: Story 9.7; RD-5; `tmux.md` "Close a pane"; G3
 
 **Given** a Lab's Dev session is registered, then ends `story-end` while the Factory and its tab run  
 ```bash
@@ -94,24 +94,17 @@ LOG="$FACTORY_HOME/gate/state/.factory/labs/lab-1/agents/lab-1-dev/sessions.json
   "$FACTORY_HOME/registry/sessions.json"
 jq -r '.sessions[] | select(.agent_id == "lab-1-dev") | .window_id' \
   "$FACTORY_HOME/registry/sessions.json" > "$RUN_DIR/evidence/tc-9701-s2-pane.txt"
+tmux -L celestia list-panes -s -t factory -F '#{pane_id}' > "$RUN_DIR/evidence/tc-9701-s2-panes.txt"
 "$HARNESS/wait_until.sh" 900 5 -- grep -q '"end_reason":"story-end"' "$LOG"
 grep '"end_reason":"story-end"' "$LOG" | tail -1 > "$RUN_DIR/evidence/tc-9701-s2-end.json"
-tmux -L celestia list-panes -s -t factory -F '#{pane_id}' > "$RUN_DIR/evidence/tc-9701-s2-panes.txt"
 ```  
 > The pane id is the one the Dev session's registry entry held before it ended; it is saved before the
-> end record exists and checked again after.
+> end record exists and checked again after. A crash keeps its pane; the unit tests cover that.
 
 **When** the session's pane is read after its `session.ended` record exists  
-**Then** the pane still exists (it is not a dead-pane "Pane is dead" line only)  
-(verify: the pane id from the end record is in `"$RUN_DIR/evidence/tc-9701-s2-panes.txt"`)  
-
-**And** its last line is `session ended <reason> at <time>`, the time from the record  
-(verify:
-`tmux -L celestia capture-pane -p -t "<pane>" -S -1 > "$RUN_DIR/evidence/tc-9701-s2-tail.txt"` prints
-`session ended story-end at <ISO-8601 UTC>`, matching the record's `time` to the second)  
-
-**And** the pane is kept, so the tab still shows the session's scrollback above the line  
-(verify: `tmux -L celestia capture-pane -p -t "<pane>" -S -40 | wc -l` prints more than `1`)  
+**Then** the pane is gone within 60 s, and every other Agent's pane is still open  
+(verify: `"$HARNESS/wait_until.sh" 60 5 -- sh -c '! tmux -L celestia list-panes -s -t factory -F "#{pane_id}" | grep -qx "$(cat "$RUN_DIR/evidence/tc-9701-s2-pane.txt")"'`
+exits 0, and the other pane ids in `"$RUN_DIR/evidence/tc-9701-s2-panes.txt"` are still listed)  
 
 ---
 
