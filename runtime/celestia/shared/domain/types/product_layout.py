@@ -203,8 +203,13 @@ class ProductLayout:
         """The Architect's Blueprint scope: architecture and technical design (AD-23 Blueprint Change row)."""
         return (
             *self._globs("architecture", self.planning_artifacts),
-            *self._globs("design", self.planning_artifacts),
+            *self.technical_design,
         )
+
+    @property
+    def technical_design(self) -> tuple[str, ...]:
+        """The design part alone, which a Story PR may change where its `touches` name it."""
+        return self._globs("design", self.planning_artifacts)
 
     @property
     def protected_blueprint(self) -> tuple[str, ...]:

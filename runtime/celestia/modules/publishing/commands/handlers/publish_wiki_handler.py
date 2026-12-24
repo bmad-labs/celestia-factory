@@ -100,10 +100,14 @@ class PublishWikiHandler:
             # A Wiki nobody wrote yet: record the empty digest so the gate stops asking (AD-4).
             self._states.save(WikiPublishState(digest=digest))
             return
-        day = self._now().astimezone().date().isoformat()
+        self._publish(self._now().astimezone().date().isoformat(), pages, state, prefix)
+
+    def _publish(self, day: str, pages: Mapping[str, str], state: WikiPublishState, prefix: str) -> None:
+        """Commit the pages on the day's branch, push it, and merge its PR."""
+        digest = wiki_digest(pages)
         worktree = self._worktree(day)
         self._copy(worktree, prefix, pages)
-        head = self._git.commit_all(worktree, TITLE.format(day=day), self._app_token.identity())
+        head = self._commit(worktree, day)
         self._check_paths(head, prefix)
         pending = WikiPublishPending(day, digest, wiki_key(day, head))
         # Written before the push: a crash after it leaves the key the next trigger finds the PR by.
@@ -114,7 +118,11 @@ class PublishWikiHandler:
         self._states.save(WikiPublishState(digest=digest))
 
     def _finish(self, pending: WikiPublishPending, state: WikiPublishState, prefix: str) -> None:
-        """Finish a cut publish: the open PR at its head, or a cleared state when the cut never landed."""
+        """Finish a cut publish through its open PR, or clear the state when the cut never landed.
+
+        The publish runs again on the pending day's branch, because `staging` can move after the cut and
+        leave the open PR in conflict: a merge at the old head would then fail on every loop.
+        """
         found = self._github.find_pr(wiki_branch(pending.day))
         if found is None:
             logger.warning(
@@ -128,8 +136,16 @@ class PublishWikiHandler:
             return
         if pr.is_draft:
             self._github.ready_pr(pr.number)
-        self._merge(found.number, pr.head_sha, pending, prefix)
-        self._states.save(WikiPublishState(digest=pending.digest))
+        self._publish(pending.day, factory_wiki_pages(self._wiki), state, prefix)
+
+    def _commit(self, worktree: Path, day: str) -> str:
+        """The publish commit, or HEAD when the branch already holds these pages."""
+        if self._git.status(worktree):
+            return self._git.commit_all(worktree, TITLE.format(day=day), self._app_token.identity())
+        head = self._git.ref_sha(worktree, "HEAD")
+        if head is None:
+            raise FactoryError(ErrorCode.UNKNOWN, f"the Wiki worktree {worktree} has no commit")
+        return head
 
     def _open(self, pending: WikiPublishPending, prefix: str) -> PullRequest:
         """The one PR to `staging`, its body carrying the marker with the outside key (AD-16)."""
@@ -205,8 +221,10 @@ class PublishWikiHandler:
 
         A day that already published starts its second publish on the day's own branch, so the push is a
         fast-forward and the PR shows only what changed since: `wiki/<date>` is one branch per day, not one
-        publish per day (AD-7). The worktree is the publish's own: `merge/` stays on `origin/staging`,
-        where the board sync leaves the plan and the Story specs the claim path reads.
+        publish per day (AD-7). That branch first merges `origin/staging`: the squash-merge of the first
+        publish left its commit out of `staging`, so both sides added the same pages and the PR would
+        conflict. The worktree is the publish's own: `merge/` stays on `origin/staging`, where the board
+        sync leaves the plan and the Story specs the claim path reads.
         """
         if not self._git.is_repository(self._gate):
             with_token(self._app_token, lambda token: self._git.clone(self._origin_url, self._gate, token))
@@ -225,4 +243,19 @@ class PublishWikiHandler:
         else:
             self._git.worktree_prune(self._gate)
             self._git.worktree_add_detached(self._gate, worktree, base)
+        if published is not None:
+            self._merge_staging(worktree, day)
         return worktree
+
+    def _merge_staging(self, worktree: Path, day: str) -> None:
+        """Bring the day's branch up to `staging`; `_copy` then replaces every page a conflict kept."""
+        author = self._app_token.identity()
+        conflicts = self._git.merge(worktree, REMOTE_STAGING_BRANCH, author)
+        if not conflicts:
+            return
+        left = self._git.merge_keeping_ours(worktree, REMOTE_STAGING_BRANCH, tuple(conflicts), author)
+        if left:
+            raise FactoryError(
+                ErrorCode.STALE_BASE,
+                f"`{wiki_branch(day)}` conflicts with `{STAGING_BRANCH}` in {', '.join(left)}",
+            )

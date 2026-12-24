@@ -65,6 +65,7 @@ def test_should_set_factory_variables_over_the_login_env_and_put_bin_first_on_pa
         "LANG": "en_US.UTF-8",
         "CLAUDE_CONFIG_DIR": f"{HOME}/claude",
         "CLAUDE_CODE_RETRY_WATCHDOG": "1",
+        "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
         "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1",
         "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "0",
         "DISABLE_UPDATES": "1",

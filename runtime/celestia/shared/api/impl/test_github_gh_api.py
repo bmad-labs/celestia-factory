@@ -2260,3 +2260,28 @@ def test_should_create_the_labels_then_keep_only_the_new_one_when_a_pr_is_graded
         "bronze",
     ]
     assert "Manual" not in mock_run.argvs[3]
+
+
+def test_should_list_only_the_repos_own_workflow_jobs_when_the_packet_asks_for_them():
+    # Arrange
+    pages = json.dumps(
+        {
+            "total_count": 4,
+            "check_runs": [
+                {"name": name, "status": "completed", "conclusion": "success", "app": {"slug": slug}}
+                for name, slug in (
+                    ("unit", "github-actions"),
+                    ("factory-quality/tests", "github-actions"),
+                    ("factory-quality", "celestia-factory"),
+                    ("scan", "other-app"),
+                )
+            ],
+        }
+    )
+    target = _target(FakeRun((0, pages, "")))
+
+    # Act
+    runs = target.repo_check_runs("abc123")
+
+    # Assert
+    assert [run.name for run in runs] == ["unit"]

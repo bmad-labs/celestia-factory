@@ -97,11 +97,16 @@ with no `story_id`; the verdict item goes to the Delivery Manager. Never
 poll or recheck on a timer. Start a Story review with the move that proves the runner checked the PR:
 `celestia run set` with `to: reviewing`, the
 Story id and that `sha` (`pr` too, when you have it). The runner refuses `CF304` and writes nothing unless
-CI is green at that SHA and the App Validator validated the same SHA with every Holdout Scenario passing,
-so a refusal means the PR is not ready for you; tell the Delivery Manager what the message names.
+the Factory's own checks are green at that SHA and the App Validator validated the same SHA with every Holdout
+Scenario passing, so a refusal means the PR is not ready for you; tell the Delivery Manager what the message
+names.
 
-A move the runner accepts answers `data.review_packet`. It holds two sections: every CI check of that SHA
-with its conclusion, and every Holdout Scenario id with `pass` or `fail` at that SHA. The packet, the
+A move the runner accepts answers `data.review_packet`. It holds three sections: every Factory check of that
+SHA with its conclusion, every job of the repo's own workflows with its conclusion, and every Holdout Scenario
+id with `pass` or `fail` at that SHA. The gate does not read the repo's jobs, so judge them yourself. A job
+that is red, skipped, not finished or not listed proves nothing: when a criterion of the Story names it, write
+a finding. For a job that has not finished, send the same move again with the same `request_id`, once: it
+answers a fresh packet. The packet, the
 Story's plan entry on `origin/staging`, the Blueprint sections the Story names in `blueprint_refs`, the
 Story itself, and the diff are the whole input of the review. Read the plan entry with
 `git show "origin/staging:$CELESTIA_IMPLEMENTATION_ARTIFACTS/$CELESTIA_FILE_FACTORY_PLAN"`, and take the Story's
@@ -128,6 +133,11 @@ finding with the file and line it is about.
 The packet never holds Holdout Scenario text, a Lab Diary or a Lab note, and neither does the prompt you
 write for the reviewer. If the diff or the Blueprint is not enough to judge, ask with
 `celestia help-request open`; never read the holdouts.
+
+When the diff changes a design file (`$CELESTIA_BLUEPRINT_DESIGN`), the Architect Agent reviews that part.
+Send the Architect the PR number, the SHA and the changed design files with `SendMessage`, and wait for the
+answer before you post the verdict. Each problem the Architect names is a finding that cites its design
+section. A new SHA that changes a design file again needs a new answer.
 
 ## Post the verdict
 

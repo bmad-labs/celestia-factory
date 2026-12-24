@@ -27,6 +27,11 @@ def live_labs(records: Sequence[Record]) -> tuple[str, ...]:
     return tuple(lab for lab in _labs_of(records, CREATED) if lab not in closed)
 
 
+def closed_labs(records: Sequence[Record]) -> frozenset[str]:
+    """The Lab ids that closed; a number is never reused, so a closed Lab stays closed."""
+    return frozenset(_labs_of(records, DESTROYED))
+
+
 def next_lab_id(records: Sequence[Record]) -> str:
     """The next free slot: one past every slot ever opened, because a number is never reused."""
     return f"lab-{max((_number(lab) for lab in _labs_of(records, CREATED)), default=0) + 1}"

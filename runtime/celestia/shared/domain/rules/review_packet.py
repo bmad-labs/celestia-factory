@@ -6,6 +6,9 @@ failed. A Story no Holdout Scenario covers proves its acceptance criteria instea
 record counts. `skipped` does not pass this gate: a Story reviews on what the Validator proved, not on a
 gate GitHub chose not to run. The packet it hands the Review Lead holds one line per check and one line
 per Scenario or criterion: ids and results, never Scenario text, a Lab Diary or a Lab note (AD-10).
+
+CI here is the Factory's own checks. The jobs of the repo's workflows are in the packet but not in the gate:
+one can be red for a cause outside the Story, so the reviewer judges them.
 """
 
 from collections.abc import Iterable
@@ -16,6 +19,7 @@ from celestia.shared.domain.types.github_objects import CheckRun
 
 GATE_CHECK = "factory-quality"
 NO_SCENARIO = "(no Holdout Scenario or criterion result ran at this SHA)"
+NO_REPO_CHECK = "(no job of the repo's own workflows ran at this SHA)"
 HOLDOUT_RESULT = "holdout.result"
 COMPLETED = "completed"
 PASS = "pass"
@@ -102,11 +106,16 @@ def _all_review_checks_passed(checks: Iterable[CheckRun]) -> bool:
     return all(run.status == COMPLETED and run.conclusion in REVIEW_PASSING for run in checks)
 
 
-def review_packet(sha: str, checks: Iterable[CheckRun], holdouts: Iterable[Record]) -> str:
+def review_packet(
+    sha: str, checks: Iterable[CheckRun], holdouts: Iterable[Record], repo_checks: Iterable[CheckRun]
+) -> str:
     """The review input: every check of `sha` and every Scenario result at it, in name and id order."""
     short = _short(sha)
     lines = [f"## CI at {short}"]
     lines += [_check_line(run) for run in sorted(newest_checks(checks), key=lambda run: run.name)]
+    lines += ["", f"## Repo checks at {short} (the gate does not read them)"]
+    repo_runs = sorted(newest_checks(repo_checks), key=lambda run: run.name)
+    lines += [_repo_check_line(run) for run in repo_runs] or [NO_REPO_CHECK]
     lines += ["", f"## Holdout Scenarios at {short}"]
     results = holdout_results(holdouts, sha)
     if results:
@@ -161,6 +170,12 @@ def _check_line(run: CheckRun) -> str:
     if run.status != COMPLETED:
         return f"{run.name}: {run.status}"
     return f"{run.name}: {run.conclusion or run.status}"
+
+
+def _repo_check_line(run: CheckRun) -> str:
+    """The check line; a skipped job says that it proves nothing, so nobody reads it as a pass."""
+    line = _check_line(run)
+    return f"{line} (did not run, proves nothing)" if run.conclusion == "skipped" else line
 
 
 def holdout_results(holdouts: Iterable[Record], sha: str) -> dict[tuple[bool, str], HoldoutOutcome]:

@@ -1307,7 +1307,7 @@ def test_should_deny_cf203_and_alert_when_a_read_names_the_configured_holdouts(t
     assert [params["rule"] for _, params in runner.calls] == ["holdout-read"]
 
 
-def test_should_deny_cf202_when_a_dev_edit_targets_the_configured_design_folder():
+def test_should_deny_cf202_when_a_dev_edit_targets_the_configured_design_folder_on_a_setup_branch():
     # Arrange
     worktree = "/Users/u/.celestia/acme-shop/work/lab-1/story-4-4"
     environment = {
@@ -1316,7 +1316,7 @@ def test_should_deny_cf202_when_a_dev_edit_targets_the_configured_design_folder(
         "FACTORY_ROLE": "dev",
         "FACTORY_WORKTREE": worktree,
     }
-    target = _use_case(paths=CONFIGURED_PATHS, branch="story/4-4-build")
+    target = _use_case(paths=CONFIGURED_PATHS, branch="setup/4-4-build")
     edit = _input("Edit", {"file_path": f"{worktree}/docs/designs/x.md"}, cwd=worktree)
 
     # Act

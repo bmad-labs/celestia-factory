@@ -145,10 +145,15 @@ def test_should_write_the_whole_packet_when_the_sha_is_ready():
     # Arrange
     checks = (CheckRun("quality-weakened", "completed", "neutral"), GATE, TESTS)
     holdouts = (_holdout("HS-07", "pass"),)
+    repo_checks = (
+        CheckRun("unit", "completed", "failure"),
+        CheckRun("design", "in_progress", None),
+        CheckRun("nightly", "completed", "skipped"),
+    )
     target = review_packet
 
     # Act
-    packet = target(SHA, checks, holdouts)
+    packet = target(SHA, checks, holdouts, repo_checks)
 
     # Assert
     assert packet == (
@@ -156,6 +161,11 @@ def test_should_write_the_whole_packet_when_the_sha_is_ready():
         "factory-quality: success\n"
         "factory-quality/tests: success\n"
         "quality-weakened: neutral\n"
+        "\n"
+        "## Repo checks at 3f9a1c2 (the gate does not read them)\n"
+        "design: in_progress\n"
+        "nightly: skipped (did not run, proves nothing)\n"
+        "unit: failure\n"
         "\n"
         "## Holdout Scenarios at 3f9a1c2\n"
         "HS-07: pass"
@@ -168,7 +178,7 @@ def test_should_write_the_status_of_a_check_that_did_not_finish_when_the_packet_
     target = review_packet
 
     # Act
-    packet = target(SHA, checks, ())
+    packet = target(SHA, checks, (), ())
 
     # Assert
     assert packet.splitlines()[2] == "factory-quality/tests: in_progress"
@@ -180,7 +190,7 @@ def test_should_write_the_last_result_of_a_scenario_when_the_validator_reran_it(
     target = review_packet
 
     # Act
-    packet = target(SHA, (GATE,), holdouts)
+    packet = target(SHA, (GATE,), holdouts, ())
 
     # Assert
     assert packet.splitlines()[-1] == "HS-07: pass"
@@ -192,7 +202,7 @@ def test_should_write_that_no_scenario_ran_when_the_story_has_no_holdout_at_the_
     target = review_packet
 
     # Act
-    packet = target(SHA, (GATE,), holdouts)
+    packet = target(SHA, (GATE,), holdouts, ())
 
     # Assert
     assert packet.splitlines()[-1] == "(no Holdout Scenario or criterion result ran at this SHA)"
@@ -235,7 +245,7 @@ def test_should_show_the_criterion_lines_when_the_packet_is_built():
     target = review_packet
 
     # Act
-    packet = target(SHA, (GATE,), (_criterion("1-2-3", "pass"), _holdout("HS-07", "pass")))
+    packet = target(SHA, (GATE,), (_criterion("1-2-3", "pass"), _holdout("HS-07", "pass")), ())
 
     # Assert
     assert packet.splitlines()[-2:] == ["HS-07: pass", "criterion 1-2-3: pass"]
@@ -356,3 +366,14 @@ def test_should_keep_the_check_name_and_both_ends_when_the_summary_is_one_long_l
     assert "factory-quality/tests: failure" in refusal
     assert "HEAD-FRAGMENT" in refusal
     assert "TAIL-FRAGMENT" in refusal
+
+
+def test_should_say_that_no_repo_job_ran_when_the_repo_has_no_workflow():
+    # Arrange
+    target = review_packet
+
+    # Act
+    packet = target(SHA, (GATE,), (), ())
+
+    # Assert
+    assert "(no job of the repo's own workflows ran at this SHA)" in packet.splitlines()

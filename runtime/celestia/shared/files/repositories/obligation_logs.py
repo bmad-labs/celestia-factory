@@ -19,7 +19,7 @@ from celestia.utils.factory_error import FactoryError
 # `session.started` records open the `plan:` row, so they are read every loop.
 AGENT_LOGS = ("inbox", "turns", "sessions")
 STORY_LOGS = ("run-state", "holdouts")
-FACTORY_LOGS = ("pushes", "escalations", "obligations", "decisions")
+FACTORY_LOGS = ("pushes", "escalations", "obligations", "decisions", "labs")
 # Read only when some acked item may still wait for an outcome (the sweep's own guard).
 OUTCOME_LOGS = ("requests", "help", "channel")
 

@@ -495,14 +495,17 @@ class ExecuteRequestUseCase:
         drifted = self._drifted(story_id)
         changed = self._git.changed_paths(self._gate, base, sha)
         settings = self._config.load().factory
+        entry = self._planned(story_id)
         grade = pr_grade(
             checks,
             self._records.records(record_source(HOLDOUTS, story_id=story_id)),
             sha,
             str(document["verdict"]),
             risk_flags(
-                always_review_flags(changed, settings.always_review),
-                dependency_flags(self._manifests(changed, base, sha), self._planned(story_id)),
+                always_review_flags(changed, (*settings.always_review, *self._layout.technical_design)),
+                dependency_flags(
+                    self._manifests(changed, base, sha), entry.dependencies if entry is not None else ()
+                ),
                 finding_flags(document.get("findings") or (), changed),
                 self._quality_flags(changed, base, sha),
             ),
@@ -513,6 +516,7 @@ class ExecuteRequestUseCase:
                 settings.user_priorities_path,
                 settings.factory_wiki_path,
                 self._layout,
+                entry.touches if entry is not None else (),
             ),
             changed,
             drifted=drifted,
@@ -839,17 +843,17 @@ class ExecuteRequestUseCase:
             return ()
         return next((entry.sections for entry in drift if entry.story_id == story_id), ())
 
-    def _planned(self, story_id: str) -> tuple[str, ...]:
-        """The packages the Story's plan entry lists; a plan that cannot be read lists none.
+    def _planned(self, story_id: str) -> Story | None:
+        """The Story's plan entry, whose `dependencies` and `touches` the grade reads; None when unread.
 
-        The grade already fails closed on a plan it cannot read (`_drifted`), so an empty answer here
-        keeps a retry from flagging packages the plan named.
+        The grade already fails closed on a plan it cannot read (`_drifted`), so None here lists no
+        planned package and no design file.
         """
         try:
-            return self._plan.story(story_id).dependencies
+            return self._plan.story(story_id)
         except (FactoryError, OSError, ValueError) as error:
-            logger.warning("Story %s: the plan's dependencies did not read: %r", story_id, error)
-            return ()
+            logger.warning("Story %s: the plan entry did not read: %r", story_id, error)
+            return None
 
     def _manifests(self, changed: tuple[str, ...], base: str, sha: str) -> dict[str, tuple[str, str]]:
         """Each changed manifest and its two texts, which `dependency_flags` compares by name."""

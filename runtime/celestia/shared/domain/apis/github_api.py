@@ -123,7 +123,11 @@ class GitHubApi(Protocol):
         ...
 
     def check_runs(self, sha: str) -> tuple[CheckRun, ...]:
-        """`gh api repos/<r>/commits/<sha>/check-runs --paginate`: the CI checks of one SHA."""
+        """`gh api repos/<r>/commits/<sha>/check-runs --paginate`: the Factory's CI checks of one SHA."""
+        ...
+
+    def repo_check_runs(self, sha: str) -> tuple[CheckRun, ...]:
+        """The runs of the repo's own GitHub Actions workflows at one SHA, which no gate reads."""
         ...
 
     def pull_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> int | None:

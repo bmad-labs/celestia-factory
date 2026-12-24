@@ -176,7 +176,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
   - The only copy of `.factory/` is the worktree `~/.celestia/<repo>/gate/state/` on `factory/state`. It is in the runner's own clone. No session writes it: by Role skills in the MVP, by the sandbox post-MVP (AD-15).
   - `factory/state` never merges into `staging` or `main`.
   - Nothing in `.factory/` is deleted. Oversize files roll into `.factory/archive/`.
-  - **Factory Wiki publish** (User, 2026-10-30). `.factory/wiki/` stays the working copy the Librarian writes. The runner publishes it to `staging` at `factory_wiki_path` (default `docs/wiki/`), so it reaches `main` with each Release and is shared knowledge of the repo. It publishes once a day, before the Operations Director's daily run, and after each merged Retro PR, only when `.factory/wiki/` changed since the last publish. A publish is a Wiki publish PR (AD-23): the runner checks that it touches only `factory_wiki_path`, posts `factory/graded` and squash-merges it. Lab Wikis are not published.
+  - **Factory Wiki publish** (User, 2026-10-30). `.factory/wiki/` stays the working copy the Librarian writes. The runner publishes it to `staging` at `factory_wiki_path` (default `docs/wiki/`), so it reaches `main` with each Release and is shared knowledge of the repo. It publishes when `.factory/wiki/` changed since the last publish, also more than once a day, and after each merged Retro PR. All publishes of one day use the branch `wiki/<date>`, which first merges `origin/staging`. A publish is a Wiki publish PR (AD-23): the runner checks that it touches only `factory_wiki_path`, posts `factory/graded` and squash-merges it. Lab Wikis are not published.
 
 ### AD-5 — Blackboard writes go through `celestia` commands; the runner is the only writer and committer [ADOPTED, amended]
 
@@ -397,6 +397,7 @@ The paths in this table are the `[layout]` defaults; the folders and file names 
   - The Factory refuses to start while the budget setting is empty.
   - **Budget guard.** At 90 % of the daily budget, the runner refuses new claims. At 100 %, the runner tells all Agents to finish their current step and wait.
   - **Plan-limit guard** (R41). The binding limit on a plan is the seat's `rate_limits` (5-hour and 7-day), shared by every session and the User's own chat. The runner logs them in `budget.json`. When either reaches 90 %, it refuses new claims. At 100 %, or on a `StopFailure` hook with matcher `rate_limit`, it pauses all Agents until the earliest `resets_at`. A pause with no known `resets_at` ends when a fresh reading shows both plan windows below 90 %, or when the User resumes. The 5-minute staleness rule governs the plan windows only: every reading of today still counts toward the spend guard.
+  - Every session's env sets `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`: all sessions share one `CLAUDE_CONFIG_DIR`, so a Claude Code memory note of the App Validator would reach the Dev Agent (AD-10).
   - Every session's env sets `CLAUDE_CODE_RETRY_WATCHDOG=1`. The runner treats `StopFailure: rate_limit` as "wait", never as a crash (R10).
   - **Lost login** (journey 2026-12-08-02, N4, D8). On `StopFailure: authentication_failed` the runner reads `claude auth status --json`. When it says `loggedIn: false`, the runner pauses waking and dispatch as for a plan limit, writes one `claude-login` health problem, and opens one Escalation to the User: run `celestia login`. The pause ends when the status says `loggedIn: true`. `celestia status` names the lost login first.
 
@@ -507,7 +508,7 @@ The paths in this table are the `[layout]` defaults; the folders and file names 
   - Each product repo has a Protected Quality Contract (`.factory-runtime/config/quality.toml`). It lists lint, type, coverage-on-changed-lines, duplication and architecture-conformance checks with thresholds. Only the User can loosen a threshold.
   - A Protected CI workflow runs the contract and the tests on every PR SHA and compares them with the merge base.
   - A weakened or removed test, or a loosened gate config, is a risk flag, so the PR is Silver.
-  - The Review Lead's review packet includes the CI results.
+  - The Review Lead's review packet includes the CI results. It also lists the jobs of the repo's own GitHub Actions workflows. The gate does not read those jobs, so the Review Lead judges them.
 
 ### AD-19 — Every Story names the Blueprint sections it implements
 
@@ -571,7 +572,7 @@ The paths in this table are the `[layout]` defaults; the folders and file names 
 
 | PR kind | Author Role | Writable globs in its worktree | Pushed by | Target | Merged by |
 | --- | --- | --- | --- | --- | --- |
-| Story | Dev Agent | everything except Protected globs and other Ticket Tree files; its own Story spec file | bot | `staging` | gate, by grade |
+| Story | Dev Agent | everything except Protected globs and other Ticket Tree files; its own Story spec file; the technical design files that the Story's `touches` name | bot | `staging` | gate, by grade; a changed design file always needs the User (Silver) |
 | Plan | PO Agent | `.ai-aftifacts/planning-artifacts/epics.md`, `.ai-aftifacts/specs/**`, `.ai-aftifacts/implementation-artifacts/{sprint-status.yaml,epic-*-context.md,factory-plan.yaml}` | bot | `staging` | gate, with a Decision Record for that PR and head SHA (AD-16); Review Lead verdict for in-Epic changes from Epic 5 |
 | Retro | Delivery Manager | `.ai-aftifacts/implementation-artifacts/epic-*-retro-*.md`, `.ai-aftifacts/specs/*/RETROSPECTIVE.md`, `.ai-aftifacts/implementation-artifacts/sprint-status.yaml` | bot | `staging` | gate, after Review Lead verdict; one at a time with Plan PRs |
 | Blueprint Change | PO Agent (scope) or Architect Agent (design) | Blueprint globs; PO holdout drafts go to `holdouts/` (write only, the PO cannot read them back) | bot | `main` | User |
@@ -581,6 +582,7 @@ The paths in this table are the `[layout]` defaults; the folders and file names 
 
 The Plan, Retro and Blueprint Change paths in this table are the `factory.toml` `[layout]` defaults: the folders follow `planning_artifacts`, `implementation_artifacts`, `specs` and `holdouts`, the file names follow `[layout.files]`, and "Blueprint globs" are the `[layout.blueprint]` part globs.
 
+- **Design files in a Story PR.** The `[layout.blueprint]` `design` globs are the technical design. The Protected Files hook cannot read `touches`, so it allows every technical design file on a `story/*` branch. The grade holds the PR to `touches`: a design file they do not name makes the PR Bronze. A design file they name is an `always-review` risk flag, also when `always_review` is empty. The Review Lead asks the Architect Agent to review the design part before the verdict.
 - **Setup status lives in the worktree.** A `kind: setup` Story's spec status is read from its worktree, where the `in-review` flip stays uncommitted. The setup PR carries product files only, never a Ticket Tree file, and the committed spec on `main` stays `ready-for-dev` until the `main` → `staging` sync writes the status-only `done` (AD-6, AD-7).
 
 ### AD-24 — Optional Release to `main` and production deploy, off by default [amended] [POST-MVP]

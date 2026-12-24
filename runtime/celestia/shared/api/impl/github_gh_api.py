@@ -50,6 +50,8 @@ _RETRY_AFTER = re.compile(r"retry-after:\s*(\d+)", re.IGNORECASE)
 _RATE_LIMIT = re.compile(r"rate limit", re.IGNORECASE)
 _ISSUE_COMMENT_ID = re.compile(r"#issuecomment-(\d+)")
 _URL_NUMBER = re.compile(r"/(\d+)/?$")
+# The app slug of every GitHub Actions job, the repo's own and the Factory's transport runs alike.
+ACTIONS_APP = "github-actions"
 
 # `gh label create --force` without a color picks a new random one on each call.
 GRADE_LABEL_COLORS = {GOLD: "D4AF37", SILVER: "C0C0C0", BRONZE: "CD7F32"}
@@ -391,8 +393,18 @@ class GitHubGhApi:
 
     def check_runs(self, sha: str) -> tuple[CheckRun, ...]:
         """The Factory's runs, however GitHub attributes them: its App, or the `GITHUB_TOKEN` transport."""
-        pages = self._documents(["api", f"repos/{self._repo}/commits/{sha}/check-runs", "--paginate"])
         slug = self._token.identity().slug
+        return self._check_runs(sha, lambda run: _factory_run(run, slug))
+
+    def repo_check_runs(self, sha: str) -> tuple[CheckRun, ...]:
+        """The jobs of the repo's own workflows; a foreign app's run stays out, since its name proves nothing."""
+        slug = self._token.identity().slug
+        return self._check_runs(
+            sha, lambda run: _app_slug(run) == ACTIONS_APP and not _factory_run(run, slug)
+        )
+
+    def _check_runs(self, sha: str, kept: Callable[[Any], bool]) -> tuple[CheckRun, ...]:
+        pages = self._documents(["api", f"repos/{self._repo}/commits/{sha}/check-runs", "--paginate"])
         return tuple(
             CheckRun(
                 _text(run, "name"),
@@ -403,7 +415,7 @@ class GitHubGhApi:
             )
             for page in pages
             for run in (page.get("check_runs", []) if isinstance(page, dict) else [])
-            if _factory_run(run, slug)
+            if kept(run)
         )
 
     def pull_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> int | None:
@@ -831,7 +843,7 @@ def _factory_run(run: Any, slug: str) -> bool:
     app = _app_slug(run)
     if app == slug:
         return True
-    if app != "github-actions":
+    if app != ACTIONS_APP:
         return False
     name = run.get("name") if isinstance(run, dict) else None
     return isinstance(name, str) and any(
