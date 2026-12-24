@@ -34,6 +34,13 @@ class Escalation:
     answer: Record | None = None
     default_used: Record | None = None
     closed: Record | None = None
+    # Absent in a record written before the shared layout of a User text.
+    work: str | None = None
+    steps: tuple[str, ...] = ()
+    current_step: int | None = None
+    option_effects: tuple[str, ...] = ()
+    recommended_option: int | None = None
+    details: str | None = None
 
     @classmethod
     def of(
@@ -59,13 +66,19 @@ class Escalation:
             deadline=_moment(fields.get("deadline")),
             opened_at=_moment(opened.time),
             story_id=_text(fields.get("story_id")),
-            pr=fields.get("pr") if isinstance(fields.get("pr"), int) else None,
+            pr=_number(fields.get("pr")),
             sha=_text(fields.get("sha")),
             help_id=_text(fields.get("help_id")),
             request_id=opened.request_id,
             answer=answer,
             default_used=default_used,
             closed=closed,
+            work=_text(fields.get("work")),
+            steps=_strings(fields.get("steps")),
+            current_step=_number(fields.get("current_step")),
+            option_effects=_strings(fields.get("option_effects")),
+            recommended_option=_number(fields.get("recommended_option")),
+            details=_text(fields.get("details")),
         )
 
     @property
@@ -104,6 +117,10 @@ def _strings(value: object) -> tuple[str, ...]:
 
 def _text(value: object) -> str | None:
     return value if isinstance(value, str) else None
+
+
+def _number(value: object) -> int | None:
+    return value if isinstance(value, int) else None
 
 
 def _moment(value: object) -> datetime | None:

@@ -13,6 +13,7 @@ from celestia.modules.delivery.commands.sync_staging_command import SyncStagingC
 from celestia.modules.delivery.usecases.blueprint_drift_report import sections_digest
 from celestia.modules.delivery.usecases.fakes import FakeRecords
 from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
+from celestia.modules.help.usecases.fakes import escalation_body, machine_words
 from celestia.modules.observing.usecases.fakes import FakeHealth
 from celestia.modules.publishing.usecases.fakes import (
     IDENTITY,
@@ -196,14 +197,13 @@ def test_should_open_one_escalation_when_ticket_tree_and_product_files_both_conf
     )
     assert len(escalations) == 1
     [ask] = escalations
-    assert ask.context == (
-        f"`main` at m1 and `staging` at s1 both changed: README.md. The merge was aborted, so "
-        f"`staging` did not move. `staging` still holds its side of: {SETUP_SPEC}."
-    )
-    assert ask.recommendation == (
-        f"merge main into staging by hand, keep `staging`'s version of {SETUP_SPEC}, push staging, "
-        "then ask `celestia request sync-staging` again"
-    )
+    assert "- `README.md`" in ask.context
+    assert f"the `staging` version is the right one:\n\n- `{SETUP_SPEC}`" in ask.context
+    assert "Keep the `staging` version of each planning file" in ask.recommendation
+    assert "- `main`: `m1`\n- `staging`: `s1`" in ask.details
+    body = escalation_body(ask, datetime(2026, 11, 2, 9, 0, tzinfo=UTC))
+    assert machine_words(body) == []
+    assert "`m1`" not in body.partition("<details>")[0]
     assert "takes `main`'s product change" not in ask.context
     assert not any(call[0] == "merge_keeping_ours" for call in mock_git.calls)
 
@@ -1465,8 +1465,8 @@ def test_should_open_one_sync_conflict_escalation_naming_the_paths_when_main_doe
     [ask] = escalations
     assert ask.escalation_kind is EscalationKind.DECISION
     assert (ask.agent_id, ask.role.value) == ("delivery-manager", "delivery-manager")
-    assert "src/app.py, README.md" in ask.context
-    assert "sync-staging" in ask.recommendation
+    assert "- `src/app.py`\n- `README.md`" in ask.context
+    assert "sync-staging" in ask.details
     first_id = ask.request_id
     with pytest.raises(FactoryError):
         target.execute(SyncStagingCommand())

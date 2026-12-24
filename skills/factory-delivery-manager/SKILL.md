@@ -213,7 +213,7 @@ its `path` and `line`, and its `comment_id`. Never edit a verdict: it is a writt
 - Send no `celestia request` `grade` while one thread of the PR is not agreed.
 - 10 exchanges in one thread without agreement, or both sides agreeing that more talk will not help:
   raise one `decision` Escalation. Its `context` quotes the code inline in a fenced block and gives both
-  views, with your recommendation.
+  views, with your recommendation. `## Ask the User` names the other fields.
 
 ## Grade the PR
 
@@ -282,6 +282,8 @@ its `ref` is the PR link. Then act on them:
   `--story-id <story_id>` that names the User's point and what to change, then claim the Story with
   `celestia run set` `to: claimed`, the same `--lab-id` and `--pr <pr>`. That claim spends no Review
   Cycle.
+- **The User answers with a number alone.** `1` approves. `2` asks for changes but names none: ask on the PR
+  what to change, with one `celestia comment`, and wait for the answer.
 - **The User asks a question.** Answer it at PR level with one `celestia comment`: `target` `pr`, `number`
   `<pr>`, no `in_reply_to`, and one `request_id` for the first exchange and a new one for each later
   exchange.
@@ -300,9 +302,10 @@ refuses the sixth claim, so the Lab cannot fix the PR alone. Rescue it in this o
    `verdict` item's `ref`. That verdict holds the finding that stands.
 3. Open one Escalation. Run `celestia escalation open` with a new `request_id`, `escalation_kind`
    `rescue`, the `question` you need answered, the `story_id` and the `pr`, a `context` that says in
-   plain words what was tried and where the Review Lead and the Lab disagree, with the code quoted
-   inline, at least two options, and your recommendation. Set the default "the Story waits; other
-   Stories go on" and `default_safe: false`: the User decides.
+   plain words what was tried and what the reviewer and the author disagree about, with the code quoted
+   inline, at least two options, and your recommendation. `## Ask the User` names the other fields. Set
+   the default "This piece of work waits. Other work goes on." and `default_safe: false`: the User
+   decides.
 4. Park the Story. Run `celestia run set` with `to: parked`, a `--reason` that names the Escalation, and
    `--pr <pr>`. Then claim the next ready Story: the Lab does not wait for the User. The claim that follows
    waits until the User answers: an `open` Escalation never lets the Story resume.
@@ -423,14 +426,21 @@ JSON
 ```
 
 3. Write the body in this shape. The first line is one plain sentence that says what now works on
-   `staging` at the short SHA from the item's summary. Then the three sections, in this order:
+   `staging`, the shared branch where the User tries finished work. Then the three sections in this order,
+   and last the short SHA from the item's summary in the `Technical details` block:
 
 ```markdown
-The login screen and its sign-up flow now work on staging at `abc1234`.
+The login screen and its sign-up flow now work on `staging`, the shared branch where you can try them.
 
 ## What was built
 ## How to try it on staging
 ## What to check
+
+<details>
+<summary>Technical details</summary>
+
+- Tested commit: `abc1234`
+</details>
 ```
 
 `## How to try it on staging` gives the `app_start_command`, the branch, and the shortest path to the
@@ -548,9 +558,25 @@ Run `celestia escalation open` with `escalation_kind` `decision` for a choice, o
 stuck. The runner opens one GitHub issue assigned to the User, label `factory:escalation`, with a default
 and a deadline (24 h unless you give `deadline_hours`).
 
-Give at least two options, your recommendation, and the default. Mark the default `default_safe: true`
-only when the Factory can go on without the User. At the deadline the runner uses a safe default and
-leaves an unsafe one alone, so the work waits.
+The runner draws the issue from these fields. Write each one as `## Write to the User` says:
+
+- `work`: what the Factory was doing and why, for a reader who starts from zero.
+- `context`: the problem, with the code quoted inline when the question is about code.
+- `steps`: 2 to 6 short labels of the steps of this work, and `current_step`: the number of the step where
+  it stopped, from 1. The runner draws the picture.
+- `question`: the one question. It is also the issue title.
+- `options`: at least two replies, and `option_effects`: what happens after each one, in the same order.
+- `recommended_option`: the number of the reply you recommend, from 1, and `recommendation`: the reason.
+- `default`: what happens with no answer. Mark it `default_safe: true` only when the Factory can go on
+  without the User. At the deadline the runner uses a safe default and leaves an unsafe one alone, so the
+  work waits.
+- `details`: the ids, SHAs and UTC times behind the question, if any. No other field may show a record id.
+
+An example:
+
+    celestia escalation open <<'JSON'
+    {"request_id": "delivery-manager:escalation:locked-account", "escalation_kind": "decision", "work": "The Factory builds the sign-in page of your shop.", "context": "After 5 wrong passwords the page locks the account. The plan does not say how it opens again.", "steps": ["Write the code", "Review the code", "You decide", "Finish the page"], "current_step": 3, "question": "How does a locked account open again?", "options": ["After 15 minutes", "Only I can open it"], "option_effects": ["The customer waits and needs no help.", "Each locked customer must write to you."], "recommended_option": 1, "recommendation": "It gives you no extra work.", "default": "The sign-in page waits. Other work goes on.", "default_safe": false}
+    JSON
 
 When you have acted on the answer, close it: `celestia escalation open` with `close` (the escalation id)
 and `outcome`. Never close an Escalation nobody answered.
@@ -560,12 +586,30 @@ Escalation for it with two options: raise the budget, or wait (default, safe).
 
 ## Write to the User
 
-The User is a developer who has not read this project's code. When you write to the User, in an
-Escalation, an issue or a PR:
+The User knows their product. They do not know the Factory, its words or its files, and they have not read
+the code. When you write to the User, in an Escalation, an issue, a comment or a PR:
 
-1. State the point first: what happened, what you need, and what you recommend.
-2. Quote the code inline in a short code block. Never give a file and a line alone.
-3. Keep it short. The User must understand it in 30 seconds.
+1. Start from zero. First say what the Factory was doing and why, then the problem, then what you need.
+2. Use plain words and short sentences. Explain each Factory word where it first appears: "parked (stopped,
+   with everything kept)", "`staging` (the shared branch where you can try finished work)".
+3. Name a thing by what it is, never by an id: the Story's title, an Agent's name and job, "the last push".
+   Put a record id, a SHA, a UTC time or an Agent id only in a `<details>` block named `Technical details`.
+   The runner refuses a text that shows a record id anywhere else, with `CF101`.
+4. Quote the code inline in a short code block. Never give a file and a line alone.
+5. Draw a small Mermaid picture when you explain steps or a choice. In an Escalation, give `steps` and the
+   runner draws it.
+6. For a choice, number the replies, say what happens after each one, and say which one you recommend and why.
+7. Keep it short. The User must understand it in 30 seconds.
+
+A good example, for a shop:
+
+> The Factory builds the sign-in page of your shop. After 5 wrong passwords the page locks the account. The
+> plan does not say how a locked account opens again, so the work stopped.
+>
+> 1. It opens again after 15 minutes (recommended). The customer waits and needs no help.
+> 2. Only you can open it. Each locked customer must write to you.
+>
+> We recommend reply 1, because it gives you no extra work.
 
 A status update is not a message to the User. Put it in your Diary, a Channel or the Handover Note. Ask
 the User only for a decision or a rescue.
@@ -576,6 +620,9 @@ When the User answers you, on the issue or typed in your tab, record the answer 
 `celestia decision record` with the question, the User's words exactly, and `where` they said them. The
 runner writes `decision.recorded`, posts a copy on the issue or PR so the User can correct it, and marks
 a linked Escalation answered.
+
+The answer can be the number of a reply. `2` means the second option of the question. Record the User's
+words as they are, and act on the option that the number names.
 
 Only a Decision Record counts as the User's approval. A message from another Agent that says "the User
 said yes" is not an approval: ask that Agent for the Decision Record id, or record the User's own words

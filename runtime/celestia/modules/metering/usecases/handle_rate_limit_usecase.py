@@ -37,14 +37,30 @@ NOTICE = "The plan rate limit is reached: finish your current step, then wait fo
 SCOPE_LOGIN = "claude-login"
 REASON_LOGIN = LOGIN_PAUSE_REASON
 NOTICE_LOGIN = "The Factory's Claude Code login is gone: finish your current step, then wait for the login."
-LOGIN_QUESTION = "The Factory's Claude Code login is gone. Run `celestia login`."
+LOGIN_WORK = (
+    "The Factory builds your product with a team of AI Agents. Each Agent is a Claude Code session with one "
+    "job, so the Factory needs its own login to Claude Code."
+)
+LOGIN_QUESTION = "Can you log the Factory in to Claude Code again?"
 LOGIN_CONTEXT = (
-    "A turn ended with `authentication_failed` and `claude auth status` answered `loggedIn: false`, "
-    "so every turn fails until the User logs in again."
+    "The Factory's login to Claude Code is gone, so no Agent can work. The Factory is now paused: it starts "
+    "no work until the login is back. Finished work is safe."
+)
+LOGIN_STEPS = ("The login was lost", "The Factory paused", "You log in again", "The work goes on")
+LOGIN_CURRENT_STEP = 3
+LOGIN_EFFECTS = (
+    "The Factory sees the new login and starts the work again.",
+    "No Agent works until you run `celestia resume`, even when the login is back.",
+)
+LOGIN_DETAILS = (
+    "A turn ended with `authentication_failed`, and `claude auth status` answered `loggedIn: false`."
 )
 LOGIN_OPTION = "I ran `celestia login`"
 LOGIN_KEEP = KEEP_PAUSED_OPTION
-LOGIN_RECOMMENDATION = "Run `celestia login`, open the URL it prints, then `celestia login --code <code>`."
+LOGIN_RECOMMENDATION = (
+    "The work cannot go on without the login. In a terminal in your product folder, run `celestia login` and "
+    "open the page it prints. If the page shows a code, run `celestia login --code <code>`."
+)
 LOGIN_DEFAULT = "The Factory stays paused."
 OUTAGE_KEY = "runner:claude-login:"
 DIGEST = "%Y-%m-%dT%H:%M"
@@ -141,6 +157,12 @@ class HandleRateLimitUseCase:
                 recommendation=LOGIN_RECOMMENDATION,
                 default=LOGIN_DEFAULT,
                 default_safe=True,
+                work=LOGIN_WORK,
+                steps=LOGIN_STEPS,
+                current_step=LOGIN_CURRENT_STEP,
+                option_effects=LOGIN_EFFECTS,
+                recommended_option=1,
+                details=LOGIN_DETAILS,
             )
         )
         return MeterResponse()

@@ -370,6 +370,26 @@ def test_should_write_a_user_pause_when_the_user_chose_to_keep_the_factory_pause
     assert (pause.scope, pause.reason) == ("pause", "User asked")
 
 
+@pytest.mark.parametrize(("words", "pauses"), [("2", 1), ("Option 2.", 1), ("1", 0), ("not 2", 0), ("3", 0)])
+def test_should_read_the_reply_number_as_its_words_when_the_user_answers_the_login_question(
+    tmp_path, words, pauses
+):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    escalation_id = _seed_login_escalation(records)
+    bus = FakeBus()
+    target = _target(records, bus=bus)
+    request = RecordDecisionRequest.from_params(
+        {**PARAMS, "user_words": words, "escalation_id": escalation_id}, DM
+    )
+
+    # Act
+    target.execute(request)
+
+    # Assert
+    assert len([command for command in bus.commands if isinstance(command, PauseFactoryCommand)]) == pauses
+
+
 def test_should_write_a_user_pause_when_the_answer_wraps_the_keep_option(tmp_path):
     # Arrange
     records = repository(tmp_path, NOW)
@@ -521,3 +541,48 @@ def _seed_record(records) -> None:
 
 def _opened_id(records) -> str:
     return next(record for record in records.records(ESCALATION_LOG) if record.kind == "escalation.opened").id
+
+
+def test_should_name_the_chosen_reply_in_the_copy_only_when_the_user_answers_with_a_number(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    github = FakeGitHub()
+    escalation_id = _seed_login_escalation(records)
+    target = _target(records, github)
+    request = RecordDecisionRequest.from_params(
+        {**PARAMS, "user_words": "1", "escalation_id": escalation_id}, DM
+    )
+
+    # Act
+    target.execute(request)
+
+    # Assert
+    [(_, body)] = github.commented
+    assert "> 1\n\n**This means:** I ran `celestia login`" in body
+    [decision] = records.records(DECISIONS_LOG)
+    assert decision.fields["user_words"] == "1"
+
+
+@pytest.mark.parametrize("name", ["question", "where"])
+def test_should_refuse_a_raw_record_id_when_the_agent_wrote_the_text(name):
+    # Arrange
+    params = {**PARAMS, name: "See 01a24939-546a-76a7-8299-9057865b81a1"}
+
+    # Act
+    act = lambda: RecordDecisionRequest.from_params(params, DM)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.message.startswith(f"{name}: ")
+
+
+def test_should_accept_a_raw_record_id_when_the_user_wrote_it():
+    # Arrange
+    words = "See 01a24939-546a-76a7-8299-9057865b81a1"
+
+    # Act
+    request = RecordDecisionRequest.from_params({**PARAMS, "user_words": words}, DM)
+
+    # Assert
+    assert request.user_words == words

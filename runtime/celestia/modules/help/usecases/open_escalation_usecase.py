@@ -11,6 +11,7 @@ from celestia.shared.domain.repositories.registry_repository import RegistryRepo
 from celestia.shared.domain.rules.escalation import (
     ESCALATION_LABEL,
     ESCALATION_LOG,
+    RUNNER,
     EscalationAsk,
     issue_url,
     may_escalate,
@@ -86,9 +87,9 @@ class OpenEscalationUseCase:
         return EscalationPresenter(record.id, issue.number, issue.url, deadline)
 
     def _open_issue(self, request: OpenEscalationRequest, ask: EscalationAsk, key: str) -> Issue:
-        """The one `gh issue create`: the question as the title, the FR-17 body, and the User assigned."""
+        """The one `gh issue create`: the question as the title, the shared layout, and the User assigned."""
         display_name = display_name_of(request.agent_id, self._sessions.sessions())
-        body = body_for(ask.body(), display_name, request.role, request.agent_id, key)
+        body = body_for(ask.body(request.facts()), display_name, request.role, request.agent_id, key)
         return self._github.open_issue(
             NewIssue(
                 title=ask.title(),
@@ -110,7 +111,7 @@ class OpenEscalationUseCase:
             self._github,
             request.issue,
             "issue",
-            ask.body(),
+            ask.body(request.facts()),
             display_name,
             request.role,
             request.agent_id,
@@ -121,8 +122,15 @@ class OpenEscalationUseCase:
     def _answer_again(
         self, earlier: Record, request: OpenEscalationRequest, ask: EscalationAsk
     ) -> EscalationPresenter:
-        """The first answer of a retried call; a reused request id with other words is `CF104`."""
-        if not same_ask(earlier, ask, request.agent_id, request.escalation_kind, request.links()):
+        """The first answer of a retried call; a reused request id with other words is `CF104`.
+
+        The runner derives its own ids from the fact it asks about, so its ask is the same one even when a
+        new release words it differently while the question is open.
+        """
+        runners = request.request_id.startswith(f"{RUNNER}:")
+        if not runners and not same_ask(
+            earlier, ask, request.agent_id, request.escalation_kind, request.links()
+        ):
             raise FactoryError(
                 ErrorCode.REQUEST_ID_REUSED,
                 f"{ESCALATION_LOG}: request id {request.request_id} was used with different input",

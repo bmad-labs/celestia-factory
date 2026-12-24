@@ -12,6 +12,7 @@ from celestia.shared.domain.repositories.registry_repository import RegistryRepo
 from celestia.shared.domain.rules.github_writes import agent_marker
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.setup_worktree import SETUP
+from celestia.shared.domain.rules.user_message import picture, table, technical_details
 from celestia.shared.domain.rules.validation_passed import validation_passed
 from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.utils.factory_error import FactoryError
@@ -25,7 +26,8 @@ VALIDATOR = "validator"
 OPEN = "OPEN"
 MERGED = "MERGED"
 CLOSED = "CLOSED"
-SHORT_SHA = 12
+READY_STEPS = ("Write the setup", "Test the setup", "You merge it", "The Factory builds on it")
+READY_CURRENT_STEP = 3
 
 logger = logging.getLogger(__name__)
 
@@ -149,11 +151,8 @@ class AnnounceSetupReadyUseCase:
             self._settled.add(key)
             return
         self._github.assign(pull.number, self._config.load().factory.user_github_login)
-        body = (
-            f"Validated at {sha[:SHORT_SHA]} by the App Validator. Ready for you to merge into main."
-            f"\n\n{agent_marker(RUNNER, marker)}"
-        )
-        self._github.comment(pull.number, body)
+        text = _ready_text(self._main_branch.name, sha)
+        self._github.comment(pull.number, f"{text}\n\n{agent_marker(RUNNER, marker)}")
 
     def _settled_pr(self, run: Run, key: tuple[str, str]) -> bool:
         """True when the Setup PR is merged or closed, or carries the announce marker, so it is settled.
@@ -207,3 +206,26 @@ class AnnounceSetupReadyUseCase:
         except (FactoryError, OSError) as error:
             logger.warning("the registry did not read, no setup PR is announced: %s", error)
             return None
+
+
+def _ready_text(main_branch: str, sha: str) -> str:
+    """The comment for a reader with no Factory knowledge: what this is, what to do, and what follows."""
+    return "\n\n".join(
+        [
+            "**This pull request is ready. Please merge it.**",
+            (
+                "It holds setup work: the tools and settings that your product needs before the Factory can build "
+                f"on them. The Factory tested it, and every test passed. It goes into `{main_branch}`, your main "
+                "branch, and only you may merge there."
+            ),
+            picture(READY_STEPS, READY_CURRENT_STEP),
+            table(
+                ("What you can do", "What happens"),
+                (
+                    ("Merge this pull request (recommended)", "The work that needs this setup can start."),
+                    ("Leave it open", "The work that needs this setup waits. Other work goes on."),
+                ),
+            ),
+            technical_details({"Tested commit": sha}),
+        ]
+    )

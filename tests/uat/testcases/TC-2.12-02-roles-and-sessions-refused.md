@@ -26,7 +26,7 @@ Lead or the Operations Director is refused with `CF201`, and a process outside a
 python3 "$RUN_DIR/write-session.py" lab-1-dev dev "Sucrose" >/dev/null
 grep -c '"issue", "create"' "$UAT_GH_LOG" > "$RUN_DIR/evidence/tc-21202-creates-before.txt"
 celestia escalation open <<'JSON' > "$RUN_DIR/evidence/tc-21202-dev.json"
-{"request_id": "lab-1-dev:escalation:uat", "escalation_kind": "decision", "question": "?", "context": "x", "options": ["a", "b"], "recommendation": "a", "default": "a", "default_safe": true}
+{"request_id": "lab-1-dev:escalation:uat", "escalation_kind": "decision", "question": "?", "context": "x", "options": ["a", "b"], "recommendation": "a", "default": "a", "default_safe": true, "work": "The Factory builds the sign-in page of the shop.", "steps": ["Write the code", "Review the code", "You decide", "Merge the code"], "current_step": 3, "recommended_option": 1, "option_effects": ["The Factory goes on with: a.", "The Factory goes on with: b."]}
 JSON
 echo "exit=$?" > "$RUN_DIR/evidence/tc-21202-dev-exit.txt"
 cat "$RUN_DIR/evidence/tc-21202-dev.json" "$RUN_DIR/evidence/tc-21202-dev-exit.txt"
@@ -53,7 +53,7 @@ print("registered-pids:", [entry["pid"] for entry in document["sessions"]])
 print("this-pid:", int(sys.argv[2]), "bound:", any(entry["pid"] == int(sys.argv[2]) for entry in document["sessions"]))
 PY
 celestia escalation open <<'JSON' > "$RUN_DIR/evidence/tc-21202-user.json"
-{"request_id": "user:escalation:uat", "escalation_kind": "decision", "question": "?", "context": "x", "options": ["a", "b"], "recommendation": "a", "default": "a", "default_safe": true}
+{"request_id": "user:escalation:uat", "escalation_kind": "decision", "question": "?", "context": "x", "options": ["a", "b"], "recommendation": "a", "default": "a", "default_safe": true, "work": "The Factory builds the sign-in page of the shop.", "steps": ["Write the code", "Review the code", "You decide", "Merge the code"], "current_step": 3, "recommended_option": 1, "option_effects": ["The Factory goes on with: a.", "The Factory goes on with: b."]}
 JSON
 echo "exit=$?" > "$RUN_DIR/evidence/tc-21202-user-exit.txt"
 cat "$RUN_DIR/evidence/tc-21202-user.json" "$RUN_DIR/evidence/tc-21202-user-exit.txt"

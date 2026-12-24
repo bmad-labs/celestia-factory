@@ -32,7 +32,7 @@ comment into it. GitHub, the keychain and the product repo are never touched.
 . "$RUN_DIR/env.sh"
 python3 "$RUN_DIR/write-session.py" delivery-manager delivery-manager "Domain Keeper" >/dev/null
 celestia escalation open <<'JSON' > "$RUN_DIR/evidence/tc-21301-open.json"
-{"request_id": "delivery-manager:escalation:uat:watch", "escalation_kind": "decision", "question": "Should a locked account unlock by itself after 15 minutes?", "context": "The Lab built a timer.", "options": ["Unlock after 15 minutes", "Admin unlocks only"], "recommendation": "Unlock after 15 minutes", "default": "The Story waits", "default_safe": false}
+{"request_id": "delivery-manager:escalation:uat:watch", "escalation_kind": "decision", "question": "Should a locked account unlock by itself after 15 minutes?", "context": "The Lab built a timer.", "options": ["Unlock after 15 minutes", "Admin unlocks only"], "recommendation": "Unlock after 15 minutes", "default": "The Story waits", "default_safe": false, "work": "The Factory builds the sign-in page of the shop.", "steps": ["Write the code", "Review the code", "You decide", "Merge the code"], "current_step": 3, "recommended_option": 1, "option_effects": ["The Factory goes on with: Unlock after 15 minutes.", "The Factory goes on with: Admin unlocks only."]}
 JSON
 cat "$RUN_DIR/evidence/tc-21301-open.json"
 # The opener must be a live idle session for the wake to ring its bell; a bare `sleep` stands in for it.

@@ -4,6 +4,7 @@ from celestia.modules.auth.usecases.fakes import FakeAuth
 from celestia.modules.control.commands.pause_factory_command import PauseFactoryCommand
 from celestia.modules.control.usecases.fakes import FakeBus, FakeConfig, FakeHealth, FakeSnapshots
 from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
+from celestia.modules.help.usecases.fakes import escalation_body, machine_words
 from celestia.modules.metering.models.requests.handle_rate_limit_request import HandleRateLimitRequest
 from celestia.modules.metering.usecases.fakes import FakeMeters
 from celestia.modules.metering.usecases.handle_rate_limit_usecase import (
@@ -210,6 +211,9 @@ def test_should_pause_and_escalate_when_session_626137ce_fails_authentication_an
     assert escalation.options == (LOGIN_OPTION, LOGIN_KEEP)
     assert escalation.recommendation == LOGIN_RECOMMENDATION
     assert escalation.default == LOGIN_DEFAULT
+    body = escalation_body(escalation, datetime(2026, 11, 2, 9, 0, tzinfo=UTC))
+    assert machine_words(body) == []
+    assert "authentication_failed" not in body.partition("<details>")[0]
     assert escalation.default_safe is True
     assert health.added == ["claude-login"]
     assert result.guard == "normal"

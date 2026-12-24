@@ -22,15 +22,21 @@
 | `agent` | string (writerId) | Yes | The writer: the caller's fixed id, bound by its process tree (AD-2), or runner. Never taken from command input |
 | `kind` | string | Yes | Record kind; the code in the canon Record catalog |
 | `request_id` | string (requestId) | Yes | Idempotency key. A second write with the same key and the same fields returns the first record |
-| **P_ESCALATION_OPENED** |  |  | A structured question to the User, as a GitHub issue assigned to the User (FR-17). Two `escalation.opened` records may share one `issue`: when a Silver PR is graded again at a new SHA, the runner posts the new question on the same issue and closes the earlier record with `escalation.closed` outcome `superseded by <sha12>`. The issue stays open until the PR merges or closes |
+| **P_ESCALATION_OPENED** |  |  | A structured question to the User, as a GitHub issue assigned to the User (FR-17). Two `escalation.opened` records may share one `issue`: when a Silver PR is graded again at a new SHA, the runner posts the new question on the same issue and closes the earlier record with `escalation.closed` outcome `superseded by <sha12>`. The issue stays open until the PR merges or closes. A record written before the shared layout has no `work`, `steps`, `current_step`, `option_effects` or `recommended_option`; a reader accepts it without them |
 | `issue` | integer (issueNumber) | Yes | GitHub issue number |
+| `work` | string (text) | No | What the Factory was doing, from zero, in plain words. The User reads it first |
 | `question` | string | Yes | Plain-words question |
-| `context` | string (text) | Yes | Short context; code quoted inline (FR-20) |
+| `context` | string (text) | Yes | The problem in plain words; code quoted inline (FR-20) |
+| `steps` | array of string | No | Short plain step labels in order. The runner draws the picture from them; send no Mermaid text |
+| `current_step` | integer | No | The number in `steps`, from 1, where the work is now |
 | `options` | array of string | Yes |  |
-| `recommendation` | string | Yes |  |
+| `option_effects` | array of string | No | What happens after each reply, one per option, in the order of `options` |
+| `recommended_option` | integer | No | The number in `options`, from 1, that you recommend |
+| `recommendation` | string | Yes | The reason for the recommended reply |
 | `default` | string | Yes | What the Factory does if the deadline passes |
 | `default_safe` | boolean | Yes | Only a safe default is used after the deadline |
 | `deadline` | string (date) | Yes | 24 h after opening unless stated |
+| `details` | string (text) | No | Ids, SHAs and raw facts for the collapsed `Technical details` block; the only field that may hold them |
 | `story_id` | string (storyId) | No | Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6) |
 | `pr` | integer (prNumber) | No | The PR the Escalation is about: the Silver PR, or the Story PR for a rescue |
 | `sha` | string (sha) | No | The graded SHA the Escalation is about: the Silver SHA, or the Story PR head for a rescue |

@@ -5,6 +5,10 @@ from celestia.shared.domain.enums.role import SHARED_ROLES
 HELP_STEP_TIME_LIMIT = timedelta(minutes=5)
 ESCALATION_DEFAULT_DEADLINE = timedelta(hours=24)
 DISAGREEMENT_EXCHANGE_CAP = 10
+# An Agent may do the work first and ack its inbox item last. Measured: a push came 57 s before the ack, and
+# the User was asked about finished work. Two minutes cover that case twice; a longer window would also
+# settle an item with older work that has nothing to do with it.
+OUTCOME_BEFORE_ACK_WINDOW = timedelta(minutes=2)
 REVIEW_CYCLE_CAP = 5
 # After the loop cap a Story gets one replan, then a rescue.
 LAB_LOOP_CAP = 3

@@ -1,12 +1,18 @@
 """Test fakes for the help use cases: the records, the clocks, and the outside calls an Escalation makes."""
 
+import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
+from celestia.modules.help.commands.handlers.open_escalation_handler import OpenEscalationHandler
+from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
+from celestia.modules.help.usecases.open_escalation_usecase import OpenEscalationUseCase
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
+from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.types.awake_duration import AwakeDuration
 from celestia.shared.domain.types.github_objects import Comment, Issue, NewIssue
+from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 
 ISSUE = Issue(57, "https://github.com/acme/shop/issues/57")
@@ -96,6 +102,36 @@ class FakeConfig:
 
     def load(self):
         return SimpleNamespace(factory=SimpleNamespace(user_github_login=self.login))
+
+
+_HIDDEN_PARTS = re.compile(r"<!--.*?-->|<details>.*?</details>|```diff\n.*?\n```", re.DOTALL)
+_MACHINE_WORDS = re.compile(
+    r"\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b"
+    r"|\b(?=[a-f]*[0-9])(?=[0-9]*[a-f])[0-9a-f]{7,40}\b"
+    r"|\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}"
+    r"|\blab-\d+(?:-dev|-validator)?\b"
+    r"|\b(?:delivery-manager|review-lead|operations-director)\b"
+)
+
+
+def machine_words(body: str) -> list[str]:
+    """Every id, SHA, UTC time and Agent id a reader sees: outside `Technical details` and quoted code."""
+    return _MACHINE_WORDS.findall(_HIDDEN_PARTS.sub("", body))
+
+
+def escalation_body(command: OpenEscalationCommand, now: datetime) -> str:
+    """The issue body the runner's command leads to, through the real handler and use case."""
+    github = FakeGitHub()
+    records = SimpleNamespace(
+        find_by_request_id=lambda path, request_id: None, append=lambda path, record: record
+    )
+    session = make_session(command.agent_id, command.role, "sid", 1, display_name="Nahida")
+    usecase = OpenEscalationUseCase(
+        github, records, FakeSessions((session,)), FakeConfig(), GitHubRepo("acme", "shop"), lambda: now
+    )
+    OpenEscalationHandler(usecase).execute(command)
+    [issue] = github.opened
+    return issue.body
 
 
 def repository(factory_root, now: datetime) -> JsonlRecordRepository:

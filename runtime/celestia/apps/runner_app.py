@@ -706,6 +706,7 @@ def build_runner(
         outside.git,
         home.gate,
         repo.slug,
+        merge_plan,
         layout=layout,
     )
     run_health_digest = RunHealthDigestUseCase(

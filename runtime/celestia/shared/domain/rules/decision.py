@@ -23,10 +23,16 @@ PLAN_SUBJECTS = ("split", "new-epic")
 SILVER_SUBJECT = "silver-pr"
 
 
-def copy_text(question: str, user_words: str, where: str) -> str:
-    """The copy posted on the issue or PR: the User's own words first, so a wrong record is easy to see."""
+def copy_text(question: str, user_words: str, where: str, chosen: str | None = None) -> str:
+    """The copy posted on the issue or PR: the User's own words first, so a wrong record is easy to see.
+
+    `chosen` is the reply a bare number names: "2" alone would not show the User what was recorded.
+    """
     quoted = "\n".join(f"> {line}" for line in user_words.strip().splitlines())
-    return "\n".join([COPY_TITLE, "", quoted, "", f"**Question:** {question}", "", f"{COPY_WHERE}{where}"])
+    meaning = [f"**This means:** {chosen}", ""] if chosen else []
+    return "\n".join(
+        [COPY_TITLE, "", quoted, "", *meaning, f"**Question:** {question}", "", f"{COPY_WHERE}{where}"]
+    )
 
 
 def decision_fields(

@@ -59,12 +59,12 @@ from celestia.shared.domain.rules.silver_review import escalation_context, revie
 names = open(sys.argv[1]).read().split(",")
 flags = [RiskFlag("unplanned-dependency", "uv.lock", n.strip(), None) for n in names]
 quotes = {"uv.lock": "@@ -0,0 +1,662 @@\n+version = 1\n+revision = 5"}
-open(sys.argv[2], "w").write(escalation_context(137, "71982beecf80" + "0" * 28, flags, quotes))
+open(sys.argv[2], "w").write(escalation_context(flags, quotes))
 open(sys.argv[3], "w").write(review_comment(137, flags, quotes))
 ' "ast-serialize 0.13.1,chardet 7.7.0,click 8.5.1,colorama 0.4.6,coverage 7.18.0,grimp 3.20,iniconfig 2.3.1,jinja2 3.1.6,librt 0.17.0,markdown-it-py 4.3.0,markupsafe 3.0.4,mdurl 0.1.2,mypy-extensions 1.2.0,packaging 26.4,pathspec 1.1.1,pluggy 1.7.0,pygments 2.21.0,rich 15.0.0,todo 0.1.0,typing-extensions 4.16.0" \
   "$RUN_DIR/evidence/s1-context.md" "$RUN_DIR/evidence/s1-comment.md"
 grep -c '@@ -0,0 +1,662 @@' "$RUN_DIR/evidence/s1-context.md" "$RUN_DIR/evidence/s1-comment.md" > "$RUN_DIR/evidence/s1-quote-count.txt"
-grep -c '^[0-9]*\. `unplanned-dependency`' "$RUN_DIR/evidence/s1-context.md" > "$RUN_DIR/evidence/s1-flag-lines.txt"
+grep -c '^[0-9]*\. `uv.lock`: a new package' "$RUN_DIR/evidence/s1-context.md" > "$RUN_DIR/evidence/s1-flag-lines.txt"
 wc -c < "$RUN_DIR/evidence/s1-context.md" > "$RUN_DIR/evidence/s1-size.txt"
 ```
 

@@ -2,9 +2,10 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from celestia.modules.github_writes.models.requests.agent_call import bound_caller
+from celestia.modules.github_writes.models.requests.agent_call import bound_caller, user_text
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.review_verdict import APPROVE, SEND_BACK, Finding
+from celestia.shared.domain.rules.user_message import raw_id_problem
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -31,6 +32,7 @@ class SubmitVerdictRequest:
     @classmethod
     def from_params(cls, params: dict[str, Any], caller: Caller) -> SubmitVerdictRequest:
         call = bound_caller(caller)
+        _named(params, "summary")
         return cls(
             agent_id=call.agent_id,
             role=call.role,
@@ -39,7 +41,7 @@ class SubmitVerdictRequest:
             pr=_count(params.get("pr")),
             sha=_commit(params.get("sha")),
             verdict=_verdict(params.get("verdict")),
-            summary=_named(params, "summary"),
+            summary=user_text(params, "summary"),
             findings=_findings(params.get("findings")),
         )
 
@@ -127,10 +129,18 @@ def _cited(value: Any, number: int) -> str:
     """The citation is checked for its words by the rule; the call needs it to be a string at all."""
     if not isinstance(value, str):
         raise FactoryError(ErrorCode.INPUT_INVALID, f"cites: finding {number} names no citation")
-    return value
+    return _shown(value, "cites", number)
 
 
 def _said(value: Any, number: int) -> str:
     if not isinstance(value, str) or not value:
         raise FactoryError(ErrorCode.INPUT_INVALID, f"text: finding {number} says nothing")
+    return _shown(value, "text", number)
+
+
+def _shown(value: str, name: str, number: int) -> str:
+    """A finding's words as the User reads them on the PR, with no raw record id."""
+    problem = raw_id_problem(value)
+    if problem is not None:
+        raise FactoryError(ErrorCode.INPUT_INVALID, f"{name}: finding {number}: {problem}")
     return value

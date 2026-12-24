@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "P_ESCALATION_OPENED.schema.json",
   "title": "P_ESCALATION_OPENED",
-  "description": "A structured question to the User, as a GitHub issue assigned to the User (FR-17). Two `escalation.opened` records may share one `issue`: when a Silver PR is graded again at a new SHA, the runner posts the new question on the same issue and closes the earlier record with `escalation.closed` outcome `superseded by <sha12>`. The issue stays open until the PR merges or closes",
+  "description": "A structured question to the User, as a GitHub issue assigned to the User (FR-17). Two `escalation.opened` records may share one `issue`: when a Silver PR is graded again at a new SHA, the runner posts the new question on the same issue and closes the earlier record with `escalation.closed` outcome `superseded by <sha12>`. The issue stays open until the PR merges or closes. A record written before the shared layout has no `work`, `steps`, `current_step`, `option_effects` or `recommended_option`; a reader accepts it without them",
   "type": "object",
   "required": [
     "issue",
@@ -19,6 +19,10 @@
     "issue": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/issueNumber"
     },
+    "work": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/text",
+      "description": "What the Factory was doing, from zero, in plain words. The User reads it first"
+    },
     "question": {
       "type": "string",
       "minLength": 1,
@@ -27,7 +31,24 @@
     },
     "context": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/text",
-      "description": "Short context; code quoted inline (FR-20)"
+      "description": "The problem in plain words; code quoted inline (FR-20)"
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+      },
+      "minItems": 2,
+      "maxItems": 6,
+      "description": "Short plain step labels in order. The runner draws the picture from them; send no Mermaid text"
+    },
+    "current_step": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 6,
+      "description": "The number in `steps`, from 1, where the work is now"
     },
     "options": {
       "type": "array",
@@ -37,9 +58,24 @@
       },
       "minItems": 2
     },
+    "option_effects": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 2,
+      "description": "What happens after each reply, one per option, in the order of `options`"
+    },
+    "recommended_option": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The number in `options`, from 1, that you recommend"
+    },
     "recommendation": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "description": "The reason for the recommended reply"
     },
     "default": {
       "type": "string",
@@ -53,6 +89,10 @@
     "deadline": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/date",
       "description": "24 h after opening unless stated"
+    },
+    "details": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/text",
+      "description": "Ids, SHAs and raw facts for the collapsed `Technical details` block; the only field that may hold them"
     },
     "story_id": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId"

@@ -37,6 +37,11 @@ PARAMS = {
     "default_safe": False,
     "story_id": "1-2",
     "pr": 42,
+    "work": "The Factory builds the sign-in page of your shop.",
+    "steps": ["Write the code", "Review the code", "You decide", "Merge the code"],
+    "current_step": 3,
+    "option_effects": ["A locked user can sign in again after 15 minutes.", "A locked user must ask you."],
+    "recommended_option": 1,
 }
 
 
@@ -68,7 +73,7 @@ def test_should_open_one_issue_for_the_user_when_the_dm_asks(tmp_path):
     assert issue.title == PARAMS["question"]
     assert issue.labels == ("factory:escalation",)
     assert issue.assignee == "phanes"
-    assert issue.body.startswith("**[Nahida · Delivery Manager]**\n\n**What happened**")
+    assert issue.body.startswith("**[Nahida · Delivery Manager]**\n\n**What the Factory was doing**")
     assert "<!-- factory-agent=delivery-manager; key=escalation:delivery-manager:" in issue.body
     assert result.to_data() == {
         "escalation_id": escalations_from(records.records(ESCALATION_LOG))[0].id,
@@ -277,3 +282,114 @@ def test_should_refuse_a_reused_request_id_when_the_question_changed(tmp_path):
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.REQUEST_ID_REUSED
+
+
+@pytest.mark.parametrize("name", ["work", "steps", "current_step", "option_effects", "recommended_option"])
+def test_should_name_the_missing_field_when_an_agent_leaves_one_out(name):
+    # Arrange
+    params = {key: value for key, value in PARAMS.items() if key != name}
+
+    # Act
+    act = lambda: OpenEscalationRequest.from_params(params, DM)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert raised.value.message.startswith(f"{name}: ")
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("option_effects", ["Only one effect."]), ("current_step", 5), ("recommended_option", 3)],
+)
+def test_should_name_the_field_when_it_does_not_fit_the_steps_or_the_options(name, value):
+    # Arrange
+    params = {**PARAMS, name: value}
+
+    # Act
+    act = lambda: OpenEscalationRequest.from_params(params, DM)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.message.startswith(f"{name}: ")
+
+
+@pytest.mark.parametrize(
+    ("name", "wrap"),
+    [
+        ("work", str),
+        ("question", str),
+        ("context", str),
+        ("recommendation", str),
+        ("default", str),
+        ("steps", lambda text: [text, "Go on"]),
+        ("options", lambda text: [text, "Wait"]),
+        ("option_effects", lambda text: [text, "Wait"]),
+    ],
+)
+def test_should_refuse_a_raw_record_id_when_a_user_text_holds_one(name, wrap):
+    # Arrange
+    record_id = "01a24939-546a-76a7-8299-9057865b81a1"
+    params = {**PARAMS, "current_step": 1, name: wrap(f"See {record_id}")}
+
+    # Act
+    act = lambda: OpenEscalationRequest.from_params(params, DM)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert raised.value.message.startswith(f"{name}: ")
+    assert record_id in raised.value.message
+    assert "describe the thing in words" in raised.value.message
+
+
+def test_should_show_a_record_id_only_in_the_technical_details_when_the_details_hold_one(tmp_path):
+    # Arrange
+    record_id = "01a24939-546a-76a7-8299-9057865b81a1"
+    github = FakeGitHub()
+    target = _target(repository(tmp_path, NOW), github)
+    request = OpenEscalationRequest.from_params({**PARAMS, "details": f"- Record: `{record_id}`"}, DM)
+
+    # Act
+    target.execute(request)
+
+    # Assert
+    before, _, block = github.opened[0].body.partition("<details>")
+    assert record_id in block
+    assert "- Asked by: `delivery-manager`" in block
+    assert record_id not in before
+
+
+def test_should_return_the_first_answer_when_the_runner_words_the_same_ask_differently(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    github = FakeGitHub()
+    target = _target(records, github)
+    first = replace(
+        OpenEscalationRequest.from_params(PARAMS, DM), agent_id="runner", request_id="runner:sync-staging:a:b"
+    )
+    answer = target.execute(first)
+
+    # Act
+    again = target.execute(replace(first, question="New words from a new release?"))
+
+    # Assert
+    assert again.to_data() == answer.to_data()
+    assert len(github.opened) == 1
+
+
+def test_should_keep_every_later_part_readable_when_the_work_and_the_context_leave_a_fence_open(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    params = {**PARAMS, "work": "```\nwork", "context": "```py\ncontext"}
+
+    # Act
+    _target(repository(tmp_path, NOW), github).execute(OpenEscalationRequest.from_params(params, DM))
+
+    # Assert
+    [issue] = github.opened
+    assert "```\nwork\n```\n" in issue.body
+    assert "```py\ncontext\n```\n" in issue.body

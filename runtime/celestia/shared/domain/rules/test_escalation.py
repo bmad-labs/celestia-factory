@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -114,7 +115,44 @@ def test_should_cut_the_issue_title_when_the_question_is_longer_than_the_limit()
     assert title.endswith(ELLIPSIS)
 
 
-def test_should_put_what_happened_first_and_quote_the_code_when_the_body_is_written():
+def test_should_follow_the_shared_order_when_the_ask_has_every_field():
+    # Arrange
+    target = replace(
+        ASK,
+        work="The Factory builds the sign-in page.",
+        steps=("Write the code", "You decide", "Merge the code"),
+        current_step=2,
+        option_effects=("A locked user waits.", "A locked user asks you."),
+        recommended_option=1,
+        details="- Record: `r-1`",
+    )
+
+    # Act
+    body = target.body({"Asked by": "delivery-manager"})
+
+    # Assert
+    parts = [
+        "**What the Factory was doing**",
+        "**The problem**",
+        "```mermaid",
+        "**The question**",
+        "| Reply | Your choice | What happens |",
+        "**Why we recommend reply 1**",
+        "**If you do not answer**",
+        "<details>",
+    ]
+    places = [body.index(part) for part in parts]
+    assert places == sorted(places)
+    assert "```py\nif attempts >= 5: lock_until = now + delta\n```" in body
+    visible, _, block = body.partition("<details>")
+    assert "2026-11-03T09:00:00Z" in block
+    assert "2026-11-03T09:00:00Z" not in visible
+    assert "the time on your Mac" in visible
+    assert "- Asked by: `delivery-manager`" in block
+    assert "- Record: `r-1`" in block
+
+
+def test_should_render_an_older_ask_when_it_has_none_of_the_layout_fields():
     # Arrange
     target = ASK
 
@@ -122,13 +160,32 @@ def test_should_put_what_happened_first_and_quote_the_code_when_the_body_is_writ
     body = target.body()
 
     # Assert
-    assert body.startswith("**What happened**\n\nPR 42 failed review 5 times.")
-    assert "```py\nif attempts >= 5: lock_until = now + delta\n```" in body
-    assert body.index("**What I need**") < body.index("**Options**")
-    assert body.index("**Options**") < body.index("**Recommendation**")
-    assert "- Unlock after 15 minutes\n- Admin unlocks only" in body
-    assert "**Default if you do not answer by 2026-11-03T09:00:00Z**" in body
-    assert "Story 1-2 waits; other Stories go on (not safe: the work waits for you)" in body
+    assert body.startswith("**The problem**\n\nPR 42 failed review 5 times.")
+    assert "1. Unlock after 15 minutes\n2. Admin unlocks only" in body
+    assert "```mermaid" not in body
+    assert "so the work waits for your answer" in body
+
+
+def test_should_read_the_layout_fields_back_when_the_record_holds_them():
+    # Arrange
+    ask = replace(
+        ASK,
+        work="The Factory builds.",
+        steps=("Build", "Merge"),
+        current_step=1,
+        option_effects=("One.", "Two."),
+        recommended_option=2,
+        details="- Record: `r-1`",
+    )
+    record = opened_record(ask, "delivery-manager", "dm:escalation:9", 57, NOW, "rescue", {})
+
+    # Act
+    [target] = escalations_from([record])
+
+    # Assert
+    assert (target.work, target.steps, target.current_step) == (ask.work, ask.steps, ask.current_step)
+    assert (target.option_effects, target.recommended_option) == (ask.option_effects, 2)
+    assert target.details == ask.details
 
 
 def test_should_call_a_safe_default_safe_when_the_body_is_written():
@@ -147,7 +204,7 @@ def test_should_call_a_safe_default_safe_when_the_body_is_written():
     body = ask.body()
 
     # Assert
-    assert "Wait for tomorrow (safe: the Factory uses it)" in body
+    assert "After that: Wait for tomorrow\n\nThis is safe, so the Factory does it without you." in body
 
 
 @pytest.mark.parametrize(

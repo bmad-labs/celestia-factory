@@ -29,7 +29,7 @@ the same cursor"); `02-factory-records/inbox.item.md` (a repeated request id ret
 . "$RUN_DIR/env.sh"
 python3 "$RUN_DIR/write-session.py" delivery-manager delivery-manager "Domain Keeper" >/dev/null
 celestia escalation open <<'JSON' > "$RUN_DIR/evidence/tc-21302-open.json"
-{"request_id": "delivery-manager:escalation:uat:lost-loop", "escalation_kind": "decision", "question": "Should the Factory retry the upload three times?", "context": "The Lab retries once today.", "options": ["Three retries", "One retry"], "recommendation": "Three retries", "default": "One retry", "default_safe": true}
+{"request_id": "delivery-manager:escalation:uat:lost-loop", "escalation_kind": "decision", "question": "Should the Factory retry the upload three times?", "context": "The Lab retries once today.", "options": ["Three retries", "One retry"], "recommendation": "Three retries", "default": "One retry", "default_safe": true, "work": "The Factory builds the sign-in page of the shop.", "steps": ["Write the code", "Review the code", "You decide", "Merge the code"], "current_step": 3, "recommended_option": 1, "option_effects": ["The Factory goes on with: Three retries.", "The Factory goes on with: One retry."]}
 JSON
 cat "$RUN_DIR/evidence/tc-21302-open.json"
 sleep 900 >/dev/null 2>&1 &

@@ -42,7 +42,7 @@ def _prose(text: str) -> str:
         "code quoted inline",
         "at least two options",
         "your recommendation",
-        "the Story waits; other Stories go on",
+        "This piece of work waits. Other work goes on.",
         "`default_safe: false`",
     ],
 )

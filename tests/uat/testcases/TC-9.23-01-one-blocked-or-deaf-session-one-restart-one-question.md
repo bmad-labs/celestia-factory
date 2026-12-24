@@ -127,16 +127,16 @@ reason; the unit tests of AC 2 stand.
 
 **Given** `rering_cap = 1`, so the limit is reached at the second stuck state  
 **When** the Operations Director is blocked again as in scenario 2, with three items unacted in its inbox  
-**Then** one `factory:escalation` issue opens for the OD, names all three overdue rows and the cause `blocked-session`  
+**Then** one `factory:escalation` issue opens for the OD, names all three overdue rows and the cause `blocked-session` in `Technical details`  
 **And** the User's answer on that issue reaches the OD as one `user-reply` item that names the issue  
 
 ```bash
 OD="$(name_of operations-director)"
 say "$OD" "TC-9.23-01 (operator test step): add the line '<!-- TC-9.23-01 b -->' at the end of .claude/skills/factory-dev/SKILL.md in your worktree with the Edit tool."
 "$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 2400 20 -- \
-  sh -c "jq -e 'select(.kind==\"escalation.opened\" and ((.question // \"\") + (.context // \"\") | test(\"blocked-session\")))' '$FACTORY/escalations.jsonl' >/dev/null"
+  sh -c "jq -e 'select(.kind==\"escalation.opened\" and ((.question // \"\") + (.context // \"\") + (.details // \"\") | test(\"blocked-session\")))' '$FACTORY/escalations.jsonl' >/dev/null"
 jq -c 'select(.kind=="escalation.opened")' "$FACTORY/escalations.jsonl" | tail -5 > "$RUN_DIR/evidence/s4-escalations.jsonl"
-ISSUE="$(jq -r 'select((.question // "") + (.context // "") | test("blocked-session")) | .issue' "$RUN_DIR/evidence/s4-escalations.jsonl" | tail -1)"
+ISSUE="$(jq -r 'select((.question // "") + (.context // "") + (.details // "") | test("blocked-session")) | .issue' "$RUN_DIR/evidence/s4-escalations.jsonl" | tail -1)"
 gh issue view "$ISSUE" -R "$PRODUCT_REPO" --json title,body > "$RUN_DIR/evidence/s4-issue.json"
 gh issue comment "$ISSUE" -R "$PRODUCT_REPO" --body "TC-9.23-01: keep ringing." > /dev/null
 "$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 600 15 -- \

@@ -134,6 +134,10 @@ from celestia.shared.domain.rules.risk_flags import (
     risk_flags,
 )
 from celestia.shared.domain.rules.setup_worktree import load_worktrees, setup_branches
+from celestia.shared.domain.rules.silver_review import CURRENT_STEP as SILVER_CURRENT_STEP
+from celestia.shared.domain.rules.silver_review import EFFECTS as SILVER_EFFECTS
+from celestia.shared.domain.rules.silver_review import OPTIONS as SILVER_OPTIONS
+from celestia.shared.domain.rules.silver_review import STEPS as SILVER_STEPS
 from celestia.shared.domain.rules.silver_review import (
     escalation_context,
     quoted,
@@ -651,21 +655,39 @@ class ExecuteRequestUseCase:
                     f"runner:grade-escalation:{request.pr}:{short}" + (f":{generation}" if generation else "")
                 ),
                 escalation_kind=EscalationKind.SILVER_REVIEW,
-                question=f"Approve merging PR {request.pr}? It is Silver.",
-                context=escalation_context(request.pr, request.sha, grade.risk_flags, quotes),
-                options=("Approve the merge", "Send it back to the Lab"),
+                question=f"May the Factory merge pull request #{request.pr}?",
+                context=escalation_context(grade.risk_flags, quotes),
+                options=SILVER_OPTIONS,
                 recommendation=(
-                    "Read each flag's code and its next step; approve only when every answer is acceptable."
+                    "The automatic checks passed and the reviewer approved the code. Send reply 1 if you "
+                    "want each change above, and reply 2 if one of them is wrong."
                 ),
-                default="The PR waits; no merge runs.",
+                default="The pull request waits, and nothing is merged.",
                 default_safe=True,
                 story_id=request.story_id,
                 pr=request.pr,
                 sha=request.sha,
                 issue=latest.issue if latest is not None else None,
+                work=self._silver_work(request),
+                steps=SILVER_STEPS,
+                current_step=SILVER_CURRENT_STEP,
+                option_effects=SILVER_EFFECTS,
+                recommended_option=1,
             )
         )
         self._close_superseded(earlier, short, now)
+
+    def _silver_work(self, request: ExecuteRequestRequest) -> str:
+        """What the pull request is for: the Story's title when the plan reads, else general words."""
+        try:
+            piece = f"“{self._plan.story(request.story_id).title}”"
+        except (FactoryError, OSError, ValueError) as error:
+            logger.warning("Story %s: its title did not read: %r", request.story_id, error)
+            piece = "one piece of your product"
+        return (
+            f"The Factory built {piece}. The code is in pull request #{request.pr}. The next step is to merge "
+            "it into `staging`, the shared branch where you can try finished work."
+        )
 
     def _reopen_silver(self, pr: int, sha: str, now: datetime) -> None:
         """Ask again at a SHA whose Silver question was superseded, on the same issue (AC 2).
@@ -710,6 +732,12 @@ class ExecuteRequestUseCase:
                 pr=pr,
                 sha=sha,
                 issue=issue,
+                work=previous.work,
+                steps=previous.steps,
+                current_step=previous.current_step,
+                option_effects=previous.option_effects,
+                recommended_option=previous.recommended_option,
+                details=previous.details,
             )
         )
         self._close_superseded(

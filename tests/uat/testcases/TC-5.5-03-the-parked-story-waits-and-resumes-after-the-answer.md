@@ -113,7 +113,7 @@ python3 "$HARNESS/write-session.py" delivery-manager delivery-manager "Nahida" \
   > "$RUN_DIR/evidence/tc-5503-session.txt" 2>&1
 cat "$RUN_DIR/evidence/tc-5503-session.txt"
 celestia escalation open <<'JSON' > "$RUN_DIR/evidence/tc-5503-open.json" 2>&1
-{"request_id": "delivery-manager:escalation:5-5:rescue", "escalation_kind": "rescue", "question": "Should a locked account unlock by itself after 15 minutes, or only by an admin?", "context": "PR 55 failed review 5 times. The Review Lead reads PRD FR-12 as admin-only; the Lab built a timer.", "options": ["Unlock after 15 minutes", "Admin unlocks only"], "recommendation": "Unlock after 15 minutes", "default": "Story 5-5 waits; other Stories go on", "default_safe": false, "story_id": "5-5", "pr": 55}
+{"request_id": "delivery-manager:escalation:5-5:rescue", "escalation_kind": "rescue", "question": "Should a locked account unlock by itself after 15 minutes, or only by an admin?", "context": "PR 55 failed review 5 times. The Review Lead reads PRD FR-12 as admin-only; the Lab built a timer.", "options": ["Unlock after 15 minutes", "Admin unlocks only"], "recommendation": "Unlock after 15 minutes", "default": "Story 5-5 waits; other Stories go on", "default_safe": false, "story_id": "5-5", "pr": 55, "work": "The Factory builds the sign-in page of the shop.", "steps": ["Write the code", "Review the code", "You decide", "Merge the code"], "current_step": 3, "recommended_option": 1, "option_effects": ["The Factory goes on with: Unlock after 15 minutes.", "The Factory goes on with: Admin unlocks only."]}
 JSON
 cat "$RUN_DIR/evidence/tc-5503-open.json"
 python3 - "$FACTORY/escalations.jsonl" > "$RUN_DIR/evidence/tc-5503-record-shape.txt" <<'PY'

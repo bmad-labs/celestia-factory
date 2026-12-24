@@ -14,6 +14,13 @@ from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.escalation_kind import EscalationKind
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.user_message import (
+    closed_fence,
+    local_time,
+    picture,
+    reply_table,
+    technical_details,
+)
 from celestia.shared.domain.types.github_repo import GitHubRepo
 
 ESCALATION_LOG = "escalations.jsonl"
@@ -39,7 +46,11 @@ ESCALATION_ROLES = frozenset({Role.DELIVERY_MANAGER, Role.REVIEW_LEAD, Role.OPER
 
 @dataclass(frozen=True)
 class EscalationAsk:
-    """The one question an Escalation asks, with the deadline the issue and the record show."""
+    """The one question an Escalation asks, with the deadline the issue and the record show.
+
+    `context` is the problem and `recommendation` the reason for the recommended reply. The fields after
+    `deadline` are absent only for a record written before the shared layout.
+    """
 
     question: str
     context: str
@@ -48,6 +59,12 @@ class EscalationAsk:
     default: str
     default_safe: bool
     deadline: datetime
+    work: str | None = None
+    steps: tuple[str, ...] = ()
+    current_step: int | None = None
+    option_effects: tuple[str, ...] = ()
+    recommended_option: int | None = None
+    details: str | None = None
 
     def title(self) -> str:
         """The issue title: the question on one line, cut to `QUESTION_TITLE_LIMIT` characters."""
@@ -56,14 +73,42 @@ class EscalationAsk:
             return line
         return line[: QUESTION_TITLE_LIMIT - len(ELLIPSIS)].rstrip() + ELLIPSIS
 
-    def body(self) -> str:
-        """The issue body in the order FR-20 asks: what happened, what is needed, the recommendation."""
-        lines = ["**What happened**", "", self.context.strip(), "", "**What I need**", "", self.question]
-        lines += ["", "**Options**", "", *(f"- {option}" for option in self.options)]
-        lines += ["", "**Recommendation**", "", self.recommendation]
-        lines += ["", f"**Default if you do not answer by {deadline_text(self.deadline)}**", ""]
-        lines += [f"{self.default} ({_safe_sentence(self.default_safe)})"]
-        return "\n".join(lines)
+    def body(self, facts: Mapping[str, object] | None = None) -> str:
+        """The issue body in the shared layout; `facts` are the ids that go in `Technical details`."""
+        parts = []
+        if self.work:
+            parts += ["**What the Factory was doing**", closed_fence(self.work.strip())]
+        parts += ["**The problem**", closed_fence(self.context.strip())]
+        if self.steps and self.current_step:
+            parts += ["**Where the work is now**", picture(self.steps, self.current_step)]
+        parts += ["**The question**", self.question, "**Your reply**", *self._replies()]
+        parts += [self._recommendation_title(), self.recommendation]
+        parts += ["**If you do not answer**", self._default_text()]
+        parts.append(
+            technical_details({**(facts or {}), "Deadline": deadline_text(self.deadline)}, self.details)
+        )
+        return "\n\n".join(parts)
+
+    def _replies(self) -> list[str]:
+        if not self.option_effects:
+            return ["\n".join(f"{number}. {option}" for number, option in enumerate(self.options, start=1))]
+        return [
+            "Answer with a comment on this issue. The number is enough, unless the table asks you for more words.",
+            reply_table(self.options, self.option_effects, self.recommended_option),
+        ]
+
+    def _recommendation_title(self) -> str:
+        if self.recommended_option is None:
+            return "**Recommendation**"
+        return f"**Why we recommend reply {self.recommended_option}**"
+
+    def _default_text(self) -> str:
+        """The default with its deadline in local time, and whether the Factory may act on it alone."""
+        if self.default_safe:
+            after = "This is safe, so the Factory does it without you."
+        else:
+            after = "The Factory does not decide this without you, so the work waits for your answer."
+        return f"You have until {local_time(self.deadline)} (the time on your Mac). After that: {self.default}\n\n{after}"
 
 
 def may_escalate(role: Role) -> bool:
@@ -147,7 +192,7 @@ def silver_escalations(records: Sequence[Record], pr: int) -> tuple[Escalation, 
 
 
 def deadline_text(moment: datetime) -> str:
-    """A deadline as the User reads it: ISO-8601 UTC, the form every record uses."""
+    """A deadline as every record holds it: ISO-8601 UTC."""
     return moment.isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
@@ -168,7 +213,15 @@ def ask_fields(ask: EscalationAsk, escalation_kind: str, links: Mapping[str, Any
         "default_safe": ask.default_safe,
         "deadline": deadline_text(ask.deadline),
     }
-    fields.update({name: value for name, value in links.items() if value is not None})
+    layout = {
+        "work": ask.work,
+        "steps": list(ask.steps) or None,
+        "current_step": ask.current_step,
+        "option_effects": list(ask.option_effects) or None,
+        "recommended_option": ask.recommended_option,
+        "details": ask.details,
+    }
+    fields.update({name: value for name, value in {**layout, **links}.items() if value is not None})
     return fields
 
 
@@ -231,9 +284,3 @@ def same_ask(
     expected.pop("deadline")
     fields.pop("deadline", None)
     return record.kind == OPENED and record.agent == agent_id and fields == expected
-
-
-def _safe_sentence(default_safe: bool) -> str:
-    if default_safe:
-        return "safe: the Factory uses it"
-    return "not safe: the work waits for you"

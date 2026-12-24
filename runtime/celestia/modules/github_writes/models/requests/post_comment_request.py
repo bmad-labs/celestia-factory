@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from celestia.modules.github_writes.models.requests.agent_call import bound_caller
+from celestia.modules.github_writes.models.requests.agent_call import bound_caller, user_text
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
@@ -36,6 +36,6 @@ class PostCommentRequest:
             request_id=str(params["request_id"]),
             target=target,
             number=int(params["number"]),
-            text=str(params["text"]),
+            text=user_text(params, "text"),
             in_reply_to=in_reply_to,
         )

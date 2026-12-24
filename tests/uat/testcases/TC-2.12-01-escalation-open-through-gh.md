@@ -42,6 +42,11 @@ request = {
     "context": "PR 42 failed review 5 times. The Lab built a timer:\n"
                f"{fence}py\nif attempts >= 5: lock_until = now + timedelta(minutes=15)\n{fence}",
     "options": ["Unlock after 15 minutes", "Admin unlocks only"],
+    "option_effects": ["A locked user can sign in again by itself.", "A locked user asks an admin."],
+    "recommended_option": 1,
+    "work": "The Factory builds the sign-in page of the shop.",
+    "steps": ["Write the code", "Review the code", "You decide", "Merge the code"],
+    "current_step": 3,
     "recommendation": "Unlock after 15 minutes",
     "default": "Story 1-2 waits; other Stories go on",
     "default_safe": False,
@@ -66,10 +71,11 @@ print("title-length:", len(argv[argv.index("--title") + 1]))
 print("labels:", [argv[i + 1] for i, word in enumerate(argv) if word == "--label"])
 print("assignee:", argv[argv.index("--assignee") + 1])
 print("header:", body.splitlines()[0])
-print("code-quoted:", body.count(chr(96) * 3) == 2
+print("code-quoted:", body.count(chr(96) * 3) == 4
       and "lock_until = now + timedelta(minutes=15)" in body)
 print("order:", [part for part in
-                 ("**What happened**", "**What I need**", "**Options**", "**Recommendation**", "**Default")
+                 ("**What the Factory was doing**", "**The problem**", "flowchart LR", "**The question**",
+                  "**Your reply**", "**Why we recommend reply 1**", "**If you do not answer**", "<details>")
                  if part in body])
 row = json.loads(open(sys.argv[2], encoding="utf-8").read().splitlines()[-1])
 print("record:", row["kind"], row["agent"], row["issue"], row["escalation_kind"], row["default_safe"])
@@ -79,7 +85,7 @@ PY
 **Then** the answer is `ok` with the issue number, its URL and a deadline  
 **And** the call is `gh issue create --title … --body-file - --label factory:escalation --assignee octocat --repo acme/uat212`, with `GH_TOKEN` set and `GH_CONFIG_DIR` in the Factory home  
 **And** the title is the plain question and its length is at most 120  
-**And** the body starts with `**[Domain Keeper · Delivery Manager]**`, quotes the timer inline in a `py` block, and holds the five sections in the order that happened, needed, options, recommendation, default  
+**And** the body starts with `**[Domain Keeper · Delivery Manager]**`, quotes the timer inline in a `py` block, and holds the eight parts in this order: work, problem, picture, question, reply table, reason, default, `Technical details`  
 **And** the record is one `escalation.opened` whose `agent` is `delivery-manager`, whose `issue` is that number, whose `default_safe` is `false`, and whose deadline is after its own time  
 
 ### TC-2.12-01 (second part): the same request id opens no second issue
@@ -114,7 +120,7 @@ cat "$RUN_DIR/evidence/tc-21201-creates.diff"
 python3 "$RUN_DIR/write-session.py" delivery-manager delivery-manager "Domain Keeper" >/dev/null
 question="$(python3 -c 'print("Should the Factory " + "x" * 279 + "?")')"
 celestia escalation open <<JSON > "$RUN_DIR/evidence/tc-21201-long.json"
-{"request_id": "delivery-manager:escalation:uat:long", "escalation_kind": "decision", "question": "$question", "context": "A long question.", "options": ["Yes", "No"], "recommendation": "Yes", "default": "No", "default_safe": true}
+{"request_id": "delivery-manager:escalation:uat:long", "escalation_kind": "decision", "question": "$question", "context": "A long question.", "options": ["Yes", "No"], "recommendation": "Yes", "default": "No", "default_safe": true, "work": "The Factory builds the sign-in page of the shop.", "steps": ["Write the code", "Review the code", "You decide", "Merge the code"], "current_step": 3, "recommended_option": 1, "option_effects": ["The Factory goes on with: Yes.", "The Factory goes on with: No."]}
 JSON
 cat "$RUN_DIR/evidence/tc-21201-long.json"
 grep '"issue", "create"' "$UAT_GH_LOG" | tail -1 > "$RUN_DIR/evidence/tc-21201-long-call.jsonl"
@@ -138,7 +144,7 @@ PY
 . "$RUN_DIR/env.sh"
 python3 "$RUN_DIR/write-session.py" delivery-manager delivery-manager "Domain Keeper" >/dev/null
 celestia escalation open <<'JSON' > "$RUN_DIR/evidence/tc-21201-reused.json"
-{"request_id": "delivery-manager:escalation:uat:rescue", "escalation_kind": "rescue", "question": "Another question?", "context": "PR 42 failed review 5 times.", "options": ["a", "b"], "recommendation": "a", "default": "a", "default_safe": true}
+{"request_id": "delivery-manager:escalation:uat:rescue", "escalation_kind": "rescue", "question": "Another question?", "context": "PR 42 failed review 5 times.", "options": ["a", "b"], "recommendation": "a", "default": "a", "default_safe": true, "work": "The Factory builds the sign-in page of the shop.", "steps": ["Write the code", "Review the code", "You decide", "Merge the code"], "current_step": 3, "recommended_option": 1, "option_effects": ["The Factory goes on with: a.", "The Factory goes on with: b."]}
 JSON
 echo "exit=$?" > "$RUN_DIR/evidence/tc-21201-reused-exit.txt"
 cat "$RUN_DIR/evidence/tc-21201-reused.json" "$RUN_DIR/evidence/tc-21201-reused-exit.txt"

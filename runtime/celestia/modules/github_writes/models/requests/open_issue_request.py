@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Any
 
-from celestia.modules.github_writes.models.requests.agent_call import bound_caller
+from celestia.modules.github_writes.models.requests.agent_call import bound_caller, user_text
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
 
@@ -25,8 +25,8 @@ class OpenIssueRequest:
             agent_id=call.agent_id,
             role=call.role,
             request_id=str(params["request_id"]),
-            title=str(params["title"]),
-            body=str(params["body"]),
+            title=user_text(params, "title"),
+            body=user_text(params, "body"),
             labels=tuple(params.get("labels", ())),
             assign_user=bool(params.get("assign_user", False)),
         )

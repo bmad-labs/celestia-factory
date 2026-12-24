@@ -49,7 +49,7 @@ from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.config.fakes import install_config, set_key
 from celestia.shared.config.toml_config_repository import TomlConfigRepository
-from celestia.shared.domain.constants.branches import READINESS_WORKTREE
+from celestia.shared.domain.constants.branches import MERGE_WORKTREE, READINESS_WORKTREE
 from celestia.shared.domain.entities.budget import Budget
 from celestia.shared.domain.entities.control import LOGIN_RESUMED
 from celestia.shared.domain.entities.fakes import SHA, make_session
@@ -504,6 +504,71 @@ def test_should_run_the_registered_obligation_sweep_without_a_wiring_error(tmp_p
     # Assert
     assert answer.to_data() == {"woken": []}
     target.executor.shutdown()
+
+
+def test_should_name_the_story_by_its_title_when_the_registered_sweep_asks_the_user(tmp_path):
+    # Arrange: the claim is two hours old and every reminder is spent, so this pass asks the User.
+    home = FactoryHome(tmp_path / "h")
+    claim_id = "01a24930-0000-7000-8000-0000000000c1"
+    key = f"run:1-2:claimed:{claim_id}"
+    plan = home.gate / MERGE_WORKTREE / DEFAULT_LAYOUT.plan_index
+    plan.parent.mkdir(parents=True)
+    plan.write_text(
+        "version: 1\nwork_units:\n  - {id: epic-1, flow: project, path: epics.md, reason: One design.}\n"
+        "stories:\n  - {id: 1-2, unit: epic-1, title: Lock the account, kind: feature, depends_on: [], "
+        "touches: [src/**], blueprint_refs: [{doc: .ai-aftifacts/planning-artifacts/prds/prd.md, anchor: login, sha256: "
+        + "a" * 64
+        + "}]}\n"
+    )
+
+    def seed(path, *entries):
+        log = home.factory_root / path
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text("".join(json.dumps(entry) + "\n" for entry in entries))
+
+    seed(
+        "runs/1-2/state.jsonl",
+        {
+            "id": claim_id,
+            "time": "2026-11-02T07:00:00.000Z",
+            "agent": "delivery-manager",
+            "kind": "run.state-changed",
+            "request_id": "dm:claim:1-2",
+            "story_id": "1-2",
+            "to": "claimed",
+            "lab_id": "lab-1",
+        },
+    )
+    seed(
+        "obligations.jsonl",
+        *(
+            {
+                "id": f"01a24930-0000-7000-8000-0000000000d{number}",
+                "time": f"2026-11-02T07:3{number}:00.000Z",
+                "agent": "runner",
+                "kind": "obligation.overdue",
+                "request_id": f"obligation:{key}:{number}",
+                "obligation": key,
+                "owner": "delivery-manager",
+                "opened_by": claim_id,
+                "deadline": "2026-11-02T07:10:00Z",
+                "action": action,
+                "attempt": attempt,
+            }
+            for number, (action, attempt) in enumerate((("rering", 1), ("rering", 2), ("health", 2)))
+        ),
+    )
+    github = FakeGitHub()
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), _outside(github=github))
+    [entry] = [entry for entry in target.timers["loop"].entries if entry.name == "clocks.sweep-obligations"]
+
+    # Act
+    entry.run()
+    target.executor.shutdown()
+
+    # Assert
+    [issue] = github.issued
+    assert "“Lock the account”" in issue.body
 
 
 def test_should_read_the_head_of_the_configured_branch_when_factory_toml_sets_main_branch(tmp_path):
@@ -1333,6 +1398,14 @@ def test_should_serve_agent_escalation_open_with_the_factory_label_when_a_sessio
         "default": "Story 1-2 waits; other Stories go on",
         "default_safe": False,
         "story_id": "1-2",
+        "work": "The Factory builds the sign-in page of your shop.",
+        "steps": ["Write the code", "Review the code", "You decide", "Merge the code"],
+        "current_step": 3,
+        "option_effects": [
+            "A locked user can sign in again after 15 minutes.",
+            "A locked user must ask you.",
+        ],
+        "recommended_option": 1,
     }
 
     # Act
@@ -1344,7 +1417,7 @@ def test_should_serve_agent_escalation_open_with_the_factory_label_when_a_sessio
     [issued] = github.issued
     assert issued.labels == ("factory:escalation",)
     assert issued.assignee == "octocat"
-    assert issued.body.startswith("**[Nahida · Delivery Manager]**\n\n**What happened**")
+    assert issued.body.startswith("**[Nahida · Delivery Manager]**\n\n**What the Factory was doing**")
     records = JsonlRecordRepository(
         home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
     )

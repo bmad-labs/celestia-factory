@@ -10,6 +10,7 @@ import pytest
 
 from celestia.shared.domain.rules.risk_flags import RiskFlag
 from celestia.shared.domain.rules.silver_review import (
+    ACTION,
     CONTEXT_QUOTE_CHARS,
     QUOTE_CHARS,
     QUOTE_LINE_CHARS,
@@ -22,6 +23,8 @@ from celestia.shared.domain.rules.silver_review import (
 
 ALWAYS = RiskFlag("always-review", "src/auth/login.py")
 DEPENDENCY = RiskFlag("unplanned-dependency", "package.json")
+# The picture of the steps is one closed fence in every comment.
+PICTURE_FENCES = 2
 FINDING = RiskFlag("breaking-api", "src/api/routes.py")
 DIFF = "".join(f"+ line {number}\n" for number in range(1, QUOTE_LINES + 3))
 # Issue #138's flags, in the order the record holds them (2026-12-08-01, J7).
@@ -58,7 +61,9 @@ def test_should_name_the_grade_and_the_pr_on_the_first_line_when_the_grade_is_si
     body = target(52, (ALWAYS,), {})
 
     # Assert
-    assert body.splitlines()[0] == "**Silver** — PR #52 needs your review."
+    assert body.splitlines()[0] == "**Pull request #52 needs your approval**"
+    assert "Silver means: all automatic checks passed" in body
+    assert 's4["You approve it<br/>(we are here)"]' in body
 
 
 def test_should_name_every_flag_with_its_path_when_three_flags_raised():
@@ -70,9 +75,9 @@ def test_should_name_every_flag_with_its_path_when_three_flags_raised():
 
     # Assert
     assert [line for line in body.splitlines() if line[:2] in ("1.", "2.", "3.")] == [
-        "1. `always-review` at `src/auth/login.py`",
-        "2. `unplanned-dependency` at `package.json`",
-        "3. `breaking-api` at `src/api/routes.py`",
+        "1. `src/auth/login.py`: you asked to see every change of this file",
+        "2. `package.json`: a new package that the plan does not name",
+        "3. `src/api/routes.py`: the reviewer left an open remark about this file",
     ]
 
 
@@ -84,7 +89,7 @@ def test_should_name_the_one_flag_and_its_quote_when_a_single_flag_raised():
     body = target(52, (ALWAYS,), {ALWAYS.path: "+ LOCKED = True"})
 
     # Assert
-    assert "1. `always-review` at `src/auth/login.py`" in body
+    assert "1. `src/auth/login.py`: you asked to see every change of this file" in body
     assert "```diff\n+ LOCKED = True\n```" in body
 
 
@@ -96,8 +101,8 @@ def test_should_keep_the_flag_line_without_a_fence_when_the_flag_names_no_path()
     body = target(52, (RiskFlag("holds-no-path", ""),), {"": "+ NO = True"})
 
     # Assert
-    assert body.splitlines()[2] == "1. `holds-no-path`"
-    assert "```" not in body
+    assert "\n1. The change needs a human look\n" in body
+    assert "```diff" not in body
 
 
 def test_should_leave_the_fence_out_when_the_diff_holds_no_added_or_removed_line():
@@ -108,7 +113,7 @@ def test_should_leave_the_fence_out_when_the_diff_holds_no_added_or_removed_line
     body = target(52, (ALWAYS,), {ALWAYS.path: ""})
 
     # Assert
-    assert "```" not in body
+    assert "```diff" not in body
 
 
 def test_should_cut_the_quote_at_the_line_limit_when_the_diff_is_longer():
@@ -160,8 +165,8 @@ def test_should_cap_the_pr_comment_when_forty_four_flags_quote_full_diffs():
 
     # Assert
     assert len(body) <= 65_000
-    assert body.splitlines()[-1].startswith("**Approve** it and I merge it as it is.")
-    assert body.count("```diff") * 2 == body.count("```")
+    assert body.endswith(ACTION)
+    assert body.count("```diff") * 2 == body.count("```") - PICTURE_FENCES
     assert re.search(r"… and \d+ more", body) is not None
 
 
@@ -178,9 +183,9 @@ def test_should_close_the_fence_and_keep_the_answer_last_when_two_thousand_flags
 
     # Assert
     assert len(body) <= 65_000
-    assert body.splitlines()[-1].startswith("**Approve** it and I merge it as it is.")
+    assert body.endswith(ACTION)
     assert body.count("```diff") == 1
-    assert body.count("```") == 2
+    assert body.count("```") == 2 + PICTURE_FENCES
     marker = re.search(r"… and (\d+) more", body)
     assert marker is not None
     assert body.index("… and") < body.index("```diff")
@@ -193,17 +198,16 @@ def test_should_cut_the_context_at_a_flag_boundary_when_thirteen_flags_overflow(
     target = escalation_context
     flags = tuple(RiskFlag("always-review", f"src/area_{index}.py") for index in range(13))
     quotes = {flag.path: "+" + "z" * QUOTE_CHARS for flag in flags}
-    sha = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
 
     # Act
-    context = target(52, sha, flags, quotes)
+    context = target(flags, quotes)
 
     # Assert
     assert len(context) <= 20_000
     assert len(context) > 19_000
     assert context.endswith("… and 1 more")
     assert context.count("```diff") * 2 == context.count("```")
-    assert "Read the area's logic" in context
+    assert "Read the changed lines" in context
 
 
 def test_should_keep_the_marker_inside_the_cap_when_the_last_block_just_fits():
@@ -213,7 +217,7 @@ def test_should_keep_the_marker_inside_the_cap_when_the_last_block_just_fits():
     quotes = {flag.path: "+" + "z" * 1392 for flag in flags}
 
     # Act
-    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, quotes)
+    context = target(flags, quotes)
 
     # Assert
     assert len(context) <= 20_000
@@ -268,7 +272,6 @@ def test_should_quote_each_flags_path_when_the_grade_names_many_flags(flag):
 def test_should_quote_each_flags_code_and_recommend_a_next_step_when_a_silver_escalation_opens():
     # Arrange
     target = escalation_context
-    sha = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
     quotes = {
         ALWAYS.path: "+ LOCKED = True",
         DEPENDENCY.path: '+ {"left-pad": "1.3.0"}',
@@ -276,17 +279,17 @@ def test_should_quote_each_flags_code_and_recommend_a_next_step_when_a_silver_es
     }
 
     # Act
-    context = target(52, sha, (ALWAYS, DEPENDENCY, FINDING), quotes)
+    context = target((ALWAYS, DEPENDENCY, FINDING), quotes)
 
     # Assert
-    assert "3f9a1c2b" in context
-    assert "1. `always-review` at `src/auth/login.py`" in context
+    assert "Silver means: all automatic checks passed" in context
+    assert "1. `src/auth/login.py`: you asked to see every change of this file" in context
     assert "+ LOCKED = True" in context
-    assert "Read the area's logic" in context
-    assert "2. `unplanned-dependency` at `package.json`" in context
+    assert "Read the changed lines" in context
+    assert "2. `package.json`: a new package that the plan does not name" in context
     assert "Read this flag's changed lines before you approve." in context
-    assert "3. `breaking-api` at `src/api/routes.py`" in context
-    assert "Check every caller" in context
+    assert "3. `src/api/routes.py`: the reviewer left an open remark" in context
+    assert "check the code that calls it" in context
     assert "Read every flag; approve only when its risk is acceptable" not in context
 
 
@@ -296,10 +299,13 @@ def test_should_name_the_migration_check_when_the_flag_is_a_breaking_schema():
     flag = RiskFlag("breaking-schema", "db/migrations/0001_add.sql")
 
     # Act
-    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", (flag,), {})
+    context = target((flag,), {})
 
     # Assert
-    assert "1. `breaking-schema` at `db/migrations/0001_add.sql`" in context
+    assert (
+        "1. `db/migrations/0001_add.sql`: the reviewer left an open remark about this change of the stored data"
+        in context
+    )
     assert "migration and every caller" in context
 
 
@@ -308,10 +314,10 @@ def test_should_leave_the_fence_out_when_the_escalation_has_no_code_for_a_flag()
     target = escalation_context
 
     # Act
-    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", (ALWAYS,), {})
+    context = target((ALWAYS,), {})
 
     # Assert
-    assert "1. `always-review` at `src/auth/login.py`" in context
+    assert "1. `src/auth/login.py`: you asked to see every change of this file" in context
     assert "```" not in context
 
 
@@ -323,7 +329,7 @@ def test_should_tell_the_user_what_they_can_do_when_the_ask_is_written():
     body = target(52, (ALWAYS,), {})
 
     # Assert
-    assert body.splitlines()[-1].startswith("**Approve** it and I merge it as it is.")
+    assert body.endswith(ACTION)
 
 
 def test_should_quote_only_the_paths_the_pr_changed_when_a_flag_names_another_path():
@@ -359,8 +365,8 @@ def test_should_leave_the_fence_out_when_the_flag_path_left_the_diff():
     body = target(52, (outside,), quotes)
 
     # Assert
-    assert "1. `always-review` at `src/payments/refund.py`" in body
-    assert "```" not in body
+    assert "1. `src/payments/refund.py`: you asked to see every change of this file" in body
+    assert "```diff" not in body
 
 
 def test_should_print_the_package_in_the_flag_line_when_the_flag_has_a_subject():
@@ -372,7 +378,7 @@ def test_should_print_the_package_in_the_flag_line_when_the_flag_has_a_subject()
     body = target(52, (flag,), {})
 
     # Assert
-    assert "1. `unplanned-dependency` at `pyproject.toml`: ruff 0.17.3" in body
+    assert "1. `pyproject.toml`: a new package that the plan does not name: ruff 0.17.3" in body
 
 
 def test_should_leave_the_flag_line_as_it_was_when_the_flag_has_no_subject():
@@ -383,7 +389,7 @@ def test_should_leave_the_flag_line_as_it_was_when_the_flag_has_no_subject():
     body = target(52, (DEPENDENCY,), {})
 
     # Assert
-    assert "1. `unplanned-dependency` at `package.json`\n" in body
+    assert "1. `package.json`: a new package that the plan does not name\n" in body
 
 
 def test_should_name_the_packages_in_the_recommendation_when_dependencies_are_unplanned():
@@ -396,7 +402,7 @@ def test_should_name_the_packages_in_the_recommendation_when_dependencies_are_un
     quotes = {"pyproject.toml": '+ ruff = "0.17.3"\n+ mypy = "1.19.0"'}
 
     # Act
-    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, quotes)
+    context = target(flags, quotes)
 
     # Assert
     assert "Approve if ruff 0.17.3 is a package you want in this product" in context
@@ -409,7 +415,7 @@ def test_should_say_the_licence_is_not_in_the_lock_file_when_the_lock_has_none()
     flag = RiskFlag("unplanned-dependency", "pyproject.toml", "ruff 0.17.3")
 
     # Act
-    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", (flag,), {})
+    context = target((flag,), {})
 
     # Assert
     assert "(licence: the lock file names no licence)" in context
@@ -422,7 +428,7 @@ def test_should_name_the_licence_in_the_recommendation_when_the_flag_has_one():
     flag = RiskFlag("unplanned-dependency", "package-lock.json", "is-even 1.0.0", "MIT")
 
     # Act
-    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", (flag,), {})
+    context = target((flag,), {})
 
     # Assert
     assert "(licence: MIT)" in context
@@ -433,10 +439,9 @@ def test_should_print_the_uv_lock_quote_once_when_issue_138_has_20_flags_on_it()
     target = escalation_context
     flags = tuple(RiskFlag("unplanned-dependency", "uv.lock", subject) for subject in ISSUE_138)
     quotes = {"uv.lock": UV_LOCK_QUOTE}
-    sha = "71982beecf80" + "0" * 28
 
     # Act
-    context = target(137, sha, flags, quotes)
+    context = target(flags, quotes)
 
     # Assert
     assert context.count("```diff") == 1
@@ -461,7 +466,7 @@ def test_should_print_each_path_quote_once_when_two_paths_hold_flags():
     assert body.count("```diff") == 2
     for quote in quotes.values():
         assert body.count(quote) == 1
-    assert [number for number in "123" if f"{number}. `" in body] == ["1", "2", "3"]
+    assert [number for number in "123" if f"\n{number}. `" in body] == ["1", "2", "3"]
 
 
 def test_should_number_the_next_step_against_the_printed_list_when_a_path_repeats_after_another():
@@ -474,12 +479,12 @@ def test_should_number_the_next_step_against_the_printed_list_when_a_path_repeat
     )
 
     # Act
-    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, {})
+    context = target(flags, {})
 
     # Assert
-    assert "**1**: Read the area's logic" in context
-    assert "**2**: Check every caller" in context
-    assert "**3**: Read the area's logic" in context
+    assert "**1**: Read the changed lines" in context
+    assert "**2**: Read the reviewer's remark" in context
+    assert "**3**: Read the changed lines" in context
 
 
 def test_should_number_every_flag_in_print_order_when_flags_are_grouped_by_path():
@@ -509,12 +514,12 @@ def test_should_read_the_later_path_when_the_first_quote_is_larger_than_the_cont
     quotes = {"src/first.py": "+" + "x" * 25_000, "src/second.py": "+ second"}
 
     # Act
-    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, quotes)
+    context = target(flags, quotes)
 
     # Assert
     assert len(context) <= 20_000
-    assert "1. `always-review` at `src/first.py`" in context
-    assert "2. `always-review` at `src/second.py`" in context
+    assert "1. `src/first.py`: you asked to see every change of this file" in context
+    assert "2. `src/second.py`: you asked to see every change of this file" in context
     assert context.count("```diff") == 2
     assert context.count("```") == 4
 
@@ -529,11 +534,11 @@ def test_should_read_the_later_path_when_a_middle_group_is_larger_than_the_conte
     quotes = {"src/a.py": "+a", "uv.lock": "+" + "z" * 1400, "tests/test_x.py": "+c"}
 
     # Act
-    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, quotes)
+    context = target(flags, quotes)
 
     # Assert
-    assert "1. `always-review` at `src/a.py`" in context
-    assert "102. `weakened-test` at `tests/test_x.py`" in context
+    assert "1. `src/a.py`: you asked to see every change of this file" in context
+    assert "102. `tests/test_x.py`: a test checks less than before" in context
     assert context.endswith("… and 100 more")
     assert len(context) <= 20_000
 
@@ -547,12 +552,12 @@ def test_should_keep_one_fence_when_five_hundred_flags_hold_a_quote_past_the_con
     quotes = {"src/first.py": "+" + "x" * 25_000, "src/second.py": "+ second"}
 
     # Act
-    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, quotes)
+    context = target(flags, quotes)
 
     # Assert
     assert len(context) <= 20_000
     assert context.count("```diff") >= 1
-    assert "1. `always-review` at `src/first.py`" in context
+    assert "1. `src/first.py`: you asked to see every change of this file" in context
     assert re.search(r"… and \d+ more", context) is not None
 
 
@@ -566,7 +571,7 @@ def test_should_end_a_multi_line_quote_on_a_whole_line_when_it_is_one_character_
     quotes = {"src/first.py": "\n".join(lines), "src/second.py": "+ second"}
 
     # Act
-    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, quotes)
+    context = target(flags, quotes)
 
     # Assert
     quoted = context.split("```diff\n", 1)[1].split("\n```", 1)[0].splitlines()
@@ -581,11 +586,10 @@ def test_should_keep_a_quote_at_the_context_limit_and_cut_one_character_longer()
     flag = RiskFlag("always-review", "src/a.py")
     at_limit = "+" + "x" * (CONTEXT_QUOTE_CHARS - 1)
     over = at_limit + "y"
-    sha = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
 
     # Act
-    kept = target(52, sha, (flag,), {"src/a.py": at_limit})
-    cut = target(52, sha, (flag,), {"src/a.py": over})
+    kept = target((flag,), {"src/a.py": at_limit})
+    cut = target((flag,), {"src/a.py": over})
 
     # Assert
     assert at_limit in kept
@@ -603,7 +607,7 @@ def test_should_keep_the_answer_last_when_the_flags_share_a_path():
     body = target(52, flags, {"src/auth/login.py": "+ LOCKED = True"})
 
     # Assert
-    assert body.splitlines()[-1].startswith("**Approve** it and I merge it as it is.")
+    assert body.endswith(ACTION)
 
 
 def test_should_print_one_recommendation_line_when_flags_share_it():
@@ -612,10 +616,10 @@ def test_should_print_one_recommendation_line_when_flags_share_it():
     flags = tuple(RiskFlag("always-review", "src/auth/login.py") for _ in range(3))
 
     # Act
-    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, {})
+    context = target(flags, {})
 
     # Assert
-    assert context.count("Read the area's logic") == 1
+    assert context.count("Read the changed lines") == 1
     assert "**1, 2, 3**: " in context
 
 
@@ -628,7 +632,7 @@ def test_should_count_the_flags_left_out_when_the_context_cap_cuts_a_group():
     quotes = {"uv.lock": "+" + "z" * 1500}
 
     # Act
-    context = target(52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", flags, quotes)
+    context = target(flags, quotes)
 
     # Assert
     kept = len([line for line in context.splitlines() if re.match(r"^\d+\. ", line)])

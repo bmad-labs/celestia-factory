@@ -112,6 +112,11 @@ ESCALATION = {
     "default": "Story 1-2 waits; other Stories go on",
     "default_safe": False,
     "story_id": "1-2",
+    "work": "The Factory builds the sign-in page of your shop.",
+    "steps": ["Write the code", "Review the code", "You decide", "Merge the code"],
+    "current_step": 3,
+    "option_effects": ["A locked user can sign in again after 15 minutes.", "A locked user must ask you."],
+    "recommended_option": 1,
 }
 
 

@@ -602,3 +602,6 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-test-command-setting.md`
   summary: A PR that changes `test_command` (for example to `true`) is not reported as a weakening, and the `app-start` readiness check does not look at `test_command`.
   evidence: medium. `quality_app.py` reads `test_command` from the head worktree only, while `quality.toml` checks are compared head to base by `weakenings()`; `grade_readiness_usecase.py` `_app_start_set` reads `app_start_command` only. `factory.toml` is Protected and only a setup Story or the User writes it, which limits the risk.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-clear-user-messages.md`
+  summary: The sweep never sees a lost Claude Code login as the cause of a late Agent, so the login words of the overdue question never show.
+  evidence: medium. `sweep_obligations_usecase.py` `LOGIN_KEY` is `claude-login:` plus an owner; the only writer, `handle_rate_limit_usecase.py`, adds the health key `claude-login` with no owner. The separate login question still reaches the User. Unblock: decide one key shape and add a test that runs the writer and the reader together.

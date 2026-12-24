@@ -234,3 +234,14 @@ def test_should_answer_none_when_the_record_is_not_a_decision():
 
     # Assert
     assert approval is None
+
+
+def test_should_say_what_a_number_means_when_the_reply_is_known():
+    # Arrange
+    target = copy_text
+
+    # Act
+    text = target("Which one?", "2", "issue 57", "Admin unlocks only")
+
+    # Assert
+    assert "> 2\n\n**This means:** Admin unlocks only\n\n**Question:** Which one?" in text

@@ -1504,7 +1504,7 @@
     },
     {
       "name": "agent.escalation.open",
-      "summary": "Ask the User one question as a GitHub issue assigned to them, with options, your pick and a default; or close one you opened.",
+      "summary": "Ask the User one question as a GitHub issue assigned to them, in plain words, with the steps, the replies, what each reply does, your pick and a default; or close one you opened.",
       "paramStructure": "by-name",
       "params": [
         {
@@ -1523,12 +1523,21 @@
           }
         },
         {
+          "name": "work",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/text",
+            "description": "What the Factory was doing, from zero, in plain words. The User reads it first"
+          }
+        },
+        {
           "name": "question",
           "required": false,
           "schema": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 300
+            "maxLength": 300,
+            "description": "One plain question; it is also the issue title"
           }
         },
         {
@@ -1536,7 +1545,32 @@
           "required": false,
           "schema": {
             "$ref": "#/components/schemas/text",
-            "description": "Short; quote the code inline (FR-20)"
+            "description": "The problem in plain words; quote the code inline (FR-20)"
+          }
+        },
+        {
+          "name": "steps",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "minItems": 2,
+            "maxItems": 6,
+            "description": "Short plain step labels in order. The runner draws the picture from them; send no Mermaid text"
+          }
+        },
+        {
+          "name": "current_step",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6,
+            "description": "The number in `steps`, from 1, where the work is now"
           }
         },
         {
@@ -1548,7 +1582,30 @@
               "type": "string",
               "minLength": 1
             },
-            "minItems": 2
+            "minItems": 2,
+            "description": "The replies; the User may answer with the number of one"
+          }
+        },
+        {
+          "name": "option_effects",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 2,
+            "description": "What happens after each reply, one per option, in the order of `options`"
+          }
+        },
+        {
+          "name": "recommended_option",
+          "required": false,
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The number in `options`, from 1, that you recommend"
           }
         },
         {
@@ -1556,7 +1613,8 @@
           "required": false,
           "schema": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "The reason for the reply you recommend"
           }
         },
         {
@@ -1564,7 +1622,8 @@
           "required": false,
           "schema": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "What the Factory does when the deadline passes"
           }
         },
         {
@@ -1582,6 +1641,14 @@
             "minimum": 1,
             "maximum": 168,
             "description": "Default 24"
+          }
+        },
+        {
+          "name": "details",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/text",
+            "description": "Ids, SHAs and raw facts for the collapsed `Technical details` block; the only field that may hold them"
           }
         },
         {

@@ -30,7 +30,7 @@ grep -l "## Write to the User" "$PROJECT_ROOT"/skills/factory-*/SKILL.md \
 wc -l < "$RUN_DIR/evidence/tc-21203-skills.txt"
 grep -c "Quote the code inline in a short code block. Never give a file and a line alone." \
   "$PROJECT_ROOT"/skills/factory-*/SKILL.md | grep -c ':1$'
-grep -c "State the point first: what happened, what you need, and what you recommend." \
+grep -c "Start from zero. First say what the Factory was doing and why, then the problem, then what you need." \
   "$PROJECT_ROOT"/skills/factory-*/SKILL.md | grep -c ':1$'
 grep -c "A status update is not a message to the User." \
   "$PROJECT_ROOT"/skills/factory-*/SKILL.md | grep -c ':1$'
