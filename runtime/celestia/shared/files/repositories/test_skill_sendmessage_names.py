@@ -24,8 +24,10 @@ CLAUSE = (
     "A Lab Agent's display name is generated per Lab instead: read the bare name from that Lab's `lab.created` "
     "record, where the Dev's is `dev_name` with `dev_pronouns` and the Validator's is `validator_name` "
     "with `validator_pronouns`; a record without a pronoun field reads `they/them`, never a guess. "
-    "In the text you send, address an Agent as `Name (pronouns)`; the `to` argument of `SendMessage` "
-    "takes the bare name. "
+    "In every text you write (a message, a comment, a pull request, a document), call an Agent or the User by "
+    "the bare name; the `to` argument of `SendMessage` takes the bare name too. The pronouns only choose the "
+    "words of a sentence, such as `<name> decided it in his review` for `he/him`; never write them beside the "
+    "name, as in `Name (he/him)`. "
     "Use the User's Term Set entry for the User's pronouns, or `they/them` when it holds none. "
     "`celestia channel post --to` takes fixed ids; `SendMessage` does not."
 )
@@ -107,3 +109,15 @@ def test_should_contain_the_clause_for_its_class_when_every_role_skill_is_read()
     # Assert
     assert without_clause == [], f"clause does not match for: {without_clause}"
     assert with_old_claim == [], f"old claim still present in: {with_old_claim}"
+
+
+@pytest.mark.parametrize("role", ROLES)
+def test_should_never_ask_for_a_pronoun_label_when_a_role_skill_is_read(role):
+    # Arrange
+    text = _prose(role)
+
+    # Act
+    asked = [claim for claim in ("ddress an Agent as `Name (", "ddress it as `Name (") if claim in text]
+
+    # Assert
+    assert asked == []

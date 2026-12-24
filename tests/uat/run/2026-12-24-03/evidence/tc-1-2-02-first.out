@@ -1,0 +1,13 @@
+Installed 5 packages in 9ms
+uv: found 0.12.22, minimum 0.11, ok
+tmux: found 3.7c, minimum 3.6b, ok
+git: found 2.39.5, minimum any, ok
+gh: found 2.103.3, minimum 2.103, ok
+claude (/Users/admin/.celestia/tools/claude/2.1.308/claude): found 2.1.308, minimum any, ok
+All 5 tools pass.
+This folder is not a product; the tool check passed. Run install-check at the product root.
+Installed Celestia Factory 0.7.0 into /Users/admin/celestia-factory/tests/uat/run/2026-12-24-03/product-reinstall.
+celestia: the origin remote is not github.com/<owner>/<name>, so no command was written; run the CLI from the repo with: uv run --no-project /Users/admin/celestia-factory/tests/uat/run/2026-12-24-03/product-reinstall/.factory-runtime/celestia/apps/cli_app.py <command>
+Stack preset node: wrote quality.toml and factory.toml.
+Layout: no _bmad/config.toml, so factory.toml keeps the defaults planning_artifacts = .ai-aftifacts/planning-artifacts, implementation_artifacts = .ai-aftifacts/implementation-artifacts, specs = .ai-aftifacts/specs.
+iTerm2: in Settings → General → tmux, set "When attaching, restore windows as" to "Tabs in the attaching window". The Factory view then shows one tab per Agent.

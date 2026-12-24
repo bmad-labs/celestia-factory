@@ -377,6 +377,18 @@ def _claimed(tmp_path, pushes=None, runs=None, git=None, github=None, snapshots=
     return case
 
 
+RECOMMITTED = "5b2e7f9a0c1d3e4f60718293a4b5c6d7e8f90a1b"
+
+
+def _commit_again(case):
+    """The Dev of a re-dispatched Story pushes a commit of its own, with the PR moved to it."""
+    git = case.target._git
+    git.refs = {ref: RECOMMITTED for ref in git.refs}
+    git.files = _files(head=RECOMMITTED)
+    case.target._github = FakeBuildGitHub(head=RECOMMITTED)
+    case.records.pushes.append(_push(RECOMMITTED, when=NOW + timedelta(minutes=30)))
+
+
 def test_should_write_one_in_review_result_when_the_dev_agent_stops(tmp_path):
     # Arrange
     case = _dev(tmp_path)
@@ -613,6 +625,23 @@ def test_should_read_a_spec_the_worktree_deleted_when_the_commit_still_holds_it(
     # Assert
     [result] = case.results()
     assert (result.fields["status"], result.fields["spec_path"]) == ("in-review", SPEC)
+
+
+def test_should_write_nothing_until_the_dev_session_ends_when_no_spec_is_committed(tmp_path):
+    # Arrange
+    case = _dev(tmp_path, names=(), git=_read_git(files={}), locks=FakeLocks(held={SESSION}))
+
+    # Act
+    case.target.execute(SESSION)
+    case.target.execute_loop()
+    while_live = (case.results(), list(case.bus.commands))
+    case.target._locks = FakeLocks()
+    case.target.execute_loop()
+
+    # Assert
+    assert while_live == ([], [])
+    [result] = case.results()
+    assert (result.fields["status"], "has no spec at HEAD" in result.fields["reason"]) == ("blocked", True)
 
 
 def test_should_ignore_a_draft_spec_the_worktree_never_committed(tmp_path):
@@ -1545,7 +1574,7 @@ def test_should_write_a_blocked_result_on_the_stop_hook_when_a_claimed_runs_dev_
     # Arrange: the Stop hook reads the same pushed head, but it never proves a PR.
     case = _claimed(
         tmp_path,
-        git=_read_git(head=PUSHED, branch=BRANCH, files=_files(status="blocked")),
+        git=_read_git(head=PUSHED, branch=BRANCH, files=_files(status="blocked", head=PUSHED)),
         status="blocked",
     )
 
@@ -1823,8 +1852,8 @@ def test_should_ignore_a_live_dev_entry_that_names_no_story(tmp_path, caplog):
     assert len([record for record in caplog.records if "names no Story" in record.message]) == 1
 
 
-def test_should_write_a_new_result_when_a_send_back_push_repeats_the_head(tmp_path):
-    # Arrange: a Review Cycle send-back and a no-op push at the head already read (R1-15-1).
+def test_should_write_a_new_result_only_for_a_new_commit_when_a_review_sends_the_story_back(tmp_path):
+    # Arrange: the push after the send-back names the head already read (R1-15-1).
     first = "0496f85a1b2c3d4e5f60718293a4b5c6d7e8f901"
     earlier = Record.create(
         "runner",
@@ -1846,8 +1875,12 @@ def test_should_write_a_new_result_when_a_send_back_push_repeats_the_head(tmp_pa
 
     # Act
     case.target.execute_loop()
+    at_the_old_commit = case.results()
+    _commit_again(case)
+    case.target.execute_loop()
 
     # Assert
+    assert at_the_old_commit == [earlier]
     [move] = _pushed_move(case)
     results = case.results()
     assert move.request_id == f"runner:building:{STORY}:{PUSHED}:{_claim_id(case)}"
@@ -1944,7 +1977,7 @@ def test_should_keep_the_recorded_branch_when_the_worktree_moved_to_a_side_branc
     assert any("is not the Story's branch" in record.message for record in caplog.records)
 
 
-def test_should_write_a_new_result_when_a_parked_run_is_claimed_again_at_the_same_head(tmp_path):
+def test_should_write_a_new_result_only_for_a_new_commit_when_a_parked_run_is_claimed_again(tmp_path):
     # Arrange: `parked → claimed` raises neither counter, so only the claim id separates the attempts.
     first = "0496f85a1b2c3d4e5f60718293a4b5c6d7e8f901"
     earlier = Record.create(
@@ -1967,8 +2000,12 @@ def test_should_write_a_new_result_when_a_parked_run_is_claimed_again_at_the_sam
 
     # Act
     case.target.execute_loop()
+    at_the_old_commit = case.results()
+    _commit_again(case)
+    case.target.execute_loop()
 
     # Assert
+    assert at_the_old_commit == [earlier]
     [move] = _pushed_move(case)
     results = case.results()
     assert move.request_id == f"runner:building:{STORY}:{PUSHED}:{_claim_id(case)}"
@@ -1976,7 +2013,7 @@ def test_should_write_a_new_result_when_a_parked_run_is_claimed_again_at_the_sam
     assert len(case.records.paths[DM_INBOX]) == 1
 
 
-def test_should_write_a_new_result_when_a_merging_run_is_claimed_again_at_the_same_head(tmp_path):
+def test_should_write_a_new_result_only_for_a_new_commit_when_a_merging_run_is_claimed_again(tmp_path):
     # Arrange: `merging → claimed` raises neither counter either (R2-15-2).
     first = "0496f85a1b2c3d4e5f60718293a4b5c6d7e8f901"
     earlier = Record.create(
@@ -2002,8 +2039,12 @@ def test_should_write_a_new_result_when_a_merging_run_is_claimed_again_at_the_sa
 
     # Act
     case.target.execute_loop()
+    at_the_old_commit = case.results()
+    _commit_again(case)
+    case.target.execute_loop()
 
     # Assert
+    assert at_the_old_commit == [earlier]
     [move] = _pushed_move(case)
     assert move.request_id == f"runner:building:{STORY}:{PUSHED}:{_claim_id(case)}"
     assert [result.fields["baseline_revision"] for result in case.results()] == [first, CLAIM_SHA]

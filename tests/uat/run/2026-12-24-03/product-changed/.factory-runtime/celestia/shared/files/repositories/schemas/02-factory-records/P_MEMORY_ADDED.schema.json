@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_MEMORY_ADDED.schema.json",
+  "title": "P_MEMORY_ADDED",
+  "description": "A short, lasting note the Agent loads at every session start (Agent Memory)",
+  "type": "object",
+  "required": [
+    "topic",
+    "text"
+  ],
+  "properties": {
+    "topic": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "description": "One- to three-word topic"
+    },
+    "text": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/text",
+      "description": "The note"
+    },
+    "evidence": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/refs",
+      "description": "Decision Record, issue or merged PR that backs a lesson (FR-22)"
+    }
+  }
+}

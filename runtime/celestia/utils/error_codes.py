@@ -271,6 +271,15 @@ class ErrorCode(Enum):
             "`<path>` with `npx bmad-method@6.12.4 install`, then run the check again"
         ),
     )
+    FACTORY_FILES_CHANGED = (
+        "CF615",
+        Status.REFUSED,
+        (
+            "The product changed Factory files that this install would replace; the message lists them, or "
+            "counts them when the installed release kept no list; commit your work, install again with "
+            "`--force`, then put back each change the release does not hold"
+        ),
+    )
     UNKNOWN = ("CF999", Status.FAILED, "Unexpected error; the runner log has the detail")
 
     def __init__(self, code: str, status: Status, message: str) -> None:

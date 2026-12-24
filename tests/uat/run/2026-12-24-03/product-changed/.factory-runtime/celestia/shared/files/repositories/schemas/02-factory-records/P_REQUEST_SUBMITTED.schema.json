@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_REQUEST_SUBMITTED.schema.json",
+  "title": "P_REQUEST_SUBMITTED",
+  "description": "The DM asked the runner for a privileged action (AD-16)",
+  "type": "object",
+  "required": [
+    "action"
+  ],
+  "properties": {
+    "action": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/RequestAction"
+    },
+    "story_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId"
+    },
+    "pr": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber"
+    },
+    "sha": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha"
+    },
+    "lab_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/labId"
+    },
+    "names": {
+      "type": "object",
+      "required": [
+        "lab",
+        "dev",
+        "validator"
+      ],
+      "properties": {
+        "lab": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dev": {
+          "type": "string",
+          "minLength": 1
+        },
+        "validator": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false,
+      "description": "lab-create: names generated with the Term Set prompt (D14)"
+    },
+    "dev_pronouns": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "lab-create: the Dev Agent's pronouns, beside the bare name in `names` (FR-37)"
+    },
+    "validator_pronouns": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "lab-create: the App Validator's pronouns, beside the bare name in `names` (FR-37)"
+    },
+    "work_unit": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/workUnit",
+      "description": "lab-create: the unit the Lab serves; plan merge: the unit the Plan PR adds"
+    },
+    "board_status": {
+      "type": "string",
+      "minLength": 1,
+      "description": "board-status: the board column"
+    }
+  },
+  "dependentRequired": {
+    "dev_pronouns": [
+      "validator_pronouns"
+    ],
+    "validator_pronouns": [
+      "dev_pronouns"
+    ]
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "lab-create"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "lab_id",
+          "work_unit",
+          "names"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "lab-destroy"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "lab_id"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "grade"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "story_id",
+          "pr",
+          "sha"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "merge"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "pr",
+          "sha"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "board-status"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "story_id",
+          "board_status"
+        ]
+      }
+    }
+  ]
+}

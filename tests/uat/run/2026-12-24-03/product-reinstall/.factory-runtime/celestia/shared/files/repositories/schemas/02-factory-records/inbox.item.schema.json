@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "inbox.item.schema.json",
+  "title": "inbox.item \u2014 Inbox Item",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_INBOX_ITEM.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "inbox.item"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

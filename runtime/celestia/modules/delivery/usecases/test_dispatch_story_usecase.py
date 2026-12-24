@@ -563,6 +563,25 @@ def test_should_reuse_the_worktree_when_it_is_on_the_storys_branch(tmp_path):
     assert len(world.bus.commands) == 1
 
 
+@pytest.mark.parametrize(
+    "fetch_failures", [[], [FactoryError(ErrorCode.UNKNOWN, "no network")]], ids=["ok", "fails"]
+)
+def test_should_fetch_the_claims_commit_and_dispatch_when_the_worktree_is_reused(tmp_path, fetch_failures):
+    # Arrange
+    world = _world(tmp_path)
+    world.worktree.mkdir(parents=True)
+    (world.worktree / ".git").write_text("gitdir: elsewhere\n")
+    world.git.branches[world.worktree] = BRANCH
+    world.git.failures["fetch"] = list(fetch_failures)
+
+    # Act
+    world.target.execute(_claim())
+
+    # Assert
+    assert [call for call in world.git.calls if call[0] == "fetch"] == [("fetch", world.home.work, "token1")]
+    assert len(world.bus.commands) == 1
+
+
 def test_should_drop_the_park_mark_and_name_the_spec_when_a_parked_story_is_dispatched_again(tmp_path):
     # Arrange
     world = _world(tmp_path)

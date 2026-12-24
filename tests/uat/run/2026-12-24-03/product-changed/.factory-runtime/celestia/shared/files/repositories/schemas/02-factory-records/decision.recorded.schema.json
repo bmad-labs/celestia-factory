@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "decision.recorded.schema.json",
+  "title": "decision.recorded \u2014 Decision Recorded",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_DECISION.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "decision.recorded"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

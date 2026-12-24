@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "diary.decision.schema.json",
+  "title": "diary.decision \u2014 Diary Decision",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_DIARY.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "diary.decision"
+        }
+      },
+      "required": [
+        "reason"
+      ]
+    }
+  ],
+  "unevaluatedProperties": false
+}

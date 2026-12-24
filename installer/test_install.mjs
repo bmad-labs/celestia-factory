@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -138,7 +139,7 @@ test("should update Factory files, keep factory.toml and skip the iTerm2 advice 
   const target = install;
 
   // Act
-  const exitCode = await target(options({ askPreset, stack: "python" }));
+  const exitCode = await target(options({ askPreset, stack: "python", force: true }));
 
   // Assert
   assert.equal(exitCode, 0);
@@ -155,12 +156,16 @@ test("should remove files the package dropped and keep User skills and config wh
   t.after(() => fs.rmSync(packageRoot, { recursive: true, force: true }));
   fs.mkdirSync(path.join(packageRoot, "skills", "factory"), { recursive: true });
   fs.writeFileSync(path.join(packageRoot, "skills", "factory", "SKILL.md"), "factory skill\n");
+  const droppedFromPackage = [
+    path.join(packageRoot, "runtime", "celestia", "old.py"),
+    path.join(packageRoot, "skills", "factory", "old.md"),
+  ];
+  for (const file of droppedFromPackage) fs.writeFileSync(file, "removed upstream\n");
   await install(options({ packageRoot }));
+  for (const file of droppedFromPackage) fs.rmSync(file);
   const droppedModule = inTarget(".factory-runtime", "celestia", "old.py");
   const droppedSkillFile = inTarget(".claude", "skills", "factory", "old.md");
   const userSkill = inTarget(".claude", "skills", "my-skill", "SKILL.md");
-  fs.writeFileSync(droppedModule, "# removed upstream\n");
-  fs.writeFileSync(droppedSkillFile, "removed upstream\n");
   fs.mkdirSync(path.dirname(userSkill));
   fs.writeFileSync(userSkill, "mine\n");
   fs.writeFileSync(inTarget(...FACTORY_TOML), "budget_usd_per_day = 80\n");
@@ -176,6 +181,186 @@ test("should remove files the package dropped and keep User skills and config wh
   assert.equal(read(inTarget(".claude", "skills", "factory", "SKILL.md")), "factory skill\n");
   assert.equal(read(userSkill), "mine\n");
   assert.equal(read(inTarget(...FACTORY_TOML)), "budget_usd_per_day = 80\n");
+});
+
+const CLI_FILE = [".factory-runtime", "celestia", "apps", "cli_app.py"];
+const DEV_SKILL = [".claude", "skills", "factory-dev", "SKILL.md"];
+const MANIFEST = [".factory-runtime", "MANIFEST.json"];
+
+test("should list each changed, added and deleted Factory file and copy nothing when the product changed them", async () => {
+  // Arrange
+  await install(options());
+  const added = [".factory-runtime", "celestia", "local_fix.py"];
+  const deleted = [".factory-runtime", "celestia", "apps", "hook_app.py"];
+  const workflow = [".github", "workflows", "factory-quality.yml"];
+  fs.writeFileSync(inTarget(...CLI_FILE), "# my fix\n");
+  fs.writeFileSync(inTarget(...DEV_SKILL), "my skill\n");
+  fs.writeFileSync(inTarget(...added), "# mine\n");
+  fs.writeFileSync(inTarget(...workflow), "# mine\n");
+  fs.rmSync(inTarget(...deleted));
+  fs.rmSync(inTarget(".claude", "skills", "factory-po"), { recursive: true });
+  printed = [];
+  const target = install;
+
+  // Act
+  const exitCode = await target(options());
+
+  // Assert
+  assert.equal(exitCode, 3);
+  assert.match(printed[1], /^CF615: You changed 6 Factory files.*Nothing was copied\.$/);
+  assert.deepEqual(
+    printed.slice(2, -1).map((line) => line.trim()),
+    [DEV_SKILL, [".claude", "skills", "factory-po", "SKILL.md"], deleted, CLI_FILE, added, workflow]
+      .map((parts) => path.join(...parts))
+      .sort(),
+  );
+  assert.match(printed.at(-1), /--force/);
+  assert.equal(read(inTarget(...CLI_FILE)), "# my fix\n");
+  assert.ok(!fs.existsSync(inTarget(...deleted)));
+});
+
+test("should install and name the replaced files when the product changed them and --force is set", async () => {
+  // Arrange
+  await install(options());
+  fs.writeFileSync(inTarget(...CLI_FILE), "# my fix\n");
+  printed = [];
+  const target = install;
+
+  // Act
+  const exitCode = await target(options({ force: true }));
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.equal(read(inTarget(...CLI_FILE)), read(PACKAGE_ROOT, "runtime", "celestia", "apps", "cli_app.py"));
+  assert.ok(printed.includes(`--force replaced 1 Factory files you changed: ${path.join(...CLI_FILE)}.`));
+});
+
+test("should install when each change the product made is also in the new release", async (t) => {
+  // Arrange
+  const packageRoot = copyPackage();
+  t.after(() => fs.rmSync(packageRoot, { recursive: true, force: true }));
+  await install(options());
+  fs.writeFileSync(inTarget(...CLI_FILE), "# the fix\n");
+  fs.writeFileSync(path.join(packageRoot, "runtime", "celestia", "apps", "cli_app.py"), "# the fix\n");
+  fs.writeFileSync(path.join(packageRoot, "runtime", "celestia", "apps", "hook_app.py"), "# newer\n");
+  const target = install;
+
+  // Act
+  const exitCode = await target(options({ packageRoot }));
+
+  // Assert
+  assert.equal(exitCode, 0);
+  assert.equal(read(inTarget(".factory-runtime", "celestia", "apps", "hook_app.py")), "# newer\n");
+});
+
+test("should ignore config edits, User files and tool caches when it looks for changed Factory files", async () => {
+  // Arrange
+  await install(options({ mainBranch: "trunk" }));
+  const cache = inTarget(".factory-runtime", "celestia", "__pycache__");
+  fs.mkdirSync(cache);
+  fs.writeFileSync(path.join(cache, "a.pyc"), "x");
+  fs.writeFileSync(inTarget(".factory-runtime", ".DS_Store"), "x");
+  fs.writeFileSync(inTarget(".factory-runtime", "celestia", "loose.pyc"), "x");
+  fs.mkdirSync(inTarget(".factory-runtime", ".ruff_cache"));
+  fs.writeFileSync(inTarget(".factory-runtime", ".ruff_cache", "a"), "x");
+  fs.writeFileSync(inTarget(".factory-runtime", "config", "profiles", "dev.toml"), "# mine\n");
+  fs.writeFileSync(inTarget(".github", "workflows", "mine.yml"), "# mine\n");
+  fs.writeFileSync(inTarget("_bmad", "custom", "mine.toml"), "# mine\n");
+  const target = install;
+
+  // Act
+  const exitCode = await target(options());
+
+  // Assert
+  assert.equal(exitCode, 0);
+});
+
+for (const [condition, breakManifest] of [
+  ["left no manifest", (file) => fs.rmSync(file)],
+  ["left a manifest that does not read", (file) => fs.writeFileSync(file, "{")],
+  ["left a manifest with no file list", (file) => fs.writeFileSync(file, "{}")],
+]) {
+  test(`should stop once, say it cannot tell and copy nothing when an older install ${condition}`, async () => {
+    // Arrange
+    await install(options());
+    breakManifest(inTarget(...MANIFEST));
+    fs.writeFileSync(inTarget(...CLI_FILE), "# older or mine\n");
+    printed = [];
+    const target = install;
+
+    // Act
+    const refused = await target(options());
+    const kept = read(inTarget(...CLI_FILE));
+    const forced = await target(options({ force: true }));
+    const after = await target(options());
+
+    // Assert
+    assert.deepEqual([refused, forced, after], [3, 0, 0]);
+    assert.match(printed[1], /^CF615: .* 1 files differ .*cannot tell.*Nothing was copied\.$/);
+    assert.equal(kept, "# older or mine\n");
+  });
+}
+
+test("should stop when VERSION is gone but the manifest shows a changed Factory file", async () => {
+  // Arrange
+  await install(options());
+  fs.rmSync(inTarget(".factory-runtime", "VERSION"));
+  fs.writeFileSync(inTarget(...CLI_FILE), "# my fix\n");
+  const target = install;
+
+  // Act
+  const exitCode = await target(options());
+
+  // Assert
+  assert.equal(exitCode, 3);
+  assert.equal(read(inTarget(...CLI_FILE)), "# my fix\n");
+});
+
+for (const [kind, makeLink] of [
+  ["a link to a folder", (link) => fs.symlinkSync(homeRoot, link)],
+  ["a link to nothing", (link) => fs.symlinkSync(path.join(homeRoot, "absent"), link)],
+]) {
+  test(`should list ${kind} the product added, and replace it when --force is set`, async () => {
+    // Arrange
+    await install(options());
+    const link = path.join(".factory-runtime", "celestia", "linked");
+    makeLink(inTarget(link));
+    printed = [];
+    const target = install;
+
+    // Act
+    const refused = await target(options());
+    const listed = printed.includes(`  ${link}`);
+    const forced = await target(options({ force: true }));
+
+    // Assert
+    assert.deepEqual([refused, listed, forced], [3, true, 0]);
+    assert.equal(fs.lstatSync(inTarget(link), { throwIfNoEntry: false }), undefined);
+    assert.ok(fs.existsSync(homeRoot));
+  });
+}
+
+test("should record the hash of each written file and no config file when it installs", async () => {
+  // Arrange
+  const target = install;
+
+  // Act
+  await target(options({ mainBranch: "trunk" }));
+
+  // Assert
+  const { version, files } = JSON.parse(read(inTarget(...MANIFEST)));
+  assert.equal(version, read(PACKAGE_ROOT, "runtime", "VERSION").trim());
+  for (const [file, hash] of Object.entries(files)) {
+    assert.equal(createHash("sha256").update(fs.readFileSync(inTarget(file))).digest("hex"), hash, file);
+  }
+  const written = listFiles(inTarget(".factory-runtime"))
+    .map((file) => path.join(".factory-runtime", file))
+    .filter((file) => fs.statSync(inTarget(file)).isFile());
+  const config = path.join(".factory-runtime", "config") + path.sep;
+  assert.deepEqual(
+    Object.keys(files).filter((file) => file.startsWith(".factory-runtime")).sort(),
+    written.filter((file) => !file.startsWith(config) && file !== path.join(...MANIFEST)).sort(),
+  );
 });
 
 test("should use the preset only for factory.toml when quality.toml exists and factory.toml is absent", async () => {

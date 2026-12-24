@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "runner.sleep.schema.json",
+  "title": "runner.sleep \u2014 Runner Sleep",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_SLEEP.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "runner.sleep"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

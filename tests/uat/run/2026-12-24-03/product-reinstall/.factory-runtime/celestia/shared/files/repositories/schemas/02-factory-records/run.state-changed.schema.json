@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "run.state-changed.schema.json",
+  "title": "run.state-changed \u2014 Run State Changed",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_RUN_STATE.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "run.state-changed"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

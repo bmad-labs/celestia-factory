@@ -10,6 +10,7 @@ from celestia.modules.clocks.models.requests.sweep_obligations_request import (
 )
 from celestia.modules.clocks.usecases.sweep_obligations_usecase import SweepObligationsUseCase
 from celestia.modules.control.usecases.fakes import FakeBus, FakeHealth, FakeLocks, FakeSnapshots
+from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.models.requests.restart_sessions_request import RestartSessionsRequest
 from celestia.modules.sessions.usecases.fakes import (
@@ -132,7 +133,7 @@ def _target(
         FakeRuntime(deployed),
         FakeProcess(commands=commands if commands is not None else {4321: f"claude --session-id {SESSION}"}),
         FakeLocks(),
-        RelaunchSession(bus, HOME, FakeClaudeConfig(transcripts)),
+        RelaunchSession(bus, FakeGit(), FakeAppToken(), HOME, FakeClaudeConfig(transcripts)),
         records or FakeRecords(),
         bus,
         health,

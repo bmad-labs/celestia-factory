@@ -310,6 +310,7 @@ guest's App key and is runnable; `### GitHub in a case` says how.
 | TC-1.2-01 | The first install copies the Factory and writes default settings | Critical | PASS | `TC-1.2-01-install-writes-the-runtime.md` |
 | TC-1.2-02 | A re-install keeps the User's config and replaces Factory files | High | PASS | `TC-1.2-02-reinstall-keeps-the-user-config.md` |
 | TC-1.2-03 | The install stops when the tool check fails | High | PASS | `TC-1.2-03-install-stops-on-a-failed-tool-check.md` |
+| TC-1.2-04 | The install stops before it deletes a local Factory change | High | PASS | `TC-1.2-04-install-stops-before-it-deletes-local-changes.md` |
 | TC-1.3-01 | The installed settings load as one typed Config | Critical | PASS | `TC-1.3-01-settings-load-as-a-typed-config.md` |
 | TC-1.3-02 | An empty required setting refuses the load with CF604 | Critical | PASS | `TC-1.3-02-empty-required-setting-refuses.md` |
 | TC-1.3-03 | Invalid settings refuse the load with CF608 | High | PASS | `TC-1.3-03-invalid-setting-refuses.md` |

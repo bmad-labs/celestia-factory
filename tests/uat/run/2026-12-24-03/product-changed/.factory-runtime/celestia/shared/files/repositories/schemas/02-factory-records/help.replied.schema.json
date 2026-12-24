@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "help.replied.schema.json",
+  "title": "help.replied \u2014 Help Replied",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_HELP_REPLIED.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "help.replied"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "lab.created.schema.json",
+  "title": "lab.created \u2014 Lab Created",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_LAB_CREATED.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "lab.created"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_ESCALATION_CLOSED.schema.json",
+  "title": "P_ESCALATION_CLOSED",
+  "description": "The opener acted on the answer and closed the issue",
+  "type": "object",
+  "required": [
+    "escalation_id",
+    "outcome"
+  ],
+  "properties": {
+    "escalation_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7"
+    },
+    "outcome": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/text"
+    }
+  }
+}

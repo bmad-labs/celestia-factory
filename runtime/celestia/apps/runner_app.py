@@ -655,7 +655,7 @@ def build_runner(
         runtime,
         outside.process,
         sessions.locks,
-        RelaunchSession(bus, home, sessions.claude_config),
+        RelaunchSession(bus, outside.git, app_token, home, sessions.claude_config),
         records,
         bus,
         health,

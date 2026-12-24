@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "review.verdict.schema.json",
+  "title": "review.verdict \u2014 Review Verdict",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_VERDICT.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "review.verdict"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

@@ -1,0 +1,101 @@
+"""D23: the two active-compaction triggers and the two texts of one compaction.
+
+`active_compact_at` and `late_checkpoint_at` are shares of the Profile's `autocompact_window`; the idle
+trigger also needs `active_compact_idle_min` minutes, `active_compact_idle_min_tokens` tokens and activity
+since the last compaction (D27). Texts: `05-claude-code-integration/compaction.md`.
+"""
+
+from collections.abc import Iterable
+from datetime import UTC, datetime
+
+from celestia.shared.domain.entities.compaction_state import moment_of
+from celestia.shared.domain.entities.config import Profile
+from celestia.shared.domain.entities.record import Record
+
+# A share below this is no share of a window: no reading answers a trigger.
+NO_WINDOW = 0
+# The record a checkpoint is, and the scope it carries (02-factory-records/handover.written.md).
+KIND = "handover.written"
+CHECKPOINT = "checkpoint"
+
+
+def context_pct(context_tokens: int, autocompact_window: int) -> float | None:
+    """The context as a share of the window in percent; None when the Profile has no window."""
+    if autocompact_window <= NO_WINDOW:
+        return None
+    return 100 * context_tokens / autocompact_window
+
+
+def context_due(context_tokens: int | None, profile: Profile) -> bool:
+    """True when the context reached `active_compact_at` × the window; this trigger needs no baseline."""
+    if context_tokens is None:
+        return False
+    return context_tokens >= profile.active_compact_at * profile.autocompact_window
+
+
+def idle_due(
+    idle_seconds: float | None,
+    context_tokens: int | None,
+    cost_usd: float | None,
+    baseline_usd: float | None,
+    profile: Profile,
+) -> bool:
+    """True when a quiet-enough session waited long enough to compact (D27).
+
+    The baseline is the meter cost at the first idle tick after a restore; a session with no baseline never
+    compacted, so its idle time counts. A cost equal to the baseline means no new turn yet.
+    """
+    if idle_seconds is None or context_tokens is None or cost_usd is None:
+        return False
+    if idle_seconds < profile.active_compact_idle_min * 60:
+        return False
+    if context_tokens < profile.active_compact_idle_min_tokens:
+        return False
+    return baseline_usd is None or cost_usd > baseline_usd
+
+
+def checkpoint_due(context_pct_share: float | None, profile: Profile) -> bool:
+    """True when a busy session is past `late_checkpoint_at` and must be told to save a checkpoint."""
+    if context_pct_share is None:
+        return False
+    return context_pct_share >= profile.late_checkpoint_at * 100
+
+
+def focus_note(checkpoint_id: str) -> str:
+    """The `/compact` line, exactly: the state the compaction must keep."""
+    return (
+        "/compact Keep the current task, open threads and decisions in progress. "
+        f"The full state is in checkpoint {checkpoint_id} "
+        f"(celestia records show --record handover --id {checkpoint_id})."
+    )
+
+
+def checkpoint_note(context_pct_share: float) -> str:
+    """The `PostToolUse` note, exactly; it is a statement, not a command (hooks.md)."""
+    return (
+        f"Context is at {int(context_pct_share)} % of its compaction point and no state checkpoint exists "
+        "yet. The checkpoint command is celestia handover write --scope checkpoint."
+    )
+
+
+def latest_checkpoint(
+    records: Iterable[Record], started_at: datetime, excluding: str | None = None
+) -> Record | None:
+    """The newest `handover.written` with `scope: checkpoint` of this session, or None.
+
+    A note older than the session's start belongs to another session. A note whose id is `excluding` is
+    the one the last compaction already consumed, and nothing older counts: the newest note decides.
+    """
+    for record in reversed(list(records)):
+        if record.kind != KIND or record.fields.get("scope") != CHECKPOINT:
+            continue
+        moment = moment_of(record.time)
+        if moment is not None and _aware(moment) < _aware(started_at):
+            continue
+        return None if record.id == excluding else record
+    return None
+
+
+def _aware(moment: datetime) -> datetime:
+    """A time from a record or a registry entry; a value without a zone counts as UTC."""
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)

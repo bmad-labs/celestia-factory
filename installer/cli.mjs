@@ -4,14 +4,14 @@ import { parseArgs } from "node:util";
 
 import { EXIT_FAILED, EXIT_INVALID, askPresetOn, install, runToolCheckWithUv } from "./install.mjs";
 
-const USAGE = "Usage: npx celestia-factory install [--stack node|python|go|other] [--main-branch <branch>]";
+const USAGE = "Usage: npx celestia-factory install [--stack node|python|go|other] [--main-branch <branch>] [--force]";
 
 async function main(argv) {
   let parsed;
   try {
     parsed = parseArgs({
       args: argv,
-      options: { stack: { type: "string" }, "main-branch": { type: "string" } },
+      options: { stack: { type: "string" }, "main-branch": { type: "string" }, force: { type: "boolean" } },
       allowPositionals: true,
     });
   } catch (error) {
@@ -32,6 +32,7 @@ async function main(argv) {
     askPreset: () => askPresetOn(process.stdin, process.stdout),
     stack: parsed.values.stack,
     mainBranch: parsed.values["main-branch"],
+    force: parsed.values.force,
     print: (line) => console.log(line),
   });
 }

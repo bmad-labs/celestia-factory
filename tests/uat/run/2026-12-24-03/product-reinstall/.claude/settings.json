@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'f=\"$HOME/.celestia/bin/celestia-guard\"; [ -x \"$f\" ] && exec \"$f\" session-start || exit 0'",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

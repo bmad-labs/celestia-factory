@@ -15,6 +15,7 @@ from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.run_fakes import FakeRun
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
 from celestia.shared.domain.entities.fakes import SHA, make_session
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
@@ -459,6 +460,63 @@ def test_should_name_the_pane_and_the_session_with_the_generated_name_when_one_i
     assert launched[launched.index("-n") + 1] == "Labs"
     assert launched[launched.index("--name") + 1] == "Ganyu"
     assert launcher.registry.sessions()[0].display_name == "Ganyu"
+
+
+LAB_CREATED = Record.create(
+    "runner",
+    "lab.created",
+    "runner:lab.created:lab-1",
+    {
+        "lab_id": "lab-1",
+        "work_unit": "epic-1",
+        "term_set": "teyvat",
+        "lab_name": "Liyue",
+        "dev_name": "Keqing",
+        "validator_name": "Ganyu",
+        "port_base": 4100,
+    },
+    NOW,
+)
+
+
+@pytest.mark.parametrize(
+    ("lab_records", "expected"),
+    [([LAB_CREATED], "Ganyu"), ([], "Domain 1 App Validator")],
+    ids=["its-own-name", "the-title-when-no-lab-names-it"],
+)
+def test_should_name_a_lab_member_from_its_lab_record_when_the_launch_brings_no_name(
+    tmp_path, config, lab_records, expected
+):
+    # Arrange
+    launcher = Launcher(tmp_path, config)
+    for record in lab_records:
+        launcher.records.append("labs.jsonl", record)
+    command = LaunchSessionCommand(
+        "lab-1-validator", Role.VALIDATOR, launcher.home.work / "lab-1" / "validator", PROMPT
+    )
+
+    # Act
+    result = launcher.target.execute(command)
+
+    # Assert
+    assert result == expected
+    assert launcher.registry.sessions()[0].display_name == expected
+
+
+def test_should_launch_under_the_title_when_the_lab_records_do_not_read(tmp_path, config):
+    # Arrange
+    launcher = Launcher(tmp_path, config)
+    launcher.home.factory_root.mkdir(parents=True, exist_ok=True)
+    (launcher.home.factory_root / "labs.jsonl").mkdir()
+    command = LaunchSessionCommand(
+        "lab-1-validator", Role.VALIDATOR, launcher.home.work / "lab-1" / "validator", PROMPT
+    )
+
+    # Act
+    result = launcher.target.execute(command)
+
+    # Assert
+    assert result == "Domain 1 App Validator"
 
 
 def test_should_add_the_lab_values_when_a_lab_two_validator_session_launches(tmp_path, config):

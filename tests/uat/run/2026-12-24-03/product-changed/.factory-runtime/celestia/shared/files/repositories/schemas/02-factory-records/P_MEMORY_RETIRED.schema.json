@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_MEMORY_RETIRED.schema.json",
+  "title": "P_MEMORY_RETIRED",
+  "description": "Retires one memory.added note; the note stays in the log",
+  "type": "object",
+  "required": [
+    "retires",
+    "reason"
+  ],
+  "properties": {
+    "retires": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7",
+      "description": "Record id of the memory.added note"
+    },
+    "reason": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/text",
+      "description": "Why the note no longer holds"
+    }
+  }
+}

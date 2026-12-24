@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "handover.written.schema.json",
+  "title": "handover.written \u2014 Handover Written",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_HANDOVER.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "handover.written"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

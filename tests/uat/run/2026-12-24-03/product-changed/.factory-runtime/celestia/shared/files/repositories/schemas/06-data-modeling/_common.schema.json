@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "_common.schema.json",
+  "title": "Shared definitions",
+  "description": "Ids, enums and sub-shapes used by more than one record, file or API. Each enum is one file in celestia/shared/domain/enums/ with the same wire values.",
+  "$defs": {
+    "uuid7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "description": "UUIDv7, lower-case hex; sorts by time"
+    },
+    "date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC"
+    },
+    "agentId": {
+      "type": "string",
+      "pattern": "^(po|architect|delivery-manager|review-lead|operations-director|lab-[1-9][0-9]*-(dev|validator))$",
+      "description": "Fixed Agent id (AD-2). Never a display name"
+    },
+    "writerId": {
+      "type": "string",
+      "pattern": "^(runner|po|architect|delivery-manager|review-lead|operations-director|lab-[1-9][0-9]*-(dev|validator))$",
+      "description": "Who wrote a record: the caller's fixed Agent id, bound by its process tree (AD-2), or runner"
+    },
+    "labId": {
+      "type": "string",
+      "pattern": "^lab-[1-9][0-9]*$",
+      "description": "Lab slot id, never reused in a project"
+    },
+    "storyId": {
+      "type": "string",
+      "pattern": "^([1-9][0-9]*-[1-9][0-9]*|[a-z0-9][a-z0-9-]*\\.[A-Za-z0-9][A-Za-z0-9._-]*)$",
+      "description": "Factory Story id: project flow <epic>-<story>, quick flow <spec-slug>.<id> (AD-6)"
+    },
+    "workUnit": {
+      "type": "string",
+      "pattern": "^(epic-[1-9][0-9]*|spec-[a-z0-9][a-z0-9-]*)$",
+      "description": "Work unit id: epic-<N> or spec-<slug> (the Factory's Epic)"
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "Full git commit SHA"
+    },
+    "requestId": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9:._/-]+$",
+      "description": "Idempotency key of a write, unique per writer (AD-5)"
+    },
+    "sessionId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "Claude Code session id"
+    },
+    "channelName": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "description": "Channel name: general, interviews, lab-<n>-general, dm-<id-a>-<id-b> (ids sorted). File: .factory/channels/<name>.jsonl, or labs/lab-<n>/channels/ for a Lab channel (D24)"
+    },
+    "prNumber": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "GitHub pull request number"
+    },
+    "issueNumber": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "GitHub issue number"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Paths or links, only when the entry is about a file; file content is never pasted"
+    },
+    "usd": {
+      "type": "number",
+      "minimum": 0,
+      "description": "List-price USD (AD-13)"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000
+    },
+    "Role": {
+      "enum": [
+        "po",
+        "architect",
+        "delivery-manager",
+        "review-lead",
+        "operations-director",
+        "dev",
+        "validator"
+      ],
+      "description": "Agent Role"
+    },
+    "RunState": {
+      "enum": [
+        "claimed",
+        "building",
+        "validating",
+        "reviewing",
+        "grading",
+        "parked",
+        "merging",
+        "merged"
+      ],
+      "description": "Story run state; moves only as the canon table says"
+    },
+    "StoryStatus": {
+      "enum": [
+        "draft",
+        "ready-for-dev",
+        "in-progress",
+        "in-review",
+        "blocked",
+        "done"
+      ],
+      "description": "BMAD 6.12.4 story spec status"
+    },
+    "HelpStatus": {
+      "enum": [
+        "open",
+        "answered",
+        "moved-up"
+      ],
+      "description": "Help Request status"
+    },
+    "HelpStep": {
+      "enum": [
+        "lab",
+        "delivery-manager",
+        "higher"
+      ],
+      "description": "Help ladder step"
+    },
+    "EscalationStatus": {
+      "enum": [
+        "open",
+        "answered",
+        "default-used",
+        "closed"
+      ],
+      "description": "Escalation status"
+    },
+    "EscalationKind": {
+      "enum": [
+        "decision",
+        "rescue",
+        "silver-review"
+      ],
+      "description": "Why the User is asked"
+    },
+    "Grade": {
+      "enum": [
+        "gold",
+        "silver",
+        "bronze"
+      ],
+      "description": "PR Grade or Readiness Grade"
+    },
+    "Verdict": {
+      "enum": [
+        "approve",
+        "send-back"
+      ],
+      "description": "Review Lead verdict"
+    },
+    "EndReason": {
+      "enum": [
+        "epic-restart",
+        "story-end",
+        "runtime-update",
+        "signal-restart",
+        "window-closed",
+        "crash",
+        "lab-destroyed",
+        "stop"
+      ],
+      "description": "Why a session ended (AD-1)"
+    },
+    "StoryKind": {
+      "enum": [
+        "feature",
+        "fix",
+        "setup"
+      ],
+      "description": "Story kind (AD-6)"
+    },
+    "Flow": {
+      "enum": [
+        "quick",
+        "project"
+      ],
+      "description": "BMAD flow of a work unit"
+    },
+    "RequestAction": {
+      "enum": [
+        "merge",
+        "grade",
+        "sync-staging",
+        "lab-create",
+        "lab-destroy",
+        "board-status"
+      ],
+      "description": "Privileged action the DM asks the runner for (AD-16, D15)"
+    },
+    "ResponseStatus": {
+      "enum": [
+        "ok",
+        "invalid",
+        "refused",
+        "failed"
+      ],
+      "description": "Outcome class of a call"
+    },
+    "errorCode": {
+      "type": "string",
+      "pattern": "^CF[0-9]{3}$",
+      "description": "Factory code (01-project-structure/error-codes.md)"
+    }
+  }
+}

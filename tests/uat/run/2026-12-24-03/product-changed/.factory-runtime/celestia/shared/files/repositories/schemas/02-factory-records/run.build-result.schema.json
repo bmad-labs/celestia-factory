@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "run.build-result.schema.json",
+  "title": "run.build-result \u2014 Run Build Result",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_BUILD_RESULT.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "run.build-result"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

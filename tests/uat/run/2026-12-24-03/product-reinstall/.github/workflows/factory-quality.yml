@@ -1,0 +1,115 @@
+# AD-18, NFR-5: the Quality Contract runs on every PR SHA and on every push to `staging`. This file is
+# Protected, and it reaches a product's `main` only through the Setup PR the User merges (AD-23 Setup row).
+# The installer writes the product's `main_branch` setting in place of the placeholder below.
+name: factory-quality
+
+on:
+  pull_request:
+    branches: ["main", staging]
+  push:
+    branches: [staging]
+
+permissions:
+  contents: read
+  checks: write
+
+# One run per PR head or pushed tip, so a re-run replaces the check runs of the same SHA instead of
+# doubling them.
+concurrency:
+  group: factory-quality-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the graded SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Find the merge base
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            before="${{ github.event.before }}"
+            if [ "$before" != "0000000000000000000000000000000000000000" ] \
+              && git cat-file -e "$before^{commit}" 2>/dev/null \
+              && git merge-base --is-ancestor "$before" HEAD; then
+              echo "MERGE_BASE=$before" >> "$GITHUB_ENV"
+            elif ! merge_base="$(git merge-base origin/main HEAD)"; then
+              echo "::error::factory-quality: no merge base between origin/main and HEAD"
+              exit 1
+            else
+              echo "MERGE_BASE=$merge_base" >> "$GITHUB_ENV"
+            fi
+          else
+            base="${{ github.event.pull_request.base.ref }}"
+            head="${{ github.event.pull_request.head.sha || github.sha }}"
+            if ! merge_base="$(git merge-base "origin/$base" "$head")"; then
+              echo "::error::factory-quality: no merge base between origin/$base and $head"
+              exit 1
+            fi
+            echo "MERGE_BASE=$merge_base" >> "$GITHUB_ENV"
+          fi
+
+      - name: Check out the merge base
+        run: git worktree add "$RUNNER_TEMP/base" "$MERGE_BASE"
+
+      # The toolchain steps are guarded by their manifest, so a repo gets the tools its stack uses.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Set up Node
+        if: hashFiles('package.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Node dependencies
+        if: hashFiles('package.json') != ''
+        run: npm ci
+
+      - name: Set up Go
+        if: hashFiles('go.mod') != ''
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      - name: Install Go dependencies
+        if: hashFiles('go.mod') != ''
+        run: go mod download
+
+      - name: Set up Python
+        if: hashFiles('pyproject.toml') != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install Python dependencies
+        if: hashFiles('pyproject.toml') != ''
+        run: uv sync
+
+      # The app writes one JSON body per check run; the workflow only transports them.
+      - name: Run the Quality Contract
+        id: contract
+        continue-on-error: true
+        run: |
+          uv run --no-project .factory-runtime/celestia/apps/quality_app.py \
+            --worktree "$GITHUB_WORKSPACE" \
+            --base-worktree "$RUNNER_TEMP/base" \
+            --sha "${{ github.event.pull_request.head.sha || github.sha }}" \
+            --out "$RUNNER_TEMP/quality"
+
+      - name: Post each check run on the graded SHA
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for body in "$RUNNER_TEMP"/quality/*.json; do
+            gh api "repos/${{ github.repository }}/check-runs" --method POST --input "$body"
+          done
+
+      - name: Fail the job when the gate failed
+        if: steps.contract.outcome != 'success'
+        run: exit 1

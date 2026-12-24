@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "health.digest.schema.json",
+  "title": "health.digest \u2014 Health Digest",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_HEALTH.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "health.digest"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

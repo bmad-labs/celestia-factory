@@ -37,6 +37,7 @@ from celestia.shared.domain.rules.build_result import (
     build_outcome,
     has_result,
     pr_wait_outcome,
+    repeats_earlier_attempt,
     result_for_head,
 )
 from celestia.shared.domain.rules.inbox import ITEM, inbox_log, summary
@@ -491,6 +492,9 @@ class ReadBuildResultUseCase:
             self._forget_wait(story_id, attempt)
             return None
         if outcome.status == IN_REVIEW and not prove:
+            return None
+        if prove and live and repeats_earlier_attempt(records, head, outcome):
+            # The files still describe the build before the re-dispatch: the Dev has not committed yet.
             return None
         outcome = self._await_pr(story_id, worktree, head, outcome, attempt, branch)
         if outcome is None:

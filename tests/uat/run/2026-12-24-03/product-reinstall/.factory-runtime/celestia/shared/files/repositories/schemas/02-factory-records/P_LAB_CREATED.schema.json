@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_LAB_CREATED.schema.json",
+  "title": "P_LAB_CREATED",
+  "description": "A Lab slot opens with generated names (FR-37, D14)",
+  "type": "object",
+  "required": [
+    "lab_id",
+    "work_unit",
+    "term_set",
+    "lab_name",
+    "dev_name",
+    "validator_name",
+    "port_base"
+  ],
+  "properties": {
+    "lab_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/labId"
+    },
+    "work_unit": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/workUnit"
+    },
+    "term_set": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lab_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dev_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "validator_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "port_base": {
+      "type": "integer",
+      "description": "4000 + 100 * n (AD-20)"
+    },
+    "dev_pronouns": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Pronouns of the Dev Agent name, as the Lab naming prompt returned them, for example `he/him`; absent reads `they/them` (CAP-10)"
+    },
+    "validator_pronouns": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40,
+      "description": "Pronouns of the App Validator name, as the Lab naming prompt returned them, for example `he/him`; absent reads `they/them` (CAP-10)"
+    }
+  }
+}

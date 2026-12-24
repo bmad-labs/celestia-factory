@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "escalation.default-used.schema.json",
+  "title": "escalation.default-used \u2014 Escalation Default Used",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_ESCALATION_DEFAULT.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "escalation.default-used"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

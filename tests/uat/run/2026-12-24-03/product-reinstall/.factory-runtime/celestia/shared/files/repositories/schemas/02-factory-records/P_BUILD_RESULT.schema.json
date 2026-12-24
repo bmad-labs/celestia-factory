@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_BUILD_RESULT.schema.json",
+  "title": "P_BUILD_RESULT",
+  "description": "What the runner read after a Lab run (AD-6). Never parsed from model text",
+  "type": "object",
+  "required": [
+    "story_id",
+    "status",
+    "spec_path",
+    "head",
+    "baseline_revision",
+    "dirty"
+  ],
+  "properties": {
+    "story_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId"
+    },
+    "status": {
+      "enum": [
+        "in-review",
+        "blocked"
+      ]
+    },
+    "spec_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "head": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha"
+    },
+    "baseline_revision": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha"
+    },
+    "dirty": {
+      "type": "boolean",
+      "description": "git status shows uncommitted changes"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "blocked reason from the spec, or why the flip is missing"
+    },
+    "pr": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber",
+      "description": "The Story PR number the runner proved, when status is in-review"
+    },
+    "evidence": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/refs",
+      "description": "Moved run evidence under runs/<story-id>/"
+    }
+  }
+}

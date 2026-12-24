@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -20,6 +21,7 @@ export const TREES = [
 const RUNTIME_DIRECTORY = ".factory-runtime";
 const CONFIG_DIRECTORY = path.join(RUNTIME_DIRECTORY, "config");
 const VERSION_FILE = path.join(RUNTIME_DIRECTORY, "VERSION");
+const MANIFEST_FILE = path.join(RUNTIME_DIRECTORY, "MANIFEST.json");
 const QUALITY_FILE = path.join(CONFIG_DIRECTORY, "quality.toml");
 const FACTORY_FILE = path.join(CONFIG_DIRECTORY, "factory.toml");
 const CLAUDE_SETTINGS = path.join(".claude", "settings.json");
@@ -33,6 +35,8 @@ export const DEFAULT_MAIN_BRANCH = "main";
 const CLI_APP = path.join(RUNTIME_DIRECTORY, "celestia", "apps", "cli_app.py");
 const CLI_SHIM = "celestia";
 const SKIPPED_NAMES = new Set(["__pycache__", "conftest.py", ".gitkeep"]);
+// Files a tool leaves in an installed folder; nobody loses work when an install removes them.
+const GENERATED_NAMES = new Set(["__pycache__", ".DS_Store", ".ruff_cache", ".pytest_cache", ".mypy_cache"]);
 
 /** The guard allows a session outside a Factory worktree, and ends one inside it without the marker. */
 export const GUARD_COMMAND =
@@ -47,6 +51,7 @@ export const ITERM_ADVICE =
  * Install the Factory trees from packageRoot into targetRoot and return the exit code.
  * Factory-owned folders are replaced, so a file a new version removes is gone. Files under
  * .factory-runtime/config/ are written only when absent, so the User's config survives a re-install.
+ * An install that would delete a change the product made to a Factory file stops first, unless `force` is set.
  */
 export async function install({
   packageRoot,
@@ -55,6 +60,7 @@ export async function install({
   askPreset,
   stack,
   mainBranch,
+  force = false,
   print,
   homeRoot = path.join(os.homedir(), ".celestia"),
   gitRemote = () => originUrl(targetRoot),
@@ -104,6 +110,14 @@ export async function install({
   }
 
   const firstInstall = !fs.existsSync(path.join(targetRoot, VERSION_FILE));
+  const release = releaseHashes(packageRoot, branch);
+  // An interrupted install can leave the manifest without VERSION, so either file means a Factory is here.
+  const installed = !firstInstall || fs.existsSync(path.join(targetRoot, MANIFEST_FILE));
+  const local = installed ? localChanges(packageRoot, targetRoot, release) : { recorded: true, files: [] };
+  if (local.files.length > 0 && !force) {
+    for (const line of localChangesRefusal(local)) print(line);
+    return EXIT_REFUSED;
+  }
   const qualityPath = path.join(targetRoot, QUALITY_FILE);
   const writeQuality = !fs.existsSync(qualityPath);
   const writeFactory = !fs.existsSync(factoryPath);
@@ -143,6 +157,7 @@ export async function install({
   fs.writeFileSync(workflowPath, fs.readFileSync(workflowPath, "utf8").replace(MAIN_BRANCH_PLACEHOLDER, branch));
 
   const version = fs.readFileSync(path.join(targetRoot, VERSION_FILE), "utf8").trim();
+  writeManifest(targetRoot, version, release);
   const guard = mergeGuardHook(targetRoot);
   const shim = writeCliShim({ targetRoot, homeRoot, gitRemote, findUv });
   print(`Installed Celestia Factory ${version} into ${targetRoot}.`);
@@ -155,6 +170,9 @@ export async function install({
     print(`quality.toml and factory.toml exist, so --stack ${stack} was not used.`);
   }
   if (writeFactory) print(layout.note);
+  if (local.recorded && local.files.length > 0) {
+    print(`--force replaced ${local.files.length} Factory files you changed: ${local.files.join(", ")}.`);
+  }
   if (kept.length > 0) print(`Kept ${kept.length} config files you already have.`);
   if (firstInstall) print(ITERM_ADVICE);
   return EXIT_OK;
@@ -281,30 +299,129 @@ export function readTomlString(text, table, key) {
   return null;
 }
 
+/** The sha256 of each file this release writes, by its path in the product; config files are the User's. */
+function releaseHashes(packageRoot, branch) {
+  const hashes = new Map();
+  for (const [source, destination] of TREES) {
+    for (const file of filesUnder(path.join(packageRoot, source), isPackaged)) {
+      const relative = path.join(destination, file);
+      if (isConfigPath(relative)) continue;
+      const content = fs.readFileSync(path.join(packageRoot, source, file));
+      const written =
+        relative === QUALITY_WORKFLOW ? content.toString("utf8").replace(MAIN_BRANCH_PLACEHOLDER, branch) : content;
+      hashes.set(relative, sha256(written));
+    }
+  }
+  return hashes;
+}
+
+/**
+ * The Factory files whose content this install would lose: neither what the installed release wrote nor what
+ * this release writes. `recorded` is false when that install left no manifest, so each file that differs from
+ * this release counts.
+ */
+function localChanges(packageRoot, targetRoot, release) {
+  const shipped = readManifest(targetRoot);
+  const replaced = replacedFolders(packageRoot, targetRoot).flatMap((folder) =>
+    filesUnder(path.join(targetRoot, folder), (name) => !GENERATED_NAMES.has(name) && !name.endsWith(".pyc")).map((file) => path.join(folder, file)),
+  );
+  const candidates = new Set([...release.keys(), ...replaced]);
+  candidates.delete(MANIFEST_FILE);
+  const files = [...candidates].filter((file) => {
+    if (isConfigPath(file)) return false;
+    const current = hashOf(path.join(targetRoot, file));
+    if (current === (release.get(file) ?? null)) return false;
+    return shipped === null || current !== (shipped.get(file) ?? null);
+  });
+  return { recorded: shipped !== null, files: files.sort() };
+}
+
+function localChangesRefusal({ recorded, files }) {
+  if (!recorded) {
+    return [
+      `CF615: This Factory was installed by a release that kept no list of its files, and ${files.length} files differ ` +
+        "from this release. The installer cannot tell your own changes from the old release. Nothing was copied.",
+      "Commit your work, install again with --force, then read `git diff` and put back each change you made.",
+    ];
+  }
+  return [
+    `CF615: You changed ${files.length} Factory files, and this install would delete those changes. Nothing was copied.`,
+    ...files.map((file) => `  ${file}`),
+    "Commit your work, install again with --force, then put back each change this release does not hold.",
+  ];
+}
+
+function writeManifest(targetRoot, version, release) {
+  const files = Object.fromEntries([...release].sort(([left], [right]) => (left < right ? -1 : 1)));
+  fs.writeFileSync(path.join(targetRoot, MANIFEST_FILE), `${JSON.stringify({ version, files }, null, 2)}\n`);
+}
+
+/** The hashes the last install recorded, or null when it left no manifest that reads. */
+function readManifest(targetRoot) {
+  try {
+    const { files } = JSON.parse(fs.readFileSync(path.join(targetRoot, MANIFEST_FILE), "utf8"));
+    return new Map(Object.entries(files));
+  } catch {
+    return null;
+  }
+}
+
+function filesUnder(folder, included, prefix = "") {
+  return fs.readdirSync(path.join(folder, prefix), { withFileTypes: true }).flatMap((entry) => {
+    if (!included(entry.name)) return [];
+    const relative = path.join(prefix, entry.name);
+    return entry.isDirectory() ? filesUnder(folder, included, relative) : [relative];
+  });
+}
+
+/** The sha256 of a file's content, or null when nothing is there; a link or a folder never equals a hash. */
+function hashOf(file) {
+  const stats = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (stats === undefined) return null;
+  return stats.isFile() ? sha256(fs.readFileSync(file)) : "not a regular file";
+}
+
+function sha256(content) {
+  return createHash("sha256").update(content).digest("hex");
+}
+
+/** The product folders an install removes before it copies: .factory-runtime/ and each skill the package ships. */
+function replacedFolders(packageRoot, targetRoot) {
+  const skills = fs
+    .readdirSync(path.join(packageRoot, "skills"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !SKIPPED_NAMES.has(entry.name))
+    .map((entry) => path.join(".claude", "skills", entry.name));
+  return [RUNTIME_DIRECTORY, ...skills].filter((folder) => fs.existsSync(path.join(targetRoot, folder)));
+}
+
 /** Remove .factory-runtime/ except config/, and each skill folder the package ships; User files elsewhere stay. */
 function removeFactoryOwned(packageRoot, targetRoot) {
-  const runtime = path.join(targetRoot, RUNTIME_DIRECTORY);
-  if (fs.existsSync(runtime)) {
-    for (const name of fs.readdirSync(runtime)) {
-      if (name !== "config") fs.rmSync(path.join(runtime, name), { recursive: true, force: true });
+  for (const folder of replacedFolders(packageRoot, targetRoot)) {
+    const directory = path.join(targetRoot, folder);
+    if (folder !== RUNTIME_DIRECTORY) {
+      fs.rmSync(directory, { recursive: true, force: true });
+      continue;
+    }
+    for (const name of fs.readdirSync(directory)) {
+      if (name !== "config") fs.rmSync(path.join(directory, name), { recursive: true, force: true });
     }
   }
-  for (const entry of fs.readdirSync(path.join(packageRoot, "skills"), { withFileTypes: true })) {
-    if (entry.isDirectory() && !SKIPPED_NAMES.has(entry.name)) {
-      fs.rmSync(path.join(targetRoot, ".claude", "skills", entry.name), { recursive: true, force: true });
-    }
-  }
+}
+
+/** Whether the package's file or folder of this name goes into the product: tests and caches do not. */
+function isPackaged(name) {
+  return !SKIPPED_NAMES.has(name) && !/^test_.*\.py$/.test(name);
 }
 
 function copyTree(sourceDirectory, destinationDirectory, targetRoot, kept) {
   fs.mkdirSync(destinationDirectory, { recursive: true });
   for (const entry of fs.readdirSync(sourceDirectory, { withFileTypes: true })) {
-    if (SKIPPED_NAMES.has(entry.name) || /^test_.*\.py$/.test(entry.name)) continue;
+    if (!isPackaged(entry.name)) continue;
     const source = path.join(sourceDirectory, entry.name);
     const destination = path.join(destinationDirectory, entry.name);
     if (entry.isDirectory()) {
       copyTree(source, destination, targetRoot, kept);
-    } else if (isConfigFile(destination, targetRoot) && fs.existsSync(destination)) {
+    } else if (isConfigPath(path.relative(targetRoot, destination)) && fs.existsSync(destination)) {
       kept.push(destination);
     } else {
       fs.copyFileSync(source, destination);
@@ -312,9 +429,9 @@ function copyTree(sourceDirectory, destinationDirectory, targetRoot, kept) {
   }
 }
 
-function isConfigFile(destination, targetRoot) {
-  const relative = path.relative(path.join(targetRoot, CONFIG_DIRECTORY), destination);
-  return !relative.startsWith("..") && !path.isAbsolute(relative);
+/** Whether a path in the product is under .factory-runtime/config/. */
+function isConfigPath(relative) {
+  return relative.startsWith(CONFIG_DIRECTORY + path.sep);
 }
 
 /**

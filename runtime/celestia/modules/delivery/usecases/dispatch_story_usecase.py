@@ -150,6 +150,8 @@ class DispatchStoryUseCase:
             if not reuse:
                 branch = self._worktree(command, story, worktree, slug, intended)
                 created = branch
+            else:
+                self._fetch_claim(command.story_id)
             if setup:
                 self._copy_setup_spec(worktree, unit, story)
             self._touch_context(worktree)
@@ -352,6 +354,17 @@ class DispatchStoryUseCase:
                         logger.warning("%s: the partial branch was not deleted: %r", branch, error)
             raise
         return branch
+
+    def _fetch_claim(self, story_id: str) -> None:
+        """Bring the claim's commit into the work clone, so a Dev in a kept worktree can merge it.
+
+        The Dev Agent has no GitHub token, so nothing else fetches for it. Only a Story whose `staging`
+        moved needs the commit, so a failed fetch is logged and the Story still dispatches.
+        """
+        try:
+            self._git.fetch(self._home.work, self._app_token.current())
+        except (FactoryError, OSError) as error:
+            logger.warning("%s: the work clone was not fetched before the dispatch: %r", story_id, error)
 
     def _branch_missing(self, branch: str) -> bool:
         return self._git.ref_sha(self._home.work, f"refs/heads/{branch}") is None

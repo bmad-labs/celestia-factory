@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "channel.member-added.schema.json",
+  "title": "channel.member-added \u2014 Channel Member Added",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_CHANNEL_MEMBER.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "channel.member-added"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

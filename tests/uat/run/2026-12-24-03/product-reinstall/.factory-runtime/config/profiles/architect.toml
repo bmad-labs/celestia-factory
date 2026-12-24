@@ -1,0 +1,13 @@
+# .factory-runtime/config/profiles/architect.toml — the Agent Profile of this Role (FR-3). Protected.
+# Read at every launch and resume; a change applies at the session's next restart (AD-1).
+model = "claude-opus-5-6"
+effort = "high"
+autocompact_window = 1000000                  # Claude Code's own compaction threshold (--autocompact), the backstop
+active_compact_at = 0.70                      # D23: the runner starts a planned compaction at this share of the window
+active_compact_idle_min = 40                  # D23/D27: idle minutes before the idle trigger
+active_compact_idle_min_tokens = 100000       # D27: the idle trigger needs at least this context and new activity
+late_checkpoint_at = 0.90                     # D23: a busy session is told a checkpoint is due
+checkpoint_wait_min = 10                      # D23: how long the runner waits for the checkpoint
+max_compactions = 2                           # AD-1 restart limit (R29)
+max_rss_mb = 6144                             # AD-1 restart limit (R29)
+max_age_hours = 168                           # AD-1 restart limit (R29)

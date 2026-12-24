@@ -614,3 +614,13 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-pr-questions-on-the-pr.md`
   summary: The new GitHub calls have no live proof.
   evidence: The label, assign, edit and author-match paths ran only against a stand-in `gh`; one Silver PR on a real scratch repository settles it.
+
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-installer-guards-local-changes.md`
+  summary: A first install replaces a product-owned file with the same path as a shipped one, and names nothing.
+  evidence: With no `VERSION` and no manifest, `install` skips the check; a product's own `_bmad/custom/bmad-build-auto.toml` is overwritten. The behaviour is older than this change.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-installer-guards-local-changes.md`
+  summary: A relaunch leaves a Role worktree on its named branch after that branch was squash-merged, and logs nothing; a crash resume does not refresh the worktree at all.
+  evidence: `RelaunchSession._refresh_worktree` returns on a named branch, while `StartFactoryUseCase._refresh_role_worktree` also knows the merged heads; `RefreshSessionStatusUseCase._resume` does not call `RelaunchSession`.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-installer-guards-local-changes.md`
+  summary: A live Dev that ends its turn with no committed spec and no push gets no result and opens no obligation until its session ends.
+  evidence: `build_outcome` answers None while the Dev is live, and `obligations.py` opens the `building` row from a `branch.pushed` record only. A spec at `draft` behaves the same way today.

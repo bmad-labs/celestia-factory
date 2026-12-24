@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_INBOX_ACKED.schema.json",
+  "title": "P_INBOX_ACKED",
+  "description": "The owner took these items with celestia inbox",
+  "type": "object",
+  "required": [
+    "items"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7"
+      },
+      "minItems": 1,
+      "description": "Record ids of the inbox.item records"
+    }
+  }
+}

@@ -66,6 +66,13 @@ either of them or matched by a part glob; and `implementation_artifacts` or `spe
 replaces `planning_artifacts` as the base of the default part globs for that start's check (start check and readiness
 grade) only, while the Holdout Scenarios part keeps the `[layout]` holdouts folder; part lists set in `[layout.blueprint]` still win, and the guards and Protected globs keep `[layout]`.
 
+**Re-install check (D28).** Each install writes `.factory-runtime/MANIFEST.json`: `{version, files: {path: sha256}}`,
+one entry per file it wrote outside `config/`. The next install compares the product with it before it writes. A file
+whose content is neither the recorded one nor the one of the new release is a change of the product, and so is a file
+added to or deleted from a folder the install replaces. The installer then lists the files, copies nothing and exits 3
+with `CF615`. `--force` installs anyway. An install without a manifest (0.7.0 or older) refuses one time when any file
+differs from the new release.
+
 **Stack presets (D28).** The installer asks for the product's stack: `node`, `python`, `go` or `other`. The preset sets
 the stack settings: `app_start_command`, `test_command` and the `quality.toml` check commands. `test_command` is the
 command the Quality Contract runs as its `tests` check, so a repo whose entry point is not the stack default names it

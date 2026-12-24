@@ -16,6 +16,7 @@ from celestia.shared.domain.rules.build_result import (
     build_outcome,
     has_result,
     pr_wait_outcome,
+    repeats_earlier_attempt,
     result_for_head,
 )
 from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
@@ -231,6 +232,26 @@ def test_should_write_no_result_when_the_spec_reads_done_and_the_dev_is_live():
     assert outcome is None
 
 
+def test_should_write_no_result_when_no_spec_is_committed_and_the_dev_is_live():
+    # Arrange
+    given = {
+        "spec_status": None,
+        "head": HEAD,
+        "baseline": BASELINE,
+        "changed": (),
+        "spec_paths": (),
+        "story_id": STORY,
+        "dev_live": True,
+        "layout": DEFAULT_LAYOUT,
+    }
+
+    # Act
+    outcome = build_outcome(**given)
+
+    # Assert
+    assert outcome is None
+
+
 def test_should_write_blocked_when_the_spec_reads_done_and_no_dev_is_live():
     # Arrange
     given = {
@@ -395,3 +416,40 @@ def test_should_answer_no_recorded_result_when_the_latest_attempt_names_another_
 
     # Assert
     assert answer is None
+
+
+SENT_BACK = [_move("claimed", BASELINE), _result(), _move("reviewing"), _move("claimed", LATER)]
+
+
+@pytest.mark.parametrize(
+    ("records", "head", "outcome", "expected"),
+    [
+        (SENT_BACK, HEAD, BuildOutcome(IN_REVIEW), True),
+        (SENT_BACK, LATER, BuildOutcome(IN_REVIEW), False),
+        (SENT_BACK, None, BuildOutcome(IN_REVIEW), False),
+        (SENT_BACK, HEAD, BuildOutcome(BLOCKED, "status stayed blocked: no flip to in-review"), False),
+        ([_move("claimed", BASELINE), _result()], HEAD, BuildOutcome(IN_REVIEW), False),
+        ([*SENT_BACK, _result()], HEAD, BuildOutcome(IN_REVIEW), True),
+        ([], HEAD, BuildOutcome(IN_REVIEW), False),
+    ],
+    ids=[
+        "the-old-build",
+        "a-new-commit",
+        "no-head",
+        "another-outcome",
+        "this-attempts-own-result",
+        "both-attempts",
+        "no-records",
+    ],
+)
+def test_should_answer_whether_an_earlier_attempt_reported_this_build_when_the_log_is_read(
+    records, head, outcome, expected
+):
+    # Arrange
+    target = repeats_earlier_attempt
+
+    # Act
+    answer = target(records, head, outcome)
+
+    # Assert
+    assert answer is expected

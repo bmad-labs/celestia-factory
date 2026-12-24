@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "grade.pr.schema.json",
+  "title": "grade.pr \u2014 PR Graded",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_GRADE_PR.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "grade.pr"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

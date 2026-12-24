@@ -98,6 +98,28 @@ def result_for_head(records: Iterable[Record], head: str) -> Record | None:
     return found
 
 
+def repeats_earlier_attempt(records: Iterable[Record], head: str | None, outcome: BuildOutcome) -> bool:
+    """True when an attempt before the current claim already reported this outcome at this `head`.
+
+    A re-dispatched Story starts at the commit, the spec status and the open PR of the attempt before it,
+    so until the Dev commits, those files describe the old build. A `blocked` record that names a missing
+    PR does not match an `in-review` outcome, so a Dev that only opens the PR still gets a result.
+    """
+    earlier: list[Record] = []
+    current: list[Record] = []
+    for record in records:
+        if record.kind == STATE_CHANGED and record.fields.get("to") == CLAIMED:
+            earlier, current = earlier + current, []
+        elif record.kind == BUILD_RESULT:
+            current.append(record)
+    return head is not None and any(
+        _head_of(record) == head
+        and record.fields.get("status") == outcome.status
+        and record.fields.get("reason") == outcome.reason
+        for record in earlier
+    )
+
+
 def pr_wait_outcome(
     outcome: BuildOutcome | None,
     pr_at_head: bool,
@@ -143,12 +165,15 @@ def build_outcome(
     `in-progress` writes no result: a background subagent is still building, the Dev session stays alive,
     no Lab loop is spent, and the run waits for the reconcile or health path (Story 4.8). A spec at `done`
     while its Dev session is live is the override's first commit, before its flip to `in-review`: it
-    writes nothing too (R23). A spec that says `blocked`, or one this read cannot parse, still writes its
-    reason.
+    writes nothing too (R23). A commit with no spec while the Dev session is live is a new feature Story
+    still in its planning: the loop reads it within a minute of `building`, so it writes nothing until the
+    session ends. A spec that says `blocked`, or one this read cannot parse, still writes its reason.
     """
     if head is None:
         return BuildOutcome(BLOCKED, "the worktree has no HEAD: no commit to read")
     if not spec_paths:
+        if dev_live:
+            return None
         return BuildOutcome(
             BLOCKED, f"Story {story_id} has no spec at HEAD {head[:12]}: the build wrote none"
         )

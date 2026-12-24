@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_ESCALATION_DEFAULT.schema.json",
+  "title": "P_ESCALATION_DEFAULT",
+  "description": "The deadline passed and the safe default was used",
+  "type": "object",
+  "required": [
+    "escalation_id",
+    "default",
+    "awake_hours"
+  ],
+  "properties": {
+    "escalation_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7"
+    },
+    "default": {
+      "type": "string",
+      "minLength": 1
+    },
+    "awake_hours": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Time open, sleep skipped (AD-12)"
+    }
+  }
+}

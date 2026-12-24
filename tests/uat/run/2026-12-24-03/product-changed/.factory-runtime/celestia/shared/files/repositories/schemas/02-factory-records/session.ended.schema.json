@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "session.ended.schema.json",
+  "title": "session.ended \u2014 Session Ended",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_SESSION_ENDED.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "session.ended"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

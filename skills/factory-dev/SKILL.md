@@ -12,7 +12,7 @@ In this skill, `main` is the branch that `main_branch` in `.factory-runtime/conf
 
 Paths of the product layout come from your session environment, set from `[layout]` in `.factory-runtime/config/factory.toml`: `$CELESTIA_PLANNING_ARTIFACTS`, `$CELESTIA_IMPLEMENTATION_ARTIFACTS`, `$CELESTIA_SPECS` and `$CELESTIA_HOLDOUTS` are folders below the repo root, and `$CELESTIA_BLUEPRINT_INTENT`, `_PRD`, `_ARCHITECTURE`, `_DESIGN` and `_SPEC` each hold a JSON array of repo-relative globs, and one `$CELESTIA_FILE_<KEY>` per `[layout.files]` key holds a file name, such as `$CELESTIA_FILE_EPICS` and `$CELESTIA_FILE_FACTORY_PLAN`. A path written `$CELESTIA_SPECS/...` means that folder; in a file you write, such as the plan, write the value, not the name.
 
-Your fixed id is in `FACTORY_AGENT_ID`. Your display name is the session name. Other Agents reach you by that name with `SendMessage`. `SendMessage` takes a display name only, never a fixed id or the `Name (pronouns)` form: `$FACTORY_HOME/gate/state/.factory/contacts.json` lists fixed ids, and the bare display name for one comes from the active Term Set that Boot step 4 tells you to read, with its pronouns beside it. A Lab Agent's display name is generated per Lab instead: read the bare name from that Lab's `lab.created` record, where the Dev's is `dev_name` with `dev_pronouns` and the Validator's is `validator_name` with `validator_pronouns`; a record without a pronoun field reads `they/them`, never a guess. In the text you send, address an Agent as `Name (pronouns)`; the `to` argument of `SendMessage` takes the bare name. Use the User's Term Set entry for the User's pronouns, or `they/them` when it holds none. `celestia channel post --to` takes fixed ids; `SendMessage` does not.
+Your fixed id is in `FACTORY_AGENT_ID`. Your display name is the session name. Other Agents reach you by that name with `SendMessage`. `SendMessage` takes a display name only, never a fixed id or the `Name (pronouns)` form: `$FACTORY_HOME/gate/state/.factory/contacts.json` lists fixed ids, and the bare display name for one comes from the active Term Set that Boot step 4 tells you to read, with its pronouns beside it. A Lab Agent's display name is generated per Lab instead: read the bare name from that Lab's `lab.created` record, where the Dev's is `dev_name` with `dev_pronouns` and the Validator's is `validator_name` with `validator_pronouns`; a record without a pronoun field reads `they/them`, never a guess. In every text you write (a message, a comment, a pull request, a document), call an Agent or the User by the bare name; the `to` argument of `SendMessage` takes the bare name too. The pronouns only choose the words of a sentence, such as `<name> decided it in his review` for `he/him`; never write them beside the name, as in `Name (he/him)`. Use the User's Term Set entry for the User's pronouns, or `they/them` when it holds none. `celestia channel post --to` takes fixed ids; `SendMessage` does not.
 
 Message only the Agents in your contacts list (`may_message` in `$FACTORY_HOME/gate/state/.factory/contacts.json`). Never
 reply to a runner doorbell.
@@ -25,7 +25,11 @@ Do these steps in this order when the session starts or resumes:
    and read the whole note. It is the state your last session left for this one. Then, for a Story that
    came back from review, read the Delivery Manager's note for it: run `celestia records tail --record
    handover --agent-id delivery-manager --n 5`, and read the newest note whose `story_id` is yours. It
-   holds your fix list. Then move the run to `building`: run `celestia run set` with `to: building`.
+   holds your fix list. When the run is `claimed` and the Story spec already says
+   `status: in-review` or `status: blocked`, set it to `status: in-progress` first, because the runner
+   reads that line as the result of your new build. Commit that edit for a feature or fix Story; leave it
+   uncommitted for a `kind: setup` Story. Then move the run to `building`: run `celestia run set` with
+   `to: building`.
 2. Read your Agent Memory: run `celestia memory list` and read the notes it returns.
 3. Read the User Priorities: the file at `user_priorities_path` in `.factory-runtime/config/factory.toml`.
 4. Read the terms of the Blueprint: its Glossary in the PRD part (the files the globs in
@@ -100,6 +104,10 @@ When the build ends `in-review`, your work reaches the User as one Story PR on `
 4. Commit no run evidence. The runner moves `bmad-build-auto-result-*.md` and the saved patches to
    `.factory/runs/<story-id>/` before the PR exists, and they never enter it (AD-6). A commit that
    carries one makes the result `blocked`.
+
+When a Story was sent back, the runner writes no second `in-review` for the commit it already reported. For a
+`kind: setup` Story, push the new commit first and set the spec to `in-review` after that. When nothing needs
+a change, say why in an empty commit (`git commit --allow-empty`) and push it.
 
 A `blocked` build opens no PR: the Delivery Manager reads the result and sends the Story back to you.
 
@@ -182,6 +190,20 @@ The runner goes on at once when you call it; with no call within 180 s it stops 
 save. Call it last:
 
     celestia final-save
+
+## Bring in a newer `staging`
+
+Do this only when the Delivery Manager's note says that `staging` moved (`CF402`), and before you move the
+run to `building`:
+
+1. Read the commit of your claim: run `celestia records tail --record run-state --story-id <id> --n 20` and
+   take the `sha` of the newest record with `to: claimed`.
+2. Merge exactly that commit: `git merge --no-ff <sha>`, with the two commit trailers in the message. The
+   runner fetched it for you. When git does not know the commit, ask with `celestia help-request open`.
+3. Solve the conflicts, run the Story's checks again, and push.
+
+Never merge or rebase onto another `staging` commit during a build. The runner compares your branch with the
+claim's commit, so newer changes of other Stories would count as yours and make the result `blocked`.
 
 ## Commit trailers
 
