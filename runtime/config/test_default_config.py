@@ -56,7 +56,7 @@ PROFILE_COLUMNS = {
     "Dev Agent": ["dev"],
     "App Validator": ["validator"],
 }
-MODEL_IDS = {"Opus 5.5": "claude-opus-5-5", "Sonnet 5.5": "claude-sonnet-5-5"}
+MODEL_IDS = {"Opus 5.6": "claude-opus-5-6", "Sonnet 5.6": "claude-sonnet-5-6"}
 # PRD §3.1 table row → Term Set names key.
 TERM_ROWS = {
     "Factory": "factory",

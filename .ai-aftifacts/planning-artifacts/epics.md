@@ -198,7 +198,7 @@ From the architecture spine (AD-1 … AD-24) and the design package. Only MVP ru
 
 **Default Agent Profiles**
 
-- PO, Architect, Review Lead, Operations Director: Opus 5.5, effort high, 1M window. Delivery Manager: Sonnet 5.5, medium, 500K. Dev Agent: Sonnet 5.5, high, 500K. App Validator: Sonnet 5.5, medium, 1M. Helper subagents: Haiku 5.5, low, 100K. Active-compaction and restart-limit keys per `designs/01-project-structure/configuration.md`.
+- PO, Architect, Review Lead, Operations Director: Opus 5.6, effort high, 1M window. Delivery Manager: Sonnet 5.6, medium, 500K. Dev Agent: Sonnet 5.6, high, 500K. App Validator: Sonnet 5.6, medium, 1M. Helper subagents: Haiku 5.5, low, 100K. Active-compaction and restart-limit keys per `designs/01-project-structure/configuration.md`.
 
 **Role skills and BMAD reuse (addendum L, M)**
 
