@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0](https://github.com/bmad-labs/celestia-factory/compare/v0.5.0...v0.6.0) (2026-12-24)
+
+
+### Features
+
+* ask about a pull request on that pull request and label its grade ([#24](https://github.com/bmad-labs/celestia-factory/issues/24)) ([cc80843](https://github.com/bmad-labs/celestia-factory/commit/cc80843e301548315eb3fb8f51e41a2b8bdd2c3c))
+
+
+### Bug Fixes
+
+* close the tmux window of an Agent that finished its work ([#23](https://github.com/bmad-labs/celestia-factory/issues/23)) ([8746957](https://github.com/bmad-labs/celestia-factory/commit/8746957218b2097c9fff20214e8e0be604aad385))
+* launch sessions with the Profile of the deployed runtime ([#21](https://github.com/bmad-labs/celestia-factory/issues/21)) ([a11aa96](https://github.com/bmad-labs/celestia-factory/commit/a11aa967a3113dd2f04e6cf6aa2d3e1b2f32136d))
+
 ## [0.5.0](https://github.com/bmad-labs/celestia-factory/compare/v0.4.0...v0.5.0) (2026-12-24)
 
 
