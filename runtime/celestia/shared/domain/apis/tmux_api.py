@@ -33,6 +33,10 @@ class TmuxApi(Protocol):
         """Every pane, the session its option names (or ``) and its pid; `()` when none runs."""
         ...
 
+    def close_session_pane(self, pane_id: str, session_id: str, pid: int | None = None) -> bool:
+        """Close the pane of an ended session; False when it is gone or belongs to another session."""
+        ...
+
     def print_pane_end(self, pane_id: str, session_id: str, line: str, pid: int | None = None) -> bool:
         """Keep the pane and print `line`; False when it is gone, or another session's and not `pid`'s."""
         ...

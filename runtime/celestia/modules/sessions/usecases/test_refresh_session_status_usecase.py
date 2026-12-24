@@ -709,7 +709,7 @@ def test_should_keep_the_story_end_when_the_window_closed_tick_follows_a_final_s
     assert (result.ended, case.bus.commands) == ((), [])
 
 
-def test_should_print_the_story_end_line_when_an_agents_own_process_recorded_the_end(config):
+def test_should_close_the_pane_when_an_agents_own_process_recorded_the_story_end(config):
     # Arrange: `celestia final-save` writes `session.ended` before the pane's process exits.
     entry = _entry(agent_id="lab-1-dev", role=Role.DEV, story_id="4-5")
     case = Case(config, [entry], windows=[TmuxWindowState(entry.window_id, PID, True)], transcripts=[SESSION])
@@ -720,12 +720,10 @@ def test_should_print_the_story_end_line_when_an_agents_own_process_recorded_the
     # Act
     result = case.tick()
 
-    # Assert: the record's time, not this late tick's.
+    # Assert
     assert result.ended == ()
-    assert case.tmux.printed == [
-        (entry.window_id, SESSION, "session ended story-end at 2026-11-02T09:00:00Z")
-    ]
-    assert case.tmux.killed == []
+    assert case.tmux.closed == [(entry.window_id, SESSION)]
+    assert case.tmux.printed == []
 
 
 def test_should_keep_the_story_end_and_its_save_when_the_window_closed_tick_falls_in_the_stop_grace(config):

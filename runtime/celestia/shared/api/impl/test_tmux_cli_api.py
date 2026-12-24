@@ -297,6 +297,24 @@ def test_should_not_respawn_a_stale_pane_id_that_now_names_another_session(tmux_
     assert [argv[3] for argv in mock_run.argvs] == ["display"]
 
 
+@pytest.mark.parametrize(
+    ("owner", "closed"),
+    [("s-1 48211", True), ("- 48211", True), ("- 999", False), ("s-other 48211", False)],
+    ids=["its own option", "untagged with its pid", "untagged with another pid", "another session"],
+)
+def test_should_close_only_the_pane_of_the_finished_session(tmux_folder, owner, closed):
+    # Arrange
+    mock_run = FakeRun(lambda argv: (0, f"{owner}\n" if "display" in argv else "", ""))
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    result = target.close_session_pane("%7", "s-1", 48211)
+
+    # Assert
+    assert result is closed
+    assert (_tmux(tmux_folder, "kill-pane", "-t", "%7") in mock_run.argvs) is closed
+
+
 def test_should_list_each_pane_with_its_session_option_and_pid_when_the_session_runs(tmux_folder):
     # Arrange
     mock_run = FakeRun(lambda argv: (0, "%3 s-1 48211\n%4 s-2 48212\n%5 - 48213\n", ""))

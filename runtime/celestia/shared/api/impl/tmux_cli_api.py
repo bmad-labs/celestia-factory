@@ -197,18 +197,10 @@ class TmuxCliApi:
     def print_pane_end(self, pane_id: str, session_id: str, line: str, pid: int | None = None) -> bool:
         """Respawn the dead pane as a shell that prints `line` and waits, keeping the pane id (RD-5).
 
-        A pane id can name another session after a tmux restart, so only the pane whose option carries
-        `session_id` is written. A pane from an older runtime has no option: its `#{pane_pid}` matching
-        the session's recorded pid proves it, and it takes the option for the next relaunch.
+        An untagged pane takes the session's option for the next relaunch.
         """
-        owner = self._tmux(
-            "display", "-p", "-t", pane_id, f"#{{?{SESSION_OPTION},#{{{SESSION_OPTION}}},-}} #{{pane_pid}}"
-        )
-        fields = owner.stdout.split()
-        if owner.returncode != 0 or len(fields) != 2 or not fields[1].isdigit():
-            return False
-        tagged = "" if fields[0] == "-" else fields[0]
-        if tagged != session_id and (tagged or pid is None or int(fields[1]) != pid):
+        tagged = self._owned_tag(pane_id, session_id, pid)
+        if tagged is None:
             return False
         if not tagged:
             self._tmux("set-option", "-p", "-t", pane_id, SESSION_OPTION, session_id)
@@ -229,6 +221,30 @@ class TmuxCliApi:
         if any(answer in reason.lower() for answer in MISSING_WINDOW_ANSWERS):
             return False
         raise FactoryError(ErrorCode.UNKNOWN, f"tmux respawn-pane failed: {reason or respawned.returncode}")
+
+    def close_session_pane(self, pane_id: str, session_id: str, pid: int | None = None) -> bool:
+        """Close the pane of a finished session, and never one that now belongs to another session."""
+        if self._owned_tag(pane_id, session_id, pid) is None:
+            return False
+        return self.kill_window(pane_id)
+
+    def _owned_tag(self, pane_id: str, session_id: str, pid: int | None) -> str | None:
+        """The session option of the pane, empty when untagged; None when the pane is not this session's.
+
+        A pane id can name another session after a tmux restart, so the option must carry `session_id`. A
+        pane from an older runtime has no option: its `#{pane_pid}` matching the session's recorded pid
+        proves it.
+        """
+        owner = self._tmux(
+            "display", "-p", "-t", pane_id, f"#{{?{SESSION_OPTION},#{{{SESSION_OPTION}}},-}} #{{pane_pid}}"
+        )
+        fields = owner.stdout.split()
+        if owner.returncode != 0 or len(fields) != 2 or not fields[1].isdigit():
+            return None
+        tagged = "" if fields[0] == "-" else fields[0]
+        if tagged != session_id and (tagged or pid is None or int(fields[1]) != pid):
+            return None
+        return tagged
 
     def _drop_placeholder(self, tab: str) -> None:
         placeholder = self._placeholders.pop(tab, None)
