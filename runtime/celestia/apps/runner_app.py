@@ -1088,7 +1088,7 @@ def _command_handlers(
             home.gate,
         ),
         LaunchSessionHandler: _launch_session_handler(
-            home, outside, config, sessions, records, runtime, login, layout
+            home, outside, sessions, records, runtime, login, layout
         ),
         WakeAgentHandler: WakeAgentHandler(
             config,
@@ -1145,7 +1145,6 @@ def _command_handlers(
 def _launch_session_handler(
     home: FactoryHome,
     outside: OutsideCalls,
-    config: ConfigRepository,
     sessions: _SessionStores,
     records: RecordRepository,
     runtime: FileRuntimeRepository,
@@ -1160,7 +1159,7 @@ def _launch_session_handler(
         return deployed
 
     return LaunchSessionHandler(
-        config,
+        lambda folder: TomlConfigRepository(folder, JsonschemaValidator()),
         login,
         outside.claude,
         outside.tmux,
