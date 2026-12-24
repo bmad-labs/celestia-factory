@@ -192,16 +192,24 @@ Before an Escalation about a PR, read its state: `gh pr view <n> --json state,me
 User to act on a PR that is merged or closed.
 
 Run `celestia escalation open` with `escalation_kind` `decision` for a choice, or `rescue` when the work is
-stuck. The runner opens one GitHub issue assigned to the User, label `factory:escalation`, with a default
-and a deadline (24 h unless you give `deadline_hours`).
+stuck. Every question has a default and a deadline (24 h unless you give `deadline_hours`). Its place
+depends on `pr`:
 
-The runner draws the issue from these fields. Write each one as `## Write to the User` says:
+- **The question is about an open PR:** always name `pr`. The runner writes the question as one comment on
+  that PR and assigns the PR to the User. The User answers there. The runner opens no issue.
+- **The question is about no PR:** leave `pr` out. The runner opens one GitHub issue assigned to the User,
+  label `factory:escalation`.
+
+One PR holds one open question. `CF101` that names another open question means the User still has to answer
+that one: wait for its answer, then ask yours. Never post the question again as a comment.
+
+The runner draws the question from these fields. Write each one as `## Write to the User` says:
 
 - `work`: what the Factory was doing and why, for a reader who starts from zero.
 - `context`: the problem, with the code quoted inline when the question is about code.
 - `steps`: 2 to 6 short labels of the steps of this work, and `current_step`: the number of the step where
   it stopped, from 1. The runner draws the picture.
-- `question`: the one question. It is also the issue title.
+- `question`: the one question. On an issue it is also the title.
 - `options`: at least two replies, and `option_effects`: what happens after each one, in the same order.
 - `recommended_option`: the number of the reply you recommend, from 1, and `recommendation`: the reason.
 - `default`: what happens with no answer. Mark it `default_safe: true` only when the Factory can go on

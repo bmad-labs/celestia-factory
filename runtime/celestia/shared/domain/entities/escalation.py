@@ -98,8 +98,13 @@ class Escalation:
 
     @property
     def is_watched(self) -> bool:
-        """True while the watch reads the issue: every Escalation the User can still answer."""
+        """True while the watch reads the issue or the PR: every Escalation the User can still answer."""
         return self.status is not EscalationStatus.CLOSED
+
+    @property
+    def on_pr(self) -> bool:
+        """True when the question is a comment on its own PR, so no path may close `issue` on GitHub."""
+        return self.pr is not None and self.issue == self.pr
 
     def deadline_expired(self, awake: AwakeDuration) -> bool:
         """True when the deadline passed in awake time: a sleep of the Mac moves no deadline."""

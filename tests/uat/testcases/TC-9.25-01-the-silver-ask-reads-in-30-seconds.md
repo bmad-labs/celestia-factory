@@ -4,7 +4,7 @@ Proves Story 9.25 against the deployed runtime: the Silver ask built from the is
 `uv.lock` quote once with one line per flag, and a `uv.lock` that holds the project's own editable package
 raises no flag for it.
 
-**Status**: NOT RUN.
+**Status**: PASS 2026-12-24 (VM, run `tests/uat/run/2026-12-24-01/`); the rule functions ran from the synced source tree, not from a deployed runtime
 
 **Host / environment**: the VM `factory-lab` (`tart-box start`), the Factory source at `$PROJECT_ROOT`, the
 Factory home at `$FACTORY_HOME` with the deployed runtime. No court and no tokens are needed.
@@ -46,7 +46,7 @@ from the list above.
 ## Scenario 1: one quote per path, one line per flag
 
 **Given** 20 `unplanned-dependency` flags on `uv.lock`, as issue #138 had  
-**When** the deployed runtime builds the Escalation context and the PR comment from them  
+**When** the deployed runtime builds the Escalation context from them  
 **Then** the context holds the `uv.lock` fenced quote once  
 **And** it holds 20 numbered flag lines, and is shorter than 9 260 characters (issue #138's context)  
 
@@ -55,20 +55,19 @@ cd "$RUNTIME" && uv run --no-project python -I -c '
 import sys
 sys.path.insert(0, ".")
 from celestia.shared.domain.rules.risk_flags import RiskFlag
-from celestia.shared.domain.rules.silver_review import escalation_context, review_comment
-names = open(sys.argv[1]).read().split(",")
+from celestia.shared.domain.rules.silver_review import escalation_context
+names = sys.argv[1].split(",")
 flags = [RiskFlag("unplanned-dependency", "uv.lock", n.strip(), None) for n in names]
 quotes = {"uv.lock": "@@ -0,0 +1,662 @@\n+version = 1\n+revision = 5"}
 open(sys.argv[2], "w").write(escalation_context(flags, quotes))
-open(sys.argv[3], "w").write(review_comment(137, flags, quotes))
 ' "ast-serialize 0.13.1,chardet 7.7.0,click 8.5.1,colorama 0.4.6,coverage 7.18.0,grimp 3.20,iniconfig 2.3.1,jinja2 3.1.6,librt 0.17.0,markdown-it-py 4.3.0,markupsafe 3.0.4,mdurl 0.1.2,mypy-extensions 1.2.0,packaging 26.4,pathspec 1.1.1,pluggy 1.7.0,pygments 2.21.0,rich 15.0.0,todo 0.1.0,typing-extensions 4.16.0" \
-  "$RUN_DIR/evidence/s1-context.md" "$RUN_DIR/evidence/s1-comment.md"
-grep -c '@@ -0,0 +1,662 @@' "$RUN_DIR/evidence/s1-context.md" "$RUN_DIR/evidence/s1-comment.md" > "$RUN_DIR/evidence/s1-quote-count.txt"
+  "$RUN_DIR/evidence/s1-context.md"
+grep -c '@@ -0,0 +1,662 @@' "$RUN_DIR/evidence/s1-context.md" > "$RUN_DIR/evidence/s1-quote-count.txt"
 grep -c '^[0-9]*\. `uv.lock`: a new package' "$RUN_DIR/evidence/s1-context.md" > "$RUN_DIR/evidence/s1-flag-lines.txt"
 wc -c < "$RUN_DIR/evidence/s1-context.md" > "$RUN_DIR/evidence/s1-size.txt"
 ```
 
-**Pass when**: `s1-quote-count.txt` reads `1` for each file; `s1-flag-lines.txt` reads `20`; `s1-size.txt` is
+**Pass when**: `s1-quote-count.txt` reads `1`; `s1-flag-lines.txt` reads `20`; `s1-size.txt` is
 below `9260`. Check the `RiskFlag` constructor fields against the runtime before the run; fix the fixture
 call, never the expectation.
 

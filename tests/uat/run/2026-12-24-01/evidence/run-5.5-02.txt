@@ -1,0 +1,54 @@
+--- block 0
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=8605
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=1f996a56c99d977ad8effb177fcf7353beb7bfd2
+seeded 4 moves at review_cycle 5
+registered delivery-manager delivery-manager Nahida 8526
+--- block 1
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"escalation_id": "01a2a6f9-5ebc-7694-bfe5-af9ad92f6244", "issue": 55, "url": "https://github.com/acme/uat37/pull/55", "deadline": "2026-12-25T07:34:49Z"}}
+exit=0
+comment-on: 55
+assignee: 55 octocat
+repo: acme/uat37
+body-code-quoted: True
+record: escalation.opened delivery-manager rescue
+link: 5-5 55
+options: 2 recommendation: True
+default: Story 5-5 waits; other Stories go on False
+place: True
+ 
+=== checks
+**Then** the harness printed the three `exit=0` lines (verify: `grep -c 'socket_exit=0\|deployed_exit=0\|curso
+   -> 3
+   expect ['3']
+**And** the run log ends at `reviewing` with 5 cycles spent (verify: `python3 -c 'import json,sys; r=[json.loa
+   -> reviewing 5
+   expect ['reviewing 5']
+**Then** the call answered `ok` with the PR number, its URL and a deadline (verify: `grep -c '"status": "ok"' 
+   -> 1
+   -> 1
+   expect ['1', '1']
+**And** one comment was written on the PR, the PR was assigned to the User, and no issue was created (verify: 
+   -> 1
+   -> 0
+   -> 1
+   -> 1
+   expect ['1', '0', '1', '1']
+**And** the comment quotes the code inline in a fenced block (verify: `grep -c '^body-code-quoted: True$' "$RU
+   -> 1
+   expect ['1']
+**And** one `rescue` `escalation.opened` was written by the Delivery Manager with the Story, the PR, and the P
+   -> 1
+   -> 1
+   -> 1
+   expect ['1', '1', '1']
+**And** it carries at least two options, a recommendation and an unsafe default (verify: `grep -c '^options: 2
+   -> 1
+   -> 1
+   expect ['1', '1']

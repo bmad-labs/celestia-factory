@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "P_ESCALATION_OPENED.schema.json",
   "title": "P_ESCALATION_OPENED",
-  "description": "A structured question to the User, as a GitHub issue assigned to the User (FR-17). Two `escalation.opened` records may share one `issue`: when a Silver PR is graded again at a new SHA, the runner posts the new question on the same issue and closes the earlier record with `escalation.closed` outcome `superseded by <sha12>`. The issue stays open until the PR merges or closes. A record written before the shared layout has no `work`, `steps`, `current_step`, `option_effects` or `recommended_option`; a reader accepts it without them",
+  "description": "A structured question to the User (FR-17). A question about a PR is a comment on that PR, assigned to the User, and `issue` holds the PR number, so `issue` equals `pr`. A question about no PR is a GitHub issue assigned to the User. An older record that names a `pr` and another `issue` stays on that issue until it closes. Two `escalation.opened` records may share one `issue`: when a Silver PR is graded again at a new SHA, the runner asks again on the PR and closes the earlier record with `escalation.closed` outcome `superseded by <sha12>`. No close of a record closes the PR. A record written before the shared layout has no `work`, `steps`, `current_step`, `option_effects` or `recommended_option`; a reader accepts it without them",
   "type": "object",
   "required": [
     "issue",
@@ -17,7 +17,8 @@
   ],
   "properties": {
     "issue": {
-      "$ref": "../06-data-modeling/_common.schema.json#/$defs/issueNumber"
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/issueNumber",
+      "description": "The number of the PR or the issue that holds the question; equal to `pr` when the question is on the PR"
     },
     "work": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/text",

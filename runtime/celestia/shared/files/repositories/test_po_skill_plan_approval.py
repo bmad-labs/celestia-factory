@@ -276,8 +276,9 @@ def test_should_reask_the_unit_question_after_the_boot_reads_when_no_record_name
     expected = [
         "`celestia records tail --record decisions --n 20`",
         "look for one `decision.recorded` that names that work unit and that question, at any head",
-        "open the draft Plan PR that carries the question again",
-        "do the split work the answer needs only after the User answers",
+        "When it already asks the question, post nothing",
+        "When no open Plan PR asks it, open the draft Plan PR that carries the question",
+        "Do the split work the answer needs only after the User answers",
     ]
 
     # Act
@@ -316,7 +317,7 @@ def test_should_name_the_comment_fields_when_the_plan_pr_already_exists():
     expected = [
         "When `celestia pr open` answers a PR that already exists",
         "`celestia comment`, its `request_id`, `target: pr`",
-        "`number` (the PR) and `text` (your summary and your gaps)",
+        "`number` (the PR), `question: true` and `text` (your summary and your gaps)",
         "state in the `text` that the body is from the earlier attempt",
         "The runner's two parts stay in the body: a comment cannot carry them, and you do not write them",
     ]

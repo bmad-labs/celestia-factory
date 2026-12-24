@@ -62,7 +62,7 @@ Requirement ids keep the PRD numbering (`FR-1` … `FR-38`, `NFR-1` … `NFR-6`)
 - FR-10: The Delivery Manager can ask the Review Lead why, contest a comment as out of scope, or send a fix plan to the Lab. Each exchange stays in that comment's thread. No PR Grade until every thread is agreed. After 10 exchanges, or earlier when talk will not help, the DM raises an Escalation with both views and the code quoted.
 - FR-11: After five Review Cycles without approval, the Delivery Manager raises a rescue Escalation showing what was tried and where the Review Lead and the Lab disagree.
 - FR-12: A PR merges into the Staging Branch only through its PR Grade: Gold automatically, Silver after the User approves. Only the reviewed version merges (except the status-only `done` commit). No Agent can push to or merge into `main`; the User moves a Release to `main` by hand.
-- FR-33: After the review and before any merge, each PR gets a PR Grade by yes/no rules. Gold: CI green, App Validator passed every criterion and Holdout Scenario, Review Lead approved with no open findings, no risk flag. Silver (User reviews): Gold checks pass but a risk flag is raised: "always review" area, unplanned dependency or major upgrade, breaking or unsafe schema or public API change, weakened or removed test or loosened Quality Contract check. Not flags: compatible upgrade, minor safe schema or API change, PR size, cycle count. A planned dependency still raises the flag, because no record holds the plan's dependency list; the DM explains in the PR thread why the dependency is planned. Bronze: any check fails; back to the Lab as one Review Cycle. For Silver, the DM asks the User on the PR with the grade, the flags and the code quoted.
+- FR-33: After the review and before any merge, each PR gets a PR Grade by yes/no rules. Gold: CI green, App Validator passed every criterion and Holdout Scenario, Review Lead approved with no open findings, no risk flag. Silver (User reviews): Gold checks pass but a risk flag is raised: "always review" area, unplanned dependency or major upgrade, breaking or unsafe schema or public API change, weakened or removed test or loosened Quality Contract check. Not flags: compatible upgrade, minor safe schema or API change, PR size, cycle count. A planned dependency still raises the flag, because no record holds the plan's dependency list; the DM explains in the PR thread why the dependency is planned. Bronze: any check fails; back to the Lab as one Review Cycle. For Silver, the runner asks the User in one PR comment with the flags and the code quoted. The PR shows its last grade as one label: `gold`, `silver` or `bronze`.
 - FR-32: After every merge to the Staging Branch, the repo gets a Readiness Grade by yes/no scripts. Bronze: README, `.gitignore`, Blueprint. Silver: Bronze + CI workflow, PR template, Agent-usable app start. Gold: Silver + CI passing on staging + all Holdout Scenarios passing. A drop makes the DM ask the PO Agent for a fix Story at the front of the order, without asking the User. The Factory records which merge lowered the grade and which fix restored it.
 
 **Release and feedback**
@@ -76,9 +76,9 @@ Requirement ids keep the PRD numbering (`FR-1` … `FR-38`, `NFR-1` … `NFR-6`)
 - FR-15: Before a question goes up a level, the asker records where it looked and what it found; the receiver rejects a question without it. The searched documents never include Holdout Scenarios.
 - FR-16: Lab Agents ask their Lab, then the Delivery Manager; never other Agents or the User. Only the Delivery Manager, the Review Lead and the Operations Director raise Escalations. The PO and Architect Agents reach the User only through Blueprint Change PRs and the split read-back. The DM decides when the team cannot agree; it asks the User only when the choice changes the Blueprint's meaning or is hard to undo.
 - FR-34: Help ladder: (1) look it up, (2) ask the Lab `general` Channel, (3) ask the Delivery Manager, (4) the DM escalates to the right higher Agent or to the User. Each step has 5 minutes. A helper answers in 5 minutes or replies "working on it, N min"; silence moves the request up. Triggers: build `blocked`, 3 failed tries, unclear goal, documents disagree, missing tool/access/secret, budget used up, stuck discussion. Every Help Request has blocked, tried, looked, options, recommendation and a status (open, answered, moved up). PO and Architect start at step 3. No step skipped; no stronger-model retry. The Operations Director reads all Help Requests daily.
-- FR-17: Each Escalation is a GitHub issue assigned to the User with a plain question, short context, options, recommendation, default, whether the default is safe, and a deadline (24 h unless stated). The User is notified only for decisions and rescues. After the deadline the safe default is used; otherwise the Story waits while other work continues.
+- FR-17: Each Escalation is one comment on the PR it is about, with the PR assigned to the User, or a GitHub issue assigned to the User when it is about no PR. It holds a plain question, short context, options, recommendation, default, whether the default is safe, and a deadline (24 h unless stated). The User is notified only for decisions and rescues. After the deadline the safe default is used; otherwise the Story waits while other work continues. One open question per PR or issue: edited while the User has not answered, else a new comment.
 - FR-18: Only a Decision Record counts as approval. The User may say "yes" on GitHub or in an Agent's session; the Agent that heard it writes the record (question, User's words, where, which Agent). Every record is posted on the related issue or PR. A Decision Record never replaces the User's own merge into `main`.
-- FR-19: Every Agent-to-Agent conversation is written to a Channel file, a PR thread or a GitHub issue. PR decisions go in the PR. An issue is opened per Story, per Escalation, per User-found problem, and per lasting decision. Agents write Channels only through `celestia channel` commands; the runner checks membership and append-only (P1). Each entry has sender, receiver, time, topic, status; text inline; `refs` only for files.
+- FR-19: Every Agent-to-Agent conversation is written to a Channel file, a PR thread or a GitHub issue. PR decisions and questions to the User about a PR go in the PR. An issue is opened per Story, per Escalation about no PR, per User-found problem, and per lasting decision. Agents write Channels only through `celestia channel` commands; the runner checks membership and append-only (P1). Each entry has sender, receiver, time, topic, status; text inline; `refs` only for files.
 - FR-20: Every message to the User is clear in under 30 seconds. Code is quoted inline, never a file and line alone. The point comes first: what happened, what is needed, the recommendation. Covers Escalations, Release reports and PRs the User reads (short summary first).
 - FR-28: Every Agent reads User Priorities and the Blueprint's terms before work and uses those terms the same way everywhere.
 
@@ -183,8 +183,8 @@ From the architecture spine (AD-1 … AD-24) and the design package. Only MVP ru
 - One GitHub App does every Factory write in the MVP (bot and gate names kept). App private key in the macOS keychain, runner memory only. Installation token minted by one HTTPS call (RS256 JWT), renewed at 55 min and on `401`; written to `secrets/app-token` for Agents' read-only `gh`.
 - Runner calls GitHub with `gh` (`GH_TOKEN`, Factory-only `GH_CONFIG_DIR`, bodies via stdin, 30 s timeout, at most one write per second), per `04-egress-api/github.md`. Every Agent comment starts with `**[<display name> · <Role>]**` and ends with the hidden marker `factory-agent=<id>; key=<outside-action key>`. Idempotency lookup before every write.
 - Commits: trailers `Factory-Agent`, `Factory-Role`; bot author `<app-slug>[bot]`; no `Co-authored-by`. Squash-merge subject starts with the Factory Story id.
-- Labels `factory:story`, `factory:escalation`, `factory:release` created at start.
-- GitHub watch every loop (D21): comments on open Escalations, reviews and comments on waiting Silver PRs, new User issues → `inbox.item` (`user-reply`, `user-review`, `user-issue`); cursor `github-watch.json`.
+- Labels `factory:story`, `factory:escalation`, `factory:release` created at start; `gold`, `silver`, `bronze` created when a PR is graded.
+- GitHub watch every loop (D21): comments on open Escalations, reviews and comments on waiting Silver PRs and on PRs with an open Escalation, new User issues → `inbox.item` (`user-reply`, `user-review`, `user-issue`); cursor `github-watch.json`.
 - Privileged actions only through `celestia request` (DM): `merge`, `grade`, `sync-staging`, `lab-create`, `lab-destroy`, `board-status`; runner checks every precondition and runs one at a time. Merge: Gold or Silver + Decision Record at the graded SHA → `done` commit → `done_diff_only` check → `factory/graded` check run → squash merge with `--match-head-commit`. `stale-base` refusal unless the move was only `done` lines or only `factory_wiki_path`.
 - Review protocol: review starts only after CI green and App Validator passed for that SHA (`CF304`); one fresh reviewer subagent per PR on the graded SHA with a packet of Blueprint refs, Story, diff, CI results, holdout results; findings posted as one GitHub review (event `COMMENT`) and recorded in the verdict file; approval is the verdict file, never a GitHub approval.
 - Quality Contract `.factory-runtime/config/quality.toml` (lint, types, coverage on changed lines, duplication, architecture rules) run by a Protected CI workflow `.github/workflows/factory-quality.yml` on every PR SHA and on every push to `staging`, compared with the merge base.
@@ -240,7 +240,7 @@ None. The Factory has no UI of its own: GitHub and Claude Code are the only surf
 | FR-14 | Epic 6 | User issues become Stories |
 | FR-15 | Epic 2 | Look before asking |
 | FR-16 | Epic 2 | Ask up the chain; who may ask the User |
-| FR-17 | Epic 2 | Escalations as GitHub issues with default and deadline |
+| FR-17 | Epic 2 | Escalations on their PR, or as GitHub issues, with default and deadline |
 | FR-18 | Epic 2 | Decision Records |
 | FR-19 | Epic 2 | Channels, PR threads, issues; transparent talk |
 | FR-20 | Epic 2 | 30-second messages, code quoted inline |
@@ -1138,14 +1138,15 @@ So that I can tell who did what and no Agent ever uses my account.
 ### Story 2.12: Escalations the User understands in 30 seconds
 
 As the User,
-I want a question from the Factory to arrive as one GitHub issue assigned to me, clear in under 30 seconds, with a default and a deadline,
+I want a question from the Factory to arrive once, assigned to me, on the PR it is about or as one GitHub issue, clear in under 30 seconds, with a default and a deadline,
 So that I can answer fast and the Factory keeps going if I do not (FR-17, FR-20, FR-16).
 
 **Acceptance Criteria:**
 
 **Given** the DM, the Review Lead or the Operations Director runs `celestia escalation open`
-**Then** the runner opens a GitHub issue assigned to `user_github_login`, label `factory:escalation`, with: plain question (title, ≤ 120 characters), short context, options, recommendation, default, `default_safe`, and a deadline (24 h unless given)
-**And** it writes `escalation.opened` after the issue exists
+**Then** the runner writes one comment on the PR it names and assigns that PR to `user_github_login`, or, with no PR, opens a GitHub issue assigned to `user_github_login`, label `factory:escalation`, with: plain question (issue title, ≤ 120 characters), short context, options, recommendation, default, `default_safe`, and a deadline (24 h unless given)
+**And** it writes `escalation.opened` after the comment or the issue exists
+**And** a merged or closed PR, and a second open question on one PR, are refused with `CF101`
 **And** any other Role is refused with `CF201`
 
 **Given** an Escalation is about code
@@ -1158,7 +1159,7 @@ So that I can answer fast and the Factory keeps going if I do not (FR-17, FR-20,
 
 **Given** the opener acted on the answer
 **When** it runs `celestia escalation open` with `close: true`
-**Then** `escalation.closed` is written and the issue is closed
+**Then** `escalation.closed` is written and the issue is closed; a question on a PR closes its record only, and the PR stays open
 
 **Given** a status update with no decision or rescue
 **Then** no Agent opens an Escalation for it
@@ -1786,7 +1787,8 @@ So that I check only what needs a human eye (FR-33, FR-12).
 **Acceptance Criteria:**
 
 **Given** a Silver grade
-**Then** the DM parks the Story, and the runner opens the `silver-review` Escalation on the PR with the grade, each risk flag, and the code each flag is about quoted inline, clear in under 30 seconds
+**Then** the DM parks the Story, and the runner opens the `silver-review` Escalation as one comment on the PR with each risk flag and the code each flag is about quoted inline, clear in under 30 seconds
+**And** the PR is assigned to the User and shows the label `silver`; the next grade replaces the label
 
 **Given** the User reviews or comments on a waiting Silver PR
 **When** the runner's GitHub watch polls it each loop
@@ -2623,8 +2625,8 @@ So that I never answer twice or into a void (FR-6, FR-17, FR-20, FR-33, RD-7, RD
 **Then** the runner writes a `user-reply` item; it watches the issue until the issue is closed
 
 **Given** a Silver PR graded again at a new SHA
-**Then** the runner comments on the PR's open Silver Escalation instead of opening another, and closes that
-issue when the PR merges or closes
+**Then** the runner edits the open Silver question on the PR while the User has not answered, else posts a new comment there; it
+closes the Escalation record when the PR merges or closes, and never the PR
 
 **Given** an `unplanned-dependency` flag
 **Then** the Silver Escalation names each new package, and its licence when the lock file holds it, and gives a real recommendation, and

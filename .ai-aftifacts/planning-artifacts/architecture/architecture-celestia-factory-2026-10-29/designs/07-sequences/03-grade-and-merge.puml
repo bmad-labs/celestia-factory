@@ -48,6 +48,7 @@ group one append each
     REPO --> ER : ok
     deactivate REPO
 end
+ER -> GH : set the grade label on the PR (gold, silver or bronze; a failure is logged)
 ER -> DM : WakeAgentCommand (request-outcome)
 note right of ER : If lost: ReconcileRunsUseCase replays request.submitted with no outcome
 deactivate ER
@@ -57,8 +58,8 @@ alt gold
     DM -> DC : celestia request merge {pr 42, sha 3f9a1c2}
 else silver
     DM -> DC : celestia run set parked
-    ER -> GH : open the silver-review Escalation {pr, sha, grade, flags}
-    ER -> GH : post the grade, each flag and its code on the PR
+    ER -> GH : ask the silver-review Escalation as one comment on the PR {each flag and its code}; assign the PR to the User
+    note right of ER : no answer since the last question: the runner edits that comment
     U -> GH : reviews PR 42: "yes"
     note right of DM : the GitHub watch (D21) brings the reply; DM records it: celestia decision record {silver-pr, pr, sha}
     DM -> DC : celestia request merge {pr 42, sha 3f9a1c2}

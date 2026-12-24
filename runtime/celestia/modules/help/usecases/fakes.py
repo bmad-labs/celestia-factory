@@ -9,9 +9,10 @@ from celestia.modules.help.commands.handlers.open_escalation_handler import Open
 from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
 from celestia.modules.help.usecases.open_escalation_usecase import OpenEscalationUseCase
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
+from celestia.shared.domain.apis.fakes import FakeQuestionThread
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.types.awake_duration import AwakeDuration
-from celestia.shared.domain.types.github_objects import Comment, Issue, NewIssue
+from celestia.shared.domain.types.github_objects import Comment, Issue, NewIssue, PullRequestState
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 
@@ -49,8 +50,8 @@ class FakeClock:
 
 
 @dataclass
-class FakeGitHub:
-    """The two calls an Escalation makes, the lookup that finds the issue a retry already opened, and the
+class FakeGitHub(FakeQuestionThread):
+    """The calls an Escalation makes on an issue or a PR, the lookup that finds the issue a retry already opened, and the
     comment a Decision Record copies itself into."""
 
     existing_issue: Issue | None = None
@@ -61,6 +62,14 @@ class FakeGitHub:
     closed: list[int] = field(default_factory=list)
     comment_lookups: list[tuple] = field(default_factory=list)
     commented: list[tuple[int, str]] = field(default_factory=list)
+    pr_state: str = "OPEN"
+
+    def read_pr(self, number: int) -> PullRequestState:
+        merged_at = "2026-11-02T08:55:00Z" if self.pr_state == "MERGED" else None
+        url = f"https://github.com/acme/shop/pull/{number}"
+        return PullRequestState(
+            number, url, "a" * 40, "story/1-2-x", "staging", self.pr_state, merged_at, "a Story PR"
+        )
 
     def find_issue(self, key: str) -> Issue | None:
         self.lookups.append(key)
@@ -81,6 +90,7 @@ class FakeGitHub:
 
     def comment(self, number: int, body: str, in_reply_to: int | None = None) -> Comment:
         self.commented.append((number, body))
+        self.write(number, body)
         return COMMENT
 
 
@@ -120,7 +130,7 @@ def machine_words(body: str) -> list[str]:
 
 
 def escalation_body(command: OpenEscalationCommand, now: datetime) -> str:
-    """The issue body the runner's command leads to, through the real handler and use case."""
+    """The question the runner's command leads to, through the real handler and use case."""
     github = FakeGitHub()
     records = SimpleNamespace(
         find_by_request_id=lambda path, request_id: None, append=lambda path, record: record
@@ -130,8 +140,7 @@ def escalation_body(command: OpenEscalationCommand, now: datetime) -> str:
         github, records, FakeSessions((session,)), FakeConfig(), GitHubRepo("acme", "shop"), lambda: now
     )
     OpenEscalationHandler(usecase).execute(command)
-    [issue] = github.opened
-    return issue.body
+    return github.opened[0].body if github.opened else github.commented[0][1]
 
 
 def repository(factory_root, now: datetime) -> JsonlRecordRepository:

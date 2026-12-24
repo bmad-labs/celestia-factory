@@ -662,7 +662,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
     {
         "command": "celestia escalation open",
         "method": "agent.escalation.open",
-        "description": "Ask the User one question as a GitHub issue assigned to them, in plain words, with the steps, the replies, what each reply does, your pick and a default; or close one you opened.",
+        "description": "Ask the User one question, assigned to them, in plain words: a comment on the PR when it names `pr`, else a GitHub issue; with the steps, the replies, what each reply does, your pick and a default; or close one you opened.",
         "roles": (
             "delivery-manager", "review-lead", "operations-director",
         ),
@@ -689,8 +689,8 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                        'question': {'type': 'string',
                                                     'minLength': 1,
                                                     'maxLength': 300,
-                                                    'description': 'One plain question; it is also '
-                                                                   'the issue title'},
+                                                    'description': 'One plain question; on an '
+                                                                   'issue it is also the title'},
                                        'context': {'type': 'string',
                                                    'minLength': 1,
                                                    'maxLength': 20000,
@@ -1390,7 +1390,13 @@ COMMANDS: tuple[dict[str, object], ...] = (
                             'in_reply_to': {'type': 'integer',
                                             'minimum': 1,
                                             'description': 'Review comment id to reply to (PR '
-                                                           'threads)'}},
+                                                           'threads)'},
+                            'question': {'type': 'boolean',
+                                         'description': 'True when the comment asks the User a '
+                                                        'question. The runner edits the open '
+                                                        'question comment while the User has not '
+                                                        'answered, else it posts a new one. Not '
+                                                        'with `in_reply_to`'}},
              'required': ['request_id', 'target', 'number', 'text'],
              'additionalProperties': False}
         ),

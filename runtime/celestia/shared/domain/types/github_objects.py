@@ -49,10 +49,16 @@ class PullRequestState:
 
 @dataclass(frozen=True)
 class OpenPull:
-    """One open PR of the repository: its number and its head branch, as the watch lists them (D21)."""
+    """One open PR of the repository, as the watch lists them (D21).
+
+    `by_factory` is True when the Factory's App opened it from a branch of this repository.
+    """
 
     number: int
     branch: str
+    base: str = ""
+    labels: tuple[str, ...] = ()
+    by_factory: bool = False
 
 
 @dataclass(frozen=True)

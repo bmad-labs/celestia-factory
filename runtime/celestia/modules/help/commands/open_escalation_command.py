@@ -6,7 +6,7 @@ from celestia.shared.domain.enums.role import Role
 
 @dataclass(frozen=True)
 class OpenEscalationCommand(Command):
-    """Ask the User one question as a GitHub issue, then write the `escalation.opened` record.
+    """Ask the User one question on GitHub, then write the `escalation.opened` record.
 
     The payload is the `agent.escalation.open` call, because the runner opens the same Escalation a
     Role opens through the CLI: `silver-review` carries the PR and the graded SHA.
@@ -27,7 +27,6 @@ class OpenEscalationCommand(Command):
     pr: int | None = None
     sha: str | None = None
     help_id: str | None = None
-    issue: int | None = None
     # Every runner text sets these; only an ask repeated from an older record has none.
     work: str | None = None
     steps: tuple[str, ...] = ()

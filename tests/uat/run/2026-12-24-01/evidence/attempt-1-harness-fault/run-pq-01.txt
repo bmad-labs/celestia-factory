@@ -1,0 +1,35 @@
+--- block 0
+--- block 1
+expect superseded by 3e159c363ea2
+--- block 2
+ Traceback (most recent call last):
+  File "<stdin>", line 5, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/escalations.jsonl'
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+KeyError: '51'
+Traceback (most recent call last):
+  File "<stdin>", line 5, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/tmp/cfuat-37/home/gate/state/.factory/escalations.jsonl'
+
+=== checks
+**Then** the PR holds one question comment, and it quotes the new line (verify: `grep -c '^questions 1 ' "$RUN
+   -> 0
+   -> 0
+   expect ['1']
+**And** the marker keeps the keys of both requests (verify: `grep -c '^newest-keys 2$' "$RUN_DIR/evidence/tc-p
+   -> 0
+   expect ['1']
+**And** no issue opened (verify: `grep -c '^issues 0$' "$RUN_DIR/evidence/tc-pq01-edited.txt"` prints `1`)  
+   -> 0
+   expect ['1']
+**And** the first record closed as superseded by the second SHA (verify: the `closed` line of `tc-pq01-edited.
+   -> 0
+   expect ['1']
+**Then** the PR holds two question comments, and the newest quotes the third line (verify: `grep -c '^question
+   -> 0
+   -> 0
+   expect ['1']
+**And** the runner closed no PR and no issue (verify: `grep -c '"issue", "close"' "$UAT_GH_LOG"` prints `0`)  
+   -> 0
+   expect ['0']

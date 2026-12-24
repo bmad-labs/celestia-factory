@@ -1,7 +1,7 @@
 """What the GitHub watch reads and what one User comment raises (D21, FR-18).
 
 No webhook reaches the Mac, so the runner polls the open Escalations every loop. The cursor is the time of
-the last User comment it reported, per issue number: a loop that dies between its read and its write finds
+the last User comment it reported, per issue or PR number: a loop that dies between its read and its write finds
 the same cursor next time, re-reads those comments, and the item's request id keeps the second pass from
 writing a second item.
 """
@@ -30,6 +30,10 @@ ISSUE_EXCERPT_LIMIT = 140
 ISSUE_SEPARATOR = " — "
 ISSUE_EXCERPT_MIN = 20
 REPLY_HINT = "The User replied on Escalation issue {issue}. Read the comment, then record the decision."
+PR_REPLY_HINT = "The User replied on PR #{pr}. Read the comment, then record the decision."
+PR_REVIEW_HINT = (
+    "The User's review {review} on PR #{pr} is {state}. Read that review, then record the decision."
+)
 ISSUE_HINT = "The User filed issue #{number}: {title}. Read it, then ask the PO for a fix Story."
 # `P_INBOX_ITEM.text.maxLength`: the User's own words, cut as late as the record takes them (CAP-11).
 WORDS_LIMIT = 4000
@@ -199,6 +203,40 @@ def reply_item(issue: int, comment: IssueComment, opener: str, now: datetime, re
         **_words(comment.body),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REPLY}:{comment.id}", fields, now)
+
+
+def pr_reply_item(pr: int, comment: IssueComment, to: str, now: datetime) -> Record:
+    """The PR half of `reply_item`: the answer to an Escalation that is a comment on its PR."""
+    fields = {
+        "to": to,
+        "item": USER_REPLY,
+        "ref": comment.url,
+        "summary": summary(PR_REPLY_HINT.format(pr=pr)),
+        **_words(comment.body),
+    }
+    return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REPLY}:{comment.id}", fields, now)
+
+
+def pr_review_reply_item(pr: int, review: PullReview, to: str, now: datetime) -> Record:
+    """`pr_reply_item` for an answer the User gave as a review; it names the review as `review_item` does."""
+    fields = {
+        "to": to,
+        "item": USER_REPLY,
+        "ref": review.pull_url,
+        "summary": summary(PR_REVIEW_HINT.format(pr=pr, review=review.id, state=review.state)),
+        **_words(review.body),
+    }
+    return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REPLY}:{review.id}", fields, now)
+
+
+def message_request_ids(request_id: str) -> tuple[str, str]:
+    """The two ids one User message on a PR can have: as an Escalation's answer and as a Silver review.
+
+    Which one the watch writes depends on whether the run is parked at that moment, so a reader that has
+    either one has the message.
+    """
+    message = request_id.split(":", 2)[2]
+    return f"{RUNNER}:{USER_REPLY}:{message}", f"{RUNNER}:{USER_REVIEW}:{message}"
 
 
 def plan_reply_item(pr: int, comment: IssueComment, now: datetime) -> Record:

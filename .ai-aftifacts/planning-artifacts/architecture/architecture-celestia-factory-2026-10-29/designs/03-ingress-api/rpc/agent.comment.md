@@ -21,6 +21,7 @@
 | `number` | integer | Yes |  |
 | `text` | string (text) | Yes |  |
 | `in_reply_to` | integer | No | Review comment id to reply to (PR threads) |
+| `question` | boolean | No | True when the comment asks the User a question. The runner edits the open question comment while the User has not answered, else it posts a new one. Not with `in_reply_to` |
 
 ## Result
 

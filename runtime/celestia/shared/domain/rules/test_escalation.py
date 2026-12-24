@@ -18,6 +18,7 @@ from celestia.shared.domain.rules.escalation import (
     issue_url,
     may_escalate,
     opened_record,
+    place_url,
     reply_target,
     same_ask,
     silver_escalations,
@@ -480,3 +481,22 @@ def test_should_name_only_the_silver_escalations_of_the_pr():
     # Assert
     assert [escalation.pr for escalation in found] == [51]
     assert [escalation.issue for escalation in found] == [61]
+
+
+@pytest.mark.parametrize(
+    ("links", "on_pr", "url"),
+    [
+        ({}, False, "https://github.com/acme/shop/issues/57"),
+        ({"pr": 42}, False, "https://github.com/acme/shop/issues/57"),
+        ({"pr": 57}, True, "https://github.com/acme/shop/pull/57"),
+    ],
+)
+def test_should_place_a_question_on_its_pr_only_when_the_record_holds_the_pr_number_twice(links, on_pr, url):
+    # Arrange
+    [target] = escalations_from([_opened(**links)])
+
+    # Act
+    place = place_url(REPO, target)
+
+    # Assert
+    assert (target.on_pr, place) == (on_pr, url)

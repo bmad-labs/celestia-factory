@@ -7,7 +7,7 @@ from celestia.modules.help.usecases.close_escalation_usecase import CloseEscalat
 from celestia.modules.help.usecases.fakes import FakeGitHub, repository
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
-from celestia.shared.domain.rules.escalation import ESCALATION_LOG
+from celestia.shared.domain.rules.escalation import ESCALATION_LOG, closed_record, escalations_from
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.utils.error_codes import ErrorCode
@@ -32,10 +32,10 @@ FIELDS = {
 }
 
 
-def _seed(records, opener="delivery-manager", answer=False) -> Record:
+def _seed(records, opener="delivery-manager", answer=False, **changes) -> Record:
     opened = records.append(
         ESCALATION_LOG,
-        Record.create(opener, "escalation.opened", f"{opener}:escalation:57", FIELDS, NOW),
+        Record.create(opener, "escalation.opened", f"{opener}:escalation:57", FIELDS | changes, NOW),
     )
     if answer:
         records.append(
@@ -326,3 +326,68 @@ def test_should_refuse_a_close_request_id_reused_with_another_outcome(tmp_path):
     assert raised.value.error_code is ErrorCode.REQUEST_ID_REUSED
     assert len(github.commented) == 1
     assert github.closed == [57]
+
+
+def test_should_close_the_record_and_leave_the_pr_open_when_the_question_was_on_the_pr(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    _seed(records, answer=True, issue=42, pr=42)
+    github = FakeGitHub()
+    target = _target(records, github)
+
+    # Act
+    result = target.execute(_request(records))
+
+    # Assert
+    assert github.closed == []
+    assert records.records(ESCALATION_LOG)[-1].kind == "escalation.closed"
+    assert result.to_data()["url"] == "https://github.com/acme/shop/pull/42"
+
+
+def test_should_leave_the_pr_open_when_the_runner_closes_its_question_there(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    _seed(records, opener="runner", issue=42, pr=42)
+    github = FakeGitHub()
+    target = _target(records, github)
+
+    # Act
+    target.close_resolved("runner:escalation:57", "runner:escalation-resolved:57", "The cause cleared")
+
+    # Assert
+    assert github.closed == []
+    assert records.records(ESCALATION_LOG)[-1].kind == "escalation.closed"
+
+
+def test_should_close_the_issue_when_an_older_question_names_a_pr_but_lives_on_an_issue(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    _seed(records, answer=True, pr=42)
+    github = FakeGitHub()
+    target = _target(records, github)
+
+    # Act
+    target.execute(_request(records))
+
+    # Assert
+    assert github.closed == [57]
+
+
+def test_should_answer_and_write_nothing_when_the_merge_already_closed_the_question(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    _seed(records, answer=True, issue=42, pr=42)
+    [escalation] = escalations_from(records.records(ESCALATION_LOG))
+    records.append(
+        ESCALATION_LOG, closed_record(escalation, "delivery-manager", "PR 42 merged", "dm:closed:pr", NOW)
+    )
+    before = records.records(ESCALATION_LOG)
+    github = FakeGitHub()
+    target = _target(records, github)
+
+    # Act
+    result = target.execute(_request(records))
+
+    # Assert
+    assert result.to_data()["url"] == "https://github.com/acme/shop/pull/42"
+    assert (records.records(ESCALATION_LOG), github.closed) == (before, [])

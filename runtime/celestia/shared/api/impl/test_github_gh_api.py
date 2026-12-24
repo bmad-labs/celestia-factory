@@ -14,6 +14,7 @@ from celestia.shared.domain.types.github_objects import (
     NewIssue,
     NewPullRequest,
     NewReview,
+    OpenPull,
     ReviewComment,
 )
 from celestia.shared.domain.types.github_repo import GitHubRepo
@@ -1001,33 +1002,42 @@ def test_should_not_wait_when_a_second_passed_since_the_last_write():
     assert clock.slept == []
 
 
-def test_should_list_the_open_pulls_by_number_and_head_branch_when_the_watch_discovers_them():
+def test_should_read_who_opened_each_pull_and_its_labels_when_the_watch_lists_them():
     # Arrange
-    answer = json.dumps(
-        [
-            {"number": 51, "headRefName": "plan/epic-3"},
-            {"number": 52, "headRefName": "plan/epic-4"},
-        ]
-    )
-    mock_run = FakeRun((0, answer, ""))
+    factory = {"login": f"app/{FakeToken().identity().slug}", "is_bot": True}
+    user = {"login": "octocat", "is_bot": False}
+    setup = {"headRefName": "setup/ci", "baseRefName": "main", "labels": [{"name": "silver"}]}
+    answer = [
+        {"number": 51, **setup, "author": factory, "isCrossRepository": False},
+        {"number": 52, **setup, "author": user, "isCrossRepository": False},
+        {"number": 53, **setup, "author": factory, "isCrossRepository": True},
+    ]
+    mock_run = FakeRun((0, json.dumps(answer), ""))
     target = _target(mock_run)
 
     # Act
     pulls = target.open_pulls()
 
     # Assert
-    assert [(pull.number, pull.branch) for pull in pulls] == [(51, "plan/epic-3"), (52, "plan/epic-4")]
-    assert mock_run.argvs[0] == [
-        "gh",
-        "pr",
-        "list",
-        "--state",
-        "open",
-        "--json",
-        "number,headRefName,headRefOid",
-        "--repo",
-        "acme/shop",
-    ]
+    assert pulls == tuple(
+        OpenPull(number, "setup/ci", "main", ("silver",), by_factory)
+        for number, by_factory in ((51, True), (52, False), (53, False))
+    )
+    assert mock_run.argvs[0][:7] == ["gh", "pr", "list", "--state", "open", "--limit", "100"]
+
+
+def test_should_add_manual_and_remove_no_label_when_only_the_user_can_merge():
+    # Arrange
+    mock_run = FakeRun((0, "", ""), (0, "", ""))
+    target = _target(mock_run)
+
+    # Act
+    target.add_manual_label(51)
+
+    # Assert
+    assert mock_run.argvs[0][:4] == ["gh", "label", "create", "Manual"]
+    assert mock_run.argvs[1][:6] == ["gh", "pr", "edit", "51", "--add-label", "Manual"]
+    assert "--remove-label" not in mock_run.argvs[1]
 
 
 def test_should_read_the_comments_of_a_pull_request_when_the_watch_polls_it():
@@ -2200,3 +2210,53 @@ def test_should_strip_each_embedded_tag_when_the_check_summary_holds_one(tag):
 
     # Assert
     assert run.summary == "before inside after"
+
+
+def test_should_patch_the_comment_with_a_json_body_when_a_question_is_edited():
+    # Arrange
+    mock_run = FakeRun((0, json.dumps({"id": 1003, "html_url": COMMENT_URL}), ""))
+    target = _target(mock_run)
+
+    # Act
+    comment = target.edit_comment(1003, "new words")
+
+    # Assert
+    assert (comment.id, comment.url) == (1003, COMMENT_URL)
+    assert mock_run.argvs[0] == [
+        "gh",
+        "api",
+        "repos/acme/shop/issues/comments/1003",
+        "--method",
+        "PATCH",
+        "--input",
+        "-",
+    ]
+    [(_, options)] = mock_run.calls
+    assert json.loads(options["input"]) == {"body": "new words"}
+
+
+def test_should_create_the_labels_then_keep_only_the_new_one_when_a_pr_is_graded():
+    # Arrange
+    mock_run = FakeRun(*[(0, "", "")] * 4)
+    target = _target(mock_run)
+
+    # Act
+    target.set_grade_label(42, "gold")
+
+    # Assert
+    created = [argv[3] for argv in mock_run.argvs if argv[1:3] == ["label", "create"]]
+    assert created == ["gold", "silver", "bronze"]
+    assert all("--force" in argv and "--color" in argv for argv in mock_run.argvs[:3])
+    assert mock_run.argvs[3][:10] == [
+        "gh",
+        "pr",
+        "edit",
+        "42",
+        "--add-label",
+        "gold",
+        "--remove-label",
+        "silver",
+        "--remove-label",
+        "bronze",
+    ]
+    assert "Manual" not in mock_run.argvs[3]

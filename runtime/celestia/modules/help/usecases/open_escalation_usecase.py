@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from celestia.modules.help.models.presenters.escalation_presenter import EscalationPresenter
 from celestia.modules.help.models.requests.open_escalation_request import OpenEscalationRequest
 from celestia.shared.domain.apis.github_api import GitHubApi
+from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
@@ -11,16 +12,20 @@ from celestia.shared.domain.repositories.registry_repository import RegistryRepo
 from celestia.shared.domain.rules.escalation import (
     ESCALATION_LABEL,
     ESCALATION_LOG,
+    ON_PR,
     RUNNER,
     EscalationAsk,
-    issue_url,
+    escalations_from,
     may_escalate,
     opened_record,
+    place_url,
+    pull_url,
     same_ask,
 )
 from celestia.shared.domain.rules.github_writes import (
+    QuestionOpen,
+    ask_once,
     body_for,
-    comment_once,
     display_name_of,
     outside_action_key,
 )
@@ -31,11 +36,12 @@ from celestia.utils.factory_error import FactoryError
 
 
 class OpenEscalationUseCase:
-    """`agent.escalation.open`: one GitHub issue the User answers, then one `escalation.opened` (FR-17).
+    """`agent.escalation.open`: one question on GitHub, then one `escalation.opened` (FR-17).
 
-    The issue is written first and its record after it, so a record never names an issue that does not
-    exist. A retry with the same request id returns the first answer; when only the issue landed, the
-    lookup by key finds it and the record is written now, so the deadline clock sees it (AD-16).
+    A question about a PR is a comment on that PR, and every other question is an issue. The question is
+    written first and its record after it, so a record never names a place that does not exist. A retry
+    with the same request id returns the first answer; when only the question landed, the lookup by key
+    finds it and the record is written now, so the deadline clock sees it (AD-16).
     """
 
     def __init__(
@@ -65,11 +71,10 @@ class OpenEscalationUseCase:
                 ErrorCode.ROLE_NOT_ALLOWED,
                 "Only the Delivery Manager, the Review Lead and the Operations Director ask the User",
             )
-        key = outside_action_key("escalation", request.agent_id, request.request_id)
-        issue = (
-            self._comment_issue(request, ask)
-            if request.issue is not None
-            else self._github.find_issue(key) or self._open_issue(request, ask, key)
+        place = (
+            self._ask_on_pr(request, ask, request.pr)
+            if request.pr is not None
+            else self._ask_issue(request, ask)
         )
         record = self._records.append(
             ESCALATION_LOG,
@@ -77,17 +82,21 @@ class OpenEscalationUseCase:
                 ask,
                 request.agent_id,
                 request.request_id,
-                issue.number,
+                place.number,
                 now,
                 request.escalation_kind,
                 request.links(),
             ),
         )
         deadline = str(record.fields["deadline"])
-        return EscalationPresenter(record.id, issue.number, issue.url, deadline)
+        return EscalationPresenter(record.id, place.number, place.url, deadline)
 
-    def _open_issue(self, request: OpenEscalationRequest, ask: EscalationAsk, key: str) -> Issue:
+    def _ask_issue(self, request: OpenEscalationRequest, ask: EscalationAsk) -> Issue:
         """The one `gh issue create`: the question as the title, the shared layout, and the User assigned."""
+        key = outside_action_key("escalation", request.agent_id, request.request_id)
+        existing = self._github.find_issue(key)
+        if existing is not None:
+            return existing
         display_name = display_name_of(request.agent_id, self._sessions.sessions())
         body = body_for(ask.body(request.facts()), display_name, request.role, request.agent_id, key)
         return self._github.open_issue(
@@ -99,25 +108,35 @@ class OpenEscalationUseCase:
             )
         )
 
-    def _comment_issue(self, request: OpenEscalationRequest, ask: EscalationAsk) -> Issue:
-        """The issue the command names, with the new question as one comment keyed by its request id (AC 2).
+    def _ask_on_pr(self, request: OpenEscalationRequest, ask: EscalationAsk, pr: int) -> Issue:
+        """The question as the one open question comment of its PR, with the User assigned.
 
-        One Silver PR asks one question: a new SHA comments the new context on the open Escalation's
-        issue instead of opening another. `comment_once` finds the first comment of a retry, so a replay
-        writes no second one.
+        A merged or closed PR waits for no answer, and `ask_once` refuses an Agent while another
+        Escalation there still waits for the User.
         """
-        display_name = display_name_of(request.agent_id, self._sessions.sessions())
-        comment_once(
-            self._github,
-            request.issue,
-            "issue",
-            ask.body(request.facts()),
-            display_name,
-            request.role,
-            request.agent_id,
-            request.request_id,
-        )
-        return Issue(request.issue, issue_url(self._repo, request.issue))
+        state = self._github.read_pr(pr)
+        if state.state.upper() != "OPEN":
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"pr: PR {pr} is {state.state.lower()}, so it waits for no answer; leave `pr` out to ask in an "
+                "issue",
+            )
+        try:
+            ask_once(
+                self._github,
+                pr,
+                "pr",
+                ask.body(request.facts(), ON_PR),
+                display_name_of(request.agent_id, self._sessions.sessions()),
+                request.role,
+                request.agent_id,
+                request.request_id,
+                self._config.load().factory.user_github_login,
+                escalations_from(self._records.records(ESCALATION_LOG)),
+            )
+        except QuestionOpen as waiting:
+            raise FactoryError(ErrorCode.INPUT_INVALID, f"pr: {waiting}") from None
+        return Issue(pr, pull_url(self._repo, pr))
 
     def _answer_again(
         self, earlier: Record, request: OpenEscalationRequest, ask: EscalationAsk
@@ -135,10 +154,10 @@ class OpenEscalationUseCase:
                 ErrorCode.REQUEST_ID_REUSED,
                 f"{ESCALATION_LOG}: request id {request.request_id} was used with different input",
             )
-        issue = int(earlier.fields["issue"])
+        first = Escalation.of(earlier)
         return EscalationPresenter(
-            earlier.id,
-            issue,
-            issue_url(self._repo, issue),
+            first.id,
+            first.issue,
+            place_url(self._repo, first),
             str(earlier.fields.get("deadline", "")) or None,
         )

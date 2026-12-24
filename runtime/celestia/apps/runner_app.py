@@ -806,7 +806,7 @@ def build_runner(
             main_branch=main_branch,
             layout=layout,
         ),
-        PostCommentUseCase(github, sessions.registry),
+        PostCommentUseCase(github, sessions.registry, records, config_repository),
         OpenIssueUseCase(github, sessions.registry, config_repository),
     )
     memory = MemoryController(

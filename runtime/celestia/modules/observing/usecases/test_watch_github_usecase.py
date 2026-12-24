@@ -63,6 +63,7 @@ def _seed_escalation(
     opener: str = OPENER,
     kind: str = "decision",
     links: dict | None = None,
+    opened_at: datetime = OPENED,
 ) -> None:
     fields = {
         "issue": issue,
@@ -76,7 +77,7 @@ def _seed_escalation(
         "deadline": "2026-11-03T08:00:00Z",
         **(links or {}),
     }
-    records.append(ESCALATION_LOG, Record.create(opener, "escalation.opened", request_id, fields, OPENED))
+    records.append(ESCALATION_LOG, Record.create(opener, "escalation.opened", request_id, fields, opened_at))
 
 
 def _comment(
@@ -1822,3 +1823,277 @@ def test_should_write_no_second_item_when_the_old_node_id_key_already_names_the_
     # Assert
     assert len(records.records(inbox_log(OPENER))) == 1
     assert woken == []
+
+
+QUESTION_PR = 52
+
+
+def _seed_question(
+    records,
+    opener: str = OPENER,
+    kind: str = "rescue",
+    request_id: str = "dm:escalation:pr",
+    opened_at: datetime = OPENED,
+):
+    """One Escalation that is a comment on its PR."""
+    links = {"pr": QUESTION_PR}
+    if kind == "silver-review":
+        links["sha"] = SILVER_SHA
+    _seed_escalation(
+        records,
+        issue=QUESTION_PR,
+        request_id=request_id,
+        opener=opener,
+        kind=kind,
+        links=links,
+        opened_at=opened_at,
+    )
+
+
+def test_should_report_the_answer_once_when_the_dm_asked_on_the_pr(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_question(records)
+    github = FakeGitHub(comments={QUESTION_PR: (_silver_comment(),)})
+    snapshots = FakeSnapshots()
+    woken = []
+    _target(records, github, snapshots=snapshots, woken=woken).execute(WatchGitHubRequest())
+
+    # Act
+    _target(records, github, snapshots=snapshots, woken=woken).execute(WatchGitHubRequest())
+
+    # Assert
+    [item] = records.records(inbox_log(OPENER))
+    assert (item.fields["item"], item.fields["ref"]) == ("user-reply", _silver_comment().url)
+    assert item.fields["summary"].startswith("The User replied on PR #52.")
+    assert woken == [(WakeAgentCommand(OPENER, "user-reply"), 1)]
+
+
+def test_should_report_a_review_as_the_answer_when_the_question_is_on_the_pr(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_question(records, opener="review-lead", request_id="rl:escalation:pr")
+    github = FakeGitHub(reviews={QUESTION_PR: (_review(body="Take option 1."),)})
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    [item] = records.records(inbox_log("review-lead"))
+    assert (item.fields["item"], item.fields["text"]) == ("user-reply", "Take option 1.")
+    assert "APPROVED" in item.fields["summary"]
+
+
+def test_should_report_no_comment_from_before_the_question_when_the_pr_is_read_first(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_question(records)
+    old = _silver_comment(created_at=datetime(2026, 11, 2, 7, 0, tzinfo=UTC))
+    target = _target(records, FakeGitHub(comments={QUESTION_PR: (old,)}))
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert records.records(inbox_log(OPENER)) == []
+
+
+@pytest.mark.parametrize("parked_first", [True, False])
+def test_should_report_one_answer_once_when_the_silver_pr_parks_between_two_loops(tmp_path, parked_first):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_question(records, opener="runner", kind="silver-review", request_id="runner:grade-escalation:52:a")
+    github = FakeGitHub(
+        comments={QUESTION_PR: (_silver_comment(),)}, reviews={QUESTION_PR: (_review(submitted_at=REPLY),)}
+    )
+    snapshots = FakeSnapshots()
+    woken = []
+    _seed_run(records, state="parked" if parked_first else "grading")
+    _target(records, github, snapshots=snapshots, woken=woken).execute(WatchGitHubRequest())
+    _seed_run(records, state="claimed" if parked_first else "parked")
+
+    # Act
+    _target(records, github, snapshots=snapshots, woken=woken).execute(WatchGitHubRequest())
+
+    # Assert
+    items = records.records(inbox_log(OPENER))
+    kind = "user-review" if parked_first else "user-reply"
+    assert [item.fields["item"] for item in items] == [kind, kind]
+    assert len(woken) == 1
+
+
+def test_should_answer_the_agent_whose_question_waits_when_two_asked_on_one_pr(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_question(records, opener="review-lead", request_id="rl:escalation:pr")
+    _answer(records, opener="review-lead")
+    _seed_question(records)
+    target = _target(records, FakeGitHub(comments={QUESTION_PR: (_silver_comment(),)}))
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert len(records.records(inbox_log(OPENER))) == 1
+    assert records.records(inbox_log("review-lead")) == []
+
+
+@pytest.mark.parametrize("state", ["MERGED", "CLOSED"])
+def test_should_deliver_the_answer_and_close_the_record_only_when_the_pr_ends(tmp_path, state):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_question(records)
+    github = FakeGitHub(comments={QUESTION_PR: (_silver_comment(),)}, issue_states={QUESTION_PR: state})
+    snapshots = FakeSnapshots()
+    target = _target(records, github, snapshots=snapshots)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert len(records.records(inbox_log(OPENER))) == 1
+    [closed] = _closed_records(records)
+    assert closed.fields["outcome"] == f"PR 52 {state.lower()}"
+    assert github.closed == []
+    assert snapshots.document["escalations"] == []
+
+
+def test_should_close_the_record_and_never_the_pr_when_a_silver_pr_merged(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_silver(records, pr=51, issue=51)
+    github = FakeGitHub(pr_states={51: _pr(51, state="MERGED", merged_at="2026-11-02T08:55:00Z")})
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert [record.fields["outcome"] for record in _closed_records(records)] == [
+        "PR 51 merged at 3f9a1c2b7d4e"
+    ]
+    assert github.closed == []
+
+
+def test_should_keep_the_cursor_and_retry_when_the_pr_with_a_question_does_not_read(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_question(records)
+    snapshots = FakeSnapshots()
+    comments = {QUESTION_PR: (_silver_comment(),)}
+    cut = FakeGitHub(comments=comments, failing=frozenset({QUESTION_PR}))
+    _seed_escalation(records)
+    _target(records, cut, snapshots=snapshots).execute(WatchGitHubRequest())
+    items_after_the_cut = records.records(inbox_log(OPENER))
+
+    # Act
+    _target(records, FakeGitHub(comments=comments), snapshots=snapshots).execute(WatchGitHubRequest())
+
+    # Assert
+    assert items_after_the_cut == []
+    assert _closed_records(records) == []
+    assert len(records.records(inbox_log(OPENER))) == 1
+
+
+def test_should_label_the_open_pull_manual_when_only_the_user_can_merge_it(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    pulls = (
+        OpenPull(61, "setup/ci-workflow", "main", ("silver",), True),
+        OpenPull(62, "story/1-2-x", "staging", (), True),
+        OpenPull(63, "blueprint/fr-12", "main", ("Manual",), True),
+        OpenPull(64, "setup/mine", "main", (), False),
+    )
+    github = FakeGitHub(pulls=pulls)
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.manual_labels == [61]
+
+
+def test_should_try_manual_again_and_read_the_other_pulls_when_the_label_is_refused(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    pulls = (OpenPull(61, "proposal/x", "main", (), True), OpenPull(PLAN_PR, "plan/epic-3", "staging"))
+    github = FakeGitHub(
+        pulls=pulls,
+        comments={PLAN_PR: (_plan_comment(),)},
+        label_error=FactoryError(ErrorCode.GITHUB_REJECTED, "HTTP 403"),
+    )
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.manual_labels == [61, 61]
+    assert len(records.records(inbox_log("po"))) == 1
+
+
+def test_should_keep_an_old_answer_from_the_agent_that_asks_after_it(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_question(records, opener="review-lead", request_id="rl:escalation:pr")
+    github = FakeGitHub(
+        comments={QUESTION_PR: (_silver_comment(),)}, reviews={QUESTION_PR: (_review(submitted_at=ANSWER),)}
+    )
+    snapshots = FakeSnapshots()
+    _target(records, github, snapshots=snapshots).execute(WatchGitHubRequest())
+    _answer(records, opener="review-lead")
+    _seed_question(records, opened_at=REPLY)
+
+    # Act
+    _target(records, github, snapshots=snapshots).execute(WatchGitHubRequest())
+
+    # Assert
+    assert len(records.records(inbox_log("review-lead"))) == 2
+    assert records.records(inbox_log(OPENER)) == []
+
+
+def test_should_deliver_the_answer_when_a_new_grade_replaced_the_question_before_the_loop(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_question(records, opener="runner", kind="silver-review", request_id="runner:grade-escalation:52:a")
+    superseded = {"escalation_id": _opened_id(records), "outcome": "superseded by 0a1b2c3d4e5f"}
+    records.append(
+        ESCALATION_LOG,
+        Record.create("runner", "escalation.closed", "runner:escalation-superseded:a", superseded, REPLY),
+    )
+    _seed_question(
+        records,
+        opener="runner",
+        kind="silver-review",
+        request_id="runner:grade-escalation:52:b",
+        opened_at=REPLY,
+    )
+    target = _target(records, FakeGitHub(comments={QUESTION_PR: (_silver_comment(),)}))
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    [item] = records.records(inbox_log(OPENER))
+    assert item.fields["ref"] == _silver_comment().url
+
+
+def test_should_give_each_agent_one_item_when_a_rescue_and_a_silver_question_share_a_parked_pr(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    _seed_question(records, opener="review-lead", request_id="rl:escalation:pr")
+    _seed_question(records, opener="runner", kind="silver-review", request_id="runner:grade-escalation:52:a")
+    github = FakeGitHub(comments={QUESTION_PR: (_silver_comment(),)})
+    snapshots = FakeSnapshots()
+    _target(records, github, snapshots=snapshots).execute(WatchGitHubRequest())
+
+    # Act
+    _target(records, github, snapshots=snapshots).execute(WatchGitHubRequest())
+
+    # Assert
+    assert [item.fields["item"] for item in records.records(inbox_log("review-lead"))] == ["user-reply"]
+    assert [item.fields["item"] for item in records.records(inbox_log(OPENER))] == ["user-review"]

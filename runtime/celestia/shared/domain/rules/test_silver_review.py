@@ -1,7 +1,7 @@
-"""Story 5.8: the one PR comment a Silver grade posts (FR-33, AC 1).
+"""Story 5.8: the words of the question a Silver grade asks (FR-33, AC 1).
 
-The body is the User's 30-second read: the grade, one numbered line per flag with its path, the changed
-lines at that path quoted from the graded diff, and the two answers the User has.
+The context is the User's 30-second read: why the PR waits, one numbered line per flag with its path, and the
+changed lines at that path quoted from the graded diff.
 """
 
 import re
@@ -10,21 +10,20 @@ import pytest
 
 from celestia.shared.domain.rules.risk_flags import RiskFlag
 from celestia.shared.domain.rules.silver_review import (
-    ACTION,
     CONTEXT_QUOTE_CHARS,
     QUOTE_CHARS,
     QUOTE_LINE_CHARS,
     QUOTE_LINES,
+    SETUP_EFFECTS,
+    SETUP_OPTIONS,
+    SETUP_STEPS,
     escalation_context,
     quoted,
     quoted_paths,
-    review_comment,
 )
 
 ALWAYS = RiskFlag("always-review", "src/auth/login.py")
 DEPENDENCY = RiskFlag("unplanned-dependency", "package.json")
-# The picture of the steps is one closed fence in every comment.
-PICTURE_FENCES = 2
 FINDING = RiskFlag("breaking-api", "src/api/routes.py")
 DIFF = "".join(f"+ line {number}\n" for number in range(1, QUOTE_LINES + 3))
 # Issue #138's flags, in the order the record holds them (2026-12-08-01, J7).
@@ -51,69 +50,6 @@ ISSUE_138 = (
     "typing-extensions 4.16.0",
 )
 UV_LOCK_QUOTE = "@@ -0,0 +1,662 @@\n" + "".join(f"+line {number}\n" for number in range(1, 12)) + "…"
-
-
-def test_should_name_the_grade_and_the_pr_on_the_first_line_when_the_grade_is_silver():
-    # Arrange
-    target = review_comment
-
-    # Act
-    body = target(52, (ALWAYS,), {})
-
-    # Assert
-    assert body.splitlines()[0] == "**Pull request #52 needs your approval**"
-    assert "Silver means: all automatic checks passed" in body
-    assert 's4["You approve it<br/>(we are here)"]' in body
-
-
-def test_should_name_every_flag_with_its_path_when_three_flags_raised():
-    # Arrange
-    target = review_comment
-
-    # Act
-    body = target(52, (ALWAYS, DEPENDENCY, FINDING), {})
-
-    # Assert
-    assert [line for line in body.splitlines() if line[:2] in ("1.", "2.", "3.")] == [
-        "1. `src/auth/login.py`: you asked to see every change of this file",
-        "2. `package.json`: a new package that the plan does not name",
-        "3. `src/api/routes.py`: the reviewer left an open remark about this file",
-    ]
-
-
-def test_should_name_the_one_flag_and_its_quote_when_a_single_flag_raised():
-    # Arrange
-    target = review_comment
-
-    # Act
-    body = target(52, (ALWAYS,), {ALWAYS.path: "+ LOCKED = True"})
-
-    # Assert
-    assert "1. `src/auth/login.py`: you asked to see every change of this file" in body
-    assert "```diff\n+ LOCKED = True\n```" in body
-
-
-def test_should_keep_the_flag_line_without_a_fence_when_the_flag_names_no_path():
-    # Arrange
-    target = review_comment
-
-    # Act
-    body = target(52, (RiskFlag("holds-no-path", ""),), {"": "+ NO = True"})
-
-    # Assert
-    assert "\n1. The change needs a human look\n" in body
-    assert "```diff" not in body
-
-
-def test_should_leave_the_fence_out_when_the_diff_holds_no_added_or_removed_line():
-    # Arrange
-    target = review_comment
-
-    # Act
-    body = target(52, (ALWAYS,), {ALWAYS.path: ""})
-
-    # Assert
-    assert "```diff" not in body
 
 
 def test_should_cut_the_quote_at_the_line_limit_when_the_diff_is_longer():
@@ -154,45 +90,6 @@ def test_should_cut_the_joined_quote_at_the_total_bound_when_twelve_lines_are_lo
     assert text.endswith("…")
 
 
-def test_should_cap_the_pr_comment_when_forty_four_flags_quote_full_diffs():
-    # Arrange
-    target = review_comment
-    flags = tuple(RiskFlag("always-review", f"src/area_{index}.py") for index in range(44))
-    quotes = {flag.path: "+" + "z" * QUOTE_CHARS for flag in flags}
-
-    # Act
-    body = target(52, flags, quotes)
-
-    # Assert
-    assert len(body) <= 65_000
-    assert body.endswith(ACTION)
-    assert body.count("```diff") * 2 == body.count("```") - PICTURE_FENCES
-    assert re.search(r"… and \d+ more", body) is not None
-
-
-def test_should_close_the_fence_and_keep_the_answer_last_when_two_thousand_flags_fill_the_comment():
-    # Arrange
-    target = review_comment
-    flags = tuple(
-        RiskFlag("unplanned-dependency", "uv.lock", f"package-{index:04d} 1.0.0") for index in range(2000)
-    )
-    quotes = {"uv.lock": "+" + "z" * QUOTE_CHARS}
-
-    # Act
-    body = target(52, flags, quotes)
-
-    # Assert
-    assert len(body) <= 65_000
-    assert body.endswith(ACTION)
-    assert body.count("```diff") == 1
-    assert body.count("```") == 2 + PICTURE_FENCES
-    marker = re.search(r"… and (\d+) more", body)
-    assert marker is not None
-    assert body.index("… and") < body.index("```diff")
-    kept = len([line for line in body.splitlines() if re.match(r"^\d+\. ", line)])
-    assert kept + int(marker.group(1)) == 2000
-
-
 def test_should_cut_the_context_at_a_flag_boundary_when_thirteen_flags_overflow():
     # Arrange
     target = escalation_context
@@ -214,7 +111,7 @@ def test_should_keep_the_marker_inside_the_cap_when_the_last_block_just_fits():
     # Arrange
     target = escalation_context
     flags = tuple(RiskFlag("always-review", f"src/area_{index}.py") for index in range(14))
-    quotes = {flag.path: "+" + "z" * 1392 for flag in flags}
+    quotes = {flag.path: "+" + "z" * 1394 for flag in flags}
 
     # Act
     context = target(flags, quotes)
@@ -255,20 +152,6 @@ def test_should_answer_empty_text_when_the_diff_holds_no_added_or_removed_line()
     assert text == ""
 
 
-@pytest.mark.parametrize("flag", [ALWAYS, DEPENDENCY, FINDING])
-def test_should_quote_each_flags_path_when_the_grade_names_many_flags(flag):
-    # Arrange
-    target = review_comment
-    quotes = {ALWAYS.path: "+ login", DEPENDENCY.path: '+ {"left-pad": "1"}', FINDING.path: "+ route"}
-
-    # Act
-    body = target(52, (ALWAYS, DEPENDENCY, FINDING), quotes)
-
-    # Assert
-    assert f"`{flag.path}`" in body
-    assert quotes[flag.path] in body
-
-
 def test_should_quote_each_flags_code_and_recommend_a_next_step_when_a_silver_escalation_opens():
     # Arrange
     target = escalation_context
@@ -282,7 +165,8 @@ def test_should_quote_each_flags_code_and_recommend_a_next_step_when_a_silver_es
     context = target((ALWAYS, DEPENDENCY, FINDING), quotes)
 
     # Assert
-    assert "Silver means: all automatic checks passed" in context
+    assert context.startswith("All automatic checks passed and the reviewer approved the code")
+    assert "silver" not in context.casefold()
     assert "1. `src/auth/login.py`: you asked to see every change of this file" in context
     assert "+ LOCKED = True" in context
     assert "Read the changed lines" in context
@@ -321,17 +205,6 @@ def test_should_leave_the_fence_out_when_the_escalation_has_no_code_for_a_flag()
     assert "```" not in context
 
 
-def test_should_tell_the_user_what_they_can_do_when_the_ask_is_written():
-    # Arrange
-    target = review_comment
-
-    # Act
-    body = target(52, (ALWAYS,), {})
-
-    # Assert
-    assert body.endswith(ACTION)
-
-
 def test_should_quote_only_the_paths_the_pr_changed_when_a_flag_names_another_path():
     # Arrange
     target = quoted_paths
@@ -353,43 +226,6 @@ def test_should_name_each_changed_path_once_when_two_flags_share_it():
 
     # Assert
     assert paths == ("src/auth/login.py",)
-
-
-def test_should_leave_the_fence_out_when_the_flag_path_left_the_diff():
-    # Arrange
-    target = review_comment
-    quotes = {path: "+ login" for path in quoted_paths((ALWAYS,), ("src/auth/login.py",))}
-    outside = RiskFlag("always-review", "src/payments/refund.py")
-
-    # Act
-    body = target(52, (outside,), quotes)
-
-    # Assert
-    assert "1. `src/payments/refund.py`: you asked to see every change of this file" in body
-    assert "```diff" not in body
-
-
-def test_should_print_the_package_in_the_flag_line_when_the_flag_has_a_subject():
-    # Arrange
-    target = review_comment
-    flag = RiskFlag("unplanned-dependency", "pyproject.toml", "ruff 0.17.3")
-
-    # Act
-    body = target(52, (flag,), {})
-
-    # Assert
-    assert "1. `pyproject.toml`: a new package that the plan does not name: ruff 0.17.3" in body
-
-
-def test_should_leave_the_flag_line_as_it_was_when_the_flag_has_no_subject():
-    # Arrange
-    target = review_comment
-
-    # Act
-    body = target(52, (DEPENDENCY,), {})
-
-    # Assert
-    assert "1. `package.json`: a new package that the plan does not name\n" in body
 
 
 def test_should_name_the_packages_in_the_recommendation_when_dependencies_are_unplanned():
@@ -449,26 +285,6 @@ def test_should_print_the_uv_lock_quote_once_when_issue_138_has_20_flags_on_it()
     assert len(context) < 9260
 
 
-def test_should_print_each_path_quote_once_when_two_paths_hold_flags():
-    # Arrange
-    target = review_comment
-    flags = (
-        RiskFlag("always-review", "src/auth/login.py"),
-        RiskFlag("breaking-api", "src/api/routes.py"),
-        RiskFlag("always-review", "src/auth/login.py"),
-    )
-    quotes = {"src/auth/login.py": "+ LOCKED = True", "src/api/routes.py": "+ route('/refund')"}
-
-    # Act
-    body = target(52, flags, quotes)
-
-    # Assert
-    assert body.count("```diff") == 2
-    for quote in quotes.values():
-        assert body.count(quote) == 1
-    assert [number for number in "123" if f"\n{number}. `" in body] == ["1", "2", "3"]
-
-
 def test_should_number_the_next_step_against_the_printed_list_when_a_path_repeats_after_another():
     # Arrange
     target = escalation_context
@@ -485,23 +301,6 @@ def test_should_number_the_next_step_against_the_printed_list_when_a_path_repeat
     assert "**1**: Read the changed lines" in context
     assert "**2**: Read the reviewer's remark" in context
     assert "**3**: Read the changed lines" in context
-
-
-def test_should_number_every_flag_in_print_order_when_flags_are_grouped_by_path():
-    # Arrange
-    target = review_comment
-    flags = (
-        RiskFlag("always-review", "src/auth/login.py"),
-        RiskFlag("breaking-api", "src/api/routes.py"),
-        RiskFlag("breaking-schema", "src/auth/login.py"),
-    )
-
-    # Act
-    body = target(52, flags, {})
-
-    # Assert
-    numbered = [line.split(".")[0] for line in body.splitlines() if re.match(r"^\d+\. ", line)]
-    assert numbered == ["1", "2", "3"]
 
 
 def test_should_read_the_later_path_when_the_first_quote_is_larger_than_the_context():
@@ -598,18 +397,6 @@ def test_should_keep_a_quote_at_the_context_limit_and_cut_one_character_longer()
     assert block.endswith("…")
 
 
-def test_should_keep_the_answer_last_when_the_flags_share_a_path():
-    # Arrange
-    target = review_comment
-    flags = tuple(RiskFlag("always-review", "src/auth/login.py") for _ in range(3))
-
-    # Act
-    body = target(52, flags, {"src/auth/login.py": "+ LOCKED = True"})
-
-    # Assert
-    assert body.endswith(ACTION)
-
-
 def test_should_print_one_recommendation_line_when_flags_share_it():
     # Arrange
     target = escalation_context
@@ -641,3 +428,46 @@ def test_should_count_the_flags_left_out_when_the_context_cap_cuts_a_group():
     assert kept + int(marker.group(1)) == 200
     assert context.count("```diff") == 1
     assert len(context) <= 20_000
+
+
+def test_should_keep_the_flag_line_without_a_fence_when_the_flag_names_no_path():
+    # Arrange
+    target = escalation_context
+
+    # Act
+    context = target((RiskFlag("holds-no-path", ""),), {"": "+ NO = True"})
+
+    # Assert
+    assert "\n1. The change needs a human look\n" in context
+    assert "```diff" not in context
+
+
+def test_should_promise_no_merge_by_the_factory_when_the_words_are_for_a_setup_pr():
+    # Arrange
+    target = (*SETUP_STEPS, *SETUP_OPTIONS, *SETUP_EFFECTS)
+
+    # Act
+    words = " ".join(target)
+
+    # Assert
+    assert "The Factory merges" not in words
+    assert "you press **Merge**" in words
+
+
+@pytest.mark.parametrize(
+    ("subject", "line"),
+    [
+        ("ruff 0.17.3", "1. `pyproject.toml`: a new package that the plan does not name: ruff 0.17.3\n"),
+        ("", "1. `pyproject.toml`: a new package that the plan does not name\n"),
+    ],
+)
+def test_should_print_the_package_in_the_flag_line_when_the_flag_has_a_subject(subject, line):
+    # Arrange
+    target = escalation_context
+    flag = RiskFlag("unplanned-dependency", "pyproject.toml", subject)
+
+    # Act
+    context = target((flag,), {"pyproject.toml": '+ ruff = "0.17.3"'})
+
+    # Assert
+    assert line in context

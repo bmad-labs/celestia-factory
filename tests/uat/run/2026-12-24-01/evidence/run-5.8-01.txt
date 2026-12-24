@@ -1,0 +1,119 @@
+--- block 0
+seeded 11dfd70629ae68550b144b36d5742b2fa6771297
+--- block 1
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a2a6f8-3242-7565-8f99-fc60a7172f33", "state": "accepted", "outcome": "PR 51 graded silver at 11dfd70629ae"}}
+comments 1
+author celestia-factory[bot]
+**[runner · Delivery Manager]**
+
+**What the Factory was doing**
+
+The Factory built one piece of your product. The code is in pull request #51. The next step is to merge it into `staging`, the shared branch where you can try finished work.
+
+**The problem**
+
+All automatic checks passed and the reviewer approved the code, but the change touches something that only you can approve.
+
+These are the changes to look at, with the code and what to check:
+
+1. `src/auth/login.py`: you asked to see every change of this file
+```diff
+@@ -0,0 +1 @@
++LOCKED = True
+```
+**1**: Read the changed lines before you approve.
+
+**Where the work is now**
+
+```mermaid
+flowchart LR
+    s1["Write the code"]
+    s2["Test it"]
+    s3["Review the code"]
+    s4["You approve it<br/>(we are here)"]
+    s5["Merge into staging"]
+    s1 --> s2 --> s3 --> s4 --> s5
+    classDef current fill:#ffe08a,stroke:#8a6100,stroke-width:3px,color:#000000
+    class s4 current
+```
+
+**The question**
+
+May the Factory merge pull request #51?
+
+**Your reply**
+
+Answer with a comment on this pull request. The number is enough, unless the table asks you for more words.
+
+| Reply | Your choice | What happens |
+| --- | --- | --- |
+| **1** (recommended) | Approve the merge | The Factory merges the pull request into `staging`, the shared branch where you can try finished work. |
+| **2** | Send it back with changes | Write what to change after the number. The Factory changes the code, tests it and asks for a new review. |
+
+**Why we recommend reply 1**
+
+The automatic checks passed and the reviewer approved the code. Send reply 1 if you want each change above, and reply 2 if one of them is wrong.
+
+**If you do not answer**
+
+You have until Friday 25 December 2026 at 07:33 (the time on your Mac). After that: The pull request waits, and nothing is merged.
+
+This is safe, so the Factory does it without you.
+
+<details>
+<summary>Technical details</summary>
+
+- Asked by: `runner`
+- Request: `runner:grade-escalation:51:11dfd70629ae`
+- Story: `5-8`
+- Pull request: `51`
+- Commit: `11dfd70629ae68550b144b36d5742b2fa6771297`
+- Deadline: `2026-12-25T07:33:33Z`
+
+</details>
+
+<!-- factory-agent=runner; question=true; key=comment:pr-51:3841a3e65f68 -->
+assignees ['octocat']
+labels ['silver']
+issues 0
+--- block 2
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"request_record_id": "01a2a6f8-48af-7388-971c-36b03a5fbc27", "state": "accepted", "outcome": "PR 51 graded silver at 11dfd70629ae"}}
+comments 1
+ 
+=== checks
+**Then** the runner deployed (verify: `grep -c 'deployed_exit=0' "$RUN_DIR/evidence/tc-5801-harness.txt"` prin
+   -> 1
+   expect ['1']
+**And** the PR holds no comment yet (verify: `python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1
+   -> 1
+   expect ['0']
+**Then** the grade is `silver` (verify: `python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data
+   -> silver
+   expect ['silver']
+**And** the PR holds exactly one comment (verify: `grep -c '^comments 1$' "$RUN_DIR/evidence/tc-5801-comments.
+   -> 1
+   expect ['1']
+**And** the comment asks the question and does not name the grade (verify: `grep -c 'May the Factory merge pul
+   -> 1
+   -> 0
+   expect ['1', '0']
+**And** the PR is assigned to the User, holds only the label `silver`, and no issue opened (verify: `grep -c "
+   -> 1
+   -> 1
+   -> 1
+   expect ['1']
+**And** one numbered line names the path and says in plain words why it needs a look (verify: `grep -c '^1\. .
+   -> 1
+   expect ['1']
+**And** the added line is quoted inside a diff fence (verify: `grep -c '^+LOCKED = True$' "$RUN_DIR/evidence/t
+   -> 1
+   expect ['1']
+**And** the comment carries the AD-16 marker and its key (verify: `grep -c 'factory-agent=runner; question=tru
+   -> 1
+   expect ['1']
+**Then** the second request is accepted (verify: `python3 -c 'import json,sys; print(json.load(open(sys.argv[1
+   -> ok
+   expect ['ok']
+**And** the PR still holds one comment (verify: `cat "$RUN_DIR/evidence/tc-5801-comments-again.txt"` prints `c
+   -> comments 1
+   expect ['comments 1']

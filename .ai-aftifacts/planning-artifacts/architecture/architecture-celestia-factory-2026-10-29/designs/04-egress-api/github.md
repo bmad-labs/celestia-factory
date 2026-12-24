@@ -19,7 +19,7 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Identity | MVP: one Factory App, for every call (AD-14). Rows say **bot** or **gate**, so the post-MVP split changes no command |
 | Token | the only calls outside `gh`: `POST https://api.github.com/app/installations/{id}/access_tokens` with an RS256 JWT (9 min, `iat` 60 s back) signed by the App key from the keychain (`AppTokenApi`, Python standard library); once per runner process `GET /app` (JWT) for `slug` and `GET /users/<slug>[bot]` for the bot user id, the commit author. `gh` cannot sign a JWT. Renewed at 55 min and once on an auth failure. Timeout 30 s. A key that is not an unencrypted RSA PEM: `CF608` naming the keychain item. A success answer without a valid `token`, `slug` or `id`: `CF502`. HTTP 429, or 403 with `retry-after` or "rate limit": `CF501`. The identity is cached in `registry/app-identity.json` and used when GitHub does not answer |
 | Timeout | 30 s per command; then the process is killed and the call counts as a timeout |
-| Marker | every free-text body ends with `<!-- factory-agent=<fixed id>; key=<outside-action key> -->`; every Agent body starts with `**[<display name> · <Role>]**`, except a review body, which holds only the verdict and the finding count and is found by `commit_id` instead of a key |
+| Marker | every free-text body ends with `<!-- factory-agent=<fixed id>; key=<outside-action key> -->`; every Agent body starts with `**[<display name> · <Role>]**`, except a review body, which holds only the verdict and the finding count and is found by `commit_id` instead of a key. A question comment to the User ends with `<!-- factory-agent=<fixed id>; question=true; key=<key>; key=<key> -->`: one key per request it answered, oldest first |
 | Idempotency | before a write, the runner runs the lookup named per row (AD-16). A match: it returns that object and writes nothing |
 | Pace | GitHub writes go one at a time, at most one per second `[ASSUMPTION]`, to stay under the secondary rate limit |
 
@@ -32,9 +32,12 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Review with inline comments | `gh api repos/<r>/pulls/<n>/reviews --method POST --input -` | bot | `SubmitVerdictUseCase` | `id`, `html_url` | `gh api repos/<r>/pulls/<n>/reviews --paginate` (a body holding the key) |
 | Reply in a review thread | `gh api repos/<r>/pulls/<n>/comments/<id>/replies --method POST --input -` | bot | `PostCommentUseCase` (`in_reply_to`) | `id`, `html_url` | `gh api repos/<r>/pulls/<n>/comments --paginate` |
 | Comment on an issue or PR | `gh issue comment <n> --repo <r> --body-file -` | bot | `PostCommentUseCase`, `RecordDecisionUseCase` (copy) | comment URL on stdout | `gh issue view <n> --repo <r> --json comments` |
-| Assign a PR | `gh pr edit <n> --repo <r> --add-assignee <login>` | bot | `AnnounceSetupReadyUseCase` | exit code | — (adding the same assignee twice is harmless) |
+| Edit the open question comment | `gh api repos/<r>/issues/comments/<id> --method PATCH --input -` | bot | `OpenEscalationUseCase` (`pr`), `PostCommentUseCase` (`question`) | `id`, `html_url` | `gh issue view <n> --repo <r> --json comments` (a question marker by the bot); for a PR also its reviews |
+| Set the grade label | `gh label create <grade> --repo <r> --color <hex> --force` for `gold`, `silver`, `bronze`, then `gh pr edit <n> --repo <r> --add-label <grade> --remove-label <other> --remove-label <other>` | bot | `ExecuteRequestUseCase` (`grade`) | exit code; a failure is logged | — (setting twice is harmless) |
+| Set the `Manual` label | `gh label create Manual --repo <r> --color <hex> --force`, then `gh pr edit <n> --repo <r> --add-label Manual` | bot | `WatchGitHubUseCase` | exit code; a failure is logged and the next loop tries again | the `labels` of the open PR list: a PR that has it gets no write |
+| Assign a PR | `gh pr edit <n> --repo <r> --add-assignee <login>` | bot | `AnnounceSetupReadyUseCase`, `OpenEscalationUseCase` (`pr`), `PostCommentUseCase` (`question`) | exit code | — (adding the same assignee twice is harmless) |
 | Open issue | `gh issue create --repo <r> --title <title> --body-file - --label <label> --assignee <login>` | bot | `OpenIssueUseCase`, `OpenEscalationUseCase` | issue URL on stdout | `gh issue list --repo <r> --app <app-slug> --state all --limit 50 --json number,url,body` |
-| Close issue | `gh issue close <n> --repo <r> --reason completed` | bot | `CloseEscalationUseCase` | exit code | — (closing twice is harmless) |
+| Close issue | `gh issue close <n> --repo <r> --reason completed` | bot | `CloseEscalationUseCase` (never with a PR number: the command would close the PR) | exit code | — (closing twice is harmless) |
 | CI results by SHA | `gh api repos/<r>/commits/<sha>/check-runs --paginate` | gate | `ExecuteRequestUseCase` (`grade`), `SubmitVerdictUseCase` (`CF304`), `SetRunStateUseCase` (`reviewing`, `CF304`), `GradeReadinessUseCase` (`ci-green`) | `check_runs[].name`, `status`, `conclusion`, `app.slug`, `id`, `external_id`, `output.title`, `output.summary`, `started_at` | — |
 | PR of a merged commit | `gh api repos/<r>/commits/<sha>/pulls` | gate | `GradeReadinessUseCase` | the PR number whose `merged_at` is newest and whose base is `staging`; none for a sync push | — |
 | Merge gate check | `gh api repos/<r>/check-runs --method POST --input -` | gate | `ExecuteRequestUseCase` (`merge`), `PublishWikiCommand` handler | `id`, `conclusion` | none: posted right before the merge |
@@ -46,11 +49,11 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Board: set status | `gh project item-edit --id <item> --project-id <project> --field-id <field> --single-select-option-id <option>` | bot, or the board PAT | `ExecuteRequestUseCase` (`board-status`) | exit code | — (setting twice is harmless) |
 | Board: set item field | `gh project item-edit --id <item> --project-id <project> --field-id <field> --text <text>` (Epic), `gh project item-edit --id <item> --project-id <project> --field-id <field> --number <n>` (Order) | bot, or the board PAT | `SyncBoardCommand` handler | exit code | `board.json` (the item id) |
 | Watch Escalations | `gh issue view <n> --repo <r> --json comments` | gate | `WatchGitHubUseCase` | `comments[].author.login`, `createdAt`, `body`, `url` | — |
-| Watch an Escalation's state | `gh issue view <n> --repo <r> --json state` | gate | `WatchGitHubUseCase` (a User-closed issue ends the watch; a User-closed Silver issue is not reused) | `state` | — |
-| Watch PRs that wait for the User (Silver, Plan) | `gh pr view <n> --repo <r> --json comments`; `gh api repos/<r>/pulls/<n>/reviews --paginate` | gate | `WatchGitHubUseCase` | `comments[]` by the User with `body`; `reviews[].id`, `author.login`, `state`, `submittedAt`, `body` | — |
+| Watch an Escalation's state | `gh issue view <n> --repo <r> --json state` | gate | `WatchGitHubUseCase` (a closed issue, or a `MERGED` or `CLOSED` PR, ends the watch) | `state` | — |
+| Watch PRs that wait for the User (Silver, Plan, an open Escalation) | `gh pr view <n> --repo <r> --json comments`; `gh api repos/<r>/pulls/<n>/reviews --paginate` | gate | `WatchGitHubUseCase` | `comments[]` by the User with `body`; `reviews[].id`, `author.login`, `state`, `submittedAt`, `body` | — |
 | Watch PR inline review comments | `gh api repos/<r>/pulls/<n>/comments --paginate` | gate | `WatchGitHubUseCase` | `id`, `body`, `path`, `line`, `user.login`, `created_at` | one inline comment becomes a `user-reply` item keyed `review-comment:<id>`; its `ref` is the `#discussion_r<id>` permalink |
 | Watch new User issues | `gh issue list --repo <r> --author <user login> --state all --limit 50 --json number,url,title,createdAt,body` | gate | `WatchGitHubUseCase` | issues newer than the cursor with no Factory marker | — |
-| Watch open Plan PRs | `gh pr list --repo <r> --state open --json number,headRefName,headRefOid` | gate | `WatchGitHubUseCase` | `number`, `headRefName` starting `plan/`, `headRefOid` | — |
+| Watch open PRs | `gh pr list --repo <r> --state open --limit 100 --json number,headRefName,baseRefName,labels,author,isCrossRepository` | gate | `WatchGitHubUseCase` | `number`, `headRefName` (`plan/` is a Plan PR); for the `Manual` label also `baseRefName`, `labels[].name`, `author.login` (`app/<slug>` is the Factory), `isCrossRepository` | — |
 | Watch `main` | `gh api repos/<r>/commits/main` | gate | `WatchGitHubUseCase` | `.sha` | — |
 | Labels | `gh label create <name> --repo <r> --force` | bot | `StartFactoryUseCase` (`factory:story`, `factory:escalation`, `factory:release`) | exit code | `--force` makes it safe to repeat |
 
@@ -86,6 +89,7 @@ in one layout (`shared/domain/rules/user_message.py`):
 2. The problem (`context`).
 3. A Mermaid picture of the `steps`, with `current_step` marked. The runner encodes each label, so no label breaks it.
 4. The question (`question`).
+   A question on a PR says "Answer with a comment on this pull request", one on an issue says "this issue".
 5. A numbered reply table: the reply (`options`) and what happens (`option_effects`). The recommended row is marked.
    The User may answer with the number alone, unless the effect asks for more words.
 6. The reason for the recommendation (`recommendation`).
@@ -98,6 +102,31 @@ An Agent text that holds a raw record id (UUIDv7) is refused `CF101` before any 
 but `details`, the `outcome` that closes one, a comment, an issue or PR title and body, a verdict's `summary` and
 findings, and a Decision Record's `question` and `where`. The User's own words are never checked. The message quotes the id. An id inside a fenced code
 block or a `<details>` block is allowed. Agent-to-Agent messages, Diaries and Wikis are not checked.
+
+A Silver question says what to check and why. It does not name the grade: the PR label shows it. On a Setup PR (its
+base is `main_branch`) it says that the User presses **Merge** after reply 1, because the runner never merges that PR.
+
+## The `Manual` label
+
+A PR that only the User can merge carries `Manual`: an open PR the Factory opened, whose base is `main_branch` and whose
+branch starts with `blueprint/`, `proposal/` or `setup/`. The watch adds it within one loop, also to a PR that is already
+open. It is separate from the grade label: a Setup PR can carry both, and a new grade leaves `Manual` in place. The Factory
+never puts it on a PR it merges itself (Story, Plan, Retro, Wiki).
+
+## One question comment per place (`ask_once`)
+
+A question about a PR is one comment on that PR. A topic with no PR gets an issue.
+
+1. The place already holds the key of this request: answer that comment and write nothing.
+2. The User has not commented or reviewed since the newest question comment: edit it. The marker keeps the earlier keys,
+   so a late retry of an older request writes no older words back.
+3. The User has: post a new comment.
+
+The runner assigns the PR to the User before the write. The first assignment sends the GitHub notice. An edited comment
+sends no notice, and neither does an assignment that already exists. An assignment that fails is logged.
+
+An Agent is refused (`CF101`) while the question of an open Escalation on the PR has no comment or review by the User since
+it was posted. The runner is never refused: its Silver question then gets its own comment.
 
 ## Answer handling
 
@@ -120,7 +149,7 @@ missing or refused. The adapter maps stderr to a class:
 
 No webhook reaches the Mac, so the runner polls what the User writes, every loop (60 s), with the five Watch
 commands above. Each new User message becomes one `inbox.item`: `user-reply` to the Escalation's opener, or to the PO
-for a Plan PR; `user-review` to the DM for a Silver PR; `user-issue` to the DM for a new issue (FR-14). The cursor
+for a Plan PR; `user-review` to the DM for a parked Silver PR; `user-issue` to the DM for a new issue (FR-14). The cursor
 lives in the snapshot `github-watch.json`; a lost loop loses nothing, because the next loop reads from the same
 cursor. A new `main` head is not a message: the loop runs one `SyncStagingCommand` and moves `main_sha` on sight,
-so one head gets one sync. Cost: about 3 + (open Escalations) + 2 × (waiting Silver PRs) + (open Plan PRs) `gh` calls a minute.
+so one head gets one sync. Cost: about 3 + (open Escalations on issues) + 3 × (PRs with an open Escalation) + 2 × (waiting Silver PRs) + (open Plan PRs) `gh` calls a minute.

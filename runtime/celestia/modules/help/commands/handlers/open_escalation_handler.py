@@ -6,7 +6,7 @@ from celestia.modules.help.usecases.open_escalation_usecase import OpenEscalatio
 
 
 class OpenEscalationHandler:
-    """The runner's own Escalation: the same issue, record and retry rules as the CLI call."""
+    """The runner's own Escalation: the same question, record and retry rules as the CLI call."""
 
     command_type: ClassVar[type[OpenEscalationCommand]] = OpenEscalationCommand
 
@@ -31,7 +31,6 @@ class OpenEscalationHandler:
                 pr=command.pr,
                 sha=command.sha,
                 help_id=command.help_id,
-                issue=command.issue,
                 work=command.work,
                 steps=command.steps,
                 current_step=command.current_step,

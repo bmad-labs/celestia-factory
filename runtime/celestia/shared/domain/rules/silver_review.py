@@ -1,8 +1,7 @@
-"""FR-33, FR-12: the words of a Silver grade, so the User can judge the pull request in 30 seconds.
+"""FR-33, FR-12: the words of a Silver question, so the User can judge the pull request in 30 seconds.
 
-A Silver grade asks the User; the ask explains the grade, names every risk with the path a reader opens, and
-each path's changed lines quoted once from the graded diff. The body is one deterministic text: the same
-grade at the same SHA always writes the same comment, so `comment_once` finds it instead of posting again.
+A Silver grade asks the User; the ask says why, names every risk with the path a reader opens, and each path's
+changed lines quoted once from the graded diff. It does not name the grade, which the PR shows as a label.
 """
 
 from collections.abc import Mapping, Sequence
@@ -17,10 +16,10 @@ from celestia.shared.domain.rules.risk_flags import (
     WEAKENED_TEST,
     RiskFlag,
 )
-from celestia.shared.domain.rules.user_message import picture, reply_table, sentence_start
+from celestia.shared.domain.rules.user_message import sentence_start
 
 # A quote long enough to judge a flag and short enough to read on a phone. The character bounds keep one
-# minified line from filling the Escalation context (`text` caps at 20 000) and the PR comment (65 536).
+# minified line from filling the Escalation context (`text` caps at 20 000).
 QUOTE_LINES = 12
 QUOTE_LINE_CHARS = 200
 QUOTE_CHARS = 1500
@@ -29,8 +28,6 @@ CONTEXT_CHARS = 20_000
 # One quote may take a tenth of the Escalation context: an oversized lock hunk would starve every later
 # path, while a quote from `quoted()` stays under 1 500 characters.
 CONTEXT_QUOTE_CHARS = CONTEXT_CHARS // 10
-# GitHub caps a comment body at 65 536; a wide always-review PR must still post its ask.
-COMMENT_CHARS = 65_000
 ELLIPSIS = "…"
 FENCE = "```diff"
 STEPS = ("Write the code", "Test it", "Review the code", "You approve it", "Merge into staging")
@@ -40,28 +37,12 @@ EFFECTS = (
     "The Factory merges the pull request into `staging`, the shared branch where you can try finished work.",
     "Write what to change after the number. The Factory changes the code, tests it and asks for a new review.",
 )
-SILVER = (
-    "The Factory graded this pull request **Silver**. Silver means: all automatic checks passed and the "
-    "reviewer approved the code, but the change touches something that only you can approve."
-)
-HEADING = "\n\n".join(
-    [
-        "**Pull request #{pr} needs your approval**",
-        SILVER,
-        picture(STEPS, CURRENT_STEP),
-        "**What to look at**",
-    ]
-)
-ACTION = "\n\n".join(
-    [
-        "**Your reply**",
-        "Answer with a comment on this pull request. The number alone is enough for reply 1.",
-        reply_table(OPTIONS, EFFECTS, 1),
-        (
-            "We recommend reply 1 if you want each change above. If you do not answer, the pull request waits "
-            "and nothing is merged."
-        ),
-    ]
+# Only the User merges a Setup PR, so its words never promise a merge by the Factory.
+SETUP_STEPS = ("Write the setup", "Test it", "Review it", "You approve it", "You merge it")
+SETUP_OPTIONS = ("Approve it", "Send it back with changes")
+SETUP_EFFECTS = (
+    "Then you press **Merge** on this pull request. It goes into your main branch, and only you can merge there.",
+    EFFECTS[1],
 )
 # What each flag means, in words that need no Factory document. The two breaking flags come only from a
 # finding the approving review left open (`finding_flags`), so their words name the reviewer's remark.
@@ -83,7 +64,10 @@ RECOMMENDATIONS = {
     LOOSENED_QUALITY: "Read why the quality check was loosened before you approve.",
     WEAKENED_TEST: "Read the test that lost cases before you approve.",
 }
-ESCALATION_HEADING = f"{SILVER}\n\nThese are the changes to look at, with the code and what to check:"
+ESCALATION_HEADING = (
+    "All automatic checks passed and the reviewer approved the code, but the change touches something that only "
+    "you can approve.\n\nThese are the changes to look at, with the code and what to check:"
+)
 
 
 def recommendation(flag: RiskFlag) -> str:
@@ -107,9 +91,8 @@ def quoted(diff_text: str) -> str:
     """The `+`/`-` lines and their `@@` headers of one file's diff, cut by characters and by lines.
 
     A line past `QUOTE_LINE_CHARS` is cut with `ELLIPSIS`, and a quote past `QUOTE_CHARS` is cut the same
-    way, so one 300 KB minified line never overflows the Escalation's or the comment's text cap. A diff
-    with no added or removed line answers empty text, which the caller leaves out rather than showing an
-    empty fence.
+    way, so one 300 KB minified line never overflows the Escalation's text cap. A diff with no added or
+    removed line answers empty text, which the caller leaves out rather than showing an empty fence.
     """
     kept = [_cut_line(line) for line in diff_text.splitlines() if _kept(line)]
     if len(kept) > QUOTE_LINES:
@@ -162,72 +145,12 @@ def _groups(flags: Sequence[RiskFlag]) -> list[list[tuple[int, RiskFlag]]]:
     return numbered
 
 
-def review_comment(pr: int, flags: Sequence[RiskFlag], quotes: Mapping[str, str]) -> str:
-    """The ask: the grade in plain words, each path's numbered lines, its code, then the replies.
-
-    The body is cut at `COMMENT_CHARS` on a line boundary: a kept fence stays closed, the marker names the
-    flags left out, and the replies stay last.
-    """
-    groups = _groups(flags)
-    lines = [HEADING.format(pr=pr), ""]
-    for group in groups:
-        lines.extend(_flag_line(number, flag) for number, flag in group)
-        lines.extend(_quote_lines(group[0][1].path, quotes))
-        lines.append("")
-    body = "\n".join([*lines, ACTION])
-    if len(body) <= COMMENT_CHARS:
-        return body
-    return "\n".join([*_comment_within_cap(pr, groups, quotes, len(flags)), ACTION])
-
-
-def _comment_within_cap(
-    pr: int, groups: list[list[tuple[int, RiskFlag]]], quotes: Mapping[str, str], total: int
-) -> list[str]:
-    """The comment's lines cut at `COMMENT_CHARS`: whole groups first, then whole flag lines and the marker.
-
-    The marker goes before the quote of the path it cuts, so the reader sees a closed fence and the answer.
-    A quote that leaves no room for one flag line is left out.
-    """
-    lines = [HEADING.format(pr=pr), ""]
-    room = COMMENT_CHARS - len(ACTION) - 1
-    kept_flags = 0
-    for group in groups:
-        flag_lines = [_flag_line(number, flag) for number, flag in group]
-        quote_lines = _quote_lines(group[0][1].path, quotes)
-        if _room(lines, [*flag_lines, *quote_lines, ""], room):
-            lines.extend([*flag_lines, *quote_lines, ""])
-            kept_flags += len(group)
-            continue
-        worst = _omitted(total)
-        if not _room([*lines, flag_lines[0]], [worst, *quote_lines, ""], room):
-            quote_lines = []
-        kept_here = 0
-        for line in flag_lines:
-            if not _room([*lines, line], [worst, *quote_lines, ""], room):
-                break
-            lines.append(line)
-            kept_here += 1
-        kept_flags += kept_here
-        marker = _omitted(total - kept_flags)
-        tail = [*([marker] if marker else []), *quote_lines, ""]
-        if _room(lines, tail, room):
-            lines.extend(tail)
-        break
-    return lines
-
-
-def _room(lines: list[str], extra: list[str], room: int) -> bool:
-    """Whether `extra` appended to `lines` stays inside the room the answer leaves in the comment."""
-    return len("\n".join([*lines, *extra])) <= room
-
-
 def escalation_context(flags: Sequence[RiskFlag], quotes: Mapping[str, str]) -> str:
     """The Escalation's context: one block per path, one next step per distinct recommendation (FR-33, J24).
 
-    The PR comment and the Escalation quote the same lines from one `quotes` map, so the User reads one
-    fact in both places. A block holds its path's numbered flags, its code once, then each distinct
-    recommendation under the numbers it covers. The recommendation sits after the code, because a generic
-    sentence at the end is what J24 found unusable.
+    A block holds its path's numbered flags, its code once, then each distinct recommendation under the
+    numbers it covers. The recommendation sits after the code, because a generic sentence at the end is
+    what J24 found unusable.
     """
     lines = [ESCALATION_HEADING]
     kept: list[str] = []

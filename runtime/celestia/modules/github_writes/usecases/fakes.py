@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 
+from celestia.shared.domain.apis.fakes import FakeQuestionThread
 from celestia.shared.domain.constants.branches import STAGING_BRANCH
 from celestia.shared.domain.types.github_objects import (
     Comment,
@@ -23,7 +24,7 @@ REVIEW = Review(1000, "https://github.com/acme/shop/pull/42#pullrequestreview-10
 
 
 @dataclass
-class FakeGitHub:
+class FakeGitHub(FakeQuestionThread):
     """One fixed object per write; a `existing_*` value is what the lookup before the write returns."""
 
     existing_pr: PullRequest | None = None
@@ -39,7 +40,6 @@ class FakeGitHub:
     created_labels: list[str] = field(default_factory=list)
     lookups: list[tuple] = field(default_factory=list)
     pulled: list[NewPullRequest] = field(default_factory=list)
-    assigned: list[tuple[int, str]] = field(default_factory=list)
     closed: list[int] = field(default_factory=list)
     commented: list[tuple[int, str, int | None]] = field(default_factory=list)
     issued: list[NewIssue] = field(default_factory=list)
@@ -58,15 +58,13 @@ class FakeGitHub:
         self.pulled.append(request)
         return PR
 
-    def assign(self, number: int, login: str) -> None:
-        self.assigned.append((number, login))
-
     def find_comment(self, number: int, key: str, review_thread: bool) -> Comment | None:
         self.lookups.append(("comment", number, key, review_thread))
         return self.existing_comment
 
     def comment(self, number: int, body: str, in_reply_to: int | None = None) -> Comment:
         self.commented.append((number, body, in_reply_to))
+        self.write(number, body)
         return COMMENT
 
     def find_issue(self, key: str) -> Issue | None:
@@ -120,9 +118,6 @@ class FakeGitHub:
                 for index, comment in enumerate(review.comments)
             )
         return ()
-
-    def bot_login(self) -> str:
-        return "celestia-factory[bot]"
 
     def create_review(self, number: int, review: NewReview) -> Review:
         self.reviewed.append((number, review))

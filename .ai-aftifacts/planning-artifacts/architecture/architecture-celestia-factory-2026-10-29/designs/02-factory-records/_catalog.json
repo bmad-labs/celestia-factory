@@ -961,7 +961,7 @@
     "schema": "P_ESCALATION_OPENED",
     "writer": "DM, Review Lead or Operations Director (`celestia escalation open`)",
     "module": "help",
-    "when": "A GitHub issue assigned to the User now asks one question (FR-17).",
+    "when": "A comment on a PR, or a GitHub issue when the question is about no PR, now asks the User one question (FR-17).",
     "readers": "The runner (deadline clock); the opener; SM-1.",
     "requirements": "FR-17, FR-20, SM-1",
     "examples": [
@@ -973,7 +973,7 @@
           "agent": "delivery-manager",
           "kind": "escalation.opened",
           "request_id": "delivery-manager:escalation:1-2:rescue",
-          "issue": 57,
+          "issue": 42,
           "question": "Should a locked account unlock by itself after 15 minutes, or only by an admin?",
           "context": "PR 42 failed review 5 times. The Review Lead reads PRD FR-12 as admin-only; the Lab built a timer:\n```py\nif attempts >= 5: lock_until = now + timedelta(minutes=15)\n```",
           "options": [

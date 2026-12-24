@@ -1,0 +1,9 @@
+comment-on: 55
+assignee: 55 octocat
+repo: acme/uat37
+body-code-quoted: True
+record: escalation.opened delivery-manager rescue
+link: 5-5 55
+options: 2 recommendation: True
+default: Story 5-5 waits; other Stories go on False
+place: True

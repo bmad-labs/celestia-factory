@@ -52,6 +52,10 @@
             "type": "integer",
             "minimum": 1,
             "description": "Review comment id to reply to (PR threads)"
+          },
+          "question": {
+            "type": "boolean",
+            "description": "True when the comment asks the User a question. The runner edits the open question comment while the User has not answered, else it posts a new one. Not with `in_reply_to`"
           }
         },
         "required": [

@@ -55,7 +55,7 @@ def _controller(tmp_path):
             YamlPlanRepository(tmp_path / "merge", PyYamlParser(), JsonschemaValidator()),
             main_branch=MainBranch(),
         ),
-        PostCommentUseCase(github, sessions),
+        PostCommentUseCase(github, sessions, FakeRecords(), FakeConfig()),
         OpenIssueUseCase(github, sessions, FakeConfig()),
     )
 

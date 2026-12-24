@@ -85,12 +85,10 @@ from celestia.shared.domain.rules.decision import (
 )
 from celestia.shared.domain.rules.escalation import (
     ESCALATION_LOG,
-    ISSUE_CLOSED,
     closed_record,
     silver_escalations,
 )
 from celestia.shared.domain.rules.first_prompt import first_prompt
-from celestia.shared.domain.rules.github_writes import comment_once, display_name_of
 from celestia.shared.domain.rules.health_digest import (
     DEPENDENCY_CHANGED,
     DEPENDENCY_KEY,
@@ -137,13 +135,15 @@ from celestia.shared.domain.rules.setup_worktree import load_worktrees, setup_br
 from celestia.shared.domain.rules.silver_review import CURRENT_STEP as SILVER_CURRENT_STEP
 from celestia.shared.domain.rules.silver_review import EFFECTS as SILVER_EFFECTS
 from celestia.shared.domain.rules.silver_review import OPTIONS as SILVER_OPTIONS
-from celestia.shared.domain.rules.silver_review import STEPS as SILVER_STEPS
 from celestia.shared.domain.rules.silver_review import (
+    SETUP_EFFECTS,
+    SETUP_OPTIONS,
+    SETUP_STEPS,
     escalation_context,
     quoted,
     quoted_paths,
-    review_comment,
 )
+from celestia.shared.domain.rules.silver_review import STEPS as SILVER_STEPS
 from celestia.shared.domain.rules.staging_move import staging_move_offender
 from celestia.shared.domain.rules.story_spec import spec_paths, spec_status
 from celestia.shared.domain.rules.story_worktree import branch_is_ours, story_worktree
@@ -467,6 +467,7 @@ class ExecuteRequestUseCase:
         if existing is not None:
             if existing.fields.get("grade") == SILVER:
                 self._reopen_silver(pr, sha, now)
+            self._label_grade(pr, self._newest_grade(story_id, pr))
             self._converge(story_id, pr, sha, now)
             self._ensure_reading(
                 story_id, RunState.GRADING, f"runner:grade-state:{pr}:{sha[:GRADE_SHORT_SHA]}"
@@ -521,8 +522,7 @@ class ExecuteRequestUseCase:
                 path: quoted(self._git.diff(self._gate, base, sha, (path,)))
                 for path in quoted_paths(grade.risk_flags, changed)
             }
-            self._ask_silver(request, grade, quotes)
-            self._escalate_silver(request, grade, quotes, now)
+            self._escalate_silver(request, grade, quotes, state.base_branch == self._main_branch.name, now)
         fields = {
             "story_id": story_id,
             "pr": pr,
@@ -552,6 +552,7 @@ class ExecuteRequestUseCase:
                 now,
             ),
         )
+        self._label_grade(pr, grade.grade)
         self._cost(story_id, RunState.GRADING, f"runner:grade-state:{pr}:{sha[:GRADE_SHORT_SHA]}")
         return self._done(
             request,
@@ -561,12 +562,28 @@ class ExecuteRequestUseCase:
             f"grade:{pr}:{sha}",
         )
 
+    def _label_grade(self, pr: int, grade: str) -> None:
+        """Show the grade in the PR list; the record is the grade, so a label that fails changes nothing."""
+        try:
+            self._github.set_grade_label(pr, grade)
+        except FactoryError as error:
+            logger.warning("PR %d did not get the label %s: %s", pr, grade, error.message)
+
     def _existing_grade(self, story_id: str, pr: int, sha: str) -> Record | None:
         """The `grade.pr` this PR and SHA already has; the same SHA always answers the same record."""
         for record in self._records.records(record_source(GRADES, story_id=story_id)):
             if record.kind == GRADE_PR and record.fields.get("pr") == pr and record.fields.get("sha") == sha:
                 return record
         return None
+
+    def _newest_grade(self, story_id: str, pr: int) -> str:
+        """The grade the label shows; a repeated request may name an older SHA than the last graded one."""
+        records = self._records.records(record_source(GRADES, story_id=story_id))
+        return [
+            str(record.fields["grade"])
+            for record in records
+            if record.kind == GRADE_PR and record.fields.get("pr") == pr
+        ][-1]
 
     def _converge(self, story_id: str, pr: int, sha: str, now: datetime) -> None:
         """Write the state move a crash may have left out after the grade, under the same key."""
@@ -605,35 +622,20 @@ class ExecuteRequestUseCase:
             )
         return checks
 
-    def _ask_silver(self, request: ExecuteRequestRequest, grade: Grade, quotes: Mapping[str, str]) -> None:
-        """AC 1's ask on the graded PR: the grade, each flag, and its code quoted at the graded SHA.
-
-        Only the runner can quote it: the DM's worktree is a detached `staging` checkout, so the graded
-        SHA may hold no object there. `comment_once` finds the earlier comment by its key, so a second
-        `grade` at one SHA posts nothing. `_grade` computes the quotes once, so the Escalation and this
-        comment quote the same lines.
-        """
-        text = review_comment(request.pr, grade.risk_flags, quotes)
-        comment_once(
-            self._github,
-            request.pr,
-            "pr",
-            text,
-            display_name_of(RUNNER, self._registry.sessions()),
-            Role.DELIVERY_MANAGER,
-            RUNNER,
-            f"runner:silver-review:{request.pr}:{request.sha[:GRADE_SHORT_SHA]}",
-        )
-
     def _escalate_silver(
-        self, request: ExecuteRequestRequest, grade: Grade, quotes: Mapping[str, str], now: datetime
+        self,
+        request: ExecuteRequestRequest,
+        grade: Grade,
+        quotes: Mapping[str, str],
+        setup: bool,
+        now: datetime,
     ) -> None:
-        """One `silver-review` Escalation per PR, on one issue (AC 2).
+        """One `silver-review` Escalation per PR, asked on the PR itself (AC 2).
 
-        A PR graded again at a new SHA asks on the open Escalation's issue first, then closes the earlier
-        record as `superseded by <sha12>`: a refused ask closes nothing, so the retry asks on the same
-        issue again. A record already open at this SHA stays: a retry writes no second comment and no
-        second record. A SHA whose record was superseded earlier gets a fresh record on the same issue.
+        A PR graded again at a new SHA asks first, then closes the earlier record as `superseded by
+        <sha12>`: a refused ask closes nothing, so the retry asks again. A record already open at this SHA
+        stays: a retry writes no second comment and no second record. A SHA whose record was superseded
+        earlier gets a fresh record. `setup` is a PR into the main branch, which only the User merges.
         """
         records = self._records.records(ESCALATION_LOG)
         mine = silver_escalations(records, request.pr)
@@ -645,7 +647,6 @@ class ExecuteRequestUseCase:
                 tuple(escalation for escalation in earlier if escalation.sha != request.sha), short, now
             )
             return
-        latest = earlier[-1] if earlier else None
         generation = len([escalation for escalation in mine if escalation.sha == request.sha])
         self._bus.execute(
             OpenEscalationCommand(
@@ -655,9 +656,13 @@ class ExecuteRequestUseCase:
                     f"runner:grade-escalation:{request.pr}:{short}" + (f":{generation}" if generation else "")
                 ),
                 escalation_kind=EscalationKind.SILVER_REVIEW,
-                question=f"May the Factory merge pull request #{request.pr}?",
+                question=(
+                    f"Do you approve pull request #{request.pr}?"
+                    if setup
+                    else f"May the Factory merge pull request #{request.pr}?"
+                ),
                 context=escalation_context(grade.risk_flags, quotes),
-                options=SILVER_OPTIONS,
+                options=SETUP_OPTIONS if setup else SILVER_OPTIONS,
                 recommendation=(
                     "The automatic checks passed and the reviewer approved the code. Send reply 1 if you "
                     "want each change above, and reply 2 if one of them is wrong."
@@ -667,40 +672,44 @@ class ExecuteRequestUseCase:
                 story_id=request.story_id,
                 pr=request.pr,
                 sha=request.sha,
-                issue=latest.issue if latest is not None else None,
-                work=self._silver_work(request),
-                steps=SILVER_STEPS,
+                work=self._silver_work(request, setup),
+                steps=SETUP_STEPS if setup else SILVER_STEPS,
                 current_step=SILVER_CURRENT_STEP,
-                option_effects=SILVER_EFFECTS,
+                option_effects=SETUP_EFFECTS if setup else SILVER_EFFECTS,
                 recommended_option=1,
             )
         )
         self._close_superseded(earlier, short, now)
 
-    def _silver_work(self, request: ExecuteRequestRequest) -> str:
+    def _silver_work(self, request: ExecuteRequestRequest, setup: bool) -> str:
         """What the pull request is for: the Story's title when the plan reads, else general words."""
         try:
             piece = f"“{self._plan.story(request.story_id).title}”"
         except (FactoryError, OSError, ValueError) as error:
             logger.warning("Story %s: its title did not read: %r", request.story_id, error)
             piece = "one piece of your product"
-        return (
-            f"The Factory built {piece}. The code is in pull request #{request.pr}. The next step is to merge "
-            "it into `staging`, the shared branch where you can try finished work."
-        )
+        if setup:
+            next_step = f"The next step is yours: you merge it into `{self._main_branch}`, your main branch."
+        else:
+            next_step = "The next step is to merge it into `staging`, the shared branch where you can try finished work."
+        return f"The Factory built {piece}. The code is in pull request #{request.pr}. {next_step}"
 
     def _reopen_silver(self, pr: int, sha: str, now: datetime) -> None:
-        """Ask again at a SHA whose Silver question was superseded, on the same issue (AC 2).
+        """Ask again at a SHA whose Silver question was superseded (AC 2).
 
         A grade record is immutable, so a re-grade at the same SHA answers the first grade; the question
-        it asked may already be closed as superseded. The ask repeats on the issue the first one named,
-        and the record that stayed open at another SHA closes, so one PR still has one open question. A
-        record the User or a merge ended is not reopened, and an issue the User closed gets a new one.
+        it asked may already be closed as superseded. The ask repeats on the PR, and the record that stayed
+        open at another SHA closes, so one PR still has one open question. A record the User or a merge
+        ended is not reopened. A PR that merged or closed asks nothing, and neither does a SHA that is no
+        longer the head: the live question there is about newer code.
         """
         records = self._records.records(ESCALATION_LOG)
         mine = silver_escalations(records, pr)
         at_sha = tuple(escalation for escalation in mine if escalation.sha == sha)
         if not at_sha:
+            return
+        state = self._github.read_pr(pr)
+        if state.state.upper() != "OPEN" or state.head_sha != sha:
             return
         previous = at_sha[-1]
         short = sha[:GRADE_SHORT_SHA]
@@ -715,7 +724,6 @@ class ExecuteRequestUseCase:
             "superseded by"
         ):
             return
-        issue = None if _user_closed(mine, previous.issue) else previous.issue
         self._bus.execute(
             OpenEscalationCommand(
                 agent_id=RUNNER,
@@ -731,7 +739,6 @@ class ExecuteRequestUseCase:
                 story_id=previous.story_id,
                 pr=pr,
                 sha=sha,
-                issue=issue,
                 work=previous.work,
                 steps=previous.steps,
                 current_step=previous.current_step,
@@ -747,8 +754,14 @@ class ExecuteRequestUseCase:
         )
 
     def _close_superseded(self, earlier: Sequence[Escalation], short: str, now: datetime) -> None:
-        """Close each earlier Silver record as `superseded by <sha12>` after the new ask landed."""
+        """Close each earlier Silver record as `superseded by <sha12>` after the new ask landed.
+
+        A question an older runner asked in an issue closes that issue too. An issue that does not close
+        keeps its record open, so the next grade or the merge closes both.
+        """
         for escalation in earlier:
+            if not self._close_silver_issue(escalation):
+                continue
             self._records.append(
                 ESCALATION_LOG,
                 closed_record(
@@ -1547,21 +1560,18 @@ class ExecuteRequestUseCase:
             logger.warning("%s: the cost summary after the merge was not written: %s", story_id, error)
 
     def _close_silver_escalations(self, pr: int, outcome: str, token: str, now: datetime) -> None:
-        """Close every Silver issue of the PR, and the runner's watched record (AC 2).
+        """Close the runner's watched Silver record of the PR, and every Silver issue it has (AC 2).
 
         The runner opened these questions, so the runner closes them: `close_escalation_usecase` refuses
-        an Agent that is not the opener. An earlier record already closed as superseded keeps its own
-        record, but its issue closes too, so the legacy #84/#89 shape leaves no open issue. A close that
-        fails leaves the record open, and the watch closes it on the next loop, so a crash between the
-        merge and this write heals.
+        an Agent that is not the opener. A question on the PR closes its record only. An earlier record
+        already closed as superseded keeps its own record, but its issue closes too, so the legacy #84/#89
+        shape leaves no open issue. A close that fails leaves the record open, and the watch closes it on
+        the next loop, so a crash between the merge and this write heals.
         """
         closed_issues: set[int] = set()
         for escalation in silver_escalations(self._records.records(ESCALATION_LOG), pr):
             if escalation.issue not in closed_issues:
-                try:
-                    self._github.close_issue(escalation.issue)
-                except FactoryError as error:
-                    logger.warning("issue %d of PR %d did not close: %s", escalation.issue, pr, error.message)
+                if not self._close_silver_issue(escalation):
                     continue
                 closed_issues.add(escalation.issue)
             if not escalation.is_watched:
@@ -1576,6 +1586,22 @@ class ExecuteRequestUseCase:
                     now,
                 ),
             )
+
+    def _close_silver_issue(self, escalation: Escalation) -> bool:
+        """True when no open issue holds the question: it closed now, or the question is on the PR.
+
+        `gh issue close` with a PR number would close the User's PR.
+        """
+        if escalation.on_pr:
+            return True
+        try:
+            self._github.close_issue(escalation.issue)
+        except FactoryError as error:
+            logger.warning(
+                "issue %d of PR %s did not close: %s", escalation.issue, escalation.pr, error.message
+            )
+            return False
+        return True
 
     def _board_merged(self, story_id: str) -> None:
         """AC 1's board move: the Story's column becomes `Merged` once, and never fails the merge."""
@@ -2421,16 +2447,6 @@ class ExecuteRequestUseCase:
             self._bus.execute(WakeAgentCommand(agent_id, OUTCOME))
         except Exception as error:  # noqa: BLE001 -- the item is written; the tick rings again (D16)
             logger.warning("%s: the request-outcome wake failed: %r", agent_id, error)
-
-
-def _user_closed(escalations: Sequence[Escalation], issue: int) -> bool:
-    """True when a record at `issue` was closed because the User closed the issue by hand."""
-    return any(
-        escalation.issue == issue
-        and escalation.closed is not None
-        and escalation.closed.fields.get("outcome") == ISSUE_CLOSED
-        for escalation in escalations
-    )
 
 
 def _instant(text: str) -> datetime | None:
