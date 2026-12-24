@@ -90,6 +90,8 @@ class Launcher:
     ):
         self.home = FactoryHome(tmp_path / "home")
         self.run = FakeRun(self._answer)
+        self.config = config
+        self.config_folders: list[Path] = []
         self.agents = agents
         self.dead_panes = list(dead_panes)
         self.opened: list[tuple[str, int]] = []
@@ -108,7 +110,7 @@ class Launcher:
             else DEPLOY
         )
         self.target = LaunchSessionHandler(
-            FakeConfig(config),
+            self._config_at,
             login or FakeLoginGate(),
             ClaudeCliProcessApi(tmp_path / "tools", self.home.claude_config, self.run, own_environment={}),
             TmuxCliApi(lambda: "", self.run),
@@ -126,6 +128,10 @@ class Launcher:
             new_marker=lambda: "n-1",
             layout=layout,
         )
+
+    def _config_at(self, folder):
+        self.config_folders.append(folder)
+        return FakeConfig(self.config)
 
     def _answer(self, argv):
         if "agents" in argv:
@@ -824,6 +830,7 @@ def test_should_keep_the_config_model_and_no_helper_when_the_user_names_no_provi
     assert "ANTHROPIC_BASE_URL" not in settings.get("env", {})
     argv = next(argv for argv in launcher.run.argvs if "--model" in argv)
     assert argv[argv.index("--model") + 1] == config.profiles[Role.PO].model
+    assert launcher.config_folders == [DEPLOY.root / "config"]
 
 
 def test_should_carry_the_users_key_helper_when_the_settings_name_no_key(tmp_path, config):

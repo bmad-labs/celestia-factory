@@ -71,7 +71,7 @@ class LaunchSessionHandler:
 
     def __init__(
         self,
-        config: ConfigRepository,
+        config_at: Callable[[Path], ConfigRepository],
         login: LoginCoordinator,
         claude: ClaudeCliApi,
         tmux: TmuxApi,
@@ -90,7 +90,7 @@ class LaunchSessionHandler:
         layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
         self._layout = layout
-        self._config = config
+        self._config_at = config_at
         self._login = login
         self._claude = claude
         self._tmux = tmux
@@ -108,7 +108,11 @@ class LaunchSessionHandler:
         self._new_marker = new_marker
 
     def execute(self, command: LaunchSessionCommand) -> str:
-        config = self._config.load()
+        # The locked deploy of `main`: its Profile, its settings, its `factory-exec` and its SHA, never the
+        # local tree. After a new deploy this runner still runs the old tree while it restarts the sessions,
+        # so its own config folder would launch them with the old Profile.
+        deployed = self._runtime()
+        config = self._config_at(deployed.root / "config").load()
         # Every launch refuses before tmux when Claude Code is not logged in (FR-39, AD-25).
         self._login.require_login()
         pin = config.factory.claude_code_version
@@ -124,8 +128,6 @@ class LaunchSessionHandler:
         else:
             session_id = command.resume_session_id or self._new_session_id()
         self._check_free(session_id, display_name, self._claude.agents(pin))
-        # The locked deploy of `main`: its settings, its `factory-exec` and its SHA, never the local tree.
-        deployed = self._runtime()
         marker = self._new_marker()
         settings_repository = self._settings(deployed)
         holdouts = self._layout.holdouts_folder

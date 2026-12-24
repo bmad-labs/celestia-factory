@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import re
 import stat
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -249,11 +250,18 @@ def _stage_blueprint(home: FactoryHome) -> None:
 
 
 def _deploy(home: FactoryHome) -> None:
-    """A deploy record whose tree is the repository's `runtime/`: a launch reads its settings from it."""
+    """A deploy record whose tree is the repository's `runtime/` with an installed config folder.
+
+    A launch reads its Profile and its settings from that tree.
+    """
     home.runtime.mkdir(parents=True, exist_ok=True)
     root = home.runtime / SHA
     if not root.exists():
-        root.symlink_to(RUNTIME)
+        root.mkdir()
+        for part in RUNTIME.iterdir():
+            if part.name != "config":
+                (root / part.name).symlink_to(part)
+        install_config(root / "config", "node")
     record = {"sha": SHA, "digest": tree_digest(root), "deployed_at": "2026-11-02T09:00:00Z"}
     home.registry.mkdir(parents=True, exist_ok=True)
     home.runtime_record.write_text(json.dumps(record))
@@ -1085,6 +1093,41 @@ def test_should_end_and_resume_a_session_with_a_transcript_when_the_tick_runs(
         1001,
         "starting",
     )
+
+
+def test_should_launch_with_the_deployed_profile_when_the_runner_still_runs_the_old_tree(
+    tmp_path, monkeypatch, tools_run
+):
+    # Arrange: a push changed the PO's model; the runner that restarts the PO started from the old config.
+    monkeypatch.chdir(tmp_path)
+    home = FactoryHome(Path("h"))
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session("po", Role.PO, DEAD_SESSION, 4321, display_name="Nahida", window_id="%1")
+    )
+    _deploy(home)
+    for folder, model in ((tmp_path / "config", "old-model"), (home.runtime / SHA / "config", "new-model")):
+        if not folder.exists():
+            install_config(folder, "node")
+        profile = folder / "profiles" / "po.toml"
+        profile.write_text(
+            re.sub(r'^model = ".*"', f'model = "{model}"', profile.read_text(), flags=re.MULTILINE)
+        )
+    record = json.loads(home.runtime_record.read_text())
+    home.runtime_record.write_text(json.dumps({**record, "digest": tree_digest(home.runtime / SHA)}))
+    git = FakeGit(
+        refs={"refs/remotes/origin/main": SHA, "origin/staging": SHA, "HEAD": SHA},
+        trees={RUNTIME_SPEC: SHA},
+        remotes={tmp_path / "h" / "gate": REPO.url},
+    )
+    target = build_runner(home, REPO, tmp_path / "config", _outside(git, tools_run))
+
+    # Act
+    target.timers["tick"].fire()
+    target.executor.shutdown()
+
+    # Assert
+    [launch] = [argv for argv in tools_run.argvs if "--model" in argv]
+    assert launch[launch.index("--model") + 1] == "new-model"
 
 
 def test_should_keep_one_pane_when_a_crash_resumes_the_session(tmp_path, monkeypatch, tools_run):
