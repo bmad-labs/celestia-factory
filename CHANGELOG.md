@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/bmad-labs/celestia-factory/compare/v0.6.0...v0.7.0) (2026-12-24)
+
+
+### Features
+
+* let a Story change its named design files and fix five Factory faults ([#25](https://github.com/bmad-labs/celestia-factory/issues/25)) ([50c4d0e](https://github.com/bmad-labs/celestia-factory/commit/50c4d0eed6cbb86c014c29ce3017c1f0902fd447))
+
 ## [0.6.0](https://github.com/bmad-labs/celestia-factory/compare/v0.5.0...v0.6.0) (2026-12-24)
 
 
