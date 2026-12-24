@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/bmad-labs/celestia-factory/compare/v0.7.0...v0.8.0) (2026-12-24)
+
+
+### Features
+
+* stop an install that would delete local Factory changes ([#27](https://github.com/bmad-labs/celestia-factory/issues/27)) ([4a6e1b9](https://github.com/bmad-labs/celestia-factory/commit/4a6e1b9a81212ec42c684b76ef391e937d8664de))
+
 ## [0.7.0](https://github.com/bmad-labs/celestia-factory/compare/v0.6.0...v0.7.0) (2026-12-24)
 
 
