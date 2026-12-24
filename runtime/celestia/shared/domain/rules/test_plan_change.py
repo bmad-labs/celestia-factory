@@ -367,3 +367,36 @@ def test_should_name_the_running_spec_when_the_layout_renames_the_folders_and_na
 
     # Assert
     assert found == (("billing.3", paths[0]), ("4-2", paths[1]))
+
+
+def test_should_accept_a_story_added_in_front_when_the_other_units_keep_their_order():
+    # Arrange
+    units = [_unit(), _unit("epic-4")]
+    base = _entries(units, [_story("4-1", unit="epic-4", order=1), _story("4-2", unit="epic-4", order=2)])
+    head = _entries(
+        units,
+        [
+            _story("3-1", order=1),
+            _story("4-1", unit="epic-4", order=2),
+            _story("4-2", unit="epic-4", order=3),
+        ],
+    )
+
+    # Act
+    refusal = stay_refusal(base, head, "epic-3")
+
+    # Assert
+    assert refusal is None
+
+
+def test_should_refuse_the_reorder_when_the_stories_of_another_unit_change_places():
+    # Arrange
+    units = [_unit(), _unit("epic-4")]
+    base = _entries(units, [_story("4-1", unit="epic-4", order=1), _story("4-2", unit="epic-4", order=2)])
+    head = _entries(units, [_story("4-2", unit="epic-4", order=1), _story("4-1", unit="epic-4", order=2)])
+
+    # Act
+    refusal = stay_refusal(base, head, "epic-3")
+
+    # Assert
+    assert refusal == "it changes the order of the Stories of other work units"

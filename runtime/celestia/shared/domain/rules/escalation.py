@@ -14,6 +14,7 @@ from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.escalation_kind import EscalationKind
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.record_files import LAB_AGENT
 from celestia.shared.domain.rules.user_message import (
     closed_fence,
     local_time,
@@ -139,10 +140,13 @@ def reply_target(opener: str, request_id: str) -> str:
 
     The sweep keys an owner's question `runner:obligation:owner:<owner>:<episode>:escalation`, so the
     owner is the first segment after the prefix and holds no colon. A question whose id is not that shape
-    keeps the old route, because the owner cannot be read from it.
+    keeps the old route, because the owner cannot be read from it. A Lab Agent asks the User nothing and
+    its session ends with the Story, so the Operations Director, who closes that question, hears it.
     """
     if request_id.startswith(OWNER_ESCALATION_KEY):
         owner = request_id.removeprefix(OWNER_ESCALATION_KEY).split(":", 1)[0]
+        if LAB_AGENT.fullmatch(owner):
+            return Role.OPERATIONS_DIRECTOR.value
         if owner:
             return owner
     return answered_by(opener)

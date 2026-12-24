@@ -7197,7 +7197,7 @@ def test_should_write_the_setup_done_when_the_delivery_manager_requests_sync_sta
 
 def test_should_name_the_story_by_its_title_when_the_silver_question_opens(tmp_path):
     # Arrange
-    plan = FakePlan((SimpleNamespace(id=GRADE_STORY, title="The graded Story", dependencies=()),))
+    plan = FakePlan((SimpleNamespace(id=GRADE_STORY, title="The graded Story", dependencies=(), touches=()),))
 
     # Act
     works = []
@@ -7271,3 +7271,33 @@ def test_should_keep_the_old_record_until_its_issue_closes_when_the_close_is_ref
     assert world.github.closed == [89]
     [closed] = _silver_closed(world)
     assert closed.fields["escalation_id"] == legacy.id
+
+
+DESIGN_FILE = ".ai-aftifacts/planning-artifacts/design/login.md"
+
+
+@pytest.mark.parametrize(
+    ("touches", "grade", "flagged"),
+    [((DESIGN_FILE,), "silver", [DESIGN_FILE]), ((), "bronze", [])],
+    ids=["named", "not-named"],
+)
+def test_should_ask_the_user_or_send_back_when_a_story_pr_changes_a_design_file(
+    tmp_path, touches, grade, flagged
+):
+    # Arrange
+    plan = FakePlan(
+        (SimpleNamespace(id=GRADE_STORY, title="The graded Story", dependencies=(), touches=touches),)
+    )
+    world = _gold_world(tmp_path, plan=plan)
+    head = _push(world, tmp_path, DESIGN_FILE, "# Login\n", "design")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    record = world.records.records(record_source("grades", story_id=GRADE_STORY))[-1]
+    assert record.fields["grade"] == grade
+    assert [flag["path"] for flag in record.fields["risk_flags"]] == flagged

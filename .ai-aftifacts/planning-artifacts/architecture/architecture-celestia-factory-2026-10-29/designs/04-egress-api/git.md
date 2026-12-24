@@ -30,7 +30,7 @@ Every call also runs with `-c credential.helper= -c commit.gpgsign=false` and th
 | Push an Agent branch | `git -C <worktree> push origin HEAD:refs/heads/<own branch>` | the caller's worktree | `PushOwnBranchUseCase` (`celestia push`) | exit code; rejected refs | AD-14 |
 | `done` commit | edit status lines, `git commit -m "<id>: done" --trailer Factory-Agent:runner`, push to the PR branch | gate `merge/` | `ExecuteRequestUseCase` (`merge`) | new HEAD | AD-6, AD-16 |
 | Diff checks | `git diff --name-only <base> <head>`, `git diff -U0 <graded> <head>` | gate `merge/` | `done_diff_only`, `staging_move_harmless`, `risk_flags` | changed paths and lines | AD-16, AD-18 |
-| Wiki publish branch | copy `.factory/wiki/` to `factory_wiki_path`, commit on `wiki/<date>`, push | gate `merge/` | `PublishWikiCommand` handler | new HEAD | D17 |
+| Wiki publish branch | copy `.factory/wiki/` to `factory_wiki_path`, merge `origin/staging` when the day's branch exists, commit on `wiki/<date>`, push | gate `merge/` | `PublishWikiCommand` handler | new HEAD | D17 |
 | State commit | `git -C <gate>/state status --porcelain=v1 -z --untracked-files=all --no-renames`; strays to `archive/rejected/`, `git checkout HEAD -- <path>` for a tracked stray; `add --all`, `commit`; `push origin HEAD:refs/heads/factory/state` when `HEAD` ≠ `origin/factory/state` | gate `state/` | `CommitStateUseCase` | exit code | AD-4, AD-5 |
 
 ## Answer handling

@@ -500,3 +500,14 @@ def test_should_place_a_question_on_its_pr_only_when_the_record_holds_the_pr_num
 
     # Assert
     assert (target.on_pr, place) == (on_pr, url)
+
+
+def test_should_answer_the_operations_director_when_the_owner_is_a_lab_agent():
+    # Arrange
+    request_id = "runner:obligation:owner:lab-1-dev:item:1:escalation"
+
+    # Act
+    target = reply_target("runner", request_id)
+
+    # Assert
+    assert target == "operations-director"

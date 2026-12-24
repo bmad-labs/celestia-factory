@@ -60,7 +60,11 @@ def stay_refusal(base: Entries, head: Entries, unit: str) -> str | None:
 
 
 def _story_refusal(base: list[Story], head: list[Story], unit: str) -> str | None:
-    """Why a Story the PR adds, removes or edits belongs to another unit; None when all are `unit`."""
+    """Why a Story the PR adds, removes, edits or reorders belongs to another unit; None when all are `unit`.
+
+    `order` is the position in the whole list, so a Story added in front moves every later one. That is no
+    change to them: another unit's Stories count as reordered only among themselves.
+    """
     before = {story.id: story for story in base}
     after = {story.id: story for story in head}
     for story_id in sorted(before.keys() ^ after.keys()):
@@ -69,11 +73,15 @@ def _story_refusal(base: list[Story], head: list[Story], unit: str) -> str | Non
             return f"it changes Story {story_id} of work unit {story.unit}"
     for story_id in sorted(before.keys() & after.keys()):
         old, new = before[story_id], after[story_id]
-        if old == new:
+        if replace(old, order=new.order) == new:
             continue
         other = old.unit if old.unit != unit else new.unit
         if other != unit:
             return f"it changes Story {story_id} of work unit {other}"
+    others_before = [(story.unit, story.id) for story in base if story.unit != unit]
+    others_after = [(story.unit, story.id) for story in head if story.unit != unit]
+    if others_before != others_after:
+        return "it changes the order of the Stories of other work units"
     return None
 
 

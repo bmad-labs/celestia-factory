@@ -123,11 +123,15 @@ class FakeChecks:
     """`GitHubApi.check_runs`: the checks of the one SHA, and every SHA the move asked about."""
 
     checks: tuple = ()
+    repo_checks: tuple = ()
     asked: list = field(default_factory=list)
 
     def check_runs(self, sha):
         self.asked.append(sha)
         return self.checks
+
+    def repo_check_runs(self, sha):
+        return self.repo_checks
 
 
 class AnsweringBus(FakeBus):
@@ -1264,6 +1268,7 @@ def test_should_write_one_reviewing_move_with_the_packet_when_ci_and_the_holdout
         CheckRun("factory-quality/tests", "completed", "success"),
     )
     world = _world(tmp_path, checks=checks)
+    world.github.repo_checks = (CheckRun("unit", "completed", "failure"),)
     _seed_run(world, STORY, "claimed", LAB, sha=STAGING)
     _seed_run(world, STORY, "validating", LAB, sha=VALIDATED_SHA)
     _seed_holdout(world, "HS-07", "pass")
@@ -1282,6 +1287,9 @@ def test_should_write_one_reviewing_move_with_the_packet_when_ci_and_the_holdout
             "## CI at 3f9a1c2\n"
             "factory-quality: success\n"
             "factory-quality/tests: success\n"
+            "\n"
+            "## Repo checks at 3f9a1c2 (the gate does not read them)\n"
+            "unit: failure\n"
             "\n"
             "## Holdout Scenarios at 3f9a1c2\n"
             "HS-07: pass"

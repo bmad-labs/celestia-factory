@@ -32,6 +32,7 @@ class FakeGitHub(FakeQuestionThread):
     existing_issue: Issue | None = None
     existing_review: Review | None = None
     checks: tuple = ()
+    repo_checks: tuple = ()
     head_sha: str = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
     pull: int | None = 42
     merged_at: str | None = "2026-11-02T08:45:00Z"
@@ -81,6 +82,10 @@ class FakeGitHub(FakeQuestionThread):
     def check_runs(self, sha: str) -> tuple:
         """The CI checks the review gate reads; a test seeds them, and none means no check ran."""
         return self.checks
+
+    def repo_check_runs(self, sha: str) -> tuple:
+        """The jobs of the repo's own workflows the packet lists; a test seeds them."""
+        return self.repo_checks
 
     def pull_for_commit(self, sha: str, base: str = STAGING_BRANCH) -> int | None:
         """The merge PR the readiness loop reads; a test seeds one, and None means a sync push."""

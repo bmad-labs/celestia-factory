@@ -39,12 +39,15 @@ from celestia.shared.domain.rules.health_digest import (
     Problem,
 )
 from celestia.shared.domain.rules.inbox import ACKED, ITEM, NOTICE
+from celestia.shared.domain.rules.lab_slot import closed_labs
+from celestia.shared.domain.rules.record_files import LAB_AGENT
 from celestia.shared.domain.types.health_problem import HealthProblem
 
 logger = logging.getLogger(__name__)
 
 PUSHES = "pushes.jsonl"
 ESCALATIONS = "escalations.jsonl"
+LABS = "labs.jsonl"
 BRANCH_PUSHED = "branch.pushed"
 PLAN_PREFIX = PLAN_BRANCH_PREFIX
 BUILD_RESULT = "run.build-result"
@@ -177,12 +180,16 @@ def addressed_to_operations(obligation_records: Iterable[Record]) -> frozenset[s
 def _item_rows(
     records_by_log: Mapping[str, Sequence[Record]], settings: TimeoutSettings, sessions: tuple[Session, ...]
 ) -> list[Obligation]:
-    """One row per inbox item still waiting for its owner's outcome, keyed `item:<item id>`."""
+    """One row per inbox item still waiting for its owner's outcome, keyed `item:<item id>`.
+
+    An Agent of a closed Lab has no session left to answer, so its items open no row.
+    """
     all_records = [record for records in records_by_log.values() for record in records]
+    closed = closed_labs(records_by_log.get(LABS, ()))
     rows: list[Obligation] = []
     for path, records in records_by_log.items():
         owner = _agent_of(path, "inbox.jsonl")
-        if owner is None:
+        if owner is None or _lab_of(owner) in closed:
             continue
         acked = _acked(records)
         for item in records:
@@ -636,6 +643,12 @@ def _agent_of(path: str, file_name: str) -> str | None:
     if path_name.name != file_name:
         return None
     return path_name.parent.name or None
+
+
+def _lab_of(agent_id: str) -> str | None:
+    """The Lab id of a Lab Agent; None for any other Agent."""
+    match = LAB_AGENT.fullmatch(agent_id)
+    return f"lab-{match.group(1)}" if match is not None else None
 
 
 def _story_of(path: str) -> str | None:

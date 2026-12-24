@@ -28,6 +28,7 @@ from celestia.shared.domain.rules.inbox import RUNNER
 from celestia.shared.domain.rules.story_worktree import story_branch, story_worktree
 from celestia.shared.domain.rules.wiki_publish import wiki_branch, wiki_digest, wiki_key
 from celestia.shared.domain.types.factory_home import FactoryHome
+from celestia.shared.domain.types.file_change import FileChange
 from celestia.shared.domain.types.github_objects import (
     NewPullRequest,
     PullRequest,
@@ -136,6 +137,7 @@ def _target(tmp_path, pages, *, state=None, github=None, changed=None, events=No
     git = OrderedGit(events, repositories={tmp_path / GATE})
     git.refs[f"refs/remotes/{REMOTE_STAGING_BRANCH}"] = "staging1"
     git.changed = list(changed or ())
+    git.changes = [FileChange(f"{prefix}{name}", tracked=False, deleted=False) for name in pages]
     target = PublishWikiHandler(
         git,
         FakeAppToken(),
@@ -177,7 +179,8 @@ def test_should_copy_no_lab_wiki_page_when_a_lab_wiki_has_pages(tmp_path):
     # Arrange
     wiki = _wiki(tmp_path, {"index.md": "# Index\n"})
     wiki.write_file("labs/lab-1/wiki/notes.md", "# Lab notes\n")
-    target, _, _ = _target(tmp_path, {}, changed=[f"{PREFIX}index.md"])
+    target, git, _ = _target(tmp_path, {}, changed=[f"{PREFIX}index.md"])
+    git.changes = [FileChange(f"{PREFIX}index.md", tracked=False, deleted=False)]
     target._wiki = wiki
 
     # Act
@@ -296,7 +299,7 @@ def test_should_refuse_cf604_when_the_wiki_path_is_empty(tmp_path):
     assert (git.calls, git.commits, states.saved) == ([], [], [])
 
 
-def test_should_finish_the_open_pr_when_a_cut_publish_was_left_pending(tmp_path):
+def test_should_publish_the_pages_again_on_the_open_pr_when_a_cut_publish_was_left_pending(tmp_path):
     # Arrange
     pending = WikiPublishPending(DAY, "the copied digest", wiki_key(DAY, "abc1234"))
     github = FakeGitHub(
@@ -317,10 +320,11 @@ def test_should_finish_the_open_pr_when_a_cut_publish_was_left_pending(tmp_path)
     _run(target)
 
     # Assert
-    assert (github.opened, _pushed(git)) == ([], [])
-    assert [check[2] for check in github.checks] == [pending.key]
-    assert github.merges == [(7, "abc1234", f"wiki: publish {DAY}")]
-    assert states.saved == [WikiPublishState(digest="the copied digest")]
+    assert github.opened == []
+    assert [call[1] for call in _pushed(git)] == [wiki_branch(DAY)]
+    assert [check[2] for check in github.checks] == [wiki_key(DAY, HEAD)]
+    assert github.merges == [(7, HEAD, f"wiki: publish {DAY}")]
+    assert states.saved[-1] == WikiPublishState(digest=wiki_digest({"index.md": "# Index\n"}))
 
 
 def test_should_record_the_digest_without_a_merge_when_the_pending_pr_merged_already(tmp_path):
@@ -428,6 +432,56 @@ def test_should_start_the_second_publish_of_a_day_on_the_day_branch_when_it_publ
         tmp_path / GATE / WIKI_WORKTREE,
         f"origin/{wiki_branch(DAY)}",
     ) in git.calls
+
+
+def test_should_merge_staging_into_the_day_branch_when_the_day_published_already(tmp_path):
+    # Arrange
+    target, git, _ = _target(tmp_path, {"index.md": "# Index 2\n"}, changed=[f"{PREFIX}index.md"])
+    git.refs[f"refs/remotes/origin/{wiki_branch(DAY)}"] = "published1"
+    git.conflicts = [f"{PREFIX}index.md"]
+
+    # Act
+    _run(target)
+
+    # Assert
+    names = [call[0] for call in git.calls]
+    assert names.index("merge") < names.index("merge_keeping_ours") < names.index("commit_all")
+    [kept] = [call for call in git.calls if call[0] == "merge_keeping_ours"]
+    assert kept[2:4] == (REMOTE_STAGING_BRANCH, (f"{PREFIX}index.md",))
+
+
+def test_should_push_nothing_when_a_conflict_with_staging_stays(tmp_path):
+    # Arrange
+    target, git, states = _target(tmp_path, {"index.md": "# Index 2\n"})
+    git.refs[f"refs/remotes/origin/{wiki_branch(DAY)}"] = "published1"
+    git.conflicts = git.kept_conflicts = ["src/auth/login.py"]
+
+    # Act
+    act = lambda: _run(target)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.STALE_BASE
+    assert "src/auth/login.py" in raised.value.message
+    assert (_pushed(git), states.saved) == ([], [])
+
+
+def test_should_publish_the_head_of_the_day_branch_when_it_holds_the_pages_already(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target, git, _ = _target(
+        tmp_path, {"index.md": "# Index\n"}, github=github, changed=[f"{PREFIX}index.md"]
+    )
+    git.changes = []
+    git.refs["HEAD"] = "published1"
+
+    # Act
+    _run(target)
+
+    # Assert
+    assert git.commits == []
+    assert github.merges == [(7, "published1", f"wiki: publish {DAY}")]
 
 
 STORY = "todo-cli.1"

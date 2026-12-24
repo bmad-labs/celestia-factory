@@ -79,6 +79,9 @@ When the spec holds no `## Implementation Notes` heading, write one short note f
 No file is written outside the worktree, where the guard refuses one (`CF210`) unless it is the session
 scratchpad. `text` is capped at 20000 characters; above it, send the notes in more than
 one note. The setup PR carries product files only (AD-23).
+A feature or fix Story may change a design file (`$CELESTIA_BLUEPRINT_DESIGN`) only when the `touches` of its
+plan entry name that file; the grade makes the PR Bronze for any other one. When the Story needs a design
+file that `touches` does not name, ask with `celestia help-request open` before you change it.
 Then run `bmad-build-auto`, or `bmad-build` when `celestia install-check` reports that
 fallback, for the build.
 

@@ -1221,3 +1221,20 @@ def test_should_open_a_row_for_a_runner_help_escalation_notice():
     # Assert
     [row] = rows
     assert (row.key, row.owner) == (f"item:{notice.id}", "delivery-manager")
+
+
+@pytest.mark.parametrize(("closed", "owners"), [((), [DEV]), (("lab-1",), []), (("lab-2",), [DEV])])
+def test_should_open_an_item_row_only_when_the_lab_of_the_agent_is_not_closed(closed, owners):
+    # Arrange
+    records = {
+        "agents/lab-1-dev/inbox.jsonl": [_item(DEV, NOW)],
+        "labs.jsonl": [
+            _record("runner", "lab.destroyed", f"destroyed:{lab}", {"lab_id": lab}, NOW) for lab in closed
+        ],
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW)
+
+    # Assert
+    assert [row.owner for row in rows] == owners

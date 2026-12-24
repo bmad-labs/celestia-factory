@@ -922,7 +922,9 @@ CONFIGURED = ProductLayout(
 @pytest.mark.parametrize(
     ("role", "path", "branch", "expected"),
     [
-        (Role.DEV, "docs/designs/x.md", "story/4-4-build", False),
+        (Role.DEV, "docs/designs/x.md", "story/4-4-build", True),
+        (Role.DEV, "docs/designs/x.md", "setup/4-4-ci", False),
+        (Role.VALIDATOR, "docs/designs/x.md", "story/4-4-build", False),
         (Role.DEV, ".ai-artifacts/planning-artifacts/intent/i.md", "story/4-4-build", False),
         (Role.DEV, ".ai-artifacts/planning-artifacts/holdouts/HS-1.md", "story/4-4-build", False),
         (Role.DEV, ".ai-aftifacts/planning-artifacts/intent/i.md", "story/4-4-build", True),
@@ -955,3 +957,33 @@ def test_should_fold_case_when_a_configured_blueprint_glob_holds_capitals():
 
     # Assert
     assert result is False
+
+
+@pytest.mark.parametrize(
+    ("path", "branch", "touches", "expected"),
+    [
+        ("docs/designs/x.md", "story/4-4-build", ("docs/designs/x.md",), ()),
+        ("docs/designs/a/x.md", "story/4-4-build", ("docs/designs/a/**",), ()),
+        ("docs/designs/y.md", "story/4-4-build", ("docs/designs/x.md",), ("docs/designs/y.md",)),
+        ("docs/designs/x.md", "story/4-4-build", (), ("docs/designs/x.md",)),
+        ("docs/designs/x.md", "setup/4-4-ci", ("docs/designs/x.md",), ("docs/designs/x.md",)),
+        (
+            ".ai-artifacts/planning-artifacts/intent/i.md",
+            "story/4-4-build",
+            ("**",),
+            (".ai-artifacts/planning-artifacts/intent/i.md",),
+        ),
+    ],
+    ids=["named", "named-by-glob", "another-file", "no-touches", "setup-branch", "not-a-design-file"],
+)
+def test_should_allow_only_the_design_files_the_touches_name_when_a_story_pr_changes_them(
+    path, branch, touches, expected
+):
+    # Arrange
+    target = story_pr_offenders
+
+    # Act
+    offenders = target((path,), "4-4", branch, PRIORITIES, WIKI, CONFIGURED, touches)
+
+    # Assert
+    assert offenders == expected

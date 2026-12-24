@@ -399,7 +399,7 @@ class SetRunStateUseCase:
         if refusal is not None:
             self._blocked(request, sha, refusal)
             raise FactoryError(ErrorCode.REVIEW_NOT_READY, refusal)
-        return review_packet(sha, checks, holdouts)
+        return review_packet(sha, checks, holdouts, self._github.repo_check_runs(sha))
 
     def _blocked(self, request: SetRunStateRequest, sha: str, refusal: str) -> None:
         """One `health` item for the Delivery Manager, keyed on the Story and the SHA.
@@ -595,7 +595,8 @@ class SetRunStateUseCase:
             return None
         try:
             checks, holdouts = self._review_inputs(str(request.sha), request.story_id)
+            repo_checks = self._github.repo_check_runs(str(request.sha))
         except (FactoryError, OSError) as error:
             logger.warning("%s: the packet of a repeated review was not read: %s", request.story_id, error)
             return None
-        return review_packet(str(request.sha), checks, holdouts)
+        return review_packet(str(request.sha), checks, holdouts, repo_checks)

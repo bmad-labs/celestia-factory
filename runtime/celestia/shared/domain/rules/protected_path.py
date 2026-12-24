@@ -22,7 +22,7 @@ from celestia.shared.domain.rules.story_spec import (
     spec_folder,
     spec_pattern,
 )
-from celestia.shared.domain.rules.story_worktree import story_id_of
+from celestia.shared.domain.rules.story_worktree import STORY_BRANCH_PREFIX, story_id_of
 from celestia.shared.domain.types.product_layout import ProductLayout
 
 # AD-9: the Protected globs beside the Blueprint's, which `ProductLayout.protected_blueprint` names.
@@ -152,7 +152,9 @@ def may_write(
     is refused: a session writes only its own worktree. `branch` is the worktree's branch; an unknown
     or empty branch keeps the Role's row, which is the fail-closed answer, and a `blueprint/*` branch
     allows the Role's Blueprint globs and nothing else. A Lab Role reaches no Ticket Tree file but the spec
-    of the Story its worktree folder names, and no folder means none.
+    of the Story its worktree folder names, and no folder means none. On a `story/*` branch the Dev Agent
+    also writes the technical design: the hook has no YAML reader for the Story's `touches`, so the grade
+    holds the PR to them.
     """
     relative = _relative(worktree, path)
     if relative is None:
@@ -166,6 +168,7 @@ def may_write(
         branch,
         layout,
         setup_spec=True,
+        touches=("**",),
     )
 
 
@@ -176,17 +179,27 @@ def story_pr_offenders(
     priorities: str,
     wiki: str,
     layout: ProductLayout,
+    touches: tuple[str, ...] = (),
 ) -> tuple[str, ...]:
     """Every path a Story PR changes that the Dev Agent's AD-23 row refuses, in the order given.
 
     The grade reads this over the PR's changed paths, so a Protected path outside the row makes it Bronze
     before the merge path ever runs. A path outside the repository, or an empty one, is refused too.
+    `touches` is the Story's plan entry: a technical design file passes only where it names that file.
     """
     offenders = []
     for path in paths:
         relative = _relative_text(path)
         if relative is None or not _allowed(
-            relative, story_id, Role.DEV, priorities, wiki, branch, layout, setup_spec=False
+            relative,
+            story_id,
+            Role.DEV,
+            priorities,
+            wiki,
+            branch,
+            layout,
+            setup_spec=False,
+            touches=touches,
         ):
             offenders.append(path)
     return tuple(offenders)
@@ -227,6 +240,7 @@ def _allowed(
     branch: str,
     layout: ProductLayout,
     setup_spec: bool,
+    touches: tuple[str, ...],
 ) -> bool:
     """One relative path against the guard, the configured paths and the Role's AD-23 row.
 
@@ -249,6 +263,10 @@ def _allowed(
             own = _own_spec(relative, story_id, layout)
             return own and (setup_spec or not branch.casefold().startswith(SETUP))
         return True
+    if role is Role.DEV and branch.startswith(STORY_BRANCH_PREFIX):
+        named = tuple(glob for entry in touches for glob in _path_globs(entry))
+        if _matches(relative, layout.technical_design) and _matches(relative, named):
+            return True
     return _matches(relative, _row(role, branch, layout))
 
 
