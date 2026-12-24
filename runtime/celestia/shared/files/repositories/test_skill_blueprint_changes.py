@@ -30,7 +30,10 @@ ARCHITECT_STEPS = [
     "`$CELESTIA_BLUEPRINT_DESIGN`",
     "`CF202`",
     "`kind: blueprint`",
-    "Only the User merges",
+    "tell the Operations Director",
+    "`Manual`",
+    "`director_merges_proposals`",
+    "is scope: ask the PO",
 ]
 
 

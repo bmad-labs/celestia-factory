@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from celestia.shared.api.impl import macos_launchd_api
-from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
+from celestia.shared.api.impl.macos_launchd_api import LAUNCHER, MacosLaunchdApi
 from celestia.shared.domain.apis.launchd_api import LaunchdJob
 from celestia.shared.domain.entities.shutdown import Shutdown, ShutdownMode
 from celestia.shared.files.repositories.json_stop_repository import JsonStopRepository
@@ -90,7 +90,7 @@ def test_should_write_keep_alive_job_with_logs_when_plist_is_written(tmp_path):
     assert plist == tmp_path / "LaunchAgents" / f"{LABEL}.plist"
     assert plistlib.loads(plist.read_bytes()) == {
         "Label": LABEL,
-        "ProgramArguments": ["/opt/uv", "run", "--no-project", "/r/celestia/apps/runner_app.py"],
+        "ProgramArguments": [*LAUNCHER, "/opt/uv", "run", "--no-project", "/r/celestia/apps/runner_app.py"],
         "KeepAlive": True,
         "RunAtLoad": True,
         "StandardOutPath": "/h/logs/runner.out.log",
@@ -402,7 +402,7 @@ def test_should_keep_the_loaded_plist_when_a_new_one_is_written(tmp_path):
 
     # Assert
     previous = plistlib.loads(second.with_name(second.name + ".previous").read_bytes())
-    assert previous["ProgramArguments"][3].endswith(f"{'a' * 40}/celestia/apps/runner_app.py")
+    assert previous["ProgramArguments"][len(LAUNCHER) + 3].endswith(f"{'a' * 40}/celestia/apps/runner_app.py")
 
 
 def test_should_boot_out_wait_until_unloaded_then_bootstrap_when_job_is_restarted(tmp_path):

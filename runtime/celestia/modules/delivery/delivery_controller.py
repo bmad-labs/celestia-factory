@@ -8,6 +8,7 @@ from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeRead
 from celestia.modules.delivery.usecases.read_build_result_usecase import ReadBuildResultUseCase
 from celestia.modules.delivery.usecases.reconcile_runs_usecase import ReconcileRunsUseCase
 from celestia.modules.delivery.usecases.refresh_worktrees_usecase import RefreshWorktreesUseCase
+from celestia.modules.delivery.usecases.report_changes_usecase import ReportChangesUseCase
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -26,6 +27,7 @@ class DeliveryController:
         grade_readiness: GradeReadinessUseCase,
         announce_release: AnnounceReleaseUseCase,
         announce_setup_ready: AnnounceSetupReadyUseCase,
+        report_changes: ReportChangesUseCase,
     ) -> None:
         self._execute_request = execute_request
         self._reconcile_runs = reconcile_runs
@@ -34,6 +36,7 @@ class DeliveryController:
         self._grade_readiness = grade_readiness
         self._announce_release = announce_release
         self._announce_setup_ready = announce_setup_ready
+        self._report_changes = report_changes
 
     def agent_request(self, caller: Caller, params: dict[str, Any]) -> Response:
         presenter = self._execute_request.execute(ExecuteRequestRequest.from_params(params, caller))
@@ -61,6 +64,10 @@ class DeliveryController:
     def setup_ready(self) -> None:
         """Assign and announce every validated Setup PR whose head still waits for the User (FR-27)."""
         self._announce_setup_ready.execute_loop()
+
+    def changes(self) -> None:
+        """Show every change merged without the User in the issue of its day (D32)."""
+        self._report_changes.execute()
 
     def worktrees(self) -> None:
         """Refresh `worktrees.json` from git; it runs first, and also while the Factory is paused."""

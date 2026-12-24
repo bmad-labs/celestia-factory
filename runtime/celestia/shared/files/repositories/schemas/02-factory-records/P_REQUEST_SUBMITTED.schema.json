@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "P_REQUEST_SUBMITTED.schema.json",
   "title": "P_REQUEST_SUBMITTED",
-  "description": "The DM asked the runner for a privileged action (AD-16)",
+  "description": "The DM, or the Operations Director for `merge-proposal`, asked the runner for a privileged action (AD-16)",
   "type": "object",
   "required": [
     "action"
@@ -67,6 +67,18 @@
       "type": "string",
       "minLength": 1,
       "description": "board-status: the board column"
+    },
+    "change": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600,
+      "description": "merge-proposal: what changed, in the User's words (D32)"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600,
+      "description": "merge-proposal: why it changed, in the User's words (D32)"
     }
   },
   "dependentRequired": {
@@ -151,6 +163,23 @@
         "required": [
           "story_id",
           "board_status"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "merge-proposal"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "pr",
+          "sha",
+          "change",
+          "reason"
         ]
       }
     }

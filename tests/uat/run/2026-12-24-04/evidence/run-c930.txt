@@ -1,0 +1,112 @@
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  18s: not yet
+  21s: not yet
+  24s: not yet
+  27s: not yet
+  30s: not yet
+  33s: not yet
+  36s: not yet
+  40s: not yet
+  43s: not yet
+  46s: not yet
+  49s: not yet
+  52s: not yet
+  55s: not yet
+  58s: not yet
+met after 61s (attempt 21): grep -q "73", "--add-label", "Manual" /Users/admin/celestia-factory/tests/uat/run/2026-12-24-04/evidence/gh-calls.jsonl
+{"73": ["Manual"]}
+met after 0s (attempt 1): python3 /tmp/cfuat-37/outcomes.py early
+main_moved_early=1
+met after 0s (attempt 1): sh -c test "$(git --git-dir "$1" rev-parse main)" = "$2" _ /tmp/cfuat-37/origin.git b562242cad3ce1ffdd4736b28d587a689db8556f
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  18s: not yet
+  21s: not yet
+  24s: not yet
+  27s: not yet
+  30s: not yet
+  33s: not yet
+  36s: not yet
+  39s: not yet
+  42s: not yet
+  45s: not yet
+  48s: not yet
+  51s: not yet
+  54s: not yet
+met after 57s (attempt 20): grep -q Blueprint Changed /tmp/cfuat-37/gh-state.json
+main_is_71=0
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  18s: not yet
+  21s: not yet
+  24s: not yet
+  27s: not yet
+  30s: not yet
+  33s: not yet
+  36s: not yet
+  39s: not yet
+  42s: not yet
+  45s: not yet
+  48s: not yet
+  51s: not yet
+  54s: not yet
+met after 57s (attempt 20): grep -q "issue", "edit" /Users/admin/celestia-factory/tests/uat/run/2026-12-24-04/evidence/gh-calls.jsonl
+Blueprint Changed — 2026-12-24 | assignee octocat | #71 True | #72 True
+The Factory merged 2 changes to itself or to the design on this day. You approved none of them, so please read this list.
+
+| What changed | Why | Pull request |
+| --- | --- | --- |
+| The PO wrote long questions. Now it writes one short question. | You read faster. | #71 |
+| The PO wrote long questions. Now it writes one short question. | You read faster. | #72 |
+
+**To undo a change**, write a comment here, for example `undo #71`. The Operations Director reads it and takes the change back.
+
+**When all is good**, close this issue. The Factory reads comments here for 7 days.
+
+<!-- factory-agent=runner; key=change-issue:71:2026-12-24 -->
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  18s: not yet
+  21s: not yet
+  24s: not yet
+  27s: not yet
+  31s: not yet
+  34s: not yet
+  37s: not yet
+  40s: not yet
+  43s: not yet
+  46s: not yet
+  49s: not yet
+  52s: not yet
+  55s: not yet
+  58s: not yet
+met after 61s (attempt 21): grep -q Please undo #71 /tmp/cfuat-37/home/gate/state/.factory/agents/operations-director/inbox.jsonl
+main_is_72=0
+met after 0s (attempt 1): python3 /tmp/cfuat-37/outcomes.py label path check moved
+met after 0s (attempt 1): python3 /tmp/cfuat-37/outcomes.py switch
+early | CF304 | no verdict at `reviews/71/b562242cad3ce1ffdd4736b28d587a689db8556f.json`; the Review Lead must approve `b562242cad3c` before this PR merges
+label | CF401 | PR 73 has the label Manual, so the User merges it
+path | CF202 | PR 73 changes `.factory-runtime/celestia/shared/domain/rules/protected_path.py`, which only the User may merge
+check | CF999 | the new Factory runtime does not start: ModuleNotFoundError: No module named 'module_that_does_not_exist'
+moved | CF101 | PR 74 is at edcc978dfc67, not at b562242cad3c; ask again at the head SHA, after a verdict there
+switch | CF401 | `director_merges_proposals` is false in factory.toml, so the User merges PR 74
+main_moved=1
+tmux_stopped=0
+home_removed=0

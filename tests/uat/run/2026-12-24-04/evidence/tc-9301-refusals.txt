@@ -1,0 +1,7 @@
+early | CF304 | no verdict at `reviews/71/b562242cad3ce1ffdd4736b28d587a689db8556f.json`; the Review Lead must approve `b562242cad3c` before this PR merges
+label | CF401 | PR 73 has the label Manual, so the User merges it
+path | CF202 | PR 73 changes `.factory-runtime/celestia/shared/domain/rules/protected_path.py`, which only the User may merge
+check | CF999 | the new Factory runtime does not start: ModuleNotFoundError: No module named 'module_that_does_not_exist'
+moved | CF101 | PR 74 is at edcc978dfc67, not at b562242cad3c; ask again at the head SHA, after a verdict there
+switch | CF401 | `director_merges_proposals` is false in factory.toml, so the User merges PR 74
+main_moved=1

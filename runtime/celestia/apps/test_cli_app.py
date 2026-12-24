@@ -40,7 +40,7 @@ from celestia.shared.api.impl import claude_auth_api
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.login_shell_env_api import LoginShellEnvApi
 from celestia.shared.api.impl.macos_iterm_api import MacosItermApi
-from celestia.shared.api.impl.macos_launchd_api import MacosLaunchdApi
+from celestia.shared.api.impl.macos_launchd_api import LAUNCHER, MacosLaunchdApi
 from celestia.shared.api.impl.run_fakes import FakeRun
 from celestia.shared.api.impl.runner_rpc_api import RUNNER_NOT_RUNNING
 from celestia.shared.api.impl.system_clock_api import SystemClockApi
@@ -476,7 +476,7 @@ def test_should_write_plist_start_runner_and_send_start_when_runner_is_down(prod
     assert plist["KeepAlive"] is True
     assert plist["RunAtLoad"] is True
     assert plist["StandardErrorPath"] == str(product_checkout / "h" / "logs" / "runner.err.log")
-    assert plist["ProgramArguments"][3] == str(
+    assert plist["ProgramArguments"][len(LAUNCHER) + 3] == str(
         product_checkout / "h" / "runtime" / DEPLOYED_SHA / "celestia" / "apps" / "runner_app.py"
     )
     assert plist["ProgramArguments"][-4:] == ["--home", str(product_checkout / "h"), "--repo", "acme/shop"]
@@ -511,7 +511,7 @@ def test_should_deploy_the_checkout_runtime_when_the_home_has_no_gate(
     plist = plistlib.loads(
         (product_checkout / "LaunchAgents" / "dev.celestia.acme-shop.runner.plist").read_bytes()
     )
-    assert plist["ProgramArguments"][3] == str(
+    assert plist["ProgramArguments"][len(LAUNCHER) + 3] == str(
         product_checkout / "h" / "runtime" / record["sha"] / "celestia" / "apps" / "runner_app.py"
     )
 

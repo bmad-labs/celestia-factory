@@ -29,6 +29,7 @@ key refuses the start with `CF604`; a wrong value, an unknown key or a missing P
 | `login_timeout_min` | integer | `10` | How long a pending Claude Code login waits before its child is stopped and its state cleared (FR-39, AD-25) |
 | `open_browser` | boolean | `true` | `celestia login` opens the printed authorize URL in the User's browser; `false` leaves it for the User, as on a VM or container host; `celestia login --clipboard` opens the URL once through the same `start` call and never opens it again; when `open_browser` is `false` or the open fails, `--clipboard` prints `Sign in at <url>` before waiting (FR-39) |
 | `[layout]` | table | today's BMAD layout, below | The product layout (AD-6, AD-9, AD-10): see the next table. A file without the table behaves as before |
+| `director_merges_proposals` | boolean | `false` | `true` lets the runner merge a Proposal or a design-only Blueprint Change that touches no User-only path, after a Review Lead `approve` (AD-9, AD-16). `false` leaves every one to the User. The key is in `config/`, so only the User changes it |
 | `allow_main_merge`, `allow_production_deploy` | boolean | `false` | [POST-MVP] AD-24 switches; the MVP refuses `true` |
 | `deploy_mode`, `deploy_command`, `deploy_workflow` | string | — | [POST-MVP] AD-24 |
 
@@ -135,6 +136,10 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | Lab loop cap | 3, then one replan, then rescue | FR-8 `[ASSUMPTION]` in the PRD |
 | Health digest | every 15 min | FR-27, C32 |
 | Readiness settle window | 30 min (`READINESS_SETTLE_WINDOW`) | D2: a slow CI run or Holdout sweep must not be graded as a drop; after the window the grade uses what exists and names what was unsettled |
+| Runtime deploy interval | 60 min (`RUNTIME_DEPLOY_INTERVAL`) | AD-9: each deploy restarts every Agent, and one product merged 22 Proposals in one day; the interval gives one restart for all merges in between |
+| Runtime starts before the return | 3 (`RUNTIME_START_LIMIT`) | AD-1: launchd starts an ended runner again after about 10 s, so three starts tell a broken tree from one bad moment within a minute |
+| Loops before a runtime must have read `main` | 10 (`RUNTIME_PROOF_LOOPS`) | AD-1: a runtime that cannot read `main` cannot receive its repair. The deploy itself needs GitHub, so ten loops without one read is rarely the network |
+| Start check timeout | 120 s (`START_CHECK_TIMEOUT`) | AD-9: the check takes a few seconds; the first run of a changed dependency downloads it |
 | Parked Stories per Lab | 2 | AD-20 |
 | Lab port range | `4000 + 100·n` | AD-20 |
 | Sleep gap | 60 s | AD-12 |

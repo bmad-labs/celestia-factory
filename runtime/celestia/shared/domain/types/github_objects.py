@@ -45,6 +45,7 @@ class PullRequestState:
     merged_at: str | None
     title: str
     is_draft: bool = False
+    labels: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -11,11 +11,30 @@ Ports: `KeychainApi`, `PowerApi`, `ProcessTreeApi`, `ItermApi`, `ClipboardApi`, 
 | Key | Value |
 | --- | --- |
 | `Label` | `dev.celestia.<repo>.runner` |
-| `ProgramArguments` | `<absolute uv> run --no-project <runtime>/celestia/apps/runner_app.py --home ~/.celestia/<repo> --repo <owner>/<name>` (`<owner>/<name>` from the checkout's `origin` remote) |
+| `ProgramArguments` | `/bin/sh -c <launcher> celestia-runner`, then the program: `<absolute uv> run --no-project <runtime>/celestia/apps/runner_app.py --home ~/.celestia/<repo> --repo <owner>/<name>` (`<owner>/<name>` from the checkout's `origin` remote) |
 | `KeepAlive` | `true` |
 | `RunAtLoad` | `true` |
 | `StandardOutPath`, `StandardErrorPath` | `~/.celestia/<repo>/logs/runner.{out,err}.log` |
 | `EnvironmentVariables` | `PATH` = the `uv` folder + `/usr/bin:/bin:/usr/sbin:/sbin`; the full login env is captured at start (below) |
+
+### The launcher and the last good runtime (AD-1, D32)
+
+The launcher is a constant shell script inside the job, so no file of a broken runtime can break it. It counts the starts of
+the tree its program names. After `RUNTIME_START_LIMIT` starts of one tree with no complete loop, it runs the program of the
+last good tree instead. It does nothing when no other good tree is on disk. It does not count the starts of a tree from
+before this launcher (its program has no `--check`), because that tree never clears the count.
+
+A tree that completes its loops but does not read `main` in `RUNTIME_PROOF_LOOPS` loops could not receive its repair. Its
+runner then writes the same marks as the launcher, and the reload starts the last good tree.
+
+| File in `registry/` | Holds | Writer |
+| --- | --- | --- |
+| `runner-starts` | `<sha> <count>` of the tree that has not completed a loop | launcher; the runner removes it after its first complete loop and at a clean stop |
+| `runtime-good` | the SHA of the last tree that completed one loop and read `main` | runner |
+| `runtime-returned` | the SHA of the bad tree | launcher, or the runner that does not read `main`; the runner removes it when a newer tree deploys |
+
+The returned runner writes the good SHA back into `runtime.json` before it calls GitHub, so the sessions move back at their next safe point, and it
+deploys that bad tree no more.
 
 ## iTerm2 view (D26)
 

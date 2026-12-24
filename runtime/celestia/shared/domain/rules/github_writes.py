@@ -245,7 +245,7 @@ def pr_base(kind: str, main_branch: MainBranch) -> str:
 
 
 def needs_manual_label(pull: OpenPull, main_branch: MainBranch) -> bool:
-    """True for a Factory PR that only the User can merge and that does not say so yet.
+    """True for a Factory PR into the main branch, where the User merges by default, with no label yet.
 
     GitHub compares label names without case, so a repository's own `manual` label counts.
     """

@@ -84,6 +84,10 @@
     "open_browser": {
       "type": "boolean"
     },
+    "director_merges_proposals": {
+      "type": "boolean",
+      "description": "default false; true lets the runner merge a Proposal or a design-only Blueprint Change that touches no User-only path (AD-9, AD-16)"
+    },
     "factory_wiki_path": {
       "type": "string",
       "minLength": 1

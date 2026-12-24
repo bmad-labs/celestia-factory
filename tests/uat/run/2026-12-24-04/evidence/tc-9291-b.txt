@@ -1,0 +1,5 @@
+B=71518619c6a02ac452001907d6940f972b315821 deployed=14e667b34baf3cb99e35aedf1fcf1d823ce515bf running=14e667b34baf3cb99e35aedf1fcf1d823ce515bf
+5fc765b9d3cde23cb06244fa9cb3d31f8fd37608 A=14e667b34baf3cb99e35aedf1fcf1d823ce515bf
+failed_starts=3
+issues ['Do you want to repair the Factory update yourself?']
+director_items=1

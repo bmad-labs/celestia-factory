@@ -40,7 +40,6 @@ def _prose(text: str) -> str:
         "locked deploy applies the change (Story 1.17)",
         "next daily reports say whether the metric moved",
         "rollback Proposal",
-        "You never merge one",
     ],
 )
 def test_should_name_the_one_change_and_the_rollback_when_the_od_reads_the_proposals_section(wording):
@@ -49,6 +48,32 @@ def test_should_name_the_one_change_and_the_rollback_when_the_od_reads_the_propo
 
     # Act
     missing = wording not in proposals
+
+    # Assert
+    assert missing is False
+
+
+@pytest.mark.parametrize(
+    "wording",
+    [
+        "You never merge with `gh`",
+        "`director_merges_proposals`",
+        "label `Manual`",
+        "Never write the same change in another file to get past the label",
+        "Ask the Review Lead",
+        '"action": "merge-proposal"',
+        "`Blueprint Changed — <date>`",
+        "Never open a second issue",
+        "undo a change, open the revert",
+        "last good one is back",
+    ],
+)
+def test_should_name_the_merge_steps_when_the_od_reads_the_safe_change_section(wording):
+    # Arrange
+    steps = _prose(section("### Merge a safe change", OD_SKILL))
+
+    # Act
+    missing = wording not in steps
 
     # Assert
     assert missing is False

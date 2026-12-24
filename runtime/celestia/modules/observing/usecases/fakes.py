@@ -47,7 +47,14 @@ class FakeRecords:
 class FakeConfig:
     """A config that loads to `term_set` and `user_github_login`, or raises `error` instead."""
 
-    def __init__(self, term_set=None, error: FactoryError | None = None, login: str = "octocat") -> None:
+    def __init__(
+        self,
+        term_set=None,
+        error: FactoryError | None = None,
+        login: str = "octocat",
+        director_merges: bool = False,
+    ) -> None:
+        self.director_merges = director_merges
         self.term_set = term_set
         self.error = error
         self.login = login
@@ -55,7 +62,12 @@ class FakeConfig:
     def load(self):
         if self.error is not None:
             raise self.error
-        return SimpleNamespace(term_set=self.term_set, factory=SimpleNamespace(user_github_login=self.login))
+        return SimpleNamespace(
+            term_set=self.term_set,
+            factory=SimpleNamespace(
+                user_github_login=self.login, director_merges_proposals=self.director_merges
+            ),
+        )
 
 
 class FakeHealth:
@@ -148,6 +160,10 @@ class FakeGitHub:
     closed: list[int] = field(default_factory=list)
     label_error: FactoryError | None = None
     manual_labels: list[int] = field(default_factory=list)
+    assigned: list[tuple[int, str]] = field(default_factory=list)
+    paths: dict[int, tuple[str, ...]] = field(default_factory=dict)
+    paths_error: FactoryError | None = None
+    path_reads: list[int] = field(default_factory=list)
     asked: list[int] = field(default_factory=list)
     reviewed: list[int] = field(default_factory=list)
     issue_reads: list[str] = field(default_factory=list)
@@ -193,6 +209,15 @@ class FakeGitHub:
         if self.list_error is not None:
             raise self.list_error
         return self.pulls
+
+    def pull_paths(self, number: int) -> tuple[str, ...]:
+        self.path_reads.append(number)
+        if self.paths_error is not None:
+            raise self.paths_error
+        return self.paths[number]
+
+    def assign(self, number: int, login: str) -> None:
+        self.assigned.append((number, login))
 
     def add_manual_label(self, number: int) -> None:
         self.manual_labels.append(number)

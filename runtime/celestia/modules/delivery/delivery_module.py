@@ -20,7 +20,7 @@ def timer_entries(controller: DeliveryController) -> dict[str, dict[str, Callabl
     """Entries per runner timer, each named `<module>.<timer>`; the refresh runs first, then the result
     read, then the Setup-ready announce of a validated PR, then the reconcile, then the readiness grade
     of the fetched `staging` tip, then the Release report for every unit whose Stories that tip marks
-    done."""
+    done, then the daily issue of the changes merged without the User."""
     return {
         "loop": {
             "delivery.worktrees": controller.worktrees,
@@ -29,5 +29,6 @@ def timer_entries(controller: DeliveryController) -> dict[str, dict[str, Callabl
             "delivery.reconcile": controller.loop,
             "delivery.readiness": controller.readiness,
             "delivery.release": controller.release,
+            "delivery.changes": controller.changes,
         }
     }

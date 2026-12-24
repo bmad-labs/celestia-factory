@@ -9,7 +9,7 @@ from celestia.modules.observing.models.requests.watch_github_request import Watc
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.github_api import GitHubApi
-from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX
+from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX, SETUP_BRANCH_PREFIX
 from celestia.shared.domain.constants.labels import MANUAL_LABEL
 from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
@@ -61,9 +61,11 @@ from celestia.shared.domain.rules.github_watch import (
 from celestia.shared.domain.rules.github_writes import needs_manual_label
 from celestia.shared.domain.rules.inbox import RUNNER, inbox_log
 from celestia.shared.domain.rules.pr_grade import SILVER
+from celestia.shared.domain.rules.protected_path import BLUEPRINT_BRANCH, user_only_path
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.types.github_objects import IssueComment, OpenPull, PullReview
 from celestia.shared.domain.types.main_branch import MainBranch
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -102,6 +104,7 @@ class WatchGitHubUseCase:
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         *,
         main_branch: MainBranch,
+        layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
         self._github = github
         self._records = records
@@ -111,6 +114,7 @@ class WatchGitHubUseCase:
         self._bus = bus
         self._now = now
         self._main_branch = main_branch
+        self._layout = layout
         # In memory per process: the first inline read starts at "now", so an upgrade reports no history.
         self._inline_since: dict[int, datetime] = {}
         self._inline_failures: dict[int, int] = {}
@@ -540,14 +544,28 @@ class WatchGitHubUseCase:
             logger.warning("%s does not merge into staging: %s", self._main_branch, error.message)
 
     def _label_manual(self, pulls: tuple[OpenPull, ...]) -> None:
-        """Mark each PR that only the User can merge; a refused label is tried again on the next loop."""
-        for pull in pulls:
-            if not needs_manual_label(pull, self._main_branch):
-                continue
+        """Mark each PR that only the User can merge; a refused call is tried again on the next loop."""
+        waiting = [pull for pull in pulls if needs_manual_label(pull, self._main_branch)]
+        if not waiting:
+            return
+        director_merges = self._config.load().factory.director_merges_proposals
+        for pull in waiting:
             try:
+                if director_merges and self._merges_without_user(pull):
+                    continue
+                if director_merges and pull.branch.startswith(BLUEPRINT_BRANCH):
+                    # It opened with no assignee, because most design PRs merge without the User. The label
+                    # comes last: a PR that has it is not visited again.
+                    self._github.assign(pull.number, self._config.load().factory.user_github_login)
                 self._github.add_manual_label(pull.number)
             except FactoryError as error:
                 logger.warning("PR %d did not get the label %s: %s", pull.number, MANUAL_LABEL, error.message)
+
+    def _merges_without_user(self, pull: OpenPull) -> bool:
+        """True for a Proposal or a design change that touches no path AD-9 keeps for the User."""
+        if pull.branch.startswith(SETUP_BRANCH_PREFIX):
+            return False
+        return user_only_path(pull.branch, self._github.pull_paths(pull.number), self._layout) is None
 
     def _login(self) -> str | None:
         """The User's GitHub login; a config that does not load reports it and watches nothing."""

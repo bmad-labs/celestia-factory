@@ -21,6 +21,8 @@ from celestia.modules.delivery.usecases.blueprint_drift_report import (
     read_drift,
     reconcile_drift,
 )
+from celestia.modules.delivery.usecases.merge_proposal_usecase import MergeProposalUseCase
+from celestia.modules.delivery.usecases.pr_merge import CHECK_RUN, approved_verdict, merge_at_head
 from celestia.modules.delivery.usecases.refresh_worktrees_usecase import RefreshWorktreesUseCase
 from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
 from celestia.modules.metering.commands.record_run_cost_command import RecordRunCostCommand
@@ -49,6 +51,7 @@ from celestia.shared.domain.constants.requests import (
     DONE,
     GRADE,
     MERGE,
+    MERGE_PROPOSAL,
     REFUSED,
     REQUESTS_LOG,
     SUBMITTED,
@@ -121,7 +124,6 @@ from celestia.shared.domain.rules.quality_contract import CONTRACT_PATH, contrac
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.retro_pr_only import retro_pr_only, retro_unit
 from celestia.shared.domain.rules.review_packet import COMPLETED
-from celestia.shared.domain.rules.review_verdict import APPROVE, verdict_path
 from celestia.shared.domain.rules.risk_flags import (
     MANIFEST_NAMES,
     RiskFlag,
@@ -157,7 +159,6 @@ from celestia.utils.factory_error import FactoryError
 
 OUTCOME = "request-outcome"
 CONTROL = "control.json"
-CHECK_RUN = "factory/graded"
 COMMIT_MESSAGE = "plan: {unit} approved by {decision}"
 LAB_CREATE = "lab-create"
 LAB_DESTROY = "lab-destroy"
@@ -173,7 +174,7 @@ LAB_NAME_KEYS = ("lab", "dev", "validator")
 VALIDATOR_AGENT = "validator"
 REFUSED_LAUNCH_SUFFIX = ":launch-refused"
 BOARD_STATUS = "board-status"
-BUILT_ACTIONS = (MERGE, GRADE, SYNC_STAGING, LAB_CREATE, LAB_DESTROY, BOARD_STATUS)
+BUILT_ACTIONS = (MERGE, GRADE, SYNC_STAGING, LAB_CREATE, LAB_DESTROY, BOARD_STATUS, MERGE_PROPOSAL)
 RUN_STATE = "run-state"
 HOLDOUTS = "holdouts"
 GRADES = "grades"
@@ -255,7 +256,9 @@ class CachedBoard:
 
 
 class ExecuteRequestUseCase:
-    """`agent.request`: the DM's privileged ask, checked by the runner and carried out or refused (AD-16).
+    """`agent.request`: a privileged ask, checked by the runner and carried out or refused (AD-16).
+
+    The Delivery Manager asks for every action but `merge-proposal`, which is the Operations Director's.
 
     A Plan PR takes AD-16's Plan branch: its head branch picks the branch, a Decision Record at the head
     SHA replaces the grade, `plan_pr_only` proves every path is a Ticket Tree file, one commit stamps
@@ -285,6 +288,7 @@ class ExecuteRequestUseCase:
         plan: PlanRepository,
         health: HealthProblemRepository,
         worktrees: RefreshWorktreesUseCase,
+        merge_proposal: MergeProposalUseCase,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         *,
         main_branch: MainBranch,
@@ -308,6 +312,7 @@ class ExecuteRequestUseCase:
         self._plan = plan
         self._health = health
         self._worktrees = worktrees
+        self._merge_proposal = merge_proposal
         self._now = now
         self._main_branch = main_branch
 
@@ -350,6 +355,9 @@ class ExecuteRequestUseCase:
                 return self._board_status(request, submitted, now)
             if request.action == GRADE:
                 return self._grade(request, submitted, now)
+            if request.action == MERGE_PROPOSAL:
+                outcome, outside_key = self._merge_proposal.execute(request, now)
+                return self._done(request, submitted, now, outcome, outside_key)
             if request.story_id is not None:
                 return self._merge_story(request, submitted, now)
             return self._merge_plan(request, submitted, now)
@@ -357,11 +365,17 @@ class ExecuteRequestUseCase:
             raise FactoryError(ErrorCode.UNKNOWN, f"{request.action}: {error}") from error
 
     def _check_caller(self, request: ExecuteRequestRequest) -> None:
-        """Only the Delivery Manager asks; every other Role is refused before any record (D19)."""
-        if request.role is not Role.DELIVERY_MANAGER:
+        """The one Role that owns the action asks; any other is refused before any record (D19, D32)."""
+        if request.action == MERGE_PROPOSAL:
+            if request.role is not Role.OPERATIONS_DIRECTOR:
+                raise FactoryError(
+                    ErrorCode.ROLE_NOT_ALLOWED,
+                    f"Only the Operations Director asks the runner for `{MERGE_PROPOSAL}`",
+                )
+        elif request.role is not Role.DELIVERY_MANAGER:
             raise FactoryError(
                 ErrorCode.ROLE_NOT_ALLOWED,
-                "Only the Delivery Manager asks the runner for a privileged action",
+                "Only the Delivery Manager asks the runner for this privileged action",
             )
 
     def _check_built(self, request: ExecuteRequestRequest) -> None:
@@ -487,7 +501,7 @@ class ExecuteRequestUseCase:
                 f"sha: PR {pr} is at {state.head_sha[:GRADE_SHORT_SHA]}, not at the graded "
                 f"{sha[:GRADE_SHORT_SHA]}",
             )
-        document = self._verdict(pr, sha)
+        document = approved_verdict(self._snapshots, pr, sha, "it grades")
         run = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id)))
         moved = self._grading(run)
         checks = self._settled_checks(sha, pr)
@@ -777,28 +791,6 @@ class ExecuteRequestUseCase:
                 ),
             )
 
-    def _verdict(self, pr: int, sha: str, then: str = "it grades") -> Mapping[str, object]:
-        """The `approve` verdict at `sha`, or `CF304` when it is absent or does not approve.
-
-        A Story PR grades on this file; a Plan PR merges on it, and `then` names which, so one read and
-        one pair of messages serve both paths.
-        """
-        path = verdict_path(pr, sha)
-        document = self._snapshots.read(path)
-        if not isinstance(document, Mapping):
-            raise FactoryError(
-                ErrorCode.REVIEW_NOT_READY,
-                f"no verdict at `{path}`; the Review Lead must approve `{sha[:GRADE_SHORT_SHA]}` before "
-                f"{then}",
-            )
-        if document.get("verdict") != APPROVE:
-            raise FactoryError(
-                ErrorCode.REVIEW_NOT_READY,
-                f"the verdict at `{path}` is `{document.get('verdict')}`, not `approve`; the Review Lead "
-                f"must approve `{sha[:GRADE_SHORT_SHA]}` before {then}",
-            )
-        return document
-
     def _grading(self, run: Run) -> Run:
         """The move the canon table allows only the runner to make, before any write (`CF302`)."""
         try:
@@ -995,7 +987,7 @@ class ExecuteRequestUseCase:
         changed = self._check_retro_paths(pr, base, sha)
         unit = self._retro_unit(pr, request, state, changed)
         self._check_harmless(base, RETRO_REMEDY)
-        self._verdict(state.number, sha, "this Retro PR merges")
+        approved_verdict(self._snapshots, state.number, sha, "this Retro PR merges")
         try:
             self._merge_pr(
                 pr,
@@ -1057,7 +1049,7 @@ class ExecuteRequestUseCase:
         stories: list[Story],
     ) -> Record:
         """The in-Epic path: the verdict at the head, then the merge at that head."""
-        self._verdict(state.number, sha, "this Plan PR merges")
+        approved_verdict(self._snapshots, state.number, sha, "this Plan PR merges")
         self._check_harmless(base, EPIC_REMEDY)
         self._ensure_ready(state, "Plan")
         self._merge_pr(
@@ -2365,24 +2357,7 @@ class ExecuteRequestUseCase:
         self._git.worktree_add_detached(self._gate, self._approve_worktree, sha)
 
     def _merge_pr(self, pr: int, head: str, title: str, detail: str) -> None:
-        """Step 7: the gate's check run on the new head, then the squash merge at that head."""
-        self._github.post_check_run(CHECK_RUN, head, f"merge:{pr}:{head}", title, detail)
-        try:
-            self._github.merge_pr(pr, head)
-        except FactoryError as error:
-            state = self._github.read_pr(pr)
-            # The merge may have gone through and only its answer been lost; a merged PR is done, not refused.
-            if state.merged_at is not None:
-                return
-            if state.head_sha != head:
-                raise FactoryError(
-                    ErrorCode.STALE_BASE,
-                    f"PR {pr} moved past the SHA this request asked for; ask again at the new head",
-                ) from error
-            raise FactoryError(
-                ErrorCode.GRADE_BLOCKS_MERGE,
-                f"GitHub did not merge PR {pr}: {error.message}; the Delivery Manager decides",
-            ) from error
+        merge_at_head(self._github, pr, head, title, detail, "the Delivery Manager")
 
     def _ensure_ready(self, state: PullRequestState, kind: str) -> None:
         """Ready a draft Plan PR; refuse a draft of any other kind (RD-6, clause 14).

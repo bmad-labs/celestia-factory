@@ -24,7 +24,7 @@
 | `request_id` | string (requestId) | Yes | Idempotency key. A second write with the same key and the same fields returns the first record |
 | **P_REQUEST_DONE** |  |  | The runner finished a request |
 | `request_ref` | string (uuid7) | Yes | The request.submitted record |
-| `action` | string | Yes | Privileged action the DM asks the runner for (AD-16, D15). Values: `merge`, `grade`, `sync-staging`, `lab-create`, `lab-destroy`, `board-status` |
+| `action` | string | Yes | Privileged action the DM, or the Operations Director for `merge-proposal`, asks the runner for (AD-16, D15). Values: `merge`, `grade`, `sync-staging`, `lab-create`, `lab-destroy`, `board-status`, `merge-proposal` |
 | `outcome` | string | Yes | One line: what happened |
 | `outside_key` | string | Yes | Outside-action key used (AD-16) |
 

@@ -1810,9 +1810,9 @@
     "path": "requests.jsonl",
     "class": "log",
     "schema": "P_REQUEST_SUBMITTED",
-    "writer": "runner, on the DM's request (`celestia request`, `celestia board status`)",
+    "writer": "runner, on the request of the DM or the Operations Director (`celestia request`, `celestia board status`)",
     "module": "delivery",
-    "when": "The DM asked the runner for a privileged action (AD-16).",
+    "when": "The DM, or the Operations Director for `merge-proposal`, asked the runner for a privileged action (AD-16).",
     "readers": "The runner; its loop replays a request with no outcome.",
     "requirements": "AD-16, D14, D15",
     "examples": [

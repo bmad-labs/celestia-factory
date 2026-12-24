@@ -4,6 +4,7 @@
 # ///
 import argparse
 import asyncio
+import importlib
 import logging
 import shutil
 import signal
@@ -53,6 +54,7 @@ from celestia.modules.control.usecases.set_hold_usecase import SetHoldUseCase
 from celestia.modules.control.usecases.start_factory_usecase import StartFactoryUseCase
 from celestia.modules.control.usecases.stop_factory_usecase import StopFactoryUseCase
 from celestia.modules.control.usecases.watch_power_usecase import WatchPowerUseCase
+from celestia.modules.control.usecases.watch_runtime_usecase import WatchRuntimeUseCase
 from celestia.modules.delivery import delivery_module
 from celestia.modules.delivery.commands import COMMAND_HANDLERS as DELIVERY_COMMAND_HANDLERS
 from celestia.modules.delivery.commands.handlers.announce_retro_handler import AnnounceRetroHandler
@@ -67,10 +69,12 @@ from celestia.modules.delivery.usecases.announce_setup_ready_usecase import Anno
 from celestia.modules.delivery.usecases.dispatch_story_usecase import DispatchStoryUseCase
 from celestia.modules.delivery.usecases.execute_request_usecase import ExecuteRequestUseCase
 from celestia.modules.delivery.usecases.grade_readiness_usecase import GradeReadinessUseCase
+from celestia.modules.delivery.usecases.merge_proposal_usecase import MergeProposalUseCase
 from celestia.modules.delivery.usecases.park_story_usecase import ParkStoryUseCase
 from celestia.modules.delivery.usecases.read_build_result_usecase import ReadBuildResultUseCase
 from celestia.modules.delivery.usecases.reconcile_runs_usecase import ReconcileRunsUseCase
 from celestia.modules.delivery.usecases.refresh_worktrees_usecase import RefreshWorktreesUseCase
+from celestia.modules.delivery.usecases.report_changes_usecase import ReportChangesUseCase
 from celestia.modules.github_writes import github_writes_module
 from celestia.modules.github_writes.github_writes_controller import GithubWritesController
 from celestia.modules.github_writes.usecases.open_issue_usecase import OpenIssueUseCase
@@ -216,6 +220,7 @@ from celestia.shared.api.impl.npm_claude_install_api import NpmClaudeInstallApi
 from celestia.shared.api.impl.posix_file_permissions_api import PosixFilePermissionsApi
 from celestia.shared.api.impl.posix_process_api import PosixProcessApi
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
+from celestia.shared.api.impl.runtime_start_check import RuntimeStartCheck
 from celestia.shared.api.impl.spool_file_api import SpoolFileApi
 from celestia.shared.api.impl.system_clock_api import SystemClockApi
 from celestia.shared.api.impl.tmux_cli_api import TmuxCliApi
@@ -442,7 +447,8 @@ def _running_runtime_sha(home: FactoryHome) -> str | None:
     A runner keeps its own code until launchd reloads it, so `celestia start` compares this with the
     deploy `registry/runtime.json` names.
     """
-    return RUNTIME.name if RUNTIME.parent == home.runtime else None
+    # RUNTIME has every link resolved, so a home behind a link must be too: `/tmp` is one on macOS.
+    return RUNTIME.name if RUNTIME.parent == home.runtime.resolve() else None
 
 
 def build_runner(
@@ -517,6 +523,13 @@ def build_runner(
         runtime_sha,
         home.reload_file,
     )
+    start_check = RuntimeStartCheck(uv)
+
+    def check_runtime(folder: Path) -> None:
+        """A tree may run when its config loads and its own runner program starts (AD-9)."""
+        TomlConfigRepository(folder / "config", JsonschemaValidator()).load()
+        start_check(folder)
+
     deploy = DeployRuntimeUseCase(
         outside.git,
         app_token,
@@ -524,7 +537,7 @@ def build_runner(
         shims,
         health,
         home.gate,
-        lambda folder: TomlConfigRepository(folder / "config", JsonschemaValidator()).load(),
+        check_runtime,
         lambda: runtime_sha,
         lambda: (entry.runtime_sha for entry in registry.sessions()),
         main_branch=main_branch,
@@ -771,7 +784,7 @@ def build_runner(
         home, records, config_repository, health, sessions.registry, bus, layout
     )
     watch_github = WatchGitHubUseCase(
-        github, records, snapshots, config_repository, health, bus, main_branch=main_branch
+        github, records, snapshots, config_repository, health, bus, main_branch=main_branch, layout=layout
     )
     for timer, named in observing_module.timer_entries(watch_github).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -836,6 +849,17 @@ def build_runner(
         merge_plan,
         health,
         refresh_worktrees,
+        MergeProposalUseCase(
+            github,
+            outside.git,
+            app_token,
+            config_repository,
+            snapshots,
+            home.gate,
+            deploy.try_out,
+            main_branch=main_branch,
+            layout=layout,
+        ),
         main_branch=main_branch,
         layout=layout,
     )
@@ -873,6 +897,7 @@ def build_runner(
         AnnounceSetupReadyUseCase(
             records, sessions.registry, merge_plan, config_repository, github, main_branch=main_branch
         ),
+        ReportChangesUseCase(github, records, snapshots, config_repository, bus),
     )
     for timer, named in delivery_module.timer_entries(delivery).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -908,6 +933,18 @@ def build_runner(
     daily_review = AnnounceDailyReviewUseCase(records, bus)
     for timer, named in knowledge_module.timer_entries(lint_wikis, daily_review).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
+    watch_runtime = WatchRuntimeUseCase(
+        runtime,
+        outside.git,
+        records,
+        health,
+        bus,
+        home.gate,
+        runtime_sha,
+        lambda: deploy.reads_main,
+        main_branch=main_branch,
+    )
+    entries["loop"].append(TimerEntry(WATCH_ENTRY, watch_runtime.execute))
     # The reload is the loop's last entry: it comes after `publishing.loop` committed the state, and the
     # runner writes nothing after it asks launchd to boot the job out (AD-1).
     _move_restart_last(entries, restart_runner)
@@ -958,14 +995,18 @@ def build_runner(
     return Runner(server, timers, executor)
 
 
+WATCH_ENTRY = "control.watch-runtime"
 RESTART_ENTRY = "control.restart-runner"
 
 
 def _move_restart_last(entries: dict[str, list[TimerEntry]], restart: RestartRunnerUseCase) -> None:
-    """Keep the reload the loop's last entry; a list appended later must not follow it."""
-    entries["loop"][:] = [entry for entry in entries["loop"] if entry.name != RESTART_ENTRY] + [
-        TimerEntry(RESTART_ENTRY, restart.execute)
-    ]
+    """Keep the reload the loop's last entry; a list appended later must not follow it.
+
+    The entry that calls the runtime good stands right before it, so it runs after every other entry.
+    """
+    watch = [entry for entry in entries["loop"] if entry.name == WATCH_ENTRY]
+    others = [entry for entry in entries["loop"] if entry.name not in (WATCH_ENTRY, RESTART_ENTRY)]
+    entries["loop"][:] = [*others, *watch, TimerEntry(RESTART_ENTRY, restart.execute)]
 
 
 def _close_problems_of_unregistered_entries(
@@ -1351,6 +1392,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="runner_app")
     parser.add_argument("--home", required=True, help="~/.celestia/<repo>")
     parser.add_argument("--repo", required=True, help="<owner>/<name> of the product repo on GitHub")
+    parser.add_argument("--check", action="store_true", help="build the runner in --home and end (AD-9)")
     arguments = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     home = FactoryHome(Path(arguments.home))
@@ -1361,13 +1403,27 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
     runner = build_runner(home, repo, RUNTIME / "config", real_outside_calls(home, repo))
+    if arguments.check:
+        # The Agents run the other programs of the tree, so they must load too.
+        for app in ("cli_app", "hook_app", "statusline_app"):
+            importlib.import_module(f"celestia.apps.{app}")
+        return 0
     logger.info("runner for %s serving %s", repo, home.socket)
     try:
         asyncio.run(_serve_until_signal(runner))
     except RunnerAlreadyRunningError as error:
         logger.error("not started: %s", error)
+        _ended_on_purpose(home)
         return 1
+    _ended_on_purpose(home)
     return 0
+
+
+def _ended_on_purpose(home: FactoryHome) -> None:
+    """A stop or a second runner is no crash, so the launcher must not count this start (AD-1)."""
+    sha = _running_runtime_sha(home)
+    if sha is not None:
+        FileRuntimeRepository(home.runtime, home.runtime_record, PosixFilePermissionsApi()).clear_starts(sha)
 
 
 if __name__ == "__main__":

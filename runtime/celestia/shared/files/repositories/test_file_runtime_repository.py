@@ -284,3 +284,52 @@ def test_should_keep_the_tree_the_runner_runs_from_when_an_older_one_would_go(tm
         [running.sha, THIRD, fourth.sha]
     )
     assert not second.root.exists()
+
+
+def test_should_check_a_copy_and_leave_nothing_when_a_tree_is_tried_out(tmp_path):
+    # Arrange
+    archive = _write_archive(tmp_path)
+    target, seen = _repository(tmp_path), []
+
+    # Act
+    target.try_out(SHA, archive, lambda folder: seen.append(folder.is_dir()))
+
+    # Assert
+    assert seen == [True]
+    assert target.deployed() is None
+    assert [path.name for path in tmp_path.rglob(f"*{SHA}*")] == []
+
+
+def test_should_keep_and_reuse_the_good_tree_when_newer_ones_deploy(tmp_path):
+    # Arrange
+    archive = _write_archive(tmp_path)
+    target = _repository(tmp_path)
+    shas = [letter * 40 for letter in "abcd"]
+
+    # Act
+    for sha in shas:
+        target.install(sha, archive, lambda folder: None)
+        if sha == shas[0]:
+            target.mark_good(sha)
+    reused = target.use(shas[0])
+
+    # Assert
+    assert (target.good(), reused.sha, target.deployed().sha) == (shas[0], shas[0], shas[0])
+    assert reused.digest == target.digest(shas[0])
+    assert target.use("0" * 40) is None
+
+
+def test_should_forget_only_its_own_starts_when_a_runner_completes_a_loop(tmp_path):
+    # Arrange
+    target = _repository(tmp_path)
+    target.mark_good("a" * 40)
+    starts = next(tmp_path.rglob("runtime-good")).with_name("runner-starts")
+    starts.write_text(f"{'b' * 40} 3\n")
+
+    # Act
+    target.mark_good("a" * 40)
+    kept = starts.exists()
+    target.mark_good("b" * 40)
+
+    # Assert
+    assert (kept, starts.exists()) == (True, False)

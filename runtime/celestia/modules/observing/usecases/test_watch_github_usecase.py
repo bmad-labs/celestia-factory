@@ -31,6 +31,7 @@ from celestia.shared.domain.types.github_objects import (
     UserIssue,
 )
 from celestia.shared.domain.types.main_branch import MainBranch
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
 from celestia.shared.files.repositories.json_snapshot_repository import JsonSnapshotRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.utils.error_codes import ErrorCode
@@ -2097,3 +2098,60 @@ def test_should_give_each_agent_one_item_when_a_rescue_and_a_silver_question_sha
     # Assert
     assert [item.fields["item"] for item in records.records(inbox_log("review-lead"))] == ["user-reply"]
     assert [item.fields["item"] for item in records.records(inbox_log(OPENER))] == ["user-review"]
+
+
+@pytest.mark.parametrize(
+    ("director_merges", "labelled", "reads", "assigned"),
+    [(True, [61, 63, 65], [62, 63, 64, 65], [65]), (False, [61, 62, 63, 64, 65], [], [])],
+)
+def test_should_leave_safe_changes_unlabelled_only_when_the_director_may_merge_them(
+    tmp_path, director_merges, labelled, reads, assigned
+):
+    # Arrange
+    pulls = tuple(
+        OpenPull(number, branch, "main", (), True)
+        for number, branch in (
+            (61, "setup/ci"),
+            (62, "proposal/skill"),
+            (63, "proposal/budget"),
+            (64, "blueprint/design"),
+            (65, "blueprint/scope"),
+        )
+    )
+    planning = DEFAULT_LAYOUT.planning_artifacts
+    github = FakeGitHub(
+        pulls=pulls,
+        paths={
+            62: (".claude/skills/factory-dev/SKILL.md",),
+            63: (".claude/skills/factory-dev/SKILL.md", ".factory-runtime/config/factory.toml"),
+            64: (f"{planning}/architecture/ARCHITECTURE-SPINE.md",),
+            65: (f"{planning}/prds/prd.md",),
+        },
+    )
+    target = _target(_records(tmp_path), github, config=FakeConfig(director_merges=director_merges))
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert (github.manual_labels, github.path_reads) == (labelled, reads)
+    assert [number for number, _ in github.assigned] == assigned
+
+
+def test_should_wait_with_the_label_when_the_changed_paths_do_not_read(tmp_path):
+    # Arrange
+    github = FakeGitHub(
+        pulls=(OpenPull(62, "proposal/skill", "main", (), True),),
+        paths={62: (".mcp.json",)},
+        paths_error=FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "cut"),
+    )
+    target = _target(_records(tmp_path), github, config=FakeConfig(director_merges=True))
+
+    # Act
+    target.execute(WatchGitHubRequest())
+    before = list(github.manual_labels)
+    github.paths_error = None
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert (before, github.manual_labels) == ([], [62])

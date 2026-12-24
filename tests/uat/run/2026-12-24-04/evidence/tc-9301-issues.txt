@@ -1,0 +1,13 @@
+Blueprint Changed — 2026-12-24 | assignee octocat | #71 True | #72 True
+The Factory merged 2 changes to itself or to the design on this day. You approved none of them, so please read this list.
+
+| What changed | Why | Pull request |
+| --- | --- | --- |
+| The PO wrote long questions. Now it writes one short question. | You read faster. | #71 |
+| The PO wrote long questions. Now it writes one short question. | You read faster. | #72 |
+
+**To undo a change**, write a comment here, for example `undo #71`. The Operations Director reads it and takes the change back.
+
+**When all is good**, close this issue. The Factory reads comments here for 7 days.
+
+<!-- factory-agent=runner; key=change-issue:71:2026-12-24 -->

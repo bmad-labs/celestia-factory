@@ -852,3 +852,18 @@ def test_should_keep_the_next_request_when_one_replay_raises():
 
     # Assert
     assert [request.pr for request in execute_request.requests] == [51, 52]
+
+
+def test_should_replay_a_merge_proposal_as_the_director_when_no_outcome_names_it():
+    # Arrange
+    fields = {"action": "merge-proposal", "pr": 141, "sha": "a" * 40, "change": "New", "reason": "Asked"}
+    request = Record.create("operations-director", SUBMITTED, "operations-director:request:1", fields, _now())
+
+    # Act
+    case = _case({}, requests=[request])
+    case.run()
+
+    # Assert
+    [replayed] = case.execute_request.requests
+    assert (replayed.agent_id, replayed.role) == ("operations-director", Role.OPERATIONS_DIRECTOR)
+    assert replayed.submitted_fields() == fields

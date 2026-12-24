@@ -13,6 +13,7 @@ refused (fail closed).
 
 import posixpath
 import re
+from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
 
 from celestia.shared.domain.enums.role import Role
@@ -46,6 +47,60 @@ SETUP_WRITABLE: dict[Role, tuple[str, ...]] = {
 }
 
 BLUEPRINT_BRANCH = "blueprint/"
+PROPOSAL_BRANCH = "proposal/"
+RUNTIME = (".factory-runtime/**",)
+
+# AD-9: the only part of the repository a Proposal may change without the User.
+PROPOSAL_FREE = (*RUNTIME, ".claude/**", "_bmad/custom/**")
+
+# AD-9: the merge, approval, guard, budget, token and deploy code, and every setting. A change here could
+# take a decision away from the User, so it never merges without them.
+USER_ONLY = (
+    ".github/workflows/**",
+    *GUARD_FILES,
+    ".mcp.json",
+    ".factory-runtime/config/**",
+    ".factory-runtime/settings/**",
+    ".factory-runtime/sandbox/**",
+    *(
+        f".factory-runtime/celestia/{path}"
+        for path in (
+            "apps/hook_app.py",
+            "modules/guarding/**",
+            "modules/control/**",
+            "modules/metering/**",
+            "modules/help/usecases/record_decision_usecase.py",
+            "modules/delivery/usecases/execute_request_usecase.py",
+            "modules/delivery/usecases/merge_proposal_usecase.py",
+            "modules/delivery/usecases/pr_merge.py",
+            "modules/delivery/usecases/report_changes_usecase.py",
+            "modules/story/usecases/submit_verdict_usecase.py",
+            "shared/config/**",
+            "shared/transports/hooks/**",
+            "shared/api/impl/github_app_token_api.py",
+            "shared/api/impl/macos_launchd_api.py",
+            "shared/api/impl/runtime_start_check.py",
+            "shared/files/repositories/file_runtime_repository.py",
+            "shared/domain/rules/protected_path.py",
+            "shared/domain/rules/holdout_path.py",
+            "shared/domain/rules/gh_write_command.py",
+            "shared/domain/rules/plan_pr_only.py",
+            "shared/domain/rules/retro_pr_only.py",
+            "shared/domain/types/guard_paths.py",
+            "shared/domain/types/product_layout.py",
+            "shared/domain/rules/pr_grade.py",
+            "shared/domain/rules/risk_flags.py",
+            "shared/domain/rules/decision.py",
+            "shared/domain/rules/plan_change.py",
+            "shared/domain/rules/budget_guard.py",
+            "shared/domain/rules/quality_contract.py",
+            "shared/domain/rules/render_settings.py",
+            "shared/domain/rules/bind_caller.py",
+            "shared/domain/rules/github_writes.py",
+            "shared/domain/rules/review_verdict.py",
+        )
+    ),
+)
 
 
 def protected(layout: ProductLayout) -> tuple[str, ...]:
@@ -215,6 +270,36 @@ def is_blueprint_file(path: str, layout: ProductLayout) -> bool:
         return False
     relative = _relative_text(path)
     return relative is not None and _matches(relative, layout.protected_blueprint)
+
+
+def user_only_path(branch: str, paths: Sequence[str], layout: ProductLayout) -> str | None:
+    """The first path of a Proposal or a Blueprint Change that only the User may merge, or None (AD-9).
+
+    A Proposal is free inside the Factory's own folders, a Blueprint Change inside the design. The scope
+    and the holdouts stay with the User also when a configured design folder holds them. Any other branch
+    is the User's whole.
+    """
+    for path in paths:
+        relative = _relative_text(path)
+        if relative is None:
+            return path
+        if branch.startswith(PROPOSAL_BRANCH):
+            free = _matches(relative, PROPOSAL_FREE) and not _matches(relative, USER_ONLY)
+        elif branch.startswith(BLUEPRINT_BRANCH):
+            scope = (*layout.scope_globs, f"{layout.holdouts_folder}/**")
+            free = _matches(relative, (*layout.design_globs, layout.change_proposal)) and not _matches(
+                relative, scope
+            )
+        else:
+            free = False
+        if not free:
+            return path
+    return None
+
+
+def changes_runtime(paths: Sequence[str]) -> bool:
+    """True when a path is part of the runtime the runner deploys, so it needs a start check (AD-9)."""
+    return any(_matches(PurePosixPath(path.casefold()), RUNTIME) for path in paths)
 
 
 def setup_pr_offenders(paths: tuple[str, ...] | list[str], layout: ProductLayout) -> tuple[str, ...]:

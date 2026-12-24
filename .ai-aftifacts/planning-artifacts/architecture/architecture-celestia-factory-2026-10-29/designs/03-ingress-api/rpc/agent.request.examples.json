@@ -38,5 +38,24 @@
         "state": "accepted"
       }
     }
+  },
+  {
+    "request": {
+      "request_id": "operations-director:request:merge-proposal:141:3f9a1c2b7d4e",
+      "action": "merge-proposal",
+      "pr": 141,
+      "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+      "change": "A Dev Agent that restarts keeps its own name. Before, it took the name of its Lab.",
+      "reason": "You saw two Agents with the same name."
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Accepted; the outcome comes to your inbox",
+      "data": {
+        "request_record_id": "0199a6f0-0402-7000-8000-000000000402",
+        "state": "accepted"
+      }
+    }
   }
 ]

@@ -7,6 +7,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 from celestia.shared.domain.apis.launchd_api import LaunchdJob
+from celestia.shared.domain.constants.timings import RUNTIME_START_LIMIT
+from celestia.shared.files.repositories.file_runtime_repository import (
+    GOOD_FILE,
+    RETURNED_FILE,
+    STARTS_FILE,
+)
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -20,6 +26,38 @@ UNLOAD_POLL_SECONDS = 0.1
 RELOAD_POLL_SECONDS = 0.2
 # `launchctl print` exits 113 when the label is not loaded; every other failure is "unknown".
 LAUNCHCTL_NOT_FOUND = 113
+
+# The first words of the job, before the runner's own command `uv run --no-project <program> …`. The script
+# stands in the job itself, so no file of a broken runtime can break the way back (AD-1). It counts the
+# starts of the tree the program sits in. After the limit it runs the last tree that completed a loop, and
+# names the tree it gave up on. A program outside `<home>/runtime/<sha>/` runs as it is, and so does a tree
+# from before this launcher: it never clears the count, so three normal starts would look like a fault.
+LAUNCHER_SCRIPT = f"""\
+program=$4
+tree=${{program%/celestia/apps/runner_app.py}}
+sha=${{tree##*/}}
+trees=${{tree%/*}}
+registry=${{trees%/*}}/registry
+clears_count() {{ [ ! -f "$program" ] || grep -q '"--check"' "$program"; }}
+if [ "${{trees##*/}}" = runtime ] && [ -d "$registry" ] && clears_count; then
+  good=$(cat "$registry/{GOOD_FILE}" 2>/dev/null)
+  counted= count=0
+  [ -f "$registry/{STARTS_FILE}" ] && read -r counted count < "$registry/{STARTS_FILE}"
+  [ "$counted" = "$sha" ] || count=0
+  case $count in ''|*[!0-9]*) count=0;; esac
+  if [ "$count" -ge {RUNTIME_START_LIMIT} ] && [ -n "$good" ] && [ "$good" != "$sha" ] && [ -d "$trees/$good" ]; then
+    printf '%s\\n' "$sha" > "$registry/{RETURNED_FILE}"
+    uv=$1
+    shift 4
+    set -- "$uv" run --no-project "$trees/$good/celestia/apps/runner_app.py" "$@"
+  else
+    printf '%s %s\\n' "$sha" "$((count + 1))" > "$registry/{STARTS_FILE}"
+  fi
+fi
+exec "$@"
+"""
+LAUNCHER = ("/bin/sh", "-c", LAUNCHER_SCRIPT, "celestia-runner")
+RUNNER_PROGRAM = "/celestia/apps/runner_app.py"
 
 type Run = Callable[..., subprocess.CompletedProcess[str]]
 type Spawn = Callable[..., subprocess.Popen]
@@ -52,7 +90,7 @@ class MacosLaunchdApi:
         plist = self._launch_agents / f"{job.label}.plist"
         document = {
             "Label": job.label,
-            "ProgramArguments": list(job.program_arguments),
+            "ProgramArguments": [*LAUNCHER, *job.program_arguments],
             "KeepAlive": True,
             "RunAtLoad": True,
             "StandardOutPath": str(job.standard_out),
@@ -202,7 +240,7 @@ def _plist_sha(plist: Path) -> str:
     """The runtime SHA the plist's program names, or "" when the document is not the runner's."""
     try:
         arguments = plistlib.loads(plist.read_bytes()).get("ProgramArguments", [])
-        program = Path(arguments[3])
-    except OSError, ValueError, IndexError, TypeError:
+        program = Path(next(argument for argument in arguments if argument.endswith(RUNNER_PROGRAM)))
+    except OSError, ValueError, StopIteration, AttributeError, TypeError:
         return ""
     return program.parents[2].name if len(program.parents) > 2 else ""

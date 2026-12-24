@@ -654,11 +654,14 @@ Source: IDEA "Imagination" — "create the proposal for update the factory or im
 - **Then** the PO agent or Architect agent opens a PR for the user
 
 **AC3 — User approval** [D Q24]
-- **Given** a proposal changes factory rules, agent settings or skills
+- **Given** a proposal changes safety, money or a setting of the factory, or what the product must do
 - **Then** it applies only after the user merges it
+- **Given** a proposal changes any other part of the factory, or the design
+- **Then** it applies after a second agent approved it
+- **And** one issue of that day, "Blueprint Changed", lists it for the user to review
 - **And** it can be undone
 
-**Decision (Q24):** the user approves every change to factory rules, agent settings and skills. Every merged change can be undone.
+**Decision (Q24, changed by the user on 2026-12-24):** the operations director may change the factory itself and merge design changes. The user approves changes to safety, money, settings, the intent, the PRD and the holdouts. Every merged change can be undone.
 
 **AC4 — Small with evidence** [P]
 - **Given** a proposal

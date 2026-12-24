@@ -5,6 +5,10 @@
 # when it ends the runner first: `lab-1-validator`'s `sleep` pane outlived the home in run 2026-11-03-07,
 # so the next case counted two `Ganyu` windows. Killing the server here makes every case start clean.
 # The deployed runtime is installed read-only, so the home is made writable before the removal.
+# A case with the real launchd leaves a job that starts the runner again after a kill, so the job goes first.
+JOB=dev.celestia.acme-uat37.runner
+launchctl bootout "gui/$(id -u)/$JOB" 2>/dev/null || true
+rm -f "$HOME/Library/LaunchAgents/$JOB.plist" "$HOME/Library/LaunchAgents/$JOB.plist.previous"
 pgrep -fl "runner_app.py --home /tmp/cfuat-37" | awk '{print $1}' | xargs -r kill 2>/dev/null || true
 sleep 1
 TMUX_BIN=$(command -v tmux 2>/dev/null || echo /opt/homebrew/bin/tmux)

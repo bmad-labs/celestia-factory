@@ -1,0 +1,20 @@
+{
+  "problems": [
+    {
+      "key": "runner:obligation:item:01a2a8f2-bc99-77de-a80d-3dc91fd9aff6",
+      "message": "item:01a2a8f2-bc99-77de-a80d-3dc91fd9aff6: record an outcome for the item; operations-director has not acted",
+      "since": "2026-12-24T16:59:34.060692+00:00"
+    },
+    {
+      "key": "runner:obligation:item:01a2a8f4-a582-777c-86f9-0cf6dae4c258",
+      "message": "item:01a2a8f4-a582-777c-86f9-0cf6dae4c258: read and ack the notice; po has not acted",
+      "since": "2026-12-24T17:01:35.735504+00:00"
+    },
+    {
+      "key": "runtime",
+      "message": "main's runtime d31b53d3 did not deploy in 3 loops: CF999 the new Factory runtime does not start: ModuleNotFoundError: No module named 'module_that_does_not_exist'. The Agents keep the runtime they run.",
+      "since": "2026-12-24T17:01:36.045973+00:00"
+    }
+  ],
+  "updated_at": "2026-12-24T17:01:36.046071+00:00"
+}

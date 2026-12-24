@@ -169,6 +169,8 @@ development_status:
   9-26-a-setup-pr-carries-product-files-only: done
   9-27-no-agent-waits-on-a-permission-prompt: done
   9-28-a-lost-claude-login-pauses-the-factory-and-asks-once: done
+  9-29-a-broken-factory-update-returns-to-the-last-good-one: done
+  9-30-the-operations-director-updates-the-factory-and-the-design-by-itself: done
   epic-9-retrospective: done  # epic-9-retro-2026-12-06.md (accepted-with-open-items)
 action_items:
   - id: RETRO-1-01
