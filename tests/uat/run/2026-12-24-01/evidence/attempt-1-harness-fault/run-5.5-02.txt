@@ -1,0 +1,49 @@
+--- block 0
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=3576
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+reloaded_exit=0
+main=e4d5da7a22c868b6ceba3656557679bff8d216af
+seeded 4 moves at review_cycle 5
+registered delivery-manager delivery-manager Nahida 3514
+--- block 1
+{"status": "failed", "code": "CF502", "message": "gh pr: HTTP 401: Bad credentials (https://api.github.com/graphql)\nTry authenticating with:  gh auth login -h github.com"}
+exit=1
+ Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+ValueError: not enough values to unpack (expected 1, got 0)
+
+=== checks
+**Then** the harness printed the three `exit=0` lines (verify: `grep -c 'socket_exit=0\|deployed_exit=0\|curso
+   -> 3
+   expect ['3']
+**And** the run log ends at `reviewing` with 5 cycles spent (verify: `python3 -c 'import json,sys; r=[json.loa
+   -> reviewing 5
+   expect ['reviewing 5']
+**Then** the call answered `ok` with the PR number, its URL and a deadline (verify: `grep -c '"status": "ok"' 
+   -> 0
+   -> 0
+   expect ['1', '1']
+**And** one comment was written on the PR, the PR was assigned to the User, and no issue was created (verify: 
+   -> 0
+   -> 0
+   -> 0
+   -> 0
+   expect ['1', '0', '1', '1']
+**And** the comment quotes the code inline in a fenced block (verify: `grep -c '^body-code-quoted: True$' "$RU
+   -> 0
+   expect ['1']
+**And** one `rescue` `escalation.opened` was written by the Delivery Manager with the Story, the PR, and the P
+   -> 0
+   -> 0
+   -> 0
+   expect ['1', '1', '1']
+**And** it carries at least two options, a recommendation and an unsafe default (verify: `grep -c '^options: 2
+   -> 0
+   -> 0
+   expect ['1', '1']

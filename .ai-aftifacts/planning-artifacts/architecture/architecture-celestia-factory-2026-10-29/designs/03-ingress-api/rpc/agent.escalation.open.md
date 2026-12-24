@@ -4,7 +4,7 @@
 | --- | --- |
 | Method | `agent.escalation.open` |
 | Command | `celestia escalation open` (JSON on stdin; `celestia escalation open --help` prints this contract) |
-| Description | Ask the User one question as a GitHub issue assigned to them, in plain words, with the steps, the replies, what each reply does, your pick and a default; or close one you opened. |
+| Description | Ask the User one question, assigned to them, in plain words: a comment on the PR when it names `pr`, else a GitHub issue; with the steps, the replies, what each reply does, your pick and a default; or close one you opened. |
 | Group | help |
 | Called by | `delivery-manager`, `review-lead`, `operations-director` |
 | Handled by | `help` · `HelpController` → `OpenEscalationUseCase, CloseEscalationUseCase` |
@@ -21,7 +21,7 @@ Variant 1:
 | `request_id` | string (requestId) | Yes | Idempotency key you choose, unique per call. Retry with the same key after a cut call |
 | `escalation_kind` | string | Yes | Why the User is asked. Values: `decision`, `rescue`, `silver-review` |
 | `work` | string (text) | Yes | What the Factory was doing, from zero, in plain words. The User reads it first |
-| `question` | string | Yes | One plain question; it is also the issue title |
+| `question` | string | Yes | One plain question; on an issue it is also the title |
 | `context` | string (text) | Yes | The problem in plain words; quote the code inline (FR-20) |
 | `steps` | array of string | Yes | Short plain step labels in order. The runner draws the picture from them; send no Mermaid text |
 | `current_step` | integer | Yes | The number in `steps`, from 1, where the work is now |

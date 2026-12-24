@@ -1,11 +1,10 @@
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
 
 from celestia.modules.help.models.requests.open_escalation_request import OpenEscalationRequest
 from celestia.modules.help.usecases.fakes import (
-    COMMENT,
     ISSUE,
     FakeConfig,
     FakeGitHub,
@@ -15,7 +14,7 @@ from celestia.modules.help.usecases.fakes import (
 from celestia.modules.help.usecases.open_escalation_usecase import OpenEscalationUseCase
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.enums.role import Role
-from celestia.shared.domain.rules.escalation import ESCALATION_LOG, escalations_from
+from celestia.shared.domain.rules.escalation import ESCALATION_LOG, answered_record, escalations_from
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.github_objects import Comment
 from celestia.shared.domain.types.github_repo import GitHubRepo
@@ -36,7 +35,6 @@ PARAMS = {
     "default": "Story 1-2 waits; other Stories go on",
     "default_safe": False,
     "story_id": "1-2",
-    "pr": 42,
     "work": "The Factory builds the sign-in page of your shop.",
     "steps": ["Write the code", "Review the code", "You decide", "Merge the code"],
     "current_step": 3,
@@ -98,7 +96,7 @@ def test_should_write_the_opening_record_after_the_issue_exists_when_the_open_su
     assert record.fields["issue"] == 57
     assert record.fields["deadline"] == "2026-11-03T09:00:00Z"
     assert record.fields["story_id"] == "1-2"
-    assert record.fields["pr"] == 42
+    assert "pr" not in record.fields
     assert "sha" not in record.fields
     assert "help_id" not in record.fields
 
@@ -123,6 +121,7 @@ def test_should_carry_the_pr_and_the_sha_when_a_silver_review_asks(tmp_path):
     params = {
         **PARAMS,
         "escalation_kind": "silver-review",
+        "pr": 42,
         "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d",
         "request_id": "delivery-manager:escalation:silver",
     }
@@ -136,44 +135,41 @@ def test_should_carry_the_pr_and_the_sha_when_a_silver_review_asks(tmp_path):
     assert escalation.sha == "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d"
 
 
-@dataclass
 class _CommentThenRefuse(FakeGitHub):
     """The comment lands, then the call fails before the record: the crash a retry must survive."""
 
-    refusals: int = 1
-    keys: list[str] = field(default_factory=list)
-
-    def find_comment(self, number: int, key: str, review_thread: bool) -> Comment | None:
-        return COMMENT if key in self.keys else super().find_comment(number, key, review_thread)
+    refused = False
 
     def comment(self, number: int, body: str, in_reply_to: int | None = None) -> Comment:
         posted = super().comment(number, body, in_reply_to)
-        self.keys.append(body.rsplit("key=", 1)[1].split(" -->")[0].strip())
-        if self.refusals > 0:
-            self.refusals -= 1
+        if not self.refused:
+            self.refused = True
             raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "the comment read back failed")
         return posted
 
 
-def _request(**changes) -> OpenEscalationRequest:
-    return replace(OpenEscalationRequest.from_params(PARAMS, DM), **changes)
+def _pr_request(**changes) -> OpenEscalationRequest:
+    return OpenEscalationRequest.from_params({**PARAMS, "pr": 42, **changes}, DM)
 
 
-def test_should_open_no_new_issue_when_the_command_names_an_issue(tmp_path):
+def test_should_ask_on_the_pr_and_open_no_issue_when_the_question_names_a_pr(tmp_path):
     # Arrange
     records = repository(tmp_path, NOW)
     github = FakeGitHub()
     target = _target(records, github)
 
     # Act
-    result = target.execute(_request(issue=77))
+    first = target.execute(_pr_request())
+    again = target.execute(_pr_request())
 
     # Assert
-    assert github.opened == []
-    assert [number for number, _ in github.commented] == [77]
-    [record] = records.records(ESCALATION_LOG)
-    assert record.fields["issue"] == 77
-    assert result.to_data()["issue"] == 77
+    [(number, body)] = github.commented
+    assert (number, github.opened, github.assigned) == (42, [], [(42, "phanes")])
+    assert "Answer with a comment on this pull request." in body
+    [escalation] = escalations_from(records.records(ESCALATION_LOG))
+    assert (escalation.issue, escalation.pr, escalation.on_pr) == (42, 42, True)
+    assert first.to_data() == again.to_data()
+    assert first.to_data()["url"] == "https://github.com/acme/shop/pull/42"
 
 
 def test_should_comment_the_question_once_when_the_same_command_is_retried(tmp_path):
@@ -181,29 +177,89 @@ def test_should_comment_the_question_once_when_the_same_command_is_retried(tmp_p
     records = repository(tmp_path, NOW)
     github = _CommentThenRefuse()
     target = _target(records, github)
-    request = _request(issue=77)
 
     # Act
-    act = lambda: target.execute(request)
+    act = lambda: target.execute(_pr_request())
     with pytest.raises(FactoryError):
         act()
-    target.execute(request)
+    target.execute(_pr_request())
 
     # Assert
-    assert len(github.commented) == 1
+    assert (len(github.commented), github.edited) == (1, [])
     [record] = records.records(ESCALATION_LOG)
-    assert record.fields["issue"] == 77
+    assert record.fields["issue"] == 42
 
 
-def test_should_ignore_an_issue_an_agent_names_when_the_request_is_read():
+@pytest.mark.parametrize("state", ["MERGED", "CLOSED"])
+def test_should_refuse_cf101_when_the_pr_is_merged_or_closed(tmp_path, state):
     # Arrange
-    params = {**PARAMS, "issue": 77}
+    records = repository(tmp_path, NOW)
+    github = FakeGitHub(pr_state=state)
+    target = _target(records, github)
 
     # Act
-    request = OpenEscalationRequest.from_params(params, DM)
+    act = lambda: target.execute(_pr_request())
 
     # Assert
-    assert request.issue is None
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert state.lower() in raised.value.message
+    assert (github.commented, records.records(ESCALATION_LOG)) == ([], [])
+
+
+def test_should_refuse_cf101_naming_the_open_question_when_the_pr_already_has_one(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    github = FakeGitHub()
+    target = _target(records, github)
+    target.execute(_pr_request())
+    second = _pr_request(request_id="delivery-manager:escalation:other", question="Another one?")
+
+    # Act
+    act = lambda: target.execute(second)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert PARAMS["question"] in raised.value.message
+    assert (len(github.commented), github.edited) == (1, [])
+
+
+def test_should_ask_again_on_the_pr_when_the_first_question_was_answered(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    github = FakeGitHub()
+    target = _target(records, github)
+    target.execute(_pr_request())
+    [first] = escalations_from(records.records(ESCALATION_LOG))
+    decision = "0199a6f0-0300-7000-8000-000000000300"
+    records.append(ESCALATION_LOG, answered_record(first, decision, "delivery-manager", NOW))
+    github.write(42, "1", author="phanes")
+
+    # Act
+    target.execute(_pr_request(request_id="delivery-manager:escalation:other", question="Another one?"))
+
+    # Assert
+    assert len(github.commented) == 2
+
+
+def test_should_write_no_record_when_the_edit_of_the_question_fails(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    github = FakeGitHub(edit_error=FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "cut"))
+    github.write(42, "Old?\n\n<!-- factory-agent=po; question=true; key=comment:pr-42:abc -->")
+    target = _target(records, github)
+
+    # Act
+    act = lambda: target.execute(_pr_request())
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.GITHUB_UNAVAILABLE
+    assert records.records(ESCALATION_LOG) == []
 
 
 def test_should_refuse_a_role_that_cannot_ask_the_user_when_a_dev_opens_one(tmp_path):
@@ -393,3 +449,27 @@ def test_should_keep_every_later_part_readable_when_the_work_and_the_context_lea
     [issue] = github.opened
     assert "```\nwork\n```\n" in issue.body
     assert "```py\ncontext\n```\n" in issue.body
+
+
+@pytest.mark.parametrize("answered", [False, True])
+def test_should_ask_the_rescue_only_after_the_user_answered_the_silver_question(tmp_path, answered):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    github = FakeGitHub()
+    target = _target(records, github)
+    silver = _pr_request(escalation_kind="silver-review", sha="3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345")
+    target.execute(replace(silver, agent_id="runner", request_id="runner:grade-escalation:42:3f9a1c2b7d4e"))
+    if answered:
+        github.write(42, "2: change X", author="phanes")
+
+    # Act
+    act = lambda: target.execute(_pr_request())
+
+    # Assert
+    if answered:
+        act()
+        assert (len(github.commented), github.edited) == (2, [])
+    else:
+        with pytest.raises(FactoryError) as raised:
+            act()
+        assert raised.value.error_code is ErrorCode.INPUT_INVALID

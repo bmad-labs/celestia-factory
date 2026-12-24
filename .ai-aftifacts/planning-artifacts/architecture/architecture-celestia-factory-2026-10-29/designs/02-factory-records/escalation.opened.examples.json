@@ -5,7 +5,7 @@
     "agent": "delivery-manager",
     "kind": "escalation.opened",
     "request_id": "delivery-manager:escalation:1-2:rescue",
-    "issue": 57,
+    "issue": 42,
     "question": "Should a locked account unlock by itself after 15 minutes, or only by an admin?",
     "context": "PR 42 failed review 5 times. The Review Lead reads PRD FR-12 as admin-only; the Lab built a timer:\n```py\nif attempts >= 5: lock_until = now + timedelta(minutes=15)\n```",
     "options": [

@@ -605,3 +605,12 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-clear-user-messages.md`
   summary: The sweep never sees a lost Claude Code login as the cause of a late Agent, so the login words of the overdue question never show.
   evidence: medium. `sweep_obligations_usecase.py` `LOGIN_KEY` is `claude-login:` plus an owner; the only writer, `handle_rate_limit_usecase.py`, adds the health key `claude-login` with no owner. The separate login question still reaches the User. Unblock: decide one key shape and add a test that runs the writer and the reader together.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-pr-questions-on-the-pr.md`
+  summary: A Silver question stays open when the next grade of the PR is Gold or Bronze.
+  evidence: `_grade` in `execute_request_usecase.py` closes earlier Silver records only on a Silver grade; the behaviour is older than this change.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-pr-questions-on-the-pr.md`
+  summary: After 24 awake hours with no answer, another Agent's question can replace the Silver question on the PR.
+  evidence: `Escalation.is_open` is false when the default was used, so `ask_once` protects the comment no longer, while the PR still waits for the User.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-pr-questions-on-the-pr.md`
+  summary: The new GitHub calls have no live proof.
+  evidence: The label, assign, edit and author-match paths ran only against a stand-in `gh`; one Silver PR on a real scratch repository settles it.

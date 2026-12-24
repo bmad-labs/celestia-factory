@@ -1,0 +1,74 @@
+comments 1
+author celestia-factory[bot]
+**[runner · Delivery Manager]**
+
+**What the Factory was doing**
+
+The Factory built one piece of your product. The code is in pull request #51. The next step is to merge it into `staging`, the shared branch where you can try finished work.
+
+**The problem**
+
+All automatic checks passed and the reviewer approved the code, but the change touches something that only you can approve.
+
+These are the changes to look at, with the code and what to check:
+
+1. `src/auth/login.py`: you asked to see every change of this file
+```diff
+@@ -0,0 +1 @@
++LOCKED = True
+```
+**1**: Read the changed lines before you approve.
+
+**Where the work is now**
+
+```mermaid
+flowchart LR
+    s1["Write the code"]
+    s2["Test it"]
+    s3["Review the code"]
+    s4["You approve it<br/>(we are here)"]
+    s5["Merge into staging"]
+    s1 --> s2 --> s3 --> s4 --> s5
+    classDef current fill:#ffe08a,stroke:#8a6100,stroke-width:3px,color:#000000
+    class s4 current
+```
+
+**The question**
+
+May the Factory merge pull request #51?
+
+**Your reply**
+
+Answer with a comment on this pull request. The number is enough, unless the table asks you for more words.
+
+| Reply | Your choice | What happens |
+| --- | --- | --- |
+| **1** (recommended) | Approve the merge | The Factory merges the pull request into `staging`, the shared branch where you can try finished work. |
+| **2** | Send it back with changes | Write what to change after the number. The Factory changes the code, tests it and asks for a new review. |
+
+**Why we recommend reply 1**
+
+The automatic checks passed and the reviewer approved the code. Send reply 1 if you want each change above, and reply 2 if one of them is wrong.
+
+**If you do not answer**
+
+You have until Friday 25 December 2026 at 07:33 (the time on your Mac). After that: The pull request waits, and nothing is merged.
+
+This is safe, so the Factory does it without you.
+
+<details>
+<summary>Technical details</summary>
+
+- Asked by: `runner`
+- Request: `runner:grade-escalation:51:11dfd70629ae`
+- Story: `5-8`
+- Pull request: `51`
+- Commit: `11dfd70629ae68550b144b36d5742b2fa6771297`
+- Deadline: `2026-12-25T07:33:33Z`
+
+</details>
+
+<!-- factory-agent=runner; question=true; key=comment:pr-51:3841a3e65f68 -->
+assignees ['octocat']
+labels ['silver']
+issues 0

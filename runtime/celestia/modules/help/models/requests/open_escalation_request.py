@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import Any
 
 from celestia.modules.help.models.requests.agent_call import bound_caller
+from celestia.shared.domain.enums.escalation_kind import EscalationKind
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.escalation import EscalationAsk, deadline_after
 from celestia.shared.domain.rules.user_message import raw_id_problem
@@ -44,7 +45,6 @@ class OpenEscalationRequest:
     pr: int | None = None
     sha: str | None = None
     help_id: str | None = None
-    issue: int | None = None
     work: str | None = None
     steps: tuple[str, ...] = ()
     current_step: int | None = None
@@ -82,7 +82,7 @@ class OpenEscalationRequest:
         )
 
     def ask(self, now: datetime) -> EscalationAsk:
-        """The question the issue shows, its deadline `deadline_hours` after `now` (24 h by default)."""
+        """The question the User reads, its deadline `deadline_hours` after `now` (24 h by default)."""
         return EscalationAsk(
             question=self.question,
             context=self.context,
@@ -113,7 +113,8 @@ class OpenEscalationRequest:
         return {
             "Asked by": self.agent_id,
             "Request": self.request_id,
-            "Kind": self.escalation_kind,
+            # The question must not name the grade, and this kind does.
+            "Kind": None if self.escalation_kind == EscalationKind.SILVER_REVIEW else self.escalation_kind,
             "Story": self.story_id,
             "Pull request": self.pr,
             "Commit": self.sha,

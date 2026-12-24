@@ -51,6 +51,15 @@ class AppTokenOnFirstUse:
         return AppIdentity("celestia-factory", 4242)
 '''
 
+# After its first deploy the runner reloads through launchd, which gives the new process none of the harness's
+# environment: it would find the real `gh`, and the job would stay in the guest after the case.
+LAUNCHD_STAND_IN = """
+
+# UAT stand-in: the runner keeps its first process.
+MacosLaunchdApi.write_plist = lambda self, job: Path("/tmp/cfuat-37/launchd.plist")
+MacosLaunchdApi.reload_after_exit = lambda self, label, plist: None
+"""
+
 SETTINGS = {
     "budget_usd_per_day": "25",
     "user_priorities_path": '"docs/priorities.md"',
@@ -106,6 +115,8 @@ def runtime() -> None:
     (RUNTIME / "celestia/shared/api/impl/app_token_on_first_use.py").write_text(
         TOKEN_STAND_IN, encoding="utf-8"
     )
+    launchd = RUNTIME / "celestia/shared/api/impl/macos_launchd_api.py"
+    launchd.write_text(launchd.read_text(encoding="utf-8") + LAUNCHD_STAND_IN, encoding="utf-8")
     config(HOME / "config")
     shutil.rmtree(RUNTIME / "config")
     (RUNTIME / "config").mkdir()

@@ -4,11 +4,11 @@ Proves Story 5.5 acceptance criteria 2 and 3 and the spec's `RESCUE_OPEN` row (`
 `designs/README.md:186`, FR-11, FR-16, FR-17, FR-20): with five Review Cycles spent and no approval, the
 Delivery Manager opens one `rescue` Escalation that says in plain words what was tried and where the Review
 Lead and the Lab disagree, quotes the code inline, carries at least two options, one recommendation, the
-default "the Story waits; other Stories go on" and `default_safe: false`. The runner posts one GitHub issue
-assigned to the User with label `factory:escalation` and writes one `escalation.opened` with `story_id` and
-`pr`.
+default "the Story waits; other Stories go on" and `default_safe: false`. The runner writes one comment on the PR,
+assigns the PR to the User, opens no issue, and writes one `escalation.opened` with `story_id`, `pr`, and
+`issue` equal to `pr`.
 
-**Status**: PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-08/`), 12/12 checks
+**Status**: PASS 2026-12-24 (VM, run `tests/uat/run/2026-12-24-01/`)
 
 **Host / environment**: the VM `factory-lab`, the shared harness
 `$PROJECT_ROOT/tests/uat/harness/story-3-7/`, and a scratch home `/tmp/cfuat-37/home` served by the real
@@ -25,7 +25,7 @@ assigned to the User with label `factory:escalation` and writes one `escalation.
 
 ---
 
-### TC-5.5-02: one rescue issue and one `escalation.opened`
+### TC-5.5-02: one rescue comment on the PR and one `escalation.opened`
 
 **Priority**: Critical
 **Design Ref**: `02-factory-records/escalation.opened.md` "Rescue after 5 cycles";
@@ -95,6 +95,14 @@ for index, (before, after, agent, extra) in enumerate(rows):
 state.write_text("".join(lines), encoding="utf-8")
 print("seeded 4 moves at review_cycle 5")
 PY
+python3 - "$UAT_GH_STATE" "$PR_SHA" <<'PY'
+import json, sys
+state = json.load(open(sys.argv[1], encoding="utf-8"))
+state["pr"] = {"number": 55, "url": "https://github.com/acme/uat37/pull/55", "headRefOid": sys.argv[2],
+               "headRefName": "story/5-5-rescue", "baseRefName": "staging", "state": "OPEN",
+               "mergedAt": None, "title": "Lock an account after five wrong passwords"}
+json.dump(state, open(sys.argv[1], "w", encoding="utf-8"), indent=2)
+PY
 grep -qx 'runs/5-5/state.jsonl' "$FACTORY_HOME/registry/write-journal.txt" 2>/dev/null ||
   echo 'runs/5-5/state.jsonl' >> "$FACTORY_HOME/registry/write-journal.txt"
 python3 "$HARNESS/write-session.py" delivery-manager delivery-manager "Nahida" \
@@ -137,29 +145,32 @@ celestia escalation open < "$RUN_DIR/evidence/tc-5502-request.json" \
   > "$RUN_DIR/evidence/tc-5502-open.json" 2>&1
 echo "exit=$?" >> "$RUN_DIR/evidence/tc-5502-open.json"
 cat "$RUN_DIR/evidence/tc-5502-open.json"
-grep '"issue", "create"' "$UAT_GH_LOG" | tail -1 > "$RUN_DIR/evidence/tc-5502-call.jsonl"
+grep '"issue", "comment"' "$UAT_GH_LOG" > "$RUN_DIR/evidence/tc-5502-call.jsonl"
+grep '"--add-assignee"' "$UAT_GH_LOG" > "$RUN_DIR/evidence/tc-5502-assign.jsonl"
+grep -c '"issue", "create"' "$UAT_GH_LOG" > "$RUN_DIR/evidence/tc-5502-issues.txt"
 python3 - "$RUN_DIR/evidence/tc-5502-call.jsonl" \
-  "$FACTORY/escalations.jsonl" > "$RUN_DIR/evidence/tc-5502-facts.txt" <<'PY'
+  "$FACTORY/escalations.jsonl" "$RUN_DIR/evidence/tc-5502-assign.jsonl" > "$RUN_DIR/evidence/tc-5502-facts.txt" <<'PY'
 import json, sys
 [call] = [json.loads(line) for line in open(sys.argv[1], encoding="utf-8")]
 argv, body = call["argv"], call["stdin"]
+[assign] = [json.loads(line)["argv"] for line in open(sys.argv[3], encoding="utf-8")]
 row = json.loads(open(sys.argv[2], encoding="utf-8").read().splitlines()[-1])
-print("labels:", [argv[i + 1] for i, word in enumerate(argv) if word == "--label"])
-print("assignee:", argv[argv.index("--assignee") + 1])
+print("comment-on:", argv[2])
+print("assignee:", assign[2], assign[assign.index("--add-assignee") + 1])
 print("repo:", argv[argv.index("--repo") + 1])
 print("body-code-quoted:", body.count("```") == 4 and "lock_until = now" in body)
 print("record:", row["kind"], row["agent"], row["escalation_kind"])
 print("link:", row["story_id"], row["pr"])
 print("options:", len(row["options"]), "recommendation:", bool(row["recommendation"]))
 print("default:", row["default"], row["default_safe"])
-print("issue:", isinstance(row["issue"], int))
+print("place:", row["issue"] == row["pr"])
 PY
 cat "$RUN_DIR/evidence/tc-5502-facts.txt"
 ```  
-**Then** the call answered `ok` with the issue number, its URL and a deadline (verify: `grep -c '"status": "ok"' "$RUN_DIR/evidence/tc-5502-open.json"` prints `1` and `grep -c '^exit=0$' "$RUN_DIR/evidence/tc-5502-open.json"` prints `1`)  
-**And** one issue was created for the User with the escalation label (verify: `grep -c "^labels: \['factory:escalation'\]$" "$RUN_DIR/evidence/tc-5502-facts.txt"` prints `1`, `grep -c '^assignee: octocat$' "$RUN_DIR/evidence/tc-5502-facts.txt"` prints `1` and `grep -c '^repo: acme/uat37$' "$RUN_DIR/evidence/tc-5502-facts.txt"` prints `1`)  
-**And** the issue body quotes the code inline in a fenced block (verify: `grep -c '^body-code-quoted: True$' "$RUN_DIR/evidence/tc-5502-facts.txt"` prints `1`)  
-**And** one `rescue` `escalation.opened` was written by the Delivery Manager with the Story and the PR (verify: `grep -c '^record: escalation.opened delivery-manager rescue$' "$RUN_DIR/evidence/tc-5502-facts.txt"` prints `1` and `grep -c '^link: 5-5 55$' "$RUN_DIR/evidence/tc-5502-facts.txt"` prints `1`)  
+**Then** the call answered `ok` with the PR number, its URL and a deadline (verify: `grep -c '"status": "ok"' "$RUN_DIR/evidence/tc-5502-open.json"` prints `1` and `grep -c '^exit=0$' "$RUN_DIR/evidence/tc-5502-open.json"` prints `1`)  
+**And** one comment was written on the PR, the PR was assigned to the User, and no issue was created (verify: `grep -c '^comment-on: 55$' "$RUN_DIR/evidence/tc-5502-facts.txt"` prints `1`, `cat "$RUN_DIR/evidence/tc-5502-issues.txt"` prints `0`, `grep -c '^assignee: 55 octocat$' "$RUN_DIR/evidence/tc-5502-facts.txt"` prints `1` and `grep -c '^repo: acme/uat37$' "$RUN_DIR/evidence/tc-5502-facts.txt"` prints `1`)  
+**And** the comment quotes the code inline in a fenced block (verify: `grep -c '^body-code-quoted: True$' "$RUN_DIR/evidence/tc-5502-facts.txt"` prints `1`)  
+**And** one `rescue` `escalation.opened` was written by the Delivery Manager with the Story, the PR, and the PR as its place (verify: `grep -c '^place: True$' "$RUN_DIR/evidence/tc-5502-facts.txt"` prints `1`, `grep -c '^record: escalation.opened delivery-manager rescue$' "$RUN_DIR/evidence/tc-5502-facts.txt"` prints `1` and `grep -c '^link: 5-5 55$' "$RUN_DIR/evidence/tc-5502-facts.txt"` prints `1`)  
 **And** it carries at least two options, a recommendation and an unsafe default (verify: `grep -c '^options: 2 ' "$RUN_DIR/evidence/tc-5502-facts.txt"` prints `1` and `grep -c '^default: Story 5-5 waits; other Stories go on False$' "$RUN_DIR/evidence/tc-5502-facts.txt"` prints `1`)  
 
 **Cleanup**:

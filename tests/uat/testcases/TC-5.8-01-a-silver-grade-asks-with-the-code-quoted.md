@@ -1,11 +1,12 @@
 # TC-5.8-01: A Silver grade asks the User on the PR with the code quoted
 
 Proves Story 5.8 acceptance criterion 1 (`epics.md:1630-1635`, `04-egress-api/github.md:33`,
-`designs/README.md:174`, AD-16, FR-33, FR-12): a Silver grade at X makes the runner post one PR comment that
-names the grade, the `always-review` flag with its path, and the added line of that path quoted from
-`base..X`; a second `grade` at the same SHA posts no second comment.
+`designs/README.md:174`, AD-16, FR-17, FR-33, FR-12): a Silver grade at X makes the runner ask the
+`silver-review` Escalation as one comment on the PR. The comment holds the `always-review` flag with its path and the
+added line of that path quoted from `base..X`, and does not name the grade. The PR is assigned to the User and holds
+the label `silver`. No issue opens. A second `grade` at the same SHA posts no second comment.
 
-**Status**: PASS 2026-11-05 (VM, run `tests/uat/run/2026-11-05-15/`), 10/10 checks
+**Status**: PASS 2026-12-24 (VM, run `tests/uat/run/2026-12-24-01/`)
 
 **Host / environment**: the VM `factory-lab`, the shared harness
 `$PROJECT_ROOT/tests/uat/harness/story-3-7/` and its scratch home `/tmp/cfuat-37/home`. The harness ships
@@ -18,12 +19,12 @@ names the grade, the `always-review` flag with its path, and the added line of t
 
 ---
 
-### TC-5.8-01: one comment holds the grade, the flag and the quoted code
+### TC-5.8-01: one comment holds the question, the flag and the quoted code
 
 **Priority**: Critical
-**Design Ref**: `shared/domain/rules/silver_review.py` `review_comment` and `quoted`;
-`modules/delivery/usecases/execute_request_usecase.py` `_ask_silver`; `04-egress-api/github.md:33`; AD-16's
-marker; FR-33
+**Design Ref**: `shared/domain/rules/silver_review.py` `escalation_context` and `quoted`;
+`shared/domain/rules/github_writes.py` `ask_once`; `04-egress-api/github.md` "One question comment per place"; AD-16's
+marker; FR-17, FR-33
 
 **Given** a harness home and a Story branch that changes `src/auth/login.py`, with green evidence at the SHA  
 ```bash
@@ -83,9 +84,9 @@ state["checks"] = {sha: [
 gh_state.write_text(json.dumps(state, indent=2), encoding="utf-8")
 print("seeded", sha)
 PY
-for path in runs/5-8/state.jsonl runs/5-8/holdouts.jsonl "reviews/51/$PR_SHA.json"; do
-  grep -qx "$path" "$FACTORY_HOME/registry/write-journal.txt" 2>/dev/null ||
-    echo "$path" >> "$FACTORY_HOME/registry/write-journal.txt"
+for record_path in runs/5-8/state.jsonl runs/5-8/holdouts.jsonl "reviews/51/$PR_SHA.json"; do
+  grep -qx "$record_path" "$FACTORY_HOME/registry/write-journal.txt" 2>/dev/null ||
+    echo "$record_path" >> "$FACTORY_HOME/registry/write-journal.txt"
 done
 python3 "$HARNESS/write-session.py" delivery-manager delivery-manager "Domain Keeper" \
   > "$RUN_DIR/evidence/tc-5801-session.txt" 2>&1
@@ -114,15 +115,19 @@ print("comments", len(comments))
 for comment in comments:
     print("author", comment.get("author", {}).get("login"))
     print(comment.get("body", ""))
+print("assignees", state["pr_assignees"].get("51", []))
+print("labels", state["pr_labels"].get("51", []))
+print("issues", len(state["issues"]))
 PY
 cat "$RUN_DIR/evidence/tc-5801-grade.json" "$RUN_DIR/evidence/tc-5801-comments.txt"
 ```  
 **Then** the grade is `silver` (verify: `python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["records"][0]["grade"])' "$RUN_DIR/evidence/tc-5801-grades.json"` prints `silver`)  
 **And** the PR holds exactly one comment (verify: `grep -c '^comments 1$' "$RUN_DIR/evidence/tc-5801-comments.txt"` prints `1`)  
-**And** the comment's first line names the grade and the PR (verify: `grep -c '^\*\*Pull request #51 needs your approval\*\*$' "$RUN_DIR/evidence/tc-5801-comments.txt"` prints `1`)  
+**And** the comment asks the question and does not name the grade (verify: `grep -c 'May the Factory merge pull request #51?' "$RUN_DIR/evidence/tc-5801-comments.txt"` prints `1` and `grep -v '^labels ' "$RUN_DIR/evidence/tc-5801-comments.txt" | grep -ci 'silver'` prints `0`)  
+**And** the PR is assigned to the User, holds only the label `silver`, and no issue opened (verify: `grep -c "^assignees \['octocat'\]$" "$RUN_DIR/evidence/tc-5801-comments.txt"`, `grep -c "^labels \['silver'\]$" "$RUN_DIR/evidence/tc-5801-comments.txt"` and `grep -c '^issues 0$' "$RUN_DIR/evidence/tc-5801-comments.txt"` each print `1`)  
 **And** one numbered line names the path and says in plain words why it needs a look (verify: `grep -c '^1\. .src/auth/login.py.: you asked to see every change of this file$' "$RUN_DIR/evidence/tc-5801-comments.txt"` prints `1`)  
 **And** the added line is quoted inside a diff fence (verify: `grep -c '^+LOCKED = True$' "$RUN_DIR/evidence/tc-5801-comments.txt"` prints `1`)  
-**And** the comment carries the AD-16 marker and its key (verify: `grep -c 'factory-agent=runner; key=comment:pr-51:' "$RUN_DIR/evidence/tc-5801-comments.txt"` prints `1`)  
+**And** the comment carries the AD-16 marker and its key (verify: `grep -c 'factory-agent=runner; question=true; key=comment:pr-51:' "$RUN_DIR/evidence/tc-5801-comments.txt"` prints `1`)  
 
 **When** the Delivery Manager asks for the grade again at the same SHA  
 ```bash

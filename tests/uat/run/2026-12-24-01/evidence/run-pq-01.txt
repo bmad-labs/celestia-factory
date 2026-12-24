@@ -1,0 +1,38 @@
+--- block 0
+--- block 1
+questions 1 ids [3001]
+newest-quotes ['+LOCKED = "after five tries"']
+newest-keys 2
+issues 0
+opened 2
+closed ['superseded by b03262172002']
+expect superseded by b03262172002
+--- block 2
+questions 2 ids [3001, 3002]
+newest-quotes ['+LOCKED = "after three tries"']
+newest-keys 1
+issues 0
+opened 3
+closed ['superseded by b03262172002', 'superseded by 3d839a2c606a']
+ 
+=== checks
+**Then** the PR holds one question comment, and it quotes the new line (verify: `grep -c '^questions 1 ' "$RUN
+   -> 1
+   -> 1
+   expect ['1']
+**And** the marker keeps the keys of both requests (verify: `grep -c '^newest-keys 2$' "$RUN_DIR/evidence/tc-p
+   -> 1
+   expect ['1']
+**And** no issue opened (verify: `grep -c '^issues 0$' "$RUN_DIR/evidence/tc-pq01-edited.txt"` prints `1`)  
+   -> 1
+   expect ['1']
+**And** the first record closed as superseded by the second SHA (verify: the `closed` line of `tc-pq01-edited.
+   -> 1
+   expect ['1']
+**Then** the PR holds two question comments, and the newest quotes the third line (verify: `grep -c '^question
+   -> 1
+   -> 1
+   expect ['1']
+**And** the runner closed no PR and no issue (verify: `grep -c '"issue", "close"' "$UAT_GH_LOG"` prints `0`)  
+   -> 0
+   expect ['0']

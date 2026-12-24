@@ -1,21 +1,29 @@
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
+from celestia.shared.domain.apis.fakes import FakeQuestionThread
+from celestia.shared.domain.entities.escalation import Escalation
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.github_writes import (
+    QuestionOpen,
     agent_header,
     agent_marker,
+    ask_once,
     body_for,
     comment_once,
     issue_or_pr_number,
     may_assign_user,
     may_open_kind,
+    needs_manual_label,
     outside_action_key,
     own_branch,
     pr_base,
 )
-from celestia.shared.domain.types.github_objects import Comment
+from celestia.shared.domain.types.github_objects import Comment, OpenPull
 from celestia.shared.domain.types.main_branch import MainBranch
 
 STORY_WORKTREE = Path("/home/work/lab-1/story-1-2")
@@ -290,3 +298,227 @@ def test_should_refuse_a_story_branch_when_a_setup_worktree_is_recorded():
 
     # Assert
     assert answer is False
+
+
+@dataclass
+class QuestionGitHub(FakeQuestionThread):
+    """One PR whose comments and reviews the test writes; `posted` counts the new ones."""
+
+    posted: list[str] = field(default_factory=list)
+
+    def comment(self, number: int, body: str, in_reply_to: int | None = None) -> Comment:
+        self.posted.append(body)
+        return self.write(number, body)
+
+
+def _ask(github, text, request_id, agent_id="delivery-manager", escalations=(), target="pr"):
+    return ask_once(
+        github,
+        42,
+        target,
+        text,
+        "Nahida",
+        Role.DELIVERY_MANAGER,
+        agent_id,
+        request_id,
+        "octocat",
+        escalations,
+    )
+
+
+def _open_escalation(request_id: str, opener: str) -> Escalation:
+    fields = {
+        "issue": 42,
+        "pr": 42,
+        "escalation_kind": "rescue",
+        "question": "Which rule is right?",
+        "context": "Two rules.",
+        "options": ["A", "B"],
+        "recommendation": "A",
+        "default": "Wait",
+        "default_safe": True,
+    }
+    moment = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+    return Escalation.of(Record.create(opener, "escalation.opened", request_id, fields, moment))
+
+
+def test_should_edit_the_open_question_when_another_agent_asks_before_the_user_answers():
+    # Arrange
+    github = QuestionGitHub()
+    first = _ask(github, "Old words?", "dm:q:1")
+
+    # Act
+    second = _ask(github, "New words?", "po:q:1", agent_id="po")
+
+    # Assert
+    assert (second.id, len(github.posted)) == (first.id, 1)
+    [comment] = github.issue_comments(42)
+    assert "New words?" in comment.body
+    assert "Old words?" not in comment.body
+    assert github.assigned == [(42, "octocat"), (42, "octocat")]
+
+
+def test_should_write_nothing_when_a_late_retry_names_an_earlier_request():
+    # Arrange
+    github = QuestionGitHub()
+    first = _ask(github, "Old words?", "dm:q:1")
+    _ask(github, "New words?", "dm:q:2")
+
+    # Act
+    late = _ask(github, "Old words?", "dm:q:1")
+
+    # Assert
+    assert late == first
+    assert (len(github.posted), len(github.edited)) == (1, 1)
+    assert "New words?" in github.issue_comments(42)[0].body
+
+
+@pytest.mark.parametrize("answer", ["comment", "review"])
+def test_should_post_a_new_question_when_the_user_wrote_since_the_last_one(answer):
+    # Arrange
+    github = QuestionGitHub()
+    _ask(github, "First?", "dm:q:1")
+    if answer == "comment":
+        github.write(42, "2: change X", author="OctoCat")
+    else:
+        github.review(42, "octocat")
+
+    # Act
+    _ask(github, "Second?", "dm:q:2")
+
+    # Assert
+    assert (len(github.posted), github.edited) == (2, [])
+
+
+def test_should_edit_the_question_when_only_another_account_or_the_factory_wrote_since():
+    # Arrange
+    github = QuestionGitHub()
+    _ask(github, "First?", "dm:q:1")
+    github.write(42, "a passer-by")
+    github.write(42, "me too", author="somebody")
+
+    # Act
+    _ask(github, "Second?", "dm:q:2")
+
+    # Assert
+    assert (len(github.posted), len(github.edited)) == (1, 1)
+
+
+def test_should_leave_the_comment_alone_when_another_account_pasted_a_question_marker():
+    # Arrange
+    github = QuestionGitHub()
+    github.write(42, "<!-- factory-agent=po; question=true; key=comment:pr-42:abc -->", author="somebody")
+
+    # Act
+    _ask(github, "First?", "dm:q:1")
+
+    # Assert
+    assert (len(github.posted), github.edited) == (1, [])
+
+
+def test_should_read_no_reviews_and_assign_nobody_when_the_question_is_on_an_issue():
+    # Arrange
+    github = QuestionGitHub()
+    _ask(github, "First?", "dm:q:1", target="issue")
+    github.review(42, "octocat")
+
+    # Act
+    _ask(github, "Second?", "dm:q:2", target="issue")
+
+    # Assert
+    assert (len(github.posted), len(github.edited), github.assigned) == (1, 1, [])
+
+
+def test_should_refuse_an_agent_when_its_edit_would_replace_an_open_escalation():
+    # Arrange
+    github = QuestionGitHub()
+    _ask(github, "Which rule is right?", "rl:escalation:1", agent_id="review-lead")
+    escalations = (_open_escalation("rl:escalation:1", "review-lead"),)
+
+    # Act
+    act = lambda: _ask(github, "Other?", "dm:q:1", escalations=escalations)
+
+    # Assert
+    with pytest.raises(QuestionOpen, match="Which rule is right"):
+        act()
+    assert github.edited == []
+
+
+def test_should_give_the_runner_its_own_comment_when_an_agents_escalation_is_open():
+    # Arrange
+    github = QuestionGitHub()
+    _ask(github, "Which rule is right?", "rl:escalation:1", agent_id="review-lead")
+    escalations = (_open_escalation("rl:escalation:1", "review-lead"),)
+
+    # Act
+    first = _ask(github, "May we merge?", "runner:g:1", agent_id="runner", escalations=escalations)
+    second = _ask(github, "May we merge now?", "runner:g:2", agent_id="runner", escalations=escalations)
+
+    # Assert
+    assert second.id == first.id
+    [theirs, ours] = github.issue_comments(42)
+    assert "Which rule is right?" in theirs.body
+    assert "May we merge now?" in ours.body
+
+
+def test_should_still_ask_when_the_assignment_fails():
+    # Arrange
+    github = QuestionGitHub(assign_error=RuntimeError("no such user"))
+
+    # Act
+    _ask(github, "First?", "dm:q:1")
+
+    # Assert
+    assert len(github.posted) == 1
+
+
+@pytest.mark.parametrize(
+    ("branch", "base", "labels", "by_factory", "expected"),
+    [
+        ("blueprint/fr-12", "trunk", (), True, True),
+        ("proposal/2026-11-02", "trunk", (), True, True),
+        ("setup/ci-workflow", "trunk", ("silver",), True, True),
+        ("setup/ci-workflow", "trunk", ("silver", "Manual"), True, False),
+        ("setup/ci-workflow", "trunk", ("manual",), True, False),
+        ("setup/ci-workflow", "staging", (), True, False),
+        ("setup/ci-workflow", "trunk", (), False, False),
+        ("setup", "trunk", (), True, False),
+        ("story/1-2-x", "staging", (), True, False),
+        ("plan/epic-3", "staging", (), True, False),
+        ("retro/epic-3", "staging", (), True, False),
+        ("wiki/publish", "trunk", (), True, False),
+    ],
+)
+def test_should_ask_for_manual_only_when_the_user_alone_can_merge_the_pull(
+    branch, base, labels, by_factory, expected
+):
+    # Arrange
+    target = needs_manual_label
+
+    # Act
+    answer = target(OpenPull(51, branch, base, labels, by_factory), MainBranch("trunk"))
+
+    # Assert
+    assert answer is expected
+
+
+@pytest.mark.parametrize("answered", [False, True])
+def test_should_refuse_an_agent_until_the_user_wrote_even_when_a_newer_question_was_posted(answered):
+    # Arrange
+    github = QuestionGitHub()
+    _ask(github, "Which rule is right?", "rl:escalation:1", agent_id="review-lead")
+    escalations = (_open_escalation("rl:escalation:1", "review-lead"),)
+    _ask(github, "May we merge?", "runner:g:1", agent_id="runner", escalations=escalations)
+    if answered:
+        github.write(42, "2: change X", author="octocat")
+
+    # Act
+    act = lambda: _ask(github, "Other?", "dm:q:1", escalations=escalations)
+
+    # Assert
+    if answered:
+        act()
+        assert (len(github.posted), github.edited) == (3, [])
+    else:
+        with pytest.raises(QuestionOpen, match="Which rule is right"):
+            act()

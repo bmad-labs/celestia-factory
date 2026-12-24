@@ -226,7 +226,7 @@ Source: IDEA "Imagination" — "If the PR cannot merge during 3 feature back and
 
 **Decision (C26):** the limit is now 5 cycles, not 3. IDEA said 3; the user raised it.
 
-**Decision (Q11):** the waiting story pauses. Other stories continue. The user answers on the GitHub issue.
+**Decision (Q11):** the waiting story pauses. Other stories continue. The user answers on the PR, or on the GitHub issue when the question is about no PR.
 
 ### FR-4.4 Readiness grade after every merge
 
@@ -470,6 +470,8 @@ Source: IDEA "Communication model" — "The communication need to transparant in
 - **Then** a GitHub issue is created
 
 **Decision (Q20):** one issue per story, per question to the user, per problem the user finds in a release, and per decision that must last beyond one PR.
+
+**Decision (User, 2026-12-24):** a question about a PR is one comment on that PR, and the user answers there. An issue is only for a topic with no PR. The factory edits an open question while the user has not answered. The PR grade is a label on the PR: `gold`, `silver` or `bronze`.
 
 **Technical (T3):** channel file format.
 

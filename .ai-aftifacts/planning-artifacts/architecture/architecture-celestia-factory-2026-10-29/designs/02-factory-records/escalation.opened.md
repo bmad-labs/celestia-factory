@@ -8,7 +8,7 @@
 | Writer | DM, Review Lead or Operations Director (`celestia escalation open`) |
 | Module | `help` |
 | Schema | [`P_ESCALATION_OPENED`](P_ESCALATION_OPENED.schema.json); record schema [`escalation.opened.schema.json`](escalation.opened.schema.json) |
-| Written when | A GitHub issue assigned to the User now asks one question (FR-17). |
+| Written when | A comment on a PR, or a GitHub issue when the question is about no PR, now asks the User one question (FR-17). |
 | Read by | The runner (deadline clock); the opener; SM-1. |
 | Requirements | FR-17, FR-20, SM-1 |
 
@@ -22,8 +22,8 @@
 | `agent` | string (writerId) | Yes | The writer: the caller's fixed id, bound by its process tree (AD-2), or runner. Never taken from command input |
 | `kind` | string | Yes | Record kind; the code in the canon Record catalog |
 | `request_id` | string (requestId) | Yes | Idempotency key. A second write with the same key and the same fields returns the first record |
-| **P_ESCALATION_OPENED** |  |  | A structured question to the User, as a GitHub issue assigned to the User (FR-17). Two `escalation.opened` records may share one `issue`: when a Silver PR is graded again at a new SHA, the runner posts the new question on the same issue and closes the earlier record with `escalation.closed` outcome `superseded by <sha12>`. The issue stays open until the PR merges or closes. A record written before the shared layout has no `work`, `steps`, `current_step`, `option_effects` or `recommended_option`; a reader accepts it without them |
-| `issue` | integer (issueNumber) | Yes | GitHub issue number |
+| **P_ESCALATION_OPENED** |  |  | A structured question to the User (FR-17). A question about a PR is a comment on that PR, assigned to the User, and `issue` holds the PR number, so `issue` equals `pr`. A question about no PR is a GitHub issue assigned to the User. An older record that names a `pr` and another `issue` stays on that issue until it closes. Two `escalation.opened` records may share one `issue`: when a Silver PR is graded again at a new SHA, the runner asks again on the PR and closes the earlier record with `escalation.closed` outcome `superseded by <sha12>`. No close of a record closes the PR. A record written before the shared layout has no `work`, `steps`, `current_step`, `option_effects` or `recommended_option`; a reader accepts it without them |
+| `issue` | integer (issueNumber) | Yes | The number of the PR or the issue that holds the question; equal to `pr` when the question is on the PR |
 | `work` | string (text) | No | What the Factory was doing, from zero, in plain words. The User reads it first |
 | `question` | string | Yes | Plain-words question |
 | `context` | string (text) | Yes | The problem in plain words; code quoted inline (FR-20) |
@@ -66,7 +66,7 @@ Conditional rules:
   "agent": "delivery-manager",
   "kind": "escalation.opened",
   "request_id": "delivery-manager:escalation:1-2:rescue",
-  "issue": 57,
+  "issue": 42,
   "question": "Should a locked account unlock by itself after 15 minutes, or only by an admin?",
   "context": "PR 42 failed review 5 times. The Review Lead reads PRD FR-12 as admin-only; the Lab built a timer:\n```py\nif attempts >= 5: lock_until = now + timedelta(minutes=15)\n```",
   "options": [

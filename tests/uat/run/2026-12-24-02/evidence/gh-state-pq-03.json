@@ -1,0 +1,66 @@
+{
+  "next_pr": 42,
+  "next_issue": 60,
+  "next_comment": 3001,
+  "main_sha": "102254beaef95f2e9f4c0247e4d312f9cd746b12",
+  "prs": [],
+  "issues": [],
+  "comments": {},
+  "reviews": [],
+  "labels": [
+    "create",
+    "create",
+    "create"
+  ],
+  "pulls": [
+    {
+      "number": 61,
+      "headRefName": "setup/ci-workflow",
+      "baseRefName": "main"
+    },
+    {
+      "number": 62,
+      "headRefName": "blueprint/locked-accounts",
+      "baseRefName": "main"
+    },
+    {
+      "number": 63,
+      "headRefName": "proposal/2026-12-24",
+      "baseRefName": "main"
+    },
+    {
+      "number": 64,
+      "headRefName": "story/5-8-silver",
+      "baseRefName": "staging"
+    },
+    {
+      "number": 65,
+      "headRefName": "setup/my-own",
+      "baseRefName": "main",
+      "author": {
+        "login": "octocat"
+      }
+    }
+  ],
+  "merges": [],
+  "check_runs": [],
+  "checks": {},
+  "commit_pulls": {},
+  "pr_labels": {
+    "61": [
+      "silver",
+      "Manual"
+    ],
+    "62": [
+      "Manual"
+    ],
+    "63": [
+      "Manual"
+    ]
+  },
+  "pr_assignees": {
+    "61": [],
+    "62": [],
+    "63": []
+  }
+}

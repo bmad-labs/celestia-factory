@@ -15,8 +15,8 @@ from celestia.shared.domain.rules.escalation import (
     RUNNER,
     closed_record,
     escalations_from,
-    issue_url,
     may_escalate,
+    place_url,
 )
 from celestia.shared.domain.rules.github_writes import comment_once
 from celestia.shared.domain.types.github_repo import GitHubRepo
@@ -27,10 +27,11 @@ CLOSABLE = (EscalationStatus.ANSWERED, EscalationStatus.DEFAULT_USED)
 
 
 class CloseEscalationUseCase:
-    """`agent.escalation.open` with `close`: the opener acted on the answer, so the issue closes (FR-17).
+    """`agent.escalation.open` with `close`: the opener acted on the answer, so the question closes (FR-17).
 
-    The issue closes first and the record follows it, the order every GitHub write uses: closing twice is
-    harmless, so a retry that heals a missing record closes nothing new.
+    A question on a PR closes its record only: the PR is the User's work and stays as it is. An issue closes
+    first and the record follows it, the order every GitHub write uses: closing twice is harmless, so a
+    retry that heals a missing record closes nothing new.
     """
 
     def __init__(
@@ -68,18 +69,21 @@ class CloseEscalationUseCase:
             raise FactoryError(
                 ErrorCode.NOT_OWNER, f"Escalation {request.escalation_id} is not yours to close"
             )
+        if escalation.on_pr and not escalation.is_watched:
+            # The watch closes the record when the PR merges or closes, often before the opener gets here.
+            return EscalationPresenter(escalation.id, escalation.issue, place_url(self._repo, escalation))
         if escalation.status not in CLOSABLE:
             raise FactoryError(
                 ErrorCode.STATE_MOVE_INVALID,
                 f"Escalation {request.escalation_id} is {escalation.status}; only an answered or "
                 "default-used Escalation closes",
             )
-        self._github.close_issue(escalation.issue)
+        self._close_place(escalation)
         self._records.append(
             ESCALATION_LOG,
             closed_record(escalation, request.agent_id, request.outcome, request.request_id, self._now()),
         )
-        return EscalationPresenter(escalation.id, escalation.issue, issue_url(self._repo, escalation.issue))
+        return EscalationPresenter(escalation.id, escalation.issue, place_url(self._repo, escalation))
 
     def close_resolved(
         self, opened_request_id: str, request_id: str, outcome: str
@@ -104,18 +108,23 @@ class CloseEscalationUseCase:
         comment_once(
             self._github,
             escalation.issue,
-            "issue",
+            "pr" if escalation.on_pr else "issue",
             outcome,
             RUNNER,
             Role.OPERATIONS_DIRECTOR,
             RUNNER,
             request_id,
         )
-        self._github.close_issue(escalation.issue)
+        self._close_place(escalation)
         self._records.append(
             ESCALATION_LOG, closed_record(escalation, RUNNER, outcome, request_id, self._now())
         )
-        return EscalationPresenter(escalation.id, escalation.issue, issue_url(self._repo, escalation.issue))
+        return EscalationPresenter(escalation.id, escalation.issue, place_url(self._repo, escalation))
+
+    def _close_place(self, escalation: Escalation) -> None:
+        """Close the Escalation's own issue; `gh issue close` with a PR number would close the PR."""
+        if not escalation.on_pr:
+            self._github.close_issue(escalation.issue)
 
     def _closed_again(
         self, earlier: Record, opened_request_id: str, request_id: str, outcome: str
@@ -134,7 +143,7 @@ class CloseEscalationUseCase:
                 f"{ESCALATION_LOG}: request id {request_id} was used with different input",
             )
         escalation = Escalation.of(opened)
-        return EscalationPresenter(escalation.id, escalation.issue, issue_url(self._repo, escalation.issue))
+        return EscalationPresenter(escalation.id, escalation.issue, place_url(self._repo, escalation))
 
     def _answer_again(self, earlier: Record, request: CloseEscalationRequest) -> EscalationPresenter:
         """The first answer of a retried close; a reused request id with other input is `CF104`."""
@@ -159,7 +168,7 @@ class CloseEscalationUseCase:
         )
         if escalation is None:
             raise FactoryError(ErrorCode.RECORD_UNKNOWN, f"No Escalation {escalation_id}")
-        return EscalationPresenter(escalation.id, escalation.issue, issue_url(self._repo, escalation.issue))
+        return EscalationPresenter(escalation.id, escalation.issue, place_url(self._repo, escalation))
 
 
 def _may_close(opener: str, request: CloseEscalationRequest) -> bool:

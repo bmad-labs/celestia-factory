@@ -40,6 +40,8 @@ def _prose(text: str) -> str:
         "spends no Review Cycle",
         "`celestia comment`",
         "no `in_reply_to`",
+        "`question: true`",
+        "Ask nothing more yourself",
         "one `request_id` for the first exchange and a new one for each later exchange",
     ],
 )
@@ -94,7 +96,7 @@ def test_should_keep_the_silver_bullet_pointing_at_the_wait_section_when_the_dm_
     grade = _prose(section(GRADE, DM_SKILL))
 
     # Act
-    answer = "`## Wait for the User's review`" in grade and "one PR comment" in grade
+    answer = "`## Wait for the User's review`" in grade and "one comment on the PR" in grade
 
     # Assert
     assert answer is True

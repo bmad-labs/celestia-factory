@@ -15,12 +15,14 @@ from typing import Any
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.github_api import ReviewLineRefused
 from celestia.shared.domain.constants.branches import SETUP_BRANCH_PREFIX, STAGING_BRANCH
+from celestia.shared.domain.constants.labels import MANUAL_LABEL
 from celestia.shared.domain.constants.timings import (
     GITHUB_CALL_TIMEOUT,
     GITHUB_RATE_LIMIT_WAIT,
     GITHUB_WRITE_INTERVAL,
 )
 from celestia.shared.domain.rules.github_watch import FACTORY_MARKER, ISSUE_EXCERPT_LIMIT
+from celestia.shared.domain.rules.pr_grade import BRONZE, GOLD, SILVER
 from celestia.shared.domain.rules.quality_contract import CHECK_NAME_ROOTS
 from celestia.shared.domain.types.board import BoardField, BoardProject
 from celestia.shared.domain.types.github_objects import (
@@ -48,6 +50,10 @@ _RETRY_AFTER = re.compile(r"retry-after:\s*(\d+)", re.IGNORECASE)
 _RATE_LIMIT = re.compile(r"rate limit", re.IGNORECASE)
 _ISSUE_COMMENT_ID = re.compile(r"#issuecomment-(\d+)")
 _URL_NUMBER = re.compile(r"/(\d+)/?$")
+
+# `gh label create --force` without a color picks a new random one on each call.
+GRADE_LABEL_COLORS = {GOLD: "D4AF37", SILVER: "C0C0C0", BRONZE: "CD7F32"}
+MANUAL_LABEL_COLOR = "1D76DB"
 
 type Run = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -158,6 +164,37 @@ class GitHubGhApi:
         )
         return Comment(_integer(answer, "id"), _text(answer, "html_url"))
 
+    def edit_comment(self, comment_id: int, body: str) -> Comment:
+        answer = self._json(
+            [
+                "api",
+                f"repos/{self._repo}/issues/comments/{comment_id}",
+                "--method",
+                "PATCH",
+                "--input",
+                "-",
+            ],
+            body=json.dumps({"body": body}),
+            write=True,
+        )
+        return Comment(_integer(answer, "id"), _text(answer, "html_url"))
+
+    def set_grade_label(self, number: int, grade: str) -> None:
+        """`gh pr edit` refuses a label the repository does not have, so each grade label is made sure first."""
+        for name, color in GRADE_LABEL_COLORS.items():
+            self._call(["label", "create", name, "--color", color, "--force"], None, write=True)
+        arguments = ["pr", "edit", str(number), "--add-label", grade]
+        for name in GRADE_LABEL_COLORS:
+            if name != grade:
+                arguments += ["--remove-label", name]
+        self._call(arguments, None, write=True)
+
+    def add_manual_label(self, number: int) -> None:
+        self._call(
+            ["label", "create", MANUAL_LABEL, "--color", MANUAL_LABEL_COLOR, "--force"], None, write=True
+        )
+        self._call(["pr", "edit", str(number), "--add-label", MANUAL_LABEL], None, write=True)
+
     def find_issue(self, key: str) -> Issue | None:
         slug = self._token.identity().slug
         answer = self._json(
@@ -260,8 +297,20 @@ class GitHubGhApi:
         )
 
     def open_pulls(self) -> tuple[OpenPull, ...]:
-        answer = self._json(["pr", "list", "--state", "open", "--json", "number,headRefName,headRefOid"])
-        return tuple(OpenPull(_integer(entry, "number"), _text(entry, "headRefName")) for entry in answer)
+        fields = "number,headRefName,baseRefName,labels,author,isCrossRepository"
+        answer = self._json(["pr", "list", "--state", "open", "--limit", "100", "--json", fields])
+        # `gh pr list` names an App `app/<slug>`, where a comment's author is the bare slug.
+        factory = f"app/{self._token.identity().slug}"
+        return tuple(
+            OpenPull(
+                _integer(entry, "number"),
+                _text(entry, "headRefName"),
+                _text(entry, "baseRefName"),
+                tuple(_text(label, "name") for label in entry.get("labels", [])),
+                _login(entry) == factory and entry.get("isCrossRepository") is False,
+            )
+            for entry in answer
+        )
 
     def main_sha(self, main_branch: MainBranch) -> str:
         # A `/` in the branch name would split the path, so it is quoted with the rest of the name.

@@ -226,12 +226,15 @@ Read the grade with `celestia records tail --record grades --story-id <story_id>
 `grade`, `failed_checks` and `risk_flags`, and every flag names its `path`.
 
 - `gold`: the PR is safe to merge alone. No fix list and no reply. See `## Merge a Gold PR`.
-- `silver`: the PR waits for the User. The runner posts one PR comment that names the grade, every
-  `risk_flags` entry with its path, and the code each flag is about quoted from the graded diff, and it
-  opens one `silver-review` Escalation. Park the Story, then follow `## Wait for the User's review`.
+- `silver`: the PR waits for the User. The runner opens one `silver-review` Escalation as one comment on
+  the PR. It names every `risk_flags` entry with its path and quotes the code each flag is about from the
+  graded diff. Park the Story, then follow `## Wait for the User's review`.
 - `bronze`: the PR goes back to the Lab. Write one fix list with `celestia handover write` `--scope story`
   `--story-id <story_id>` that names `failed_checks` and every flag, then claim the Story with
   `celestia run set` `to: claimed` `--lab-id <lab_id>` `--pr <pr>`. That claim spends one Review Cycle.
+
+The runner shows the last grade as a label on the PR: `gold`, `silver` or `bronze`. Never set that label
+yourself.
 
 A grade is a fact at a SHA and is never rewritten. A second `grade` at the same SHA answers the stored
 `grade.pr` and writes nothing.
@@ -263,9 +266,9 @@ SHA are in.
 
 ## Wait for the User's review
 
-A Silver PR waits for the User. The runner posted one PR comment that names the grade, every
-`risk_flags` entry and the code each flag is about, and it opened one `silver-review` Escalation. Park the
-Story and keep the Lab working:
+A Silver PR waits for the User. The runner opened one `silver-review` Escalation as one comment on the PR,
+with every `risk_flags` entry and the code each flag is about. A new grade at a new SHA edits that comment
+while the User has not answered. Ask nothing more yourself. Park the Story and keep the Lab working:
 
 1. Run `celestia run set` with `to: parked`, a `--reason` that names the Escalation, and `--pr <pr>`. The
    move from `grading` spends no Review Cycle.
@@ -283,7 +286,7 @@ its `ref` is the PR link. Then act on them:
   `celestia run set` `to: claimed`, the same `--lab-id` and `--pr <pr>`. That claim spends no Review
   Cycle.
 - **The User answers with a number alone.** `1` approves. `2` asks for changes but names none: ask on the PR
-  what to change, with one `celestia comment`, and wait for the answer.
+  what to change, with one `celestia comment` with `question: true`, and wait for the answer.
 - **The User asks a question.** Answer it at PR level with one `celestia comment`: `target` `pr`, `number`
   `<pr>`, no `in_reply_to`, and one `request_id` for the first exchange and a new one for each later
   exchange.
@@ -555,16 +558,24 @@ Before an Escalation about a PR, read its state: `gh pr view <n> --json state,me
 User to act on a PR that is merged or closed.
 
 Run `celestia escalation open` with `escalation_kind` `decision` for a choice, or `rescue` when the work is
-stuck. The runner opens one GitHub issue assigned to the User, label `factory:escalation`, with a default
-and a deadline (24 h unless you give `deadline_hours`).
+stuck. Every question has a default and a deadline (24 h unless you give `deadline_hours`). Its place
+depends on `pr`:
 
-The runner draws the issue from these fields. Write each one as `## Write to the User` says:
+- **The question is about an open PR:** always name `pr`. The runner writes the question as one comment on
+  that PR and assigns the PR to the User. The User answers there. The runner opens no issue.
+- **The question is about no PR:** leave `pr` out. The runner opens one GitHub issue assigned to the User,
+  label `factory:escalation`.
+
+One PR holds one open question. `CF101` that names another open question means the User still has to answer
+that one: wait for its answer, then ask yours. Never post the question again as a comment.
+
+The runner draws the question from these fields. Write each one as `## Write to the User` says:
 
 - `work`: what the Factory was doing and why, for a reader who starts from zero.
 - `context`: the problem, with the code quoted inline when the question is about code.
 - `steps`: 2 to 6 short labels of the steps of this work, and `current_step`: the number of the step where
   it stopped, from 1. The runner draws the picture.
-- `question`: the one question. It is also the issue title.
+- `question`: the one question. On an issue it is also the title.
 - `options`: at least two replies, and `option_effects`: what happens after each one, in the same order.
 - `recommended_option`: the number of the reply you recommend, from 1, and `recommendation`: the reason.
 - `default`: what happens with no answer. Mark it `default_safe: true` only when the Factory can go on

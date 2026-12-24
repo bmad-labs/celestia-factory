@@ -48,7 +48,7 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 300,
-                "description": "One plain question; it is also the issue title"
+                "description": "One plain question; on an issue it is also the title"
               },
               "context": {
                 "$ref": "../../06-data-modeling/_common.schema.json#/$defs/text",

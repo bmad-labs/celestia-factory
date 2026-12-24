@@ -83,7 +83,7 @@ The goal is not speed for its own sake. The goal is a product that matches the B
 - **Help Request** — An Agent's request for help inside the Factory: what is blocked, what it tried, where it looked, options, recommendation, status. It moves up the help ladder (FR-34).
 - **Escalation** — A structured question to the User: plain-words question, context, options, recommendation, default, deadline. The last step of the help ladder.
 - **Login Session** — One pending `claude auth login` run: its authorize URL, its start time and its deadline. The User alone completes it.
-- **Inbox** — The set of open Escalations and Release reports, delivered as GitHub issues assigned to the User.
+- **Inbox** — The set of open Escalations and Release reports, each assigned to the User on GitHub. An Escalation about a PR is a comment on that PR; every other item is a GitHub issue.
 - **Decision Record** — A recorded answer from the User: the User's words (for example "yes"), where the User said them, and the Agent that recorded them. The only thing that counts as User approval (FR-18).
 - **Proposal** — An Operations Director PR that changes Factory rules, Agent Profiles or skills.
 - **Blueprint Change PR** — A PR from the PO Agent or Architect Agent that changes the Blueprint. Only the User merges it.
@@ -291,7 +291,8 @@ After the Review Lead review, and before any merge, the Factory gives each PR a 
   - it weakens or removes an existing test, or loosens a check in the Quality Contract (NFR-5).
 - **Not risk flags (still Gold):** a compatible dependency upgrade; adding a dependency the Blueprint plans; a minor, safe schema or API change (additive and backward-compatible, no data loss).
 - **Bronze — not mergeable.** Any check fails. The PR goes back to the Lab; this counts as a Review Cycle (FR-11).
-- For a Silver PR, the Delivery Manager asks the User for a review on the PR. The request follows FR-20: the grade, the risk flags, and the code each flag is about, quoted inline. The User approves (the PR merges) or comments (handled like Review Lead comments, FR-10).
+- For a Silver PR, the Delivery Manager asks the User for a review on the PR. The request is one comment on that PR (FR-17) and follows FR-20: what to check, why, and the code each risk flag is about, quoted inline. The User approves (the PR merges) or comments (handled like Review Lead comments, FR-10).
+- The PR shows its last grade as one label: `gold`, `silver` or `bronze`.
 - The checks and risk flags are written as yes/no rules, so the same PR always gets the same grade.
 
 #### FR-32: Readiness grade after every merge
@@ -351,7 +352,9 @@ When an Agent needs help, it follows the Factory's hierarchy, one step at a time
 - Diagram: `.ai-aftifacts/planning-artifacts/intent/ai-software-factory/diagrams/escalation-model.svg`.
 
 #### FR-17: Structured Escalations in one Inbox
-Each Escalation is a GitHub issue assigned to the User with: a plain-words question, short context, options, a recommendation, a default, whether the default is safe, and a deadline.
+Each Escalation reaches the User on GitHub with: a plain-words question, short context, options, a recommendation, a default, whether the default is safe, and a deadline.
+- An Escalation about a PR is one comment on that PR, and the PR is assigned to the User. The User answers there. An Escalation about no PR is a GitHub issue assigned to the User.
+- One PR or issue holds one open question. While the User has not answered, the Factory edits the question; after an answer, a new question is a new comment.
 - The User is notified only when a decision or a rescue is needed. No daily limit. Status updates never notify the User.
 - The deadline is 24 hours unless the Escalation says otherwise.
 - After the deadline, the Factory uses the default only if the Escalation marks it as safe; otherwise the Story waits.
@@ -365,7 +368,7 @@ Only a Decision Record counts as approval. The User may simply say "yes", on Git
 
 #### FR-19: Transparent Channels
 Every Agent-to-Agent conversation is written to a Channel file, a PR thread or a GitHub issue.
-- Decisions about a PR go in that PR. A GitHub issue is opened per Story, per Escalation, per problem the User finds in a Release, and per decision that must last beyond one PR.
+- Decisions about a PR go in that PR. A question to the User about a PR is a comment on that PR. A GitHub issue is opened per Story, per Escalation about no PR, per problem the User finds in a Release, and per decision that must last beyond one PR.
 - Channel files are written only through the Factory's channel scripts (create a Channel, add a member, append a message). Claude Code hooks check every write: the Agent must be a member allowed to write, and the write may only append.
 - Each Channel entry has sender, receiver, time, topic and status. A simple message is written in the entry itself. An entry that is about a file links to it instead of pasting the file's content.
 

@@ -1,0 +1,54 @@
+--- block 0
+--- block 1
+  0s: not yet
+  5s: not yet
+  10s: not yet
+  15s: not yet
+  20s: not yet
+  25s: not yet
+  30s: not yet
+  35s: not yet
+  40s: not yet
+  45s: not yet
+  50s: not yet
+  55s: not yet
+  60s: not yet
+met after 65s (attempt 14): grep -q "63", "--add-label", "Manual" /Users/admin/celestia-factory/tests/uat/run/2026-12-24-02/evidence/gh-calls.jsonl
+{"61": ["silver", "Manual"], "62": ["Manual"], "63": ["Manual"]}
+--- block 2
+  0s: not yet
+  5s: not yet
+  10s: not yet
+  15s: not yet
+  20s: not yet
+  25s: not yet
+  30s: not yet
+  35s: not yet
+  40s: not yet
+  45s: not yet
+  50s: not yet
+  55s: not yet
+  61s: not yet
+  66s: not yet
+  71s: not yet
+  76s: not yet
+  81s: not yet
+  86s: not yet
+  91s: not yet
+  96s: not yet
+  101s: not yet
+  106s: not yet
+  111s: not yet
+  116s: not yet
+  121s: not yet
+met after 126s (attempt 26): sh -c test "$(grep -c "\"--limit\", \"100\"" "$1")" -ge "$2" _ /Users/admin/celestia-factory/tests/uat/run/2026-12-24-02/evidence/gh-calls.jsonl 4
+lists 2 then 4
+3
+ 
+=== checks
+**Then** the three PRs for the User hold `Manual`, PR 61 keeps `silver`, and PRs 64 and 65 hold no label (veri
+   -> {"61": ["silver", "Manual"], "62": ["Manual"], "63": ["Manual"]}
+   expect ['{"61": ["silver", "Manual"], "62": ["Manual"], "63": ["Manual"]}']
+**Then** no PR got a second write (verify: `cat "$RUN_DIR/evidence/tc-pq03-writes.txt"` prints `3`)  
+   -> 3
+   expect ['3']

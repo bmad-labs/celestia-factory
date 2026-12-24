@@ -1,0 +1,26 @@
+--- block 0
+--- block 1
+--- block 2
+ 
+=== checks
+**Then** the PR holds the label `silver` alone (verify: `cat "$RUN_DIR/evidence/tc-pq02-first.txt"` prints `['
+   -> None
+   expect ["['silver']"]
+**Then** the grade is `gold` (verify: `python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]
+   -> Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(json.load(open(sys.argv[1]))["data"]["records"][0]["grade"])
+                           ~~~~~~~~~~~
+   expect ['gold']
+**And** the PR holds the label `gold` alone (verify: `cat "$RUN_DIR/evidence/tc-pq02-second.txt"` prints `['go
+   -> None
+   expect ["['gold']"]
+**Then** the grade still stands as `silver` (verify: `python3 -c 'import json,sys; print(json.load(open(sys.ar
+   -> Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(json.load(open(sys.argv[1]))["data"]["records"][0]["grade"])
+                           ~~~~~~~~~~~
+   expect ['silver']
+**And** the refusal was used and the old label stays (verify: `cat "$RUN_DIR/evidence/tc-pq02-third.txt"` prin
+   -> None 1
+   expect ["['gold'] 0"]

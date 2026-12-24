@@ -10,6 +10,8 @@ from celestia.modules.sessions.commands.wake_agent_command import WakeAgentComma
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX
+from celestia.shared.domain.constants.labels import MANUAL_LABEL
+from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.enums.escalation_kind import EscalationKind
@@ -31,7 +33,6 @@ from celestia.shared.domain.rules.github_watch import (
     PO,
     USER_ISSUE,
     USER_REPLY,
-    USER_REVIEW,
     WATCH,
     cursor,
     inline_comment_item,
@@ -41,11 +42,14 @@ from celestia.shared.domain.rules.github_watch import (
     last_seen,
     main_cursor,
     main_moved,
+    message_request_ids,
     new_comments,
     new_issues,
     new_reviews,
     plan_cursor,
     plan_reply_item,
+    pr_reply_item,
+    pr_review_reply_item,
     reply_item,
     review_item,
     silver_comment_item,
@@ -54,6 +58,7 @@ from celestia.shared.domain.rules.github_watch import (
     watch_document,
     watch_snapshot,
 )
+from celestia.shared.domain.rules.github_writes import needs_manual_label
 from celestia.shared.domain.rules.inbox import RUNNER, inbox_log
 from celestia.shared.domain.rules.pr_grade import SILVER
 from celestia.shared.domain.rules.record_files import record_source
@@ -70,12 +75,14 @@ RUN_STATES = "runs/*/state.jsonl"
 # A permanent inline read fault is retried this many times before one health row and a process-wide skip.
 INLINE_RETRY_CAP = 3
 SHA_CHARS = 12
+# What `gh issue view <pr> --json state` answers for a PR that waits for no answer.
+ENDED_STATES = ("CLOSED", "MERGED")
 
 
 class WatchGitHubUseCase:
     """`loop`: each new message by the User becomes one `inbox.item` for the Agent that awaits it.
 
-    An Escalation's comment goes to its opener, a Plan PR's to the PO, and a waiting Silver PR's review or
+    An Escalation's answer goes to its opener, a Plan PR's to the PO, and a waiting Silver PR's review or
     comment to the DM. The cursor moves after the items are written: a loop that dies between its read and
     its write re-reads the same messages, and each item's request id returns the item it already wrote, so
     nothing is reported twice and nothing is skipped.
@@ -123,12 +130,14 @@ class WatchGitHubUseCase:
         # Before the read: a Silver Escalation whose PR merged or closed is answered already.
         self._close_merged_silver(now)
         read, failure = self._watch_escalations(stored, login, now, moved, items, openers)
-        silver_read = self._watch_silver(stored, login, now, silver, items, openers)
+        silver_prs = self._silver_prs()
+        pr_read, pr_failure = self._watch_pr_questions(stored, login, now, moved, silver_prs, items, openers)
+        silver_read = self._watch_silver(stored, login, now, silver_prs, silver, items, openers)
         plan_read, plan_failure = self._watch_plans(stored, login, now, plans, items, openers)
         issue_read, issue_failure, issue_cursor = self._watch_issues(stored, login, now, items, openers)
         main = self._main_sha(stored)
-        failure = failure or plan_failure or issue_failure
-        if failure is not None and read + silver_read + plan_read + issue_read == 0:
+        failure = failure or pr_failure or plan_failure or issue_failure
+        if failure is not None and read + pr_read + silver_read + plan_read + issue_read == 0:
             raise failure
         for opener, kind in openers.items():
             self._wake(opener, kind)
@@ -154,7 +163,7 @@ class WatchGitHubUseCase:
         items: list[Record],
         openers: dict[str, str],
     ) -> tuple[int, FactoryError | None]:
-        """Every watched Escalation's new User comments, then its state; the count of issues actually read.
+        """The new User comments of every Escalation issue, then its state; the count of issues actually read.
 
         The comments are read before the state, so an answer the User posts and then closes the issue on
         still reaches the inbox (AC 1). A closed issue then writes `escalation.closed` for its opener and
@@ -164,7 +173,7 @@ class WatchGitHubUseCase:
         read = 0
         failure: FactoryError | None = None
         for escalation in escalations_from(self._records.records(ESCALATION_LOG)):
-            if not escalation.is_watched:
+            if not escalation.is_watched or escalation.on_pr:
                 continue
             since = seen.get(escalation.issue)
             try:
@@ -207,13 +216,118 @@ class WatchGitHubUseCase:
                 moved.pop(escalation.issue, None)
         return read, failure
 
+    def _watch_pr_questions(
+        self,
+        stored: dict[str, Any] | None,
+        login: str,
+        now: datetime,
+        moved: dict[int, datetime],
+        silver_prs: tuple[int, ...],
+        items: list[Record],
+        openers: dict[str, str],
+    ) -> tuple[int, FactoryError | None]:
+        """The User's new comments and reviews on every PR that holds an Escalation, then the PR's state.
+
+        Each Agent whose question waits gets a message once; with none waiting, the last one that asked does.
+        A PR has a history, so an Agent hears nothing from before its own first question there. Its closed
+        questions count for that time: the User may answer a Silver question just before a new grade
+        replaces it. `_watch_silver` owns
+        the Delivery Manager's half of a parked Silver PR. The messages are read before the state, so an
+        answer reaches the inbox even when the User then merges the PR, which ends its questions.
+        """
+        questions: dict[int, list[Escalation]] = {}
+        first_asked: dict[tuple[int, str], datetime] = {}
+        for escalation in escalations_from(self._records.records(ESCALATION_LOG)):
+            if not escalation.on_pr:
+                continue
+            asker = (escalation.issue, reply_target(escalation.opener, escalation.request_id))
+            first_asked[asker] = min(escalation.opened_at, first_asked.get(asker, escalation.opened_at))
+            if escalation.is_watched:
+                questions.setdefault(escalation.issue, []).append(escalation)
+        seen = cursor(stored)
+        read = 0
+        failure: FactoryError | None = None
+        for pr, asked in questions.items():
+            waiting = [escalation for escalation in asked if escalation.is_open] or asked[-1:]
+            readers = {reply_target(escalation.opener, escalation.request_id) for escalation in waiting}
+            since = seen.get(pr) or min(first_asked[pr, reader] for reader in readers)
+            moved[pr] = since
+            elsewhere = {DM} & readers if pr in silver_prs else set()
+            try:
+                if readers - elsewhere:
+                    newest = self._report_pr_messages(
+                        pr,
+                        login,
+                        since,
+                        {reader: first_asked[pr, reader] for reader in readers - elsewhere},
+                        now,
+                        items,
+                        openers,
+                    )
+                    # The other half may still miss a message; the item's request id keeps a re-read quiet.
+                    moved[pr] = since if elsewhere else newest
+                state = self._github.issue_state(pr).upper()
+            except FactoryError as error:
+                logger.warning("the question on PR %d did not read: %s", pr, error.message)
+                failure = failure or error
+                continue
+            read += 1
+            if state not in ENDED_STATES:
+                continue
+            for escalation in asked:
+                self._records.append(
+                    ESCALATION_LOG,
+                    closed_record(
+                        escalation,
+                        escalation.opener,
+                        f"PR {pr} {state.lower()}",
+                        f"{escalation.opener}:escalation-closed:{escalation.id}:pr",
+                        now,
+                    ),
+                )
+            moved.pop(pr)
+        return read, failure
+
+    def _report_pr_messages(
+        self,
+        pr: int,
+        login: str,
+        since: datetime,
+        readers: dict[str, datetime],
+        now: datetime,
+        items: list[Record],
+        openers: dict[str, str],
+    ) -> datetime:
+        """Write each reader's `user-reply` for the new comments and reviews; the time of the newest one.
+
+        `readers` maps each Agent to the time of its first question on the PR.
+        """
+        comments = new_comments(self._github.pull_comments(pr), login, since)
+        reviews = new_reviews(self._github.pull_reviews(pr), login, since)
+        for reader, asked_at in sorted(readers.items()):
+            replies = [
+                *(
+                    pr_reply_item(pr, comment, reader, now)
+                    for comment in comments
+                    if comment.created_at >= asked_at
+                ),
+                *(
+                    pr_review_reply_item(pr, review, reader, now)
+                    for review in reviews
+                    if review.submitted_at >= asked_at
+                ),
+            ]
+            for item in replies:
+                self._report(reader, item, items, openers)
+        return silver_last_seen(comments, reviews, since)
+
     def _close_merged_silver(self, now: datetime) -> None:
         """Close the Silver Escalations of a PR that merged or closed since the last loop (AC 2).
 
         The merge path closes them itself; this pass is the backstop for a crash between the merge and
-        that write. Every issue of the PR's Silver records closes, an earlier superseded one included, so
-        the legacy #84/#89 shape leaves no open issue. A read that fails logs and leaves the record open,
-        so one unreadable PR stops nothing.
+        that write. A question on the PR closes its record only. Every issue of the PR's Silver records
+        closes, an earlier superseded one included, so the legacy #84/#89 shape leaves no open issue. A read
+        that fails logs and leaves the record open, so one unreadable PR stops nothing.
         """
         prs = {
             escalation.pr
@@ -238,7 +352,7 @@ class WatchGitHubUseCase:
                 continue
             closed_issues: set[int] = set()
             for escalation in silver_escalations(self._records.records(ESCALATION_LOG), pr):
-                if escalation.issue not in closed_issues:
+                if not escalation.on_pr and escalation.issue not in closed_issues:
                     try:
                         self._github.close_issue(escalation.issue)
                     except FactoryError as error:
@@ -265,6 +379,7 @@ class WatchGitHubUseCase:
         stored: dict[str, Any] | None,
         login: str,
         now: datetime,
+        silver_prs: tuple[int, ...],
         silver_moved: dict[int, datetime],
         items: list[Record],
         openers: dict[str, str],
@@ -278,7 +393,7 @@ class WatchGitHubUseCase:
         """
         waiting = silver_cursor(stored)
         read = 0
-        for pr in self._silver_prs():
+        for pr in silver_prs:
             since = waiting.get(pr)
             try:
                 comments = self._github.pull_comments(pr)
@@ -293,7 +408,7 @@ class WatchGitHubUseCase:
             fresh_comments = new_comments(comments, login, since)
             fresh_reviews = new_reviews(reviews, login, since)
             for comment in fresh_comments:
-                self._report_silver(silver_comment_item(pr, comment, now), items, openers)
+                self._report(DM, silver_comment_item(pr, comment, now), items, openers)
             inline = self._inline(pr, login, now)
             if inline is None:
                 # The inline read failed below its retry cap: write no review this pass and hold the
@@ -304,7 +419,7 @@ class WatchGitHubUseCase:
                 reported = list(fresh_reviews)
                 skipped = []
                 for review in fresh_reviews:
-                    self._report_silver(review_item(pr, review, now), items, openers)
+                    self._report(DM, review_item(pr, review, now), items, openers)
                 for comment in inline:
                     self._report_inline(pr, comment, now, items, openers)
             silver_moved[pr] = (
@@ -388,6 +503,7 @@ class WatchGitHubUseCase:
             logger.warning("the open pull requests did not read: %s", error.message)
             plan_moved.update(plans)
             return 0, error
+        self._label_manual(open_pulls)
         read = 0
         failure: FactoryError | None = None
         for pull in open_pulls:
@@ -422,6 +538,16 @@ class WatchGitHubUseCase:
             if error.error_code is not ErrorCode.STAGING_CONFLICT:
                 raise
             logger.warning("%s does not merge into staging: %s", self._main_branch, error.message)
+
+    def _label_manual(self, pulls: tuple[OpenPull, ...]) -> None:
+        """Mark each PR that only the User can merge; a refused label is tried again on the next loop."""
+        for pull in pulls:
+            if not needs_manual_label(pull, self._main_branch):
+                continue
+            try:
+                self._github.add_manual_label(pull.number)
+            except FactoryError as error:
+                logger.warning("PR %d did not get the label %s: %s", pull.number, MANUAL_LABEL, error.message)
 
     def _login(self) -> str | None:
         """The User's GitHub login; a config that does not load reports it and watches nothing."""
@@ -477,19 +603,22 @@ class WatchGitHubUseCase:
         written = self._records.append(inbox_log(PO), item)
         return written if written.id == item.id else None
 
-    def _report_silver(self, item: Record, items: list[Record], openers: dict[str, str]) -> None:
-        """Write the DM's `user-review` item; a retry that wrote nothing new rings nobody a second time.
+    def _report(self, reader: str, item: Record, items: list[Record], openers: dict[str, str]) -> None:
+        """Write the item of one message on a PR; a message the reader already has rings nobody again.
 
-        The guard is `_append_item`'s: an edited review body is no second answer, and the first item
-        stands.
+        The guard is `_append_item`'s: an edited body is no second answer, and the first item stands. It
+        also knows the message under its other kind, because a run that parks or leaves `parked` moves the
+        PR between `_watch_pr_questions` and `_watch_silver`.
         """
-        if self._records.find_by_request_id(inbox_log(DM), item.request_id) is not None:
-            return
-        written = self._records.append(inbox_log(DM), item)
+        log = inbox_log(reader)
+        for request_id in message_request_ids(item.request_id):
+            if self._records.find_by_request_id(log, request_id) is not None:
+                return
+        written = self._records.append(log, item)
         if written.id != item.id:
             return
         items.append(written)
-        openers[DM] = USER_REVIEW
+        openers[reader] = str(item.fields["item"])
 
     def _report_inline(
         self, pr: int, comment: IssueComment, now: datetime, items: list[Record], openers: dict[str, str]
@@ -498,7 +627,7 @@ class WatchGitHubUseCase:
         if not comment.body.strip():
             return
         item = inline_comment_item(pr, comment.id, comment.body, comment.url, now)
-        self._report_silver(item, items, openers)
+        self._report(DM, item, items, openers)
 
     def _inline(self, pr: int, login: str, now: datetime) -> tuple[IssueComment, ...] | None:
         """The PR's inline comments the User wrote since this watch first read the PR, or None on a fault.

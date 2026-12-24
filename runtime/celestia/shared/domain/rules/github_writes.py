@@ -6,8 +6,10 @@ looks for it on GitHub before it writes and returns the object it finds (AD-16).
 """
 
 import hashlib
+import logging
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
+from datetime import datetime
 from pathlib import Path
 
 from celestia.shared.domain.apis.github_api import GitHubApi
@@ -16,11 +18,16 @@ from celestia.shared.domain.constants.branches import (
     RETRO_BRANCH_PREFIX,
     SETUP_BRANCH_PREFIX,
 )
+from celestia.shared.domain.constants.labels import MANUAL_LABEL
+from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.escalation import RUNNER
 from celestia.shared.domain.rules.role_title import ROLE_TITLES
-from celestia.shared.domain.types.github_objects import Comment
+from celestia.shared.domain.types.github_objects import Comment, IssueComment, OpenPull
 from celestia.shared.domain.types.main_branch import MainBranch
+
+logger = logging.getLogger(__name__)
 
 # AD-23: the PR kind picks the base, and never the Agent. Wiki publish is the runner's and not here.
 PR_BASES: dict[str, str] = {
@@ -49,7 +56,19 @@ BRANCH_PREFIXES: dict[Role, tuple[str, ...]] = {
 ASSIGN_USER_ROLES = frozenset({Role.DELIVERY_MANAGER, Role.REVIEW_LEAD, Role.OPERATIONS_DIRECTOR})
 _STORY_WORKTREE = "story-"
 _KEY_DIGEST = 12
+_QUESTION_MARKER = re.compile(r"<!-- factory-agent=[^;]+; question=true(?P<keys>(?:; key=[^;\s]+)+) -->\s*\Z")
+_BOT_SUFFIX = "[bot]"
 _OBJECT_URL = re.compile(r"^https://github\.com/[^/]+/[^/]+/(?:issues|pull)/(\d+)(?:[/#?].*)?$")
+
+
+class QuestionOpen(Exception):
+    """A second question on a PR whose first one still waits for the User; the caller answers `CF101`."""
+
+    def __init__(self, number: int, escalation: Escalation) -> None:
+        super().__init__(
+            f"PR {number} already asks the User one question, and it has no answer yet: "
+            f"“{escalation.question}” (Escalation {escalation.id}); wait for that answer, then ask"
+        )
 
 
 def agent_header(display_name: str, role: Role) -> str:
@@ -60,6 +79,12 @@ def agent_header(display_name: str, role: Role) -> str:
 def agent_marker(agent_id: str, key: str) -> str:
     """The last line of every Agent body: the hidden marker with the fixed id and the key (AD-16)."""
     return f"<!-- factory-agent={agent_id}; key={key} -->"
+
+
+def question_marker(agent_id: str, keys: Sequence[str]) -> str:
+    """The marker of a question to the User; it keeps the key of every request the comment ever answered."""
+    named = "".join(f"; key={key}" for key in keys)
+    return f"<!-- factory-agent={agent_id}; question=true{named} -->"
 
 
 def body_for(text: str, display_name: str, role: Role, agent_id: str, key: str) -> str:
@@ -91,6 +116,112 @@ def comment_once(
     return github.comment(number, body, in_reply_to)
 
 
+def ask_once(
+    github: GitHubApi,
+    number: int,
+    target: str,
+    text: str,
+    display_name: str,
+    role: Role,
+    agent_id: str,
+    request_id: str,
+    user_login: str,
+    escalations: Iterable[Escalation],
+) -> Comment:
+    """The one open question comment of a PR or issue: edited while the User has not answered, else a new one.
+
+    A request id the place already holds answers its comment and writes nothing, so a late retry never puts
+    older words back. An Agent is refused (`QuestionOpen`) while the question of any open Escalation on the PR
+    has no word from the User since it was posted. The User's word decides and not the record: an answer that
+    asks for changes to a Silver PR writes no record. The runner is never refused, since that would block the
+    grade: it asks in a comment of its own. A question on a PR assigns the PR to the User
+    first, which is what sends the GitHub notice.
+    """
+    key = outside_action_key("comment", f"{target}-{number}", request_id)
+    comments = github.issue_comments(number)
+    written = next((comment for comment in comments if key in comment.body), None)
+    if written is not None:
+        return Comment(written.id, written.url)
+    waiting = _waiting_escalations(escalations, number, agent_id)
+    asked = _question_comments(comments, github.bot_login())
+    if agent_id == RUNNER:
+        asked = [comment for comment in asked if _holder(comment, waiting) is None]
+    last_word = _last_user_word(github, number, target, user_login, comments) if asked else None
+    unanswered = [comment for comment in asked if last_word is None or last_word < comment.created_at]
+    for comment in unanswered:
+        holder = _holder(comment, waiting)
+        if holder is not None:
+            raise QuestionOpen(number, holder)
+    replaced = unanswered[-1] if unanswered else None
+    if target == "pr":
+        _assign_user(github, number, user_login)
+    keys = [*(_question_keys(replaced) if replaced is not None else ()), key]
+    body = f"{agent_header(display_name, role)}\n\n{text}\n\n{question_marker(agent_id, keys)}"
+    if replaced is None:
+        return github.comment(number, body)
+    return github.edit_comment(replaced.id, body)
+
+
+def _waiting_escalations(
+    escalations: Iterable[Escalation], number: int, agent_id: str
+) -> dict[str, Escalation]:
+    """The comment key of each open question on the PR that this caller must leave as it is.
+
+    The runner replaces its own Silver question, because the new grade supersedes it.
+    """
+    return {
+        outside_action_key("comment", f"pr-{number}", escalation.request_id): escalation
+        for escalation in escalations
+        if escalation.on_pr
+        and escalation.pr == number
+        and escalation.is_open
+        and not (agent_id == RUNNER and escalation.opener == RUNNER)
+    }
+
+
+def _holder(comment: IssueComment, waiting: dict[str, Escalation]) -> Escalation | None:
+    """The open Escalation whose question this comment shows, or None."""
+    return next((waiting[key] for key in _question_keys(comment) if key in waiting), None)
+
+
+def _question_comments(comments: Iterable[IssueComment], bot_login: str) -> list[IssueComment]:
+    """The Factory's question comments, oldest first; a marker another account pasted does not count.
+
+    `gh` names the App without the `[bot]` ending that the REST API adds.
+    """
+    ours = bot_login.removesuffix(_BOT_SUFFIX)
+    return [
+        comment
+        for comment in comments
+        if comment.author.removesuffix(_BOT_SUFFIX) == ours and _question_keys(comment)
+    ]
+
+
+def _question_keys(comment: IssueComment) -> tuple[str, ...]:
+    """The request keys a question comment carries; empty for a comment that asks nothing."""
+    match = _QUESTION_MARKER.search(comment.body)
+    return tuple(match["keys"].split("; key=")[1:]) if match is not None else ()
+
+
+def _last_user_word(
+    github: GitHubApi, number: int, target: str, user_login: str, comments: Iterable[IssueComment]
+) -> datetime | None:
+    """When the User last wrote on the place; a PR review counts too. None when the User never did."""
+    user = user_login.casefold()
+    times = [comment.created_at for comment in comments if comment.author.casefold() == user]
+    if target == "pr":
+        reviews = github.pull_reviews(number)
+        times += [review.submitted_at for review in reviews if review.author.casefold() == user]
+    return max(times, default=None)
+
+
+def _assign_user(github: GitHubApi, number: int, user_login: str) -> None:
+    try:
+        github.assign(number, user_login)
+    except Exception as error:  # noqa: BLE001 -- the assignment is a notice; the question still goes out
+        logger.warning("PR %d was not assigned to the User: %r", number, error)
+
+
 def display_name_of(agent_id: str, sessions: Iterable[Session]) -> str:
     """The Agent's display name from its registry entry: the name its launch and its tmux window carry."""
     return next((session.display_name for session in sessions if session.agent_id == agent_id), agent_id)
@@ -111,6 +242,21 @@ def pr_base(kind: str, main_branch: MainBranch) -> str:
     if kind in MAIN_PR_KINDS:
         return main_branch.name
     return PR_BASES[kind]
+
+
+def needs_manual_label(pull: OpenPull, main_branch: MainBranch) -> bool:
+    """True for a Factory PR that only the User can merge and that does not say so yet.
+
+    GitHub compares label names without case, so a repository's own `manual` label counts.
+    """
+    kind, separator, _ = pull.branch.partition("/")
+    return (
+        pull.by_factory
+        and bool(separator)
+        and kind in MAIN_PR_KINDS
+        and pull.base == main_branch.name
+        and MANUAL_LABEL.casefold() not in (label.casefold() for label in pull.labels)
+    )
 
 
 def issue_or_pr_number(url: str) -> int | None:

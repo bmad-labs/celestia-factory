@@ -1,0 +1,2 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"escalation_id": "01a2a6f9-5ebc-7694-bfe5-af9ad92f6244", "issue": 55, "url": "https://github.com/acme/uat37/pull/55", "deadline": "2026-12-25T07:34:49Z"}}
+exit=0

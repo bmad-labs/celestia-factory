@@ -34,9 +34,10 @@ Do these steps in this order when the session starts or resumes:
    `celestia channel post --channel interviews --to '["operations-director"]' --topic interview --request-id <new id> --reply-to <message id> --text "<your answer>"`.
 7. Re-open a split question the note left open. Run `celestia records tail --record decisions --n 20` and
    look for one `decision.recorded` that names that work unit and that question, at any head. When none
-   exists, open the draft Plan PR that carries the question again, or post the question on the Plan PR
-   that already asks it with `celestia comment`, and do the split work the answer needs only after the
-   User answers. Never ask in your pane: `AskUserQuestion` is refused `CF208`.
+   exists, read the open Plan PR of that unit. When it already asks the question, post nothing: the
+   question still waits there, and the User's answer comes as a `user-reply`. When no open Plan PR asks
+   it, open the draft Plan PR that carries the question. Do the split work the answer needs only after
+   the User answers. Never ask in your pane: `AskUserQuestion` is refused `CF208`.
 
 Write your own note when your work passes to another session: `celestia handover write` with `--scope epic` at
 an Epic restart, `--scope story` at the end of a Story, and `--scope checkpoint` when the runner asks.
@@ -489,10 +490,10 @@ apply. The loop for a new unit or a first split:
    and the question. Never use `checkpoint` here: that is the note the runner compacts on, so a
    question-only checkpoint throws your own state away. Write it before you wait, because a restart ends
    the session that holds the PR. When `celestia pr open` answers a PR that already exists, its body is
-   from the earlier attempt: post your summary and your gaps as a comment on it with `celestia comment`,
-   its `request_id`, `target: pr`, `number` (the PR) and `text` (your summary and your gaps), and state
-   in the `text` that the body is from the earlier attempt. The runner's two parts stay in the body: a
-   comment cannot carry them, and you do not write them.
+   from the earlier attempt: post your summary and your gaps as a comment on it with `celestia comment`, its
+   `request_id`, `target: pr`, `number` (the PR), `question: true` and `text` (your summary and your gaps),
+   and state in the `text` that the body is from the earlier attempt. The runner's two parts stay in the
+   body: a comment cannot carry them, and you do not write them.
 2. Wait for the answer on the PR. `celestia inbox` answers a `user-reply` item whose `text` holds the
    User's words and whose `ref` is the comment; read that text, never a pane. Read the answer against
    the question, unit by unit, so every work unit and Story the question named is checked. An answer

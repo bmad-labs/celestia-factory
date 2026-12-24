@@ -1,15 +1,22 @@
+from datetime import UTC, datetime
+from types import SimpleNamespace
+
 import pytest
 
+from celestia.modules.delivery.usecases.fakes import FakeRecords
 from celestia.modules.github_writes.models.requests.post_comment_request import PostCommentRequest
-from celestia.modules.github_writes.usecases.fakes import COMMENT, FakeGitHub, FakeSessions
+from celestia.modules.github_writes.usecases.fakes import COMMENT, FakeConfig, FakeGitHub, FakeSessions
 from celestia.modules.github_writes.usecases.post_comment_usecase import PostCommentUseCase
 from celestia.shared.domain.entities.fakes import make_session
+from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.github_writes import outside_action_key, question_marker
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.github_objects import Comment as CommentObject
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
+NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 DM = Caller("delivery-manager", Role.DELIVERY_MANAGER, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 PARAMS = {
     "request_id": "delivery-manager:comment:42:1001",
@@ -19,11 +26,11 @@ PARAMS = {
 }
 
 
-def _target(github):
+def _target(github, records=None):
     sessions = FakeSessions(
         (make_session("delivery-manager", Role.DELIVERY_MANAGER, "sid", 4321, display_name="Domain Keeper"),)
     )
-    return PostCommentUseCase(github, sessions)
+    return PostCommentUseCase(github, sessions, records or FakeRecords(), FakeConfig())
 
 
 def _request(caller=DM, **changes):
@@ -152,3 +159,73 @@ def test_should_post_twice_when_two_review_lead_answers_use_distinct_exchange_id
     assert [in_reply_to for _, _, in_reply_to in github.commented] == [1001, 1001]
     keys = [key for _, _, key, _ in github.lookups]
     assert keys[0] != keys[1]
+
+
+def test_should_edit_the_same_comment_when_an_agent_repeats_a_question_without_an_answer():
+    # Arrange
+    github = FakeGitHub()
+    target = _target(github)
+    target.execute(_request(question=True))
+
+    # Act
+    target.execute(_request(question=True, request_id="delivery-manager:comment:42:again", text="Again?"))
+
+    # Assert
+    assert (len(github.commented), len(github.edited)) == (1, 1)
+    assert "Again?" in github.issue_comments(42)[0].body
+    assert github.assigned[-1] == (42, "phanes")
+
+
+def test_should_write_nothing_when_one_question_request_is_retried():
+    # Arrange
+    github = FakeGitHub()
+    target = _target(github)
+    target.execute(_request(question=True))
+
+    # Act
+    target.execute(_request(question=True))
+
+    # Assert
+    assert (len(github.commented), github.edited, len(github.assigned)) == (1, [], 1)
+
+
+def test_should_refuse_cf101_when_a_question_names_a_review_thread():
+    # Arrange
+    target = PostCommentRequest
+
+    # Act
+    act = lambda: target.from_params({**PARAMS, "question": True, "in_reply_to": 1001}, DM)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+
+
+def test_should_refuse_cf101_when_a_question_would_replace_an_open_escalation():
+    # Arrange
+    github = FakeGitHub()
+    fields = {
+        "issue": 42,
+        "pr": 42,
+        "escalation_kind": "rescue",
+        "question": "Which rule is right?",
+        "context": "Two rules.",
+        "options": ["A", "B"],
+        "recommendation": "A",
+        "default": "Wait",
+    }
+    opened = Record.create("review-lead", "escalation.opened", "rl:escalation:1", fields, NOW)
+    key = outside_action_key("comment", "pr-42", "rl:escalation:1")
+    github.write(42, f"Which rule is right?\n\n{question_marker('review-lead', (key,))}")
+    target = _target(github, SimpleNamespace(records=lambda path: [opened]))
+
+    # Act
+    act = lambda: target.execute(_request(question=True))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert "Which rule is right?" in raised.value.message
+    assert github.commented == []

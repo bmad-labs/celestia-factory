@@ -32,7 +32,9 @@ Files:
 | `fake-gh.py` | the stateful `gh` stand-in for `acme/uat37`; it logs every call and answers `api repos/acme/uat37/commits/main` from `main_sha` |
 | `write-session.py` | registers one shell as a session on the deployed SHA: `write-session.py <agent_id> <role> <display_name> [<story_id>]` with `SESSION_PID` in the environment; pass `<story_id>` for a Dev Agent session, which the read hook needs. `SESSION_ID` names the session id, for a case that adopts the id a dispatch launched; without it the id is derived from the agent id |
 | `claude-stand-in.py` | answers `--version` and `agents --json` from the scratch registry; a launch records its `argv` in `registry/claude-argv.jsonl` and sleeps, so the pane stays alive and a case can read the prompt |
+| `seed-silver.sh` | puts one commit on the Story branch of PR 51 and seeds the run, the Holdout result, the verdict and the CI answer a grade at that commit reads |
 | `start-harness.sh`, `stop-harness.sh` | the lifecycle above |
 
 No real GitHub, keychain, product repo or tmux server is touched. The App token is a stand-in in the scratch
-runtime copy (`uat-token-N`).
+runtime copy (`uat-token-N`). The launchd reload is a stand-in too: the runner keeps its first process, because a
+launchd process would not see the stand-in `gh`.

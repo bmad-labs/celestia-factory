@@ -1,0 +1,52 @@
+--- block 0
+seeded fa7ee263729dd8448ee45e5ccbb7402234424bd0
+--- block 1
+{"status": "refused", "code": "CF207", "message": "This process is not inside a session the Factory runner started"}
+comments 0
+assignees []
+labels []
+issues 0
+--- block 2
+{"status": "refused", "code": "CF207", "message": "This process is not inside a session the Factory runner started"}
+comments 0
+ 
+=== checks
+**Then** the runner deployed (verify: `grep -c 'deployed_exit=0' "$RUN_DIR/evidence/tc-5801-harness.txt"` prin
+   -> 1
+   expect ['1']
+**And** the PR holds no comment yet (verify: `python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1
+   -> 0
+   expect ['0']
+**Then** the grade is `silver` (verify: `python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data
+   -> Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys; print(json.load(open(sys.argv[1]))["data"]["records"][0]["grade"])
+                           ~~~~~~~~~~~
+   expect ['silver']
+**And** the PR holds exactly one comment (verify: `grep -c '^comments 1$' "$RUN_DIR/evidence/tc-5801-comments.
+   -> 0
+   expect ['1']
+**And** the comment asks the question and does not name the grade (verify: `grep -c 'May the Factory merge pul
+   -> 0
+   -> 0
+   expect ['1', '0']
+**And** the PR is assigned to the User, holds only the label `silver`, and no issue opened (verify: `grep -c "
+   -> 0
+   -> 0
+   -> 1
+   expect ['1']
+**And** one numbered line names the path and says in plain words why it needs a look (verify: `grep -c '^1\. .
+   -> 0
+   expect ['1']
+**And** the added line is quoted inside a diff fence (verify: `grep -c '^+LOCKED = True$' "$RUN_DIR/evidence/t
+   -> 0
+   expect ['1']
+**And** the comment carries the AD-16 marker and its key (verify: `grep -c 'factory-agent=runner; question=tru
+   -> 0
+   expect ['1']
+**Then** the second request is accepted (verify: `python3 -c 'import json,sys; print(json.load(open(sys.argv[1
+   -> refused
+   expect ['ok']
+**And** the PR still holds one comment (verify: `cat "$RUN_DIR/evidence/tc-5801-comments-again.txt"` prints `c
+   -> comments 0
+   expect ['comments 1']

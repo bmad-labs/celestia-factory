@@ -10,6 +10,8 @@ adds, and `item-edit`'s `--single-select-option-id`, the flag a `SINGLE_SELECT` 
 Story 5.3 adds the review calls: `pulls/<n>/reviews` on `POST` and on `--paginate`, and a seeded
 `commits/<sha>/check-runs` answer from `$UAT_GH_STATE`'s `checks` map, because the verdict's `CF304` gate
 reads CI at the SHA. A scripted `failures` entry can answer the first review `POST` with `HTTP 422`.
+A question about a PR adds three calls: `pr edit` keeps the PR's labels and assignees in `pr_labels` and
+`pr_assignees`, `PATCH issues/comments/<id>` edits one comment, and `issue view` answers the state too.
 When `$UAT_BOARD_STATE` names `"app_can_write": false`, every `project` call is refused while
 `GH_TOKEN` is not `uat-board-pat`, with GitHub's own 403 message, as TC-3.6-02 asks.
 """
@@ -62,6 +64,8 @@ def main() -> int:
         ("check_runs", []),
         ("checks", {}),
         ("commit_pulls", {}),
+        ("pr_labels", {}),
+        ("pr_assignees", {}),
     ):
         state.setdefault(key, value)
     with open(LOG, "a", encoding="utf-8") as handle:
@@ -190,7 +194,7 @@ def _answer(state: dict, board: dict, arguments: list[str], body: str) -> str | 
         if "--head" in rest:
             head = flag(rest, "--head")
             return json.dumps([pr for pr in state["prs"] if pr["head"] == head])
-        return json.dumps(state["pulls"])
+        return json.dumps([_listed_pull(state, pull) for pull in state["pulls"]])
     if command == "pr" and rest[0] == "create":
         number = state.get("next_pr", 42)
         state["next_pr"] = number + 1
@@ -207,6 +211,8 @@ def _answer(state: dict, board: dict, arguments: list[str], body: str) -> str | 
         return f"https://github.com/{REPO}/pull/{number}"
     if command == "pr" and rest[0] == "view":
         return json.dumps(_pull_view(state, int(rest[1])))
+    if command == "pr" and rest[0] == "edit":
+        return _pr_edit(state, rest)
     if command == "pr" and rest[0] == "merge":
         state["merges"].append({"number": int(rest[1]), "argv": rest})
         answer = _pull_view(state, int(rest[1]))
@@ -259,7 +265,9 @@ def _answer(state: dict, board: dict, arguments: list[str], body: str) -> str | 
         )
         return url
     if command == "issue" and rest[0] == "view":
-        return json.dumps({"comments": state["comments"].get(str(rest[1]), [])})
+        is_pr = int(rest[1]) == int((state.get("pr") or {}).get("number", -1))
+        issue_state = _pull_view(state, int(rest[1]))["state"] if is_pr else "OPEN"
+        return json.dumps({"comments": state["comments"].get(str(rest[1]), []), "state": issue_state})
     if command == "issue" and rest[0] == "comment":
         comment_id = state.get("next_comment", 3001)
         state["next_comment"] = comment_id + 1
@@ -274,6 +282,8 @@ def _answer(state: dict, board: dict, arguments: list[str], body: str) -> str | 
             }
         )
         return url
+    if command == "api" and "/issues/comments/" in rest[0] and flag(rest, "--method") == "PATCH":
+        return _comment_edit(state, int(rest[0].split("/")[-1]), json.loads(body)["body"])
     if command == "api" and rest[0] == f"repos/{REPO}/commits/main":
         return json.dumps({"sha": state.get("main_sha", "0" * 40)})
     if command == "api" and "/commits/" in rest[0] and rest[0].endswith("/pulls"):
@@ -303,6 +313,43 @@ def _answer(state: dict, board: dict, arguments: list[str], body: str) -> str | 
         return json.dumps(state["reviews"])
     sys.stderr.write(f"fake gh: unsupported command {arguments}\n")
     return None
+
+
+def _listed_pull(state: dict, pull: dict) -> dict:
+    """One entry of `gh pr list`: a seed names what it needs, and the labels follow `gh pr edit`."""
+    return {
+        "baseRefName": "staging",
+        "author": {"login": "app/celestia-factory", "is_bot": True},
+        "isCrossRepository": False,
+        **pull,
+        "labels": [{"name": name} for name in state["pr_labels"].get(str(pull["number"]), [])],
+    }
+
+
+def _pr_edit(state: dict, rest: list[str]) -> None:
+    """The labels and assignees of one PR after `gh pr edit`, one entry per name."""
+    for flag_name, key, keep in (
+        ("--add-label", "pr_labels", True),
+        ("--remove-label", "pr_labels", False),
+        ("--add-assignee", "pr_assignees", True),
+    ):
+        names = state[key].setdefault(rest[1], [])
+        for index, value in enumerate(rest):
+            if value != flag_name:
+                continue
+            name = rest[index + 1]
+            if keep and name not in names:
+                names.append(name)
+            if not keep and name in names:
+                names.remove(name)
+
+
+def _comment_edit(state: dict, comment_id: int, body: str) -> str:
+    comment = next(
+        entry for comments in state["comments"].values() for entry in comments if entry["id"] == comment_id
+    )
+    comment["body"] = body
+    return json.dumps({"id": comment_id, "html_url": comment["url"]})
 
 
 def _review_post(state: dict, rest: list[str], body: str) -> str:

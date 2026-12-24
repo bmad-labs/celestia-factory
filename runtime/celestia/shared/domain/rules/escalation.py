@@ -1,7 +1,7 @@
-"""One Escalation to the User: who may open it, what the issue says, and the records around it (FR-17, FR-20).
+"""One Escalation to the User: who may open it, what the question says, and the records around it (FR-17, FR-20).
 
 `help` writes it and `clocks` uses its safe default, so the decision and the record shapes live here,
-once. The rules stay pure: a caller opens the issue, appends the records and rings the opener.
+once. The rules stay pure: a caller asks on GitHub, appends the records and rings the opener.
 """
 
 from collections.abc import Mapping, Sequence
@@ -37,6 +37,9 @@ KEEP_PAUSED_OPTION = "Leave the Factory paused"
 OWNER_ESCALATION_KEY = "runner:obligation:owner:"
 # The outcome the watch writes when the User closed the issue by hand: the question ended unanswered.
 ISSUE_CLOSED = "issue closed on GitHub"
+# Where the User answers, in the words the question uses.
+ON_ISSUE = "issue"
+ON_PR = "pull request"
 # A GitHub issue title is read in the list, so the question is cut to one line the User sees whole.
 QUESTION_TITLE_LIMIT = 120
 ELLIPSIS = "…"
@@ -73,15 +76,18 @@ class EscalationAsk:
             return line
         return line[: QUESTION_TITLE_LIMIT - len(ELLIPSIS)].rstrip() + ELLIPSIS
 
-    def body(self, facts: Mapping[str, object] | None = None) -> str:
-        """The issue body in the shared layout; `facts` are the ids that go in `Technical details`."""
+    def body(self, facts: Mapping[str, object] | None = None, place: str = ON_ISSUE) -> str:
+        """The question in the shared layout; `facts` are the ids that go in `Technical details`.
+
+        `place` names what the question stands on, so the User knows where to answer.
+        """
         parts = []
         if self.work:
             parts += ["**What the Factory was doing**", closed_fence(self.work.strip())]
         parts += ["**The problem**", closed_fence(self.context.strip())]
         if self.steps and self.current_step:
             parts += ["**Where the work is now**", picture(self.steps, self.current_step)]
-        parts += ["**The question**", self.question, "**Your reply**", *self._replies()]
+        parts += ["**The question**", self.question, "**Your reply**", *self._replies(place)]
         parts += [self._recommendation_title(), self.recommendation]
         parts += ["**If you do not answer**", self._default_text()]
         parts.append(
@@ -89,11 +95,14 @@ class EscalationAsk:
         )
         return "\n\n".join(parts)
 
-    def _replies(self) -> list[str]:
+    def _replies(self, place: str) -> list[str]:
         if not self.option_effects:
             return ["\n".join(f"{number}. {option}" for number, option in enumerate(self.options, start=1))]
         return [
-            "Answer with a comment on this issue. The number is enough, unless the table asks you for more words.",
+            (
+                f"Answer with a comment on this {place}. The number is enough, unless the table asks you for "
+                "more words."
+            ),
             reply_table(self.options, self.option_effects, self.recommended_option),
         ]
 
@@ -201,6 +210,16 @@ def issue_url(repo: GitHubRepo, number: int) -> str:
     return f"https://github.com/{repo.owner}/{repo.name}/issues/{number}"
 
 
+def pull_url(repo: GitHubRepo, number: int) -> str:
+    """The pull request's page, for an Escalation that is a comment on it."""
+    return f"https://github.com/{repo.owner}/{repo.name}/pull/{number}"
+
+
+def place_url(repo: GitHubRepo, escalation: Escalation) -> str:
+    """The page the User answers on: the PR the question is about, else its issue."""
+    return (pull_url if escalation.on_pr else issue_url)(repo, escalation.issue)
+
+
 def ask_fields(ask: EscalationAsk, escalation_kind: str, links: Mapping[str, Any]) -> dict[str, Any]:
     """The `escalation.opened` fields the ask and its links carry, the issue aside."""
     fields: dict[str, Any] = {
@@ -234,7 +253,7 @@ def opened_record(
     escalation_kind: str,
     links: Mapping[str, Any],
 ) -> Record:
-    """`escalation.opened`, written after the issue exists (FR-17)."""
+    """`escalation.opened`, written after the issue or the PR comment exists (FR-17)."""
     fields = {"issue": issue, **ask_fields(ask, escalation_kind, links)}
     return Record.create(agent_id, OPENED, request_id, fields, now)
 
@@ -262,7 +281,7 @@ def answered_record(escalation: Escalation, decision_id: str, agent_id: str, now
 def closed_record(
     escalation: Escalation, opener: str, outcome: str, request_id: str, now: datetime
 ) -> Record:
-    """`escalation.closed`: the opener acted on the answer and closed the issue."""
+    """`escalation.closed`: the question ended, and `outcome` says how."""
     fields = {"escalation_id": escalation.id, "outcome": outcome}
     return Record.create(opener, CLOSED, request_id, fields, now)
 

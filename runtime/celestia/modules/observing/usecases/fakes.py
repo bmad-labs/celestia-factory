@@ -146,6 +146,8 @@ class FakeGitHub:
     pr_error: FactoryError | None = None
     pr_reads: list[int] = field(default_factory=list)
     closed: list[int] = field(default_factory=list)
+    label_error: FactoryError | None = None
+    manual_labels: list[int] = field(default_factory=list)
     asked: list[int] = field(default_factory=list)
     reviewed: list[int] = field(default_factory=list)
     issue_reads: list[str] = field(default_factory=list)
@@ -191,6 +193,11 @@ class FakeGitHub:
         if self.list_error is not None:
             raise self.list_error
         return self.pulls
+
+    def add_manual_label(self, number: int) -> None:
+        self.manual_labels.append(number)
+        if self.label_error is not None:
+            raise self.label_error
 
     def user_issues(self, login: str) -> tuple[UserIssue, ...]:
         self.issue_reads.append(login)
