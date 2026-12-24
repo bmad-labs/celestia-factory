@@ -653,13 +653,13 @@ The Plan, Retro and Blueprint Change paths in this table are the `factory.toml` 
 
 | Role | Model | Effort | Compact window |
 | --- | --- | --- | --- |
-| PO Agent | Opus 5.5 | high | 1M |
-| Architect Agent | Opus 5.5 | high | 1M |
-| Review Lead | Opus 5.5 | high | 1M (+ fresh reviewer subagent per PR) |
-| Operations Director | Opus 5.5 | high | 1M |
-| Delivery Manager | Sonnet 5.5 | medium | 500K |
-| Dev Agent | Sonnet 5.5 | high | 500K |
-| App Validator | Sonnet 5.5 | medium | 1M |
+| PO Agent | Opus 5.6 | high | 1M |
+| Architect Agent | Opus 5.6 | high | 1M |
+| Review Lead | Opus 5.6 | high | 1M (+ fresh reviewer subagent per PR) |
+| Operations Director | Opus 5.6 | high | 1M |
+| Delivery Manager | Sonnet 5.6 | medium | 500K |
+| Dev Agent | Sonnet 5.6 | high | 500K |
+| App Validator | Sonnet 5.6 | medium | 1M |
 | Helper subagents | Haiku 5.5 | low | 100K |
 
 ## Stack

@@ -84,7 +84,7 @@ compaction at about 54. Starting values are judgment `[ASSUMPTION]`, to be tuned
 
 | Key | Type | PO, Architect, Operations Director | Review Lead | Delivery Manager | Dev Agent | App Validator |
 | --- | --- | --- | --- | --- | --- | --- |
-| `model` | string | Opus 5.5 | Opus 5.5 | Sonnet 5.5 | Sonnet 5.5 | Sonnet 5.5 |
+| `model` | string | Opus 5.6 | Opus 5.6 | Sonnet 5.6 | Sonnet 5.6 | Sonnet 5.6 |
 | `effort` | string | `high` | `high` | `medium` | `high` | `medium` |
 | `autocompact_window` | integer | `1000000` | `1000000` | `500000` | `500000` | `1000000` |
 | `max_compactions` | integer | `2` | `3` | `3` | `3` | `2` |
