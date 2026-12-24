@@ -1,0 +1,5 @@
+from celestia.modules.observing.usecases.drain_spool_usecase import DrainSpoolUseCase
+from celestia.modules.observing.usecases.record_alert_usecase import RecordAlertUseCase
+from celestia.modules.observing.usecases.record_sent_message_usecase import RecordSentMessageUseCase
+
+USE_CASES = [RecordAlertUseCase, RecordSentMessageUseCase, DrainSpoolUseCase]

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_CHANNEL_MESSAGE.schema.json",
+  "title": "P_CHANNEL_MESSAGE",
+  "description": "One message in a Channel (AD-3, FR-19)",
+  "type": "object",
+  "required": [
+    "channel",
+    "from",
+    "to",
+    "topic",
+    "status",
+    "text",
+    "via"
+  ],
+  "properties": {
+    "channel": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/channelName"
+    },
+    "from": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/agentId",
+      "description": "Sender; equals agent for runner writes, set by the runner for dm-* records"
+    },
+    "to": {
+      "type": "array",
+      "items": {
+        "$ref": "../06-data-modeling/_common.schema.json#/$defs/agentId"
+      },
+      "minItems": 1,
+      "description": "Receivers"
+    },
+    "topic": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "description": "Short topic; interview for FR-24 interviews"
+    },
+    "status": {
+      "enum": [
+        "open",
+        "answered",
+        "closed"
+      ]
+    },
+    "text": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/text"
+    },
+    "refs": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/refs"
+    },
+    "via": {
+      "enum": [
+        "channel-post",
+        "send-message"
+      ],
+      "description": "celestia channel post, or SendMessage seen by the PostToolUse hook"
+    },
+    "reply_to": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7",
+      "description": "Message this one answers"
+    }
+  }
+}

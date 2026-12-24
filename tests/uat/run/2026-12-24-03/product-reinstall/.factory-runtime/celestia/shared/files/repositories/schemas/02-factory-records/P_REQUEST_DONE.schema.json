@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_REQUEST_DONE.schema.json",
+  "title": "P_REQUEST_DONE",
+  "description": "The runner finished a request",
+  "type": "object",
+  "required": [
+    "request_ref",
+    "action",
+    "outcome",
+    "outside_key"
+  ],
+  "properties": {
+    "request_ref": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7",
+      "description": "The request.submitted record"
+    },
+    "action": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/RequestAction"
+    },
+    "outcome": {
+      "type": "string",
+      "minLength": 1,
+      "description": "One line: what happened"
+    },
+    "outside_key": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Outside-action key used (AD-16)"
+    }
+  }
+}

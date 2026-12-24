@@ -39,6 +39,11 @@ def display_name_index(term_set: TermSet, lab_records: Iterable[Record]) -> dict
     return names
 
 
+def lab_member_names(lab_records: Iterable[Record]) -> dict[str, str]:
+    """The fixed id of each open Lab's member, mapped to the name `lab.created` gave it."""
+    return {fixed_id: name for name, fixed_id in _lab_names(lab_records).items()}
+
+
 def message_recipient(address: str, names: Mapping[str, str], sessions: Iterable[Session]) -> str | None:
     """The fixed id a `SendMessage` addresses, in the design's order (AD-3, `shared-domain.md:67`).
 

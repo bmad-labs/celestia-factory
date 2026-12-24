@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_HANDOVER.schema.json",
+  "title": "P_HANDOVER",
+  "description": "Handover Note (FR-35) or state checkpoint (D23): what the next session, or the same session after compaction, must carry on. Free text under fixed headings",
+  "type": "object",
+  "required": [
+    "scope",
+    "text"
+  ],
+  "properties": {
+    "scope": {
+      "enum": [
+        "epic",
+        "story",
+        "checkpoint"
+      ],
+      "description": "epic: DM or Review Lead restart; story: end of a Dev Agent Story session; checkpoint: state saved before an active compaction (D23)"
+    },
+    "work_unit": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/workUnit",
+      "description": "The work unit that ends (scope epic)"
+    },
+    "story_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId",
+      "description": "The Story whose session ends (scope story)"
+    },
+    "text": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/text",
+      "description": "Markdown with the FR-35 headings for the Role"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "scope": {
+            "const": "epic"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "work_unit"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "scope": {
+            "const": "story"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "story_id"
+        ]
+      }
+    }
+  ]
+}

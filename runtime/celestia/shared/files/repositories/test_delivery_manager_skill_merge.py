@@ -101,8 +101,9 @@ def test_should_name_the_claim_and_the_board_answer_when_the_dm_reads_the_merge_
     # Arrange
     merge = _prose(section(SECTION, DM_SKILL))
     expected = [
-        "The Lab rebases, then you run `celestia run set` with `to: claimed`.",
-        "That claim spends no Review Cycle, and the rebased PR needs a new grade.",
+        "Write in the Story's Handover Note that `staging` moved, then run `celestia run set` with `to: claimed`.",
+        "The Dev Agent merges the commit of that claim into the Story branch.",
+        "That claim spends no Review Cycle, and the new PR head needs a new grade.",
         "After the `merged` answer, set the board column: `celestia board status` with the column `Merged`",
     ]
 

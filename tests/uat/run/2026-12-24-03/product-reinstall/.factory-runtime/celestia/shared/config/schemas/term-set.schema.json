@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "term-set.schema.json",
+  "title": "term-set",
+  "description": "`term-sets/<name>.toml`: display names and the Lab naming prompt (FR-37). Protected",
+  "type": "object",
+  "required": [
+    "name",
+    "lab_naming_prompt",
+    "names"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "lab_naming_prompt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "names": {
+      "type": "object",
+      "required": [
+        "factory",
+        "operations-director",
+        "review-lead",
+        "delivery-manager",
+        "po",
+        "architect",
+        "user",
+        "lab",
+        "factory-wiki"
+      ],
+      "properties": {
+        "factory": {
+          "$ref": "#/$defs/nameEntry"
+        },
+        "operations-director": {
+          "$ref": "#/$defs/nameEntry"
+        },
+        "review-lead": {
+          "$ref": "#/$defs/nameEntry"
+        },
+        "delivery-manager": {
+          "$ref": "#/$defs/nameEntry"
+        },
+        "po": {
+          "$ref": "#/$defs/nameEntry"
+        },
+        "architect": {
+          "$ref": "#/$defs/nameEntry"
+        },
+        "user": {
+          "$ref": "#/$defs/nameEntry"
+        },
+        "lab": {
+          "$ref": "#/$defs/nameEntry"
+        },
+        "factory-wiki": {
+          "$ref": "#/$defs/nameEntry"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "nameEntry": {
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "object",
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "pronouns": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        }
+      ],
+      "description": "A display name, or a name with its pronouns; a name without pronouns reads `they/them` (CAP-10)"
+    }
+  }
+}

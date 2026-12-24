@@ -1,0 +1,355 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "factory-config.schema.json",
+  "title": "factory-config",
+  "description": "`factory.toml`: the User's settings (AD-22, configuration.md). Protected",
+  "type": "object",
+  "required": [
+    "budget_usd_per_day",
+    "user_priorities_path",
+    "user_github_login",
+    "github_app_id",
+    "github_installation_id",
+    "board_project_number",
+    "claude_code_version"
+  ],
+  "properties": {
+    "budget_usd_per_day": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "max_labs": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "active_term_set": {
+      "type": "string",
+      "minLength": 1
+    },
+    "always_review": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "user_priorities_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "user_github_login": {
+      "type": "string",
+      "minLength": 1
+    },
+    "github_app_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "github_installation_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "board_project_number": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The Projects v2 board; 0 means no board: no board sync and no board health problem (RD-13)"
+    },
+    "board_owner": {
+      "type": "string",
+      "description": "Owner of the Projects v2 board: the User's login, or the org for an org-owned repo; empty = user_github_login (RD-7)"
+    },
+    "app_start_command": {
+      "type": "string",
+      "description": "From the stack preset; \"\" = not set; a setup Story sets it (D28)"
+    },
+    "test_command": {
+      "type": "string",
+      "description": "The factory-quality/tests command, from the stack preset; \"\" = not set: the check sniffs the root manifest (D28)"
+    },
+    "app_env_keys": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "claude_code_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "login_timeout_min": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "open_browser": {
+      "type": "boolean"
+    },
+    "factory_wiki_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "main_branch": {
+      "type": "string",
+      "description": "The product branch that plays the role of `main`: the runtime deploy, the `staging` sync, Blueprint, Proposal and Setup PR bases, and the head watch use it (default \"main\")"
+    },
+    "layout": {
+      "type": "object",
+      "description": "The product layout: the BMAD artifact folders, the holdouts folder, one repo-relative glob list per Blueprint part, and the BMAD and Factory file names; absent keys keep today's layout (configuration.md)",
+      "properties": {
+        "planning_artifacts": {
+          "type": "string",
+          "minLength": 1,
+          "description": "BMAD planning folder, relative to the repo root; the default is in configuration.md"
+        },
+        "implementation_artifacts": {
+          "type": "string",
+          "minLength": 1,
+          "description": "BMAD implementation folder, relative to the repo root; the default is in configuration.md"
+        },
+        "specs": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Quick-flow spec folder, relative to the repo root; the default is in configuration.md"
+        },
+        "holdouts": {
+          "type": "string",
+          "description": "Holdout Scenarios folder, relative to the repo root; \"\" = <planning_artifacts>/holdouts (AD-10)"
+        },
+        "blueprint": {
+          "type": "object",
+          "description": "Repo-relative globs per Blueprint part; an empty list takes the default under planning_artifacts",
+          "properties": {
+            "intent": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "prd": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "architecture": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "design": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "spec": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "files": {
+          "type": "object",
+          "description": "BMAD and Factory file names, one path segment each",
+          "properties": {
+            "epics": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"epics.md\""
+            },
+            "sprint_status": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"sprint-status.yaml\""
+            },
+            "stories": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"stories.yaml\""
+            },
+            "stories_folder": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"stories\""
+            },
+            "spec": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"SPEC.md\""
+            },
+            "retrospective": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"RETROSPECTIVE.md\""
+            },
+            "story_spec_prefix": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"spec-\""
+            },
+            "epic_context": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"epic-*-context.md\"; the first `*` is the Epic number"
+            },
+            "epic_retro": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"epic-*-retro-*.md\"; the first `*` is the Epic number"
+            },
+            "change_proposal": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"sprint-change-proposal-*.md\""
+            },
+            "factory_plan": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[^/]+$",
+              "description": "default \"factory-plan.yaml\""
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "allow_main_merge": {
+      "const": false,
+      "description": "MVP: must be false (AD-24 is post-MVP)"
+    },
+    "allow_production_deploy": {
+      "const": false
+    },
+    "deploy_mode": {
+      "enum": [
+        "workflow",
+        "local"
+      ]
+    },
+    "deploy_command": {
+      "type": "string",
+      "minLength": 1
+    },
+    "deploy_workflow": {
+      "type": "string",
+      "minLength": 1
+    },
+    "open_iterm_on_start": {
+      "type": "boolean",
+      "description": "D26: celestia start opens the iTerm2 view (default true)"
+    },
+    "timeouts": {
+      "type": "object",
+      "description": "RD-1: the waits the runner reports, in minutes or loops; absent means the defaults",
+      "properties": {
+        "busy_no_progress_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A busy Agent with unacked inbox items whose transcript has not grown for this many minutes is one health problem naming the Agent, the oldest item and its oldest child command (default 5)"
+        },
+        "build_pr_wait_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "After a Dev spec reaches `in-review`, how long the runner waits for the remote branch to hold `HEAD` and an open Story PR to have it before it writes `blocked` with the reason `no PR at <head>` (default 15)"
+        },
+        "metric_reading_stale_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A meter reading older than this many minutes is ignored for the plan windows only (default 5)"
+        },
+        "review_wait_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A Story PR whose head passed validation and has no `reviewing` move after this many minutes is one health problem naming the Story (default 10)"
+        },
+        "build_result_wait_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A Story whose Dev pushed a head with no build result after this many minutes is one health problem naming the Story (default 10)"
+        },
+        "dispatch_refusal_loops": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A Story whose dispatch was refused this many runner loops in a row is one health problem naming the Story and the refusal (default 3)"
+        },
+        "item_outcome_wait_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "An inbox item whose recipient recorded no outcome after acking it for this many minutes is an overdue obligation (AD-26) (default 10)"
+        },
+        "review_verdict_wait_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A Story in `reviewing` with no verdict after this many minutes is an overdue obligation of the Review Lead (default 30)"
+        },
+        "grade_wait_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A Story in `grading` with no next move after this many minutes is an overdue obligation of the Delivery Manager (default 10)"
+        },
+        "parked_wait_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A Story parked with no open Escalation for this many minutes is an overdue obligation of the Delivery Manager (default 30)"
+        },
+        "rering_cap": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Rings of the owner of one overdue obligation before it becomes a health problem (default 2)"
+        },
+        "escalate_after_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Minutes after an obligation's deadline before the runner opens an Escalation to the User (default 30)"
+        },
+        "claim_wait_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A Story `claimed` with no `building` move and no runner `parked` move after this many minutes is an overdue obligation of the Delivery Manager (default 10)"
+        },
+        "plan_wait_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A repo with no `factory-plan.yaml` at the `staging` head and no push to a `plan/` branch since the start is an overdue obligation of the PO after this many minutes (default 15)"
+        },
+        "deaf_wake_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "An idle session whose wake stays unproven for this many minutes is one `deaf-session` health problem (default 10)"
+        },
+        "blocked_session_restart_min": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "A session in `blocked-session` or `deaf-session` for this many minutes is restarted by the runner inside the AD-1 restart limits (default 10)"
+        },
+        "session_restart_cap": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Runner restarts of one `blocked-session` or `deaf-session` session per Factory start before the owner's Escalation opens (default 2)"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

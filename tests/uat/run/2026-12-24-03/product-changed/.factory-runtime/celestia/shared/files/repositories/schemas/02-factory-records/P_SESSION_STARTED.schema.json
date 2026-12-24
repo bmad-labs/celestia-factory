@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_SESSION_STARTED.schema.json",
+  "title": "P_SESSION_STARTED",
+  "description": "A Claude Code session started or resumed (AD-1, D11)",
+  "type": "object",
+  "required": [
+    "agent_id",
+    "session_id",
+    "resumed",
+    "display_name",
+    "cwd",
+    "model",
+    "effort",
+    "autocompact_window",
+    "runtime_sha",
+    "transcript"
+  ],
+  "properties": {
+    "agent_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/agentId"
+    },
+    "session_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sessionId"
+    },
+    "resumed": {
+      "type": "boolean",
+      "description": "true when the runner resumed an existing session id"
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name from the active Term Set, used by SendMessage"
+    },
+    "cwd": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Working directory (worktree) of the session"
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Profile model"
+    },
+    "effort": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "description": "Profile effort"
+    },
+    "autocompact_window": {
+      "type": "integer",
+      "minimum": 100000,
+      "maximum": 1000000
+    },
+    "runtime_sha": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha",
+      "description": "Locked deploy the session runs from"
+    },
+    "transcript": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Transcript path in the Factory config folder"
+    },
+    "story_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId",
+      "description": "Dev Agent sessions only: the one Story of the session"
+    }
+  }
+}

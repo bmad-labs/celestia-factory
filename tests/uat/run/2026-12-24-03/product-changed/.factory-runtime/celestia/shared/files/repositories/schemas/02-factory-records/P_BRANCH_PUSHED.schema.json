@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_BRANCH_PUSHED.schema.json",
+  "title": "P_BRANCH_PUSHED",
+  "description": "A branch an Agent pushed with `celestia push` (AD-8, AD-26)",
+  "type": "object",
+  "required": [
+    "branch",
+    "sha"
+  ],
+  "properties": {
+    "branch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sha": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha"
+    },
+    "story_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId",
+      "description": "The Story whose worktree pushed; absent for a shared Agent's branch"
+    }
+  }
+}

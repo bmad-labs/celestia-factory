@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "escalation.closed.schema.json",
+  "title": "escalation.closed \u2014 Escalation Closed",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_ESCALATION_CLOSED.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "escalation.closed"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

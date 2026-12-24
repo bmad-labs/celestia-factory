@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_GRADE_PR.schema.json",
+  "title": "P_GRADE_PR",
+  "description": "PR Grade at one SHA (FR-33)",
+  "type": "object",
+  "required": [
+    "story_id",
+    "pr",
+    "sha",
+    "base_sha",
+    "grade",
+    "failed_checks",
+    "risk_flags"
+  ],
+  "properties": {
+    "story_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId"
+    },
+    "pr": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber"
+    },
+    "sha": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha"
+    },
+    "base_sha": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha",
+      "description": "The `staging` commit the diff was graded against (the merge base)"
+    },
+    "grade": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/Grade"
+    },
+    "failed_checks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Bronze: the checks that failed"
+    },
+    "risk_flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "flag",
+          "path"
+        ],
+        "properties": {
+          "flag": {
+            "enum": [
+              "always-review",
+              "unplanned-dependency",
+              "major-upgrade",
+              "breaking-schema",
+              "breaking-api",
+              "weakened-test",
+              "loosened-quality"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "Silver: the raised flags"
+    }
+  }
+}

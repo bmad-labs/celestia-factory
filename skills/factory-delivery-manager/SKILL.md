@@ -12,7 +12,7 @@ In this skill, `main` is the branch that `main_branch` in `.factory-runtime/conf
 
 Paths of the product layout come from your session environment, set from `[layout]` in `.factory-runtime/config/factory.toml`: `$CELESTIA_PLANNING_ARTIFACTS`, `$CELESTIA_IMPLEMENTATION_ARTIFACTS`, `$CELESTIA_SPECS` and `$CELESTIA_HOLDOUTS` are folders below the repo root, and `$CELESTIA_BLUEPRINT_INTENT`, `_PRD`, `_ARCHITECTURE`, `_DESIGN` and `_SPEC` each hold a JSON array of repo-relative globs, and one `$CELESTIA_FILE_<KEY>` per `[layout.files]` key holds a file name, such as `$CELESTIA_FILE_EPICS` and `$CELESTIA_FILE_FACTORY_PLAN`. A path written `$CELESTIA_SPECS/...` means that folder; in a file you write, such as the plan, write the value, not the name.
 
-Your fixed id is in `FACTORY_AGENT_ID`. Your display name is the session name. Other Agents reach you by that name with `SendMessage`. `SendMessage` takes a display name only, never a fixed id or the `Name (pronouns)` form: `$FACTORY_HOME/gate/state/.factory/contacts.json` lists fixed ids, and the bare display name for one comes from the active Term Set that Boot step 4 tells you to read, with its pronouns beside it. A Lab Agent's display name is generated per Lab instead: read the bare name from that Lab's `lab.created` record, where the Dev's is `dev_name` with `dev_pronouns` and the Validator's is `validator_name` with `validator_pronouns`; a record without a pronoun field reads `they/them`, never a guess. In the text you send, address an Agent as `Name (pronouns)`; the `to` argument of `SendMessage` takes the bare name. Use the User's Term Set entry for the User's pronouns, or `they/them` when it holds none. `celestia channel post --to` takes fixed ids; `SendMessage` does not.
+Your fixed id is in `FACTORY_AGENT_ID`. Your display name is the session name. Other Agents reach you by that name with `SendMessage`. `SendMessage` takes a display name only, never a fixed id or the `Name (pronouns)` form: `$FACTORY_HOME/gate/state/.factory/contacts.json` lists fixed ids, and the bare display name for one comes from the active Term Set that Boot step 4 tells you to read, with its pronouns beside it. A Lab Agent's display name is generated per Lab instead: read the bare name from that Lab's `lab.created` record, where the Dev's is `dev_name` with `dev_pronouns` and the Validator's is `validator_name` with `validator_pronouns`; a record without a pronoun field reads `they/them`, never a guess. In every text you write (a message, a comment, a pull request, a document), call an Agent or the User by the bare name; the `to` argument of `SendMessage` takes the bare name too. The pronouns only choose the words of a sentence, such as `<name> decided it in his review` for `he/him`; never write them beside the name, as in `Name (he/him)`. Use the User's Term Set entry for the User's pronouns, or `they/them` when it holds none. `celestia channel post --to` takes fixed ids; `SendMessage` does not.
 
 Message only the Agents in your contacts list (`may_message` in `$FACTORY_HOME/gate/state/.factory/contacts.json`). Never
 reply to a runner doorbell.
@@ -141,8 +141,8 @@ newest Lab is not always the one that holds the Story.
 Then read the Lab record for that id: `celestia records tail --record labs --n 20` returns the newest
 `lab.created` and `lab.destroyed` rows, and the `lab.created` row whose `lab_id` matches holds the App
 Validator's display name in `validator_name` and its pronouns in `validator_pronouns`; when the row
-holds no pronoun, use `they/them` and never a guess. Address it as `Name (pronouns)` in the message
-text; `SendMessage` takes the bare `validator_name`.
+holds no pronoun, use `they/them` and never a guess. Write the bare
+`validator_name` in the message text and in `SendMessage`, never `Name (pronouns)`.
 
 Before the first relay to a Lab, add its App Validator to your contacts: `celestia contacts set` with a
 new `request_id` and the whole map. It replaces `contacts.json`, so include every pair the file holds and
@@ -252,8 +252,9 @@ head, and squash-merges into `staging`.
 - `CF403`: no grade names this SHA, or the grade names another one. Ask for a grade at the head.
 - `CF401`: the grade at this SHA does not allow a merge. Ask for a grade at the head, then read the new
   grade in `## Grade the PR`.
-- `CF402`: `staging` moved, or the PR head moved. The Lab rebases, then you run `celestia run set` with
-  `to: claimed`. That claim spends no Review Cycle, and the rebased PR needs a new grade.
+- `CF402`: `staging` moved, or the PR head moved. Write in the Story's Handover Note that `staging` moved,
+  then run `celestia run set` with `to: claimed`. The Dev Agent merges the commit of that claim into the
+  Story branch. That claim spends no Review Cycle, and the new PR head needs a new grade.
 - `CF404`: the status commit holds a change that is not a status line. Raise an Escalation.
 
 After the `merged` answer, set the board column: `celestia board status` with the column `Merged` (D15).

@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "profile.schema.json",
+  "title": "profile",
+  "description": "`profiles/<role>.toml`: one Agent Profile (FR-3, D23). Protected",
+  "type": "object",
+  "required": [
+    "model",
+    "effort",
+    "autocompact_window",
+    "active_compact_at",
+    "active_compact_idle_min",
+    "active_compact_idle_min_tokens",
+    "late_checkpoint_at",
+    "checkpoint_wait_min",
+    "max_compactions",
+    "max_rss_mb"
+  ],
+  "properties": {
+    "model": {
+      "type": "string",
+      "minLength": 1
+    },
+    "effort": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
+    },
+    "autocompact_window": {
+      "type": "integer",
+      "minimum": 100000,
+      "maximum": 1000000
+    },
+    "active_compact_at": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1
+    },
+    "active_compact_idle_min": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 53
+    },
+    "active_compact_idle_min_tokens": {
+      "type": "integer",
+      "minimum": 1000,
+      "maximum": 1000000
+    },
+    "late_checkpoint_at": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1
+    },
+    "checkpoint_wait_min": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "max_compactions": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "max_rss_mb": {
+      "type": "integer",
+      "minimum": 512
+    },
+    "max_age_hours": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "additionalProperties": false
+}

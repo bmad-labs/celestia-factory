@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_HEALTH.schema.json",
+  "title": "P_HEALTH",
+  "description": "The 15-minute health digest (FR-27)",
+  "type": "object",
+  "required": [
+    "ok",
+    "problems"
+  ],
+  "properties": {
+    "ok": {
+      "type": "boolean"
+    },
+    "problems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "check",
+          "subject",
+          "detail"
+        ],
+        "properties": {
+          "check": {
+            "enum": [
+              "stuck-lab",
+              "stale-claim",
+              "dependency-changed",
+              "staging-failing",
+              "blocked-session",
+              "hung-session",
+              "health-problem",
+              "stuck-review",
+              "obligation-overdue",
+              "deaf-session",
+              "claude-login"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1
+          },
+          "detail": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

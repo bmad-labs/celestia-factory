@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_SLEEP.schema.json",
+  "title": "P_SLEEP",
+  "description": "A wall-clock gap the runner logged as sleep (AD-12)",
+  "type": "object",
+  "required": [
+    "from",
+    "to",
+    "seconds"
+  ],
+  "properties": {
+    "from": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/date"
+    },
+    "to": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/date"
+    },
+    "seconds": {
+      "type": "integer",
+      "minimum": 61
+    }
+  }
+}

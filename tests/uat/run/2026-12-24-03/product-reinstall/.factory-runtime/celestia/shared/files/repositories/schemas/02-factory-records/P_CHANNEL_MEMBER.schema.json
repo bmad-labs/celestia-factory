@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_CHANNEL_MEMBER.schema.json",
+  "title": "P_CHANNEL_MEMBER",
+  "description": "One Agent joins a Channel",
+  "type": "object",
+  "required": [
+    "channel",
+    "member"
+  ],
+  "properties": {
+    "channel": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/channelName"
+    },
+    "member": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/agentId"
+    }
+  }
+}

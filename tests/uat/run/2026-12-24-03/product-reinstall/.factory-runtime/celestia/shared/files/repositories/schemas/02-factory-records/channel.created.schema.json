@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "channel.created.schema.json",
+  "title": "channel.created \u2014 Channel Created",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_CHANNEL_CREATED.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "channel.created"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

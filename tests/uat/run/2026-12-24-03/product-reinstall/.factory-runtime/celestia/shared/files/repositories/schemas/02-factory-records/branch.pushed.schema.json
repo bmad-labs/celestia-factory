@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "branch.pushed.schema.json",
+  "title": "branch.pushed \u2014 Branch Pushed",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_BRANCH_PUSHED.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "branch.pushed"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

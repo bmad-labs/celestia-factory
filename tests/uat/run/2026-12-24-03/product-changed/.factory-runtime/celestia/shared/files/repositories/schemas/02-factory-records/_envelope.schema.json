@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "_envelope.schema.json",
+  "title": "Factory record envelope",
+  "description": "Common fields of every .factory/ record: one JSON object per line (spine Conventions + request_id, D6). The kind's own fields sit at the top level next to these. A reader ignores kinds and fields it does not know; the per-kind schemas are strict for writers.",
+  "type": "object",
+  "required": ["id", "time", "agent", "kind", "request_id"],
+  "properties": {
+    "id": { "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7", "description": "Record id (UUIDv7)" },
+    "time": { "$ref": "../06-data-modeling/_common.schema.json#/$defs/date", "description": "When the writer appended it" },
+    "agent": { "$ref": "../06-data-modeling/_common.schema.json#/$defs/writerId", "description": "The writer: the caller's fixed id, bound by its process tree (AD-2), or runner. Never taken from command input" },
+    "kind": { "type": "string", "pattern": "^[a-z]+\\.[a-z-]+$", "description": "Record kind; the code in the canon Record catalog" },
+    "request_id": { "$ref": "../06-data-modeling/_common.schema.json#/$defs/requestId", "description": "Idempotency key. A second write with the same key and the same fields returns the first record" }
+  }
+}

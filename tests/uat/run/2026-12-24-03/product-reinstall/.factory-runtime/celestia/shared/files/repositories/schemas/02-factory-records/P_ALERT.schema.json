@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_ALERT.schema.json",
+  "title": "P_ALERT",
+  "description": "A guard fired, or a runtime redeploy did not converge (AD-9, AD-10, D12, AD-22). Holds the path or command name, never holdout content",
+  "type": "object",
+  "required": [
+    "rule",
+    "tool",
+    "target"
+  ],
+  "properties": {
+    "rule": {
+      "enum": [
+        "protected-path",
+        "holdout-read",
+        "gh-write",
+        "not-factory-session",
+        "runtime-mismatch"
+      ]
+    },
+    "agent_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/agentId",
+      "description": "Fixed Agent id (AD-2). Never a display name. Absent for `runtime-mismatch`, a runner-side alert"
+    },
+    "session_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sessionId",
+      "description": "Claude Code session id. Absent for `runtime-mismatch`"
+    },
+    "tool": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "description": "Path, or the first word of the command"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "rule": {
+            "enum": [
+              "protected-path",
+              "holdout-read",
+              "gh-write",
+              "not-factory-session"
+            ]
+          }
+        },
+        "required": [
+          "rule"
+        ]
+      },
+      "then": {
+        "required": [
+          "agent_id",
+          "session_id"
+        ]
+      }
+    }
+  ]
+}

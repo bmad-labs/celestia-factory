@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_RUN_STATE.schema.json",
+  "title": "P_RUN_STATE",
+  "description": "A Story run-state move (canon Status transitions)",
+  "type": "object",
+  "required": [
+    "story_id",
+    "from",
+    "to"
+  ],
+  "properties": {
+    "story_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId"
+    },
+    "from": {
+      "oneOf": [
+        {
+          "$ref": "../06-data-modeling/_common.schema.json#/$defs/RunState"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "to": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/RunState"
+    },
+    "lab_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/labId",
+      "description": "Required for claimed"
+    },
+    "pr": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber"
+    },
+    "sha": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha",
+      "description": "The SHA the state is about: on `claimed`, the `origin/staging` commit a `feature` or `fix` Story worktree starts from, or the `origin/main` commit a `kind: setup` Story worktree starts from (AD-23); the validated, reviewed or graded SHA from `validating` on"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "description": "Why, in one line"
+    },
+    "lab_loop": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Lab loops so far, after this move"
+    },
+    "review_cycle": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5,
+      "description": "Review Cycles so far, after this move"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "to": {
+            "const": "claimed"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "lab_id",
+          "sha"
+        ]
+      }
+    }
+  ]
+}

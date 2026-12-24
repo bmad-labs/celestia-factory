@@ -353,18 +353,24 @@ move a tested release from `staging` to `main`.
 ```sh
 cd "$PRODUCT"
 celestia stop
-npx celestia-factory@latest install
-git add -A && git commit -m "chore: upgrade Celestia Factory" && git push origin "$MAIN"
+npx celestia-factory@latest install &&
+  git add -A && git commit -m "chore: upgrade Celestia Factory" && git push origin "$MAIN"
 celestia start
 ```
 
 The installer replaces the Factory folders. It keeps every file in `.factory-runtime/config/`, so your
 settings stay.
 
+When you changed a Factory file yourself, the installer stops with `CF615`, lists the files and copies nothing.
+Commit your work first. Then install with `--force`, read `git diff`, and put back each change that the new
+release does not hold. Releases up to 0.7.0 kept no list of their files. An upgrade from one of them stops one
+time, and it can only say how many files differ from the new release.
+
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
+| `CF615` on `npx celestia-factory install` | you changed Factory files, or the installed release is 0.7.0 or older | "Upgrade the Factory" above |
 | `CF607` on `npx celestia-factory install`, `claude ... missing` | the pinned Claude Code is not installed yet | step 5 |
 | `CF607` naming another tool | a tool is missing or too old | run the `Install:` line it prints |
 | `celestia: the origin remote is not github.com/<owner>/<name>` | no GitHub `origin`, or an SSH alias whose `HostName` is not `github.com` or `ssh.github.com` | step 2; check `ssh -G <alias> \| grep '^hostname '` |

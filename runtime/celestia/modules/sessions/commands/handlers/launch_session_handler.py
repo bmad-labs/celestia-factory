@@ -13,6 +13,7 @@ from celestia.shared.domain.apis.claude_cli_api import ClaudeCliApi
 from celestia.shared.domain.apis.login_env_api import LoginEnvApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
+from celestia.shared.domain.entities.config import TermSet
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.runtime_deploy import RuntimeDeploy
 from celestia.shared.domain.entities.session import Session
@@ -25,6 +26,7 @@ from celestia.shared.domain.repositories.registry_repository import RegistryRepo
 from celestia.shared.domain.repositories.session_env_repository import SessionEnvRepository
 from celestia.shared.domain.repositories.settings_repository import SettingsRepository
 from celestia.shared.domain.rules.claude_provider import ClaudeProvider, key_helper_script
+from celestia.shared.domain.rules.display_names import lab_member_names
 from celestia.shared.domain.rules.record_files import agent_dir, lab_of
 from celestia.shared.domain.rules.render_settings import (
     broken_pins,
@@ -51,6 +53,7 @@ from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 RUNNER = "runner"
+LABS_LOG = "labs.jsonl"
 # Claude Code calls this script for the key; it reads the User's settings and never a copy of the key.
 KEY_HELPER = "claude-key"
 # A `claude` that ended at once leaves a dead pane; one more launch is a retry, two is a failure.
@@ -120,7 +123,7 @@ class LaunchSessionHandler:
         profile = replace(
             config.profiles[command.role], model=provider.model_for(config.profiles[command.role].model)
         )
-        display_name = command.display_name or config.term_set.display_name(command.agent_id)
+        display_name = command.display_name or self._display_name(config.term_set, command.agent_id)
         resumed = bool(command.resume_session_id)
         if self._flagged_resume(command):
             resumed = False
@@ -186,6 +189,17 @@ class LaunchSessionHandler:
         # keeps it beside the new pane until the launch retries.
         self._kill_panes(old_panes - {pane.window_id}, session_id)
         return display_name
+
+    def _display_name(self, term_set: TermSet, agent_id: str) -> str:
+        """The Term Set's name, or a Lab member's own: a relaunch does not carry it, and Agents address it."""
+        if lab_of(agent_id) is None:
+            return term_set.display_name(agent_id)
+        try:
+            names = lab_member_names(self._records.records(LABS_LOG))
+        except (FactoryError, OSError, KeyError, TypeError, ValueError) as error:
+            logger.warning("%s: the Lab names did not read, its title is used: %r", agent_id, error)
+            names = {}
+        return term_set.display_name(agent_id, names)
 
     def _flagged_resume(self, command: LaunchSessionCommand) -> bool:
         """AD-10: a flagged non-Validator resume starts a new session, so its transcript is never read.

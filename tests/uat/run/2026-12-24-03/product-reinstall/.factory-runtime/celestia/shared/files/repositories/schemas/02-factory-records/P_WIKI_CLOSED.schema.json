@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_WIKI_CLOSED.schema.json",
+  "title": "P_WIKI_CLOSED",
+  "description": "The Librarian merged or declined a proposal",
+  "type": "object",
+  "required": [
+    "proposal_id",
+    "result"
+  ],
+  "properties": {
+    "proposal_id": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7"
+    },
+    "result": {
+      "enum": [
+        "merged",
+        "declined"
+      ]
+    },
+    "page": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Wiki page that took the content"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "result": {
+            "const": "merged"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "page"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "result": {
+            "const": "declined"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  ]
+}

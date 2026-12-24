@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "escalation.opened.schema.json",
+  "title": "escalation.opened \u2014 Escalation Opened",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_ESCALATION_OPENED.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "escalation.opened"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

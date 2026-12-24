@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "help.opened.schema.json",
+  "title": "help.opened \u2014 Help Opened",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_HELP_OPENED.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "help.opened"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

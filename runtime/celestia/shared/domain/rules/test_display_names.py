@@ -3,7 +3,11 @@ from types import SimpleNamespace
 
 from celestia.shared.domain.entities.config import TermSet
 from celestia.shared.domain.entities.record import Record
-from celestia.shared.domain.rules.display_names import display_name_index, message_recipient
+from celestia.shared.domain.rules.display_names import (
+    display_name_index,
+    lab_member_names,
+    message_recipient,
+)
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 TERM_SET = TermSet(
@@ -65,6 +69,20 @@ def test_should_map_the_lab_member_names_when_labs_jsonl_holds_the_lab():
 
     # Assert
     assert (names["Keqing"], names["Ganyu"]) == ("lab-2-dev", "lab-2-validator")
+
+
+def test_should_answer_each_open_lab_members_own_name_when_labs_jsonl_is_read():
+    # Arrange
+    names = {"term_set": "teyvat", "dev_name": "Keqing", "validator_name": "Ganyu"}
+    open_lab = _lab("lab.created", "lab-2", work_unit="epic-2", lab_name="Liyue", port_base=4200, **names)
+    closed_lab = _lab("lab.created", "lab-1", work_unit="epic-1", lab_name="Inazuma", port_base=4100, **names)
+    destroyed = _lab("lab.destroyed", "lab-1", work_unit="epic-1")
+
+    # Act
+    answer = lab_member_names([closed_lab, destroyed, open_lab])
+
+    # Assert
+    assert answer == {"lab-2-dev": "Keqing", "lab-2-validator": "Ganyu"}
 
 
 def test_should_forget_a_lab_name_when_its_lab_is_destroyed():

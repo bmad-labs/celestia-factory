@@ -27,6 +27,8 @@ cd "$RUN_DIR/product-reinstall"
 node "$PROJECT_ROOT/installer/cli.mjs" install --stack node > "$RUN_DIR/evidence/tc-1-2-02-first.out" 2>&1
 sed -i '' -E 's/^max_labs = 5( +)/max_labs = 2\1/' .factory-runtime/config/factory.toml
 touch .factory-runtime/celestia/old_module.py
+# The manifest names the file, so it counts as one the installed release shipped.
+node -e 'const fs = require("node:fs"); const file = ".factory-runtime/MANIFEST.json"; const manifest = JSON.parse(fs.readFileSync(file)); manifest.files[".factory-runtime/celestia/old_module.py"] = require("node:crypto").createHash("sha256").update("").digest("hex"); fs.writeFileSync(file, JSON.stringify(manifest));'
 mkdir -p .claude/skills/my-own-skill
 printf 'mine\n' > .claude/skills/my-own-skill/SKILL.md
 grep -qE '^max_labs = 2' .factory-runtime/config/factory.toml && echo "user config kept"

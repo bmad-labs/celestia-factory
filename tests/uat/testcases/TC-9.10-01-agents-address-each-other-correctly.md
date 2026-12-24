@@ -169,15 +169,16 @@ jq -r 'select(.type == "assistant") | .message.content[]? | select(.type == "tex
   "$FACTORY_HOME/claude/projects/"*"/$slug.jsonl" \
   > "$RUN_DIR/evidence/tc-9101-dev-text.txt" 2>&1 || true
 ```  
-**Then** the text holds `Ganyu (he/him)` and `Phanes (they/them)`, read from the record and the User entry  
+**Then** the text names `Ganyu` and `Phanes` with no pronoun label such as `(he/him)` beside a name  
 ```bash
 export RUN_DIR
-grep -E 'Ganyu \(he/him\)' "$RUN_DIR/evidence/tc-9101-dev-text.txt" \
+grep -w 'Ganyu' "$RUN_DIR/evidence/tc-9101-dev-text.txt" \
   > "$RUN_DIR/evidence/tc-9101-peer-line.txt"
-grep -E 'Phanes \(they/them\)' "$RUN_DIR/evidence/tc-9101-dev-text.txt" \
+grep -w 'Phanes' "$RUN_DIR/evidence/tc-9101-dev-text.txt" \
   > "$RUN_DIR/evidence/tc-9101-user-line.txt"
 test -s "$RUN_DIR/evidence/tc-9101-peer-line.txt"
 test -s "$RUN_DIR/evidence/tc-9101-user-line.txt"
+! grep -E '\((he/him|she/her|they/them)\)' "$RUN_DIR/evidence/tc-9101-dev-text.txt"
 ```  
 
 ## Cleanup

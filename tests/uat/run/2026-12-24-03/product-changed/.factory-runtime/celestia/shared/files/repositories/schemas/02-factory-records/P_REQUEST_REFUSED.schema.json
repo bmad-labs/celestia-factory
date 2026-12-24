@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_REQUEST_REFUSED.schema.json",
+  "title": "P_REQUEST_REFUSED",
+  "description": "The runner refused a request",
+  "type": "object",
+  "required": [
+    "request_ref",
+    "action",
+    "code",
+    "message"
+  ],
+  "properties": {
+    "request_ref": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/uuid7"
+    },
+    "action": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/RequestAction"
+    },
+    "code": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/errorCode"
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
