@@ -96,6 +96,8 @@ USER_ONLY = (
             "shared/domain/rules/protected_path.py",
             "shared/domain/rules/holdout_path.py",
             "shared/domain/rules/gh_write_command.py",
+            "shared/domain/rules/kill_by_name.py",
+            "shared/domain/rules/whole_disk_search.py",
             "shared/domain/rules/plan_pr_only.py",
             "shared/domain/rules/retro_pr_only.py",
             "shared/domain/types/guard_paths.py",

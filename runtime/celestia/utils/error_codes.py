@@ -94,6 +94,15 @@ class ErrorCode(Enum):
         Status.REFUSED,
         "The Claude Code login file belongs to the User; no session may read it",
     )
+    KILL_BY_NAME_DENIED = (
+        "CF212",
+        Status.REFUSED,
+        (
+            "`pkill` and `killall` can stop the runner, other sessions and the User's programs. Stop your own "
+            "background command with `TaskStop`. Else list with `pgrep`, its options before the pattern, read "
+            "the list, and then use `kill <pid>`; never pass the output of `pgrep` to `kill`"
+        ),
+    )
     WHOLE_DISK_SEARCH_DENIED = (
         "CF213",
         Status.REFUSED,

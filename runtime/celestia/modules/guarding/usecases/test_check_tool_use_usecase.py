@@ -1396,3 +1396,35 @@ def test_should_allow_the_search_when_it_names_a_folder_of_the_home():
 
     # Assert
     assert decision.stdout is None
+
+
+@pytest.mark.parametrize("role", ["review-lead", "validator"])
+def test_should_deny_cf212_and_write_no_alert_when_a_bash_call_stops_programs_by_name(role):
+    # Arrange
+    runner = FakeRunner()
+    spool = FakeSpool()
+    target = _use_case(runner, spool)
+    environment = ENVIRONMENT | {"FACTORY_ROLE": role}
+    call = _input("Bash", {"command": "pkill -f 'npm test' -u \"$USER\""})
+
+    # Act
+    decision = target.execute(CheckToolUseRequest.from_hook_input(call, environment))
+
+    # Assert
+    answer = decision.stdout["hookSpecificOutput"]
+    assert answer["permissionDecision"] == "deny"
+    assert answer["permissionDecisionReason"] == f"CF212 {ErrorCode.KILL_BY_NAME_DENIED.message}"
+    assert runner.calls == []
+    assert spool.reports == []
+
+
+def test_should_allow_the_stop_when_it_names_one_pid():
+    # Arrange
+    target = _use_case()
+    call = _input("Bash", {"command": "kill 4321"})
+
+    # Act
+    decision = target.execute(CheckToolUseRequest.from_hook_input(call, ENVIRONMENT))
+
+    # Assert
+    assert decision.stdout is None
