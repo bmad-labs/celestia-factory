@@ -1,0 +1,19 @@
+[
+  {
+    "request": {
+      "request_id": "operations-director:close:42",
+      "number": 42,
+      "reason": "A newer Proposal holds this change.",
+      "replaced_by": 57
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "pr": 42,
+        "url": "https://github.com/acme/shop/pull/42"
+      }
+    }
+  }
+]

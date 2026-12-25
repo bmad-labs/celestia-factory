@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from celestia.shared.domain.enums.role import Role
-from celestia.shared.domain.rules.user_message import raw_id_problem
+from celestia.shared.domain.rules.user_message import mention_problem, raw_id_problem
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -31,3 +31,11 @@ def user_text(params: Mapping[str, Any], name: str) -> str:
     if problem is not None:
         raise FactoryError(ErrorCode.INPUT_INVALID, f"{name}: {problem}")
     return text
+
+
+def refuse_mention(user_login: str, **texts: str) -> None:
+    """`CF101` names the field that mentions the User: only a question to the User may send that notice."""
+    for name, text in texts.items():
+        problem = mention_problem(text, user_login)
+        if problem is not None:
+            raise FactoryError(ErrorCode.INPUT_INVALID, f"{name}: {problem}")

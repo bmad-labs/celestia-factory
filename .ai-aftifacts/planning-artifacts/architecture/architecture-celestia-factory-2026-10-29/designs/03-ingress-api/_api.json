@@ -2512,7 +2512,7 @@
       ],
       [
         "CF101",
-        "Input does not match the schema"
+        "Input does not match the schema, or the question or `where` mentions the User"
       ],
       [
         "CF104",
@@ -3004,7 +3004,7 @@
       ],
       [
         "CF101",
-        "Input does not match the schema"
+        "Input does not match the schema, or a text mentions the User"
       ],
       [
         "CF104",
@@ -3971,7 +3971,7 @@
       ],
       [
         "CF101",
-        "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`"
+        "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User"
       ],
       [
         "CF104",
@@ -4166,6 +4166,111 @@
     "command": "celestia pr show"
   },
   {
+    "name": "agent.pr.close",
+    "transport": "rpc",
+    "group": "github",
+    "module": "github_writes",
+    "controller": "GithubWritesController",
+    "useCase": "ClosePrUseCase",
+    "callers": [
+      "po",
+      "architect",
+      "delivery-manager",
+      "operations-director"
+    ],
+    "requirements": "FR-8, FR-20, AD-23",
+    "description": "Close your own pull request without a merge and say why on it. The Delivery Manager also closes a Story PR.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "number": {
+          "$ref": "common:prNumber"
+        },
+        "reason": {
+          "$ref": "common:text",
+          "description": "Why the PR is not needed, in plain words. The runner posts it as the last comment"
+        },
+        "replaced_by": {
+          "$ref": "common:prNumber",
+          "description": "The PR that now carries the work, if there is one"
+        }
+      },
+      "required": [
+        "request_id",
+        "number",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "pr": {
+          "$ref": "common:prNumber"
+        },
+        "url": {
+          "$ref": "common:url"
+        }
+      },
+      "required": [
+        "pr",
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema, the reason mentions the User or holds a raw record id, the PR is merged, or a question on it still waits for the User"
+      ],
+      [
+        "CF201",
+        "Your Role cannot call this command"
+      ],
+      [
+        "CF303",
+        "Another Agent or the User opened this PR"
+      ],
+      [
+        "CF501",
+        "GitHub did not answer"
+      ],
+      [
+        "CF502",
+        "GitHub refused, or the PR does not exist"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "A newer Proposal replaces this one",
+        "request": {
+          "request_id": "operations-director:close:42",
+          "number": 42,
+          "reason": "A newer Proposal holds this change.",
+          "replaced_by": 57
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "pr": 42,
+            "url": "https://github.com/acme/shop/pull/42"
+          }
+        }
+      }
+    ],
+    "command": "celestia pr close"
+  },
+  {
     "name": "agent.comment",
     "transport": "rpc",
     "group": "github",
@@ -4244,7 +4349,7 @@
       ],
       [
         "CF101",
-        "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`"
+        "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User and is no question"
       ],
       [
         "CF104",
@@ -4361,7 +4466,7 @@
       ],
       [
         "CF101",
-        "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`"
+        "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User"
       ],
       [
         "CF104",

@@ -65,6 +65,14 @@ class GitHubApi(Protocol):
         """`gh pr edit <n> --add-assignee <login>`: adding the same assignee twice is harmless."""
         ...
 
+    def unassign(self, number: int, login: str) -> None:
+        """`gh pr edit <n> --remove-assignee <login>`: removing one who is not assigned is harmless."""
+        ...
+
+    def close_pr(self, number: int) -> None:
+        """`gh pr close <n>`: closing a closed PR is harmless, and the branch stays."""
+        ...
+
     def find_issue(self, key: str) -> Issue | None:
         """The issue the Factory App opened whose body carries `key`, so a retried open returns it."""
         ...
@@ -92,7 +100,7 @@ class GitHubApi(Protocol):
         ...
 
     def read_pr(self, number: int) -> PullRequestState:
-        """`gh pr view <n> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft,labels,body`."""
+        """`gh pr view <n> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft,labels,body,author`."""
         ...
 
     def open_pulls(self) -> tuple[OpenPull, ...]:

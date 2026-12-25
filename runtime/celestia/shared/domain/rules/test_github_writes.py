@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -8,6 +8,7 @@ from celestia.shared.domain.apis.fakes import FakeQuestionThread
 from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.rules.escalation import closed_record
 from celestia.shared.domain.rules.github_writes import (
     QuestionOpen,
     agent_header,
@@ -22,6 +23,7 @@ from celestia.shared.domain.rules.github_writes import (
     outside_action_key,
     own_branch,
     pr_base,
+    question_waits,
 )
 from celestia.shared.domain.types.github_objects import Comment, OpenPull
 from celestia.shared.domain.types.main_branch import MainBranch
@@ -522,3 +524,42 @@ def test_should_refuse_an_agent_until_the_user_wrote_even_when_a_newer_question_
     else:
         with pytest.raises(QuestionOpen, match="Which rule is right"):
             act()
+
+
+def _ended_escalation(request_id: str) -> Escalation:
+    escalation = _open_escalation(request_id, "delivery-manager")
+    moment = datetime(2026, 11, 2, 10, 0, tzinfo=UTC)
+    return replace(escalation, closed=closed_record(escalation, "delivery-manager", "moot", "dm:end", moment))
+
+
+@pytest.mark.parametrize(
+    ("events", "ended", "waits"),
+    [
+        ((), None, None),
+        (("dm:q:1",), None, True),
+        (("dm:q:1", "word"), None, False),
+        (("dm:q:1", "review"), None, False),
+        (("dm:q:1", "word", "dm:q:2"), None, True),
+        (("dm:q:1",), "dm:q:1", False),
+        (("dm:q:1", "dm:q:2"), "dm:q:1", True),
+        (("dm:q:1", "dm:q:2"), "dm:q:2", False),
+    ],
+)
+def test_should_say_whether_the_question_on_the_pr_still_waits_for_the_user(events, ended, waits):
+    # Arrange
+    github = QuestionGitHub()
+    for event in events:
+        if event == "word":
+            github.write(42, "Yes.", author="octocat")
+        elif event == "review":
+            github.review(42, "octocat")
+        else:
+            _ask(github, "May we?", event)
+    escalations = () if ended is None else (_ended_escalation(ended),)
+    target = question_waits
+
+    # Act
+    answer = target(github, 42, "octocat", escalations)
+
+    # Assert
+    assert answer is waits

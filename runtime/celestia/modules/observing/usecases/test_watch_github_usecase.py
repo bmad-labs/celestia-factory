@@ -22,6 +22,7 @@ from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.rules.escalation import ESCALATION_LOG
+from celestia.shared.domain.rules.github_writes import outside_action_key
 from celestia.shared.domain.rules.inbox import inbox_log
 from celestia.shared.domain.types.github_objects import (
     IssueComment,
@@ -2155,3 +2156,108 @@ def test_should_wait_with_the_label_when_the_changed_paths_do_not_read(tmp_path)
 
     # Assert
     assert (before, github.manual_labels) == ([], [62])
+
+
+ASKED = "May the Factory merge it?\n\n<!-- factory-agent=runner; question=true; key={key} -->"
+
+
+def _asked_pr(*later: IssueComment, key: str = "comment:pr-52:0a1b2c3d4e5f", **changes) -> FakeGitHub:
+    """One Factory PR assigned to the User, with one question on it and then the comments of the test."""
+    pull = {"branch": "story/4-2-login", "base": "staging", "by_factory": True, "assignees": ("Octocat",)}
+    question = _comment(1, "celestia-factory", OPENED, ASKED.format(key=key), QUESTION_PR)
+    return FakeGitHub(
+        pulls=(OpenPull(QUESTION_PR, **(pull | changes)),), comments={QUESTION_PR: (question, *later)}
+    )
+
+
+@pytest.mark.parametrize(("branch", "kept"), [("proposal/digest", False), ("blueprint/scope", True)])
+def test_should_end_the_assignment_on_a_change_only_when_the_director_merges_it(tmp_path, branch, kept):
+    # Arrange
+    github = _asked_pr(_comment(2, body="Yes.", issue=QUESTION_PR), branch=branch, base="main")
+    scope = f"{DEFAULT_LAYOUT.planning_artifacts}/prds/prd.md"
+    github.paths = {QUESTION_PR: (scope if kept else ".claude/skills/factory-dev/SKILL.md",)}
+    target = _target(_records(tmp_path), github, config=FakeConfig(director_merges=True))
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.unassigned == ([] if kept else [(QUESTION_PR, "octocat")])
+
+
+def test_should_end_the_assignment_when_the_user_answered_the_question(tmp_path):
+    # Arrange
+    github = _asked_pr(_comment(2, body="Yes.", issue=QUESTION_PR))
+    target = _target(_records(tmp_path), github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.unassigned == [(QUESTION_PR, "octocat")]
+
+
+def test_should_end_the_assignment_when_the_escalation_ended_without_a_word_of_the_user(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_question(records)
+    _closed(records)
+    github = _asked_pr(key=outside_action_key("comment", f"pr-{QUESTION_PR}", "dm:escalation:pr"))
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.unassigned == [(QUESTION_PR, "octocat")]
+
+
+@pytest.mark.parametrize(
+    ("answered", "changes"),
+    [
+        (False, {}),
+        (True, {"labels": ("manual",)}),
+        (True, {"is_draft": True}),
+        (True, {"by_factory": False}),
+        (True, {"assignees": ("someone-else",)}),
+        (True, {"branch": "blueprint/scope", "base": "main"}),
+    ],
+)
+def test_should_keep_the_assignment_when_the_pr_still_waits_for_the_user(tmp_path, answered, changes):
+    # Arrange
+    later = (_comment(2, body="Yes.", issue=QUESTION_PR),) if answered else ()
+    github = _asked_pr(*later, **changes)
+    target = _target(_records(tmp_path), github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.unassigned == []
+
+
+def test_should_keep_the_assignment_when_nobody_asked_a_question_on_the_pr(tmp_path):
+    # Arrange
+    github = _asked_pr()
+    github.comments = {}
+    target = _target(_records(tmp_path), github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.unassigned == []
+
+
+def test_should_try_again_and_finish_the_loop_when_the_end_of_the_assignment_is_refused(tmp_path):
+    # Arrange
+    github = _asked_pr(_comment(2, body="Yes.", issue=QUESTION_PR))
+    github.unassign_error = FactoryError(ErrorCode.GITHUB_REJECTED, "HTTP 403")
+    target = _target(_records(tmp_path), github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.unassigned == [(QUESTION_PR, "octocat")] * 2

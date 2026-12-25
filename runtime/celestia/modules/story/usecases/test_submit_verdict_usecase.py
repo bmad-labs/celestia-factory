@@ -6,6 +6,7 @@ from uuid import UUID
 
 import pytest
 
+from celestia.modules.github_writes.usecases.fakes import FakeConfig
 from celestia.modules.story.models.requests.submit_verdict_request import SubmitVerdictRequest
 from celestia.modules.story.usecases.submit_verdict_usecase import SubmitVerdictUseCase
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
@@ -204,7 +205,7 @@ def _world(tmp_path, *, checks=GREEN, github=None) -> World:
         sessions=lambda: [SimpleNamespace(agent_id="review-lead", display_name="Aether")]
     )
     bus = FakeBus()
-    target = SubmitVerdictUseCase(fake, records, snapshots, sessions, bus, lambda: NOW)
+    target = SubmitVerdictUseCase(fake, records, snapshots, sessions, bus, FakeConfig(), lambda: NOW)
     return World(records, snapshots, fake, bus, target, factory)
 
 
@@ -423,6 +424,23 @@ def test_should_refuse_cf101_naming_the_finding_when_a_citation_is_blank(tmp_pat
     assert raised.value.message.startswith("cites: finding 1 names no citation")
     assert _nothing_posted(world)
     assert not (world.root / _file_path(request)).exists()
+
+
+@pytest.mark.parametrize("field", ["text", "cites"])
+def test_should_refuse_cf101_and_post_nothing_when_a_finding_mentions_the_user(tmp_path, field):
+    # Arrange
+    world = _ready_world(tmp_path)
+    finding = {**LOCK, field: "@phanes must decide this."}
+    request = _request(summary="Send back: 1 finding.", findings=[finding])
+
+    # Act
+    act = lambda: world.target.execute(request)
+
+    # Assert
+    with pytest.raises(FactoryError, match="finding 1: the text mentions the User") as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert _nothing_posted(world)
 
 
 def test_should_refuse_cf101_naming_the_path_when_a_line_has_no_path(tmp_path):

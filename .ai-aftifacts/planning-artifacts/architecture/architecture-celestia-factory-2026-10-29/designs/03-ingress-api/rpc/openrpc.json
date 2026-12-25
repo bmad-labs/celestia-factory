@@ -2971,6 +2971,88 @@
       }
     },
     {
+      "name": "agent.pr.close",
+      "summary": "Close your own pull request without a merge and say why on it. The Delivery Manager also closes a Story PR.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "request_id",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          }
+        },
+        {
+          "name": "number",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/prNumber"
+          }
+        },
+        {
+          "name": "reason",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/text",
+            "description": "Why the PR is not needed, in plain words. The runner posts it as the last comment"
+          }
+        },
+        {
+          "name": "replaced_by",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/prNumber",
+            "description": "The PR that now carries the work, if there is one"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "pr": {
+                  "$ref": "#/components/schemas/prNumber"
+                },
+                "url": {
+                  "$ref": "#/components/schemas/url"
+                }
+              },
+              "required": [
+                "pr",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
       "name": "agent.comment",
       "summary": "Comment on a PR or issue, or reply in a review thread. One point per comment.",
       "paramStructure": "by-name",

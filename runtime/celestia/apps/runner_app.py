@@ -77,6 +77,7 @@ from celestia.modules.delivery.usecases.refresh_worktrees_usecase import Refresh
 from celestia.modules.delivery.usecases.report_changes_usecase import ReportChangesUseCase
 from celestia.modules.github_writes import github_writes_module
 from celestia.modules.github_writes.github_writes_controller import GithubWritesController
+from celestia.modules.github_writes.usecases.close_pr_usecase import ClosePrUseCase
 from celestia.modules.github_writes.usecases.open_issue_usecase import OpenIssueUseCase
 from celestia.modules.github_writes.usecases.open_pr_usecase import OpenPrUseCase
 from celestia.modules.github_writes.usecases.post_comment_usecase import PostCommentUseCase
@@ -803,7 +804,7 @@ def build_runner(
         MoveHelpUpUseCase(records, bus),
         OpenEscalationUseCase(github, records, sessions.registry, config_repository, repo),
         close_escalation,
-        RecordDecisionUseCase(github, records, sessions.registry, bus),
+        RecordDecisionUseCase(github, records, sessions.registry, bus, config_repository),
     )
     github_writes = GithubWritesController(
         PushOwnBranchUseCase(
@@ -823,6 +824,7 @@ def build_runner(
         PostCommentUseCase(github, sessions.registry, records, config_repository),
         OpenIssueUseCase(github, sessions.registry, config_repository),
         ShowPrUseCase(github),
+        ClosePrUseCase(github, sessions.registry, records, config_repository),
     )
     memory = MemoryController(
         AddDiaryEntryUseCase(records),
@@ -916,7 +918,7 @@ def build_runner(
             main_branch=main_branch,
         ),
         RecordHoldoutResultUseCase(records),
-        SubmitVerdictUseCase(github, records, snapshots, sessions.registry, bus),
+        SubmitVerdictUseCase(github, records, snapshots, sessions.registry, bus, config_repository),
         ListWorktreesUseCase(snapshots),
     )
     lesson_evidence = LessonEvidence(records, github, config_repository, repo)

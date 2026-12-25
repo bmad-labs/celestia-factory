@@ -6,6 +6,7 @@ from celestia.modules.control.usecases.fakes import FakeSnapshots
 from celestia.modules.delivery.usecases.fakes import FakeRecords
 from celestia.modules.github_writes.github_writes_controller import GithubWritesController
 from celestia.modules.github_writes.github_writes_module import rpc_methods
+from celestia.modules.github_writes.usecases.close_pr_usecase import ClosePrUseCase
 from celestia.modules.github_writes.usecases.fakes import FakeConfig, FakeGitHub, FakeSessions
 from celestia.modules.github_writes.usecases.open_issue_usecase import OpenIssueUseCase
 from celestia.modules.github_writes.usecases.open_pr_usecase import OpenPrUseCase
@@ -46,10 +47,11 @@ def _controller(tmp_path):
         PostCommentUseCase(github, sessions, FakeRecords(), FakeConfig()),
         OpenIssueUseCase(github, sessions, FakeConfig()),
         ShowPrUseCase(github),
+        ClosePrUseCase(github, sessions, FakeRecords(), FakeConfig()),
     )
 
 
-def test_should_hold_the_five_github_commands_when_the_module_is_read(tmp_path):
+def test_should_hold_the_six_github_commands_when_the_module_is_read(tmp_path):
     # Arrange
     target = _controller(tmp_path)
 
@@ -61,6 +63,7 @@ def test_should_hold_the_five_github_commands_when_the_module_is_read(tmp_path):
         "agent.push",
         "agent.pr.open",
         "agent.pr.show",
+        "agent.pr.close",
         "agent.comment",
         "agent.issue.open",
     ]
@@ -82,6 +85,7 @@ def test_should_hold_the_five_github_commands_when_the_module_is_read(tmp_path):
             },
         ),
         ("agent.comment", {"request_id": "x", "target": "pr", "number": 42, "text": "t"}),
+        ("agent.pr.close", {"request_id": "x", "number": 42, "reason": "r"}),
         ("agent.issue.open", {"request_id": "x", "title": "t", "body": "b"}),
     ],
 )

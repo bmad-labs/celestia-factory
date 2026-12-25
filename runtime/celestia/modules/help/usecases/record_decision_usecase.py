@@ -3,12 +3,14 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 from celestia.modules.control.commands.pause_factory_command import PauseFactoryCommand
+from celestia.modules.github_writes.models.requests.agent_call import refuse_mention
 from celestia.modules.help.models.presenters.decision_presenter import DecisionPresenter
 from celestia.modules.help.models.requests.record_decision_request import RecordDecisionRequest
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.rules.decision import (
@@ -51,12 +53,14 @@ class RecordDecisionUseCase:
         records: RecordRepository,
         sessions: RegistryRepository,
         bus: CommandBus,
+        config: ConfigRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._github = github
         self._records = records
         self._sessions = sessions
         self._bus = bus
+        self._config = config
         self._now = now
 
     def execute(self, request: RecordDecisionRequest) -> DecisionPresenter:
@@ -68,6 +72,8 @@ class RecordDecisionUseCase:
         earlier = self._records.find_by_request_id(DECISIONS_LOG, request.request_id)
         if earlier is not None:
             return self._answer_again(earlier, request, fields, escalation, now)
+        login = self._config.load().factory.user_github_login
+        refuse_mention(login, question=request.question, where=request.where)
         number = self._copy_target(request, escalation)
         key = outside_action_key("decision", str(number), request.request_id)
         copy = self._github.find_comment(number, key, review_thread=False) or self._post_copy(

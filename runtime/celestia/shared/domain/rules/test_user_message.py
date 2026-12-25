@@ -8,6 +8,7 @@ from celestia.shared.domain.rules.user_message import (
     QUOTE_LIMIT,
     closed_fence,
     local_time,
+    mention_problem,
     picture,
     plain_quote,
     raw_id_problem,
@@ -258,3 +259,50 @@ def test_should_make_mentions_and_images_inert_when_a_message_is_quoted():
 
     # Assert
     assert quote == "ask @\u200bbob !\\[x](https://a.example/b.png) about #12"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "@octocat please merge",
+        "Ask (@OctoCat).",
+        "a\n\n> @octocat: yes",
+        "_@octocat_ and __@octocat__",
+        "Use ` here.\n\n@octocat please merge.\n\nThen ` there",
+        "see`x`@octocat",
+        "I close it. ```\n@octocat\n```",
+    ],
+)
+def test_should_refuse_the_text_when_it_mentions_the_user(text):
+    # Arrange
+    target = mention_problem
+
+    # Act
+    problem = target(text, "octocat")
+
+    # Assert
+    assert "mentions the User" in problem
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "octocat wrote it",
+        "@octocat-bot and @octocats",
+        "me@octocat.example",
+        "https://example.com/@octocat",
+        "Use `@octocat` in the file.",
+        "Use ``a ` @octocat`` and `C:\\\\@octocat`.",
+        "Import @octocat/tools, or ask @octocat_corp.",
+        "```\n* @octocat\n```",
+    ],
+)
+def test_should_accept_the_text_when_github_notifies_no_user(text):
+    # Arrange
+    target = mention_problem
+
+    # Act
+    problem = target(text, "octocat")
+
+    # Assert
+    assert problem is None

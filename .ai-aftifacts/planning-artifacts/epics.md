@@ -2946,3 +2946,89 @@ the PR
 
 **Given** the User's comment on that issue
 **Then** the Operations Director gets one `user-reply` item with the User's words
+
+## Epic 10: Agents finish their own PRs
+
+The User gets a PR only when the User must decide. Contract: `.ai-aftifacts/specs/spec-agents-finish-prs/SPEC.md`.
+
+### Story 10.1: Agents close their own PRs and call the User only with a question
+
+As the User,
+I want an Agent to close its own PR and to call me only with a question,
+So that each notice from GitHub needs me (FR-8, FR-20, AD-16, AD-23, D33).
+
+**Acceptance Criteria:**
+
+**Given** an open PR of the PO, the Architect, the Operations Director or the Delivery Manager
+**When** that Agent calls `celestia pr close` with a reason
+**Then** the PR shows the reason, and the PR that replaces it if there is one, and it is closed
+
+**Given** a `story/*` or a `setup/*` PR
+**Then** the Delivery Manager can close it
+
+**Given** a PR of the User or of another Agent
+**Then** `celestia pr close` is refused `CF303`, and nothing is written
+
+**Given** a PR with a question that the User did not answer
+**Then** `celestia pr close` is refused `CF101`
+
+**Given** a comment that is no question, a PR text, an issue, a close reason or a verdict that mentions the User
+**Then** it is refused `CF101`, and nothing is written
+
+**Given** the User's answer on a PR that waits for nothing else
+**Then** the User is not assigned to it after the next loop
+
+**Given** a repo whose `CODEOWNERS` gives every file to an owner
+**When** the Factory is installed
+**Then** the install prints one line with the file, the effect and the remedy, and does not change the file
+
+### Story 10.2: The User sets for each grade who approves the merge
+
+As the User,
+I want to set for a Gold and for a Silver Story PR who approves the merge,
+So that I decide how much I check (FR-12, FR-33, AD-16, AD-22, D33).
+
+**Acceptance Criteria:**
+
+**Given** no key in `factory.toml`
+**Then** a Gold PR merges without the User, and a Silver PR asks the User
+
+**Given** `gold_approver = "user"`
+**Then** a Gold PR asks the User one question on the PR, and `merge` is refused `CF401` until the User approves that head
+
+**Given** `silver_approver = "factory"`
+**Then** a Silver PR asks nothing, and it merges after the Review Lead's `approve`
+
+**Given** another value, or a key for Bronze
+**Then** the config is refused `CF608`
+
+**Given** a Bronze PR
+**Then** it never merges
+
+### Story 10.3: Each review comment gets an answer and is resolved
+
+As the User,
+I want each review comment answered by the owner of the PR and resolved by the Review Lead,
+So that an open comment on GitHub is an open problem (FR-9, FR-10, AD-16, D33).
+
+**Acceptance Criteria:**
+
+**Given** a finding of a verdict
+**When** the Agent that owns the PR repaired it
+**Then** the thread holds `Done in <commit>` from that Agent
+
+**Given** a finding that is not clear or not right
+**Then** that Agent writes a question or a reason in the thread
+
+**Given** a reply the Review Lead accepts
+**When** the Review Lead comments with `resolves`
+**Then** the thread holds that reply and is resolved; a comment at PR level is hidden as resolved
+
+**Given** another Role, or a comment that is no finding
+**Then** `resolves` is refused
+
+**Given** an open finding
+**Then** an `approve` verdict and each merge of that PR are refused `CF415`, and the message names the comment
+
+**Given** `celestia pr show`
+**Then** it lists each open finding and who wrote last in it

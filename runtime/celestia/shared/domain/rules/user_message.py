@@ -28,6 +28,8 @@ _FENCED = re.compile(
 _FENCE_LINE = re.compile(r" {0,3}(?P<fence>`{3,}|~{3,})(?P<rest>.*)")
 _DETAILS = re.compile(r"<details\b.*?</details>", re.DOTALL | re.IGNORECASE)
 _CODE_SPAN = re.compile(r"(`[^`\\]+`)")
+# As GitHub reads one: any run of backticks closes with the same run, and never in another paragraph.
+_INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n).)+?(?<!`)\1(?!`)", re.DOTALL)
 _DETAILS_TAG = re.compile(r"<(?=/?details\b)", re.IGNORECASE)
 _MENTION = re.compile(r"@(?=\w)")
 # The number, then nothing, a separator with more words, or a courtesy word. "2 days" is not a reply.
@@ -122,6 +124,19 @@ def raw_id_problem(text: str) -> str | None:
     return (
         f"the text holds the record id {match.group(0)}, which means nothing to the User; describe the "
         "thing in words, or put the id in a `<details>` block or a fenced code block"
+    )
+
+
+def mention_problem(text: str, user_login: str) -> str | None:
+    """A mention of the User outside code, as a refusal; else None. GitHub notifies nobody from code."""
+    shown = _INLINE_CODE.sub(" ", _FENCED.sub("\n", text))
+    # `_@login_` is a live mention in italics, while `@login_x` and `@login/x` name somebody else.
+    mention = rf"(?<![A-Za-z0-9/-])@{re.escape(user_login)}(?![-_/]?[A-Za-z0-9])"
+    if re.search(mention, shown, re.IGNORECASE) is None:
+        return None
+    return (
+        "the text mentions the User, and GitHub sends the User a message for that; leave the mention out, "
+        "and when only the User can decide, ask one question about it"
     )
 
 

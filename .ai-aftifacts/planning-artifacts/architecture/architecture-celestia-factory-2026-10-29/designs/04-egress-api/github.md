@@ -28,7 +28,7 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Operation | Command | Identity | Called by (use case) | Reads | Lookup before write |
 | --- | --- | --- | --- | --- | --- |
 | Open PR | `gh pr create --repo <r> --head <branch> --base <base> --title <title> --body-file - --draft --assignee <login>` | bot (Agent PRs), gate (Wiki publish) | `OpenPrUseCase`, `PublishWikiCommand` handler | PR URL on stdout | `gh pr list --repo <r> --head <branch> --state open --json number,url,headRefOid` |
-| Read PR | `gh pr view <n> --repo <r> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft,labels,body` | gate | `ExecuteRequestUseCase` (`grade`, `merge`), `ShowPrUseCase` | `headRefOid`, `headRefName`, `baseRefName`, `state`, `mergedAt`, `title`, `isDraft`, `labels`, `body` | — |
+| Read PR | `gh pr view <n> --repo <r> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft,labels,body,author` | gate | `ExecuteRequestUseCase` (`grade`, `merge`), `ShowPrUseCase`, `ClosePrUseCase` | `headRefOid`, `headRefName`, `baseRefName`, `state`, `mergedAt`, `title`, `isDraft`, `labels`, `body`, `author.login` (`app/<slug>` is the Factory) | — |
 | Review with inline comments | `gh api repos/<r>/pulls/<n>/reviews --method POST --input -` | bot | `SubmitVerdictUseCase` | `id`, `html_url` | `gh api repos/<r>/pulls/<n>/reviews --paginate` (a body holding the key) |
 | Reply in a review thread | `gh api repos/<r>/pulls/<n>/comments/<id>/replies --method POST --input -` | bot | `PostCommentUseCase` (`in_reply_to`) | `id`, `html_url` | `gh api repos/<r>/pulls/<n>/comments --paginate` |
 | Comment on an issue or PR | `gh issue comment <n> --repo <r> --body-file -` | bot | `PostCommentUseCase`, `RecordDecisionUseCase` (copy) | comment URL on stdout | `gh issue view <n> --repo <r> --json comments` |
@@ -37,6 +37,8 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Set the `Manual` label | `gh label create Manual --repo <r> --color <hex> --force`, then `gh pr edit <n> --repo <r> --add-label Manual` | bot | `WatchGitHubUseCase` | exit code; a failure is logged and the next loop tries again | the `labels` of the open PR list: a PR that has it gets no write |
 | Changed paths of a PR | `gh api repos/<r>/pulls/<n>/files --paginate` | bot | `WatchGitHubUseCase` (the `Manual` label) | `[].filename`, `[].previous_filename` | — |
 | Assign a PR | `gh pr edit <n> --repo <r> --add-assignee <login>` | bot | `WatchGitHubUseCase` (a design PR that waits for the User), `AnnounceSetupReadyUseCase`, `OpenEscalationUseCase` (`pr`), `PostCommentUseCase` (`question`) | exit code | — (adding the same assignee twice is harmless) |
+| End the assignment | `gh pr edit <n> --repo <r> --remove-assignee <login>` | bot | `WatchGitHubUseCase` (the question on the PR has its answer) | exit code; a failure is logged and the next loop tries again | the `assignees` of the open PR list |
+| Close a PR | `gh pr close <n> --repo <r>` | bot | `ClosePrUseCase` | exit code | `gh pr view` shows `CLOSED` → done |
 | Open issue | `gh issue create --repo <r> --title <title> --body-file - --label <label> --assignee <login>` | bot | `OpenIssueUseCase`, `OpenEscalationUseCase` | issue URL on stdout | `gh issue list --repo <r> --app <app-slug> --state all --limit 50 --json number,url,body` |
 | Edit an issue body | `gh issue edit <n> --repo <r> --body-file -` | bot | `ReportChangesUseCase` | exit code; a failure keeps the rows for the next loop | — (the whole body is written each time, so a repeat is harmless) |
 | Close issue | `gh issue close <n> --repo <r> --reason completed` | bot | `CloseEscalationUseCase` (never with a PR number: the command would close the PR) | exit code | — (closing twice is harmless) |
@@ -56,7 +58,7 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Watch PRs that wait for the User (Silver, Plan, an open Escalation) | `gh pr view <n> --repo <r> --json comments`; `gh api repos/<r>/pulls/<n>/reviews --paginate` | gate | `WatchGitHubUseCase` | `comments[]` by the User with `body`; `reviews[].id`, `author.login`, `state`, `submittedAt`, `body` | — |
 | Watch PR inline review comments | `gh api repos/<r>/pulls/<n>/comments --paginate` | gate | `WatchGitHubUseCase` | `id`, `body`, `path`, `line`, `user.login`, `created_at` | one inline comment becomes a `user-reply` item keyed `review-comment:<id>`; its `ref` is the `#discussion_r<id>` permalink |
 | Watch new User issues | `gh issue list --repo <r> --author <user login> --state all --limit 50 --json number,url,title,createdAt,body` | gate | `WatchGitHubUseCase` | issues newer than the cursor with no Factory marker | — |
-| Watch open PRs | `gh pr list --repo <r> --state open --limit 100 --json number,headRefName,baseRefName,labels,author,isCrossRepository` | gate | `WatchGitHubUseCase` | `number`, `headRefName` (`plan/` is a Plan PR); for the `Manual` label also `baseRefName`, `labels[].name`, `author.login` (`app/<slug>` is the Factory), `isCrossRepository` | — |
+| Watch open PRs | `gh pr list --repo <r> --state open --limit 100 --json number,headRefName,baseRefName,labels,author,isCrossRepository,isDraft,assignees` | gate | `WatchGitHubUseCase` | `number`, `headRefName` (`plan/` is a Plan PR); for the `Manual` label also `baseRefName`, `labels[].name`, `author.login` (`app/<slug>` is the Factory), `isCrossRepository`; for the end of an assignment `isDraft`, `assignees[].login` | — |
 | Watch `main` | `gh api repos/<r>/commits/main` | gate | `WatchGitHubUseCase` | `.sha` | — |
 | Labels | `gh label create <name> --repo <r> --force` | bot | `StartFactoryUseCase` (`factory:story`, `factory:escalation`, `factory:release`) | exit code | `--force` makes it safe to repeat |
 
@@ -105,6 +107,9 @@ An Agent text that holds a raw record id (UUIDv7) is refused `CF101` before any 
 but `details`, the `outcome` that closes one, a comment, an issue or PR title and body, a verdict's `summary` and
 findings, and a Decision Record's `question` and `where`. The User's own words are never checked. The message quotes the id. An id inside a fenced code
 block or a `<details>` block is allowed. Agent-to-Agent messages, Diaries and Wikis are not checked.
+
+A mention of `user_github_login` sends the User a notice. So a comment without `question: true`, a PR title or body, an
+issue, the reason of a closed PR, the Agent's words of a decision and a finding of a verdict are refused `CF101` when they mention the User outside code.
 
 A Silver question says what to check and why. It does not name the grade: the PR label shows it. On a Setup PR (its
 base is `main_branch`) it says that the User presses **Merge** after reply 1, because the runner never merges that PR.

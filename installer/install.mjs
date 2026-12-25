@@ -174,6 +174,8 @@ export async function install({
     print(`--force replaced ${local.files.length} Factory files you changed: ${local.files.join(", ")}.`);
   }
   if (kept.length > 0) print(`Kept ${kept.length} config files you already have.`);
+  const reviewNote = codeOwnersNote(targetRoot);
+  if (reviewNote !== null) print(reviewNote);
   if (firstInstall) print(ITERM_ADVICE);
   return EXIT_OK;
 }
@@ -184,6 +186,27 @@ const BRANCH_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_][A-Za-z0-9_.-]
 // folds case in ref paths, so the compare folds case too.
 const FACTORY_BRANCHES = ["staging", "factory/state", "head"];
 const FACTORY_FOLDERS = ["story", "setup", "plan", "retro", "blueprint", "proposal", "wiki"];
+
+// GitHub reads the first of these files that exists.
+const CODEOWNERS_FILES = [".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS"];
+
+/** One line when CODEOWNERS gives every file to somebody, so GitHub asks them to review each PR; else null. */
+export function codeOwnersNote(targetRoot) {
+  const file = CODEOWNERS_FILES.find((name) => fs.existsSync(path.join(targetRoot, name)));
+  if (file === undefined) return null;
+  const forAll = fs
+    .readFileSync(path.join(targetRoot, file), "utf8")
+    .split("\n")
+    .map((line) => line.replace(/(^|\s)#.*$/, "").trim().split(/\s+/))
+    .filter(([pattern]) => ["*", "**", "/**"].includes(pattern))
+    .at(-1);
+  // The last matching line wins, and a pattern with no owner asks nobody.
+  if (forAll === undefined || forAll.length < 2) return null;
+  return (
+    `${file} gives every file to ${forAll.slice(1).join(" ")}, so GitHub asks for that review on every PR of the Factory. ` +
+    "Remove that line to stop it, or name only the folders that need it."
+  );
+}
 
 /** Why name cannot be the main branch, or null when it can; MainBranch in the runtime refuses the same names. */
 export function mainBranchProblem(name) {

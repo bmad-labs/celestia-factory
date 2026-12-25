@@ -76,6 +76,22 @@ def test_should_refuse_cf201_before_any_github_call_when_a_dev_assigns_the_user(
     assert (github.lookups, github.issued) == ([], [])
 
 
+@pytest.mark.parametrize("changes", [{"title": "Ask @octocat"}, {"body": "Lockout. @octocat, please look."}])
+def test_should_refuse_an_issue_that_mentions_the_user(changes):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(github)
+
+    # Act
+    act = lambda: target.execute(_request(**changes))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert github.issued == []
+
+
 def test_should_return_the_existing_issue_and_write_nothing_when_the_lookup_finds_it():
     # Arrange
     existing = Issue(58, "https://github.com/acme/shop/issues/58")

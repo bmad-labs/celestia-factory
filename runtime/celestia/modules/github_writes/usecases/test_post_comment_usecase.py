@@ -229,3 +229,31 @@ def test_should_refuse_cf101_when_a_question_would_replace_an_open_escalation():
     assert raised.value.error_code is ErrorCode.INPUT_INVALID
     assert "Which rule is right?" in raised.value.message
     assert github.commented == []
+
+
+@pytest.mark.parametrize("target_kind", ["pr", "issue"])
+def test_should_refuse_cf101_when_a_comment_that_asks_nothing_mentions_the_user(target_kind):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(github)
+
+    # Act
+    act = lambda: target.execute(_request(target=target_kind, text="@phanes please merge this."))
+
+    # Assert
+    with pytest.raises(FactoryError, match="text: the text mentions the User") as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert (github.lookups, github.commented) == ([], [])
+
+
+def test_should_post_the_question_when_it_mentions_the_user():
+    # Arrange
+    github = FakeGitHub()
+    target = _target(github)
+
+    # Act
+    target.execute(_request(text="@phanes which rule is right?", question=True))
+
+    # Assert
+    assert len(github.commented) == 1

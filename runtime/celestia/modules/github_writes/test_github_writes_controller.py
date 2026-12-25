@@ -3,6 +3,7 @@ from pathlib import Path
 from celestia.modules.control.usecases.fakes import FakeSnapshots
 from celestia.modules.delivery.usecases.fakes import FakeRecords
 from celestia.modules.github_writes.github_writes_controller import GithubWritesController
+from celestia.modules.github_writes.usecases.close_pr_usecase import ClosePrUseCase
 from celestia.modules.github_writes.usecases.fakes import FakeConfig, FakeGitHub, FakeSessions
 from celestia.modules.github_writes.usecases.open_issue_usecase import OpenIssueUseCase
 from celestia.modules.github_writes.usecases.open_pr_usecase import OpenPrUseCase
@@ -59,6 +60,7 @@ def _controller(tmp_path):
         PostCommentUseCase(github, sessions, FakeRecords(), FakeConfig()),
         OpenIssueUseCase(github, sessions, FakeConfig()),
         ShowPrUseCase(github),
+        ClosePrUseCase(github, sessions, FakeRecords(), FakeConfig()),
     )
 
 
@@ -137,3 +139,15 @@ def test_should_answer_the_head_and_the_text_when_the_show_method_runs(tmp_path)
     # Assert
     assert response.data["pr"] == 42
     assert {"head_sha", "base", "body"} <= set(response.data)
+
+
+def test_should_answer_the_closed_pr_when_the_close_method_runs(tmp_path):
+    # Arrange
+    target = _controller(tmp_path)
+    params = {"request_id": "po:close:42", "number": 42, "reason": "A newer plan replaced it."}
+
+    # Act
+    response = target.agent_pr_close(PO, params)
+
+    # Assert
+    assert response.data == {"pr": 42, "url": "https://github.com/acme/shop/pull/42"}
