@@ -20,6 +20,9 @@ LAB_MEMBERS = (("dev", "dev_name"), ("validator", "validator_name"))
 # The one socket form the `SendMessage` tool uses: `uds:` then the path, whose file name is `<pid>.sock`.
 SOCKET_ADDRESS = re.compile(r"uds:(?:.*/)?(\d+)\.sock")
 
+# The id Claude Code gives a subagent. An Agent writes to its own helper with `SendMessage` and this id.
+SUBAGENT_ID = re.compile(r"a[0-9a-f]{16}")
+
 
 def pid_of_socket(address: str) -> int | None:
     """The pid of a `uds:…/<pid>.sock` address, or None when the address is a display name."""
