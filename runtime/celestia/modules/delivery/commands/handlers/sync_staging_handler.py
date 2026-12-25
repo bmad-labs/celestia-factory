@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import ClassVar
 
+from celestia.modules.delivery.commands.announce_retro_command import AnnounceRetroCommand
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.delivery.usecases.blueprint_drift_report import (
     read_drift,
@@ -11,6 +12,8 @@ from celestia.modules.delivery.usecases.blueprint_drift_report import (
     sections_digest,
 )
 from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
+from celestia.modules.metering.commands.record_run_cost_command import RecordRunCostCommand
+from celestia.modules.metering.commands.summarize_story_cost_command import SummarizeStoryCostCommand
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.common.utils.with_token import with_token
@@ -552,21 +555,38 @@ class SyncStagingHandler:
                 fields["lab_id"] = moved.lab_id
             if pr is not None:
                 fields["pr"] = pr
+            request_id = f"runner:setup-merged:{story_id}:{sha[:12]}"
             try:
                 self._records.append(
                     record_source(RUN_STATE, story_id=story_id),
-                    Record.create(
-                        RUNNER,
-                        STATE_CHANGED,
-                        f"runner:setup-merged:{story_id}:{sha[:12]}",
-                        fields,
-                        self._now(),
-                    ),
+                    Record.create(RUNNER, STATE_CHANGED, request_id, fields, self._now()),
                 )
             except (FactoryError, OSError) as error:
                 # The push already landed; a lost record must not turn a successful sync into a refusal.
                 # The next sync finds the spec `done` and writes the same key again.
                 logger.warning("Story %s: the merged state did not write: %r", story_id, error)
+                continue
+            self._after_merged(story_id, request_id)
+
+    def _after_merged(self, story_id: str, request_id: str) -> None:
+        """Send what a merge through a request sends: the retrospective notice and the Story's cost.
+
+        The User merges a Setup PR on GitHub, so most often this sync, and no request, ends that Story.
+        The reading comes before the summary, which adds the readings up. The push already landed, so no
+        error leaves this method: it would lose the states and the notices that the sync still owes.
+        """
+        state = str(RunState.MERGED)
+        for command in (
+            AnnounceRetroCommand(story_id, state),
+            RecordRunCostCommand(story_id, state, request_id),
+            SummarizeStoryCostCommand(story_id),
+        ):
+            try:
+                self._bus.execute(command)
+            except Exception as error:  # noqa: BLE001 -- the merge is a fact
+                logger.warning(
+                    "Story %s: %s after the merge failed: %r", story_id, type(command).__name__, error
+                )
 
     def _add_done_setup_stories(self, candidates: dict[str, int | None]) -> None:
         """Add a setup Story whose `done` is on this sync's tree while its run is not `merged`.

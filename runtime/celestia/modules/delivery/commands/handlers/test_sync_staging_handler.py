@@ -8,12 +8,15 @@ from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
 from celestia.modules.control.usecases.fakes import FakeSnapshots
+from celestia.modules.delivery.commands.announce_retro_command import AnnounceRetroCommand
 from celestia.modules.delivery.commands.handlers.sync_staging_handler import SyncStagingHandler
 from celestia.modules.delivery.commands.sync_staging_command import SyncStagingCommand
 from celestia.modules.delivery.usecases.blueprint_drift_report import sections_digest
 from celestia.modules.delivery.usecases.fakes import FakeRecords
 from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
 from celestia.modules.help.usecases.fakes import escalation_body, machine_words
+from celestia.modules.metering.commands.record_run_cost_command import RecordRunCostCommand
+from celestia.modules.metering.commands.summarize_story_cost_command import SummarizeStoryCostCommand
 from celestia.modules.observing.usecases.fakes import FakeHealth
 from celestia.modules.publishing.usecases.fakes import (
     IDENTITY,
@@ -80,13 +83,16 @@ def _target(
     escalations=None,
     github=None,
     main_branch=None,
+    after_merged=None,
 ):
-    """The handler over in-memory stores; `woken` notes each wake it sends."""
+    """The handler over in-memory stores; `woken` notes each wake, `after_merged` each merge follow-up."""
     bus = CommandBus()
     woken = woken if woken is not None else []
     escalations = escalations if escalations is not None else []
     bus.register(WakeAgentCommand, woken.append)
     bus.register(OpenEscalationCommand, escalations.append)
+    for command in (AnnounceRetroCommand, RecordRunCostCommand, SummarizeStoryCostCommand):
+        bus.register(command, after_merged or (lambda command: None))
     return SyncStagingHandler(
         git,
         app_token or FakeAppToken(),
@@ -1860,7 +1866,7 @@ def _seed_setup_push(records, *, story_id="4-2", branch="setup/stack", sha="0" *
     )
 
 
-def _sync_with_records(tmp_path, origin, first, records, *, snapshots=None, github=None):
+def _sync_with_records(tmp_path, origin, first, records, *, snapshots=None, github=None, after_merged=None):
     gate = tmp_path / "gate"
     return _target(
         RecordingGit(),
@@ -1870,7 +1876,38 @@ def _sync_with_records(tmp_path, origin, first, records, *, snapshots=None, gith
         snapshots=snapshots or FakeSnapshots({"github-watch.json": {"main_sha": first}}),
         plan=YamlPlanRepository(gate / "merge", PyYamlParser(), JsonschemaValidator()),
         github=github,
+        after_merged=after_merged,
     )
+
+
+@pytest.mark.parametrize("error", [None, FactoryError(ErrorCode.UNKNOWN, "down"), ValueError("a bug")])
+def test_should_send_every_follow_up_once_when_the_sync_ends_a_setup_story(tmp_path, error):
+    # Arrange
+    origin, first = _setup_origin(tmp_path, sprint_text=_sprint())
+    records = FakeRecords()
+    _seed_setup_run(records, first)
+    sent = []
+
+    def follow_up(command):
+        sent.append(command)
+        if error is not None:
+            raise error
+
+    target = _sync_with_records(tmp_path, origin, first, records, after_merged=follow_up)
+
+    # Act
+    target.execute(SyncStagingCommand())
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    [moved] = [
+        record for record in records.records("runs/4-2/state.jsonl") if record.fields.get("to") == "merged"
+    ]
+    assert sent == [
+        AnnounceRetroCommand("4-2", "merged"),
+        RecordRunCostCommand("4-2", "merged", moved.request_id),
+        SummarizeStoryCostCommand("4-2"),
+    ]
 
 
 def test_should_write_the_merged_run_state_when_the_sync_writes_a_setup_done(tmp_path):
