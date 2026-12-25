@@ -742,6 +742,18 @@ def test_should_read_twenty_lines_of_plain_text_when_a_crashed_pane_is_captured(
     assert mock_run.argvs == [_tmux(tmux_folder, "capture-pane", "-p", "-t", "%7", "-S", "-20")]
 
 
+def test_should_remove_the_text_before_and_behind_the_cursor_when_a_row_is_cleared(tmux_folder):
+    # Arrange
+    mock_run = FakeRun(lambda argv: (0, "", ""))
+    target = TmuxCliApi(lambda: str(tmux_folder), mock_run)
+
+    # Act
+    target.clear_line("%7")
+
+    # Assert
+    assert mock_run.argvs == [_tmux(tmux_folder, "send-keys", "-t", "%7", "C-u", "C-k")]
+
+
 def test_should_type_the_line_and_press_enter_as_two_events_when_a_wake_is_typed(tmux_folder):
     # Arrange
     mock_run = FakeRun(lambda argv: (0, "", ""))

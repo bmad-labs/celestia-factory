@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -61,7 +61,11 @@ from celestia.shared.domain.rules.github_watch import (
     watch_document,
     watch_snapshot,
 )
-from celestia.shared.domain.rules.github_writes import needs_manual_label, question_waits
+from celestia.shared.domain.rules.github_writes import (
+    needs_manual_label,
+    outside_action_key,
+    question_waits,
+)
 from celestia.shared.domain.rules.inbox import NOTICE, RUNNER, inbox_log, notice, summary
 from celestia.shared.domain.rules.pr_grade import GOLD, SILVER, user_approves
 from celestia.shared.domain.rules.protected_path import BLUEPRINT_BRANCH, user_only_path
@@ -317,14 +321,16 @@ class WatchGitHubUseCase:
     ) -> datetime:
         """Write each reader's `user-reply` for the new comments and reviews; the time of the newest one.
 
-        `readers` maps each Agent to the time of its first question on the PR, and `waiting` to the times of its
-        questions that wait now. A comment on a code line counts from the time its review was sent. It reaches
-        only an Agent whose question waited then, and its summary says when a newer question of that Agent
-        waits too, so an old answer never looks like the answer to a new approval question.
+        `readers` maps each Agent to the time of its first question on the PR, and `waiting` to the times of
+        its questions that wait now. The summary of words from before the newest question of that Agent names this
+        question, so an old answer does not look like the answer to a new approval question.
+        A comment on a code line counts from the time its review was sent. It reaches only an Agent whose
+        question waited then.
         When the lines of a review do not read, the error comes after all items, so the cursor stays and the
         next loop reads them again.
         """
-        comments = new_comments(self._github.pull_comments(pr), login, since)
+        thread = self._github.pull_comments(pr)
+        comments = new_comments(thread, login, since)
         reviews = new_reviews(self._github.pull_reviews(pr), login, since)
         lines: dict[str, tuple[tuple[int, str], ...]] = {}
         failure: FactoryError | None = None
@@ -334,20 +340,21 @@ class WatchGitHubUseCase:
             except FactoryError as error:
                 failure = error
         for reader, asked_at in sorted(readers.items()):
+            before = self._older_than_question(pr, reader, thread)
             replies = [
                 *(
-                    pr_reply_item(pr, comment, reader, now)
+                    pr_reply_item(pr, comment, reader, now, before(comment.created_at))
                     for comment in comments
                     if comment.created_at >= asked_at
                 ),
                 *(
-                    pr_review_reply_item(pr, review, reader, now)
+                    pr_review_reply_item(pr, review, reader, now, before(review.submitted_at))
                     for review in reviews
                     if review.submitted_at >= asked_at
                 ),
                 *(
                     pr_inline_reply_item(
-                        pr, review, comment_id, body, reader, now, review.submitted_at < max(waiting[reader])
+                        pr, review, comment_id, body, reader, now, before(review.submitted_at)
                     )
                     for review in reviews
                     if review.submitted_at >= min(waiting[reader])
@@ -359,6 +366,29 @@ class WatchGitHubUseCase:
         if failure is not None:
             raise failure
         return silver_last_seen(comments, reviews, since)
+
+    def _older_than_question(
+        self, pr: int, reader: str, thread: Sequence[IssueComment]
+    ) -> Callable[[datetime], Escalation | None]:
+        """For a time of the User's words: the newest question of `reader` on the PR when it was asked later.
+
+        An answered question counts too, because old words can be read after its answer. The question's own
+        comment gives its time: a record that a retry wrote is younger than the question the User answered.
+        """
+        questions = [
+            escalation
+            for escalation in escalations_from(self._records.records(ESCALATION_LOG))
+            if escalation.on_pr
+            and escalation.pr == pr
+            and escalation.is_watched
+            and reply_target(escalation.opener, escalation.request_id) == reader
+        ]
+        if not questions:
+            return lambda moment: None
+        newest = max(questions, key=lambda escalation: escalation.opened_at)
+        key = outside_action_key("comment", f"pr-{pr}", newest.request_id)
+        asked_at = min([newest.opened_at, *(comment.created_at for comment in thread if key in comment.body)])
+        return lambda moment: newest if moment < asked_at else None
 
     def _review_lines(self, pr: int, review: PullReview, now: datetime) -> tuple[tuple[int, str], ...]:
         """The id and the words of each comment the review holds on a code line.
@@ -480,8 +510,10 @@ class WatchGitHubUseCase:
             read += 1
             fresh_comments = new_comments(comments, login, since)
             fresh_reviews = new_reviews(reviews, login, since)
+            before = self._older_than_question(pr, DM, comments)
             for comment in fresh_comments:
-                self._report(DM, silver_comment_item(pr, comment, now), items, openers)
+                item = silver_comment_item(pr, comment, now, before(comment.created_at))
+                self._report(DM, item, items, openers)
             inline = self._inline(pr, login, now)
             if inline is None:
                 # The inline read failed below its retry cap: write no review this pass and hold the
@@ -492,9 +524,14 @@ class WatchGitHubUseCase:
                 reported = list(fresh_reviews)
                 skipped = []
                 for review in fresh_reviews:
-                    self._report(DM, review_item(pr, review, now), items, openers)
+                    item = review_item(pr, review, now, before(review.submitted_at))
+                    self._report(DM, item, items, openers)
+                sent = {review.numeric_id: review.submitted_at for review in reviews}
                 for comment in inline:
-                    self._report_inline(pr, comment, now, items, openers)
+                    # A review that is not in the list was sent after the list was read.
+                    held = comment.review_id is not None
+                    moment = sent.get(comment.review_id, now) if held else comment.created_at
+                    self._report_inline(pr, comment, now, items, openers, before(moment))
             silver_moved[pr] = (
                 min(skipped) if skipped else silver_last_seen(fresh_comments, tuple(reported), since or now)
             )
@@ -810,12 +847,18 @@ class WatchGitHubUseCase:
         openers[reader] = str(item.fields["item"])
 
     def _report_inline(
-        self, pr: int, comment: IssueComment, now: datetime, items: list[Record], openers: dict[str, str]
+        self,
+        pr: int,
+        comment: IssueComment,
+        now: datetime,
+        items: list[Record],
+        openers: dict[str, str],
+        before: Escalation | None,
     ) -> None:
         """Write one item for an inline comment the DM has not seen; the comment id keeps a re-read quiet."""
         if not comment.body.strip():
             return
-        item = inline_comment_item(pr, comment.id, comment.body, comment.url, now)
+        item = inline_comment_item(pr, comment.id, comment.body, comment.url, now, before)
         self._report(DM, item, items, openers)
 
     def _inline(self, pr: int, login: str, now: datetime) -> tuple[IssueComment, ...] | None:

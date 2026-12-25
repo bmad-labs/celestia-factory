@@ -337,7 +337,8 @@ class TmuxCliApi:
         self._checked("send-keys", "-t", window_id, key)
 
     def clear_line(self, window_id: str) -> None:
-        self._checked("send-keys", "-t", window_id, "C-u")
+        # Ctrl-U removes only what stands before the cursor, and Ctrl-K the rest of the row.
+        self._checked("send-keys", "-t", window_id, "C-u", "C-k")
 
     def press_enter(self, window_id: str) -> None:
         self._checked("send-keys", "-t", window_id, "Enter")

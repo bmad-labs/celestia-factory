@@ -1149,6 +1149,7 @@ def test_should_read_the_inline_comments_of_a_pull_request_when_the_watch_reads_
                 "body": "Rename this flag.",
                 "created_at": "2026-11-02T08:45:00Z",
                 "html_url": f"{PR_URL}#discussion_r9001",
+                "pull_request_review_id": 7001,
             },
             {"body": "No id at all."},
         ]
@@ -1162,6 +1163,7 @@ def test_should_read_the_inline_comments_of_a_pull_request_when_the_watch_reads_
     # Assert
     [comment] = comments
     assert (comment.id, comment.author, comment.body) == (9001, "octocat", "Rename this flag.")
+    assert comment.review_id == 7001
     assert comment.url == f"{PR_URL}#discussion_r9001"
     assert comment.created_at == datetime(2026, 11, 2, 8, 45, tzinfo=UTC)
     assert mock_run.argvs[0] == [

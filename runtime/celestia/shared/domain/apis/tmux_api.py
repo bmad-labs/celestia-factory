@@ -90,7 +90,7 @@ class TmuxApi(Protocol):
         ...
 
     def clear_line(self, window_id: str) -> None:
-        """Clear whatever sits on the prompt line (Ctrl-U)."""
+        """Clear whatever sits on the prompt row, before and behind the cursor (Ctrl-U, Ctrl-K)."""
         ...
 
     def press_enter(self, window_id: str) -> None:

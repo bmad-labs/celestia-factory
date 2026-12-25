@@ -20,9 +20,12 @@ NO_WINDOW = 0
 KIND = "handover.written"
 CHECKPOINT = "checkpoint"
 COMPACT_COMMAND = "/compact"
-# How a focus note ends once its spaces are gone.
-FOCUS_NOTE_ID = re.compile(r"([0-9a-f-]{36})\)\.$")
+# The start of the checkpoint id behind `--id`, once the spaces of a focus note are gone.
+FOCUS_NOTE_ID = re.compile(r"--id[0-9a-f-]{8}")
+ID_CHARACTERS = frozenset("0123456789abcdef-")
 ID_LENGTH = 36
+# Stands for one character of an id in the pattern of a note.
+ANY_ID = "|"
 
 
 def context_pct(context_tokens: int, autocompact_window: int) -> float | None:
@@ -79,25 +82,25 @@ def focus_note(checkpoint_id: str) -> str:
 def shows_focus_note(captured: str) -> bool:
     """True when the prompt holds a typed and unsent focus note, or its bare command, and nothing else.
 
-    A low, narrow pane shows only the last lines of a long draft, so `/compact` itself can be out of view:
-    all the visible text must be the end of a note, word for word. The note may name an older checkpoint
-    than the state does. A clear that stopped halfway leaves the start of the note, so that counts too. Spaces
-    are left out, because the pane wraps the line at any width. The conversation above the prompt never counts.
+    A low, narrow pane shows only some lines of a long draft, so `/compact` and the end can both be out of
+    view: all the visible text must be one part of a note, word for word, and it must hold the command or the
+    id behind `--id`, because the User can type the other words too. The note may name an older checkpoint than
+    the state does. A clear that stopped halfway leaves the start of the note, so that counts too. Spaces are
+    left out, because the pane wraps the line at any width. The conversation above the prompt never counts.
     """
     draft = "".join((prompt_line_text(captured) or "").split())
-    if draft.startswith(COMPACT_COMMAND):
-        return _joined_note(draft[_ID_AT : _ID_AT + ID_LENGTH].ljust(ID_LENGTH)).startswith(draft)
-    found = FOCUS_NOTE_ID.search(draft)
-    return found is not None and _joined_note(found.group(1)).endswith(draft)
+    if not draft.startswith(COMPACT_COMMAND) and FOCUS_NOTE_ID.search(draft) is None:
+        return False
+    note = "".join(focus_note(ANY_ID * ID_LENGTH).split())
+    return any(_same_words(note[start:], draft) for start in range(len(note) - len(draft) + 1))
 
 
-def _joined_note(checkpoint_id: str) -> str:
-    """The focus note without its spaces; an id that is cut keeps its padding."""
-    return "".join(focus_note("|").split()).replace("|", checkpoint_id)
-
-
-# Where the first checkpoint id starts in the note without its spaces.
-_ID_AT = _joined_note("|").index("|")
+def _same_words(note: str, draft: str) -> bool:
+    """True when `note` starts with `draft`; the ids may differ."""
+    return all(
+        character in ID_CHARACTERS if expected == ANY_ID else character == expected
+        for expected, character in zip(note, draft, strict=False)
+    )
 
 
 def checkpoint_note(context_pct_share: float) -> str:
