@@ -1030,8 +1030,9 @@ COMMANDS: tuple[dict[str, object], ...] = (
                             'summary': {'type': 'string',
                                         'minLength': 1,
                                         'maxLength': 300,
-                                        'description': 'Short overall message: verdict and finding '
-                                                       'count'},
+                                        'description': 'The exact line: `Approve.`, `Send back: '
+                                                       '<n> findings.`, or `Send back: earlier '
+                                                       'comments are still open.`'},
                             'findings': {'type': 'array',
                                          'items': {'type': 'object',
                                                    'properties': {'path': {'type': 'string',
@@ -1055,7 +1056,10 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                                                            'minLength': 1,
                                                                            'maxLength': 20000}},
                                                    'required': ['severity', 'cites', 'text'],
-                                                   'additionalProperties': False}}},
+                                                   'additionalProperties': False},
+                                         'description': 'The new findings. A `send-back` names at '
+                                                        'least one, or an earlier one is still '
+                                                        'open'}},
              'required': ['request_id', 'pr', 'sha', 'verdict', 'summary', 'findings'],
              'additionalProperties': False}
         ),
@@ -1066,6 +1070,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
             ("CF201", "Not the Review Lead"),
             ("CF304", "CI or the App Validator has not passed at this SHA"),
             ("CF414", "This SHA is not the PR head; review the head, or ask the DM to re-grade"),
+            ("CF415", "`approve` while a review comment of this PR is open"),
             ("CF501", "GitHub did not answer"),
             ("CF502", "GitHub refused"),
             ("CF301", "The record file stayed locked"),
@@ -1391,7 +1396,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
     {
         "command": "celestia pr show",
         "method": "agent.pr.show",
-        "description": "Read one pull request from GitHub: its state, head SHA, base branch, labels, title and full text.",
+        "description": "Read one pull request from GitHub: its state, head SHA, base branch, labels, title, full text and open review findings.",
         "roles": (
             "delivery-manager", "review-lead", "operations-director",
         ),
@@ -1454,7 +1459,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
     {
         "command": "celestia comment",
         "method": "agent.comment",
-        "description": "Comment on a PR or issue, or reply in a review thread. One point per comment.",
+        "description": "Comment on a PR or issue, answer a review comment, or settle one. One point per comment.",
         "roles": (
             "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
@@ -1472,21 +1477,32 @@ COMMANDS: tuple[dict[str, object], ...] = (
                             'text': {'type': 'string', 'minLength': 1, 'maxLength': 20000},
                             'in_reply_to': {'type': 'integer',
                                             'minimum': 1,
-                                            'description': 'Review comment id to reply to (PR '
-                                                           'threads)'},
+                                            'description': 'Id of the review comment this text '
+                                                           'answers. A comment at PR level has no '
+                                                           'thread, so the runner posts a PR '
+                                                           'comment that links it'},
                             'question': {'type': 'boolean',
                                          'description': 'True when the comment asks the User a '
                                                         'question. The runner edits the open '
                                                         'question comment while the User has not '
                                                         'answered, else it posts a new one. Not '
-                                                        'with `in_reply_to`'}},
+                                                        'with `in_reply_to`'},
+                            'resolves': {'type': 'integer',
+                                         'minimum': 1,
+                                         'description': 'Review Lead only: id of the finding that '
+                                                        'this reply settles. The runner writes the '
+                                                        'reply, then resolves the thread, or hides '
+                                                        'a comment at PR level as resolved. Only '
+                                                        'with `target` `pr`; not with '
+                                                        '`in_reply_to` or `question`'}},
              'required': ['request_id', 'target', 'number', 'text'],
              'additionalProperties': False}
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),
-            ("CF101", "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User and is no question"),
+            ("CF101", "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User and is no question; or `resolves` names a comment that is no finding of the Review Lead on this PR"),
             ("CF104", "Request id reused with other input"),
+            ("CF201", "`resolves` from another Role than the Review Lead"),
             ("CF501", "GitHub did not answer"),
             ("CF502", "GitHub refused"),
             ("CF301", "The record file stayed locked"),

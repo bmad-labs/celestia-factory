@@ -186,12 +186,14 @@ that is not a re-dispatch spends neither.
 
 A `verdict` inbox item means a Review Lead finished a PR SHA. Read the verdict file at the item's `ref`
 with `celestia records show` `--path <ref>`. The file holds the verdict and every finding: its number,
-its `path` and `line`, and its `comment_id`. Never edit a verdict: it is a written fact.
+its `path` and `line`, and its `comment_id`. A finding with no `comment_id` there stands at PR level: read its
+id in `open_findings` of `celestia pr show --number <pr>`. Never edit a verdict: it is a written fact.
 
 - `approve`: no fix list and no reply. The PR waits for its grade; follow `## Grade the PR`.
 - `send-back` you agree with: write one fix list with `celestia handover write` `--scope story`
   `--story-id <story_id>`. Name every finding that stands, with its number, `path`, `line` and
-  `comment_id`, and say what to change. Then claim the Story with `celestia run set` `to: claimed`
+  `comment_id`, and say what to change. Add each earlier finding that `open_findings` still lists: the verdict
+  file holds the new ones only. The Dev Agent answers each one with `in_reply_to` that id. Then claim the Story with `celestia run set` `to: claimed`
   `--lab-id <lab_id>`, and name the PR with `--pr <pr>`: the run keeps it, so a rescue Escalation that
   names no `story_id` still matches this Story. That move spends one Review Cycle. Never make it twice for
   one verdict.
@@ -207,17 +209,18 @@ its `path` and `line`, and its `comment_id`. Never edit a verdict: it is a writt
 - If GitHub refuses that reply (`CF502`) because the thread was deleted or resolved, answer at PR level
   instead: one `celestia comment` with `target` `pr` and `number` `<pr>`, no `in_reply_to`, naming the
   finding's number and its `path:line`. Say in the Escalation's view that the reply was refused.
-- A finding with no `comment_id` -- an older verdict, or a review whose comment the runner could not
-  name -- is answered at PR level as one `celestia comment` with `target` `pr`, `number` `<pr>` and no
-  `in_reply_to`. Name the finding's number and its `path:line`, so the Review Lead knows which one.
-- Send no `celestia request` `grade` while one thread of the PR is not agreed.
+- A Dev Agent that does not understand a finding asks in the thread and tells you. Ask the Review Lead with one
+  `SendMessage` that names the PR and the `comment_id`, and send the answer to the Dev Agent.
+- Only the Review Lead settles a finding. An open one refuses the `approve`, the grade and the merge with `CF415`, and the
+  message names it. When the owner answered it, or the owner's session ended, or the PR is approved already, ask the Review
+  Lead to check the code and settle it. Else ask the owner for the answer. Then send the same request again: `CF415` is no final answer for it.
 - 10 exchanges in one thread without agreement, or both sides agreeing that more talk will not help:
   raise one `decision` Escalation. Its `context` quotes the code inline in a fenced block and gives both
   views, with your recommendation. `## Ask the User` names the other fields.
 
 ## Grade the PR
 
-A PR grades only after the Review Lead approved at its SHA and every thread is agreed. Ask the runner:
+A PR grades only after the Review Lead approved at its SHA and settled every finding. Ask the runner:
 `celestia request` with `action: grade`, the `story_id`, the `pr`, the `sha` the verdict names, and
 `request_id` `delivery-manager:request:grade:<pr>:<sha12>`. The runner reads CI, the App Validator
 results and the verdict at that SHA, then writes one `grade.pr` and the run state `grading`.
@@ -508,6 +511,18 @@ then `SendMessage` the PO Agent one re-check Story request that cites that secti
 
 You bring your PR to its end. Never ask the User to merge or close it when the Factory can do that. Repair red
 checks, merge conflicts and review comments yourself.
+
+You own a Retro PR. Answer each review comment of the Review Lead on it in its own place. `open_findings` in
+`celestia pr show --number <n>` lists each open one with its `comment_id`. Repair what the comment says, push,
+then post one reply for each comment:
+
+    celestia comment <<'JSON'
+    {"request_id": "delivery-manager:comment:42:1001:1", "target": "pr", "number": 42, "in_reply_to": 1001, "text": "Done in 3f9a1c2: the lock ends after 15 minutes."}
+    JSON
+
+Name the commit that holds the repair. When the comment is not clear or not right, write a question or your
+reason instead, and tell the Review Lead with one `SendMessage`. Only the Review Lead settles a comment, and an
+open one stops the merge (`CF415`).
 
 Close a PR that a newer one replaced, whose change came in through another PR, or that nobody needs. Leave
 `replaced_by` out when there is no new PR:

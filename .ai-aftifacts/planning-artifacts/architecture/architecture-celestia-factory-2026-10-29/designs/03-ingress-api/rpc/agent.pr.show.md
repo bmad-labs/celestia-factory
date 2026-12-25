@@ -4,13 +4,13 @@
 | --- | --- |
 | Method | `agent.pr.show` |
 | Command | `celestia pr show` (JSON on stdin; `celestia pr show --help` prints this contract) |
-| Description | Read one pull request from GitHub: its state, head SHA, base branch, labels, title and full text. |
+| Description | Read one pull request from GitHub: its state, head SHA, base branch, labels, title, full text and open review findings. |
 | Group | github |
 | Called by | `delivery-manager`, `review-lead`, `operations-director` |
 | Handled by | `github_writes` · `GithubWritesController` → `ShowPrUseCase` |
 | Protocol file | [`openrpc.json`](openrpc.json) `agent.pr.show` |
 | Schema | [`agent.pr.show.schema.json`](agent.pr.show.schema.json) |
-| Requirements | AD-9, AD-16, AD-21 |
+| Requirements | FR-10, AD-9, AD-16, AD-21 |
 
 ## Request
 
@@ -22,19 +22,24 @@
 
 Shape: [`_response.schema.json`](../_response.schema.json). `data` on success:
 
-| Field | Type | Required | Description |
-| --- | --- | --- | --- |
-| `pr` | integer (prNumber) | Yes | GitHub pull request number |
-| `url` | string (url) | Yes |  |
-| `state` | string | Yes | As GitHub answers it: `OPEN`, `CLOSED` or `MERGED` |
-| `merged_at` | ['string', 'null'] | Yes | Merge time, or null |
-| `draft` | boolean | Yes |  |
-| `head_sha` | string (sha) | Yes | Full git commit SHA |
-| `head` | string | Yes | The PR's branch |
-| `base` | string | Yes | The branch the PR merges into |
-| `labels` | array of string | Yes |  |
-| `title` | string | Yes |  |
-| `body` | string | Yes | The PR's full text |
+| Field | | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `pr` |  | integer (prNumber) | Yes | GitHub pull request number |
+| `url` |  | string (url) | Yes |  |
+| `state` |  | string | Yes | As GitHub answers it: `OPEN`, `CLOSED` or `MERGED` |
+| `merged_at` |  | ['string', 'null'] | Yes | Merge time, or null |
+| `draft` |  | boolean | Yes |  |
+| `head_sha` |  | string (sha) | Yes | Full git commit SHA |
+| `head` |  | string | Yes | The PR's branch |
+| `base` |  | string | Yes | The branch the PR merges into |
+| `labels` |  | array of string | Yes |  |
+| `title` |  | string | Yes |  |
+| `body` |  | string | Yes | The PR's full text |
+| `open_findings` |  | array of object | Yes | The Review Lead's findings that nobody settled, in GitHub's order. One of them blocks the merge (`CF415`) |
+|  | `comment_id` | integer | Yes |  |
+|  | `url` | string (url) | Yes |  |
+|  | `text` | string | Yes |  |
+|  | `last_writer` | string | Yes | Agent id, or GitHub login, of the newest comment about this finding |
 
 ## Errors
 
@@ -86,7 +91,15 @@ JSON
       "Manual"
     ],
     "title": "Shorter health digest",
-    "body": "## What changes\n..."
+    "body": "## What changes\n...",
+    "open_findings": [
+      {
+        "comment_id": 1001,
+        "url": "https://github.com/acme/shop/pull/42#discussion_r1001",
+        "text": "1. [blocking] FR-25: the text does not say how to undo the change.",
+        "last_writer": "operations-director"
+      }
+    ]
   }
 }
 ```

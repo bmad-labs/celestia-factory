@@ -42,7 +42,6 @@ call returns (AD-5). A reader ignores kinds and fields it does not know.
 | `grade.pr` | PR Graded | `runs/<story-id>/grades.jsonl` | runner | `P_GRADE_PR` | [grade.pr](grade.pr.md) |
 | `grade.readiness` | Readiness Graded | `grades/readiness.jsonl` | runner | `P_GRADE_READINESS` | [grade.readiness](grade.readiness.md) |
 | `review.verdict` | Review Verdict | `reviews/<pr>/<sha>.json` | Review Lead (`celestia review verdict`) | `P_VERDICT` | [review.verdict](review.verdict.md) |
-| `review.thread` | Review Thread | `runs/<story-id>/threads.jsonl` | DM (`celestia review thread`) | `P_REVIEW_THREAD` | [review.thread](review.thread.md) |
 | `request.submitted` | Request Submitted | `requests.jsonl` | runner, on the request of the DM or the Operations Director (`celestia request`, `celestia board status`) | `P_REQUEST_SUBMITTED` | [request.submitted](request.submitted.md) |
 | `request.done` | Request Done | `requests.jsonl` | runner | `P_REQUEST_DONE` | [request.done](request.done.md) |
 | `request.refused` | Request Refused | `requests.jsonl` | runner | `P_REQUEST_REFUSED` | [request.refused](request.refused.md) |

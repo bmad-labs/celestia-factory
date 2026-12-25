@@ -16,5 +16,23 @@
         "url": "https://github.com/tannt/shop/pull/42#discussion_r1003"
       }
     }
+  },
+  {
+    "request": {
+      "request_id": "review-lead:settle:42:1001",
+      "target": "pr",
+      "number": 42,
+      "text": "The lock now ends after 15 minutes, as FR-12 says. Finished.",
+      "resolves": 1001
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "comment_id": 1005,
+        "url": "https://github.com/tannt/shop/pull/42#discussion_r1005"
+      }
+    }
   }
 ]

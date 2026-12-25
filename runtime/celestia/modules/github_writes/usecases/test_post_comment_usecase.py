@@ -7,6 +7,7 @@ from celestia.modules.delivery.usecases.fakes import FakeRecords
 from celestia.modules.github_writes.models.requests.post_comment_request import PostCommentRequest
 from celestia.modules.github_writes.usecases.fakes import COMMENT, FakeConfig, FakeGitHub, FakeSessions
 from celestia.modules.github_writes.usecases.post_comment_usecase import PostCommentUseCase
+from celestia.shared.domain.apis.fakes import finding_thread
 from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
@@ -17,6 +18,7 @@ from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
+LEAD = Caller("review-lead", Role.REVIEW_LEAD, "7a1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 DM = Caller("delivery-manager", Role.DELIVERY_MANAGER, "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
 PARAMS = {
     "request_id": "delivery-manager:comment:42:1001",
@@ -257,3 +259,143 @@ def test_should_post_the_question_when_it_mentions_the_user():
 
     # Assert
     assert len(github.commented) == 1
+
+
+@pytest.mark.parametrize("author", ["celestia-factory[bot]", "octocat"])
+def test_should_link_the_comment_when_a_comment_at_pr_level_has_no_thread(author):
+    # Arrange
+    finding = finding_thread(100, inline=False, author=author)
+    github = FakeGitHub(threads=(finding,))
+    target = _target(github)
+
+    # Act
+    target.execute(_request(in_reply_to=100, text="Done in 3f9a1c2."))
+
+    # Assert
+    [(_, body, in_reply_to)] = github.commented
+    assert in_reply_to is None
+    assert f"Answer to [this comment]({finding.first.url}):\n\nDone in 3f9a1c2." in body
+    assert github.lookups[0][3] is False
+
+
+@pytest.mark.parametrize(
+    ("inline", "thread", "resolved", "hidden"),
+    [(True, 1001, ["NODE_1001"], []), (False, None, [], ["NODE_1001"])],
+)
+def test_should_reply_and_settle_when_the_review_lead_resolves_a_finding(inline, thread, resolved, hidden):
+    # Arrange
+    github = FakeGitHub(threads=(finding_thread(inline=inline),))
+    target = _target(github)
+
+    # Act
+    target.execute(_request(LEAD, resolves=1001, text="The lock ends now."))
+
+    # Assert
+    [(_, body, in_reply_to)] = github.commented
+    assert ("The lock ends now." in body, in_reply_to) == (True, thread)
+    assert (github.resolved, github.hidden) == (resolved, hidden)
+
+
+def test_should_reply_in_the_thread_when_the_owner_answers_an_inline_finding():
+    # Arrange
+    github = FakeGitHub(threads=(finding_thread(),))
+    target = _target(github)
+
+    # Act
+    target.execute(_request(in_reply_to=1001, text="Done in 3f9a1c2."))
+
+    # Assert
+    [(_, body, in_reply_to)] = github.commented
+    assert ("Answer to" in body, in_reply_to) == (False, 1001)
+    assert (github.resolved, github.hidden) == ([], [])
+
+
+def test_should_reply_to_each_finding_when_one_request_id_settles_two():
+    # Arrange
+    github = FakeGitHub(threads=(finding_thread(1001), finding_thread(1002)))
+    target = _target(github)
+
+    # Act
+    target.execute(_request(LEAD, resolves=1001))
+    target.execute(_request(LEAD, resolves=1002))
+
+    # Assert
+    first, second = (key for _, _, key, _ in github.lookups)
+    assert first != second
+    assert [thread for _, _, thread in github.commented] == [1001, 1002]
+
+
+@pytest.mark.parametrize(
+    ("inline", "settled", "resolved", "hidden"),
+    [(True, False, ["NODE_1001"], []), (False, False, [], ["NODE_1001"]), (True, True, [], [])],
+)
+def test_should_settle_without_a_second_reply_when_the_first_call_was_cut(inline, settled, resolved, hidden):
+    # Arrange
+    threads = (finding_thread(inline=inline, settled=settled),)
+    github = FakeGitHub(threads=threads, existing_comment=COMMENT)
+    target = _target(github)
+
+    # Act
+    target.execute(_request(LEAD, resolves=1001))
+
+    # Assert
+    assert (github.commented, github.resolved, github.hidden) == ([], resolved, hidden)
+
+
+@pytest.mark.parametrize("inline", [True, False])
+def test_should_leave_the_finding_open_when_the_reply_fails(inline):
+    # Arrange
+    error = FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "down")
+    github = FakeGitHub(threads=(finding_thread(inline=inline),), comment_error=error)
+    target = _target(github)
+
+    # Act
+    act = lambda: target.execute(_request(LEAD, resolves=1001))
+
+    # Assert
+    with pytest.raises(FactoryError, match="down"):
+        act()
+    assert (github.resolved, github.hidden) == ([], [])
+
+
+@pytest.mark.parametrize("threads", [(), (finding_thread(1002),), (finding_thread(author="octocat"),)])
+def test_should_refuse_and_write_nothing_when_resolves_names_no_finding(threads):
+    # Arrange
+    github = FakeGitHub(threads=threads)
+    target = _target(github)
+
+    # Act
+    act = lambda: target.execute(_request(LEAD, resolves=1001))
+
+    # Assert
+    with pytest.raises(FactoryError, match="1001 is no finding") as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert (github.commented, github.resolved, github.hidden) == ([], [], [])
+
+
+def test_should_refuse_cf201_when_another_role_resolves_a_finding():
+    # Arrange
+    target = _request
+
+    # Act
+    act = lambda: target(DM, resolves=1001)
+
+    # Assert
+    with pytest.raises(FactoryError, match="only the Review Lead") as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.ROLE_NOT_ALLOWED
+
+
+@pytest.mark.parametrize("changes", [{"target": "issue"}, {"in_reply_to": 1001}, {"question": True}])
+def test_should_refuse_cf101_when_resolves_comes_with_another_kind_of_comment(changes):
+    # Arrange
+    target = _request
+
+    # Act
+    act = lambda: target(LEAD, resolves=1001, **changes)
+
+    # Assert
+    with pytest.raises(FactoryError, match="resolves") as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID

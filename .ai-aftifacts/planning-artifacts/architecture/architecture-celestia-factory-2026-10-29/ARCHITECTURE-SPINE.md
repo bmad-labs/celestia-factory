@@ -462,7 +462,7 @@ The paths in this table are the `[layout]` defaults; the folders and file names 
   - The Delivery Manager decides. It calls `celestia request` with `merge`, `grade`, `sync-staging`, `lab-create` or `lab-destroy`. The runner checks every precondition itself, and executes or refuses with a reason. A Lab is destroyed only when it has no active or parked Story.
   - Grades are computed only from results keyed by SHA: CI checks (tests and Quality Contract, AD-18), App Validator results, and the Review Lead verdict. The runner never executes product code.
   - Merge (R23):
-    1. Preconditions: Gold or Silver at the graded SHA, and the approval that `gold_approver` or `silver_approver` (AD-22) asks for. `factory`: the Review Lead verdict in the grade is enough. `user`: the newest `silver-pr` Decision Record at that PR and SHA decides, for both grades, and one with `approves: false` approves nothing. Such a "no" also stops the merge when the key is `factory`. The runner reads the key at the grade and again at the merge. When a changed key makes an open question needless, the GitHub watch closes it and tells the Delivery Manager.
+    1. Preconditions: Gold or Silver at the graded SHA, and the approval that `gold_approver` or `silver_approver` (AD-22) asks for. `factory`: the Review Lead verdict in the grade is enough. `user`: the newest `silver-pr` Decision Record at that PR and SHA decides, for both grades, and one with `approves: false` approves nothing. Such a "no" also stops the merge when the key is `factory`. No finding of the Review Lead on the PR is open; else `CF415`. The runner reads the key at the grade and again at the merge. When a changed key makes an open question needless, the GitHub watch closes it and tells the Delivery Manager.
     2. The runner pushes the status-only `done` commit with the gate identity.
     3. It checks that the diff from the graded SHA to the new head changes only the allowed status lines (AD-6).
     4. It posts the check run `factory/graded` on that new head SHA, then merges at once with the plain merge API, as a squash whose subject starts with the Factory Story id.
@@ -479,7 +479,7 @@ The paths in this table are the `[layout]` defaults; the folders and file names 
        changes. Else `CF401`.
     3. `staging_move_harmless` passes. Else `CF402`.
     4. `plan_pr_only` passes over the diff `staging`...head. Else `CF412`, and the message names the
-       first path that is not a Ticket Tree file.
+       first path that is not a Ticket Tree file. No finding of the Review Lead is open. Else `CF415`.
     5. The runner pushes one commit on the head with the gate identity. It adds
        `approved_by: <decision id>` to that work unit and changes nothing else.
     6. `done_diff_only` passes from the approved SHA to the new head.
@@ -493,11 +493,12 @@ The paths in this table are the `[layout]` defaults; the folders and file names 
     2. The PR is open, not a draft, its base is `main`, its head branch is `proposal/<slug>` or `blueprint/<slug>`, it carries no `Manual` label, and its head SHA is the request's `sha`.
     3. No changed path is kept for the User (AD-9). Else `CF202`, and the message names the path.
     4. Every check run at that SHA is complete and none is red. A repo with no check passes this step.
-    5. The Review Lead verdict at that SHA is `approve`.
+    5. The Review Lead verdict at that SHA is `approve`, and no finding of the Review Lead is open. Else `CF415`.
     6. When the PR changes `.factory-runtime/`, that tree passes the start check (AD-9).
     7. The runner posts `factory/graded` on the head and squash-merges at that head.
     8. The runner writes the change into the issue `Blueprint Changed — <date>`, assigned to the User: one issue per day, one row per change with what changed, why, how to undo it, and the PR. A later merge of that day edits the same issue. The runner keeps the rows in `change-issues.json`, so a lost write is repeated on the next loop.
     9. The User's comment on that issue reaches the Operations Director as `user-reply`. A closed issue takes no more rows; the next merge opens a new one. The runner reads an issue nobody closed for 7 days.
+  - **Open findings** (FR-10). A finding is an inline thread that the Factory App started, or a PR comment of the App that carries the key of a verdict. It is open until the Review Lead settles it: the runner then resolves the thread, or hides the PR comment as resolved. GitHub holds the state. A person who resolves it by hand on GitHub settles it too. An `approve` verdict, a grade and every merge of a PR that needs a verdict (Story, Plan, Retro, Proposal, design) are refused with `CF415` while one is open; a Wiki publish PR has no review. A comment of the User is never a finding. A send-back may hold no new finding while an earlier one is open.
   - No GitHub approval is used. The Gate check is the only merge gate. Any other push makes a new SHA with no check, so it cannot merge once the AD-7 ruleset is on (post-MVP). In the MVP, only the runner merges `staging`.
   - If `staging` moved since the grade, the runner refuses the merge with `stale-base`. The Lab rebases, and the PR is validated, reviewed and graded again. A move that changed only Ticket Tree status lines (the `done` commits of other Stories) or only `factory_wiki_path` (a Wiki publish PR) is not `stale-base`. For a Story PR, a move that changed only Ticket Tree files (`factory-plan.yaml`, Story specs, retro files) is not `stale-base` either (RD-12); a Plan, Epic or Retro PR keeps the narrower rule, so two Plan PRs never merge over each other. A move that changed only the Factory's own folders (`.factory-runtime/`, `.claude/`, `_bmad/custom/`) is not `stale-base` for any PR; `.factory-runtime/config/` is the exception, because it holds the commands of the Quality Contract. A move that brings a product file, such as a `main` → `staging` setup sync, is.
   - Every outside action (create a PR, issue, Escalation or comment; merge) carries an idempotency key `<kind>:<story-or-pr>:<sha-or-seq>`. The runner looks for the key on GitHub before it acts.

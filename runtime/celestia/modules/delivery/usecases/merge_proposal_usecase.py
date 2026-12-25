@@ -8,6 +8,7 @@ from celestia.modules.delivery.usecases.pr_merge import (
     MESSAGE_SHA,
     approved_verdict,
     merge_at_head,
+    refuse_open_finding,
 )
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
@@ -101,6 +102,7 @@ class MergeProposalUseCase:
             )
         self._check_runs(pr, sha)
         approved_verdict(self._snapshots, pr, sha, "this PR merges")
+        refuse_open_finding(self._github, pr)
         if changes_runtime(changed):
             self._try_runtime(sha)
         merge_at_head(

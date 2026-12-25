@@ -23,6 +23,7 @@ APPROVE = "approve"
 SEND_BACK = "send-back"
 APPROVE_LINE = "Approve."
 SEND_BACK_LINE = "Send back: {count} {word}."
+STILL_OPEN_LINE = "Send back: earlier comments are still open."
 VERDICT_ITEM = "verdict"
 VERDICT_ITEM_LINE = "Review verdict: {verdict}, {count} {word}."
 FINDING = "finding"
@@ -66,17 +67,17 @@ def verdict_path(pr: int, sha: str) -> str:
 
 
 def verdict_line(verdict: str, findings: int) -> str:
-    """The review body's one line: `Approve.` or `Send back: 2 findings.`."""
+    """The review body's one line: `Approve.`, `Send back: 2 findings.`, or that only earlier ones stand."""
     if verdict == APPROVE:
         return APPROVE_LINE
+    if findings == 0:
+        return STILL_OPEN_LINE
     word = FINDING if findings == 1 else FINDINGS
     return SEND_BACK_LINE.format(count=findings, word=word)
 
 
 def summary_refusal(summary: str, verdict: str, findings: int) -> str | None:
     """The detail `CF101` names for this call's summary, or None when the summary and the count agree."""
-    if verdict == SEND_BACK and findings == 0:
-        return "findings: a send-back needs at least one finding; approve the PR or name the findings"
     line = verdict_line(verdict, findings)
     if summary == line:
         return None

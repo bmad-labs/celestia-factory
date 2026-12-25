@@ -15,6 +15,7 @@ from celestia.shared.domain.types.github_objects import (
     PullRequestState,
     PullReview,
     Review,
+    ReviewThread,
     UserIssue,
 )
 from celestia.shared.domain.types.main_branch import MainBranch
@@ -196,6 +197,18 @@ class GitHubApi(Protocol):
         GitHub names no line at all, because an outdated comment reports `original_line` and the adapter
         reads that instead.
         """
+        ...
+
+    def review_threads(self, number: int) -> tuple[ReviewThread, ...]:
+        """`gh api graphql --paginate`: every inline thread and every comment of the PR, with its state."""
+        ...
+
+    def resolve_thread(self, node_id: str) -> None:
+        """`gh api graphql` `resolveReviewThread`: resolving a resolved thread is harmless."""
+        ...
+
+    def hide_comment(self, node_id: str) -> None:
+        """`gh api graphql` `minimizeComment`, reason `RESOLVED`: hiding a hidden comment is harmless."""
         ...
 
     def bot_login(self) -> str:

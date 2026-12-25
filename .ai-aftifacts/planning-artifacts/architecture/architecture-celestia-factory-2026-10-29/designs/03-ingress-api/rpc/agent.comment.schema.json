@@ -51,11 +51,16 @@
           "in_reply_to": {
             "type": "integer",
             "minimum": 1,
-            "description": "Review comment id to reply to (PR threads)"
+            "description": "Id of the review comment this text answers. A comment at PR level has no thread, so the runner posts a PR comment that links it"
           },
           "question": {
             "type": "boolean",
             "description": "True when the comment asks the User a question. The runner edits the open question comment while the User has not answered, else it posts a new one. Not with `in_reply_to`"
+          },
+          "resolves": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Review Lead only: id of the finding that this reply settles. The runner writes the reply, then resolves the thread, or hides a comment at PR level as resolved. Only with `target` `pr`; not with `in_reply_to` or `question`"
           }
         },
         "required": [
@@ -114,6 +119,7 @@
                     "CF207",
                     "CF101",
                     "CF104",
+                    "CF201",
                     "CF501",
                     "CF502",
                     "CF301"

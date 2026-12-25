@@ -1760,52 +1760,6 @@
     ]
   },
   {
-    "kind": "review.thread",
-    "name": "Review Thread",
-    "path": "runs/<story-id>/threads.jsonl",
-    "class": "log",
-    "schema": "P_REVIEW_THREAD",
-    "writer": "DM (`celestia review thread`)",
-    "module": "story",
-    "when": "The DM and the Review Lead settled one review thread.",
-    "readers": "The DM; the runner's PR Grade, which needs every thread agreed (FR-9).",
-    "requirements": "FR-9, AD-21, D13",
-    "examples": [
-      {
-        "title": "Thread agreed",
-        "message": {
-          "id": "0199a6f0-0026-7000-8000-000000000026",
-          "time": "2026-11-02T09:00:00Z",
-          "agent": "delivery-manager",
-          "kind": "review.thread",
-          "request_id": "delivery-manager:thread:42:1001",
-          "story_id": "1-2",
-          "pr": 42,
-          "comment_id": 1001,
-          "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
-          "agreed": true
-        }
-      }
-    ],
-    "errors": [
-      [
-        "Reader gets an unknown `kind` or field",
-        "Ignore it",
-        "\u2014"
-      ],
-      [
-        "Writer repeats a `request_id` with the same fields",
-        "Return the first record; write nothing",
-        "\u2014"
-      ],
-      [
-        "Writer repeats a `request_id` with different fields",
-        "Refuse",
-        "`CF104`"
-      ]
-    ]
-  },
-  {
     "kind": "request.submitted",
     "name": "Request Submitted",
     "path": "requests.jsonl",

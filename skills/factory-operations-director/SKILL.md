@@ -107,6 +107,18 @@ what you learned: the raw turns do not stay.
 You bring your PR to its end. Never ask the User to merge or close it when the Factory can do that. Repair red
 checks, merge conflicts and review comments yourself.
 
+Answer each review comment of the Review Lead in its own place. `open_findings` in
+`celestia pr show --number <n>` lists each open one with its `comment_id`. Repair what the comment says, push,
+then post one reply for each comment:
+
+    celestia comment <<'JSON'
+    {"request_id": "operations-director:comment:42:1001:1", "target": "pr", "number": 42, "in_reply_to": 1001, "text": "Done in 3f9a1c2: the lock ends after 15 minutes."}
+    JSON
+
+Name the commit that holds the repair. When the comment is not clear or not right, write a question or your
+reason instead, and tell the Review Lead with one `SendMessage`. The last number of `request_id` counts your
+replies to that comment. Only the Review Lead settles a comment, and an open one stops the merge (`CF415`).
+
 Close a PR that a newer one replaced, whose change came in through another PR, or that nobody needs. Leave
 `replaced_by` out when there is no new PR:
 
@@ -433,7 +445,7 @@ another file to get past the label.
 1. Read the head SHA: `head_sha` in `celestia pr show --number <n>`.
 2. Ask the Review Lead with one `SendMessage`: the PR number, the SHA, and what the change is for.
 3. Wait for the `verdict` item in your inbox. After a `send-back`, fix the finding, push, and ask again at
-   the new SHA. For a design PR, send the findings to the Architect.
+   the new SHA. For a design PR, send the findings and their comment ids to the Architect.
 4. After an `approve`, ask the runner to merge at that SHA:
 
        celestia request <<'JSON'
@@ -441,10 +453,12 @@ another file to get past the label.
        JSON
 
 5. Read the `request-outcome` item. `CF202` names a path that only the User may merge. `CF304` names a check
-   that is red or not finished, or a missing verdict. `CF101` often means the head moved. `CF401` means the switch is
+   that is red or not finished, or a missing verdict. `CF101` often means the head moved. `CF415` names
+   a review comment that is still open: answer it, and ask the Review Lead to settle it. `CF401` means the switch is
    off, the label `Manual` is on the PR, or GitHub refused the merge. `CF999` holds the error of a Factory
    runtime that does not start. Repair the cause,
-   then ask with a new `request_id`: the old one answers the same refusal again.
+   then ask with a new `request_id`: the old one answers the same refusal again. Only `CF401` and `CF415` allow the
+   same `request_id`.
 
 `change` and `reason` go to the User, in one issue per day: `Blueprint Changed — <date>`. The runner opens
 it and adds one row per merge. The User reads only that row, so write it for a reader who knows nothing of

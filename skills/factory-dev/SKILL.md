@@ -111,6 +111,22 @@ a change, say why in an empty commit (`git commit --allow-empty`) and push it.
 
 A `blocked` build opens no PR: the Delivery Manager reads the result and sends the Story back to you.
 
+## Answer the review comments
+
+Answer each review comment of the Review Lead in its own place. Your fix list names the `comment_id` of each
+one. Repair what the comment says, push, then post one reply for each comment:
+
+    celestia comment <<'JSON'
+    {"request_id": "lab-1-dev:comment:42:1001:1", "target": "pr", "number": 42, "in_reply_to": 1001, "text": "Done in 3f9a1c2: the lock ends after 15 minutes."}
+    JSON
+
+Name the commit that holds the repair. When the comment is not clear or not right, write a question or your
+reason instead, and tell the Delivery Manager with one `SendMessage`. Start `request_id` with your own
+`$FACTORY_AGENT_ID`. The last number of `request_id` counts your replies to that comment. Only the Review Lead
+settles a comment, and an open one stops the merge (`CF415`).
+
+Reply after the push and before you set the spec to `in-review`: the next review reads your replies first.
+
 ## Ask for help
 
 Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run

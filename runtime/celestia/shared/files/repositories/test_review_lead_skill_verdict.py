@@ -33,7 +33,7 @@ def _prose(text: str) -> str:
         "The runner renders the summary from the verdict and the finding count",
         "any other line is `CF101`",
         "Any `blocking` finding means `send-back`.",
-        "A `send-back` with no finding is not a send-back.",
+        "A `send-back` names a new finding, or an earlier one is still open.",
         "Never approve on GitHub",
         "The verdict file is the approval",
         "`event: COMMENT`",

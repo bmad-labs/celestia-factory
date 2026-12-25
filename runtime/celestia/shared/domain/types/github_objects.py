@@ -170,6 +170,21 @@ class IssueComment:
 
 
 @dataclass(frozen=True)
+class ReviewThread:
+    """One place of discussion on a PR: an inline review thread, or one comment at PR level.
+
+    GitHub can resolve a thread and can only hide a comment, so `settled` is true for both. `node_id` is
+    the id its GraphQL API takes. A comment at PR level has no replies: `first` and `last` are the same.
+    """
+
+    node_id: str
+    inline: bool
+    settled: bool
+    first: IssueComment
+    last: IssueComment
+
+
+@dataclass(frozen=True)
 class PullReview:
     """One review of a PR: its node id, who wrote it, its state, when, its words, and its inline bodies.
 

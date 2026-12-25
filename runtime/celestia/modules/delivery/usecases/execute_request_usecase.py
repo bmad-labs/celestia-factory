@@ -22,7 +22,12 @@ from celestia.modules.delivery.usecases.blueprint_drift_report import (
     reconcile_drift,
 )
 from celestia.modules.delivery.usecases.merge_proposal_usecase import MergeProposalUseCase
-from celestia.modules.delivery.usecases.pr_merge import CHECK_RUN, approved_verdict, merge_at_head
+from celestia.modules.delivery.usecases.pr_merge import (
+    CHECK_RUN,
+    approved_verdict,
+    merge_at_head,
+    refuse_open_finding,
+)
 from celestia.modules.delivery.usecases.refresh_worktrees_usecase import RefreshWorktreesUseCase
 from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
 from celestia.modules.metering.commands.record_run_cost_command import RecordRunCostCommand
@@ -196,7 +201,8 @@ MOVE_CODES = {"CF302": ErrorCode.STATE_MOVE_INVALID, "CF303": ErrorCode.NOT_OWNE
 RETRYABLE = frozenset(
     code.code
     for code in ErrorCode
-    if code.status is Status.FAILED or code in (ErrorCode.PLAN_INVALID, ErrorCode.GRADE_BLOCKS_MERGE)
+    if code.status is Status.FAILED
+    or code in (ErrorCode.PLAN_INVALID, ErrorCode.GRADE_BLOCKS_MERGE, ErrorCode.REVIEW_COMMENT_OPEN)
 )
 MERGE_STATE = "runner:merge-state:{pr}:{sha}"
 MERGED_STATE = "runner:merged-state:{pr}:{sha}"
@@ -436,7 +442,7 @@ class ExecuteRequestUseCase:
         A transient GitHub or store failure is no outcome: `CF501`, `CF502`, a push refusal and a busy
         record all say "call again", so a retry with the same id runs the path again. `CF610` is retryable
         for the same reason: the plan was unreadable and the documented fix is to repair it. `CF401` is too:
-        the User may approve the same SHA after the refusal. Every other refusal is final for that id.
+        the User may approve the same SHA after the refusal. `CF415` ends when the comments are settled. Every other refusal is final for that id.
         """
         for record in self._records.records(REQUESTS_LOG):
             if record.kind not in (DONE, REFUSED) or record.fields.get("request_ref") != request_id:
@@ -512,6 +518,7 @@ class ExecuteRequestUseCase:
                 f"{sha[:GRADE_SHORT_SHA]}",
             )
         document = approved_verdict(self._snapshots, pr, sha, "it grades")
+        refuse_open_finding(self._github, pr)
         run = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story_id)))
         moved = self._grading(run)
         checks = self._settled_checks(sha, pr)
@@ -993,6 +1000,7 @@ class ExecuteRequestUseCase:
             )
         decision = self._approval(pr, sha, unit, stay)
         self._check_harmless(base, PLAN_REMEDY)
+        refuse_open_finding(self._github, state.number)
         # Ready after every check that can refuse, still before the approval commit moves the head: a
         # ready failure leaves the branch at this SHA, so a retry still finds the Decision Record (P2).
         self._ensure_ready(state, "Plan")
@@ -1035,6 +1043,7 @@ class ExecuteRequestUseCase:
             return self._done(request, submitted, now, already_merged_outcome(pr), merge_key(pr, sha))
         self._check_retro_pr(state)
         self._check_pr(state, sha)
+        refuse_open_finding(self._github, state.number)
         self._ensure_ready(state, "Retro")
         self._git.fetch(self._gate, self._app_token.current())
         base = self._merge_base(sha, RETRO_REMEDY)
@@ -1105,6 +1114,7 @@ class ExecuteRequestUseCase:
         """The in-Epic path: the verdict at the head, then the merge at that head."""
         approved_verdict(self._snapshots, state.number, sha, "this Plan PR merges")
         self._check_harmless(base, EPIC_REMEDY)
+        refuse_open_finding(self._github, state.number)
         self._ensure_ready(state, "Plan")
         self._merge_pr(
             request.pr,
@@ -1330,6 +1340,8 @@ class ExecuteRequestUseCase:
                 f"PR {pr} is at {state.head_sha[:GRADE_SHORT_SHA]}, not at the graded "
                 f"{sha[:GRADE_SHORT_SHA]}; grade the head and ask again",
             )
+        if not started:
+            refuse_open_finding(self._github, pr)
         merging = self._merging(run, story_id, pr, sha, now)
         try:
             # A User's draft is a hold: refuse it before the `done` commit pushes a head, or the hold

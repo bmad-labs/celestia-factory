@@ -189,6 +189,11 @@ class ErrorCode(Enum):
         Status.REFUSED,
         "This SHA is not the PR head; review the head, or ask the DM to re-grade",
     )
+    REVIEW_COMMENT_OPEN = (
+        "CF415",
+        Status.REFUSED,
+        "A review comment of this PR is still open; the message names it. The Agent that owns the PR answers it, and the Review Lead settles it with `celestia comment` `resolves`",
+    )
     GITHUB_UNAVAILABLE = (
         "CF501",
         Status.FAILED,

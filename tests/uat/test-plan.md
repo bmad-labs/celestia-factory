@@ -1175,6 +1175,7 @@ guest's App key and is runnable; `### GitHub in a case` says how.
 | TC-pq-02 | The PR holds one grade label: `silver`, then `gold` alone; a label GitHub refuses leaves the grade standing | High | PASS 2026-12-24 (VM, run `tests/uat/run/2026-12-24-01/`) | `TC-pq-02-the-grade-is-a-label-on-the-pr.md` |
 | TC-pq-03 | Within one loop the open Setup, Blueprint and Proposal PRs of the Factory hold `Manual`, a Setup PR keeps `silver` beside it, a Story PR and a PR the User opened hold no label, and two more loops write nothing | High | PASS 2026-12-24 (VM, run `tests/uat/run/2026-12-24-02/`) | `TC-pq-03-a-pr-for-the-user-to-merge-carries-manual.md` |
 | TC-ap-01 | `silver_approver = "factory"` ends the open question of a Silver PR within one loop and gives the Delivery Manager one notice; back at `user`, the merge is refused `CF401` and a new grade request asks again | Critical | NOT RUN | `TC-ap-01-the-user-sets-who-approves-a-grade.md` |
+| TC-rc-01 | A finding of the Review Lead stops the approval (`CF415`) until the Review Lead settles it; then GitHub shows one resolved thread and one hidden comment, and the PR merges once | Critical | NOT RUN | `TC-rc-01-an-open-review-comment-stops-the-merge.md` |
 
 ## The Operations Director updates the Factory
 

@@ -10,10 +10,12 @@ from celestia.modules.github_writes.usecases.fakes import FakeConfig
 from celestia.modules.story.models.requests.submit_verdict_request import SubmitVerdictRequest
 from celestia.modules.story.usecases.submit_verdict_usecase import SubmitVerdictUseCase
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
+from celestia.shared.domain.apis.fakes import finding_thread
 from celestia.shared.domain.apis.github_api import ReviewLineRefused
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.review_packet import GATE_CHECK
+from celestia.shared.domain.rules.review_verdict import STILL_OPEN_LINE
 from celestia.shared.domain.types.caller import Caller
 from celestia.shared.domain.types.github_objects import CheckRun, Comment, PullRequestState, Review
 from celestia.shared.files.repositories.file_write_journal import FileWriteJournal
@@ -106,6 +108,10 @@ class FakeReviewGitHub:
     comments: list = field(default_factory=list)
     lookups: list = field(default_factory=list)
     creates: int = 0
+    threads: tuple = ()
+
+    def review_threads(self, number):
+        return self.threads
 
     def check_runs(self, sha):
         self.check_reads.append(sha)
@@ -1009,6 +1015,56 @@ def test_should_ring_the_dm_once_with_a_verdict_item_when_a_send_back_verdict_is
     assert (wake.agent_id, wake.item) == ("delivery-manager", "verdict")
 
 
+@pytest.mark.parametrize("branch", ["story/4-2-login", "plan/epic-5", "proposal/names"])
+def test_should_refuse_the_approve_and_post_nothing_when_an_earlier_finding_is_open(tmp_path, branch):
+    # Arrange
+    world = _ready_world(tmp_path)
+    world.github.head_branch = branch
+    world.github.threads = (finding_thread(1001),)
+    story_id = STORY if branch.startswith("story/") else None
+    request = _request(story_id=story_id, verdict="approve", summary="Approve.", findings=[])
+
+    # Act
+    act = lambda: world.target.execute(request)
+
+    # Assert
+    with pytest.raises(FactoryError, match="#discussion_r1001") as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.REVIEW_COMMENT_OPEN
+    assert (world.github.reviews, _items(world)) == ([], [])
+
+
+def test_should_write_the_approve_when_a_cut_call_left_its_own_finding_open(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    world.github.threads = (finding_thread(1001),)
+    world.github.existing_review = Review(1000, REVIEW_URL)
+    request = _request(verdict="approve", summary="Approve.", findings=[COUNT])
+
+    # Act
+    world.target.execute(request)
+
+    # Assert
+    assert (world.root / _file_path(request)).exists()
+    assert (world.github.reviews, len(_items(world))) == ([], 1)
+
+
+@pytest.mark.parametrize(
+    ("changes", "settled"),
+    [({}, False), ({"verdict": "approve", "summary": "Approve.", "findings": []}, True)],
+)
+def test_should_post_the_verdict_when_it_sends_back_or_every_finding_is_settled(tmp_path, changes, settled):
+    # Arrange
+    world = _ready_world(tmp_path)
+    world.github.threads = (finding_thread(1001, settled=settled),)
+
+    # Act
+    world.target.execute(_request(**changes))
+
+    # Assert
+    assert len(world.github.reviews) == 1
+
+
 def test_should_name_the_verdict_and_zero_findings_when_an_approve_is_written(tmp_path):
     # Arrange
     world = _ready_world(tmp_path)
@@ -1167,7 +1223,7 @@ def test_should_write_the_file_when_one_review_comment_answers_no_id(tmp_path):
 def test_should_refuse_cf101_when_a_send_back_names_no_finding(tmp_path):
     # Arrange
     world = _ready_world(tmp_path)
-    request = _request(verdict="send-back", summary="Send back: 0 findings.", findings=[])
+    request = _request(verdict="send-back", summary=STILL_OPEN_LINE, findings=[])
 
     # Act
     act = lambda: world.target.execute(request)
@@ -1176,32 +1232,27 @@ def test_should_refuse_cf101_when_a_send_back_names_no_finding(tmp_path):
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.INPUT_INVALID
-    assert raised.value.message.startswith("findings: a send-back needs at least one finding")
+    assert raised.value.message.startswith("findings: a send-back with no finding needs an earlier one")
     assert _nothing_posted(world)
     assert not (world.root / _file_path(request)).exists()
     assert _items(world) == []
 
 
-def test_should_refuse_cf104_naming_the_stored_path_when_a_send_back_has_no_finding(tmp_path):
+def test_should_send_back_with_no_new_finding_when_an_earlier_one_is_still_open(tmp_path):
     # Arrange
     world = _ready_world(tmp_path)
-    empty = _request(verdict="send-back", summary="Send back: 0 findings.", findings=[])
-    _write_file(world, empty)
-    path = world.root / _file_path(empty)
-    before = path.read_bytes()
+    world.github.threads = (finding_thread(1001),)
+    request = _request(verdict="send-back", summary=STILL_OPEN_LINE, findings=[])
 
     # Act
-    act = lambda: world.target.execute(empty)
+    first = world.target.execute(request)
+    second = world.target.execute(request)
 
     # Assert
-    with pytest.raises(FactoryError) as raised:
-        act()
-    assert raised.value.error_code is ErrorCode.REQUEST_ID_REUSED
-    assert _file_path(empty) in raised.value.message
-    assert "re-issued" in raised.value.message
-    assert _items(world) == []
-    assert _wakes(world) == []
-    assert path.read_bytes() == before
+    [(_, review)] = world.github.reviews
+    assert (review.body, review.comments) == (STILL_OPEN_LINE, ())
+    assert first == second
+    assert len(_items(world)) == 1
 
 
 def test_should_write_a_repair_with_findings_when_no_file_holds_the_verdict(tmp_path):

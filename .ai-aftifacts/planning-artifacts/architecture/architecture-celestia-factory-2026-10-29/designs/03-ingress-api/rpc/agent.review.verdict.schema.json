@@ -52,7 +52,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 300,
-            "description": "Short overall message: verdict and finding count"
+            "description": "The exact line: `Approve.`, `Send back: <n> findings.`, or `Send back: earlier comments are still open.`"
           },
           "findings": {
             "type": "array",
@@ -89,7 +89,8 @@
                 "text"
               ],
               "additionalProperties": false
-            }
+            },
+            "description": "The new findings. A `send-back` names at least one, or an earlier one is still open"
           }
         },
         "required": [
@@ -153,6 +154,7 @@
                     "CF201",
                     "CF304",
                     "CF414",
+                    "CF415",
                     "CF501",
                     "CF502",
                     "CF301",

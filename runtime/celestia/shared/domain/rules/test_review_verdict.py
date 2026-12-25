@@ -46,7 +46,7 @@ def test_should_name_the_verdict_file_of_the_pr_sha_when_the_path_is_computed():
     ("verdict", "findings", "line"),
     [
         ("approve", 0, "Approve."),
-        ("send-back", 0, "Send back: 0 findings."),
+        ("send-back", 0, "Send back: earlier comments are still open."),
         ("send-back", 1, "Send back: 1 finding."),
         ("send-back", 2, "Send back: 2 findings."),
     ],
@@ -71,8 +71,9 @@ def test_should_render_the_verdict_and_the_count_when_the_line_is_built(verdict,
             "Send back: 0 findings.",
             "send-back",
             0,
-            "findings: a send-back needs at least one finding; approve the PR or name the findings",
+            "summary: this call's summary is `Send back: earlier comments are still open.`; send that line",
         ),
+        ("Send back: earlier comments are still open.", "send-back", 0, None),
         ("Approve. ", "approve", 0, "summary: this call's summary is `Approve.`; send that line"),
         ("Summary is custom.", "approve", 0, "summary: this call's summary is `Approve.`; send that line"),
     ],
@@ -333,17 +334,6 @@ def test_should_name_the_verdict_and_the_count_when_the_item_summary_is_built(ve
 
     # Assert
     assert rendered == line
-
-
-def test_should_refuse_a_send_back_with_no_finding_when_the_summary_matches_the_empty_count():
-    # Arrange
-    target = summary_refusal
-
-    # Act
-    answer = target("Send back: 0 findings.", "send-back", 0)
-
-    # Assert
-    assert answer == "findings: a send-back needs at least one finding; approve the PR or name the findings"
 
 
 def test_should_build_a_bounded_stable_key_when_the_item_key_is_built():
