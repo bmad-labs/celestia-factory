@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.11.0](https://github.com/bmad-labs/celestia-factory/compare/v0.10.2...v0.11.0) (2026-12-25)
+
+
+### Features
+
+* let Agents close their own PRs and call the User only with a question ([#40](https://github.com/bmad-labs/celestia-factory/issues/40)) ([8e46f68](https://github.com/bmad-labs/celestia-factory/commit/8e46f689a1bb510be7fdd31a25b4b47217bc2178))
+* let the Review Lead settle each review comment before a PR merges ([#43](https://github.com/bmad-labs/celestia-factory/issues/43)) ([50a31d9](https://github.com/bmad-labs/celestia-factory/commit/50a31d94a9acb18fc44692902d2246fb37cc0ecc))
+* let the User set who approves Gold and Silver pull requests ([#42](https://github.com/bmad-labs/celestia-factory/issues/42)) ([126f8a8](https://github.com/bmad-labs/celestia-factory/commit/126f8a85157707c8b47e6e0d379ce1e402e69488))
+
 ## [0.10.2](https://github.com/bmad-labs/celestia-factory/compare/v0.10.1...v0.10.2) (2026-12-25)
 
 
