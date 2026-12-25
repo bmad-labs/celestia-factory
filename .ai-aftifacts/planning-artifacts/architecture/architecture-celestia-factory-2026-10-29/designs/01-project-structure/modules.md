@@ -372,7 +372,7 @@ One process per hook event. Contracts: [`../05-claude-code-integration/hooks.md`
 | Use case | Called by | Does | Returns |
 | --- | --- | --- | --- |
 | `CheckSessionStartUseCase` | `SessionStart` | Ends a session without the Factory marker (`CF207`); reports to the runner; registers the doorbell `watchPaths` | `HookDecisionResponse` |
-| `CheckToolUseUseCase` | `PreToolUse` | Denies Protected writes (`protected_path`), holdout reads (`holdout_path`), `gh` writes (`gh_write_command`) and searches of the whole Mac (`whole_disk_search`); fails closed; reports a deny as an alert, but not `CF208`, `CF209` and `CF213` | `HookDecisionResponse` |
+| `CheckToolUseUseCase` | `PreToolUse` | Denies Protected writes (`protected_path`), holdout reads (`holdout_path`), `gh` writes (`gh_write_command`), stops by name (`kill_by_name`) and searches of the whole Mac (`whole_disk_search`); fails closed; reports a deny as an alert, but not `CF208`, `CF209`, `CF212` and `CF213` | `HookDecisionResponse` |
 | `AnswerPermissionRequestUseCase` | `PermissionRequest` | Answers a permission prompt from the same guard as `CheckToolUseUseCase` (`protected_path`, AD-23): `allow` when the Role's row allows the write, `deny` with the guard's code otherwise; never leaves the prompt to the pane (D31); reports each deny as an alert | `HookDecisionResponse` |
 | `ReportMessageSentUseCase` | `PostToolUse` on `SendMessage` | Reports sender, receiver, text | `HookDecisionResponse` |
 | `NoteCheckpointDueUseCase` | `PostToolUse` on any tool | Reads `meter/<session_id>.state.json`; when `checkpoint_due`, returns the "checkpoint due" note (D23) | `HookDecisionResponse` |

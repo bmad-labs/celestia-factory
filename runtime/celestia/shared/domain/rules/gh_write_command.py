@@ -34,6 +34,10 @@ SHELL_VALUE_FLAGS = frozenset({"-o", "-O", "--rcfile", "--init-file", "--init-co
 VALUE_FLAGS = frozenset({"-R", "--repo"})
 METHOD_FLAGS = ("-X", "--method")
 READ_METHOD = "GET"
+# `gh api` sends a POST when one of these stands there and no method does (`gh api --help`).
+BODY_FLAGS = ("--field", "--raw-field", "--input")
+# `-i` takes no value, so it can stand glued in front of another short flag: `-iX PUT`.
+GLUED_INCLUDE = re.compile(r"^-i+(?=[XfF])")
 # One follow of a nested shell's command line; a second level is not followed.
 NESTED_DEPTH = 1
 # Characters that end a bare heredoc delimiter word.
@@ -152,9 +156,13 @@ def _continued(physical: list[str], index: int) -> tuple[str, int]:
         line = line[:-1] + physical[index]
         index += 1
         trail = _backslash_trail(line)
-    while not _readable(line) and index < len(physical):
-        line = f"{line}\n{physical[index]}"
+    while (left_open := _left_open(line)) is not None and index < len(physical):
+        # Only the same quote closes an open one, so a line without it needs no new parse of the whole.
+        start = index
+        while index < len(physical) - 1 and left_open not in physical[index]:
+            index += 1
         index += 1
+        line = "\n".join([line, *physical[start:index]])
     return line, index
 
 
@@ -163,12 +171,14 @@ def _backslash_trail(line: str) -> int:
     return len(line) - len(line.rstrip("\\"))
 
 
-def _readable(line: str) -> bool:
+def _left_open(line: str) -> str | None:
+    """The quote the line leaves open, an empty text for a last lone `\\`, or None for a whole line."""
+    lexer = _lexer(line)
     try:
-        _words(line)
+        list(lexer)
     except ValueError:
-        return False
-    return True
+        return lexer.state if lexer.state in lexer.quotes else ""
+    return None
 
 
 def _openers(line: str) -> list[tuple[str, bool]] | None:
@@ -307,10 +317,14 @@ def _starts_word(line: str, index: int) -> bool:
 
 
 def _words(command: str) -> list[str]:
-    """The words with each shell operator as its own token, so `x&&gh` gives `x`, `&&`, `gh`."""
+    """The words with the shell operators as their own tokens, so `x&&gh` gives `x`, `&&`, `gh`."""
+    return list(_lexer(command))
+
+
+def _lexer(command: str) -> shlex.shlex:
     lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
-    return list(lexer)
+    return lexer
 
 
 def _commands(words: list[str], *, wide: bool = True) -> Iterator[list[str]]:
@@ -347,7 +361,7 @@ def _command_verdict(words: list[str], depth: int) -> GhCommand:
     if group is None:
         return GhCommand.READ
     if group == "api":
-        return GhCommand.WRITE if _method(arguments) != READ_METHOD else GhCommand.READ
+        return GhCommand.WRITE if _api_writes(arguments) else GhCommand.READ
     if group not in READ_SUBCOMMANDS:
         return GhCommand.WRITE
     subcommand = _first_word(arguments)
@@ -411,16 +425,23 @@ def _group(arguments: list[str]) -> tuple[str | None, list[str]]:
     return (arguments[index], arguments[index + 1 :]) if index < len(arguments) else (None, [])
 
 
-def _method(arguments: list[str]) -> str:
-    """The method of `gh api`; GET when it names none."""
-    for index, word in enumerate(arguments):
+def _api_writes(arguments: list[str]) -> bool:
+    """True when `gh api` names a method other than GET, or names none and sends a field or a body."""
+    methods: list[str] = []
+    has_body = False
+    for index, argument in enumerate(arguments):
+        word = GLUED_INCLUDE.sub("-", argument)
         if word in METHOD_FLAGS:
-            return arguments[index + 1].upper() if index + 1 < len(arguments) else READ_METHOD
-        if word.startswith("--method="):
-            return word.split("=", 1)[1].upper()
-        if word.startswith("-X") and len(word) > 2:
-            return word[2:].upper()
-    return READ_METHOD
+            methods.extend(arguments[index + 1 : index + 2])
+        elif word.startswith("--method="):
+            methods.append(word.split("=", 1)[1])
+        elif word.startswith("-X"):
+            methods.append(word[2:])
+        elif word.startswith(("-f", "-F")) or word.split("=", 1)[0] in BODY_FLAGS:
+            has_body = True
+    if methods:
+        return any(method.upper() != READ_METHOD for method in methods)
+    return has_body
 
 
 def _first_word(arguments: list[str]) -> str | None:

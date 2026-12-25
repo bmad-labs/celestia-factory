@@ -1015,6 +1015,8 @@ RUNTIME_CODE = ".factory-runtime/celestia"
         ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/protected_path.py", False),
         ("proposal/x", f"{RUNTIME_CODE}/shared/transports/hooks/hook_io.py", False),
         ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/gh_write_command.py", False),
+        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/kill_by_name.py", False),
+        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/whole_disk_search.py", False),
         ("proposal/x", f"{RUNTIME_CODE}/shared/domain/types/product_layout.py", False),
         ("proposal/x", f"{RUNTIME_CODE}/modules/help/models/requests/record_decision_request.py", False),
         ("proposal/x", f"{RUNTIME_CODE}/modules/publishing/commands/handlers/publish_wiki_handler.py", False),

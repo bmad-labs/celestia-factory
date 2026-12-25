@@ -1,5 +1,6 @@
 import pytest
 
+from celestia.shared.domain.rules import gh_write_command
 from celestia.shared.domain.rules.gh_write_command import GhCommand, gh_command, program_calls
 
 
@@ -35,6 +36,14 @@ from celestia.shared.domain.rules.gh_write_command import GhCommand, gh_command,
         ("gh api --method=POST repos/o/r/issues", GhCommand.WRITE),
         ("gh api -XPOST repos/o/r/issues", GhCommand.WRITE),
         ("gh api -X delete repos/o/r/issues/1", GhCommand.WRITE),
+        ("gh api repos/o/r/issues -f title=x", GhCommand.WRITE),
+        ("gh api repos/o/r/issues -ftitle=x", GhCommand.WRITE),
+        ("gh api repos/o/r/issues -F number=1", GhCommand.WRITE),
+        ("gh api repos/o/r/issues --field title=x", GhCommand.WRITE),
+        ("gh api repos/o/r/issues --raw-field=title=x", GhCommand.WRITE),
+        ("gh api repos/o/r/issues --input body.json", GhCommand.WRITE),
+        ("gh api -iX PUT repos/o/r/issues/1/lock", GhCommand.WRITE),
+        ("gh api -X GET repos/o/r/issues -X POST", GhCommand.WRITE),
         ("gh pr view 42", GhCommand.READ),
         ("gh pr list", GhCommand.READ),
         ("gh pr checks 42", GhCommand.READ),
@@ -92,6 +101,9 @@ from celestia.shared.domain.rules.gh_write_command import GhCommand, gh_command,
         ("gh api repos/o/r/issues", GhCommand.READ),
         ("gh api -X GET repos/o/r/issues", GhCommand.READ),
         ("gh api --method=GET repos/o/r/issues", GhCommand.READ),
+        ("gh api -X GET search/issues -f q=login", GhCommand.READ),
+        ("gh api -i repos/o/r/issues", GhCommand.READ),
+        ("gh api repos/o/r/issues --jq .[].title", GhCommand.READ),
         ("git commit -m 'explain gh pr merge'", GhCommand.READ),
         ("git commit -m 'fix; gh pr merge'", GhCommand.READ),
         ("echo gh pr merge", GhCommand.READ),
@@ -254,3 +266,22 @@ def test_should_give_the_words_of_each_command_when_the_line_is_read(command, ca
 
     # Assert
     assert result == calls
+
+
+@pytest.mark.parametrize(
+    ("end", "expected"),
+    [("'; gh pr merge 1", GhCommand.WRITE), ("'; gh pr view 1", GhCommand.READ), ("", GhCommand.UNPARSEABLE)],
+)
+def test_should_parse_a_long_quoted_text_a_few_times_only(monkeypatch, end, expected):
+    # Arrange
+    calls = []
+    lexer = gh_write_command._lexer
+    monkeypatch.setattr(gh_write_command, "_lexer", lambda line: calls.append(line) or lexer(line))
+    command = "echo 'start\n" + "one more line\n" * 500 + end
+
+    # Act
+    verdict = gh_command(command)
+
+    # Assert
+    assert verdict is expected
+    assert len(calls) < 10
