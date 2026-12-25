@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.2](https://github.com/bmad-labs/celestia-factory/compare/v0.11.1...v0.11.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* raise no alarm when an Agent writes to its own helper ([#46](https://github.com/bmad-labs/celestia-factory/issues/46)) ([dcc24a0](https://github.com/bmad-labs/celestia-factory/commit/dcc24a053962c69bfe34ca1a1a8817917636b8d4))
+
 ## [0.11.1](https://github.com/bmad-labs/celestia-factory/compare/v0.11.0...v0.11.1) (2026-12-25)
 
 
