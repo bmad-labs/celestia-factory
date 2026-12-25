@@ -1,5 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from celestia.modules.auth.usecases.fakes import FakeAuth
 from celestia.modules.control.commands.pause_factory_command import PauseFactoryCommand
 from celestia.modules.control.commands.resume_factory_command import ResumeFactoryCommand
@@ -178,16 +180,17 @@ def test_should_sum_each_role_when_two_sessions_work():
     assert snapshots.documents[BUDGET]["by_role"] == {"dev": 3.41, "validator": 12.08}
 
 
-def test_should_keep_the_budget_of_the_day_when_the_config_line_changes_mid_day():
+@pytest.mark.parametrize(("configured", "expected"), [(120.0, 120.0), (40.0, 80.0)])
+def test_should_take_only_a_raise_when_the_config_line_changes_mid_day(configured, expected):
     # Arrange
     snapshots = FakeSnapshots({BUDGET: _budget_document(budget_usd=80.0)})
-    target = _target([_reading()], snapshots=snapshots, config=_config(120.0))
+    target = _target([_reading()], snapshots=snapshots, config=_config(configured))
 
     # Act
     target.execute(SumMetersRequest())
 
     # Assert
-    assert snapshots.documents[BUDGET]["budget_usd"] == 80.0
+    assert snapshots.documents[BUDGET]["budget_usd"] == expected
 
 
 def test_should_copy_the_config_line_when_the_stored_budget_is_from_another_day():
@@ -573,6 +576,20 @@ def test_should_write_no_budget_when_the_config_refuses_the_budget_line():
     # Assert
     assert result.spent_usd == 0.0
     assert BUDGET not in snapshots.documents
+
+
+def test_should_keep_the_budget_of_the_day_when_the_config_stops_loading():
+    # Arrange
+    snapshots = FakeSnapshots({BUDGET: _budget_document(budget_usd=80.0, spent_usd=0.0)})
+    config = FakeConfig(error=FactoryError(ErrorCode.CONFIG_MISSING))
+    target = _target([_reading()], snapshots=snapshots, config=config)
+
+    # Act
+    result = target.execute(SumMetersRequest())
+
+    # Assert
+    assert result.spent_usd > 0
+    assert snapshots.documents[BUDGET]["budget_usd"] == 80.0
 
 
 def test_should_hold_a_rate_limit_with_no_reset_when_no_window_is_known():

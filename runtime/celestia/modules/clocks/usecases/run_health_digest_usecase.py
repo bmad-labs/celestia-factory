@@ -85,7 +85,9 @@ class RunHealthDigestUseCase:
     Agent shows in one minute, and an early write carries the earlier problems forward without moving the
     15-minute gate. A read that fails adds one `health-problem` naming the input, so the Delivery Manager
     hears of the fault and the digest still lands. A problem that the previous digest named rides its
-    unacked item, which the tick rings again, so only a new problem writes an item and a wake.
+    unacked item, which the tick rings again, so only a new problem writes an item and a wake. Once that
+    item is acked, a problem that still stands writes its next item at the next scheduled digest;
+    so does one that healed and came back in between.
     """
 
     def __init__(
@@ -129,7 +131,9 @@ class RunHealthDigestUseCase:
         if not digest_due(scheduled, self._clock):
             # Only the Agent rows were re-read, so only they may become a new item: a scheduled problem
             # that healed or was acked waits for the next scheduled digest to prove it still stands (W2).
-            new = _fresh(previous, agents, held)
+            # An acked Agent row that still stands waits for it too: a ring in each loop costs a turn a
+            # minute and tells the Delivery Manager nothing new.
+            new = new_problems(previous, _fresh(previous, agents, held), None)
             if not new:
                 return ClockResponse(())
             problems = dedupe((*problems_in(previous), *agents))

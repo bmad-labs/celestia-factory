@@ -279,21 +279,25 @@ A `user-review` inbox item means the User wrote on the PR. Read the User's words
 its `ref` is the PR link. Then act on them:
 
 - **The User approves.** Record the answer at once: one `celestia decision record` with `subject`
-  `silver-pr`, the `pr`, the graded `sha` and the `where` link to the review or the comment. Then ask for
-  the merge as in `## Merge a Gold PR`: one `celestia request` with `action: merge`, the `story_id`, the
-  `pr` and the graded `sha`. The runner merges from `parked`, and that merge spends no Review Cycle.
-- **The User wants changes.** Write one fix list with `celestia handover write` `--scope story`
-  `--story-id <story_id>` that names the User's point and what to change, then claim the Story with
-  `celestia run set` `to: claimed`, the same `--lab-id` and `--pr <pr>`. That claim spends no Review
-  Cycle.
+  `silver-pr`, `approves: true`, the `pr`, the graded `sha` and the `where` link to the review or the
+  comment. Then ask for the merge as in `## Merge a Gold PR`: one `celestia request` with `action: merge`,
+  the `story_id`, the `pr` and the graded `sha`. The runner merges from `parked`, and that merge spends no
+  Review Cycle.
+- **The User wants changes.** Record the answer the same way, with `approves: false`. Write one fix list
+  with `celestia handover write` `--scope story` `--story-id <story_id>` that names the User's point and
+  what to change, then claim the Story with `celestia run set` `to: claimed`, the same `--lab-id` and
+  `--pr <pr>`. That claim spends no Review Cycle.
+- **The User says to wait.** Record the answer with `approves: false`, also when an earlier answer approved.
+  Send no merge request until a newer answer approves.
 - **The User answers with a number alone.** `1` approves. `2` asks for changes but names none: ask on the PR
   what to change, with one `celestia comment` with `question: true`, and wait for the answer.
 - **The User asks a question.** Answer it at PR level with one `celestia comment`: `target` `pr`, `number`
   `<pr>`, no `in_reply_to`, and one `request_id` for the first exchange and a new one for each later
   exchange.
 
-Never merge a Silver PR on a review alone. Only a Decision Record with `subject` `silver-pr` at the graded
-`sha` approves it, and a missing one answers `CF401` and names the record.
+Never merge a Silver PR on a review alone. Only a Decision Record with `subject` `silver-pr` and
+`approves: true` at the graded `sha` approves it. The newest record counts, and a missing one answers
+`CF401` and names the record.
 
 ## Rescue a reviewed PR
 

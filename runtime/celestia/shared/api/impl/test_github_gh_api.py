@@ -1182,6 +1182,18 @@ def test_should_mark_a_draft_pull_request_ready_when_the_merge_asks():
     assert mock_run.argvs[0] == ["gh", "pr", "ready", "42", "--repo", "acme/shop"]
 
 
+def test_should_undo_ready_when_a_pull_request_becomes_a_draft():
+    # Arrange
+    mock_run = FakeRun((0, "", ""))
+    target = _target(mock_run)
+
+    # Act
+    target.draft_pr(42)
+
+    # Assert
+    assert mock_run.argvs[0] == ["gh", "pr", "ready", "42", "--undo", "--repo", "acme/shop"]
+
+
 def test_should_call_gh_pr_edit_add_assignee_when_assign_is_called():
     # Arrange
     mock_run = FakeRun((0, "", ""))

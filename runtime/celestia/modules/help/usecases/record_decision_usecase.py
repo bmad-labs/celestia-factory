@@ -166,7 +166,7 @@ class RecordDecisionUseCase:
         options = escalation.options if escalation is not None else ()
         reply = reply_number(request.user_words, len(options))
         chosen = options[reply - 1] if reply is not None else None
-        text = copy_text(request.question, request.user_words, request.where, chosen)
+        text = copy_text(request.question, request.user_words, request.where, chosen, request.approves)
         body = body_for(
             text,
             display_name_of(request.agent_id, self._sessions.sessions()),

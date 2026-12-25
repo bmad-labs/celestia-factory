@@ -16,7 +16,7 @@ row, and the runner then does nothing more.
 
 | Key | Opened by | Owner | Settled by | Deadline |
 | --- | --- | --- | --- | --- |
-| `item:<item id>` | `inbox.item` | the item's `to` | an outcome of the owner's session after `inbox.acked` for this item, or at most 2 min before it (see below) | `item_outcome_wait_min` after the item; the unacked part is the existing tick re-wake (D16) |
+| `item:<item id>` | `inbox.item` | the item's `to` | an outcome of the owner's session after `inbox.acked` for this item, or at most 2 min before it (see below) | `item_outcome_wait_min` after the item, or after the start of the Lab Agent's session when that is later; the unacked part is the existing tick re-wake (D16) |
 | `run:<story>:claimed:<record id>` | `run.state-changed` `to: claimed` | the Delivery Manager | `to: building`, `to: parked` (also the runner's park of a claim whose dispatch a live session refused; the park names the holder) | `claim_wait_min` after the claim |
 | `run:<story>:building:<push record id>` | the newest `branch.pushed` of a Story with no `run.build-result` at its `sha` | the Lab's Dev Agent | `run.build-result` at that `sha`, or a newer `branch.pushed` of the same Story | `build_result_wait_min` after the push record |
 | `run:<story>:validating:<record id>` | `run.state-changed` `to: validating` | the App Validator until every result at the SHA is in; then the Delivery Manager | the Validator: a `holdout.result` for each check; the DM: `to: reviewing`, `to: claimed`, `to: parked`, or an Escalation on the Story | the Validator: `busy_no_progress_min`; the DM: `review_wait_min` after the last result |
@@ -24,6 +24,12 @@ row, and the runner then does nothing more.
 | `run:<story>:grading:<record id>` | `run.state-changed` `to: grading` | the Delivery Manager | `to: merging`, `to: claimed`, `to: parked` | `grade_wait_min` |
 | `run:<story>:parked:<record id>` | `run.state-changed` `to: parked` with no open Escalation on the Story | the Delivery Manager | `to: claimed`, `to: merging`, or an open Escalation | `parked_wait_min` |
 | `plan:<repo>` | a loop that finds no `factory-plan.yaml` at `staging`'s head and no `branch.pushed` on a `plan/` branch since the Factory start | the PO | a `branch.pushed` on a `plan/` branch, or `decision.recorded` with subject `split` | `plan_wait_min` after the start |
+
+An item opens no row when nobody can answer it: its Lab is closed, its Lab Agent has no session now, or it is a stop
+notice of an earlier session. An item of a Lab Agent opens its row again when the next session starts.
+
+The runner's own question about a late owner (step 3 of the sweep) names the Story too, but it settles no row: it
+would hide the late row, close as caught up, and open again in the next loop.
 
 A parked Story with an open Escalation is owned by the User. Its deadline and default are the Escalation's own
 (FR-17), so it opens no row here.
@@ -77,6 +83,9 @@ On every runner loop, for each overdue row:
    job, what is missing and the default. For a message it names the sender and quotes the message. Row keys and ids
    go in its `Technical details` only (`04-egress-api/github.md`). An owner has at most one open Escalation: a later overdue row of the same owner is added to that
    question, not asked again.
+4. When the owner of an open owner question has no overdue row left and reached no restart limit, close the question
+   with one comment that says why. A loop in which the records, the plan or the health file did not read closes
+   nothing.
 
 ## A session that cannot act
 

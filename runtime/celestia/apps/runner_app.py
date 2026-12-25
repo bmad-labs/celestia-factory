@@ -685,7 +685,6 @@ def build_runner(
         snapshots,
         health,
         bus,
-        UnixSocketMessagingApi(),
         outside.tmux,
         outside.clock(records),
     )
@@ -709,6 +708,7 @@ def build_runner(
     rewake = RewakeInboxesUseCase(sessions.registry, records, bus)
     advance_help = AdvanceHelpClocksUseCase(records, bus, outside.clock(records))
     apply_deadlines = ApplyEscalationDeadlinesUseCase(records, bus, outside.clock(records))
+    close_escalation = CloseEscalationUseCase(github, records, repo)
     sweep_obligations = SweepObligationsUseCase(
         records,
         sessions.registry,
@@ -720,6 +720,7 @@ def build_runner(
         home.gate,
         repo.slug,
         merge_plan,
+        close_escalation,
         layout=layout,
     )
     run_health_digest = RunHealthDigestUseCase(
@@ -765,7 +766,6 @@ def build_runner(
     )
     for timer, named in control_module.timer_entries(control).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
-    close_escalation = CloseEscalationUseCase(github, records, repo)
     metering = _metering_controller(
         home,
         outside,

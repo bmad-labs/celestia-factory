@@ -507,11 +507,13 @@ apply. The loop for a new unit or a first split:
    40-character SHA, never the short form, and use a `request_id` that names this head:
    `po:decision:<unit>:<first 7 characters of the head>`. Run `celestia decision record` at that head
    with `subject: split` for the first split or `new-epic` for a new unit, the question you asked, the
-   User's words exactly, `where` (the GitHub link of the comment the `user-reply` item names), `pr` (the
+   User's words exactly, `approves` (`true` when the answer approves this unit, `false` when it refuses it,
+   changes it or asks to wait), `where` (the GitHub link of the comment the `user-reply` item names), `pr` (the
    Plan PR), `sha` (that 40-character head) and `work_unit`. The copy on the PR is for the User to
-   correct, not an approval gate. A correction arrives as a `user-reply`, and you record it again at the
-   new head. One record, at that head, with one `request_id`: a new head takes a new one. A retry of the
-   same answer at the same head reuses that `request_id` and writes nothing new.
+   correct, not an approval gate. A correction arrives as a `user-reply`, and you record it again. One
+   answer, one record, one `request_id`: a new head takes a new one, and a changed answer at the same head
+   takes the same id with `:2`, then `:3`. A retry of the same answer at the same head reuses its
+   `request_id` and writes nothing new.
 4. When `celestia decision record` refuses, read the answer first. `CF101` means a field is missing or
    malformed, and a short `sha` is the usual cause: fix it, read the head again, and call again with the
    same `request_id`. `CF104` means that `request_id` was used with other input, so the answer changed:
@@ -519,18 +521,17 @@ apply. The loop for a new unit or a first split:
 5. Unless the User's answer says to wait, tell the Delivery Manager at once, before your Handover Note
    and before you write to the User: the PR, that 40-character SHA and the unit, and say it is the PR's
    current head. It runs `celestia request merge` at that head. The record is the approval, so an unread
-   PR is no reason to wait; only the User's words hold it. A "not yet", "I read the PR first" or "let me
-   look" in `user_words` stands: keep the PR open, send no merge request, and post one `celestia comment`
-   on the PR saying you wait for the User's word; a pane message reaches nobody. When the User then says
-   go and the head has not moved, the record already covers that PR, head and unit — the hold lives in
-   the words, not in a field — so send the merge request at that head and write no second record. When
-   the head moved, commit and push, record the answer at the new head (no record covers it, so a new
-   `request_id` is right), then send the merge request there.
+   PR is no reason to wait; only the User's words hold it. Record a "not yet", "I read the PR first" or
+   "let me look" with `approves: false`: keep the PR open, send no merge request, and post one
+   `celestia comment` on the PR saying you wait for the User's word; a pane message reaches nobody. When
+   the User then says go, record that answer with `approves: true` and a new `request_id`, because the
+   newest record for that PR, head and unit counts, then send the merge request. When the head moved,
+   commit and push first, record the answer at the new head, then send the merge request there.
 6. A refusal comes back as `request.refused`. `CF101` means the SHA you named is not the PR's current
    head, so a commit moved it: read the head again and send that one. `CF401` means the PR is at the head
-   you named and no record covers that PR, head and unit, or the PR does not stay inside an approved
-   unit; the message names the reason. Record the answer again at that head, or open a new Plan PR for
-   the new unit. `CF402` means `staging` moved: rebase, run your BMAD step again, record at the new
+   you named and no record approves that PR, head and unit, or the PR does not stay inside an approved
+   unit; the message names the reason. When the newest answer is a no or a wait, wait for the User. Else
+   record the answer again at that head, or open a new Plan PR for the new unit. `CF402` means `staging` moved: rebase, run your BMAD step again, record at the new
    head, and ask the User only when the new commit holds more than the User read.
 
 The record covers one head. When the PR head moves after the record, a merge at the new head refuses
@@ -540,8 +541,8 @@ holds more than the User read. Never reuse the old record for a new commit.
 
 A `user-reply` item is a comment the User wrote on the PR; `celestia inbox` shows it with the words in
 `text`. Read it. When it changes the plan, commit and push, then record the corrected words at the new
-head. Write no second record at a head one already covers: `approves_plan` reads the first, so the
-record and the comment must agree.
+head. When only the answer changes, record it again at the same head with a new `request_id`: the newest
+record counts, so the record and the User's last comment must agree.
 
 `celestia status` counts open Escalations, and you cannot open one, so your question lives in the draft
 Plan PR and your Handover Note, never in the status line. The PR is the mergeable plan and the question

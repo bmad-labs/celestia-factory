@@ -109,7 +109,7 @@ PY
 HEAD=$(git -C "$FACTORY_HOME/work/po" rev-parse HEAD)
 python3 "$RUN_DIR/write-session.py" po po Nahida >/dev/null
 celestia decision record <<JSON > "$RUN_DIR/evidence/tc-3502-decision.json"
-{"request_id": "po:decision:plan-51", "subject": "split", "question": "Approve the Epic 3 plan?", "user_words": "yes", "where": "https://github.com/acme/uat35/pull/51", "pr": 51, "sha": "$HEAD", "work_unit": "epic-3"}
+{"request_id": "po:decision:plan-51", "subject": "split", "approves": true, "question": "Approve the Epic 3 plan?", "user_words": "yes", "where": "https://github.com/acme/uat35/pull/51", "pr": 51, "sha": "$HEAD", "work_unit": "epic-3"}
 JSON
 cat "$RUN_DIR/evidence/tc-3502-decision.json"
 grep '"kind":"decision.recorded"' "$FACTORY_HOME/gate/state/.factory/decisions.jsonl" | tail -1 \

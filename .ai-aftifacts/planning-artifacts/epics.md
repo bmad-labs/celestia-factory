@@ -986,7 +986,7 @@ So that a long session never loses decisions in progress to an automatic compact
 **Then** the runner rings once more, then records a health problem and does not compact
 
 **Given** the checkpoint exists and the session is idle
-**Then** the runner sends `/compact <focus note with the checkpoint id>` through the messaging socket; with no `PreCompact` report (`trigger: manual`) in 30 s it uses gated `send-keys`
+**Then** the runner types `/compact <focus note with the checkpoint id>` through gated `send-keys`; with no finished compaction in 3 minutes it records a health problem, which a finished compaction removes
 
 **Given** the `SessionStart` report with source `compact` arrives
 **Then** the runner sends the restore message (read the checkpoint and the last 20 Diary entries, then continue); with no `celestia records show` of that checkpoint in 5 minutes it sends it once more, then records a health problem

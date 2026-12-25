@@ -116,8 +116,11 @@ This is not a Story run: every Holdout Scenario runs, and the results feed the R
 
 1. Read the ask. It names the `staging` SHA the merge produced. Take that SHA and nothing else; never run
    against your own worktree or a SHA you did not receive.
-2. Fetch the SHA from your worktree root: `git fetch origin` and then check `git rev-parse origin/staging`
-   equals the named SHA. When the two differ, the tip moved again; tell the Delivery Manager and stop.
+2. Fetch the SHA from your worktree root. You have no GitHub login, so take it from the runner's clone:
+   `git fetch "$FACTORY_HOME/gate" '+refs/remotes/origin/*:refs/remotes/origin/*'`. Then check that
+   `git rev-parse origin/staging` equals the named SHA. When they differ and `git cat-file -e <sha>` fails,
+   the runner has not fetched the merge yet: wait one minute and fetch again, at most 5 times. When they
+   differ and the SHA is there, the tip moved again; tell the Delivery Manager and stop.
 3. Make a clean checkout of the SHA: `git worktree add --detach .staging <sha>`.
 4. Read `app_start_command` from `.staging/.factory-runtime/config/factory.toml` and run the app from
    `.staging` as in `## Validate a Story`, steps 4 to 7, using your Lab's ports and secrets.

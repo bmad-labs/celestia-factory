@@ -71,6 +71,10 @@
           "work_unit": {
             "$ref": "../../06-data-modeling/_common.schema.json#/$defs/workUnit"
           },
+          "approves": {
+            "type": "boolean",
+            "description": "True when the User approves; false when the User refuses, wants changes or answers something else. Required for `split`, `new-epic` and `silver-pr`"
+          },
           "post_on": {
             "type": "string",
             "description": "Issue or PR URL for the copy; default: the Escalation issue or the PR"
@@ -96,7 +100,8 @@
             "then": {
               "required": [
                 "pr",
-                "sha"
+                "sha",
+                "approves"
               ]
             }
           },
@@ -113,7 +118,8 @@
             },
             "then": {
               "required": [
-                "work_unit"
+                "work_unit",
+                "approves"
               ]
             }
           },

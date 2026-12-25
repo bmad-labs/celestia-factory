@@ -1829,6 +1829,14 @@
           }
         },
         {
+          "name": "approves",
+          "required": false,
+          "schema": {
+            "type": "boolean",
+            "description": "True when the User approves; false when the User refuses, wants changes or answers something else. Required for `split`, `new-epic` and `silver-pr`"
+          }
+        },
+        {
           "name": "post_on",
           "required": false,
           "schema": {

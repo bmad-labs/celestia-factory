@@ -9,7 +9,7 @@ key refuses the start with `CF604`; a wrong value, an unknown key or a missing P
 
 | Key | Type | Default | Used for |
 | --- | --- | --- | --- |
-| `budget_usd_per_day` | number | — (required) | Daily list-price USD budget; claims stop at 90 %, steps stop at 100 % (NFR-3, AD-13) |
+| `budget_usd_per_day` | number | — (required) | Daily list-price USD budget; claims stop at 90 %, steps stop at 100 % (NFR-3, AD-13). A higher value counts at once, a lower one on the next day |
 | `max_labs` | integer | `5` | Upper bound of Labs at once (FR-7). v1 runs 1–2 until the first Feature passes |
 | `active_term_set` | string | `teyvat` | Display names and the Lab naming prompt (FR-37) |
 | `always_review` | list of globs | `[]` | Silver risk flag areas (FR-33) |

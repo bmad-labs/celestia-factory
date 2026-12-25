@@ -25,12 +25,13 @@
 | `pr` | integer (prNumber) | No | GitHub pull request number; required when a `split` or `new-epic` approval covers a Plan PR |
 | `sha` | string (sha) | No | Full git commit SHA; required when a `split` or `new-epic` approval covers a Plan PR |
 | `work_unit` | string (workUnit) | No | Work unit id: epic-<N> or spec-<slug> (the Factory's Epic) |
+| `approves` | boolean | No | True when the User approves; false when the User refuses, wants changes or answers something else. Required for `split`, `new-epic` and `silver-pr` |
 | `post_on` | string | No | Issue or PR URL for the copy; default: the Escalation issue or the PR |
 
 Conditional rules:
 
-- When `subject` is `silver-pr`: `pr`, `sha` required.
-- When `subject` is `split` or `new-epic`: `work_unit` required.
+- When `subject` is `silver-pr`: `pr`, `sha`, `approves` required.
+- When `subject` is `split` or `new-epic`: `work_unit`, `approves` required.
 - When `subject` is `escalation`: `escalation_id` required.
 
 ## Result
@@ -62,14 +63,14 @@ In the order the handler checks them.
 
 ```sh
 celestia decision record <<'JSON'
-{"request_id": "delivery-manager:decision:pr-43", "subject": "silver-pr", "question": "PR 43 touches payments. Merge it?", "user_words": "yes", "where": "https://github.com/tannt/shop/pull/43#pullrequestreview-3001", "pr": 43, "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d"}
+{"request_id": "delivery-manager:decision:pr-43", "subject": "silver-pr", "question": "PR 43 touches payments. Merge it?", "user_words": "yes", "where": "https://github.com/tannt/shop/pull/43#pullrequestreview-3001", "pr": 43, "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d", "approves": true}
 JSON
 ```
 
 **On the socket**
 
 ```json
-{"jsonrpc": "2.0", "id": 7, "method": "agent.decision.record", "params": {"request_id": "delivery-manager:decision:pr-43", "subject": "silver-pr", "question": "PR 43 touches payments. Merge it?", "user_words": "yes", "where": "https://github.com/tannt/shop/pull/43#pullrequestreview-3001", "pr": 43, "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d"}}
+{"jsonrpc": "2.0", "id": 7, "method": "agent.decision.record", "params": {"request_id": "delivery-manager:decision:pr-43", "subject": "silver-pr", "question": "PR 43 touches payments. Merge it?", "user_words": "yes", "where": "https://github.com/tannt/shop/pull/43#pullrequestreview-3001", "pr": 43, "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d", "approves": true}}
 ```
 
 **Result** (stdout, and the JSON-RPC `result`)

@@ -46,7 +46,8 @@ The same path carries the checkpoint doorbell of an active compaction ([`compact
 ``[factory-wake id=<wake id>] Your context is near its compaction point. Save a state checkpoint with `celestia handover write --scope checkpoint`, then stop. Do not reply to this message.``
 After the compaction, the same path carries the restore message:
 ``[factory-wake id=<id>] This session was just compacted. Restore your state: read checkpoint <checkpoint id> with `celestia records show --record handover --id <checkpoint id>` and your recent Diary with `celestia records tail --record diary --agent-id <fixed id> --n 20`, then continue your task. Do not reply to this message.``
-The `/compact <focus note>` line itself also goes through steps 1 and 3 (socket first, then gated `send-keys`; R83).
+The `/compact <focus note>` line itself goes through step 3 only (gated `send-keys`): a socket line reaches the model as
+text and runs no command.
 
 ## Recovery
 

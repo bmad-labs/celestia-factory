@@ -1,5 +1,7 @@
 from datetime import UTC, datetime
 
+import pytest
+
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.rules.decision import (
     DECISION,
@@ -134,10 +136,10 @@ def test_should_approve_the_plan_when_the_record_names_that_pr_sha_and_unit():
     record = _plan_record()
 
     # Act
-    result = target(record, 51, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "epic-3")
+    result = target((record,), 51, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "epic-3")
 
     # Assert
-    assert result is True
+    assert result is record
 
 
 def test_should_approve_a_new_epic_when_the_subject_names_one():
@@ -146,10 +148,10 @@ def test_should_approve_a_new_epic_when_the_subject_names_one():
     record = _plan_record("new-epic")
 
     # Act
-    result = target(record, 51, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "epic-3")
+    result = target((record,), 51, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "epic-3")
 
     # Assert
-    assert result is True
+    assert result is record
 
 
 def test_should_not_approve_when_another_sha_pr_or_unit_is_named():
@@ -159,13 +161,13 @@ def test_should_not_approve_when_another_sha_pr_or_unit_is_named():
 
     # Act
     answers = (
-        target(record, 51, "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d", "epic-3"),
-        target(record, 52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "epic-3"),
-        target(record, 51, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "epic-4"),
+        target((record,), 51, "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d", "epic-3"),
+        target((record,), 52, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "epic-3"),
+        target((record,), 51, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "epic-4"),
     )
 
     # Assert
-    assert answers == (False, False, False)
+    assert answers == (None, None, None)
 
 
 def test_should_not_approve_a_merge_when_the_subject_is_not_a_plan_answer():
@@ -175,11 +177,11 @@ def test_should_not_approve_a_merge_when_the_subject_is_not_a_plan_answer():
 
     # Act
     answers = tuple(
-        target(record, 51, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "epic-3") for record in records
+        target((record,), 51, "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345", "epic-3") for record in records
     )
 
     # Assert
-    assert answers == (False, False, False)
+    assert answers == (None, None, None)
 
 
 def _silver_record(**changes):
@@ -245,3 +247,45 @@ def test_should_say_what_a_number_means_when_the_reply_is_known():
 
     # Assert
     assert "> 2\n\n**This means:** Admin unlocks only\n\n**Question:** Which one?" in text
+
+
+@pytest.mark.parametrize(
+    ("answers", "approved"),
+    [((True,), True), ((False,), False), ((True, False), False), ((False, True), True), ((None,), True)],
+)
+def test_should_let_the_newest_answer_decide_when_the_user_answered_more_than_once(answers, approved):
+    # Arrange: None is a record from before the field, and every such record was an approval.
+    sha = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+    fields = [{} if answer is None else {"approves": answer} for answer in answers]
+    plans = [_plan_record(**field) for field in fields]
+    silvers = [_silver_record(**field) for field in fields]
+
+    # Act
+    plan = approves_plan(plans, 51, sha, "epic-3")
+    silver = approves_silver(silvers, 52, sha)
+
+    # Assert
+    assert (plan, silver) == ((plans[-1], silvers[-1]) if approved else (None, None))
+
+
+@pytest.mark.parametrize(("approves", "word"), [(True, "yes"), (False, "no")])
+def test_should_say_whether_the_answer_approves_when_the_copy_is_about_a_merge(approves, word):
+    # Arrange
+    target = copy_text
+
+    # Act
+    text = target("Merge it?", "let me look first", "PR 43", approves=approves)
+
+    # Assert
+    assert f"**Counts as your approval:** {word}\n\n**Question:** Merge it?" in text
+
+
+def test_should_keep_a_recorded_no_in_the_fields_when_the_call_names_it():
+    # Arrange
+    target = decision_fields
+
+    # Act
+    fields = target("silver-pr", "Merge it?", "no", "PR 43", {"pr": 43, "sha": "a" * 40, "approves": False})
+
+    # Assert
+    assert fields["approves"] is False

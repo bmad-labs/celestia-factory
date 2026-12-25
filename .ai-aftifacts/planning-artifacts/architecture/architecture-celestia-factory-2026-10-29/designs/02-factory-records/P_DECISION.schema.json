@@ -51,6 +51,10 @@
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/workUnit",
       "description": "split or new-epic"
     },
+    "approves": {
+      "type": "boolean",
+      "description": "False when the answer refuses, asks for changes or answers something else; absent on a record from before this field, which approves"
+    },
     "copy_url": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/url",
       "description": "The copy posted on the issue or PR"

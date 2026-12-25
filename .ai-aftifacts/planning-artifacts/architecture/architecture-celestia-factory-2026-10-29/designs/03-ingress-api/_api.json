@@ -2421,6 +2421,10 @@
         "work_unit": {
           "$ref": "common:workUnit"
         },
+        "approves": {
+          "type": "boolean",
+          "description": "True when the User approves; false when the User refuses, wants changes or answers something else. Required for `split`, `new-epic` and `silver-pr`"
+        },
         "post_on": {
           "type": "string",
           "description": "Issue or PR URL for the copy; default: the Escalation issue or the PR"
@@ -2446,7 +2450,8 @@
           "then": {
             "required": [
               "pr",
-              "sha"
+              "sha",
+              "approves"
             ]
           }
         },
@@ -2463,7 +2468,8 @@
           },
           "then": {
             "required": [
-              "work_unit"
+              "work_unit",
+              "approves"
             ]
           }
         },
@@ -2531,7 +2537,8 @@
           "user_words": "yes",
           "where": "https://github.com/tannt/shop/pull/43#pullrequestreview-3001",
           "pr": 43,
-          "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d"
+          "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d",
+          "approves": true
         },
         "response": {
           "status": "ok",

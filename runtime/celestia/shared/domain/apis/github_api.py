@@ -123,6 +123,10 @@ class GitHubApi(Protocol):
         """`gh pr ready <n>`: mark a draft ready before its merge, since GitHub refuses a draft."""
         ...
 
+    def draft_pr(self, number: int) -> None:
+        """`gh pr ready <n> --undo`: turn the PR into a draft, so nobody can merge it until it is ready."""
+        ...
+
     def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
         """`gh pr merge <n> --squash --match-head-commit <sha>`, plus `--subject` when one is given.
 

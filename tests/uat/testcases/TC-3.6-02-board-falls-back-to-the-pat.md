@@ -116,7 +116,7 @@ print("stand-in PR 61 at", sys.argv[2])
 PY
 python3 "$RUN_DIR/write-session.py" po po Nahida >/dev/null
 celestia decision record <<JSON > "$RUN_DIR/evidence/tc-3602-decision.json"
-{"request_id": "po:decision:plan-61", "subject": "split", "question": "Approve the Epic 3 plan?", "user_words": "yes", "where": "https://github.com/acme/uat36/pull/61", "pr": 61, "sha": "$HEAD", "work_unit": "epic-3"}
+{"request_id": "po:decision:plan-61", "subject": "split", "approves": true, "question": "Approve the Epic 3 plan?", "user_words": "yes", "where": "https://github.com/acme/uat36/pull/61", "pr": 61, "sha": "$HEAD", "work_unit": "epic-3"}
 JSON
 cat "$RUN_DIR/evidence/tc-3602-decision.json"
 ```
@@ -211,7 +211,7 @@ print("stand-in PR 62 at", sys.argv[2])
 PY
 python3 "$RUN_DIR/write-session.py" po po Nahida >/dev/null
 celestia decision record <<JSON > "$RUN_DIR/evidence/tc-3602-decision-62.json"
-{"request_id": "po:decision:plan-62", "subject": "split", "question": "Approve the Epic 3 plan?", "user_words": "yes", "where": "https://github.com/acme/uat36/pull/62", "pr": 62, "sha": "$HEAD2", "work_unit": "epic-3"}
+{"request_id": "po:decision:plan-62", "subject": "split", "approves": true, "question": "Approve the Epic 3 plan?", "user_words": "yes", "where": "https://github.com/acme/uat36/pull/62", "pr": 62, "sha": "$HEAD2", "work_unit": "epic-3"}
 JSON
 cat "$RUN_DIR/evidence/tc-3602-decision-62.json"
 ```

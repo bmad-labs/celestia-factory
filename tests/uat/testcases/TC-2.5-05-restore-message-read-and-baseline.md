@@ -8,7 +8,7 @@ idle tick after the restore saves `quiet_baseline_cost_usd` from the meter.
 **Status**: PASS (2026-11-01, `tests/uat/run/2026-11-01-18`).
 
 **Host / environment**: the same scratch home and stand-in `claude` as TC-2.5-01, the private pane of
-TC-2.5-04, and the real `celestia records show`. The state is seeded at `restore-sent` with the checkpoint
+TC-2.5-03, and the real `celestia records show`. The state is seeded at `restore-sent` with the checkpoint
 a real `celestia handover write` just wrote; the runner must be freshly started for this case, because the
 five-minute pacing of the restore carries no state file field and is kept in runner memory.
 

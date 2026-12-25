@@ -1,9 +1,12 @@
 """Story 9.20: the obligation sweep (AD-26, FR-17, FR-27)."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from fnmatch import fnmatch
 from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from celestia.modules.clocks.models.requests.sweep_obligations_request import (
     SweepObligationsRequest,
@@ -324,7 +327,20 @@ class FakePlan:
         return SimpleNamespace(title=STORY_TITLE)
 
 
-def _target(records, clock, sessions=(), health=None, bus=None, git=None, settings=None):
+class FakeCloseEscalation:
+    """The runner's close of its own question: every call, and the fault the next one raises."""
+
+    def __init__(self, failure: Exception | None = None) -> None:
+        self.failure = failure
+        self.closed: list[tuple[str, str, str]] = []
+
+    def close_resolved(self, opened_request_id, request_id, outcome):
+        if self.failure is not None:
+            raise self.failure
+        self.closed.append((opened_request_id, request_id, outcome))
+
+
+def _target(records, clock, sessions=(), health=None, bus=None, git=None, settings=None, close=None):
     return SweepObligationsUseCase(
         records,
         FakeRegistry(sessions),
@@ -336,6 +352,7 @@ def _target(records, clock, sessions=(), health=None, bus=None, git=None, settin
         Path("/gate"),
         "acme-shop",
         FakePlan(),
+        close or FakeCloseEscalation(),
     )
 
 
@@ -542,7 +559,11 @@ def test_should_go_on_with_other_rows_when_one_ring_fails():
         append_errors={inbox_log(DEV): OSError("the disk is full")},
     )
     clock = FakeClock(NOW, {NOW - timedelta(minutes=20): timedelta(minutes=20)})
-    target = _target(records, clock)
+    sessions = (
+        make_session(DEV, Role.DEV, "sid-1", 1, status=SessionStatus.IDLE),
+        make_session("lab-2-dev", Role.DEV, "sid-2", 2, status=SessionStatus.IDLE),
+    )
+    target = _target(records, clock, sessions=sessions)
 
     # Act
     target.execute(SweepObligationsRequest())
@@ -2210,3 +2231,187 @@ def test_should_give_the_reminder_count_and_the_minutes_when_the_steps_are_late(
     [sentence] = [line for line in command.context.splitlines() if "The Factory reminded" in line]
     assert "2 times" in sentence
     assert "30 minutes" in sentence
+
+
+OWNER_QUESTION = "runner:obligation:owner:delivery-manager:item:asmoday-1:escalation"
+
+
+def _asked_about_the_dm(records=None):
+    """A store that holds one open owner question about the Delivery Manager."""
+    store = records or FakeRecords()
+    store.seed("escalations.jsonl", _opened(OWNER_QUESTION, NOW - timedelta(minutes=20)))
+    return store
+
+
+def test_should_close_the_owner_question_when_the_owner_has_no_overdue_row_left():
+    # Arrange
+    close = FakeCloseEscalation()
+    target = _target(_asked_about_the_dm(), FakeClock(NOW), close=close)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    [(opened, request_id, outcome)] = close.closed
+    assert (opened, request_id) == (OWNER_QUESTION, f"{OWNER_QUESTION}:closed")
+    assert "You do not need to answer this question any more." in outcome
+    assert machine_words(outcome) == []
+
+
+def test_should_keep_the_owner_question_open_when_a_row_of_that_owner_is_still_overdue():
+    # Arrange
+    records, clock, sessions, _ = _three_overdue_items()
+    close = FakeCloseEscalation()
+    target = _target(_asked_about_the_dm(records), clock, sessions=sessions, close=close)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert close.closed == []
+
+
+def test_should_keep_the_owner_question_open_when_the_restart_limit_of_that_owner_stands():
+    # Arrange
+    close = FakeCloseEscalation()
+    limit = HealthProblem("session-restart-limit:delivery-manager", "the restart limit is reached", NOW)
+    target = _target(_asked_about_the_dm(), FakeClock(NOW), health=FakeHealth([limit]), close=close)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert close.closed == []
+
+
+def test_should_keep_the_owner_question_open_when_a_record_file_does_not_read():
+    # Arrange: a file that does not read hides its rows, so it cannot prove that the owner caught up.
+    records = _asked_about_the_dm(_UnreadableInbox({inbox_log("delivery-manager"): []}))
+    close = FakeCloseEscalation()
+    target = _target(records, FakeClock(NOW), close=close)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert close.closed == []
+
+
+def test_should_finish_the_sweep_when_the_settled_question_does_not_close():
+    # Arrange
+    close = FakeCloseEscalation(FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "GitHub is down"))
+    target = _target(_asked_about_the_dm(), FakeClock(NOW), close=close)
+
+    # Act
+    answer = target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert answer.to_data() == {"woken": []}
+
+
+class _UnreadableInbox(FakeRecords):
+    def records(self, path):
+        if path == inbox_log("delivery-manager"):
+            raise OSError("the inbox does not read")
+        return super().records(path)
+
+
+class _UnlistedPushes(FakeRecords):
+    def log_paths(self, pattern):
+        if "pushes" in pattern:
+            raise OSError("the folder does not list")
+        return super().log_paths(pattern)
+
+
+class _UnreadableHealth(FakeHealth):
+    def problems(self):
+        raise OSError("health.json does not read")
+
+
+class _UnreadableTree(FakeGit):
+    def ls_tree(self, path, ref):
+        raise OSError("git does not read")
+
+
+@pytest.mark.parametrize(
+    ("records", "health", "git"),
+    [(_UnlistedPushes(), None, None), (None, _UnreadableHealth(), None), (None, None, _UnreadableTree())],
+    ids=["records", "health", "plan"],
+)
+def test_should_keep_the_owner_question_open_when_a_source_does_not_read(records, health, git):
+    # Arrange
+    close = FakeCloseEscalation()
+    target = _target(_asked_about_the_dm(records), FakeClock(NOW), health=health, git=git, close=close)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert close.closed == []
+
+
+def test_should_close_the_owner_question_when_another_log_is_only_empty():
+    # Arrange
+    close = FakeCloseEscalation()
+    records = _asked_about_the_dm(FakeRecords({inbox_log("po"): []}))
+    target = _target(records, FakeClock(NOW), close=close)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert [opened for opened, _, _ in close.closed] == [OWNER_QUESTION]
+
+
+def test_should_keep_the_owner_question_open_when_it_names_the_story_that_is_still_parked():
+    # Arrange: the question carries the Story of the late row, so it must not settle that same row.
+    since = NOW - timedelta(hours=5)
+    parked = Record.create(
+        "delivery-manager",
+        "run.state-changed",
+        "seed:parked",
+        {"story_id": "1-2", "from": "building", "to": "parked", "lab_id": "lab-1", "sha": "a" * 40},
+        since,
+    )
+    question = _opened(OWNER_QUESTION, NOW - timedelta(minutes=20))
+    question = replace(question, fields={**question.fields, "story_id": "1-2"})
+    records = FakeRecords({"runs/1-2/state.jsonl": [parked], "escalations.jsonl": [question]})
+    close = FakeCloseEscalation()
+    target = _target(records, FakeClock(NOW, {since: timedelta(hours=5)}), close=close)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert close.closed == []
+
+
+def test_should_drop_the_health_problem_of_an_earlier_session_when_a_lab_agent_starts_again():
+    # Arrange
+    arrived, started = NOW - timedelta(hours=2), NOW - timedelta(minutes=5)
+    item = Record.create(
+        "runner",
+        "inbox.item",
+        "item:dev",
+        {"to": DEV, "item": "message", "ref": "r", "summary": "do"},
+        arrived,
+    )
+    key = f"item:{item.id}"
+    told = Record.create(
+        "runner",
+        "obligation.overdue",
+        f"{OBLIGATION_KEY}{key}:health",
+        {"obligation": key, "owner": DEV, "opened_by": item.id, "action": "health", "attempt": 2},
+        NOW - timedelta(hours=1),
+    )
+    health = FakeHealth([HealthProblem(f"{OBLIGATION_KEY}{key}", "late", NOW - timedelta(hours=1))])
+    session = make_session(DEV, Role.DEV, "sid-2", 1, status=SessionStatus.IDLE, started_at=started)
+    clock = FakeClock(NOW, {arrived: timedelta(hours=2), started: timedelta(minutes=5)})
+    records = FakeRecords({inbox_log(DEV): [item], "obligations.jsonl": [told]})
+    target = _target(records, clock, sessions=(session,), health=health)
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert list(health.problems()) == []

@@ -22,13 +22,10 @@ from celestia.shared.domain.rules import compaction
 from celestia.shared.domain.rules.doorbell import checkpoint_message, restore_message
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.types.awake_duration import AwakeDuration
-from celestia.utils.error_codes import ErrorCode
-from celestia.utils.factory_error import FactoryError
 
 NOW = datetime(2026, 11, 2, 10, 0, tzinfo=UTC)
 STARTED = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 SESSION = "6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5"
-SOCKET = "/private/tmp/claude-501/msg-48211.sock"
 CHECKPOINT = "0199a6f0-0800-7000-8000-000000000800"
 HANDOVER = record_source("handover", agent_id="po")
 PROFILE = Profile(
@@ -98,17 +95,6 @@ class FakeBus:
         return WakePresenter(command.agent_id, "w-1", self.step)
 
 
-class FakeMessaging:
-    def __init__(self, error=None):
-        self.error = error
-        self.lines = []
-
-    def send_line(self, socket_path, line, token=None):
-        if self.error is not None:
-            raise self.error
-        self.lines.append((socket_path, line))
-
-
 def _checkpoint(record_id: str = CHECKPOINT, at: datetime = NOW, scope: str = "checkpoint") -> Record:
     return Record(
         record_id,
@@ -141,7 +127,6 @@ def _target(
     checkpoints=(),
     clock=None,
     tmux=None,
-    messaging=None,
     bus=None,
     health=None,
     profile=PROFILE,
@@ -155,7 +140,6 @@ def _target(
         status=status,
         profile=profile,
         started_at=started_at,
-        messaging_socket=SOCKET,
         display_name="Nahida",
         window_id="@7",
     )
@@ -171,7 +155,6 @@ def _target(
         FakeSnapshots(),
         health if health is not None else FakeHealth(),
         bus if bus is not None else FakeBus(),
-        messaging if messaging is not None else FakeMessaging(),
         tmux if tmux is not None else FakeTmux(),
         clock if clock is not None else Clock(),
     )
@@ -270,34 +253,13 @@ def test_should_ring_the_doorbell_again_and_then_open_one_problem_when_no_checkp
     assert states.states[SESSION].phase is CompactionPhase.CHECKPOINT_REQUESTED
 
 
-def test_should_send_the_compact_line_when_the_checkpoint_exists_and_the_session_is_idle():
+def test_should_type_the_focus_note_at_once_when_the_checkpoint_exists_and_the_session_is_idle():
     # Arrange
-    messaging = FakeMessaging()
+    tmux = FakeTmux()
     waiting = _state(phase=CompactionPhase.CHECKPOINT_REQUESTED)
-    target, states, _ = _target(state=waiting, checkpoints=[_checkpoint()], messaging=messaging)
+    target, states, _ = _target(state=waiting, checkpoints=[_checkpoint()], tmux=tmux)
 
     # Act
-    _run(target)
-
-    # Assert
-    [(socket, line)] = messaging.lines
-    assert socket == SOCKET
-    assert compaction.focus_note(CHECKPOINT) in line
-    saved = states.states[SESSION]
-    assert (saved.phase, saved.last_checkpoint_id) == (CompactionPhase.COMPACT_SENT, CHECKPOINT)
-
-
-def test_should_type_the_focus_note_when_no_precompact_report_follows_the_socket_line():
-    # Arrange
-    messaging, tmux = FakeMessaging(), FakeTmux()
-    clock = Clock()
-    sent = _state(phase=CompactionPhase.COMPACT_SENT, written_at=NOW, last_checkpoint_id=CHECKPOINT)
-    target, _, _ = _target(
-        state=sent, checkpoints=[_checkpoint()], messaging=messaging, tmux=tmux, clock=clock
-    )
-
-    # Act
-    clock.advance(31)
     _run(target)
 
     # Assert: `/compact`, Tab for the command menu, the note, Enter
@@ -305,30 +267,110 @@ def test_should_type_the_focus_note_when_no_precompact_report_follows_the_socket
     assert tmux.typed == [("@7", "/compact"), ("@7", " " + note)]
     assert tmux.keys_pressed == [("@7", "Tab")]
     assert tmux.enters == 1
+    saved = states.states[SESSION]
+    assert (saved.phase, saved.last_checkpoint_id) == (CompactionPhase.COMPACT_SENT, CHECKPOINT)
+
+
+def test_should_type_the_focus_note_on_a_later_tick_when_the_gate_refused_the_first_one():
+    # Arrange: the User typed a minute ago, so the first tick must not type.
+    clock = Clock()
+    tmux = FakeTmux(activity=NOW - timedelta(minutes=1))
+    waiting = _state(phase=CompactionPhase.CHECKPOINT_REQUESTED)
+    target, _, _ = _target(state=waiting, checkpoints=[_checkpoint()], tmux=tmux, clock=clock)
+    _run(target)
+    refused = list(tmux.typed)
+
+    # Act
+    clock.advance(301)
+    _run(target)
+
+    # Assert
+    assert refused == []
+    assert tmux.typed[0] == ("@7", "/compact")
+    assert tmux.enters == 1
+
+
+def test_should_not_type_a_second_line_when_the_runner_restarts_during_a_compaction():
+    # Arrange: this process typed nothing, but the state says that the line went out a minute ago.
+    tmux = FakeTmux()
+    sent = _state(
+        phase=CompactionPhase.COMPACT_SENT,
+        written_at=NOW - timedelta(minutes=1),
+        last_checkpoint_id=CHECKPOINT,
+    )
+    target, _, _ = _target(state=sent, checkpoints=[_checkpoint()], tmux=tmux)
+
+    # Act
+    _run(target)
+
+    # Assert
+    assert (tmux.typed, tmux.enters) == ([], 0)
+
+
+def test_should_not_type_the_focus_note_when_the_session_became_busy_before_the_line_was_typed():
+    # Arrange
+    tmux = FakeTmux()
+    sent = _state(
+        phase=CompactionPhase.COMPACT_SENT,
+        written_at=NOW - timedelta(minutes=3),
+        last_checkpoint_id=CHECKPOINT,
+    )
+    target, _, _ = _target(status=SessionStatus.BUSY, state=sent, checkpoints=[_checkpoint()], tmux=tmux)
+
+    # Act
+    _run(target)
+
+    # Assert
+    assert (tmux.typed, tmux.enters) == ([], 0)
 
 
 def test_should_keep_the_keys_shut_and_open_one_problem_when_the_typed_line_starts_nothing():
     # Arrange
     health = FakeHealth()
     clock = Clock()
-    sent = _state(phase=CompactionPhase.COMPACT_SENT, written_at=NOW, last_checkpoint_id=CHECKPOINT)
+    sent = _state(
+        phase=CompactionPhase.COMPACT_SENT,
+        written_at=NOW - timedelta(minutes=3),
+        last_checkpoint_id=CHECKPOINT,
+    )
     target, _, _ = _target(state=sent, checkpoints=[_checkpoint()], health=health, clock=clock)
 
     # Act
-    clock.advance(31)
     _run(target)
-    clock.advance(31)
+    clock.advance(179)
+    _run(target)
+    early = list(health.messages)
+    clock.advance(1)
     _run(target)
 
     # Assert
+    assert early == []
     assert list(health.messages) == ["compaction:po"]
+
+
+def test_should_remove_the_compaction_problem_when_the_compaction_finished_late():
+    # Arrange
+    health = FakeHealth()
+    health.add("compaction:po", "po started no compaction within 180 s of the typed focus note", NOW)
+    restored = _state(phase=CompactionPhase.RESTORE_SENT, last_checkpoint_id=CHECKPOINT)
+    target, _, _ = _target(state=restored, health=health)
+
+    # Act
+    _run(target)
+
+    # Assert
+    assert list(health.messages) == []
 
 
 def test_should_not_type_the_focus_note_when_the_user_typed_in_the_last_five_minutes():
     # Arrange
     clock = Clock()
     tmux = FakeTmux(activity=NOW - timedelta(minutes=1))
-    sent = _state(phase=CompactionPhase.COMPACT_SENT, written_at=NOW, last_checkpoint_id=CHECKPOINT)
+    sent = _state(
+        phase=CompactionPhase.COMPACT_SENT,
+        written_at=NOW - timedelta(minutes=3),
+        last_checkpoint_id=CHECKPOINT,
+    )
     target, _, _ = _target(state=sent, checkpoints=[_checkpoint()], tmux=tmux, clock=clock)
 
     # Act
@@ -452,7 +494,6 @@ def test_should_read_the_same_step_again_when_the_runner_restarts_with_the_saved
         FakeSnapshots(),
         FakeHealth(),
         bus,
-        FakeMessaging(),
         FakeTmux(),
         Clock(),
     )
@@ -530,19 +571,6 @@ def test_should_use_the_share_of_the_state_when_a_late_tick_has_no_new_reading()
     assert states.states[SESSION].context_pct == 91.4
 
 
-def test_should_raise_no_error_when_the_messaging_socket_refuses_the_compact_line():
-    # Arrange
-    messaging = FakeMessaging(error=FactoryError(ErrorCode.UNKNOWN, "the socket is gone"))
-    waiting = _state(phase=CompactionPhase.CHECKPOINT_REQUESTED)
-    target, states, _ = _target(state=waiting, checkpoints=[_checkpoint()], messaging=messaging)
-
-    # Act
-    _run(target)
-
-    # Assert
-    assert states.states[SESSION].phase is CompactionPhase.COMPACT_SENT
-
-
 def test_should_count_the_session_and_no_more_when_the_tick_runs():
     # Arrange
     target, _, _ = _target(reading=_reading(context_tokens=1_000))
@@ -558,7 +586,11 @@ def test_should_press_enter_again_when_the_typed_line_is_still_a_draft():
     # Arrange
     tmux = FakeTmux()
     clock = Clock()
-    sent = _state(phase=CompactionPhase.COMPACT_SENT, written_at=NOW, last_checkpoint_id=CHECKPOINT)
+    sent = _state(
+        phase=CompactionPhase.COMPACT_SENT,
+        written_at=NOW - timedelta(minutes=3),
+        last_checkpoint_id=CHECKPOINT,
+    )
     target, _, _ = _target(state=sent, checkpoints=[_checkpoint()], tmux=tmux, clock=clock)
     clock.advance(31)
     _run(target)
@@ -576,7 +608,11 @@ def test_should_press_enter_no_more_than_twice_when_the_draft_stays():
     # Arrange
     tmux = FakeTmux()
     clock = Clock()
-    sent = _state(phase=CompactionPhase.COMPACT_SENT, written_at=NOW, last_checkpoint_id=CHECKPOINT)
+    sent = _state(
+        phase=CompactionPhase.COMPACT_SENT,
+        written_at=NOW - timedelta(minutes=3),
+        last_checkpoint_id=CHECKPOINT,
+    )
     target, _, _ = _target(state=sent, checkpoints=[_checkpoint()], tmux=tmux, clock=clock)
     clock.advance(31)
     _run(target)
@@ -595,7 +631,11 @@ def test_should_not_press_enter_when_the_prompt_is_empty():
     # Arrange
     tmux = FakeTmux(prompt="❯ ")
     clock = Clock()
-    sent = _state(phase=CompactionPhase.COMPACT_SENT, written_at=NOW, last_checkpoint_id=CHECKPOINT)
+    sent = _state(
+        phase=CompactionPhase.COMPACT_SENT,
+        written_at=NOW - timedelta(minutes=3),
+        last_checkpoint_id=CHECKPOINT,
+    )
     target, _, _ = _target(state=sent, checkpoints=[_checkpoint()], tmux=tmux, clock=clock)
     clock.advance(31)
     _run(target)
@@ -612,7 +652,11 @@ def test_should_clear_an_old_focus_note_before_typing_the_next_one():
     # Arrange
     tmux = FakeTmux(prompt="❯ /compact an old note left behind")
     clock = Clock()
-    sent = _state(phase=CompactionPhase.COMPACT_SENT, written_at=NOW, last_checkpoint_id=CHECKPOINT)
+    sent = _state(
+        phase=CompactionPhase.COMPACT_SENT,
+        written_at=NOW - timedelta(minutes=3),
+        last_checkpoint_id=CHECKPOINT,
+    )
     target, _, _ = _target(state=sent, checkpoints=[_checkpoint()], tmux=tmux, clock=clock)
 
     # Act
@@ -628,7 +672,11 @@ def test_should_not_clear_a_draft_that_is_not_a_focus_note():
     # Arrange
     tmux = FakeTmux(prompt="❯ the User's own draft")
     clock = Clock()
-    sent = _state(phase=CompactionPhase.COMPACT_SENT, written_at=NOW, last_checkpoint_id=CHECKPOINT)
+    sent = _state(
+        phase=CompactionPhase.COMPACT_SENT,
+        written_at=NOW - timedelta(minutes=3),
+        last_checkpoint_id=CHECKPOINT,
+    )
     target, _, _ = _target(state=sent, checkpoints=[_checkpoint()], tmux=tmux, clock=clock)
 
     # Act

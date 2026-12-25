@@ -517,6 +517,45 @@ def test_should_run_the_registered_obligation_sweep_without_a_wiring_error(tmp_p
     target.executor.shutdown()
 
 
+def test_should_close_the_settled_owner_question_when_the_registered_sweep_runs(tmp_path):
+    # Arrange
+    home = FactoryHome(tmp_path / "h")
+    records = JsonlRecordRepository(
+        home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
+    )
+    records.append(
+        "escalations.jsonl",
+        Record.create(
+            "runner",
+            "escalation.opened",
+            "runner:obligation:owner:po:item:01a2a78:202611020900:escalation",
+            {
+                "issue": 57,
+                "escalation_kind": "rescue",
+                "question": "How should the Factory go on?",
+                "context": "The PO is late.",
+                "options": ["Keep waiting", "Park the Story"],
+                "recommendation": "Keep waiting",
+                "default": "The Factory waits.",
+                "default_safe": True,
+                "deadline": "2026-11-03T09:12:00Z",
+            },
+            datetime(2026, 11, 2, 9, 12, tzinfo=UTC),
+        ),
+    )
+    outside = _outside(github=FakeGitHub())
+    target = build_runner(home, REPO, install_config(tmp_path / "config", "node"), outside)
+
+    # Act
+    [entry] = [entry for entry in target.timers["loop"].entries if entry.name == "clocks.sweep-obligations"]
+    entry.run()
+    target.executor.shutdown()
+
+    # Assert
+    kinds = [record.kind for record in records.records("escalations.jsonl")]
+    assert kinds == ["escalation.opened", "escalation.closed"]
+
+
 def test_should_name_the_story_by_its_title_when_the_registered_sweep_asks_the_user(tmp_path):
     # Arrange: the claim is two hours old and every reminder is spent, so this pass asks the User.
     home = FactoryHome(tmp_path / "h")
@@ -1492,6 +1531,7 @@ def test_should_serve_agent_decision_record_with_a_copy_when_a_session_calls_it(
         "where": "https://github.com/acme/shop/pull/43#pullrequestreview-3001",
         "pr": 43,
         "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d",
+        "approves": True,
     }
 
     # Act
@@ -1509,6 +1549,8 @@ def test_should_serve_agent_decision_record_with_a_copy_when_a_session_calls_it(
     assert body.startswith("**[Nahida · Delivery Manager]**\n\n**The User's answer, recorded**")
     assert "<!-- factory-agent=delivery-manager; key=decision:43:" in body
     assert (record.kind, record.agent) == ("decision.recorded", "delivery-manager")
+    assert record.fields["approves"] is True
+    assert "**Counts as your approval:** yes" in body
 
 
 def test_should_serve_agent_wiki_write_into_the_labs_folder_when_a_lab_agent_calls_it(tmp_path, monkeypatch):

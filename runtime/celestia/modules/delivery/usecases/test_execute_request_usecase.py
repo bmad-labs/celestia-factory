@@ -588,8 +588,9 @@ def _world(
     )
 
 
-def _seed_decision(records, *, pr=PR, sha=None, unit=UNIT, subject="split") -> Record:
+def _seed_decision(records, *, pr=PR, sha=None, unit=UNIT, subject="split", approves=True) -> Record:
     fields = {
+        "approves": approves,
         "subject": subject,
         "question": "Approve the Epic 3 plan?",
         "user_words": "yes",
@@ -599,7 +600,8 @@ def _seed_decision(records, *, pr=PR, sha=None, unit=UNIT, subject="split") -> R
         "work_unit": unit,
         "copy_url": "https://github.com/acme/shop/pull/51#issuecomment-2002",
     }
-    return records.append(DECISIONS_LOG, Record.create("po", DECISION, "po:decision:plan", fields, NOW))
+    request_id = "po:decision:plan" if approves else "po:decision:plan:no"
+    return records.append(DECISIONS_LOG, Record.create("po", DECISION, request_id, fields, NOW))
 
 
 def _request(**changes) -> ExecuteRequestRequest:
@@ -1320,6 +1322,20 @@ def test_should_refresh_the_plan_tree_when_a_plan_pr_merges(tmp_path):
     # Assert
     assert result.to_data()["state"] == "accepted"
     assert world.git.file_at(world.gate / "merge", "HEAD", QUICK_SPEC) == spec_text
+
+
+def test_should_refuse_cf401_when_the_newest_answer_at_the_plan_head_is_a_no(tmp_path):
+    # Arrange: the User said yes, then changed the answer at the same head.
+    world = _world(tmp_path)
+    _seed_decision(world.records, sha=world.head)
+    _seed_decision(world.records, sha=world.head, approves=False)
+
+    # Act
+    result = world.target.execute(_request(sha=world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF401"
+    assert _events(world.github, "merge") == []
 
 
 def test_should_send_no_plan_tree_refresh_when_the_merge_is_refused(tmp_path):
@@ -5525,6 +5541,20 @@ def test_should_answer_done_without_a_merge_when_the_pr_is_already_merged(tmp_pa
     assert _story_merge_events(world) == ([], [])
 
 
+def test_should_start_the_staging_sync_when_the_user_merged_the_story_pr_by_hand(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    world.github.state = replace(world.github.state, state="MERGED", merged_at="2026-11-05T09:30:00Z")
+    syncs = []
+    world.bus.register(SyncStagingCommand, syncs.append)
+
+    # Act
+    world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert syncs == [SyncStagingCommand()]
+
+
 def test_should_refuse_cf403_when_the_sha_has_no_grade(tmp_path):
     # Arrange
     world = _story_merge_world(tmp_path, grade=None)
@@ -6176,6 +6206,19 @@ def test_should_refuse_cf401_naming_the_silver_record_when_no_decision_approves_
     assert f"PR {PR}" in message and world.head[:12] in message
     assert _story_merge_events(world) == ([], [])
     assert [record.fields["to"] for record in _states(world)] == ["parked"]
+
+
+def test_should_refuse_cf401_when_the_users_answer_on_the_silver_pr_is_a_no(tmp_path):
+    # Arrange
+    world = _silver_merge_world(tmp_path)
+    _seed_decision(world.records, subject="silver-pr", sha=world.head, approves=False)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF401"
+    assert _story_merge_events(world) == ([], [])
 
 
 def test_should_merge_gold_and_read_no_decision_when_a_stray_silver_decision_names_it(tmp_path, monkeypatch):

@@ -24,7 +24,7 @@ def _prose(text: str) -> str:
     "wording",
     [
         "every Holdout Scenario",
-        "`git fetch origin`",
+        """`git fetch "$FACTORY_HOME/gate" '+refs/remotes/origin/*:refs/remotes/origin/*'`""",
         "`git rev-parse origin/staging`",
         "`git worktree add --detach .staging <sha>`",
         "`app_start_command`",

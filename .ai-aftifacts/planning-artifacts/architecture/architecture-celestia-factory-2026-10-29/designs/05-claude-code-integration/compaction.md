@@ -32,10 +32,11 @@ tick: context_tokens >= active_compact_at × window      (from meter/<session_id
   │      runner waits ≤ checkpoint_wait_min for the handover.written record
   │      no record → one more doorbell; then a health.digest problem; no compaction (the backstop stays)
   │
-  ├─ 2. checkpoint present and session idle → send "/compact <focus note>"
-  │      inbox socket line first; if no PreCompact report (trigger manual) within 30 s → gated keys (R83):
+  ├─ 2. checkpoint present and session idle → type "/compact <focus note>" through gated keys:
   │      type `/compact`, Tab to select the command, the note, Enter; a line still in the prompt 2 s
-  │      later gets Enter again, at most twice
+  │      later gets Enter again, at most twice; a line the gate refuses is typed on an idle tick 3 min later
+  │      no compaction within 3 min of the typed line → a health.digest problem, which a finished
+  │      compaction removes
   │
   ├─ 3. PreCompact report (trigger manual) → compactions + 1
   │
@@ -47,6 +48,10 @@ tick: context_tokens >= active_compact_at × window      (from meter/<session_id
          the first tick that sees the session idle with phase normal
          → state.json quiet_baseline_cost_usd = meter cost.total_cost_usd (D27)
 ```
+
+The runner never sends `/compact` over the inbox socket: the model got that line as text 19 of 19 times, and Claude
+Code ran no command. The wait is 3 min because the step moves on only when the compaction is done, and 24 compactions
+took 19 to 57 s.
 
 The focus note is fixed text plus the checkpoint id:
 `/compact Keep the current task, open threads and decisions in progress. The full state is in checkpoint <record id> (celestia records show --record handover --id <record id>).`

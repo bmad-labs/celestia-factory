@@ -1,0 +1,5 @@
+fatal: not a git repository (or any of the parent directories): .git
+2026-12-25 02:16:12,526 INFO celestia.runner: runner for acme/uat25 serving /tmp/cfuat-25/home/registry/runner.sock
+2026-12-25 02:16:22,803 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: po: the resume was refused, the next tick retries it: no runtime is deployed; run `celestia start`
+2026-12-25 02:16:22,812 INFO celestia.modules.sessions.usecases.compact_session_usecase: po: the typed focus note was still a draft; Enter sent again
+2026-12-25 02:16:27,851 INFO celestia.modules.sessions.usecases.compact_session_usecase: po: the typed focus note was still a draft; Enter sent again

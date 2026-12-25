@@ -1,0 +1,1 @@
+/compact	 Keep the current task, open threads and decisions in progress. The full state is in checkpoint 01a2aafc-0bd3-7417-8fe3-548d2d98c781 (celestia records show --record handover --id 01a2aafc-0bd3-7417-8fe3-548d2d98c781).
