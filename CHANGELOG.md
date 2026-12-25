@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.3](https://github.com/bmad-labs/celestia-factory/compare/v0.11.2...v0.11.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* start the next Story after a merge, and read replies and answers on a PR correctly ([#48](https://github.com/bmad-labs/celestia-factory/issues/48)) ([c23d6c0](https://github.com/bmad-labs/celestia-factory/commit/c23d6c0ec8e7f05c7f5cdf29f7d2b4309478ba9c))
+
 ## [0.11.2](https://github.com/bmad-labs/celestia-factory/compare/v0.11.1...v0.11.2) (2026-12-25)
 
 
