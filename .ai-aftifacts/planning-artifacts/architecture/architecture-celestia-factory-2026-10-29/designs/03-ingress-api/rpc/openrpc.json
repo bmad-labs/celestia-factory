@@ -2866,6 +2866,111 @@
       }
     },
     {
+      "name": "agent.pr.show",
+      "summary": "Read one pull request from GitHub: its state, head SHA, base branch, labels, title and full text.",
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "number",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/prNumber"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "object",
+          "required": [
+            "status",
+            "code",
+            "message"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "ok",
+                "invalid",
+                "refused",
+                "failed"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^CF[0-9]{3}$"
+            },
+            "message": {
+              "type": "string"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "pr": {
+                  "$ref": "#/components/schemas/prNumber"
+                },
+                "url": {
+                  "$ref": "#/components/schemas/url"
+                },
+                "state": {
+                  "type": "string",
+                  "description": "As GitHub answers it: `OPEN`, `CLOSED` or `MERGED`"
+                },
+                "merged_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Merge time, or null"
+                },
+                "draft": {
+                  "type": "boolean"
+                },
+                "head_sha": {
+                  "$ref": "#/components/schemas/sha"
+                },
+                "head": {
+                  "type": "string",
+                  "description": "The PR's branch"
+                },
+                "base": {
+                  "type": "string",
+                  "description": "The branch the PR merges into"
+                },
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "title": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string",
+                  "description": "The PR's full text"
+                }
+              },
+              "required": [
+                "pr",
+                "url",
+                "state",
+                "merged_at",
+                "draft",
+                "head_sha",
+                "head",
+                "base",
+                "labels",
+                "title",
+                "body"
+              ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    },
+    {
       "name": "agent.comment",
       "summary": "Comment on a PR or issue, or reply in a review thread. One point per comment.",
       "paramStructure": "by-name",

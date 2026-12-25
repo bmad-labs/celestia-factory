@@ -50,7 +50,12 @@ from celestia.shared.domain.rules.health_digest import (
     request_key,
 )
 from celestia.shared.domain.rules.inbox import NOTICE, inbox_log, notice, summary
-from celestia.shared.domain.rules.obligations import open_obligations, overdue_actions, overdue_rows
+from celestia.shared.domain.rules.obligations import (
+    open_obligations,
+    overdue_actions,
+    overdue_rows,
+    owners_catching_up,
+)
 from celestia.shared.domain.rules.overdue_question import MESSAGE, LateStep, People, owner_question
 from celestia.shared.domain.rules.record_files import record_globs
 from celestia.shared.domain.rules.restart_limits import stuck_cause
@@ -177,7 +182,8 @@ class SweepObligationsUseCase:
                 escalation.is_open and _owner_of(escalation.request_id) == owner for escalation in escalations
             )
         )
-        actions = overdue_actions(obligations, done, settings, self._clock, reopen)
+        catching_up = owners_catching_up(logs, sessions, settings, self._clock)
+        actions = overdue_actions(obligations, done, settings, self._clock, reopen, catching_up)
         state = self._state(obligations, actions, sessions, settings, escalations, closed_at, unreadable)
         woken: list[str] = []
         for action in actions:

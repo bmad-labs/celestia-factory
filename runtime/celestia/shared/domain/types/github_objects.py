@@ -46,6 +46,7 @@ class PullRequestState:
     title: str
     is_draft: bool = False
     labels: tuple[str, ...] = ()
+    body: str = ""
 
 
 @dataclass(frozen=True)

@@ -8,6 +8,7 @@ from celestia.modules.github_writes.usecases.open_issue_usecase import OpenIssue
 from celestia.modules.github_writes.usecases.open_pr_usecase import OpenPrUseCase
 from celestia.modules.github_writes.usecases.post_comment_usecase import PostCommentUseCase
 from celestia.modules.github_writes.usecases.push_own_branch_usecase import PushOwnBranchUseCase
+from celestia.modules.github_writes.usecases.show_pr_usecase import ShowPrUseCase
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
@@ -57,6 +58,7 @@ def _controller(tmp_path):
         ),
         PostCommentUseCase(github, sessions, FakeRecords(), FakeConfig()),
         OpenIssueUseCase(github, sessions, FakeConfig()),
+        ShowPrUseCase(github),
     )
 
 
@@ -123,3 +125,15 @@ def test_should_answer_the_issue_when_the_issue_method_runs(tmp_path):
 
     # Assert
     assert response.data == {"issue": 60, "url": "https://github.com/acme/shop/issues/60"}
+
+
+def test_should_answer_the_head_and_the_text_when_the_show_method_runs(tmp_path):
+    # Arrange
+    target = _controller(tmp_path)
+
+    # Act
+    response = target.agent_pr_show(PO, {"number": 42})
+
+    # Assert
+    assert response.data["pr"] == 42
+    assert {"head_sha", "base", "body"} <= set(response.data)

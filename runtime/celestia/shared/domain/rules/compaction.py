@@ -5,18 +5,24 @@ trigger also needs `active_compact_idle_min` minutes, `active_compact_idle_min_t
 since the last compaction (D27). Texts: `05-claude-code-integration/compaction.md`.
 """
 
+import re
 from collections.abc import Iterable
 from datetime import UTC, datetime
 
 from celestia.shared.domain.entities.compaction_state import moment_of
 from celestia.shared.domain.entities.config import Profile
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.rules.prompt_draft import prompt_line_text
 
 # A share below this is no share of a window: no reading answers a trigger.
 NO_WINDOW = 0
 # The record a checkpoint is, and the scope it carries (02-factory-records/handover.written.md).
 KIND = "handover.written"
 CHECKPOINT = "checkpoint"
+COMPACT_COMMAND = "/compact"
+# How a focus note ends once its spaces are gone.
+FOCUS_NOTE_ID = re.compile(r"([0-9a-f-]{36})\)\.$")
+ID_LENGTH = 36
 
 
 def context_pct(context_tokens: int, autocompact_window: int) -> float | None:
@@ -68,6 +74,30 @@ def focus_note(checkpoint_id: str) -> str:
         f"The full state is in checkpoint {checkpoint_id} "
         f"(celestia records show --record handover --id {checkpoint_id})."
     )
+
+
+def shows_focus_note(captured: str) -> bool:
+    """True when the prompt holds a typed and unsent focus note, or its bare command, and nothing else.
+
+    A low, narrow pane shows only the last lines of a long draft, so `/compact` itself can be out of view:
+    all the visible text must be the end of a note, word for word. The note may name an older checkpoint
+    than the state does. A clear that stopped halfway leaves the start of the note, so that counts too. Spaces
+    are left out, because the pane wraps the line at any width. The conversation above the prompt never counts.
+    """
+    draft = "".join((prompt_line_text(captured) or "").split())
+    if draft.startswith(COMPACT_COMMAND):
+        return _joined_note(draft[_ID_AT : _ID_AT + ID_LENGTH].ljust(ID_LENGTH)).startswith(draft)
+    found = FOCUS_NOTE_ID.search(draft)
+    return found is not None and _joined_note(found.group(1)).endswith(draft)
+
+
+def _joined_note(checkpoint_id: str) -> str:
+    """The focus note without its spaces; an id that is cut keeps its padding."""
+    return "".join(focus_note("|").split()).replace("|", checkpoint_id)
+
+
+# Where the first checkpoint id starts in the note without its spaces.
+_ID_AT = _joined_note("|").index("|")
 
 
 def checkpoint_note(context_pct_share: float) -> str:

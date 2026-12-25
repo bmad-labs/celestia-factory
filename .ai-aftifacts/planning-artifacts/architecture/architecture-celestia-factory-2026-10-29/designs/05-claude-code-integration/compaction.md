@@ -49,6 +49,10 @@ tick: context_tokens >= active_compact_at × window      (from meter/<session_id
          → state.json quiet_baseline_cost_usd = meter cost.total_cost_usd (D27)
 ```
 
+Before it types, the runner clears a focus note of its own that a failed submit left in the prompt, row by row (one
+Ctrl-U removes one wrapped row, at most 20). It clears, and presses Enter again, only when the prompt holds that note
+or its bare command and nothing else, so words of the User stay. It does not clear a pane in copy mode.
+
 The runner never sends `/compact` over the inbox socket: the model got that line as text 19 of 19 times, and Claude
 Code ran no command. The wait is 3 min because the step moves on only when the compaction is done, and 24 compactions
 took 19 to 57 s.

@@ -126,7 +126,10 @@ This is not a Story run: every Holdout Scenario runs, and the results feed the R
    `.staging` as in `## Validate a Story`, steps 4 to 7, using your Lab's ports and secrets.
 5. Run every Holdout Scenario in the Blueprint `holdouts/` folder against that app.
 6. Record each result with `celestia holdout result`: `target: staging`, its `scenario_id`, the named
-   `sha`, and `result` `pass` or `fail`. A `staging` run names no `story_id`. The runner writes
+   `sha`, and `result` `pass` or `fail`. A file can hold several Scenarios: record each one under its own id
+   first, so a failure keeps its name. Then record one result for the file itself, with the file name without
+   its ending as `scenario_id`: `pass` only when all its Scenarios pass. The grade waits for one result per
+   file, and a `README` needs none. A `staging` run names no `story_id`. The runner writes
    `grades/staging-holdouts.jsonl`, which the readiness grade reads.
 7. Clean up whatever happened: stop the app, run `docker compose -p "$FACTORY_LAB_PROJECT" down`,
    `git worktree remove --force .staging`, `rm -rf .runs/<sha12>`, and `git worktree prune`.

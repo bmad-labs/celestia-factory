@@ -437,7 +437,7 @@ def test_should_read_a_pull_request_with_its_branches_and_merge_time_when_the_me
         "view",
         "42",
         "--json",
-        "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft,labels",
+        "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft,labels,body",
         "--repo",
         "acme/shop",
     ]
@@ -2314,7 +2314,7 @@ def test_should_list_the_runs_of_any_other_app_when_the_merge_reads_them():
     assert [(run.name, run.conclusion) for run in found] == [("outside-ci", "failure")]
 
 
-def test_should_read_the_labels_of_a_pull_request_when_the_merge_reads_it():
+def test_should_read_the_labels_and_the_text_of_a_pull_request_when_the_merge_reads_it():
     # Arrange
     answer = {
         "number": 42,
@@ -2325,6 +2325,7 @@ def test_should_read_the_labels_of_a_pull_request_when_the_merge_reads_it():
         "state": "OPEN",
         "title": "x",
         "labels": [{"name": "Manual"}, {"name": "silver"}],
+        "body": "What was built",
     }
     target = _target(FakeRun((0, json.dumps(answer), "")))
 
@@ -2333,6 +2334,7 @@ def test_should_read_the_labels_of_a_pull_request_when_the_merge_reads_it():
 
     # Assert
     assert pull.labels == ("Manual", "silver")
+    assert pull.body == "What was built"
 
 
 def test_should_name_both_paths_of_a_moved_file_when_the_changed_paths_are_read():

@@ -9,13 +9,12 @@ back to its author (AD-6).
 import re
 from pathlib import PurePosixPath
 
-from celestia.shared.domain.rules.diff_paths import changes
+from celestia.shared.domain.rules.diff_paths import changes, unreadable_paths
+from celestia.shared.domain.rules.story_spec import STATUS_LINE
 from celestia.shared.domain.types.product_layout import ProductLayout, join
 
 # BMAD 6.12.4: one Story's, or one Epic's, `sprint-status.yaml` line.
 _SPRINT_LINE = re.compile(r"^\s*(?P<key>[A-Za-z0-9_.-]+):\s*[a-z-]+\s*$")
-# A Story spec's frontmatter status line, the other half of a `done` commit.
-_SPEC_LINE = re.compile(r"^\s*status:\s*[a-z-]+\s*$")
 DONE = "done"
 
 
@@ -39,23 +38,34 @@ def staging_move_offender(
     the runner merges what it can read. `ticket_tree` is the Story path's wider rule (RD-12).
     """
     wiki = wiki_path.strip().strip("/")
+    unreadable = unreadable_paths(diff_text)
     for path, lines in changes(diff_text):
-        if not _harmless(path, lines, wiki, ticket_tree, layout):
+        if not _harmless(path, lines, path not in unreadable, wiki, ticket_tree, layout):
             return path
     return None
 
 
-def _harmless(path: str, lines: list[str], wiki: str, ticket_tree: bool, layout: ProductLayout) -> bool:
+def _harmless(
+    path: str, lines: list[str], readable: bool, wiki: str, ticket_tree: bool, layout: ProductLayout
+) -> bool:
     if wiki and (path == wiki or path.startswith(f"{wiki}/")):
         return True
     name = path.rpartition("/")[2]
     if name == layout.files.sprint_status:
-        return _only_done(lines, _SPRINT_LINE)
+        return readable and _sprint_done(lines)
     if ticket_tree and _ticket_tree_file(path, layout):
         return True
-    if "/" in path and name.startswith(layout.files.story_spec_prefix) and name.endswith(".md"):
-        return _only_done(lines, _SPEC_LINE)
+    if _story_spec(path, layout):
+        return readable and _spec_done(lines)
     return False
+
+
+def _story_spec(path: str, layout: ProductLayout) -> bool:
+    """True for a Story spec of either flow; a quick-flow one is named by its folder, not by a prefix."""
+    folder, _, name = path.rpartition("/")
+    if folder and name.startswith(layout.files.story_spec_prefix) and name.endswith(".md"):
+        return True
+    return PurePosixPath(path).full_match(f"{join(layout.specs, '*')}/{layout.files.stories_folder}/*.md")
 
 
 def _ticket_tree_file(path: str, layout: ProductLayout) -> bool:
@@ -79,12 +89,26 @@ def _ticket_tree_file(path: str, layout: ProductLayout) -> bool:
     return any(candidate.full_match(glob) for glob in globs)
 
 
-def _only_done(lines: list[str], pattern: re.Pattern[str]) -> bool:
-    """True when the change moves existing lines to `done` and touches nothing else."""
+def _spec_done(lines: list[str]) -> bool:
+    """True when the change moves the spec's `status:` line to `done`, quoted or not, and nothing else."""
+    if [line[0] for line in lines] != ["-", "+"]:
+        return False
+    old, new = (STATUS_LINE.match(line[1:]) for line in lines)
+    return (
+        old is not None
+        and new is not None
+        and old.group(2) != DONE
+        and new.group(2) == DONE
+        and old.group("tail") == new.group("tail")
+    )
+
+
+def _sprint_done(lines: list[str]) -> bool:
+    """True when the change moves existing sprint lines to `done` and touches nothing else."""
     added: list[re.Match[str]] = []
     removed: list[re.Match[str]] = []
     for line in lines:
-        match = pattern.match(line[1:])
+        match = _SPRINT_LINE.match(line[1:])
         if match is None:
             return False
         (added if line[0] == "+" else removed).append(match)
@@ -98,8 +122,5 @@ def _all_done(matches: list[re.Match[str]]) -> bool:
 
 
 def _same_keys(added: list[re.Match[str]], removed: list[re.Match[str]]) -> bool:
-    """A spec line has no key; a sprint line must name a Story the removed side already had."""
-    keys = {match.group("key") for match in added if "key" in match.groupdict()}
-    if not keys:
-        return True
-    return keys <= {match.group("key") for match in removed if "key" in match.groupdict()}
+    """Each added sprint line must name a Story the removed side already had."""
+    return {match.group("key") for match in added} <= {match.group("key") for match in removed}

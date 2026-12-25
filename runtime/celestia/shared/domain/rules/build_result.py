@@ -167,7 +167,8 @@ def build_outcome(
     while its Dev session is live is the override's first commit, before its flip to `in-review`: it
     writes nothing too (R23). A commit with no spec while the Dev session is live is a new feature Story
     still in its planning: the loop reads it within a minute of `building`, so it writes nothing until the
-    session ends. A spec that says `blocked`, or one this read cannot parse, still writes its reason.
+    session ends. A spec that says `blocked`, or one this read cannot parse, still writes its reason. Two spec
+    files write `blocked` at the end of the build, and before it when no session is left to go on.
     """
     if head is None:
         return BuildOutcome(BLOCKED, "the worktree has no HEAD: no commit to read")
@@ -179,15 +180,22 @@ def build_outcome(
         )
     if baseline is None:
         return BuildOutcome(BLOCKED, "the claim recorded no revision: no commit to compare")
+    second = (
+        BuildOutcome(
+            BLOCKED, f"Story {story_id} has more than one spec file, {', '.join(spec_paths)}; keep one"
+        )
+        if len(spec_paths) > 1
+        else None
+    )
     if spec_status in PRE_BUILD_STATUSES:
-        return None
+        # With the session gone the build needs a new one, and the dispatch refuses two spec files.
+        return None if dev_live else second
     if spec_status == DONE and dev_live:
         return None
     if spec_status != IN_REVIEW:
         return BuildOutcome(BLOCKED, f"status stayed {spec_status or 'unreadable'}: no flip to in-review")
-    if len(spec_paths) > 1:
-        found = ", ".join(spec_paths)
-        return BuildOutcome(BLOCKED, f"Story {story_id} has more than one spec file, {found}; keep one")
+    if second is not None:
+        return second
     ticket = next((path for path in changed if _ticket_tree(path, layout)), None)
     if ticket is not None:
         return BuildOutcome(

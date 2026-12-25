@@ -387,8 +387,10 @@ names `previous`, the new `grade`, the `merge_pr` and `failed_checks`.
    globs that name the paths the failed check is about.
 3. Make the title say what to restore: the failed check and the grade it costs. A `ci-green` drop that
    names a failing `factory-quality/tests` run gets a title about that failing test; a
-   `holdouts-on-staging` drop gets a title about the `scenario_id` in the newest
-   `celestia records tail --record staging-holdouts --n 1` answer.
+   `holdouts-on-staging` drop gets a title about the failed Scenario. Read
+   `celestia records tail --record staging-holdouts --n 100` and take each `scenario_id` with `result: fail`
+   at the graded SHA. A file that holds several Scenarios has a result of its own under the file name: name
+   it only when no Scenario of the file is named.
 4. Open the Plan PR as below. A fix Story inside an approved work unit merges on the Review Lead's
    `approve` verdict: the User's Decision Record is needed only when the PR adds a work unit, and a
    missing one answers `CF401`. Ask the Review Lead for that review with one `SendMessage` to its display

@@ -285,7 +285,7 @@ class GitHubGhApi:
                 "view",
                 str(number),
                 "--json",
-                "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft,labels",
+                "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft,labels,body",
             ]
         )
         merged_at = answer.get("mergedAt") if isinstance(answer, dict) else None
@@ -300,6 +300,7 @@ class GitHubGhApi:
             _text(answer, "title"),
             answer.get("isDraft") is True if isinstance(answer, dict) else False,
             tuple(_text(label, "name") for label in answer.get("labels", [])),
+            _body(answer),
         )
 
     def open_pulls(self) -> tuple[OpenPull, ...]:

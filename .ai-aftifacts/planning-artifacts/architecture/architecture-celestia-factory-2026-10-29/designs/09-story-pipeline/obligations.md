@@ -83,6 +83,10 @@ On every runner loop, for each overdue row:
    job, what is missing and the default. For a message it names the sender and quotes the message. Row keys and ids
    go in its `Technical details` only (`04-egress-api/github.md`). An owner has at most one open Escalation: a later overdue row of the same owner is added to that
    question, not asked again.
+   A question about an `item:` row waits while its owner still reads the inbox: the session is `busy`, or `idle` for
+   less than `deaf_wake_min`, and its launch has no `session.ended`. No doorbell rings in a busy session, and a
+   message once waited 75 minutes behind a helper with long tests. The wait ends 2 hours of awake time after the first
+   deadline of the item (`CATCH_UP_LIMIT`). The rings and the health problem do not wait.
 4. When the owner of an open owner question has no overdue row left and reached no restart limit, close the question
    with one comment that says why. A loop in which the records, the plan or the health file did not read closes
    nothing.

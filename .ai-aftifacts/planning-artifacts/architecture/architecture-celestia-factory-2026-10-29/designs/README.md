@@ -144,7 +144,7 @@ is the response object on stdout.
 | talk | `celestia channel create`, `celestia channel add-member`, `celestia channel post`, `celestia inbox`, `celestia contacts set` (DM) |
 | help and User | `celestia help-request open`, `celestia help-request reply`, `celestia help-request move-up`, `celestia escalation open`, `celestia decision record` |
 | story | `celestia run set`, `celestia holdout result` (App Validator), `celestia review verdict` (Review Lead), `celestia worktree list`, `celestia board status` (DM) |
-| github | `celestia push`, `celestia pr open`, `celestia comment`, `celestia issue open` |
+| github | `celestia push`, `celestia pr open`, `celestia pr show`, `celestia comment`, `celestia issue open` |
 | runner | `celestia request <action>` (DM): `merge`, `grade`, `sync-staging`, `lab-create`, `lab-destroy`; (Operations Director): `merge-proposal` |
 | read | `celestia records tail`, `celestia records search`, `celestia records show`, `celestia session-log` (Operations Director) |
 

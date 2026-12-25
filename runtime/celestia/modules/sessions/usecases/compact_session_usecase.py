@@ -10,6 +10,7 @@ from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.clock_api import ClockApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
 from celestia.shared.domain.constants.timings import (
+    COMPACT_CLEAR_ROWS,
     COMPACT_REPORT_WAIT,
     COMPACT_SUBMIT_CHECK,
     COMPACT_SUBMIT_RETRIES,
@@ -45,7 +46,6 @@ CONTROL = "control.json"
 HANDOVER = "handover"
 # One problem per Agent: the status line and the digest name the session that is stuck.
 PROBLEM = "compaction"
-COMPACT_COMMAND = "/compact"
 
 logger = logging.getLogger(__name__)
 
@@ -354,35 +354,41 @@ class CompactSessionUseCase:
         Claude Code needs the Tab: typing the whole line and pressing Enter leaves it in the prompt as a
         draft, which is exactly what TC-2.5-10 observed.
         """
-        if text == COMPACT_COMMAND:
-            self._tmux.type_text(entry.window_id, COMPACT_COMMAND)
+        if text == compaction.COMPACT_COMMAND:
+            self._tmux.type_text(entry.window_id, compaction.COMPACT_COMMAND)
             self._tmux.press_enter(entry.window_id)
             return
-        note = text.removeprefix(COMPACT_COMMAND + " ")
+        note = text.removeprefix(compaction.COMPACT_COMMAND + " ")
         self._clear_own_draft(entry)
-        self._tmux.type_text(entry.window_id, COMPACT_COMMAND)
+        self._tmux.type_text(entry.window_id, compaction.COMPACT_COMMAND)
         self._tmux.press_key(entry.window_id, "Tab")
         self._tmux.type_text(entry.window_id, " " + note)
         self._tmux.press_enter(entry.window_id)
 
     def _clear_own_draft(self, entry: Session) -> None:
-        """Clear a `/compact` line a failed submit left behind; never touch the User's own text."""
+        """Clear a `/compact` line a failed submit left behind; never touch the User's own text.
+
+        Ctrl-U scrolls a pane in copy mode, so such a pane is left alone.
+        """
         try:
-            prompt = self._tmux.prompt_text(entry.window_id)
+            if self._tmux.pane_in_mode(entry.window_id):
+                return
+            if not compaction.shows_focus_note(self._tmux.prompt_text(entry.window_id)):
+                return
+            logger.info("%s: an old focus note was still in the prompt; it is cleared", entry.agent_id)
+            for _ in range(COMPACT_CLEAR_ROWS):
+                self._tmux.clear_line(entry.window_id)
+                if not prompt_has_draft(self._tmux.prompt_text(entry.window_id)):
+                    return
         except FactoryError, OSError:
             return
-        if COMPACT_COMMAND not in prompt:
-            return
-        if prompt_has_draft(prompt):
-            logger.info("%s: an old focus note was still in the prompt; it is cleared", entry.agent_id)
-            self._tmux.clear_line(entry.window_id)
 
     def _still_a_draft(self, entry: Session, typed_at: datetime, now: datetime) -> bool:
         """Press Enter again when the typed `/compact` line is still sitting in the prompt.
 
         A first Enter can land while the session is still settling, and then the text stays a draft
         forever. Bounded: two more Enters, each after a short pause, and only while the
-        prompt still holds `/compact`; an empty prompt never gets one.
+        prompt still holds the note and nothing else; an empty prompt never gets one.
         """
         entered_at = self._entered_at.get(entry.session_id, typed_at)
         if self._clock.awake_since(entered_at).total_seconds < COMPACT_SUBMIT_CHECK.total_seconds():
@@ -394,7 +400,7 @@ class CompactSessionUseCase:
         except (FactoryError, OSError) as error:
             logger.warning("%s: the prompt did not read: %r", entry.agent_id, error)
             return False
-        if "/compact" not in prompt:
+        if not compaction.shows_focus_note(prompt):
             return False
         try:
             self._tmux.press_enter(entry.window_id)

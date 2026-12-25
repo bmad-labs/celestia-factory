@@ -28,7 +28,7 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Operation | Command | Identity | Called by (use case) | Reads | Lookup before write |
 | --- | --- | --- | --- | --- | --- |
 | Open PR | `gh pr create --repo <r> --head <branch> --base <base> --title <title> --body-file - --draft --assignee <login>` | bot (Agent PRs), gate (Wiki publish) | `OpenPrUseCase`, `PublishWikiCommand` handler | PR URL on stdout | `gh pr list --repo <r> --head <branch> --state open --json number,url,headRefOid` |
-| Read PR | `gh pr view <n> --repo <r> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft` | gate | `ExecuteRequestUseCase` (`grade`, `merge`) | `headRefOid`, `headRefName`, `baseRefName`, `state`, `mergedAt`, `title`, `isDraft` | — |
+| Read PR | `gh pr view <n> --repo <r> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft,labels,body` | gate | `ExecuteRequestUseCase` (`grade`, `merge`), `ShowPrUseCase` | `headRefOid`, `headRefName`, `baseRefName`, `state`, `mergedAt`, `title`, `isDraft`, `labels`, `body` | — |
 | Review with inline comments | `gh api repos/<r>/pulls/<n>/reviews --method POST --input -` | bot | `SubmitVerdictUseCase` | `id`, `html_url` | `gh api repos/<r>/pulls/<n>/reviews --paginate` (a body holding the key) |
 | Reply in a review thread | `gh api repos/<r>/pulls/<n>/comments/<id>/replies --method POST --input -` | bot | `PostCommentUseCase` (`in_reply_to`) | `id`, `html_url` | `gh api repos/<r>/pulls/<n>/comments --paginate` |
 | Comment on an issue or PR | `gh issue comment <n> --repo <r> --body-file -` | bot | `PostCommentUseCase`, `RecordDecisionUseCase` (copy) | comment URL on stdout | `gh issue view <n> --repo <r> --json comments` |

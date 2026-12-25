@@ -92,7 +92,7 @@ class GitHubApi(Protocol):
         ...
 
     def read_pr(self, number: int) -> PullRequestState:
-        """`gh pr view <n> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft,labels`."""
+        """`gh pr view <n> --json number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft,labels,body`."""
         ...
 
     def open_pulls(self) -> tuple[OpenPull, ...]:

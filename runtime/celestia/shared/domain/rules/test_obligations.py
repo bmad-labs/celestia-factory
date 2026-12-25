@@ -10,7 +10,13 @@ from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
-from celestia.shared.domain.rules.obligations import SETTLED_BY, open_obligations, overdue_actions
+from celestia.shared.domain.rules.obligations import (
+    SETTLED_BY,
+    open_obligations,
+    overdue_actions,
+    owners_catching_up,
+)
+from celestia.shared.domain.rules.session_end import session_end_request_id
 from celestia.shared.domain.types.awake_duration import AwakeDuration
 
 NOW = datetime(2026, 12, 6, 3, 0, tzinfo=UTC)
@@ -1319,3 +1325,87 @@ def test_should_keep_the_deadline_of_the_new_session_when_an_earlier_turn_ended_
 
     # Assert
     assert row.deadline == started + timedelta(minutes=10)
+
+
+def _late_item(awake: timedelta):
+    """One item row past both rings and the health problem, `awake` after it opened."""
+    opened_at = NOW - awake
+    deadline = opened_at + timedelta(minutes=SETTINGS.item_outcome_wait_min)
+    row = replace(_obligation(opened_at, deadline), owner="po")
+    clock = FakeClock(NOW, {opened_at: awake, deadline: NOW - deadline})
+    done = {
+        row.key: [
+            _record("runner", "obligation.overdue", f"{action}:{number}", {"action": action}, opened_at)
+            for number, action in enumerate(("rering", "rering", "health"))
+        ]
+    }
+    return row, done, clock
+
+
+@pytest.mark.parametrize(
+    ("awake", "catching_up", "expected"),
+    [
+        (timedelta(hours=1), frozenset({"po"}), []),
+        (timedelta(hours=1), frozenset(), ["escalation"]),
+        (timedelta(hours=1), frozenset({"architect"}), ["escalation"]),
+        (timedelta(hours=3), frozenset({"po"}), ["escalation"]),
+    ],
+    ids=["owner-at-work", "nobody-at-work", "another-owner-at-work", "past-the-limit"],
+)
+def test_should_hold_the_question_about_an_item_only_while_its_owner_catches_up(awake, catching_up, expected):
+    # Arrange
+    row, done, clock = _late_item(awake)
+
+    # Act
+    actions = overdue_actions((row,), done, SETTINGS, clock, catching_up=catching_up)
+
+    # Assert
+    assert [action.kind for action in actions] == expected
+
+
+def test_should_ask_about_a_run_row_when_its_owner_is_at_work():
+    # Arrange
+    row, done, clock = _late_item(timedelta(hours=1))
+    run_row = replace(row, key="run:1-2:building:x")
+    run_done = {run_row.key: done[row.key]}
+
+    # Act
+    actions = overdue_actions((run_row,), run_done, SETTINGS, clock, catching_up=frozenset({"po"}))
+
+    # Assert
+    assert [action.kind for action in actions] == ["escalation"]
+
+
+@pytest.mark.parametrize(
+    ("status", "idle_for", "expected"),
+    [
+        (SessionStatus.BUSY, timedelta(hours=5), frozenset({"po"})),
+        (SessionStatus.IDLE, timedelta(minutes=1), frozenset({"po"})),
+        (SessionStatus.IDLE, timedelta(hours=5), frozenset()),
+    ],
+    ids=["busy", "just-idle", "idle-for-long"],
+)
+def test_should_name_the_owners_who_still_read_their_inbox(status, idle_for, expected):
+    # Arrange
+    stopped_at = NOW - idle_for
+    session = make_session("po", Role.PO, "sid-po", 7, status=status, last_stop_at=stopped_at)
+    clock = FakeClock(NOW, {stopped_at: idle_for})
+
+    # Act
+    owners = owners_catching_up({}, (session,), SETTINGS, clock)
+
+    # Assert
+    assert owners == expected
+
+
+def test_should_not_name_a_busy_owner_whose_launch_has_an_end_record():
+    # Arrange
+    session = make_session("po", Role.PO, "sid-po", 7, status=SessionStatus.BUSY)
+    end = _record("runner", "session.ended", session_end_request_id(session), {"agent_id": "po"}, NOW)
+    logs = {"sessions.jsonl": [end]}
+
+    # Act
+    owners = owners_catching_up(logs, (session,), SETTINGS, FakeClock(NOW))
+
+    # Assert
+    assert owners == frozenset()

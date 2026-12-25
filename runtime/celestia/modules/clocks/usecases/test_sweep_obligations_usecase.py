@@ -1533,6 +1533,7 @@ def _three_overdue_items():
             1,
             display_name="ASMODAY",
             status=SessionStatus.IDLE,
+            last_stop_at=NOW - timedelta(minutes=40),
         ),
     )
     return records, clock, sessions, items

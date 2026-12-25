@@ -7,6 +7,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[4]
 INSTALLED_DEFAULTS = REPO_ROOT / "runtime" / "config"
 PRESETS = REPO_ROOT / "installer" / "presets"
+SCHEMAS_IN_TREE = Path("celestia", "shared", "config", "schemas")
 STACKS = json.loads((PRESETS / "stacks.json").read_text(encoding="utf-8"))
 USER_KEYS = {
     "budget_usd_per_day": "25",
@@ -38,10 +39,13 @@ def set_key(config_directory: Path, key: str, toml_value: str | None) -> None:
 
 
 def install_config(config_directory: Path, stack: str) -> Path:
-    """Lay out config as the installer does for stack, with the 6 User keys filled."""
+    """Lay out config as the installer does for stack: the 6 User keys filled, the schemas in the same tree."""
     shutil.copytree(
         INSTALLED_DEFAULTS, config_directory, ignore=shutil.ignore_patterns("*.py", "__pycache__")
     )
+    schemas = config_directory.parent / SCHEMAS_IN_TREE
+    if not schemas.exists():
+        shutil.copytree(REPO_ROOT / "runtime" / SCHEMAS_IN_TREE, schemas)
     shutil.copy(PRESETS / stack / "quality.toml", config_directory / "quality.toml")
     stack_settings = {key: json.dumps(STACKS[stack][key]) for key in ("app_start_command", "test_command")}
     for key, value in {**USER_KEYS, **stack_settings}.items():

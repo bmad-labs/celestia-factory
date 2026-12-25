@@ -474,9 +474,13 @@ class ReadBuildResultUseCase:
             else self._committed_specs(worktree, head, story_id)
         )
         paths = tuple(path for path, _ in specs)
-        spec_path = paths[0] if paths else spec_folder_hint(story_id, self._layout)
+        # A helper file can take the Story's prefix too; only the spec holds a `status:` line.
+        spec_path, status = next(
+            ((path, found) for path, text in specs if (found := spec_status(text)) is not None),
+            (paths[0] if paths else spec_folder_hint(story_id, self._layout), None),
+        )
         outcome = build_outcome(
-            spec_status(specs[0][1]) if specs else None,
+            status,
             head,
             baseline,
             self._git.changed_paths(worktree, baseline, head)

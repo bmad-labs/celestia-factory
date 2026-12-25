@@ -25,6 +25,8 @@ from celestia.shared.domain.types.product_layout import ProductLayout
 from celestia.utils.error_codes import ErrorCode
 
 SCHEMAS = Path(__file__).resolve().parent / "schemas"
+# Where a runtime tree keeps the schemas of the `config/` folder beside it.
+SCHEMAS_IN_TREE = Path("celestia", "shared", "config", "schemas")
 FACTORY_FILE = "factory.toml"
 QUALITY_FILE = "quality.toml"
 # Empty means missing or "", whatever the schema type, so these are checked before the schema (CF604).
@@ -54,13 +56,13 @@ def load_config(config_directory: Path, validator: SchemaValidator) -> Config:
     factory = _read_toml(config_directory, FACTORY_FILE)
     _check_required_keys_filled(factory)
     _check_post_mvp_switches_off(factory)
-    _validate(validator, factory, "factory-config", FACTORY_FILE)
+    factory = _validate(validator, factory, "factory-config", config_directory, FACTORY_FILE)
     settings = _factory_settings(factory)
     profiles = {role: _load_profile(config_directory, validator, role) for role in Role}
     _check_review_lead_model(profiles)
     term_set = _load_term_set(config_directory, validator, settings.active_term_set)
     quality = _read_toml(config_directory, QUALITY_FILE)
-    _validate(validator, quality, "quality", QUALITY_FILE)
+    quality = _validate(validator, quality, "quality", config_directory, QUALITY_FILE)
     return Config(
         factory=settings,
         profiles=MappingProxyType(profiles),
@@ -120,9 +122,46 @@ def _check_post_mvp_switches_off(factory: dict[str, Any]) -> None:
 
 
 def _validate(
-    validator: SchemaValidator, document: dict[str, Any], schema_name: str, relative_path: str
+    validator: SchemaValidator,
+    document: dict[str, Any],
+    schema_name: str,
+    config_directory: Path,
+    relative_path: str,
+) -> dict[str, Any]:
+    """The document as this version knows it, once two schemas accept it.
+
+    The running version also reads the config of the next one: before the install, and at each launch until
+    it ends. So the schema of the tree that holds the config checks the whole document. A setting that only
+    that tree knows is then left out, and this version's schema still checks every setting it knows.
+    """
+    own = _read_schema(SCHEMAS / f"{schema_name}.schema.json", relative_path)
+    beside = config_directory.parent / SCHEMAS_IN_TREE / f"{schema_name}.schema.json"
+    if beside.is_file():
+        try:
+            _refuse_violation(validator, document, _read_schema(beside, relative_path), relative_path)
+        except ConfigError:
+            raise
+        except Exception as error:  # noqa: BLE001 -- a wrong schema of another tree must refuse only that tree
+            raise ConfigError(
+                ErrorCode.CONFIG_INVALID, f"{relative_path}: its schema is not correct: {error!r}"
+            ) from None
+    known = _known_settings(document, own)
+    _refuse_violation(validator, known, own, relative_path)
+    return known
+
+
+def _read_schema(path: Path, relative_path: str) -> dict[str, Any]:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ConfigError(
+            ErrorCode.CONFIG_INVALID, f"{relative_path}: its schema cannot be read: {error}"
+        ) from None
+
+
+def _refuse_violation(
+    validator: SchemaValidator, document: dict[str, Any], schema: dict[str, Any], relative_path: str
 ) -> None:
-    schema = json.loads((SCHEMAS / f"{schema_name}.schema.json").read_text(encoding="utf-8"))
     violation = validator.first_violation(document, schema)
     if violation is None:
         return
@@ -131,10 +170,25 @@ def _validate(
     raise ConfigError(ErrorCode.CONFIG_INVALID, f"{where}: {violation.reason}")
 
 
+def _known_settings(document: dict[str, Any], schema: Mapping[str, Any]) -> dict[str, Any]:
+    """`document` without the keys a closed object of `schema` does not name, at every depth."""
+    properties = schema.get("properties", {})
+    others = schema.get("additionalProperties", True)
+    known = {}
+    for key, value in document.items():
+        if key not in properties and others is False:
+            continue
+        inner = properties.get(key, others)
+        known[key] = (
+            _known_settings(value, inner) if isinstance(value, dict) and isinstance(inner, dict) else value
+        )
+    return known
+
+
 def _load_profile(config_directory: Path, validator: SchemaValidator, role: Role) -> Profile:
     relative_path = f"profiles/{role}.toml"
     profile = _read_toml(config_directory, relative_path)
-    _validate(validator, profile, "profile", relative_path)
+    profile = _validate(validator, profile, "profile", config_directory, relative_path)
     return Profile(**profile)
 
 
@@ -161,7 +215,7 @@ def _load_term_set(config_directory: Path, validator: SchemaValidator, active_te
         )
     relative_path = f"term-sets/{active_term_set}.toml"
     term_set = _read_toml(config_directory, relative_path)
-    _validate(validator, term_set, "term-set", relative_path)
+    term_set = _validate(validator, term_set, "term-set", config_directory, relative_path)
     if term_set["name"] != active_term_set:
         raise ConfigError(
             ErrorCode.CONFIG_INVALID,
