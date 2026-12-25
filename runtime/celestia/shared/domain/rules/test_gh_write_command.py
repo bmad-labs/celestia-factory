@@ -219,9 +219,12 @@ def test_should_allow_a_group_alone_when_the_command_prints_its_help():
         "while gh pr merge 42; do sleep 1; done",
         "(git status); gh pr merge 42",
         "(git status)&&gh pr merge 42",
+        "gh api repos/o/r/issues/$((n)) -X POST",
+        "gh api repos/o/r/issues/$((n + 1))/labels --method DELETE",
+        "diff <(gh pr merge 42) out.txt",
     ],
 )
-def test_should_deny_the_write_when_it_follows_a_condition_word_or_a_closed_group(command):
+def test_should_deny_the_write_when_an_operator_or_a_condition_stands_beside_it(command):
     # Arrange
     target = gh_command
 

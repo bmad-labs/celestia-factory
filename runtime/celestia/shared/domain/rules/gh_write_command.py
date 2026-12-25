@@ -1,5 +1,6 @@
 """D12: `gh` writes belong to the runner; a `PreToolUse` tripwire denies them."""
 
+import re
 import shlex
 from collections.abc import Iterator
 from enum import StrEnum
@@ -16,9 +17,12 @@ READ_SUBCOMMANDS = {
     "run": frozenset({"view", "list"}),
 }
 # Words that start a new command. `shlex` returns them as their own token, also when glued: `x&&gh`.
-SEPARATORS = frozenset({"{", "}", "!", "if", "elif", "while", "until", "then", "else", "do"})
-# `shlex` glues operators that touch, so `(ls);` ends with the one word `);`.
-OPERATOR_CHARACTERS = frozenset(";&|()")
+SEPARATORS = frozenset({";", ";;", "&", "&&", "|", "||", "|&", "(", ")", "{", "}", "!", "then", "else", "do"})
+CONDITIONS = frozenset({"if", "elif", "while", "until"})
+# `shlex` returns neighbouring operators as one token, such as `);`. A token of these characters starts a
+# new command when more than redirections is left of it, so `>&` and `&>>` do not, and `<(` does.
+OPERATOR = re.compile(r"[();&|<>]+")
+REDIRECTION = re.compile(r"&>>?|[<>]&|>\||[<>]+")
 # A command that runs another command in command position.
 WRAPPERS = frozenset({"sudo", "env", "time", "nohup"})
 # Shells whose `-c` words hold another command line.
@@ -68,8 +72,13 @@ def _verdict(command: str, depth: int) -> GhCommand:
     lines = _line_words(command)
     if lines is None:
         return GhCommand.UNPARSEABLE
+    # The wide split also cuts inside one command, at the `))` of `$((n))`, and a method flag behind the cut
+    # is lost; the narrow split keeps it. So a write that either split finds is a write.
     verdicts = [
-        _command_verdict(command_words, depth) for words in lines for command_words in _commands(words)
+        _command_verdict(command_words, depth)
+        for words in lines
+        for wide in (False, True)
+        for command_words in _commands(words, wide=wide)
     ]
     if GhCommand.WRITE in verdicts:
         return GhCommand.WRITE
@@ -304,15 +313,22 @@ def _words(command: str) -> list[str]:
     return list(lexer)
 
 
-def _commands(words: list[str]) -> Iterator[list[str]]:
+def _commands(words: list[str], *, wide: bool = True) -> Iterator[list[str]]:
+    """The words of each command; `wide` also splits at joined operators and at `CONDITIONS`."""
     current: list[str] = []
     for word in words:
-        if word in SEPARATORS or (word and OPERATOR_CHARACTERS.issuperset(word)):
+        if word in SEPARATORS or (wide and _wide_separator(word)):
             yield current
             current = []
             continue
         current.append(word)
     yield current
+
+
+def _wide_separator(word: str) -> bool:
+    if OPERATOR.fullmatch(word):
+        return bool(REDIRECTION.sub("", word))
+    return word in CONDITIONS
 
 
 def _command_verdict(words: list[str], depth: int) -> GhCommand:

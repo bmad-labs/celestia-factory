@@ -25,6 +25,7 @@ context: []
 - Evidence for the size of the rule: the transcripts of one product hold 11,896 `Bash` commands. Two of them search the whole Mac, with three `find /` in total. The rule refuses these two and no other.
 - A scan with `Grep` or `Glob` that reaches the holdouts answers `CF203` first and alerts (AD-10). So `CF213` answers such a scan only for the Validator.
 - `SEPARATORS` of `gh_write_command` missed `if`, `while` and glued operators such as `);`. The new rule needs them, and `CF204` gets the same repair.
+- The wider split alone hides a method flag behind `$((n))`, so `gh_command` reads both splits and a write that either finds is a write.
 
 ## Review Triage Log
 

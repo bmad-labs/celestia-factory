@@ -67,6 +67,7 @@ WORKTREE = "/Users/u/.celestia/acme-shop/work/architect"
         "rg --glob '*.md' needle ~",
         "if find / -name x; then echo; fi",
         "(ls); find / -name x",
+        "find / -name x &> out.txt",
         "caffeinate find / -name x",
         "pushd / && find . -name x",
     ],
