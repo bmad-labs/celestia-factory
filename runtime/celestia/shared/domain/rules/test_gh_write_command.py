@@ -1,6 +1,6 @@
 import pytest
 
-from celestia.shared.domain.rules.gh_write_command import GhCommand, gh_command
+from celestia.shared.domain.rules.gh_write_command import GhCommand, gh_command, program_calls
 
 
 @pytest.mark.parametrize(
@@ -210,3 +210,47 @@ def test_should_allow_a_group_alone_when_the_command_prints_its_help():
 
     # Assert
     assert result is GhCommand.READ
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "if gh pr merge 42; then echo merged; fi",
+        "while gh pr merge 42; do sleep 1; done",
+        "(git status); gh pr merge 42",
+        "(git status)&&gh pr merge 42",
+        "gh api repos/o/r/issues/$((n)) -X POST",
+        "gh api repos/o/r/issues/$((n + 1))/labels --method DELETE",
+        "diff <(gh pr merge 42) out.txt",
+    ],
+)
+def test_should_deny_the_write_when_an_operator_or_a_condition_stands_beside_it(command):
+    # Arrange
+    target = gh_command
+
+    # Act
+    result = target(command)
+
+    # Assert
+    assert result is GhCommand.WRITE
+
+
+@pytest.mark.parametrize(
+    ("command", "calls"),
+    [
+        ("A=1 sudo ls -l; (pwd)", [["ls", "-l"], ["pwd"]]),
+        ("cat <<'EOF'\nfind /\nEOF", [["cat", "<<", "EOF"]]),
+        ("sh -c 'ls; pwd'", [["sh", "-c", "ls; pwd"], ["ls"], ["pwd"]]),
+        ("sh -c \"sh -c 'pwd'\"", [["sh", "-c", "sh -c 'pwd'"], ["sh", "-c", "pwd"]]),
+        ("echo 'open", []),
+    ],
+)
+def test_should_give_the_words_of_each_command_when_the_line_is_read(command, calls):
+    # Arrange
+    target = program_calls
+
+    # Act
+    result = list(target(command))
+
+    # Assert
+    assert result == calls

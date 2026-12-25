@@ -636,3 +636,6 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `spec-product-fixes.md`
   summary: A new session of a Lab Agent gets no ring for an old item when the earlier session used up the rings.
   evidence: `obligations.py` `overdue_actions` counts rings from `opened_at`, and the ring request ids carry no session, so the next step is a question to the User.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-whole-disk-search-guard.md`
+  summary: Example 13 of `designs/05-claude-code-integration/hook-io.examples.json` (`Stop`) does not match its schema.
+  evidence: `validate_json.py 05-claude-code-integration .` reports `BAD 1` for `hook-io.examples.json[13]`, on `main` at 0.9.1 too.

@@ -1324,3 +1324,75 @@ def test_should_deny_cf202_when_a_dev_edit_targets_the_configured_design_folder_
 
     # Assert
     assert decision.stdout["hookSpecificOutput"]["permissionDecisionReason"].startswith("CF202")
+
+
+@pytest.mark.parametrize("role", ["review-lead", "validator"])
+def test_should_deny_cf213_and_write_no_alert_when_a_bash_call_searches_the_whole_mac(role):
+    # Arrange
+    runner = FakeRunner()
+    spool = FakeSpool()
+    target = _use_case(runner, spool)
+    environment = ENVIRONMENT | {"HOME": "/Users/u", "FACTORY_ROLE": role}
+    call = _input("Bash", {"command": "find / -type d -name rp2040js 2>/dev/null | head"})
+
+    # Act
+    decision = target.execute(CheckToolUseRequest.from_hook_input(call, environment))
+
+    # Assert
+    answer = decision.stdout["hookSpecificOutput"]
+    assert answer["permissionDecision"] == "deny"
+    assert answer["permissionDecisionReason"] == f"CF213 {ErrorCode.WHOLE_DISK_SEARCH_DENIED.message}"
+    assert runner.calls == []
+    assert spool.reports == []
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "tool_input", "cwd"),
+    [
+        ("Grep", {"pattern": "x", "path": "/Users/u"}, WORKTREE),
+        ("Grep", {"pattern": "x"}, "/Users/u"),
+        ("Glob", {"pattern": "**/*.md", "path": "~"}, WORKTREE),
+        ("Glob", {"pattern": "/Users/u/**/*.md"}, WORKTREE),
+        ("Glob", {"pattern": "/**/x"}, WORKTREE),
+    ],
+)
+def test_should_deny_cf213_when_the_validator_scans_the_home_folder_with_a_search_tool(
+    tool_name, tool_input, cwd
+):
+    # Arrange
+    target = _use_case()
+    environment = ENVIRONMENT | {"HOME": "/Users/u", "FACTORY_ROLE": "validator"}
+    call = _input(tool_name, tool_input, cwd)
+
+    # Act
+    decision = target.execute(CheckToolUseRequest.from_hook_input(call, environment))
+
+    # Assert
+    reason = decision.stdout["hookSpecificOutput"]["permissionDecisionReason"]
+    assert reason.startswith("CF213 ")
+
+
+def test_should_deny_cf213_when_the_environment_names_no_home():
+    # Arrange
+    target = _use_case()
+    call = _input("Bash", {"command": "find /Users/u -name x"})
+
+    # Act
+    decision = target.execute(CheckToolUseRequest.from_hook_input(call, ENVIRONMENT))
+
+    # Assert
+    reason = decision.stdout["hookSpecificOutput"]["permissionDecisionReason"]
+    assert reason.startswith("CF213 ")
+
+
+def test_should_allow_the_search_when_it_names_a_folder_of_the_home():
+    # Arrange
+    target = _use_case()
+    environment = ENVIRONMENT | {"HOME": "/Users/u"}
+    call = _input("Bash", {"command": "find ~/.platformio -name '*.bin'"})
+
+    # Act
+    decision = target.execute(CheckToolUseRequest.from_hook_input(call, environment))
+
+    # Assert
+    assert decision.stdout is None

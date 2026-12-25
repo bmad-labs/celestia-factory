@@ -1,5 +1,6 @@
 """D12: `gh` writes belong to the runner; a `PreToolUse` tripwire denies them."""
 
+import re
 import shlex
 from collections.abc import Iterator
 from enum import StrEnum
@@ -17,6 +18,11 @@ READ_SUBCOMMANDS = {
 }
 # Words that start a new command. `shlex` returns them as their own token, also when glued: `x&&gh`.
 SEPARATORS = frozenset({";", ";;", "&", "&&", "|", "||", "|&", "(", ")", "{", "}", "!", "then", "else", "do"})
+CONDITIONS = frozenset({"if", "elif", "while", "until"})
+# `shlex` returns neighbouring operators as one token, such as `);`. A token of these characters starts a
+# new command when more than redirections is left of it, so `>&` and `&>>` do not, and `<(` does.
+OPERATOR = re.compile(r"[();&|<>]+")
+REDIRECTION = re.compile(r"&>>?|[<>]&|>\||[<>]+")
 # A command that runs another command in command position.
 WRAPPERS = frozenset({"sudo", "env", "time", "nohup"})
 # Shells whose `-c` words hold another command line.
@@ -66,14 +72,43 @@ def _verdict(command: str, depth: int) -> GhCommand:
     lines = _line_words(command)
     if lines is None:
         return GhCommand.UNPARSEABLE
+    # The wide split also cuts inside one command, at the `))` of `$((n))`, and a method flag behind the cut
+    # is lost; the narrow split keeps it. So a write that either split finds is a write.
     verdicts = [
-        _command_verdict(command_words, depth) for words in lines for command_words in _commands(words)
+        _command_verdict(command_words, depth)
+        for words in lines
+        for wide in (False, True)
+        for command_words in _commands(words, wide=wide)
     ]
     if GhCommand.WRITE in verdicts:
         return GhCommand.WRITE
     if GhCommand.UNPARSEABLE in verdicts:
         return GhCommand.UNPARSEABLE
     return GhCommand.READ
+
+
+def program_calls(command: str) -> Iterator[list[str]]:
+    """The words of each command the line runs, its program first, read the way `gh_command` reads it.
+
+    A line this parser cannot read gives nothing, because `gh_command` answers `unparseable` for it.
+    """
+    yield from _program_calls(command, depth=0)
+
+
+def _program_calls(command: str, depth: int) -> Iterator[list[str]]:
+    for words in _line_words(command) or ():
+        for command_words in _commands(words):
+            call = _after_prefix(command_words)
+            if not call:
+                continue
+            yield call
+            nested = (
+                _shell_line(call[1:])
+                if call[0].rsplit("/", 1)[-1] in SHELLS and depth < NESTED_DEPTH
+                else None
+            )
+            if nested is not None:
+                yield from _program_calls(nested, depth + 1)
 
 
 def _line_words(command: str) -> list[list[str]] | None:
@@ -278,15 +313,22 @@ def _words(command: str) -> list[str]:
     return list(lexer)
 
 
-def _commands(words: list[str]) -> Iterator[list[str]]:
+def _commands(words: list[str], *, wide: bool = True) -> Iterator[list[str]]:
+    """The words of each command; `wide` also splits at joined operators and at `CONDITIONS`."""
     current: list[str] = []
     for word in words:
-        if word in SEPARATORS:
+        if word in SEPARATORS or (wide and _wide_separator(word)):
             yield current
             current = []
             continue
         current.append(word)
     yield current
+
+
+def _wide_separator(word: str) -> bool:
+    if OPERATOR.fullmatch(word):
+        return bool(REDIRECTION.sub("", word))
+    return word in CONDITIONS
 
 
 def _command_verdict(words: list[str], depth: int) -> GhCommand:
