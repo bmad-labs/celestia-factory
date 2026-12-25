@@ -650,7 +650,7 @@ def test_should_not_press_enter_when_the_prompt_is_empty():
 
 def test_should_clear_an_old_focus_note_before_typing_the_next_one():
     # Arrange
-    tmux = FakeTmux(prompt="❯ /compact an old note left behind")
+    tmux = FakeTmux(prompt=f"❯ {compaction.focus_note(CHECKPOINT)}")
     clock = Clock()
     sent = _state(
         phase=CompactionPhase.COMPACT_SENT,
@@ -686,3 +686,55 @@ def test_should_not_clear_a_draft_that_is_not_a_focus_note():
     # Assert
     assert tmux.clears == 0
     assert tmux.typed == []
+
+
+class RowTmux(FakeTmux):
+    """Ctrl-U removes the last wrapped row only, as Claude Code does."""
+
+    def __init__(self, rows, **given):
+        super().__init__(prompt="❯ " + "\n  ".join(rows), **given)
+
+    def clear_line(self, window_id):
+        self.clears += 1
+        head, _, _ = self.prompt.rpartition("\n")
+        self.prompt = head or "❯ "
+
+
+def _note_rows(width=40):
+    note = compaction.focus_note(CHECKPOINT)
+    return [note[start : start + width] for start in range(0, len(note), width)]
+
+
+def test_should_clear_every_row_when_the_old_focus_note_is_wrapped():
+    # Arrange
+    rows = _note_rows()
+    tmux = RowTmux(rows)
+    clock = Clock()
+    sent = _state(
+        phase=CompactionPhase.COMPACT_SENT,
+        written_at=NOW - timedelta(minutes=3),
+        last_checkpoint_id=CHECKPOINT,
+    )
+    target, _, _ = _target(state=sent, checkpoints=[_checkpoint()], tmux=tmux, clock=clock)
+
+    # Act
+    clock.advance(31)
+    _run(target)
+
+    # Assert
+    assert tmux.clears == len(rows)
+    assert tmux.typed[0] == ("@7", "/compact")
+
+
+def test_should_not_press_ctrl_u_when_the_user_scrolls_the_pane():
+    # Arrange
+    tmux = RowTmux(_note_rows())
+    entry = make_session("po", Role.PO, SESSION, 1, window_id="@7")
+    target, _, _ = _target(checkpoints=[_checkpoint()], tmux=tmux)
+    tmux.mode = True
+
+    # Act
+    target._clear_own_draft(entry)
+
+    # Assert
+    assert tmux.clears == 0

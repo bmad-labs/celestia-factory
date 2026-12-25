@@ -18,6 +18,7 @@ def _diff(path: str, removed: str | None, added: str | None) -> str:
 
 SPRINT = ".ai-aftifacts/implementation-artifacts/sprint-status.yaml"
 SPEC = ".ai-aftifacts/implementation-artifacts/spec-3-5-read-back.md"
+QUICK_SPEC = f"{DEFAULT_LAYOUT.specs}/spec-login/{DEFAULT_LAYOUT.files.stories_folder}/1.1.md"
 
 
 @pytest.mark.parametrize(
@@ -27,6 +28,13 @@ SPEC = ".ai-aftifacts/implementation-artifacts/spec-3-5-read-back.md"
         ("wiki page", _diff("docs/wiki/login.md", "old", "new"), True),
         ("sprint status", _diff(f"{SPRINT}", "1-2-login: ready-for-dev", "1-2-login: done"), True),
         ("spec status", _diff(f"{SPEC}", "status: in-review", "status: done"), True),
+        ("quoted spec status", _diff(f"{SPEC}", "status: 'in-review'", "status: 'done'"), True),
+        ("spec status with its comment", _diff(SPEC, "status: draft # a", "status: done # a"), True),
+        ("spec comment changed", _diff(SPEC, "status: draft # a", "status: done # b"), False),
+        ("spec status not to done", _diff(f"{SPEC}", "status: draft", "status: in-review"), False),
+        ("spec status added", _diff(f"{SPEC}", None, "status: done"), False),
+        ("quick-flow spec status", _diff(QUICK_SPEC, "status: in-review", "status: done"), True),
+        ("quick-flow spec text", _diff(QUICK_SPEC, "a", "b"), False),
         ("sprint comment", _diff(f"{SPRINT}", "1-2-login: done", "# see the plan"), False),
         ("plan rewrite", _diff(f"{SPRINT}", "1-2-login: done", "1-3-signup: backlog"), False),
         ("epics text", _diff(".ai-aftifacts/planning-artifacts/epics.md", "a", "b"), False),
@@ -253,3 +261,17 @@ def test_should_follow_the_renamed_layout_when_a_ticket_tree_file_moved_staging(
 
     # Assert
     assert result is expected
+
+
+@pytest.mark.parametrize("path", [SPRINT, SPEC, QUICK_SPEC])
+def test_should_refuse_a_status_move_when_the_file_also_changes_its_mode(path):
+    # Arrange
+    removed, added = ("1-2-a: review", "1-2-a: done") if path == SPRINT else ("status: draft", "status: done")
+    header, _, rest = _diff(path, removed, added).partition("\n")
+    diff = f"{header}\nold mode 100644\nnew mode 100755\n{rest}"
+
+    # Act
+    harmless = staging_move_harmless(diff, WIKI, layout=DEFAULT_LAYOUT)
+
+    # Assert
+    assert harmless is False

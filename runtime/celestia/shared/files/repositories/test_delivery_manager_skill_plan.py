@@ -76,7 +76,7 @@ def test_should_send_the_po_back_to_the_question_when_a_plan_merge_names_a_moved
     # Arrange
     plan = _prose(section(SECTION, DM_SKILL))
     expected = [
-        "Read the PR's current head with `gh pr view <n> --json headRefOid`",
+        "PR's current head, `head_sha` in `celestia pr show --number <n>`",
         "the PR's current head `sha`",
         "`CF101`: the `sha` you sent is not the PR's current head, because a commit moved it.",
         "`CF401`: the PR is at the head you named and no record covers that `pr`, `sha` and `work_unit`",

@@ -18,7 +18,7 @@ def test_should_read_every_agent_command_of_the_api_when_the_catalog_loads():
     count = len(COMMANDS)
 
     # Assert
-    assert count == 34
+    assert count == 35
     assert "agent.diary.add" in methods
     assert "control.start" not in methods
 

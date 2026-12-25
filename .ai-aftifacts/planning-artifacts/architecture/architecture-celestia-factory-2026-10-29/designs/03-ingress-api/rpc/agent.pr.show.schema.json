@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent.pr.show.schema.json",
+  "title": "agent.pr.show — request and result",
+  "type": "object",
+  "required": [
+    "request",
+    "response"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "response": {
+        "properties": {
+          "status": {
+            "const": "invalid"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "request": {
+        "type": "object"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "request": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/prNumber"
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "properties": {
+    "request": {
+      "type": "object",
+      "description": "Checked strictly unless the result is invalid (an example of bad input)"
+    },
+    "response": {
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/success"
+            },
+            {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "pr": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/prNumber"
+                    },
+                    "url": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/url"
+                    },
+                    "state": {
+                      "type": "string",
+                      "description": "As GitHub answers it: `OPEN`, `CLOSED` or `MERGED`"
+                    },
+                    "merged_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Merge time, or null"
+                    },
+                    "draft": {
+                      "type": "boolean"
+                    },
+                    "head_sha": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/sha"
+                    },
+                    "head": {
+                      "type": "string",
+                      "description": "The PR's branch"
+                    },
+                    "base": {
+                      "type": "string",
+                      "description": "The branch the PR merges into"
+                    },
+                    "labels": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "body": {
+                      "type": "string",
+                      "description": "The PR's full text"
+                    }
+                  },
+                  "required": [
+                    "pr",
+                    "url",
+                    "state",
+                    "merged_at",
+                    "draft",
+                    "head_sha",
+                    "head",
+                    "base",
+                    "labels",
+                    "title",
+                    "body"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/failure"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "CF207",
+                    "CF101",
+                    "CF201",
+                    "CF501",
+                    "CF502"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

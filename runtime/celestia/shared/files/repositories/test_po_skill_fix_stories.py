@@ -35,7 +35,7 @@ def _prose(text: str) -> str:
         "`CF401`",
         "Review Lead's `approve` verdict",
         "adds a work unit",
-        "`celestia records tail --record staging-holdouts --n 1`",
+        "`celestia records tail --record staging-holdouts --n 100`",
         "`fix_story_id`",
     ],
 )

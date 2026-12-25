@@ -43,6 +43,7 @@ def _result(scenario: str, result: str = "pass", *, sha: str = SHA, target: str 
         (["prds/prd.md", "holdouts/HS-03.md"], ("HS-03",)),
         ([], ()),
         (["holdouts-notes/HS-01.md"], ()),
+        (["holdouts/README.md", "holdouts/HS-01.md", "holdouts/deep/readme.md"], ("HS-01",)),
     ],
     ids=[
         "two-scenarios",
@@ -52,6 +53,7 @@ def _result(scenario: str, result: str = "pass", *, sha: str = SHA, target: str 
         "only-the-holdouts-folder",
         "no-holdout-file",
         "a-folder-that-only-starts-the-same",
+        "a-readme-is-no-scenario",
     ],
 )
 def test_should_name_the_holdout_file_stems_when_the_blueprint_paths_are_read(files, expected):

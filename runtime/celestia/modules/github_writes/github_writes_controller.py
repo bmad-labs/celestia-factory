@@ -10,12 +10,14 @@ from celestia.modules.github_writes.usecases.open_issue_usecase import OpenIssue
 from celestia.modules.github_writes.usecases.open_pr_usecase import OpenPrUseCase
 from celestia.modules.github_writes.usecases.post_comment_usecase import PostCommentUseCase
 from celestia.modules.github_writes.usecases.push_own_branch_usecase import PushOwnBranchUseCase
+from celestia.modules.github_writes.usecases.show_pr_usecase import ShowPrUseCase
 from celestia.shared.domain.types.caller import Caller
 from celestia.utils.response import Response
 
 
 class GithubWritesController:
-    """JSON-RPC `agent.push`, `agent.pr.open`, `agent.comment` and `agent.issue.open` (modules.md)."""
+    """JSON-RPC `agent.push`, `agent.pr.open`, `agent.pr.show`, `agent.comment` and `agent.issue.open`
+    (modules.md)."""
 
     def __init__(
         self,
@@ -23,11 +25,13 @@ class GithubWritesController:
         open_pr: OpenPrUseCase,
         post_comment: PostCommentUseCase,
         open_issue: OpenIssueUseCase,
+        show_pr: ShowPrUseCase,
     ) -> None:
         self._push = push
         self._open_pr = open_pr
         self._post_comment = post_comment
         self._open_issue = open_issue
+        self._show_pr = show_pr
 
     def agent_push(self, caller: Caller, params: dict[str, Any]) -> Response:
         presenter = self._push.execute(PushBranchRequest.from_params(params, caller))
@@ -35,6 +39,10 @@ class GithubWritesController:
 
     def agent_pr_open(self, caller: Caller, params: dict[str, Any]) -> Response:
         presenter = self._open_pr.execute(OpenPullRequestRequest.from_params(params, caller))
+        return Response.ok(presenter.message, presenter.to_data())
+
+    def agent_pr_show(self, caller: Caller, params: dict[str, Any]) -> Response:
+        presenter = self._show_pr.execute(params["number"])
         return Response.ok(presenter.message, presenter.to_data())
 
     def agent_comment(self, caller: Caller, params: dict[str, Any]) -> Response:

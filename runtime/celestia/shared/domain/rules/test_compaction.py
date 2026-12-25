@@ -12,6 +12,7 @@ from celestia.shared.domain.rules.compaction import (
     focus_note,
     idle_due,
     latest_checkpoint,
+    shows_focus_note,
 )
 
 NOW = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
@@ -206,3 +207,50 @@ def test_should_leave_out_a_checkpoint_of_another_session_when_it_is_older_than_
 
     # Assert
     assert result is None
+
+
+NOTE = focus_note(CHECKPOINT)
+
+
+@pytest.mark.parametrize(
+    ("captured", "expected"),
+    [
+        (f"❯ {NOTE}", True),
+        ("❯ /compact", True),
+        (f"❯ {NOTE[:60]}\n  {NOTE[60:120]}\n  {NOTE[120:]}", True),
+        (f"❯ {NOTE[90:]}", True),
+        (f"❯ {NOTE[:90]}", True),
+        (f"❯ {NOTE.replace(CHECKPOINT, '0199a6f0-0800-7000-8000-000000000111')}", True),
+        (f"❯ {NOTE} and one word of the User", False),
+        ("❯ /compact keep my own words", False),
+        ("❯ the User's own draft", False),
+        (f"❯ my words {NOTE[90:]}", False),
+        (f"{NOTE}\n❯ ", False),
+        ("❯ ", False),
+        ("no prompt line", False),
+    ],
+    ids=[
+        "whole-note",
+        "bare-command",
+        "wrapped-note",
+        "only-the-end-is-in-view",
+        "half-cleared",
+        "older-checkpoint",
+        "note-and-a-word",
+        "own-focus-text",
+        "own-draft",
+        "own-words-before-the-end",
+        "note-above-the-prompt",
+        "empty-prompt",
+        "no-prompt",
+    ],
+)
+def test_should_know_the_focus_note_from_the_words_of_the_user(captured, expected):
+    # Arrange
+    target = shows_focus_note
+
+    # Act
+    shown = target(captured)
+
+    # Assert
+    assert shown is expected

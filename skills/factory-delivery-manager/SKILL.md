@@ -334,7 +334,7 @@ verdict at that SHA; never recheck on a timer.
 
 - **Inside an approved work unit.** When the PR changes only Stories of a work unit that already holds
   `approved_by:`, the Review Lead's `approve` verdict at the head SHA is the whole approval. Read the
-  PR's current head with `gh pr view <n> --json headRefOid`, then ask the runner with `celestia request`,
+  PR's current head, `head_sha` in `celestia pr show --number <n>`, then ask the runner with `celestia request`,
   `action: merge`, the `pr`, the PR's current head `sha` and the `work_unit`, and no `story_id`. It posts
   `factory/graded`, squash-merges, and writes no `approved_by` commit. No Decision Record is needed, and
   the User is not asked.
@@ -346,7 +346,7 @@ verdict at that SHA; never recheck on a timer.
 Read the answer in the inbox item:
 
 - `CF101`: the `sha` you sent is not the PR's current head, because a commit moved it. Read the head
-  again with `gh pr view <n> --json headRefOid` and ask at that head. When the unit needs a record, the
+  again with `celestia pr show --number <n>` and ask at that head. When the unit needs a record, the
   PO records the User's answer at that head first.
 - `CF401`: the PR is at the head you named and no record covers that `pr`, `sha` and `work_unit`, or the
   PR does not stay inside an approved unit; the message names the reason. "adds work unit …" or
@@ -559,7 +559,7 @@ User as one Escalation: run `celestia escalation open` with its `help_id`.
 ## Ask the User
 
 Only the Delivery Manager, the Review Lead and the Operations Director ask the User; you are one of them.
-Before an Escalation about a PR, read its state: `gh pr view <n> --json state,mergedAt`. Do not ask the
+Before an Escalation about a PR, read its `state`: `celestia pr show --number <n>`. Do not ask the
 User to act on a PR that is merged or closed.
 
 Run `celestia escalation open` with `escalation_kind` `decision` for a choice, or `rescue` when the work is
@@ -695,7 +695,7 @@ Your Role may call these commands, and no other. The runner refuses any other wi
 `turn done`, `wiki propose`, `wiki write`, `channel create`, `channel add-member`, `channel post`,
 `inbox`, `contacts set`, `help-request open`, `help-request reply`, `help-request move-up`,
 `escalation open`, `decision record`, `run set`, `worktree list`, `board status`, `request`, `push`,
-`pr open`, `comment`, `issue open`, `records tail`, `records search`, `records show`
+`pr open`, `pr show`, `comment`, `issue open`, `records tail`, `records search`, `records show`
 <!-- commands:end -->
 
 Run `celestia <command> --help` for its description, input schema and errors. Send the input as one JSON

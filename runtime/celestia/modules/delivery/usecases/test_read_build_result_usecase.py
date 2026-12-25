@@ -2451,3 +2451,16 @@ def test_should_write_blocked_when_a_setup_record_never_existed(tmp_path):
     [result] = case.results()
     assert result.fields["status"] == "blocked"
     assert result.fields["reason"] == f"no PR at {HEAD[:12]}"
+
+
+def test_should_write_nothing_when_a_helper_file_takes_the_prefix_and_the_build_goes_on(tmp_path):
+    # Arrange
+    helper = f"{ARTIFACTS}/spec-4-5-a-helper.md"
+    files = {f"{HEAD}:{helper}": "# Notes\n"} | _files((SPEC,), "in-progress")
+    case = _dev(tmp_path, status="in-progress", names=(helper, SPEC), git=_read_git(files=files))
+
+    # Act
+    case.target.execute(SESSION)
+
+    # Assert
+    assert case.results() == []

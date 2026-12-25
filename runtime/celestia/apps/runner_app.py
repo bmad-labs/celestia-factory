@@ -81,6 +81,7 @@ from celestia.modules.github_writes.usecases.open_issue_usecase import OpenIssue
 from celestia.modules.github_writes.usecases.open_pr_usecase import OpenPrUseCase
 from celestia.modules.github_writes.usecases.post_comment_usecase import PostCommentUseCase
 from celestia.modules.github_writes.usecases.push_own_branch_usecase import PushOwnBranchUseCase
+from celestia.modules.github_writes.usecases.show_pr_usecase import ShowPrUseCase
 from celestia.modules.help import help_module
 from celestia.modules.help.commands import COMMAND_HANDLERS as HELP_COMMAND_HANDLERS
 from celestia.modules.help.commands.handlers.open_escalation_handler import OpenEscalationHandler
@@ -821,6 +822,7 @@ def build_runner(
         ),
         PostCommentUseCase(github, sessions.registry, records, config_repository),
         OpenIssueUseCase(github, sessions.registry, config_repository),
+        ShowPrUseCase(github),
     )
     memory = MemoryController(
         AddDiaryEntryUseCase(records),
@@ -1404,6 +1406,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     runner = build_runner(home, repo, RUNTIME / "config", real_outside_calls(home, repo))
     if arguments.check:
+        # `build_runner` goes on with an invalid config, and the version that deploys this tree knows only
+        # its schema, not the rules in its code.
+        TomlConfigRepository(RUNTIME / "config", JsonschemaValidator()).load()
         # The Agents run the other programs of the tree, so they must load too.
         for app in ("cli_app", "hook_app", "statusline_app"):
             importlib.import_module(f"celestia.apps.{app}")

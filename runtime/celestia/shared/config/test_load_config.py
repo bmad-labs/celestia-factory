@@ -8,7 +8,13 @@ from pathlib import Path
 import pytest
 
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
-from celestia.shared.config.fakes import INSTALLED_DEFAULTS, STACKS, install_config, set_key
+from celestia.shared.config.fakes import (
+    INSTALLED_DEFAULTS,
+    SCHEMAS_IN_TREE,
+    STACKS,
+    install_config,
+    set_key,
+)
 from celestia.shared.config.load_config import ConfigError, load_config
 from celestia.shared.domain.entities.config import pronouns_of
 from celestia.shared.domain.enums.role import Role
@@ -941,3 +947,51 @@ def test_should_refuse_cf608_naming_the_key_when_a_layout_value_is_wrong(node_co
     # Assert
     assert error.error_code is ErrorCode.CONFIG_INVALID
     assert error.message.startswith(f"factory.toml: {key}")
+
+
+def _schema_beside(config_directory: Path) -> Path:
+    return config_directory.parent / SCHEMAS_IN_TREE / "factory-config.schema.json"
+
+
+def test_should_leave_out_a_setting_when_only_the_tree_of_the_config_knows_it(node_config):
+    # Arrange
+    beside = _schema_beside(node_config)
+    schema = json.loads(beside.read_text(encoding="utf-8"))
+    schema["properties"]["a_later_setting"] = {"type": "integer"}
+    beside.write_text(json.dumps(schema), encoding="utf-8")
+    set_key(node_config, "a_later_setting", "5")
+
+    # Act
+    config = load_config(node_config, JsonschemaValidator())
+
+    # Assert
+    assert not hasattr(config.factory, "a_later_setting")
+
+
+def test_should_refuse_a_wrong_value_when_the_tree_of_the_config_knows_the_setting(node_config):
+    # Arrange
+    beside = _schema_beside(node_config)
+    schema = json.loads(beside.read_text(encoding="utf-8"))
+    schema["properties"]["a_later_setting"] = {"type": "integer"}
+    beside.write_text(json.dumps(schema), encoding="utf-8")
+    set_key(node_config, "a_later_setting", '"five"')
+
+    # Act
+    error = _load_error(node_config)
+
+    # Assert
+    assert error.error_code is ErrorCode.CONFIG_INVALID
+    assert "a_later_setting" in error.message
+
+
+@pytest.mark.parametrize("text", ["{", '{"type": 5}'], ids=["not-json", "not-a-schema"])
+def test_should_refuse_the_tree_when_its_schema_is_broken(node_config, text):
+    # Arrange
+    _schema_beside(node_config).write_text(text, encoding="utf-8")
+
+    # Act
+    error = _load_error(node_config)
+
+    # Assert
+    assert error.error_code is ErrorCode.CONFIG_INVALID
+    assert "its schema" in error.message

@@ -9,6 +9,10 @@ DISAGREEMENT_EXCHANGE_CAP = 10
 # the User was asked about finished work. Two minutes cover that case twice; a longer window would also
 # settle an item with older work that has nothing to do with it.
 OUTCOME_BEFORE_ACK_WINDOW = timedelta(minutes=2)
+# An Agent at work reads its inbox when its turn ends, and the User is not asked before. Measured: a message
+# waited 75 minutes behind a helper that ran long tests. After two hours past the deadline the User is asked
+# also about an Agent that seems to work.
+CATCH_UP_LIMIT = timedelta(hours=2)
 REVIEW_CYCLE_CAP = 5
 # After the loop cap a Story gets one replan, then a rescue.
 LAB_LOOP_CAP = 3
@@ -76,6 +80,9 @@ COMPACT_REPORT_WAIT = timedelta(minutes=3)
 # COMPACT_SUBMIT_RETRIES times, before the health problem above.
 COMPACT_SUBMIT_CHECK = timedelta(seconds=2)
 COMPACT_SUBMIT_RETRIES = 2
+# One Ctrl-U removes one wrapped row of the prompt. The focus note has about 230 characters, so it fills seven
+# rows in the narrowest window that shows its end.
+COMPACT_CLEAR_ROWS = 20
 # `compaction.md`: the restore message waits this long for the checkpoint read before it is sent again.
 RESTORE_READ_WAIT = timedelta(minutes=5)
 # The inbox socket is local: a connect that takes longer means the session is gone.

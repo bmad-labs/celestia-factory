@@ -12,7 +12,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import PurePosixPath
 
 from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX
-from celestia.shared.domain.constants.timings import OUTCOME_BEFORE_ACK_WINDOW, RUNNER_LOOP_INTERVAL
+from celestia.shared.domain.constants.timings import (
+    CATCH_UP_LIMIT,
+    OUTCOME_BEFORE_ACK_WINDOW,
+    RUNNER_LOOP_INTERVAL,
+)
 from celestia.shared.domain.entities.config import TimeoutSettings
 from celestia.shared.domain.entities.obligation import (
     ESCALATION,
@@ -41,6 +45,7 @@ from celestia.shared.domain.rules.health_digest import (
 from celestia.shared.domain.rules.inbox import ACKED, ITEM, NOTICE, is_stale_shutdown
 from celestia.shared.domain.rules.lab_slot import closed_labs
 from celestia.shared.domain.rules.record_files import LAB_AGENT
+from celestia.shared.domain.rules.session_end import session_end_request_id
 from celestia.shared.domain.types.health_problem import HealthProblem
 
 logger = logging.getLogger(__name__)
@@ -54,6 +59,8 @@ BUILD_RESULT = "run.build-result"
 HOLDOUT_RESULT = "holdout.result"
 VERDICT = "review.verdict"
 TURNS = "turns.jsonl"
+ITEM_KEY = "item:"
+SESSION_ENDED = "session.ended"
 NOT_AN_OUTCOME = frozenset({"inbox.item", "inbox.acked", "session.started", "session.ended"})
 SETTLED_BY: Mapping[str, tuple[str, ...]] = {
     "item": ("the owner's outcome after its ack, or at most 2 min before it",),
@@ -104,6 +111,7 @@ def overdue_actions(
     settings: TimeoutSettings,
     clock,
     reopen: frozenset[str] = frozenset(),
+    catching_up: frozenset[str] = frozenset(),
 ) -> tuple[Action, ...]:
     """What the sweep does with each overdue row, given the `obligation.overdue` records already written.
 
@@ -111,6 +119,8 @@ def overdue_actions(
     `escalate_after_min` of awake time passed the deadline one Escalation follows. A row whose deadline has
     not come in awake time asks nothing, so a sleep makes no row overdue (AD-12). `reopen` lists the owners
     whose last question closed while their rows are still overdue, so a second episode can be asked.
+    `catching_up` lists the owners who still read their inbox by themselves: a question about their items
+    waits, at most `CATCH_UP_LIMIT` past the first deadline.
     """
     actions: list[Action] = []
     for row in obligations:
@@ -134,9 +144,53 @@ def overdue_actions(
             and health_done
             and (row.owner in reopen or not any(record.fields.get("action") == ESCALATION for record in done))
             and _escalation_due(deadline, settings, clock)
+            and not (
+                row.key.startswith(ITEM_KEY)
+                and row.owner in catching_up
+                and _may_catch_up(row, settings, clock)
+            )
         ):
             actions.append(Action(row.key, ESCALATION, len(rings), deadline))
     return tuple(actions)
+
+
+def _may_catch_up(row: Obligation, settings: TimeoutSettings, clock) -> bool:
+    """The limit counts from the row's own start: each unsettled turn moves its deadline."""
+    limit = timedelta(minutes=settings.item_outcome_wait_min) + CATCH_UP_LIMIT
+    return clock.awake_since(row.clock_start).total_seconds < limit.total_seconds()
+
+
+def owners_catching_up(
+    records_by_log: Mapping[str, Sequence[Record]],
+    sessions: Iterable[Session],
+    settings: TimeoutSettings,
+    clock,
+) -> frozenset[str]:
+    """The owners at work, and the ones idle for less than `deaf_wake_min`, when a wake counts as unanswered.
+
+    No doorbell rings in a busy session, and a helper in the background keeps a session busy for an hour. The
+    User cannot speed that up. A crashed session keeps its last status in the registry, so a launch whose end
+    is recorded reads nothing any more.
+    """
+    ended = {
+        record.request_id
+        for records in records_by_log.values()
+        for record in records
+        if record.kind == SESSION_ENDED
+    }
+    return frozenset(
+        session.agent_id
+        for session in sessions
+        if session_end_request_id(session) not in ended
+        and (
+            session.status is SessionStatus.BUSY
+            or (
+                session.status is SessionStatus.IDLE
+                and clock.awake_since(session.last_stop_at or session.started_at).total_seconds
+                < settings.deaf_wake_min * 60
+            )
+        )
+    )
 
 
 def obligation_problems(
@@ -218,7 +272,7 @@ def _item_rows(
             deadline = readable_at + timedelta(minutes=settings.item_outcome_wait_min)
             rows.append(
                 Obligation(
-                    f"item:{item.id}",
+                    f"{ITEM_KEY}{item.id}",
                     to,
                     item.id,
                     opened_at,

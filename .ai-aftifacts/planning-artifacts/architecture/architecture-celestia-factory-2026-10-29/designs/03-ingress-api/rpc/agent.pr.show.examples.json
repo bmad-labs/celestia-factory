@@ -1,0 +1,27 @@
+[
+  {
+    "request": {
+      "number": 42
+    },
+    "response": {
+      "status": "ok",
+      "code": "CF000",
+      "message": "Done",
+      "data": {
+        "pr": 42,
+        "url": "https://github.com/acme/shop/pull/42",
+        "state": "OPEN",
+        "merged_at": null,
+        "draft": false,
+        "head_sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+        "head": "proposal/shorter-digest",
+        "base": "main",
+        "labels": [
+          "Manual"
+        ],
+        "title": "Shorter health digest",
+        "body": "## What changes\n..."
+      }
+    }
+  }
+]

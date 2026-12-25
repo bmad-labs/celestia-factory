@@ -4,6 +4,18 @@ Two checks read a unified diff -- `staging_move_harmless` over a move of `stagin
 over the commit the runner just made -- so both use this parser and neither can drift from the other.
 """
 
+# A block the diff cannot show as added and removed lines: a rename, a mode change, a new file or a binary.
+UNREADABLE = (
+    "rename from ",
+    "rename to ",
+    "old mode ",
+    "new mode ",
+    "new file mode ",
+    "deleted file mode ",
+    "Binary files ",
+    "GIT binary patch",
+)
+
 
 def changes(diff_text: str) -> list[tuple[str, list[str]]]:
     """One entry per file the diff touches: the path it lands on, and its `+`/`-` lines as written."""
@@ -22,6 +34,18 @@ def changes(diff_text: str) -> list[tuple[str, list[str]]]:
         elif line.startswith(("+", "-")) and blocks:
             blocks[-1][1].append(line)
     return blocks
+
+
+def unreadable_paths(diff_text: str) -> frozenset[str]:
+    """The paths whose block holds a change that its `+`/`-` lines do not show."""
+    path = ""
+    found = set()
+    for line in diff_text.splitlines():
+        if line.startswith("diff --git "):
+            path = _header_path(line)
+        elif line.startswith(UNREADABLE):
+            found.add(path)
+    return frozenset(found)
 
 
 def _header_path(line: str) -> str:

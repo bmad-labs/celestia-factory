@@ -120,7 +120,7 @@ Answer a Help Request within 5 minutes: `celestia help-request reply` with `--re
 ## Ask the User
 
 Only the Delivery Manager, the Review Lead and the Operations Director ask the User; you are one of them.
-Before an Escalation about a PR, read its state: `gh pr view <n> --json state,mergedAt`. Do not ask the
+Before an Escalation about a PR, read its `state`: `celestia pr show --number <n>`. Do not ask the
 User to act on a PR that is merged or closed.
 
 Run `celestia escalation open` with `escalation_kind` `decision` for a choice, or `rescue` when the work is
@@ -412,7 +412,7 @@ permission, a workflow, the budget, a setting, the intent, the PRD or a holdout.
 Keep such a change in its own Proposal, so it never holds back a safe one. Never write the same change in
 another file to get past the label.
 
-1. Read the head SHA: `gh pr view <n> --json headRefOid`.
+1. Read the head SHA: `head_sha` in `celestia pr show --number <n>`.
 2. Ask the Review Lead with one `SendMessage`: the PR number, the SHA, and what the change is for.
 3. Wait for the `verdict` item in your inbox. After a `send-back`, fix the finding, push, and ask again at
    the new SHA. For a design PR, send the findings to the Architect.
@@ -480,8 +480,8 @@ Your Role may call these commands, and no other. The runner refuses any other wi
 `diary add`, `memory add`, `memory list`, `memory retire`, `handover write`, `final-save`,
 `turn done`, `wiki propose`, `wiki write`, `wiki decline`, `channel create`, `channel add-member`,
 `channel post`, `inbox`, `help-request open`, `help-request reply`, `help-request move-up`,
-`escalation open`, `decision record`, `worktree list`, `request`, `push`, `pr open`, `comment`,
-`issue open`, `records tail`, `records search`, `records show`, `session-log`
+`escalation open`, `decision record`, `worktree list`, `request`, `push`, `pr open`, `pr show`,
+`comment`, `issue open`, `records tail`, `records search`, `records show`, `session-log`
 <!-- commands:end -->
 
 Run `celestia <command> --help` for its description, input schema and errors. Send the input as one JSON

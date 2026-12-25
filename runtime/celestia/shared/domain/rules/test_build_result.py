@@ -453,3 +453,32 @@ def test_should_answer_whether_an_earlier_attempt_reported_this_build_when_the_l
 
     # Assert
     assert answer is expected
+
+
+TWO_SPECS = (
+    ".ai-aftifacts/implementation-artifacts/spec-4-5-build.md",
+    ".ai-aftifacts/implementation-artifacts/spec-4-5-second.md",
+)
+
+
+@pytest.mark.parametrize("dev_live", [True, False])
+def test_should_name_two_spec_files_before_the_flip_only_when_no_session_is_left(dev_live):
+    # Arrange
+    expected = (
+        None if dev_live else f"Story 4-5 has more than one spec file, {', '.join(TWO_SPECS)}; keep one"
+    )
+
+    # Act
+    outcome = build_outcome(
+        story_id=STORY,
+        spec_status="in-progress",
+        head=HEAD,
+        baseline=BASELINE,
+        changed=CHANGED,
+        spec_paths=TWO_SPECS,
+        dev_live=dev_live,
+        layout=DEFAULT_LAYOUT,
+    )
+
+    # Assert
+    assert outcome == (None if expected is None else BuildOutcome(BLOCKED, expected))

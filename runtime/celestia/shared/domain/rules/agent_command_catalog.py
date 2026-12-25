@@ -1389,6 +1389,29 @@ COMMANDS: tuple[dict[str, object], ...] = (
         ),
     },
     {
+        "command": "celestia pr show",
+        "method": "agent.pr.show",
+        "description": "Read one pull request from GitHub: its state, head SHA, base branch, labels, title and full text.",
+        "roles": (
+            "delivery-manager", "review-lead", "operations-director",
+        ),
+        "schema": (
+            {'type': 'object',
+             'properties': {'number': {'type': 'integer',
+                                       'minimum': 1,
+                                       'description': 'GitHub pull request number'}},
+             'required': ['number'],
+             'additionalProperties': False}
+        ),
+        "errors": (
+            ("CF207", "The caller is not inside a session the runner started"),
+            ("CF101", "Input does not match the schema"),
+            ("CF201", "Your Role cannot call this command"),
+            ("CF501", "GitHub did not answer"),
+            ("CF502", "GitHub refused, or the PR does not exist"),
+        ),
+    },
+    {
         "command": "celestia comment",
         "method": "agent.comment",
         "description": "Comment on a PR or issue, or reply in a review thread. One point per comment.",
@@ -1628,6 +1651,7 @@ CONTRACT_METHODS: frozenset[str] = frozenset({
     "agent.request",
     "agent.push",
     "agent.pr.open",
+    "agent.pr.show",
     "agent.comment",
     "agent.issue.open",
     "agent.records.tail",

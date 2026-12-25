@@ -145,8 +145,9 @@ The Operations Director messages you with the PR number and the SHA of a Proposa
 the Architect's design PR (`blueprint/<slug>`). Such a PR has no Story, no App Validator pass and no
 `celestia run set` move. Your verdict can merge it without the User, so you are the last reader.
 
-Read the base with `gh pr view <n> --json headRefOid,baseRefName`, then the whole diff:
-`git diff origin/<baseRefName>...<sha>`. Start one fresh reviewer subagent with the PR body and the diff.
+Read the PR with `celestia pr show --number <n>`: its `head_sha`, its `base` and its text, `body`. Then read
+the whole diff: `git diff origin/<base>...<head_sha>`. Start one fresh reviewer subagent with the body and
+the diff.
 Send the PR back when one of these is true:
 
 - It weakens a rule that protects the User: an approval, an Agent permission, a guard, a budget limit or a
@@ -218,7 +219,7 @@ Answer a Help Request within 5 minutes: `celestia help-request reply` with `--re
 ## Ask the User
 
 Only the Delivery Manager, the Review Lead and the Operations Director ask the User; you are one of them.
-Before an Escalation about a PR, read its state: `gh pr view <n> --json state,mergedAt`. Do not ask the
+Before an Escalation about a PR, read its `state`: `celestia pr show --number <n>`. Do not ask the
 User to act on a PR that is merged or closed.
 
 Run `celestia escalation open` with `escalation_kind` `decision` for a choice, or `rescue` when the work is
@@ -349,8 +350,8 @@ Your Role may call these commands, and no other. The runner refuses any other wi
 `diary add`, `memory add`, `memory list`, `memory retire`, `handover write`, `final-save`,
 `turn done`, `wiki propose`, `channel create`, `channel add-member`, `channel post`, `inbox`,
 `help-request open`, `help-request reply`, `help-request move-up`, `escalation open`,
-`decision record`, `run set`, `review verdict`, `worktree list`, `push`, `pr open`, `comment`,
-`issue open`, `records tail`, `records search`, `records show`
+`decision record`, `run set`, `review verdict`, `worktree list`, `push`, `pr open`, `pr show`,
+`comment`, `issue open`, `records tail`, `records search`, `records show`
 <!-- commands:end -->
 
 Run `celestia <command> --help` for its description, input schema and errors. Send the input as one JSON

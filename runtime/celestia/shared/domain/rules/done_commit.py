@@ -12,7 +12,7 @@ push.
 
 import re
 
-from celestia.shared.domain.rules.diff_paths import changes
+from celestia.shared.domain.rules.diff_paths import UNREADABLE, changes
 from celestia.shared.domain.rules.story_spec import STATUS_LINE, frontmatter_lines
 
 DONE = "done"
@@ -21,17 +21,6 @@ MESSAGE = "{story_id}: done"
 TRAILER = (("Factory-Agent", "runner"),)
 _SPRINT_LINE = re.compile(
     r"^(?P<lead>\s*)(?P<key>[A-Za-z0-9_.-]+):\s*(?P<value>[a-z-]+)(?P<tail>\s*(?:#.*)?)$"
-)
-# A block the diff cannot show as added and removed lines: a rename, a mode change, a new file or a binary.
-_UNREADABLE = (
-    "rename from ",
-    "rename to ",
-    "old mode ",
-    "new mode ",
-    "new file mode ",
-    "deleted file mode ",
-    "Binary files ",
-    "GIT binary patch",
 )
 
 
@@ -105,7 +94,7 @@ def status_lines_only(diff_text: str, spec_path: str, sprint_status: str) -> boo
 
 
 def _status_only(diff_text: str, spec_path: str, keys: tuple[str, ...] | None, sprint_status: str) -> bool:
-    if any(line.startswith(_UNREADABLE) for line in diff_text.splitlines()):
+    if any(line.startswith(UNREADABLE) for line in diff_text.splitlines()):
         return False
     blocks = changes(diff_text)
     return bool(blocks) and all(_moved(path, lines, spec_path, keys, sprint_status) for path, lines in blocks)

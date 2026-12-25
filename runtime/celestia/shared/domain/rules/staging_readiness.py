@@ -5,8 +5,8 @@ The Gold checks read two outside facts: the CI check runs of the graded SHA and 
 report a drop that no merge caused. After `READINESS_SETTLE_WINDOW` the caller grades what exists; these
 rules also name what was missing, for that warning.
 
-Expected Holdout Scenario ids are the file-name stems under the layout's holdouts folder. Names only:
-AD-10 forbids reading the file text here.
+Expected Holdout Scenario ids are the file-name stems under the layout's holdouts folder, without the
+folder's own README. Names only: AD-10 forbids reading the file text here.
 """
 
 import re
@@ -27,6 +27,8 @@ SUCCESS = "success"
 GREEN_CONCLUSIONS = (SUCCESS, "neutral")
 # The schema's scenarioId pattern; a file name with a space cannot be a scenario id, so it is skipped.
 SCENARIO_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+# A README explains the folder. It holds no scenario, so no run can ever record a result for it.
+README = "readme"
 
 
 def scenario_ids(files: Iterable[str], folder: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -36,9 +38,10 @@ def scenario_ids(files: Iterable[str], folder: str) -> tuple[tuple[str, ...], tu
     allowed: a repo with no Holdout Scenario passes the check (D4).
     """
     holdouts = PurePosixPath(folder)
-    names = tuple(
+    stems = (
         PurePosixPath(path).stem for path in files if PurePosixPath(path).parent.is_relative_to(holdouts)
     )
+    names = tuple(stem for stem in stems if stem.lower() != README)
     valid = tuple(dict.fromkeys(sorted(name for name in names if SCENARIO_ID.fullmatch(name))))
     skipped = tuple(dict.fromkeys(sorted(name for name in names if not SCENARIO_ID.fullmatch(name))))
     return valid, skipped

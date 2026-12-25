@@ -161,7 +161,7 @@ Each shared gate worktree has one owner: `gate/merge/` stays on `origin/staging`
 | `talk` | business | runner | JSON-RPC `agent.channel.*`, `agent.inbox`, `agent.contacts.set` | `sessions` by command |
 | `help` | business | runner | JSON-RPC `agent.help-request.*`, `agent.escalation.open`, `agent.decision.record` | `GitHubApi`; `sessions` by command |
 | `story` | business | runner | JSON-RPC `agent.run.set`, `agent.holdout.result`, `agent.review.verdict`, `agent.worktree.list` | `GitHubApi`; `delivery`, `metering`, `sessions` by command |
-| `github_writes` | business | runner | JSON-RPC `agent.push`, `agent.pr.open`, `agent.comment`, `agent.issue.open` | `GitHubApi`, `GitApi` |
+| `github_writes` | business | runner | JSON-RPC `agent.push`, `agent.pr.open`, `agent.pr.show`, `agent.comment`, `agent.issue.open` | `GitHubApi`, `GitApi` |
 | `reading` | business | runner | JSON-RPC `agent.records.tail`, `agent.records.search`, `agent.records.show`, `agent.session-log` | `TranscriptRepository` |
 | `guarding` | business | hook | hook events `SessionStart`, `PreToolUse`, `PostToolUse`, `Stop`, `PreCompact`, `StopFailure`, `FileChanged`, `CwdChanged` | `RunnerApi`, `SpoolApi` |
 
