@@ -1,6 +1,6 @@
 # Sprint change proposal: a change of the Factory keeps a graded Story valid
 
-Date: 2026-12-25. Status: waits for the approval of the User for the document edits. The document edits are not applied. Scope: minor.
+Date: 2026-12-25. Status: approved by the User on 2026-12-25. The document edits are applied. Scope: minor.
 
 ## 1. Issue
 
