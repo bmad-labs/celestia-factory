@@ -44,6 +44,11 @@ PLAN_REPLY_HINT = "The User replied on Plan PR #{pr}. Read the comment, then rec
 # A waiting Silver PR is the DM's: the User's review or comment is the answer the grade asked for (FR-33).
 REVIEW_HINT = "The User's review {review} on PR #{pr} is {state}. Read that review, then record the decision."
 SILVER_COMMENT_HINT = "The User commented on PR #{pr}. Read the comment, then record the decision."
+# The User's words from before the newest question on the PR: an old "1" approves no newer version.
+EARLY_HINT = (
+    "The User wrote this on PR #{pr} before the newest question that waits there. It is no answer to that "
+    "question. Read it."
+)
 PO = "po"
 DM = "delivery-manager"
 # `_common.schema.json#/$defs/sha`: a commit id the `main` cursor accepts.
@@ -225,6 +230,24 @@ def pr_review_reply_item(pr: int, review: PullReview, to: str, now: datetime) ->
         **_words(review.body),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REPLY}:{review.id}", fields, now)
+
+
+def pr_inline_reply_item(
+    pr: int, review: PullReview, comment_id: int, body: str, to: str, now: datetime, early: bool = False
+) -> Record:
+    """`pr_reply_item` for an answer the User gave on a code line.
+
+    The key ends like the one of `inline_comment_item`, so `message_request_ids` knows both as one message.
+    `early` says that the User sent it before the newest question that waits on the PR.
+    """
+    fields = {
+        "to": to,
+        "item": USER_REPLY,
+        "ref": f"{review.pull_url}#discussion_r{comment_id}",
+        "summary": summary((EARLY_HINT if early else PR_REPLY_HINT).format(pr=pr)),
+        **_words(body),
+    }
+    return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REPLY}:review-comment:{comment_id}", fields, now)
 
 
 def message_request_ids(request_id: str) -> tuple[str, str]:

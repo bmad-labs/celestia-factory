@@ -22,8 +22,9 @@ DONE = "done"
 FACTORY_FOLDERS = (".factory-runtime/", ".claude/", "_bmad/custom/")
 PRODUCT_CHECKS = ".factory-runtime/config/"
 FACTORY_SETTINGS = ".factory-runtime/config/factory.toml"
-# The settings that name no check, path, approval or start command of the product. A setting that is not in
-# this list counts as a change of the product's checks.
+# The settings that name no check, path or start command of the product and no approval of a Story. The merge
+# switch lets a safe change of the Factory or of the design merge without the User; a design change that reaches
+# `staging` counts by itself. A setting that is not in this list counts as a change of the product's checks.
 FACTORY_SWITCHES = (
     "active_term_set",
     "budget_usd_per_day",
@@ -36,7 +37,7 @@ FACTORY_SWITCHES = (
 )
 # One whole setting on one line: a value that opens a list, a table or a multi-line string does not match.
 _SWITCH_LINE = re.compile(
-    rf"^(?:{'|'.join(FACTORY_SWITCHES)})\s*=\s*(?:true|false|[0-9]+|\"[^\"\\]*\")\s*(?:#.*)?$"
+    rf"^(?:{'|'.join(FACTORY_SWITCHES)})\s*=\s*(?:true|false|[0-9]+(?:\.[0-9]+)?|\"[^\"\\]*\")\s*(?:#.*)?$"
 )
 
 

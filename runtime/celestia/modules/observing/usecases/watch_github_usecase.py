@@ -50,6 +50,7 @@ from celestia.shared.domain.rules.github_watch import (
     new_reviews,
     plan_cursor,
     plan_reply_item,
+    pr_inline_reply_item,
     pr_reply_item,
     pr_review_reply_item,
     reply_item,
@@ -121,6 +122,7 @@ class WatchGitHubUseCase:
         self._inline_since: dict[int, datetime] = {}
         self._inline_failures: dict[int, int] = {}
         self._inline_given_up: set[int] = set()
+        self._lines_failures: dict[str, int] = {}
 
     def execute(self, request: WatchGitHubRequest) -> ObservePresenter:
         now = self._now()
@@ -266,6 +268,14 @@ class WatchGitHubUseCase:
                         login,
                         since,
                         {reader: first_asked[pr, reader] for reader in readers - elsewhere},
+                        {
+                            reader: [
+                                escalation.opened_at
+                                for escalation in waiting
+                                if reply_target(escalation.opener, escalation.request_id) == reader
+                            ]
+                            for reader in readers - elsewhere
+                        },
                         now,
                         items,
                         openers,
@@ -300,16 +310,29 @@ class WatchGitHubUseCase:
         login: str,
         since: datetime,
         readers: dict[str, datetime],
+        waiting: dict[str, list[datetime]],
         now: datetime,
         items: list[Record],
         openers: dict[str, str],
     ) -> datetime:
         """Write each reader's `user-reply` for the new comments and reviews; the time of the newest one.
 
-        `readers` maps each Agent to the time of its first question on the PR.
+        `readers` maps each Agent to the time of its first question on the PR, and `waiting` to the times of its
+        questions that wait now. A comment on a code line counts from the time its review was sent. It reaches
+        only an Agent whose question waited then, and its summary says when a newer question of that Agent
+        waits too, so an old answer never looks like the answer to a new approval question.
+        When the lines of a review do not read, the error comes after all items, so the cursor stays and the
+        next loop reads them again.
         """
         comments = new_comments(self._github.pull_comments(pr), login, since)
         reviews = new_reviews(self._github.pull_reviews(pr), login, since)
+        lines: dict[str, tuple[tuple[int, str], ...]] = {}
+        failure: FactoryError | None = None
+        for review in reviews:
+            try:
+                lines[review.id] = self._review_lines(pr, review, now)
+            except FactoryError as error:
+                failure = error
         for reader, asked_at in sorted(readers.items()):
             replies = [
                 *(
@@ -322,10 +345,53 @@ class WatchGitHubUseCase:
                     for review in reviews
                     if review.submitted_at >= asked_at
                 ),
+                *(
+                    pr_inline_reply_item(
+                        pr, review, comment_id, body, reader, now, review.submitted_at < max(waiting[reader])
+                    )
+                    for review in reviews
+                    if review.submitted_at >= min(waiting[reader])
+                    for comment_id, body in lines.get(review.id, ())
+                ),
             ]
             for item in replies:
                 self._report(reader, item, items, openers)
+        if failure is not None:
+            raise failure
         return silver_last_seen(comments, reviews, since)
+
+    def _review_lines(self, pr: int, review: PullReview, now: datetime) -> tuple[tuple[int, str], ...]:
+        """The id and the words of each comment the review holds on a code line.
+
+        A failed read raises until this review reaches `INLINE_RETRY_CAP`; after the cap one health row is
+        opened and the read is skipped for the rest of the process, so a permanent fault cannot hold the
+        questions of the PR forever.
+        """
+        if review.numeric_id is None or self._lines_failures.get(review.id, 0) >= INLINE_RETRY_CAP:
+            return ()
+        try:
+            found = self._github.review_comments(pr, review.numeric_id)
+        except (FactoryError, ValueError) as error:
+            failures = self._lines_failures.get(review.id, 0) + 1
+            self._lines_failures[review.id] = failures
+            logger.warning("the inline comments of a review of PR %d did not read: %r", pr, error)
+            if failures >= INLINE_RETRY_CAP:
+                self._health.add(
+                    f"github-inline:{pr}",
+                    f"PR {pr}: the inline comments of a review could not be read after {failures} tries; "
+                    "the watch continues without them",
+                    now,
+                )
+                return ()
+            if isinstance(error, FactoryError):
+                raise
+            raise FactoryError(
+                ErrorCode.GITHUB_REJECTED, f"PR {pr}: the inline comments of a review did not read"
+            ) from None
+        self._lines_failures.pop(review.id, None)
+        return tuple(
+            (comment_id, body) for comment_id, _, _, body in found if comment_id is not None and body.strip()
+        )
 
     def _close_merged_silver(self, login: str, now: datetime) -> None:
         """Close the Silver Escalations of a PR that merged or closed since the last loop (AC 2).
