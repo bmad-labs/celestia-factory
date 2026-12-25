@@ -2,8 +2,8 @@
 
 A Story PR's base is its grade; a Plan PR has none, so its base is the commit it branched from. The rule
 keeps its meaning: the `done` commits of other Stories and a Wiki publish move `staging` without making a
-merge stale. A Story PR also takes the Ticket Tree commits of RD-12. Anything else does, and the PR goes
-back to its author (AD-6).
+merge stale, and neither does a change of the Factory itself, because no product file uses it. A Story PR
+also takes the Ticket Tree commits of RD-12. Anything else does, and the PR goes back to its author (AD-6).
 """
 
 import re
@@ -16,6 +16,11 @@ from celestia.shared.domain.types.product_layout import ProductLayout, join
 # BMAD 6.12.4: one Story's, or one Epic's, `sprint-status.yaml` line.
 _SPRINT_LINE = re.compile(r"^\s*(?P<key>[A-Za-z0-9_.-]+):\s*[a-z-]+\s*$")
 DONE = "done"
+# The Factory's own folders. The runner runs its deployed runtime, never the branch of a PR, so a change here
+# proves nothing false about the tested product. `config/` holds the commands of the Quality Contract and the
+# start of the app: a change there does.
+FACTORY_FOLDERS = (".factory-runtime/", ".claude/", "_bmad/custom/")
+PRODUCT_CHECKS = ".factory-runtime/config/"
 
 
 def staging_move_harmless(
@@ -49,6 +54,8 @@ def _harmless(
     path: str, lines: list[str], readable: bool, wiki: str, ticket_tree: bool, layout: ProductLayout
 ) -> bool:
     if wiki and (path == wiki or path.startswith(f"{wiki}/")):
+        return True
+    if path.startswith(FACTORY_FOLDERS) and not path.startswith(PRODUCT_CHECKS):
         return True
     name = path.rpartition("/")[2]
     if name == layout.files.sprint_status:

@@ -326,7 +326,9 @@ class GitCliApi:
         return tuple(dict.fromkeys(changed))
 
     def diff(self, path: Path, base: str, head: str, paths: tuple[str, ...] = ()) -> str:
-        arguments = ["diff", "-U0", base, head]
+        # git shows a moved file as one block with its new path, and it pairs two empty files by itself. The
+        # rules read every path of the diff, so a move is one deleted and one added file here.
+        arguments = ["diff", "-U0", "--no-renames", base, head]
         if paths:
             arguments += ["--", *paths]
         return self._local(path, arguments, strip=False)

@@ -39,6 +39,17 @@ QUICK_SPEC = f"{DEFAULT_LAYOUT.specs}/spec-login/{DEFAULT_LAYOUT.files.stories_f
         ("plan rewrite", _diff(f"{SPRINT}", "1-2-login: done", "1-3-signup: backlog"), False),
         ("epics text", _diff(".ai-aftifacts/planning-artifacts/epics.md", "a", "b"), False),
         ("source code", _diff("src/auth/login.py", "a", "b"), False),
+        ("factory code", _diff(".factory-runtime/celestia/apps/hook_app.py", "a", "b"), True),
+        ("factory skill", _diff(".claude/skills/factory-po/SKILL.md", "a", "b"), True),
+        ("factory method text", _diff("_bmad/custom/bmad-build.toml", "a", "b"), True),
+        ("quality commands", _diff(".factory-runtime/config/quality.toml", "a", "b"), False),
+        ("quality workflow", _diff(".github/workflows/factory-quality.yml", "a", "b"), False),
+        ("folder named like the factory", _diff("src/.claude/login.py", "a", "b"), False),
+        (
+            "factory code and source code",
+            _diff(".factory-runtime/VERSION", "1", "2") + _diff("src/auth/login.py", "a", "b"),
+            False,
+        ),
     ],
 )
 def test_should_answer_for_each_kind_of_move_when_staging_moved(name, diff, expected):
