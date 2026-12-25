@@ -2767,7 +2767,7 @@ So that no Agent re-opens a PR that exists (FR-8, FR-12, AD-3; journey 2026-12-0
 **Then** the record holds `pr`, the number the runner proved, and the Delivery Manager's item names `PR #<n>`
 
 **Given** a `SendMessage` whose `to` is a display name, an `agent_id`, a `session_id` or a unique prefix of one
-**Then** one `channel.message` is written to that Agent when the value matches, and a value that matches nothing keeps one health problem and rings the sender once to resend by display name
+**Then** one `channel.message` is written to that Agent when the value matches, and a value that matches nothing keeps one health problem and rings the sender once to resend by display name; the id of a Claude Code subagent (`a` and 16 hex) leaves nothing, because the message went to the sender's own helper
 
 **Given** a PR from a `blueprint/` branch to `main`, opened by any Role
 **Then** it is assigned to the User's `user_github_login`

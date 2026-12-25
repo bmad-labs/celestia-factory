@@ -255,6 +255,19 @@ def test_should_write_no_record_and_open_one_problem_when_the_name_maps_to_no_ag
     assert "delivery-manager" in problem.message
 
 
+def test_should_open_no_problem_and_ring_nobody_when_the_receiver_is_a_subagent_of_the_sender():
+    # Arrange
+    health = FakeHealth()
+    target, records = _target(health=health)
+
+    # Act
+    presenter = target.execute(_request(to="aa165040b8bc67827"), "lab-3-dev")
+
+    # Assert
+    assert presenter.to_data() == {"recorded": 0, "kind": "channel.message", "ids": []}
+    assert (records.appended, health.problems()) == ([], [])
+
+
 def test_should_write_no_record_when_the_config_does_not_load():
     # Arrange
     health = FakeHealth()
@@ -326,7 +339,7 @@ def test_should_write_one_channel_message_when_to_is_a_session_id():
 
 
 def test_should_ring_the_sender_once_when_to_matches_nothing(tmp_path):
-    # Arrange: probe 5's 17-hex Claude Code subagent id, which no registry field holds.
+    # Arrange
     records = JsonlRecordRepository(tmp_path, FakeJournal(), JsonschemaValidator(), lambda: NOW)
     bus = FakeBus()
     health = FakeHealth()
@@ -335,8 +348,8 @@ def test_should_ring_the_sender_once_when_to_matches_nothing(tmp_path):
     )
 
     # Act: the same bad address twice; one notice, one wake, one problem.
-    target.execute(_request(to="a1f1fd86d406e0b51"), "lab-1-dev")
-    target.execute(_request(to="a1f1fd86d406e0b51"), "lab-1-dev")
+    target.execute(_request(to="Sucrose"), "lab-1-dev")
+    target.execute(_request(to="Sucrose"), "lab-1-dev")
 
     # Assert
     assert records.records("channels/dm-lab-1-dev-review-lead.jsonl") == []
@@ -358,8 +371,8 @@ def test_should_ring_the_sender_for_each_lost_address_when_one_session_sends_two
     )
 
     # Act
+    target.execute(_request(to="Albedo"), "lab-1-dev")
     target.execute(_request(to="Sucrose"), "lab-1-dev")
-    target.execute(_request(to="a1f1fd86d406e0b51"), "lab-1-dev")
 
     # Assert
     items = records.records(inbox_log("lab-1-dev"))
@@ -453,7 +466,7 @@ def test_should_keep_one_notice_when_the_sender_wake_fails():
     target, records = _target(bus=budget, health=health)
 
     # Act
-    presenter = target.execute(_request(to="a1f1fd86d406e0b51"), "lab-1-dev")
+    presenter = target.execute(_request(to="Sucrose"), "lab-1-dev")
 
     # Assert
     [item] = records.records(inbox_log("lab-1-dev"))
