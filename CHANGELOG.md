@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.0](https://github.com/bmad-labs/celestia-factory/compare/v0.9.1...v0.10.0) (2026-12-25)
+
+
+### Features
+
+* refuse a search of the whole Mac in every Agent session ([#33](https://github.com/bmad-labs/celestia-factory/issues/33)) ([0a43b2f](https://github.com/bmad-labs/celestia-factory/commit/0a43b2f05c380972e723603f70dce0567e2110e5))
+
+
+### Bug Fixes
+
+* take over eight more repairs that one product made ([#34](https://github.com/bmad-labs/celestia-factory/issues/34)) ([a2504f8](https://github.com/bmad-labs/celestia-factory/commit/a2504f88c239cd09844412e4d0c3c16f0409e3af))
+
 ## [0.9.1](https://github.com/bmad-labs/celestia-factory/compare/v0.9.0...v0.9.1) (2026-12-25)
 
 
