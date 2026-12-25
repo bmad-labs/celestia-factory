@@ -197,7 +197,7 @@ session is stopped, and closes on the first tick with neither cause.
 
 ## Environment variables set in every Agent session
 
-Set by the runner's launch function, the same on start and resume (AD-1). The runner writes them to `registry/env/<session-id>.env` (mode `0600`); `factory-exec` reads and deletes that file, so no value shows in `ps`.
+Set by the runner's launch function, the same on start and resume (AD-1). The runner writes them to `registry/env/<session-id>.env` (mode `0600`); `factory-exec` reads and deletes that file, so no value shows in `ps`. Of the window's own environment it keeps only the terminal names (`TERM`, `TERM_PROGRAM`, `TERM_PROGRAM_VERSION`, `COLORTERM`, `TMUX`, `TMUX_PANE`), so `SSH_AUTH_SOCK` does not reach a session.
 
 | Variable | Type | Value | Used for |
 | --- | --- | --- | --- |
@@ -211,7 +211,7 @@ Set by the runner's launch function, the same on start and resume (AD-1). The ru
 | `PATH` prefix | path | `~/.celestia/<repo>/bin` | Holds the `celestia` shim, written at each start (`exec <absolute uv> run --no-project <runtime>/celestia/apps/cli_app.py "$@"`), and the `gh` read wrapper (D12), ahead of the User's tools |
 | `GH_TOKEN` | secret | read from `secrets/app-token` by a `gh` wrapper at call time | Agent reads of GitHub with `gh` (D12) |
 | `GH_CONFIG_DIR` | path | `~/.celestia/<repo>/gh/` | Factory `gh` calls never use the User's own `gh` login (D22); also set for Agents' `gh` |
-| `PATH` and the login env | string | captured once with `$SHELL -lic env` | The User's CLI tools (AD-15) |
+| `PATH` and the known names of the login env | string | captured once with `$SHELL -lic env`; only `LOGIN_NAMES` and `LC_*` of `session_environment.py`, and no name that looks like a secret | The User's CLI tools (AD-15). A setting that a tool needs is added to `LOGIN_NAMES` |
 | `CELESTIA_PLANNING_ARTIFACTS`, `CELESTIA_IMPLEMENTATION_ARTIFACTS`, `CELESTIA_SPECS`, `CELESTIA_HOLDOUTS` | path | the `[layout]` folders, `CELESTIA_HOLDOUTS` resolved | Role skills name these variables instead of literal paths |
 | `CELESTIA_BLUEPRINT_INTENT`, `_PRD`, `_ARCHITECTURE`, `_DESIGN`, `_SPEC` | JSON array | the part's repo-relative globs, defaults applied | Where each Blueprint part sits |
 | `CELESTIA_FILE_<KEY>` | file name | one per `[layout.files]` key: `CELESTIA_FILE_EPICS`, `_SPRINT_STATUS`, `_STORIES`, `_STORIES_FOLDER`, `_SPEC`, `_RETROSPECTIVE`, `_STORY_SPEC_PREFIX`, `_EPIC_CONTEXT`, `_EPIC_RETRO`, `_CHANGE_PROPOSAL`, `_FACTORY_PLAN` | Role skills name these variables instead of literal BMAD file names |
