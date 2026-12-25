@@ -26,6 +26,7 @@ A message is one sentence an Agent can act on: what was wrong, and what to do ne
 | refused | CF209 | `GUARD_UNPARSEABLE` | This command cannot be read by the guard; rewrite it in a form the guard can parse, or run the write through `celestia` | `PreToolUse` hook (AD-10) |
 | refused | CF210 | `OUTSIDE_WORKTREE` | This path is outside your worktree; write only inside the worktree the runner gave you | `PreToolUse` hook (AD-9) |
 | refused | CF211 | `LOGIN_FILE_DENIED` | The Claude Code login file belongs to the User; no session may read it | `PreToolUse` hook (AD-25) |
+| refused | CF213 | `WHOLE_DISK_SEARCH_DENIED` | This searches the whole Mac, the User's whole home folder, photos or other apps' data, and macOS then asks the User for access; name a smaller folder, such as your worktree | `PreToolUse` hook (AD-9) |
 | failed | CF301 | `LOCK_TIMEOUT` | The record file is busy; call again with the same request id | `JsonlRecordRepository` (every write) |
 | refused | CF302 | `STATE_MOVE_INVALID` | This state change is not allowed from the current state | `celestia run set`, `celestia help-request *`, `celestia escalation open`, runner |
 | refused | CF303 | `NOT_OWNER` | Another Agent owns this record or state | every write |

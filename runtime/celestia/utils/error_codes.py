@@ -94,6 +94,14 @@ class ErrorCode(Enum):
         Status.REFUSED,
         "The Claude Code login file belongs to the User; no session may read it",
     )
+    WHOLE_DISK_SEARCH_DENIED = (
+        "CF213",
+        Status.REFUSED,
+        (
+            "This searches the whole Mac, the User's whole home folder, photos or other apps' data, and macOS "
+            "then asks the User for access; name a smaller folder, such as your worktree"
+        ),
+    )
     LOCK_TIMEOUT = (
         "CF301",
         Status.FAILED,

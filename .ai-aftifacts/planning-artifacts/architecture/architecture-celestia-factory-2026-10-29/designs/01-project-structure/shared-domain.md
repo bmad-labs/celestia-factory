@@ -58,6 +58,7 @@ Decisions that more than one module needs. Input in, answer out; no I/O.
 | `change_issue` | the rows of one day → title, body and key of the issue `Blueprint Changed — <date>`; the open issues of `change-issues.json` | D32 |
 | `holdout_path` | path or `Bash` command text, the layout's holdouts folder → bool | AD-10 |
 | `gh_write_command` | `Bash` command text → bool (`gh` write subcommands, `gh api` with a write method) | D12 |
+| `whole_disk_search` | `Bash` command text, the home folder and the start folder → bool (a recursive search of `/`, the home folder, `~/Library`, photos or other apps' data) | AD-9 |
 | `done_diff_only` | diff from the graded or approved SHA to the new head, and the PR kind → bool (Story PR: only the allowed status lines, AD-6; Plan PR: only the `approved_by:` line of the requested work unit) | AD-6, AD-16 |
 | `staging_move_offender` / `staging_move_harmless` | diff of `staging` since the graded base, `factory_wiki_path` and whether the PR is a Story PR → the first path that is not harmless, or none; the bool face answers whether there is none, so not `stale-base`; the `CF402` text names that path. A Story PR also accepts the plan file (`factory-plan.yaml`), a Story spec of either flow, the quick unit's `stories.yaml` and `SPEC.md`, or a retro file, whatever its lines, at its exact repo-relative path. A Plan, Epic or Retro PR keeps the narrower rule: only `done` status lines or only `factory_wiki_path` | AD-16, D17, RD-12 |
 | `wiki_publish_only` | PR diff → bool (every path under `factory_wiki_path`) | AD-4, D17 |

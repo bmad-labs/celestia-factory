@@ -16,7 +16,9 @@ READ_SUBCOMMANDS = {
     "run": frozenset({"view", "list"}),
 }
 # Words that start a new command. `shlex` returns them as their own token, also when glued: `x&&gh`.
-SEPARATORS = frozenset({";", ";;", "&", "&&", "|", "||", "|&", "(", ")", "{", "}", "!", "then", "else", "do"})
+SEPARATORS = frozenset({"{", "}", "!", "if", "elif", "while", "until", "then", "else", "do"})
+# `shlex` glues operators that touch, so `(ls);` ends with the one word `);`.
+OPERATOR_CHARACTERS = frozenset(";&|()")
 # A command that runs another command in command position.
 WRAPPERS = frozenset({"sudo", "env", "time", "nohup"})
 # Shells whose `-c` words hold another command line.
@@ -74,6 +76,30 @@ def _verdict(command: str, depth: int) -> GhCommand:
     if GhCommand.UNPARSEABLE in verdicts:
         return GhCommand.UNPARSEABLE
     return GhCommand.READ
+
+
+def program_calls(command: str) -> Iterator[list[str]]:
+    """The words of each command the line runs, its program first, read the way `gh_command` reads it.
+
+    A line this parser cannot read gives nothing, because `gh_command` answers `unparseable` for it.
+    """
+    yield from _program_calls(command, depth=0)
+
+
+def _program_calls(command: str, depth: int) -> Iterator[list[str]]:
+    for words in _line_words(command) or ():
+        for command_words in _commands(words):
+            call = _after_prefix(command_words)
+            if not call:
+                continue
+            yield call
+            nested = (
+                _shell_line(call[1:])
+                if call[0].rsplit("/", 1)[-1] in SHELLS and depth < NESTED_DEPTH
+                else None
+            )
+            if nested is not None:
+                yield from _program_calls(nested, depth + 1)
 
 
 def _line_words(command: str) -> list[list[str]] | None:
@@ -281,7 +307,7 @@ def _words(command: str) -> list[str]:
 def _commands(words: list[str]) -> Iterator[list[str]]:
     current: list[str] = []
     for word in words:
-        if word in SEPARATORS:
+        if word in SEPARATORS or (word and OPERATOR_CHARACTERS.issuperset(word)):
             yield current
             current = []
             continue

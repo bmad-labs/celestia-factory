@@ -8,6 +8,7 @@ from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.holdout_path import is_holdout, strip_exclude_pathspecs
 from celestia.shared.domain.rules.record_files import lab_of
 from celestia.shared.domain.rules.render_settings import LOGIN_FILE
+from celestia.shared.domain.rules.whole_disk_search import is_whole_disk, searches_whole_disk
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -33,6 +34,7 @@ class CheckToolUseRequest:
     worktree: Path
     project_root: Path
     worktree_root: Path | None
+    home: str
 
     @classmethod
     def from_hook_input(cls, hook_input: dict[str, Any], environment: dict[str, str]) -> CheckToolUseRequest:
@@ -55,8 +57,9 @@ class CheckToolUseRequest:
             _environment_value(environment, "FACTORY_AGENT_ID"),
             _role(environment),
             Path(cwd),
-            Path(_environment_value(environment, "FACTORY_HOME")),
+            _factory_home(environment),
             _worktree_root(environment),
+            environment.get("HOME") or str(_factory_home(environment).parent.parent),
         )
 
     @property
@@ -103,6 +106,21 @@ class CheckToolUseRequest:
                 if clean.endswith(LOGIN_FILE) and clean.startswith(starts):
                     return True
         return False
+
+    def searches_whole_disk(self) -> bool:
+        """True when the call searches the whole Mac, the whole home folder, photos or other apps' data."""
+        folder = str(self.worktree)
+        if self.tool_name == "Bash":
+            return searches_whole_disk(self.command, self.home, folder)
+        if self.tool_name not in SCAN_TOOLS:
+            return False
+        path = self.tool_input.get("path")
+        targets = [path if isinstance(path, str) and path.strip() else "."]
+        pattern = self.tool_input.get("pattern")
+        if self.tool_name == "Glob" and isinstance(pattern, str) and "**" in pattern:
+            # `/Users/u/**/x` scans `/Users/u`, whatever `path` says.
+            targets.append(re.split(r"[^/]*[*?\[{]", pattern, maxsplit=1)[0] or ".")
+        return any(is_whole_disk(target, self.home, folder) for target in targets)
 
     def holdout_target(self, holdouts: str) -> str | None:
         """What an alert reports when this call names a holdout, and None when it names none.
@@ -171,6 +189,11 @@ def _environment_value(environment: dict[str, str], name: str) -> str:
     if not value:
         raise FactoryError(ErrorCode.SESSION_NOT_FACTORY, f"{name} is not set for this hook")
     return value
+
+
+def _factory_home(environment: dict[str, str]) -> Path:
+    """`~/.celestia/<repo>`, so its second parent is the User's home."""
+    return Path(_environment_value(environment, "FACTORY_HOME"))
 
 
 def _worktree_root(environment: dict[str, str]) -> Path | None:
