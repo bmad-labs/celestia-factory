@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/bmad-labs/celestia-factory/compare/v0.11.0...v0.11.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* send the retrospective notice and the cost after the User merges a setup PR ([#44](https://github.com/bmad-labs/celestia-factory/issues/44)) ([7db45a7](https://github.com/bmad-labs/celestia-factory/commit/7db45a7dc0ae9a0196f871c75801baa3ef5207b9))
+
 ## [0.11.0](https://github.com/bmad-labs/celestia-factory/compare/v0.10.2...v0.11.0) (2026-12-25)
 
 
