@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/bmad-labs/celestia-factory/compare/v0.9.0...v0.9.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* take over the Factory fixes that one product made ([#31](https://github.com/bmad-labs/celestia-factory/issues/31)) ([498fb7a](https://github.com/bmad-labs/celestia-factory/commit/498fb7a1ffa067d3851b746d607a35b15d687ae0))
+
 ## [0.9.0](https://github.com/bmad-labs/celestia-factory/compare/v0.8.0...v0.9.0) (2026-12-24)
 
 
