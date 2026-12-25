@@ -1,6 +1,6 @@
 """Story 5.8: the Delivery Manager parks a Silver PR and follows the User's review (FR-33, FR-12).
 
-The spec puts one section after `## Merge a Gold PR`: the park, the `user-review` item, the Decision Record
+The spec puts one section after `## Merge a graded PR`: the park, the `user-review` item, the Decision Record
 with `subject: silver-pr`, the merge request, the claim that spends no Review Cycle, and the PR-level reply.
 """
 
@@ -12,7 +12,7 @@ from celestia.shared.files.repositories.po_skill_section import section
 
 DM_SKILL = Path(__file__).resolve().parents[5] / "skills" / "factory-delivery-manager" / "SKILL.md"
 SECTION = "## Wait for the User's review"
-MERGE = "## Merge a Gold PR"
+MERGE = "## Merge a graded PR"
 RESCUE = "## Rescue a reviewed PR"
 GRADE = "## Grade the PR"
 PARK = "## Park a waiting Story"
@@ -34,7 +34,7 @@ def _prose(text: str) -> str:
         "the `pr`, the graded `sha`",
         "`where`",
         "`celestia request` with `action: merge`",
-        "`## Merge a Gold PR`",
+        "`## Merge a graded PR`",
         "`celestia handover write` `--scope story`",
         "`to: claimed`",
         "spends no Review Cycle",

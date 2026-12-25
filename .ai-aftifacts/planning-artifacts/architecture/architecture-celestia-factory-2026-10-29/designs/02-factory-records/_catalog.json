@@ -1152,7 +1152,7 @@
     "writer": "the Agent that heard the User (`celestia decision record`)",
     "module": "help",
     "when": "The User approved or answered in words; this record is the only approval that counts (FR-18).",
-    "readers": "The runner (merge preconditions for Silver, split approval); every Agent; the User sees the posted copy.",
+    "readers": "The runner (merge preconditions for a grade the User approves, split approval); every Agent; the User sees the posted copy.",
     "requirements": "FR-5, FR-18, AD-14",
     "examples": [
       {

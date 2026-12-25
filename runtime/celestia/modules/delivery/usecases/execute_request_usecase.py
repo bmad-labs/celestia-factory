@@ -57,7 +57,13 @@ from celestia.shared.domain.constants.requests import (
     SUBMITTED,
     SYNC_STAGING,
 )
-from celestia.shared.domain.entities.config import THEY_THEM, name_of, pronouns_are_valid, pronouns_of
+from celestia.shared.domain.entities.config import (
+    THEY_THEM,
+    FactorySettings,
+    name_of,
+    pronouns_are_valid,
+    pronouns_of,
+)
 from celestia.shared.domain.entities.control import ControlState
 from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
@@ -84,9 +90,11 @@ from celestia.shared.domain.rules.decision import (
     SILVER_SUBJECT,
     approves_plan,
     approves_silver,
+    refuses_silver,
 )
 from celestia.shared.domain.rules.escalation import (
     ESCALATION_LOG,
+    NO_APPROVAL_NEEDED,
     closed_record,
     silver_escalations,
 )
@@ -117,7 +125,7 @@ from celestia.shared.domain.rules.plan_change import (
     stay_refusal,
 )
 from celestia.shared.domain.rules.plan_pr_only import plan_pr_only
-from celestia.shared.domain.rules.pr_grade import GOLD, SILVER, Grade, pr_grade
+from celestia.shared.domain.rules.pr_grade import GOLD, SILVER, pr_grade, user_approves
 from celestia.shared.domain.rules.protected_path import story_pr_offenders
 from celestia.shared.domain.rules.quality_contract import CONTRACT_PATH, contract_of, is_test_file
 from celestia.shared.domain.rules.record_files import record_source
@@ -135,8 +143,9 @@ from celestia.shared.domain.rules.risk_flags import (
 from celestia.shared.domain.rules.setup_worktree import load_worktrees, setup_branches
 from celestia.shared.domain.rules.silver_review import CURRENT_STEP as SILVER_CURRENT_STEP
 from celestia.shared.domain.rules.silver_review import EFFECTS as SILVER_EFFECTS
-from celestia.shared.domain.rules.silver_review import OPTIONS as SILVER_OPTIONS
 from celestia.shared.domain.rules.silver_review import (
+    NO_RISK_RECOMMENDATION,
+    RECOMMENDATION,
     SETUP_EFFECTS,
     SETUP_OPTIONS,
     SETUP_STEPS,
@@ -144,6 +153,7 @@ from celestia.shared.domain.rules.silver_review import (
     quoted,
     quoted_paths,
 )
+from celestia.shared.domain.rules.silver_review import OPTIONS as SILVER_OPTIONS
 from celestia.shared.domain.rules.silver_review import STEPS as SILVER_STEPS
 from celestia.shared.domain.rules.staging_move import staging_move_offender
 from celestia.shared.domain.rules.story_spec import spec_paths, spec_status
@@ -184,7 +194,9 @@ GRADE_SHORT_SHA = 12
 MOVE_CODES = {"CF302": ErrorCode.STATE_MOVE_INVALID, "CF303": ErrorCode.NOT_OWNER}
 # A code whose message says "call again": its refusal is no final outcome for the request id.
 RETRYABLE = frozenset(
-    code.code for code in ErrorCode if code.status is Status.FAILED or code is ErrorCode.PLAN_INVALID
+    code.code
+    for code in ErrorCode
+    if code.status is Status.FAILED or code in (ErrorCode.PLAN_INVALID, ErrorCode.GRADE_BLOCKS_MERGE)
 )
 MERGE_STATE = "runner:merge-state:{pr}:{sha}"
 MERGED_STATE = "runner:merged-state:{pr}:{sha}"
@@ -423,8 +435,8 @@ class ExecuteRequestUseCase:
 
         A transient GitHub or store failure is no outcome: `CF501`, `CF502`, a push refusal and a busy
         record all say "call again", so a retry with the same id runs the path again. `CF610` is retryable
-        for the same reason: the plan was unreadable and the documented fix is to repair it. Every other
-        refusal is final for that id.
+        for the same reason: the plan was unreadable and the documented fix is to repair it. `CF401` is too:
+        the User may approve the same SHA after the refusal. Every other refusal is final for that id.
         """
         for record in self._records.records(REQUESTS_LOG):
             if record.kind not in (DONE, REFUSED) or record.fields.get("request_ref") != request_id:
@@ -467,8 +479,8 @@ class ExecuteRequestUseCase:
         or a file at the one SHA, except the Blueprint drift, which is read at `origin/staging` because
         that is the Blueprint the Story must still match. The verdict and the checks must be settled
         (`CF304`); a closed or merged PR, a moved head, or a run that is not `reviewing` is refused before
-        either write. A Silver grade opens one `silver-review` Escalation before the grade record, so the
-        User hears about every flag.
+        either write. A grade that waits for the User opens one `silver-review` Escalation before the grade
+        record, so the User hears about every flag.
         """
         story_id, pr, sha = request.story_id, request.pr, request.sha
         if story_id is None or pr is None or sha is None:
@@ -478,8 +490,7 @@ class ExecuteRequestUseCase:
             )
         existing = self._existing_grade(story_id, pr, sha)
         if existing is not None:
-            if existing.fields.get("grade") == SILVER:
-                self._reopen_silver(pr, sha, now)
+            self._ask_again(request, existing, now)
             self._label_grade(pr, self._newest_grade(story_id, pr))
             self._converge(story_id, pr, sha, now)
             self._ensure_reading(
@@ -489,7 +500,7 @@ class ExecuteRequestUseCase:
                 request,
                 submitted,
                 now,
-                f"PR {pr} graded {existing.fields['grade']} at {sha[:GRADE_SHORT_SHA]}",
+                self._grade_outcome(pr, str(existing.fields["grade"]), sha),
                 f"grade:{pr}:{sha}",
             )
         state = self._github.read_pr(pr)
@@ -534,12 +545,15 @@ class ExecuteRequestUseCase:
             changed,
             drifted=drifted,
         )
-        if grade.grade == SILVER:
-            quotes = {
-                path: quoted(self._git.diff(self._gate, base, sha, (path,)))
-                for path in quoted_paths(grade.risk_flags, changed)
-            }
-            self._escalate_silver(request, grade, quotes, state.base_branch == self._main_branch.name, now)
+        setup = state.base_branch == self._main_branch.name
+        if _waits_for_user(grade.grade, setup, settings):
+            self._ask_approval(request, grade.risk_flags, base, changed, setup, now)
+        elif not setup and grade.grade in (GOLD, SILVER):
+            # The Factory approves this head, so a question about an earlier one has nothing left to decide.
+            earlier = silver_escalations(self._records.records(ESCALATION_LOG), pr)
+            self._close_superseded(
+                tuple(question for question in earlier if question.is_watched), sha[:GRADE_SHORT_SHA], now
+            )
         fields = {
             "story_id": story_id,
             "pr": pr,
@@ -575,9 +589,21 @@ class ExecuteRequestUseCase:
             request,
             submitted,
             now,
-            f"PR {pr} graded {grade.grade} at {sha[:GRADE_SHORT_SHA]}",
+            self._grade_outcome(pr, grade.grade, sha),
             f"grade:{pr}:{sha}",
         )
+
+    def _grade_outcome(self, pr: int, grade: str, sha: str) -> str:
+        """The answer the Delivery Manager acts on: the grade, and what the User still has to say or said."""
+        decisions = self._records.records(DECISIONS_LOG)
+        if refuses_silver(decisions, pr, sha):
+            return f"PR {pr} graded {grade} at {sha[:GRADE_SHORT_SHA]}; the User did not approve it"
+        waits = approves_silver(decisions, pr, sha) is None and any(
+            escalation.sha == sha and escalation.is_watched and escalation.answer is None
+            for escalation in silver_escalations(self._records.records(ESCALATION_LOG), pr)
+        )
+        ending = "; it waits for the approval of the User" if waits else ""
+        return f"PR {pr} graded {grade} at {sha[:GRADE_SHORT_SHA]}{ending}"
 
     def _label_grade(self, pr: int, grade: str) -> None:
         """Show the grade in the PR list; the record is the grade, so a label that fails changes nothing."""
@@ -639,11 +665,12 @@ class ExecuteRequestUseCase:
             )
         return checks
 
-    def _escalate_silver(
+    def _ask_approval(
         self,
         request: ExecuteRequestRequest,
-        grade: Grade,
-        quotes: Mapping[str, str],
+        flags: tuple[RiskFlag, ...],
+        base: str,
+        changed: Sequence[str],
         setup: bool,
         now: datetime,
     ) -> None:
@@ -665,6 +692,10 @@ class ExecuteRequestUseCase:
             )
             return
         generation = len([escalation for escalation in mine if escalation.sha == request.sha])
+        quotes = {
+            path: quoted(self._git.diff(self._gate, base, request.sha, (path,)))
+            for path in quoted_paths(flags, changed)
+        }
         self._bus.execute(
             OpenEscalationCommand(
                 agent_id=RUNNER,
@@ -678,12 +709,9 @@ class ExecuteRequestUseCase:
                     if setup
                     else f"May the Factory merge pull request #{request.pr}?"
                 ),
-                context=escalation_context(grade.risk_flags, quotes),
+                context=escalation_context(flags, quotes),
                 options=SETUP_OPTIONS if setup else SILVER_OPTIONS,
-                recommendation=(
-                    "The automatic checks passed and the reviewer approved the code. Send reply 1 if you "
-                    "want each change above, and reply 2 if one of them is wrong."
-                ),
+                recommendation=RECOMMENDATION if flags else NO_RISK_RECOMMENDATION,
                 default="The pull request waits, and nothing is merged.",
                 default_safe=True,
                 story_id=request.story_id,
@@ -711,22 +739,34 @@ class ExecuteRequestUseCase:
             next_step = "The next step is to merge it into `staging`, the shared branch where you can try finished work."
         return f"The Factory built {piece}. The code is in pull request #{request.pr}. {next_step}"
 
-    def _reopen_silver(self, pr: int, sha: str, now: datetime) -> None:
-        """Ask again at a SHA whose Silver question was superseded (AC 2).
+    def _ask_again(self, request: ExecuteRequestRequest, existing: Record, now: datetime) -> None:
+        """Ask at a graded SHA whose question was superseded, or that waits for the User only now (AC 2).
 
         A grade record is immutable, so a re-grade at the same SHA answers the first grade; the question
         it asked may already be closed as superseded. The ask repeats on the PR, and the record that stayed
         open at another SHA closes, so one PR still has one open question. A record the User or a merge
-        ended is not reopened. A PR that merged or closed asks nothing, and neither does a SHA that is no
-        longer the head: the live question there is about newer code.
+        ended is not reopened; one that ended because the PR was closed is, when the PR is open again. A PR that merged or closed asks nothing, and neither does a SHA that is no
+        longer the head: the live question there is about newer code. A SHA graded while the Factory
+        approved that grade has no question yet, so a changed key asks the first one here.
         """
+        pr, sha, name = request.pr, request.sha, str(existing.fields.get("grade"))
+        settings = self._config.load().factory
+        if name != SILVER and not user_approves(name, settings):
+            return
         records = self._records.records(ESCALATION_LOG)
         mine = silver_escalations(records, pr)
         at_sha = tuple(escalation for escalation in mine if escalation.sha == sha)
-        if not at_sha:
-            return
         state = self._github.read_pr(pr)
         if state.state.upper() != "OPEN" or state.head_sha != sha:
+            return
+        setup = state.base_branch == self._main_branch.name
+        if not _waits_for_user(name, setup, settings):
+            return
+        if not at_sha:
+            base = str(existing.fields["base_sha"])
+            changed = self._git.changed_paths(self._gate, base, sha)
+            flags = self._recorded_flags(request.story_id, existing, changed, base, sha)
+            self._ask_approval(request, flags, base, changed, setup, now)
             return
         previous = at_sha[-1]
         short = sha[:GRADE_SHORT_SHA]
@@ -738,7 +778,7 @@ class ExecuteRequestUseCase:
             )
             return
         if previous.closed is None or not str(previous.closed.fields.get("outcome", "")).startswith(
-            "superseded by"
+            ("superseded by", NO_APPROVAL_NEEDED, f"PR {pr} closed")
         ):
             return
         self._bus.execute(
@@ -769,6 +809,21 @@ class ExecuteRequestUseCase:
             short,
             now,
         )
+
+    def _recorded_flags(
+        self, story_id: str, grade: Record, changed: Sequence[str], base: str, sha: str
+    ) -> tuple[RiskFlag, ...]:
+        """The grade's risk flags, with the package name and licence that `grade.pr` has no field for."""
+        entry = self._planned(story_id)
+        planned = entry.dependencies if entry is not None else ()
+        kept = [(str(row["flag"]), str(row["path"])) for row in grade.fields["risk_flags"]]
+        packages = [
+            flag
+            for flag in dependency_flags(self._manifests(changed, base, sha), planned)
+            if (flag.flag, flag.path) in kept
+        ]
+        named = {(flag.flag, flag.path) for flag in packages}
+        return (*packages, *(RiskFlag(flag, path) for flag, path in kept if (flag, path) not in named))
 
     def _close_superseded(self, earlier: Sequence[Escalation], short: str, now: datetime) -> None:
         """Close each earlier Silver record as `superseded by <sha12>` after the new ask landed.
@@ -1267,7 +1322,8 @@ class ExecuteRequestUseCase:
         if state.merged_at is not None:
             return self._answer_merged(request, submitted, now, run, story_id, pr, sha, setup_merged)
         self._story_pr(state, story_id)
-        grade = self._merge_grade(story_id, pr, sha)
+        started = run.state is RunState.MERGING and run.sha == sha
+        grade = self._merge_grade(story_id, pr, sha, started)
         if state.head_sha != sha and not self._own_done_commit(state, story_id, sha):
             raise FactoryError(
                 ErrorCode.STALE_BASE,
@@ -1404,11 +1460,13 @@ class ExecuteRequestUseCase:
             )
         return False
 
-    def _merge_grade(self, story_id: str, pr: int, sha: str) -> Record:
+    def _merge_grade(self, story_id: str, pr: int, sha: str, started: bool) -> Record:
         """`CF403` when this SHA has no grade, `CF401` when the grade it has does not allow a merge.
 
-        Gold merges alone and reads no Decision Record at all; Silver merges only with the User's
-        `silver-pr` Decision Record at that PR and SHA (AD-16 step 1, `decision.recorded.md:12`).
+        `gold_approver` and `silver_approver` say whether the grade waits for the User. A grade that does
+        merges only with the User's `silver-pr` Decision Record at that PR and SHA (AD-16 step 1). A "no"
+        of the User at that SHA counts whatever the keys say. A merge that `started` passed this check, so a
+        key changed since then does not strand it.
         """
         grade = self._existing_grade(story_id, pr, sha)
         if grade is None:
@@ -1417,20 +1475,28 @@ class ExecuteRequestUseCase:
                 f"PR {pr} has no grade at {sha[:GRADE_SHORT_SHA]}; request `grade` at that SHA first",
             )
         name = grade.fields.get("grade")
-        if name == GOLD:
-            return grade
-        if name == SILVER and approves_silver(self._records.records(DECISIONS_LOG), pr, sha) is not None:
-            return grade
-        if name == SILVER:
+        if name not in (GOLD, SILVER):
             raise FactoryError(
                 ErrorCode.GRADE_BLOCKS_MERGE,
-                f"PR {pr} is silver at {sha[:GRADE_SHORT_SHA]}; a Silver merge needs the User's "
-                f"`{SILVER_SUBJECT}` Decision Record for PR {pr} at that SHA",
+                f"PR {pr} is {name} at {sha[:GRADE_SHORT_SHA]}; only a Gold or a Silver grade merges",
             )
+        if started:
+            return grade
+        decisions = self._records.records(DECISIONS_LOG)
+        if refuses_silver(decisions, pr, sha):
+            raise FactoryError(
+                ErrorCode.GRADE_BLOCKS_MERGE,
+                f"The User did not approve PR {pr} at {sha[:GRADE_SHORT_SHA]}; act on the answer of the User first",
+            )
+        if approves_silver(decisions, pr, sha) is not None:
+            return grade
+        if not user_approves(name, self._config.load().factory):
+            return grade
         raise FactoryError(
             ErrorCode.GRADE_BLOCKS_MERGE,
-            f"PR {pr} is {name} at {sha[:GRADE_SHORT_SHA]}; only a Gold grade, or a Silver one the User "
-            "approved, merges",
+            f"PR {pr} is {name} at {sha[:GRADE_SHORT_SHA]} and `{name}_approver` is `user`; the merge needs the "
+            f"User's `{SILVER_SUBJECT}` Decision Record for PR {pr} at that SHA. Request `grade` at that SHA "
+            "when the PR holds no question to the User",
         )
 
     def _merging(self, run: Run, story_id: str, pr: int, sha: str, now: datetime) -> Run:
@@ -2484,6 +2550,11 @@ def _state_fields(story_id: str, run: Run, moved: Run, sha: str, pr: int) -> dic
     if moved.lab_id is not None:
         fields["lab_id"] = moved.lab_id
     return fields
+
+
+def _waits_for_user(grade: str, setup: bool, settings: FactorySettings) -> bool:
+    """Whether this grade asks the User; the keys do not move a Setup PR, which only the User merges (AD-24)."""
+    return grade == SILVER if setup else user_approves(grade, settings)
 
 
 def _flag_records(flags: Iterable[RiskFlag]) -> list[dict[str, str]]:

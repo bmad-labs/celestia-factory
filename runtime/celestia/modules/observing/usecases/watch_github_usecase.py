@@ -9,7 +9,7 @@ from celestia.modules.observing.models.requests.watch_github_request import Watc
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.github_api import GitHubApi
-from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX, SETUP_BRANCH_PREFIX
+from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX, SETUP_BRANCH_PREFIX, STAGING_BRANCH
 from celestia.shared.domain.constants.labels import MANUAL_LABEL
 from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
@@ -20,9 +20,11 @@ from celestia.shared.domain.repositories.config_repository import ConfigReposito
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
+from celestia.shared.domain.rules.decision import DECISIONS_LOG, SILVER_SUBJECT
 from celestia.shared.domain.rules.escalation import (
     ESCALATION_LOG,
     ISSUE_CLOSED,
+    NO_APPROVAL_NEEDED,
     closed_record,
     escalations_from,
     reply_target,
@@ -59,11 +61,11 @@ from celestia.shared.domain.rules.github_watch import (
     watch_snapshot,
 )
 from celestia.shared.domain.rules.github_writes import needs_manual_label, question_waits
-from celestia.shared.domain.rules.inbox import RUNNER, inbox_log
-from celestia.shared.domain.rules.pr_grade import SILVER
+from celestia.shared.domain.rules.inbox import NOTICE, RUNNER, inbox_log, notice, summary
+from celestia.shared.domain.rules.pr_grade import GOLD, SILVER, user_approves
 from celestia.shared.domain.rules.protected_path import BLUEPRINT_BRANCH, user_only_path
 from celestia.shared.domain.rules.record_files import record_source
-from celestia.shared.domain.types.github_objects import IssueComment, OpenPull, PullReview
+from celestia.shared.domain.types.github_objects import IssueComment, OpenPull, PullRequestState, PullReview
 from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.utils.error_codes import ErrorCode
@@ -132,7 +134,7 @@ class WatchGitHubUseCase:
         items: list[Record] = []
         openers: dict[str, str] = {}
         # Before the read: a Silver Escalation whose PR merged or closed is answered already.
-        self._close_merged_silver(now)
+        self._close_merged_silver(login, now)
         read, failure = self._watch_escalations(stored, login, now, moved, items, openers)
         silver_prs = self._silver_prs()
         pr_read, pr_failure = self._watch_pr_questions(stored, login, now, moved, silver_prs, items, openers)
@@ -325,7 +327,7 @@ class WatchGitHubUseCase:
                 self._report(reader, item, items, openers)
         return silver_last_seen(comments, reviews, since)
 
-    def _close_merged_silver(self, now: datetime) -> None:
+    def _close_merged_silver(self, login: str, now: datetime) -> None:
         """Close the Silver Escalations of a PR that merged or closed since the last loop (AC 2).
 
         The merge path closes them itself; this pass is the backstop for a crash between the merge and
@@ -353,6 +355,7 @@ class WatchGitHubUseCase:
             elif state.state.upper() == "CLOSED":
                 outcome, token = f"PR {pr} closed", "closed"
             else:
+                self._end_needless_question(state, login, now)
                 continue
             closed_issues: set[int] = set()
             for escalation in silver_escalations(self._records.records(ESCALATION_LOG), pr):
@@ -431,14 +434,86 @@ class WatchGitHubUseCase:
             )
         return read
 
+    def _end_needless_question(self, state: PullRequestState, login: str, now: datetime) -> None:
+        """Close the approval question of an open Story PR when a changed key lets the Factory approve it.
+
+        The Delivery Manager hears it when the Story still waits at the graded head. A question stays when
+        the User wrote on the PR after it, or a decision names its SHA: those words count.
+        """
+        if state.base_branch != STAGING_BRANCH:
+            return
+        settings = self._config.load().factory
+        for escalation in silver_escalations(self._records.records(ESCALATION_LOG), state.number):
+            if not escalation.is_watched or escalation.answer is not None or escalation.story_id is None:
+                continue
+            grade = next(
+                (
+                    str(record.fields.get("grade"))
+                    for record in self._records.records(record_source(GRADES, story_id=escalation.story_id))
+                    if record.kind == GRADE_PR
+                    and (record.fields.get("pr"), record.fields.get("sha")) == (state.number, escalation.sha)
+                ),
+                None,
+            )
+            if grade not in (GOLD, SILVER) or user_approves(grade, settings):
+                continue
+            decided = any(
+                record.fields.get("subject") == SILVER_SUBJECT
+                and (record.fields.get("pr"), record.fields.get("sha")) == (state.number, escalation.sha)
+                for record in self._records.records(DECISIONS_LOG)
+            )
+            if decided or self._user_wrote(state.number, login, escalation.opened_at):
+                continue
+            run = Run.from_records(
+                self._records.records(record_source("run-state", story_id=escalation.story_id))
+            )
+            waits = state.head_sha == escalation.sha and run.state in (RunState.GRADING, RunState.PARKED)
+            if waits:
+                # Before the close: a crash between the two repeats this pass, and the key keeps one notice.
+                line = f"PR {state.number} needs no approval of the User any more; ask for its merge"
+                self._records.append(
+                    inbox_log(DM),
+                    notice(DM, f"{RUNNER}:no-approval:{escalation.id}", escalation.id, summary(line), now),
+                )
+            self._records.append(
+                ESCALATION_LOG,
+                closed_record(
+                    escalation,
+                    RUNNER,
+                    NO_APPROVAL_NEEDED,
+                    f"{RUNNER}:silver-closed:{escalation.id}:needless",
+                    now,
+                ),
+            )
+            if waits:
+                self._wake(DM, NOTICE)
+
+    def _user_wrote(self, pr: int, login: str, since: datetime) -> bool:
+        """Whether the User wrote on the PR since then; a read that fails answers yes, so the question stays."""
+        try:
+            return bool(
+                new_comments(self._github.pull_comments(pr), login, since)
+                or new_reviews(self._github.pull_reviews(pr), login, since)
+            )
+        except FactoryError as error:
+            logger.warning("the messages of PR %d did not read: %s", pr, error.message)
+            return True
+
     def _silver_prs(self) -> tuple[int, ...]:
-        """The PR of every run parked on a Silver grade of that PR; no GitHub call decides it."""
+        """The PR of every run parked on a Silver grade, or on an approval question; no GitHub call decides it."""
+        asked = {
+            escalation.pr
+            for escalation in escalations_from(self._records.records(ESCALATION_LOG))
+            if escalation.escalation_kind == EscalationKind.SILVER_REVIEW and escalation.opener == RUNNER
+        }
         prs = {
             run.pr
             for run in (
                 Run.from_records(self._records.records(path)) for path in self._records.log_paths(RUN_STATES)
             )
-            if run.state is RunState.PARKED and run.pr is not None and self._is_silver(run)
+            if run.state is RunState.PARKED
+            and run.pr is not None
+            and (run.pr in asked or self._is_silver(run))
         }
         return tuple(sorted(prs))
 

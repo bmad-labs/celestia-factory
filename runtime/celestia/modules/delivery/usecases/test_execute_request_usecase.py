@@ -63,6 +63,7 @@ from celestia.shared.domain.entities.work_unit import WorkUnit
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.blueprint_section import section_hash
 from celestia.shared.domain.rules.decision import DECISION, DECISIONS_LOG
+from celestia.shared.domain.rules.escalation import NO_APPROVAL_NEEDED, closed_record, escalations_from
 from celestia.shared.domain.rules.github_writes import outside_action_key, question_marker
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.review_verdict import verdict_path
@@ -246,6 +247,8 @@ class FakeConfig:
     always_review: tuple = ()
     priorities: str = "docs/priorities.md"
     names: dict = field(default_factory=lambda: {"po": "Nahida", "delivery-manager": "Domain Keeper"})
+    gold_approver: str = "factory"
+    silver_approver: str = "user"
 
     def load(self):
         return SimpleNamespace(
@@ -257,6 +260,8 @@ class FakeConfig:
                 board_owner=None,
                 always_review=self.always_review,
                 user_priorities_path=self.priorities,
+                gold_approver=self.gold_approver,
+                silver_approver=self.silver_approver,
             ),
             term_set=TermSet(name=self.term_set, lab_naming_prompt="Name this Domain.", names=self.names),
         )
@@ -4553,6 +4558,151 @@ def test_should_open_one_silver_review_escalation_when_the_grade_is_silver(tmp_p
     assert world.github.labels == [(PR, "silver")]
 
 
+def test_should_ask_one_question_with_no_risk_when_the_user_approves_gold(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path, config=FakeConfig(gold_approver="user"))
+
+    # Act
+    result = world.target.execute(_grade_request(world.head))
+
+    # Assert
+    assert result.to_data()["outcome"].endswith("; it waits for the approval of the User")
+    [grade] = _grades(world)
+    [question] = _silver_opened(world)
+    [(number, body, _)] = world.github.posted
+    assert (grade.fields["grade"], number, question.fields["sha"]) == ("gold", PR, world.head)
+    assert "nothing in it needs a special look" in question.fields["context"]
+    assert "each change above" not in question.fields["recommendation"]
+    assert f"May the Factory merge pull request #{PR}?" in body
+    assert machine_words(body) == []
+
+
+def _silver_by_the_factory(tmp_path):
+    """A Silver PR graded while the Factory approves Silver, so nobody asked the User."""
+    config = FakeConfig(always_review=("src/payments",), silver_approver="factory")
+    world = _gold_world(tmp_path, config=config)
+    head = _push(world, tmp_path, "src/payments/refund.py", "REFUND = True\n", "payments")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+    world.target.execute(_grade_request(head))
+    return world, config, head
+
+
+def test_should_ask_nothing_when_the_factory_approves_silver(tmp_path):
+    # Arrange
+    target = _silver_by_the_factory
+
+    # Act
+    world, _, _ = target(tmp_path)
+
+    # Assert
+    assert [record.fields["grade"] for record in _grades(world)] == ["silver"]
+    assert (_silver_opened(world), world.github.posted, world.github.assigned) == ([], [], [])
+    assert world.github.labels == [(PR, "silver")]
+
+
+def test_should_still_ask_nothing_when_the_factory_approves_silver_and_the_grade_repeats(tmp_path):
+    # Arrange
+    world, _, head = _silver_by_the_factory(tmp_path)
+
+    # Act
+    result = world.target.execute(_grade_request(head, request_id="delivery-manager:grade:again"))
+
+    # Assert
+    assert (_silver_opened(world), world.github.posted) == ([], [])
+    assert result.to_data()["outcome"] == f"PR {PR} graded silver at {head[:12]}"
+
+
+def test_should_close_the_question_of_the_old_head_when_the_factory_approves_the_new_one(tmp_path):
+    # Arrange
+    config = FakeConfig(gold_approver="user")
+    world = _gold_world(tmp_path, config=config)
+    world.target.execute(_grade_request(world.head))
+    config.gold_approver = "factory"
+    head = _push(world, tmp_path, "src/shop.py", "OPEN = True\n", "open")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+
+    # Act
+    result = world.target.execute(_grade_request(head))
+
+    # Assert
+    [question] = escalations_from(world.records.records("escalations.jsonl"))
+    assert question.closed.fields["outcome"] == f"superseded by {head[:12]}"
+    assert result.to_data()["outcome"] == f"PR {PR} graded gold at {head[:12]}"
+
+
+def test_should_ask_at_the_same_sha_when_the_user_took_the_approval_back(tmp_path):
+    # Arrange
+    world, config, head = _silver_by_the_factory(tmp_path)
+    config.silver_approver = "user"
+
+    # Act
+    world.target.execute(_grade_request(head, request_id="delivery-manager:grade:again"))
+
+    # Assert
+    [question] = _silver_opened(world)
+    assert (question.fields["sha"], len(world.github.posted), len(_grades(world))) == (head, 1, 1)
+    assert "`src/payments/refund.py`: you asked to see every change" in question.fields["context"]
+    assert "+REFUND = True" in question.fields["context"]
+
+
+def test_should_name_the_package_when_the_first_question_comes_after_the_grade(tmp_path):
+    # Arrange
+    world, config, _ = _silver_by_the_factory(tmp_path)
+    head = _push(world, tmp_path, "package.json", '{"dependencies": {"left-pad": "1.0.0"}}\n', "package")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+    world.target.execute(_grade_request(head, request_id="delivery-manager:grade:package"))
+    config.silver_approver = "user"
+
+    # Act
+    world.target.execute(_grade_request(head, request_id="delivery-manager:grade:package:ask:1"))
+
+    # Assert
+    [question] = _silver_opened(world)
+    assert "left-pad" in question.fields["context"]
+
+
+@pytest.mark.parametrize("ended", [NO_APPROVAL_NEEDED, f"PR {PR} closed"])
+def test_should_ask_again_when_the_question_ended_and_the_pr_is_open(tmp_path, ended):
+    # Arrange
+    config = FakeConfig(gold_approver="user")
+    world = _gold_world(tmp_path, config=config)
+    world.target.execute(_grade_request(world.head))
+    [first] = _silver_opened(world)
+    [escalation] = escalations_from(world.records.records("escalations.jsonl"))
+    world.records.append(
+        "escalations.jsonl",
+        closed_record(escalation, "runner", ended, "runner:needless", NOW),
+    )
+
+    # Act
+    result = world.target.execute(_grade_request(world.head, request_id="delivery-manager:grade:ask:1"))
+
+    # Assert
+    [_, second] = _silver_opened(world)
+    assert (second.fields["question"], second.fields["sha"]) == (first.fields["question"], world.head)
+    assert result.to_data()["outcome"].endswith("; it waits for the approval of the User")
+
+
+@pytest.mark.parametrize(("approves", "ending"), [(True, ""), (False, "; the User did not approve it")])
+def test_should_say_what_the_user_answered_when_an_answered_pr_is_graded_again(tmp_path, approves, ending):
+    # Arrange
+    world = _gold_world(tmp_path, config=FakeConfig(gold_approver="user"))
+    world.target.execute(_grade_request(world.head))
+    _seed_decision(world.records, subject="silver-pr", sha=world.head, approves=approves)
+
+    # Act
+    result = world.target.execute(_grade_request(world.head, request_id="delivery-manager:grade:again"))
+
+    # Assert
+    assert result.to_data()["outcome"] == f"PR {PR} graded gold at {world.head[:12]}{ending}"
+
+
 def _first_silver_grade(tmp_path, records_wrapper=None):
     """A Silver grade on one PR, then a second head and its evidence: the state a re-grade starts from."""
     world = _gold_world(
@@ -4913,10 +5063,15 @@ def test_should_keep_the_grade_and_the_question_when_the_label_and_the_assignmen
     assert (_grades(world)[-1].fields["grade"], len(world.github.posted)) == ("silver", 1)
 
 
-@pytest.mark.parametrize("main_branch", ["main", "idea/x"])
-def test_should_tell_the_user_to_press_merge_when_the_silver_pr_is_a_setup_pr(tmp_path, main_branch):
+@pytest.mark.parametrize(
+    ("main_branch", "approver"), [("main", "user"), ("idea/x", "user"), ("main", "factory")]
+)
+def test_should_tell_the_user_to_press_merge_when_the_silver_pr_is_a_setup_pr(
+    tmp_path, main_branch, approver
+):
     # Arrange
-    world = _world(tmp_path, config=FakeConfig(always_review=("src",)), main_branch=MainBranch(main_branch))
+    config = FakeConfig(always_review=("src",), silver_approver=approver)
+    world = _world(tmp_path, config=config, main_branch=MainBranch(main_branch))
     if main_branch != "main":
         run_git("branch", main_branch, "main", cwd=world.origin)
     head = _story_head(world, tmp_path, start=main_branch)
@@ -5414,6 +5569,7 @@ def _story_merge_world(
     make_github=None,
     plan=None,
     records_wrapper=None,
+    config=None,
     **graded,
 ):
     """A Story PR from `staging` that holds its spec, its run at `grading`, and the grade of that SHA."""
@@ -5423,6 +5579,7 @@ def _story_merge_world(
         seed_staging=seed_staging,
         plan=plan,
         records_wrapper=records_wrapper,
+        config=config,
     )
     _story_head(world, tmp_path)
     pushed = {} if spec is None else {MERGE_SPEC: spec}
@@ -6221,23 +6378,96 @@ def test_should_refuse_cf401_when_the_users_answer_on_the_silver_pr_is_a_no(tmp_
     assert _story_merge_events(world) == ([], [])
 
 
-def test_should_merge_gold_and_read_no_decision_when_a_stray_silver_decision_names_it(tmp_path, monkeypatch):
+def test_should_merge_gold_when_a_stray_approval_names_it(tmp_path):
     # Arrange
     world = _story_merge_world(tmp_path)
     _seed_decision(world.records, subject="silver-pr", sha=world.head)
-    reads = []
-    monkeypatch.setattr(
-        execute_request_usecase,
-        "approves_silver",
-        lambda records, pr, sha: reads.append((pr, sha)) or None,
-    )
 
     # Act
     world.target.execute(_merge_request(world.head))
 
     # Assert
-    assert reads == []
     assert len(_events(world.github, "merge")) == 1
+
+
+def test_should_merge_silver_without_a_decision_when_the_factory_approves_silver(tmp_path):
+    # Arrange
+    world = _silver_merge_world(tmp_path, config=FakeConfig(silver_approver="factory"))
+
+    # Act
+    world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert len(_events(world.github, "merge")) == 1
+
+
+@pytest.mark.parametrize(("approves", "merges"), [(None, 0), (False, 0), (True, 1)])
+def test_should_merge_gold_only_after_the_users_yes_when_the_user_approves_gold(tmp_path, approves, merges):
+    # Arrange
+    world = _story_merge_world(tmp_path, config=FakeConfig(gold_approver="user"))
+    if approves is not None:
+        _seed_decision(world.records, subject="silver-pr", sha=world.head, approves=approves)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert len(_events(world.github, "merge")) == merges
+    assert result.to_data().get("code") == (None if merges else "CF401")
+
+
+def test_should_finish_a_started_merge_when_the_user_took_the_approval_back(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path, state="merging", config=FakeConfig(gold_approver="user"))
+
+    # Act
+    world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert len(_events(world.github, "merge")) == 1
+
+
+def test_should_refuse_the_merge_when_the_user_said_no_and_the_factory_approves_silver(tmp_path):
+    # Arrange
+    world = _silver_merge_world(tmp_path, config=FakeConfig(silver_approver="factory"))
+    _seed_decision(world.records, subject="silver-pr", sha=world.head, approves=False)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF401"
+    assert _story_merge_events(world) == ([], [])
+
+
+def test_should_merge_on_the_same_request_when_the_user_approved_after_the_refusal(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path, config=FakeConfig(gold_approver="user"))
+    refused = world.target.execute(_merge_request(world.head))
+    _seed_decision(world.records, subject="silver-pr", sha=world.head)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert refused.to_data()["code"] == "CF401"
+    assert "code" not in result.to_data()
+    assert len(_events(world.github, "merge")) == 1
+
+
+@pytest.mark.parametrize("approver", ["factory", "user"])
+def test_should_never_merge_bronze_whoever_approves(tmp_path, approver):
+    # Arrange
+    config = FakeConfig(gold_approver=approver, silver_approver=approver)
+    world = _story_merge_world(tmp_path, config=config, grade="bronze")
+    _seed_decision(world.records, subject="silver-pr", sha=world.head)
+
+    # Act
+    result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["code"] == "CF401"
+    assert _story_merge_events(world) == ([], [])
 
 
 def test_should_merge_the_parked_silver_pr_when_five_review_cycles_were_spent(tmp_path):
@@ -7011,6 +7241,23 @@ def test_should_grade_a_setup_pr_against_main_when_main_is_ahead_of_staging(tmp_
     grade = _grades(world)[-1]
     assert grade.fields["grade"] == "gold"
     assert grade.fields["failed_checks"] == []
+
+
+def test_should_ask_nothing_on_a_gold_setup_pr_when_the_user_approves_gold(tmp_path):
+    # Arrange
+    world = _world(tmp_path, config=FakeConfig(gold_approver="user"))
+    head = _story_head(world, tmp_path, start="main")
+    world.github.state = replace(world.github.state, base_branch="main", head_branch="setup/ci-workflow")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+    world.github.checks = GREEN_CHECKS
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    assert (_grades(world)[-1].fields["grade"], world.github.posted) == ("gold", [])
 
 
 def test_should_grade_a_setup_pr_against_the_configured_branch_when_main_branch_is_set(tmp_path):

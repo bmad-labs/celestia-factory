@@ -38,6 +38,8 @@ OPTIONAL_DEFAULTS = {
     "login_timeout_min": 10,
     "open_browser": True,
     "director_merges_proposals": False,
+    "gold_approver": "factory",
+    "silver_approver": "user",
     "allow_main_merge": False,
     "allow_production_deploy": False,
     "layout": {

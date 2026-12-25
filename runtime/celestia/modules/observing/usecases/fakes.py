@@ -53,7 +53,11 @@ class FakeConfig:
         error: FactoryError | None = None,
         login: str = "octocat",
         director_merges: bool = False,
+        gold_approver: str = "factory",
+        silver_approver: str = "user",
     ) -> None:
+        self.gold_approver = gold_approver
+        self.silver_approver = silver_approver
         self.director_merges = director_merges
         self.term_set = term_set
         self.error = error
@@ -65,7 +69,10 @@ class FakeConfig:
         return SimpleNamespace(
             term_set=self.term_set,
             factory=SimpleNamespace(
-                user_github_login=self.login, director_merges_proposals=self.director_merges
+                user_github_login=self.login,
+                director_merges_proposals=self.director_merges,
+                gold_approver=self.gold_approver,
+                silver_approver=self.silver_approver,
             ),
         )
 

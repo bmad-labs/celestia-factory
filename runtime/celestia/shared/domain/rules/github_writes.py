@@ -21,6 +21,8 @@ from celestia.shared.domain.constants.branches import (
 from celestia.shared.domain.constants.labels import MANUAL_LABEL
 from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.session import Session
+from celestia.shared.domain.enums.escalation_kind import EscalationKind
+from celestia.shared.domain.enums.escalation_status import EscalationStatus
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.escalation import RUNNER
 from celestia.shared.domain.rules.role_title import ROLE_TITLES
@@ -169,7 +171,7 @@ def question_waits(
     """Whether a question on the PR still waits for the User; None when nobody asked one there.
 
     The User's word ends the wait, as in `ask_once`. An Escalation that ended waits for nobody, even when
-    the User never wrote.
+    the User never wrote. Only the default of an approval question changes nothing: the PR still waits.
     """
     comments = github.issue_comments(number)
     asked = _question_comments(comments, github.bot_login())
@@ -178,7 +180,13 @@ def question_waits(
     ended = {
         outside_action_key("comment", f"pr-{number}", escalation.request_id)
         for escalation in escalations
-        if escalation.on_pr and escalation.pr == number and not escalation.is_open
+        if escalation.on_pr
+        and escalation.pr == number
+        and not escalation.is_open
+        and not (
+            escalation.status is EscalationStatus.DEFAULT_USED
+            and escalation.escalation_kind == EscalationKind.SILVER_REVIEW
+        )
     }
     # An edited comment keeps the keys of the questions it replaced; the last key is the one it shows.
     live = [comment for comment in asked if _question_keys(comment)[-1] not in ended]

@@ -6,9 +6,10 @@ generated). It follows the canon's run-state table and the sequences in [`../07-
 | Lane | Steps | Detail |
 | --- | --- | --- |
 | 1 · Build | Claim → Dispatch → Build → Build result → Validate | [`01-claim-and-build`](../07-sequences/01-claim-and-build.puml), [`02-validate-and-review`](../07-sequences/02-validate-and-review.puml) |
-| 2 · Review and merge (right to left) | Review → Grade → User review (Silver only) → Merge → Merged | [`02-validate-and-review`](../07-sequences/02-validate-and-review.puml), [`03-grade-and-merge`](../07-sequences/03-grade-and-merge.puml) |
+| 2 · Review and merge (right to left) | Review → Grade → User review (when that grade waits for the User) → Merge → Merged | [`02-validate-and-review`](../07-sequences/02-validate-and-review.puml), [`03-grade-and-merge`](../07-sequences/03-grade-and-merge.puml) |
 
-A Gold PR skips "User review" and goes from Grade straight to Merge.
+By default a Gold PR skips "User review" and goes from Grade straight to Merge. `gold_approver` and `silver_approver`
+set which grades wait for the User.
 
 The Release report waits for the unit's feature and fix Stories only. The runner rings the DM when every one
 of them is `done` on `staging`, even while a setup Story of that unit is still open, and the notice names each

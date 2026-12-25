@@ -1,6 +1,7 @@
-"""FR-33, FR-12: the words of a Silver question, so the User can judge the pull request in 30 seconds.
+"""FR-33, FR-12: the words of an approval question, so the User can judge the pull request in 30 seconds.
 
-A Silver grade asks the User; the ask says why, names every risk with the path a reader opens, and each path's
+A Silver grade asks the User unless `silver_approver` is `factory`, and a Gold grade when `gold_approver` is
+`user`; the ask says why, names every risk with the path a reader opens, and each path's
 changed lines quoted once from the graded diff. It does not name the grade, which the PR shows as a label.
 """
 
@@ -67,6 +68,19 @@ RECOMMENDATIONS = {
 ESCALATION_HEADING = (
     "All automatic checks passed and the reviewer approved the code, but the change touches something that only "
     "you can approve.\n\nThese are the changes to look at, with the code and what to check:"
+)
+
+NO_RISK_CONTEXT = (
+    "All automatic checks passed, the reviewer approved the code, and nothing in it needs a special look. Your "
+    "settings say that you approve such a change before the merge."
+)
+RECOMMENDATION = (
+    "The automatic checks passed and the reviewer approved the code. Send reply 1 if you want each change above, "
+    "and reply 2 if one of them is wrong."
+)
+NO_RISK_RECOMMENDATION = (
+    "The automatic checks passed and the reviewer approved the code. Send reply 1 if you want this change, "
+    "and reply 2 if you want it to be different."
 )
 
 
@@ -150,8 +164,10 @@ def escalation_context(flags: Sequence[RiskFlag], quotes: Mapping[str, str]) -> 
 
     A block holds its path's numbered flags, its code once, then each distinct recommendation under the
     numbers it covers. The recommendation sits after the code, because a generic sentence at the end is
-    what J24 found unusable.
+    what J24 found unusable. A Gold grade has no flag, so its context says that nothing needs a special look.
     """
+    if not flags:
+        return NO_RISK_CONTEXT
     lines = [ESCALATION_HEADING]
     kept: list[str] = []
     kept_flags = 0

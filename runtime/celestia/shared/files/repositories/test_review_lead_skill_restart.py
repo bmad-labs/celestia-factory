@@ -26,7 +26,7 @@ def _prose(text: str) -> str:
     [
         "**PRs in review with their cycle counts**",
         "**Open threads and disagreements**",
-        "**Silver PRs waiting for the User**",
+        "**PRs waiting for the User's approval**",
         "**Findings that keep coming back**",
         "**Agreed readings of unclear Blueprint sections**",
         "**Risks**",

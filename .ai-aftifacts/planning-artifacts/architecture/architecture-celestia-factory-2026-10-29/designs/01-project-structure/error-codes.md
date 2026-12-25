@@ -32,7 +32,7 @@ A message is one sentence an Agent can act on: what was wrong, and what to do ne
 | refused | CF302 | `STATE_MOVE_INVALID` | This state change is not allowed from the current state | `celestia run set`, `celestia help-request *`, `celestia escalation open`, runner |
 | refused | CF303 | `NOT_OWNER` | Another Agent owns this record or state | every write |
 | refused | CF304 | `REVIEW_NOT_READY` | CI and the App Validator have not passed at this SHA | `celestia run set reviewing`, `celestia review verdict`, `grade` |
-| refused | CF401 | `GRADE_BLOCKS_MERGE` | The PR is not Gold, or Silver with a User approval, or a Plan PR with a Decision Record, at this SHA | `merge` |
+| refused | CF401 | `GRADE_BLOCKS_MERGE` | The PR is Bronze, or its grade waits for the User (`gold_approver`, `silver_approver`) and no Decision Record approves it, or a Plan PR has no Decision Record, at this SHA | `merge` |
 | refused | CF402 | `STALE_BASE` | `staging` moved since the grade, or since a Plan PR's branch point; rebase, then validate, review and grade again, or record the User's answer again at the new head | `merge` |
 | refused | CF403 | `SHA_NOT_GRADED` | This SHA has no grade; request `grade` first | `merge` |
 | refused | CF404 | `DONE_DIFF_INVALID` | The `done` commit changes more than status lines | `merge` |

@@ -462,7 +462,7 @@ The paths in this table are the `[layout]` defaults; the folders and file names 
   - The Delivery Manager decides. It calls `celestia request` with `merge`, `grade`, `sync-staging`, `lab-create` or `lab-destroy`. The runner checks every precondition itself, and executes or refuses with a reason. A Lab is destroyed only when it has no active or parked Story.
   - Grades are computed only from results keyed by SHA: CI checks (tests and Quality Contract, AD-18), App Validator results, and the Review Lead verdict. The runner never executes product code.
   - Merge (R23):
-    1. Preconditions: Gold, or Silver with a User approval, at the graded SHA. The newest `silver-pr` Decision Record at that PR and SHA decides, and one with `approves: false` approves nothing.
+    1. Preconditions: Gold or Silver at the graded SHA, and the approval that `gold_approver` or `silver_approver` (AD-22) asks for. `factory`: the Review Lead verdict in the grade is enough. `user`: the newest `silver-pr` Decision Record at that PR and SHA decides, for both grades, and one with `approves: false` approves nothing. Such a "no" also stops the merge when the key is `factory`. The runner reads the key at the grade and again at the merge. When a changed key makes an open question needless, the GitHub watch closes it and tells the Delivery Manager.
     2. The runner pushes the status-only `done` commit with the gate identity.
     3. It checks that the diff from the graded SHA to the new head changes only the allowed status lines (AD-6).
     4. It posts the check run `factory/graded` on that new head SHA, then merges at once with the plain merge API, as a squash whose subject starts with the Factory Story id.
@@ -574,6 +574,7 @@ The paths in this table are the `[layout]` defaults; the folders and file names 
     - the bot and gate app ids;
     - `app_start_command`, `app_env_keys`, `claude_code_version`;
     - `director_merges_proposals` (`false` by default, AD-9);
+    - `gold_approver` (`factory` by default) and `silver_approver` (`user` by default): who approves the merge of a Story PR of that grade (AD-16);
     - `allow_main_merge` and `allow_production_deploy` (both `false` by default), `deploy_mode` (`workflow` or `local`), and `deploy_command` or `deploy_workflow` (all AD-24, post-MVP).
   - The Factory refuses to start while a required key is empty, or while `claude --version` differs from the pin.
   - **Claude Code version** (R18). The Factory owns its own install per version, `~/.celestia/tools/claude/<version>/`, apart from the User's. Every `--settings` file sets `env.DISABLE_UPDATES=1`. An upgrade is a Proposal PR that changes the pin. The runner runs the upgrade smoke test (R18, R61) before it restarts any Agent on the new version. A rollback points the pin back at the old folder.
@@ -591,7 +592,7 @@ The paths in this table are the `[layout]` defaults; the folders and file names 
 
 | PR kind | Author Role | Writable globs in its worktree | Pushed by | Target | Merged by |
 | --- | --- | --- | --- | --- | --- |
-| Story | Dev Agent | everything except Protected globs and other Ticket Tree files; its own Story spec file; the technical design files that the Story's `touches` name | bot | `staging` | gate, by grade; a changed design file always needs the User (Silver) |
+| Story | Dev Agent | everything except Protected globs and other Ticket Tree files; its own Story spec file; the technical design files that the Story's `touches` name | bot | `staging` | gate, by grade; a changed design file is Silver, and `silver_approver` says who approves it |
 | Plan | PO Agent | `.ai-aftifacts/planning-artifacts/epics.md`, `.ai-aftifacts/specs/**`, `.ai-aftifacts/implementation-artifacts/{sprint-status.yaml,epic-*-context.md,factory-plan.yaml}` | bot | `staging` | gate, with a Decision Record for that PR and head SHA (AD-16); Review Lead verdict for in-Epic changes from Epic 5 |
 | Retro | Delivery Manager | `.ai-aftifacts/implementation-artifacts/epic-*-retro-*.md`, `.ai-aftifacts/specs/*/RETROSPECTIVE.md`, `.ai-aftifacts/implementation-artifacts/sprint-status.yaml` | bot | `staging` | gate, after Review Lead verdict; one at a time with Plan PRs |
 | Blueprint Change | PO Agent (scope) or Architect Agent (design) | Blueprint globs; PO holdout drafts go to `holdouts/` (write only, the PO cannot read them back) | bot | `main` | gate for a design-only change, after a Review Lead verdict (AD-16); else the User |

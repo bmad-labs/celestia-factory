@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -400,6 +401,98 @@ def test_should_close_the_silver_escalation_when_its_pr_merged(tmp_path):
     # Assert
     [closed] = _closed_records(records)
     assert closed.fields["outcome"] == "PR 51 merged at 3f9a1c2b7d4e"
+
+
+HEAD = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+
+
+def _approval_question(
+    tmp_path, grade: str, *, decided=None, base: str = "staging", head: str = HEAD, run="parked", wrote=False
+):
+    """An open PR of one graded Story whose approval question waits on the PR itself."""
+    records = _records(tmp_path)
+    links = {"pr": 51, "sha": HEAD, "story_id": "5-8"}
+    _seed_escalation(records, 51, "runner:grade-escalation:51:3f9a1c2b7d4e", "runner", "silver-review", links)
+    fields = {"story_id": "5-8", "pr": 51, "sha": HEAD, "base_sha": "0" * 40, "grade": grade}
+    fields |= {"failed_checks": [], "risk_flags": []}
+    records.append(
+        "runs/5-8/grades.jsonl", Record.create("runner", "grade.pr", "runner:grade:51", fields, OPENED)
+    )
+    moved = {"story_id": "5-8", "from": "grading", "to": run, "lab_id": "lab-1", "sha": HEAD}
+    moved |= {"pr": 51, "lab_loop": 0, "review_cycle": 0}
+    records.append(
+        "runs/5-8/state.jsonl", Record.create("runner", "run.state-changed", "dm:run:5-8:park", moved, OPENED)
+    )
+    if decided is not None:
+        answer = {"subject": "silver-pr", "pr": 51, "sha": HEAD, "approves": decided, "question": "Merge?"}
+        answer |= {"user_words": "2", "where": "https://github.com/acme/shop/pull/51", "work_unit": "epic-5"}
+        answer |= {"copy_url": "https://github.com/acme/shop/pull/51#issuecomment-2002"}
+        records.append(
+            "decisions.jsonl",
+            Record.create("delivery-manager", "decision.recorded", "dm:decision:51", answer, ANSWER),
+        )
+    comments = {51: [_comment(1, body="Wait, I want to look at it.")]} if wrote else {}
+    state = replace(_pr(51), base_branch=base, head_sha=head)
+    return records, FakeGitHub(pr_states={51: state}, comments=comments)
+
+
+@pytest.mark.parametrize(("grade", "key"), [("silver", "silver_approver"), ("gold", "gold_approver")])
+def test_should_end_the_question_and_tell_the_dm_once_when_the_factory_approves_the_grade(
+    tmp_path, grade, key
+):
+    # Arrange
+    records, github = _approval_question(tmp_path, grade)
+    woken = []
+    target = _target(records, github, config=FakeConfig(**{key: "factory"}), woken=woken)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    [closed] = _closed_records(records)
+    [item] = records.records(inbox_log("delivery-manager"))
+    assert closed.fields["outcome"] == "the settings need no approval of the User any more"
+    assert (item.fields["item"], "ask for its merge" in item.fields["summary"]) == ("notice", True)
+    assert [command for command, _ in woken] == [WakeAgentCommand("delivery-manager", "notice")]
+    assert github.closed == []
+
+
+@pytest.mark.parametrize(
+    ("grade", "config", "changes"),
+    [
+        ("silver", {}, {}),
+        ("gold", {"gold_approver": "user", "silver_approver": "factory"}, {}),
+        ("silver", {"silver_approver": "factory"}, {"decided": True}),
+        ("silver", {"silver_approver": "factory"}, {"decided": False}),
+        ("silver", {"silver_approver": "factory"}, {"wrote": True}),
+        ("silver", {"silver_approver": "factory"}, {"base": "main"}),
+    ],
+)
+def test_should_keep_the_question_when_the_user_still_decides(tmp_path, grade, config, changes):
+    # Arrange
+    records, github = _approval_question(tmp_path, grade, **changes)
+    target = _target(records, github, config=FakeConfig(**config))
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert _closed_records(records) == []
+
+
+@pytest.mark.parametrize("changes", [{"head": "9" * 40}, {"run": "claimed"}])
+def test_should_end_the_question_without_a_merge_notice_when_the_story_does_not_wait(tmp_path, changes):
+    # Arrange
+    records, github = _approval_question(tmp_path, "silver", **changes)
+    target = _target(records, github, config=FakeConfig(silver_approver="factory"))
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert len(_closed_records(records)) == 1
+    assert records.records(inbox_log("delivery-manager")) == []
 
 
 def test_should_stop_watching_when_the_user_closes_the_issue(tmp_path):
@@ -1171,7 +1264,7 @@ def test_should_write_one_user_review_item_and_wake_the_dm_when_the_user_reviews
             "item": "user-review",
             "ref": _pull_url(),
             "summary": (
-                "The User's review PRR_kwDOA on Silver PR #52 is APPROVED. Read that review, then "
+                "The User's review PRR_kwDOA on PR #52 is APPROVED. Read that review, then "
                 "record the decision."
             ),
         }
@@ -1195,7 +1288,7 @@ def test_should_write_one_user_review_item_when_the_user_comments_on_a_waiting_s
     [item] = records.records(inbox_log(OPENER))
     assert item.fields["ref"] == _silver_comment().url
     assert item.fields["summary"] == (
-        "The User commented on Silver PR #52. Read the comment, then record the decision."
+        "The User commented on PR #52. Read the comment, then record the decision."
     )
     assert woken == [(WakeAgentCommand("delivery-manager", "user-review"), 1)]
 
@@ -1267,6 +1360,23 @@ def test_should_watch_no_pr_when_its_grade_is_gold(tmp_path):
 
     # Assert
     assert (github.reviewed, records.records(inbox_log(OPENER))) == ([], [])
+
+
+def test_should_send_the_review_to_the_dm_when_a_gold_pr_waits_for_the_user(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records, grade="gold")
+    links = {"pr": SILVER_PR, "sha": SILVER_SHA, "story_id": SILVER_STORY}
+    key = f"runner:grade-escalation:{SILVER_PR}:{SILVER_SHA[:12]}"
+    _seed_escalation(records, SILVER_PR, key, "runner", "silver-review", links)
+    github = FakeGitHub(reviews={SILVER_PR: (_review(),)}, pr_states={SILVER_PR: _pr(SILVER_PR)})
+    target = _target(records, github, config=FakeConfig(gold_approver="user"))
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert [item.fields["item"] for item in records.records(inbox_log("delivery-manager"))] == ["user-review"]
 
 
 def test_should_watch_no_pr_when_the_run_is_claimed_again(tmp_path):
@@ -1810,7 +1920,7 @@ def test_should_write_no_second_item_when_the_old_node_id_key_already_names_the_
             "to": "delivery-manager",
             "item": "user-review",
             "ref": _pull_url(),
-            "summary": "The User's review PRR_kwDOA on Silver PR #52 is APPROVED.",
+            "summary": "The User's review PRR_kwDOA on PR #52 is APPROVED.",
         },
         OPENED,
     )

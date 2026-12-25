@@ -14,7 +14,7 @@ from celestia.modules.delivery.usecases import execute_request_usecase
 from celestia.shared.files.repositories.po_skill_section import section
 
 DM_SKILL = Path(__file__).resolve().parents[5] / "skills" / "factory-delivery-manager" / "SKILL.md"
-SECTION = "## Merge a Gold PR"
+SECTION = "## Merge a graded PR"
 GRADE = "## Grade the PR"
 WAIT = "## Wait for the User's review"
 RESCUE = "## Rescue a reviewed PR"
@@ -28,7 +28,7 @@ def _prose(text: str) -> str:
 @pytest.mark.parametrize(
     "wording",
     [
-        "`gold` grade",
+        "`gold` or a `silver` grade that does not wait for the User",
         "`celestia request`",
         "`action: merge`",
         "`story_id`",
@@ -77,7 +77,7 @@ def test_should_point_the_gold_bullet_at_the_merge_section_when_the_dm_reads_the
     grade = _prose(section(GRADE, DM_SKILL))
 
     # Act
-    answer = "`## Merge a Gold PR`" in grade
+    answer = "`## Merge a graded PR`" in grade
 
     # Assert
     assert answer is True

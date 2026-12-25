@@ -225,10 +225,14 @@ results and the verdict at that SHA, then writes one `grade.pr` and the run stat
 Read the grade with `celestia records tail --record grades --story-id <story_id> --n 1`. It holds
 `grade`, `failed_checks` and `risk_flags`, and every flag names its `path`.
 
-- `gold`: the PR is safe to merge alone. No fix list and no reply. See `## Merge a Gold PR`.
-- `silver`: the PR waits for the User. The runner opens one `silver-review` Escalation as one comment on
-  the PR. It names every `risk_flags` entry with its path and quotes the code each flag is about from the
-  graded diff. Park the Story, then follow `## Wait for the User's review`.
+- `gold`: no risk was found. `silver`: the PR is ready, and `risk_flags` names what to look at. The User's
+  settings `gold_approver` and `silver_approver` say who approves each of the two. By default the Factory
+  approves `gold` and the User approves `silver`. The outcome of your `grade` request says which it is:
+  - It ends with "it waits for the approval of the User": the PR waits for the User. The runner opened one
+    `silver-review` Escalation as one comment on the PR. It names every `risk_flags` entry with its path and
+    quotes its code; a `gold` PR has none. Park the Story, then follow `## Wait for the User's review`.
+  - It ends with "the User did not approve it": follow the User's answer in `## Wait for the User's review`.
+  - Neither: the PR is safe to merge alone. No fix list and no reply. See `## Merge a graded PR`.
 - `bronze`: the PR goes back to the Lab. Write one fix list with `celestia handover write` `--scope story`
   `--story-id <story_id>` that names `failed_checks` and every flag, then claim the Story with
   `celestia run set` `to: claimed` `--lab-id <lab_id>` `--pr <pr>`. That claim spends one Review Cycle.
@@ -237,21 +241,24 @@ The runner shows the last grade as a label on the PR: `gold`, `silver` or `bronz
 yourself.
 
 A grade is a fact at a SHA and is never rewritten. A second `grade` at the same SHA answers the stored
-`grade.pr` and writes nothing.
+`grade.pr` and writes no second one.
 
-## Merge a Gold PR
+## Merge a graded PR
 
-Merge only a `gold` grade, at the SHA you asked about. Ask the runner: `celestia request` with
-`action: merge`, the `story_id`, the `pr`, the `sha` the grade names, and `request_id`
-`delivery-manager:request:merge:<pr>:<sha12>`.
+Merge only a `gold` or a `silver` grade that does not wait for the User, or that the User approved, at the SHA
+you asked about. Ask the runner: `celestia request` with `action: merge`, the `story_id`, the `pr`, the `sha`
+the grade names, and `request_id` `delivery-manager:request:merge:<pr>:<sha12>`.
 
 Read the answer in the inbox item. The runner pushes one commit that moves the spec's `status:` line and,
 in the project flow, the Story's `$CELESTIA_FILE_SPRINT_STATUS` line to `done`, posts `factory/graded` on the new
 head, and squash-merges into `staging`.
 
 - `CF403`: no grade names this SHA, or the grade names another one. Ask for a grade at the head.
-- `CF401`: the grade at this SHA does not allow a merge. Ask for a grade at the head, then read the new
-  grade in `## Grade the PR`.
+- `CF401`: the grade is `bronze`, or this grade waits for the User and no record approves it. Read the message.
+  When the PR holds no question to the User, ask for a `grade` at the same SHA with the `request_id`
+  `delivery-manager:request:grade:<pr>:<sha12>:ask:<n>`, where `<n>` is 1 and goes up by one for each
+  such request at this SHA: the runner then asks the User. When it holds one, follow
+  `## Wait for the User's review`.
 - `CF402`: `staging` moved, or the PR head moved. Write in the Story's Handover Note that `staging` moved,
   then run `celestia run set` with `to: claimed`. The Dev Agent merges the commit of that claim into the
   Story branch. That claim spends no Review Cycle, and the new PR head needs a new grade.
@@ -267,7 +274,7 @@ SHA are in.
 
 ## Wait for the User's review
 
-A Silver PR waits for the User. The runner opened one `silver-review` Escalation as one comment on the PR,
+A PR whose grade the User approves waits for the User. The runner opened one `silver-review` Escalation as one comment on the PR,
 with every `risk_flags` entry and the code each flag is about. A new grade at a new SHA edits that comment
 while the User has not answered. Ask nothing more yourself. Park the Story and keep the Lab working:
 
@@ -280,7 +287,7 @@ its `ref` is the PR link. Then act on them:
 
 - **The User approves.** Record the answer at once: one `celestia decision record` with `subject`
   `silver-pr`, `approves: true`, the `pr`, the graded `sha` and the `where` link to the review or the
-  comment. Then ask for the merge as in `## Merge a Gold PR`: one `celestia request` with `action: merge`,
+  comment. Then ask for the merge as in `## Merge a graded PR`: one `celestia request` with `action: merge`,
   the `story_id`, the `pr` and the graded `sha`. The runner merges from `parked`, and that merge spends no
   Review Cycle.
 - **The User wants changes.** Record the answer the same way, with `approves: false`. Write one fix list
@@ -295,7 +302,11 @@ its `ref` is the PR link. Then act on them:
   `<pr>`, no `in_reply_to`, and one `request_id` for the first exchange and a new one for each later
   exchange.
 
-Never merge a Silver PR on a review alone. Only a Decision Record with `subject` `silver-pr` and
+A `notice` that says a PR needs no approval of the User any more means the User changed the settings. The
+runner closed the question. Ask for the merge of the parked Story as in `## Merge a graded PR`, unless the
+User wrote on the PR that it must wait or change.
+
+Never merge a PR that waits for the User on a review alone. Only a Decision Record with `subject` `silver-pr` and
 `approves: true` at the graded `sha` approves it. The newest record counts, and a missing one answers
 `CF401` and names the record.
 

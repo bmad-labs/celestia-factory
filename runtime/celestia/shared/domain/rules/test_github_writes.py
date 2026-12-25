@@ -30,6 +30,7 @@ from celestia.shared.domain.types.main_branch import MainBranch
 
 STORY_WORKTREE = Path("/home/work/lab-1/story-1-2")
 PO_WORKTREE = Path("/home/work/po")
+NOON = datetime(2026, 11, 2, 12, 0, tzinfo=UTC)
 
 
 def test_should_put_the_header_first_the_text_then_the_marker_when_an_agent_body_is_composed():
@@ -560,6 +561,24 @@ def test_should_say_whether_the_question_on_the_pr_still_waits_for_the_user(even
 
     # Act
     answer = target(github, 42, "octocat", escalations)
+
+    # Assert
+    assert answer is waits
+
+
+@pytest.mark.parametrize(("kind", "waits"), [("silver-review", True), ("decision", False)])
+def test_should_keep_waiting_only_for_an_approval_when_the_default_was_used(kind, waits):
+    # Arrange
+    github = QuestionGitHub()
+    _ask(github, "May we?", "dm:q:1")
+    escalation = _open_escalation("dm:q:1", "delivery-manager")
+    used = replace(
+        escalation, escalation_kind=kind, default_used=closed_record(escalation, "runner", "x", "d", NOON)
+    )
+    target = question_waits
+
+    # Act
+    answer = target(github, 42, "octocat", (used,))
 
     # Assert
     assert answer is waits

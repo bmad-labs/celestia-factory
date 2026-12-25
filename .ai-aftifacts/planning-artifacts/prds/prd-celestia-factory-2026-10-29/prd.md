@@ -72,7 +72,7 @@ The goal is not speed for its own sake. The goal is a product that matches the B
 - **Holdout Scenario** — A check the User writes (the PO Agent may draft some for the User to approve). The App Validator runs it; the Review Lead sees only the results; the Dev Agent never sees it.
 - **Staging Branch** — The branch where approved PRs merge. Never `main`; a Release reaches `main` only as FR-38 says.
 - **Readiness Grade** — Bronze, Silver or Gold for the repo: how ready it is for the Factory to work alone. Re-graded after every merge to the Staging Branch; a drop adds fix Stories (FR-32).
-- **PR Grade** — Bronze, Silver or Gold for one PR, given before merge: Gold merges automatically, Silver waits for the User's review, Bronze goes back to the Lab (FR-33).
+- **PR Grade** — Bronze, Silver or Gold for one PR, given before merge: by default Gold merges automatically and Silver waits for the User's review; Bronze goes back to the Lab (FR-33).
 - **Channel** — A file in `.factory/` that holds one conversation between Agents (e.g. `general`, `dev-to-validator`). It lists its member Agents and whether it is public (any Agent can join) or private (members only).
 - **Diary** — An Agent's own folder: a dated journal, decisions with reasons, and lessons learned.
 - **Agent Memory** — The short, lasting notes an Agent loads at the start of every session (lessons, working preferences). Kept in its Diary folder.
@@ -277,21 +277,22 @@ If a PR is not approved after five Review Cycles, the Delivery Manager raises a 
 - The Escalation shows what was tried and where the Review Lead and Lab disagree, in plain words.
 
 #### FR-12: Merge to Staging Branch only
-A PR merges into the Staging Branch only through its PR Grade (FR-33): a Gold PR merges automatically; a Silver PR merges after the User approves it.
+A PR merges into the Staging Branch only through its PR Grade (FR-33): by default a Gold PR merges automatically, and a Silver PR merges after the User approves it. The User sets for each of the two grades who approves (FR-33).
 - Only the reviewed version of the PR merges; any later change needs a new review. The one exception is the status-only `done` commit (FR-30).
 - No Agent can push to or merge into `main`. By default, the User moves a tested Release from the Staging Branch to `main` by hand. FR-38 lets the User turn on a Factory merge to `main`.
 
 #### FR-33: PR Grade before merge
 After the Review Lead review, and before any merge, the Factory gives each PR a PR Grade. The PR Grade decides who merges it.
-- **Gold — merges automatically.** All of: CI green; the App Validator passed every acceptance criterion and Holdout Scenario; the Review Lead approved with no open findings; no risk flag. PR size and the number of Review Cycles used are not risk flags.
-- **Silver — the User reviews before merge.** Every Gold check passes, but at least one risk flag is raised:
+- **Gold — merges automatically by default.** All of: CI green; the App Validator passed every acceptance criterion and Holdout Scenario; the Review Lead approved with no open findings; no risk flag. PR size and the number of Review Cycles used are not risk flags.
+- **Silver — by default the User reviews before merge.** Every Gold check passes, but at least one risk flag is raised:
   - it touches an area the User lists as "always review" in the Blueprint (for example auth, payments, data migration). Default: none;
   - it adds a dependency the Blueprint does not plan, or makes an incompatible (major-version) upgrade;
   - it makes a breaking or unsafe change to a database schema or a public API (removes or renames something, or changes existing data);
   - it weakens or removes an existing test, or loosens a check in the Quality Contract (NFR-5).
 - **Not risk flags (still Gold):** a compatible dependency upgrade; adding a dependency the Blueprint plans; a minor, safe schema or API change (additive and backward-compatible, no data loss).
 - **Bronze — not mergeable.** Any check fails. The PR goes back to the Lab; this counts as a Review Cycle (FR-11).
-- For a Silver PR, the Delivery Manager asks the User for a review on the PR. The request is one comment on that PR (FR-17) and follows FR-20: what to check, why, and the code each risk flag is about, quoted inline. The User approves (the PR merges) or comments (handled like Review Lead comments, FR-10).
+- The User sets who approves: `gold_approver` (default `factory`) and `silver_approver` (default `user`) in `factory.toml`. With `user`, a PR of that grade waits for the User. With `factory`, it merges after the Review Lead's approval, and the User gets no question. There is no setting for Bronze. A Setup PR does not follow the settings: only the User merges it.
+- For a PR that waits for the User, the Factory asks the User for a review on the PR. The request is one comment on that PR (FR-17) and follows FR-20: what to check, why, and the code each risk flag is about, quoted inline. The User approves (the PR merges) or comments (handled like Review Lead comments, FR-10).
 - The PR shows its last grade as one label: `gold`, `silver` or `bronze`.
 - The checks and risk flags are written as yes/no rules, so the same PR always gets the same grade.
 

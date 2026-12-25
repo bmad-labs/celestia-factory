@@ -97,6 +97,18 @@ def approves_silver(records: Iterable[Record], pr: int, sha: str) -> Record | No
     )
 
 
+def refuses_silver(records: Iterable[Record], pr: int, sha: str) -> bool:
+    """Whether the User's newest answer about merging that PR at that graded SHA is not an approval."""
+    answered = [
+        record
+        for record in records
+        if record.kind == DECISION
+        and record.fields.get("subject") == SILVER_SUBJECT
+        and (record.fields.get("pr"), record.fields.get("sha")) == (pr, sha)
+    ]
+    return bool(answered) and _approval(answered) is None
+
+
 def _approval(answers: Iterable[Record]) -> Record | None:
     """The newest of these answers when it approves, else None: a later "no" takes an earlier "yes" back.
 

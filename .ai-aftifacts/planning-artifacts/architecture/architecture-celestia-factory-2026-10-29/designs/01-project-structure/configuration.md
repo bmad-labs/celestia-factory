@@ -12,7 +12,7 @@ key refuses the start with `CF604`; a wrong value, an unknown key or a missing P
 | `budget_usd_per_day` | number | — (required) | Daily list-price USD budget; claims stop at 90 %, steps stop at 100 % (NFR-3, AD-13). A higher value counts at once, a lower one on the next day |
 | `max_labs` | integer | `5` | Upper bound of Labs at once (FR-7). v1 runs 1–2 until the first Feature passes |
 | `active_term_set` | string | `teyvat` | Display names and the Lab naming prompt (FR-37) |
-| `always_review` | list of globs | `[]` | Silver risk flag areas (FR-33) |
+| `always_review` | list of globs | `[]` | Silver risk flag areas (FR-33). They wait for the User while `silver_approver` is `user` |
 | `user_priorities_path` | path | — (required) | The User Priorities file every Agent reads (FR-28) |
 | `user_github_login` | string | — (required) | Assignee of Escalations and Release reports (FR-17) |
 | `open_iterm_on_start` | boolean | `true` | `celestia start` opens the iTerm2 view, one tab per Agent (D26) |
@@ -30,6 +30,8 @@ key refuses the start with `CF604`; a wrong value, an unknown key or a missing P
 | `open_browser` | boolean | `true` | `celestia login` opens the printed authorize URL in the User's browser; `false` leaves it for the User, as on a VM or container host; `celestia login --clipboard` opens the URL once through the same `start` call and never opens it again; when `open_browser` is `false` or the open fails, `--clipboard` prints `Sign in at <url>` before waiting (FR-39) |
 | `[layout]` | table | today's BMAD layout, below | The product layout (AD-6, AD-9, AD-10): see the next table. A file without the table behaves as before |
 | `director_merges_proposals` | boolean | `false` | `true` lets the runner merge a Proposal or a design-only Blueprint Change that touches no User-only path, after a Review Lead `approve` (AD-9, AD-16). `false` leaves every one to the User. The key is in `config/`, so only the User changes it |
+| `gold_approver` | `factory` or `user` | `factory` | Who approves the merge of a Gold Story PR (FR-33, AD-16). `user`: the PR waits for one question to the User. Read at the grade and at the merge |
+| `silver_approver` | `factory` or `user` | `user` | The same for a Silver Story PR. `factory`: it merges after the Review Lead's `approve`, also when it changes an `always_review` path or a technical design file. A Setup PR follows neither key |
 | `allow_main_merge`, `allow_production_deploy` | boolean | `false` | [POST-MVP] AD-24 switches; the MVP refuses `true` |
 | `deploy_mode`, `deploy_command`, `deploy_workflow` | string | — | [POST-MVP] AD-24 |
 

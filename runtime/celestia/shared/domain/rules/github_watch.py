@@ -42,10 +42,8 @@ CUT_MARKER = "…"
 # A Plan PR is the PO's: its comment answers a question only the PO asked (AD-16, FR-5).
 PLAN_REPLY_HINT = "The User replied on Plan PR #{pr}. Read the comment, then record the decision."
 # A waiting Silver PR is the DM's: the User's review or comment is the answer the grade asked for (FR-33).
-REVIEW_HINT = (
-    "The User's review {review} on Silver PR #{pr} is {state}. Read that review, then record the decision."
-)
-SILVER_COMMENT_HINT = "The User commented on Silver PR #{pr}. Read the comment, then record the decision."
+REVIEW_HINT = "The User's review {review} on PR #{pr} is {state}. Read that review, then record the decision."
+SILVER_COMMENT_HINT = "The User commented on PR #{pr}. Read the comment, then record the decision."
 PO = "po"
 DM = "delivery-manager"
 # `_common.schema.json#/$defs/sha`: a commit id the `main` cursor accepts.
