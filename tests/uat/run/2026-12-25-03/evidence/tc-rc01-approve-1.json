@@ -1,0 +1,1 @@
+{"status": "refused", "code": "CF415", "message": "PR 51 has 2 open review comment(s): 3001, 3002. In https://github.com/acme/uat37/pull/51#discussion_r3001 the last word is from lab-1-dev. The Agent that owns the PR answers each one, and the Review Lead settles it with `celestia comment` `resolves`"}

@@ -2,7 +2,7 @@
 title: 'Each review comment gets an answer and is resolved'
 type: 'feature'
 created: '2026-12-25'
-status: 'in-review'
+status: 'done'
 baseline_commit: '126f8a85'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -100,6 +100,6 @@ context: []
 ## Verification
 
 **Commands:**
-- The four commands of `AGENTS.md` and the design checks
+- The four commands of `AGENTS.md` and the design checks: all pass (2026-12-25).
 
-**UAT:** `TC-rc-01`, see its status line.
+**UAT:** `TC-rc-01` PASS, run `tests/uat/run/2026-12-25-04/`.

@@ -96,4 +96,4 @@ context: []
 **Commands:**
 - The four commands of `AGENTS.md` and the design checks: all pass (2026-12-25).
 
-**UAT:** `TC-ap-01`, see its status line.
+**UAT:** `TC-ap-01` PASS, run `tests/uat/run/2026-12-25-03/`.

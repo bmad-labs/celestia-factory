@@ -3,7 +3,7 @@
 Proves Story 10.3 (`epics.md`, FR-10, AD-16, D33): the owner of the PR answers each finding in its place, the Review
 Lead settles it with `resolves`, and until then the approval, the grade and the merge are refused `CF415`.
 
-**Status**: NOT RUN
+**Status**: PASS 2026-12-25 (VM, run `tests/uat/run/2026-12-25-04/`)
 
 **Host / environment**: the VM `factory-lab`, the shared harness `$PROJECT_ROOT/tests/uat/harness/story-3-7/` and its
 scratch home `/tmp/cfuat-37/home`. The stand-in GitHub keeps the review threads, the comments and their state.
@@ -60,6 +60,8 @@ PY
 ```bash
 export RUN_DIR
 . "$PROJECT_ROOT/tests/uat/harness/story-3-7/env.sh"; E="$RUN_DIR/evidence"
+RECORDS=/tmp/cfuat-37/scratch-silver/.ai-aftifacts/implementation-artifacts; mkdir -p "$RECORDS"
+printf -- "---\ntitle: 'Closing time'\nstatus: 'in-review'\n---\n\n## Tasks\n" > "$RECORDS/spec-5-8-silver.md"
 SHA=$(. "$E/tc-rc01-ready.sh" 'OPEN = False')
 echo "$SHA" > "$E/tc-rc01-sha.txt"
 for ID in $(awk '{print $1}' "$E/tc-rc01-ids.txt"); do
