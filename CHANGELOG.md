@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.2](https://github.com/bmad-labs/celestia-factory/compare/v0.10.1...v0.10.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* keep late hook reports, and keep a graded Story valid when only the Factory changes ([#38](https://github.com/bmad-labs/celestia-factory/issues/38)) ([9f8bbef](https://github.com/bmad-labs/celestia-factory/commit/9f8bbef278e74fa3b7e0e11b66e1f5b98a54f19b))
+
 ## [0.10.1](https://github.com/bmad-labs/celestia-factory/compare/v0.10.0...v0.10.1) (2026-12-25)
 
 
