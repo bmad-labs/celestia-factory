@@ -110,6 +110,8 @@ class CompactSessionUseCase:
         now = self._clock.now()
         state = self._states.read(entry.session_id)
         if state is None:
+            # A new session: a problem about the Agent's earlier session has no step left that ends it.
+            self._clear_problem(entry)
             state = CompactionState(
                 session_id=entry.session_id,
                 phase=CompactionPhase.NORMAL,

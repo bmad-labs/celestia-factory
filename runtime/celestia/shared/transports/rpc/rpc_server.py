@@ -4,7 +4,7 @@ import fcntl
 import json
 import logging
 import os
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import Executor
 from datetime import timedelta
 from pathlib import Path
@@ -32,7 +32,22 @@ LOCAL_PEERPID = 0x002
 MAX_REQUEST_BYTES = 1024 * 1024
 
 type RpcHandler = Callable[[Caller, dict[str, Any]], Response]
-type BindCaller = Callable[[int], Caller | None]
+type ProcessChain = Callable[[int], Sequence[int]]
+type BindCaller = Callable[[Sequence[int]], Caller | None]
+
+# The hook leaves after `HOOK_ANSWER_TIMEOUT`, and the worker can be busy for longer. Nobody sends these
+# reports again, so the runner keeps one whose hook left. `hook.turn-check` is not here: it asks a question,
+# and a late answer reaches nobody.
+REPORT_METHODS = frozenset(
+    {
+        "hook.session-start",
+        "hook.pre-compact",
+        "hook.message-sent",
+        "hook.alert",
+        "hook.stop",
+        "hook.stop-failure",
+    }
+)
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +62,8 @@ class RpcServer:
     The event loop only reads and writes sockets. Binding the caller and running the handler happen on
     `executor`, the runner's one worker thread, so the stores are only ever used from that thread.
     A method in `read_only_methods` reads files only; it runs on the loop's default executor, so the
-    User's status never waits behind a long timer entry. An exclusive `flock` on `lock_path`, held
+    User's status never waits behind a long timer entry. The process chain of a `REPORT_METHODS` call is
+    read before the call waits for the worker: a hook that left has no chain any more. An exclusive `flock` on `lock_path`, held
     while the server runs, keeps a second runner from taking the socket.
     """
 
@@ -63,6 +79,8 @@ class RpcServer:
         answer_timeout: timedelta = RUNNER_ANSWER_TIMEOUT,
         on_outcome: Callable[[Caller, str], None] | None = None,
         layout: ProductLayout = DEFAULT_LAYOUT,
+        *,
+        process_chain: ProcessChain,
     ) -> None:
         self._socket_path = socket_path
         self._holdouts = layout.holdouts_folder
@@ -71,6 +89,7 @@ class RpcServer:
         self._lock: int | None = None
         self._methods = methods
         self._bind_caller = bind_caller
+        self._process_chain = process_chain
         self._executor = executor
         self._answer_timeout = answer_timeout
         self._on_outcome = on_outcome
@@ -147,20 +166,37 @@ class RpcServer:
         method = request["method"]
         handler = self._methods.get(method)
         executor = None if method in self._read_only_methods else self._executor
-        response = await asyncio.get_running_loop().run_in_executor(
-            executor, self._dispatch, handler, method, request.get("params", {}), peer_pid
+        loop = asyncio.get_running_loop()
+        chain = None
+        if method in REPORT_METHODS:
+            chain = await loop.run_in_executor(None, self._early_chain, peer_pid)
+        response = await loop.run_in_executor(
+            executor, self._dispatch, handler, method, request.get("params", {}), peer_pid, chain
         )
         if response is None:
             # A method the contract does not name: a protocol fault.
             return _error(request["id"], METHOD_NOT_FOUND, f"Method not found: {method}")
         return {"jsonrpc": "2.0", "id": request["id"], "result": response.to_dict()}
 
+    def _early_chain(self, peer_pid: int) -> Sequence[int] | None:
+        """The caller's process chain while it still waits; None on a fault, so the worker reads it again."""
+        try:
+            return self._process_chain(peer_pid)
+        except FactoryError as error:
+            logger.warning("the process chain of a hook did not read: %s", error.message)
+            return None
+
     def _dispatch(
-        self, handler: RpcHandler | None, method: str, params: dict[str, Any], peer_pid: int
+        self,
+        handler: RpcHandler | None,
+        method: str,
+        params: dict[str, Any],
+        peer_pid: int,
+        chain: Sequence[int] | None,
     ) -> Response | None:
         """The answer to one call; None when `method` is not a method the contract names."""
         try:
-            caller = self._bind_caller(peer_pid)
+            caller = self._bind_caller(self._process_chain(peer_pid) if chain is None else chain)
             refusal = _refusal(caller, method)
             if refusal is not None:
                 return Response.failure(refusal)

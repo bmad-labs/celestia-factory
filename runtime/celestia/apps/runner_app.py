@@ -10,7 +10,7 @@ import shutil
 import signal
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -960,8 +960,8 @@ def build_runner(
     # `control.auth` and `control.login` share the one pending login of this runner (FR-39, AD-25).
     auth = AuthController(login)
 
-    def bind(peer_pid: int) -> Caller:
-        return bind_caller(outside.process_tree.ancestors(peer_pid), registry.sessions())
+    def bind(chain: Sequence[int]) -> Caller | None:
+        return bind_caller(chain, registry.sessions())
 
     server = RpcServer(
         socket,
@@ -987,6 +987,7 @@ def build_runner(
         control_module.READ_ONLY_METHODS,
         on_outcome=sessions_controller.note_outcome,
         layout=layout,
+        process_chain=outside.process_tree.ancestors,
     )
     intervals = {
         "tick": RUNNER_TICK_INTERVAL,

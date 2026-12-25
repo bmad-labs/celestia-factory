@@ -32,7 +32,15 @@ METHODS = {"control.auth": _answer, "control.login": _answer}
 def serving(bind_caller):
     loop = asyncio.new_event_loop()
     executor = ThreadPoolExecutor(max_workers=1)
-    target = RpcServer(SOCKET, METHODS, bind_caller, executor, LOCK, JsonschemaValidator())
+    target = RpcServer(
+        SOCKET,
+        METHODS,
+        bind_caller,
+        executor,
+        LOCK,
+        JsonschemaValidator(),
+        process_chain=lambda peer_pid: [peer_pid],
+    )
     thread = threading.Thread(target=loop.run_forever, daemon=True)
     thread.start()
     asyncio.run_coroutine_threadsafe(target.start(), loop).result(5)
@@ -46,12 +54,12 @@ def serving(bind_caller):
         executor.shutdown()
 
 
-def _user(peer_pid):
+def _user(chain):
     return Caller()
 
 
-def _agent(peer_pid):
-    return AGENT if peer_pid == os.getpid() else Caller()
+def _agent(chain):
+    return AGENT if os.getpid() in chain else Caller()
 
 
 def test_should_let_the_user_read_the_login_and_start_one(tmp_path, monkeypatch):
