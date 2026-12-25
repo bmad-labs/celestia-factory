@@ -141,18 +141,20 @@ class SumMetersUseCase:
         return MeterResponse(spent_usd, str(guard), noticed, resumed)
 
     def _line(self, stored: Budget | None, today: str) -> float | None:
-        """Today's budget: the one copied at day start, else `budget_usd_per_day` from the config.
+        """Today's budget: the one copied at day start, or `budget_usd_per_day` when the User raised it.
 
-        A config that does not load writes no `budget.json`: the runner already reports it as a health
-        problem, and a line of 0 would refuse every claim for a reason the User cannot see.
+        A raise counts at once, because the User answers a stopped day with it; a lower value waits for the
+        next day. A config that does not load on a new day writes no `budget.json`: the runner already
+        reports it as a health problem, and a line of 0 would refuse every claim for a reason the User
+        cannot see.
         """
-        if stored is not None and stored.day == today:
-            return stored.budget_usd
+        copied = stored.budget_usd if stored is not None and stored.day == today else None
         try:
-            return float(self._config.load().factory.budget_usd_per_day)
+            configured = float(self._config.load().factory.budget_usd_per_day)
         except (FactoryError, OSError, ValueError) as error:
-            logger.warning("the daily budget did not read; no meter pass this tick: %r", error)
-            return None
+            logger.warning("the daily budget did not read: %r", error)
+            return copied
+        return configured if copied is None else max(copied, configured)
 
     def _stored(self) -> Budget | None:
         try:

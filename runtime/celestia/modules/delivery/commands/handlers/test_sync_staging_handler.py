@@ -2780,3 +2780,61 @@ def test_should_not_take_a_merged_pr_into_staging_for_a_setup_story(tmp_path):
     assert not [
         record for record in records.records("runs/4-2/state.jsonl") if record.fields.get("to") == "merged"
     ]
+
+
+FEATURE_PLAN = SETUP_PLAN.replace("kind: setup", "kind: feature")
+
+
+@pytest.mark.parametrize(("state", "status"), [("merged", "done"), ("parked", "in-review")])
+def test_should_write_the_done_only_for_a_merged_run_when_the_user_merged_a_story_pr_by_hand(
+    tmp_path, state, status
+):
+    # Arrange: the spec on `staging` still says `in-review`, because the hand merge carried no `done`.
+    origin, first = _setup_origin(
+        tmp_path, plan=FEATURE_PLAN, spec_status="in-review", sprint_text=_sprint("in-review")
+    )
+    records = FakeRecords()
+    _seed_setup_run(records, first, state=state)
+    target = _sync_with_records(tmp_path, origin, first, records)
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert f"status: {status}" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)
+    assert f"4-2-set-the-stack-commands: {status}" in run_git("show", f"staging:{SETUP_SPRINT}", cwd=origin)
+
+
+def test_should_write_one_done_commit_when_the_sync_after_a_hand_merge_runs_twice(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(tmp_path, plan=FEATURE_PLAN, spec_status="in-review")
+    records = FakeRecords()
+    _seed_setup_run(records, first, state="merged")
+    target = _sync_with_records(tmp_path, origin, first, records)
+
+    # Act
+    target.execute(SyncStagingCommand())
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert run_git("log", "--format=%s", "staging", cwd=origin).splitlines().count("4-2: done") == 1
+
+
+class _UnreadableRuns(FakeRecords):
+    def records(self, path):
+        if path.startswith("runs/"):
+            raise OSError("the run does not read")
+        return super().records(path)
+
+
+def test_should_still_merge_main_when_the_run_of_one_story_does_not_read(tmp_path):
+    # Arrange
+    origin, first = _setup_origin(tmp_path, plan=FEATURE_PLAN, spec_status="in-review")
+    target = _sync_with_records(tmp_path, origin, first, _UnreadableRuns())
+
+    # Act
+    target.execute(SyncStagingCommand())
+
+    # Assert
+    assert run_git("show", "staging:config/stack.toml", cwd=origin) == "python\n"
+    assert "status: in-review" in run_git("show", f"staging:{SETUP_SPEC}", cwd=origin)

@@ -12,7 +12,7 @@ from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.story import Story
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
-from celestia.shared.domain.types.github_objects import PullRequest, PullRequestState
+from celestia.shared.domain.types.github_objects import IssueComment, PullRequest, PullRequestState
 from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -78,6 +78,7 @@ class FakeSetupGitHub:
         self.read: list[int] = []
         self.find_pr_calls = 0
         self.assign_failure: Exception | None = None
+        self.draft_failure: Exception | None = None
 
     def find_pr(self, branch: str) -> PullRequest | None:
         self.find_pr_calls += 1
@@ -101,11 +102,24 @@ class FakeSetupGitHub:
     def find_comment(self, number: int, key: str, review_thread: bool):
         return object() if any(key in body for body in self.bodies) else None
 
+    def issue_comments(self, number: int) -> tuple[IssueComment, ...]:
+        return tuple(IssueComment(1, "factory[bot]", NOW, PULL_URL, body) for body in self.bodies)
+
     def assign(self, number: int, login: str) -> None:
         if self.assign_failure is not None:
             raise self.assign_failure
         self.calls.append("assign")
         self.assigned.append((number, login))
+
+    def draft_pr(self, number: int) -> None:
+        if self.draft_failure is not None:
+            raise self.draft_failure
+        self.calls.append("draft")
+        self.is_draft = True
+
+    def ready_pr(self, number: int) -> None:
+        self.calls.append("ready")
+        self.is_draft = False
 
     def comment(self, number: int, body: str):
         self.calls.append("comment")
@@ -215,7 +229,7 @@ def test_should_assign_the_user_and_comment_once_when_setup_readme_passed_at_424
     assert github.calls == ["assign", "comment"]
 
 
-@pytest.mark.parametrize("state", ["parked", "reviewing", "claimed"])
+@pytest.mark.parametrize("state", ["parked", "reviewing"])
 def test_should_announce_when_the_dm_moved_the_run_after_the_validation_passed(state):
     # Arrange: the Delivery Manager moves a validated setup Story before the next tick (R1-15-1).
     github = FakeSetupGitHub()
@@ -431,3 +445,133 @@ def test_should_skip_the_story_when_the_lab_holds_no_validator():
 
     # Assert
     assert github.calls == []
+
+
+@pytest.mark.parametrize("state", ["claimed", "building"])
+def test_should_hold_the_pr_as_a_draft_when_a_dev_repairs_the_story(state):
+    # Arrange
+    github = FakeSetupGitHub()
+    target = _target(runs=_validated_run(extra=[_move(state)]), github=github)
+
+    # Act
+    target.execute_loop()
+    target.execute_loop()
+
+    # Assert
+    [body] = github.bodies
+    visible, _, _ = body.partition("<details>")
+    assert "Please do not merge this pull request yet." in visible
+    assert machine_words(body) == []
+    assert f"key=setup-sent-back:{STORY}:{SHA}" in body
+    assert (github.calls, github.assigned) == (["comment", "draft"], [])
+
+
+def test_should_say_it_once_and_draft_again_when_the_first_draft_failed():
+    # Arrange
+    github = FakeSetupGitHub()
+    github.draft_failure = FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "GitHub is down")
+    target = _target(runs=_validated_run(extra=[_move("claimed")]), github=github)
+    target.execute_loop()
+    github.draft_failure = None
+
+    # Act
+    target.execute_loop()
+
+    # Assert
+    assert github.calls == ["comment", "draft"]
+
+
+def test_should_lift_its_own_draft_and_announce_when_the_repaired_head_passed():
+    # Arrange: the comment names the version that was sent back; the run is validated at a new one.
+    github = FakeSetupGitHub(is_draft=True)
+    github.post_marker(f"setup-sent-back:{STORY}:{BASELINE}")
+    target = _target(github=github)
+
+    # Act
+    target.execute_loop()
+
+    # Assert
+    assert github.calls == ["ready", "assign", "comment"]
+    assert "This pull request is ready. Please merge it." in github.bodies[-1]
+
+
+def test_should_leave_the_draft_alone_when_the_user_made_it():
+    # Arrange
+    github = FakeSetupGitHub(is_draft=True)
+    target = _target(github=github)
+
+    # Act
+    target.execute_loop()
+
+    # Assert
+    assert (github.calls, github.is_draft) == ([], True)
+
+
+def test_should_keep_the_hold_when_the_story_was_parked_after_it_was_sent_back():
+    # Arrange: every result at the old version passed, but a repair began and no new version was validated.
+    github = FakeSetupGitHub()
+    moves = _validated_run(extra=[_move("claimed")])
+    target = _target(runs=moves, github=github)
+    target.execute_loop()
+    target._records.paths[RUN_LOG].append(_move("parked"))
+
+    # Act
+    target.execute_loop()
+
+    # Assert
+    assert (github.calls, github.is_draft) == (["comment", "draft"], True)
+
+
+def test_should_hold_the_pr_when_the_dev_already_pushed_a_repair():
+    # Arrange
+    github = FakeSetupGitHub(head="9" * 40)
+    target = _target(runs=_validated_run(extra=[_move("building")]), github=github)
+
+    # Act
+    target.execute_loop()
+
+    # Assert
+    assert github.calls == ["comment", "draft"]
+
+
+def test_should_say_the_newest_state_when_one_version_is_sent_back_twice():
+    # Arrange
+    github = FakeSetupGitHub()
+    target = _target(github=github)
+    target.execute_loop()
+
+    # Act: sent back, validated again at the same version, and sent back again.
+    for move in (_move("claimed"), _move("validating", SHA), _move("claimed")):
+        target._records.paths[RUN_LOG].append(move)
+        target.execute_loop()
+
+    # Assert
+    announce, hold = ["assign", "comment"], ["comment", "draft"]
+    assert github.calls == [*announce, *hold, "ready", *announce, *hold]
+    assert "Please do not merge this pull request yet." in github.bodies[-1]
+
+
+def test_should_write_nothing_when_the_user_already_holds_the_sent_back_pr_as_a_draft():
+    # Arrange
+    github = FakeSetupGitHub(is_draft=True)
+    target = _target(runs=_validated_run(extra=[_move("claimed")]), github=github)
+
+    # Act
+    target.execute_loop()
+
+    # Assert
+    assert github.calls == []
+
+
+def test_should_leave_the_users_draft_alone_when_an_earlier_hold_was_already_lifted():
+    # Arrange: the runner held an older version and announced this one; then the User made the draft.
+    github = FakeSetupGitHub(is_draft=True)
+    github.post_marker(f"setup-sent-back:{STORY}:{BASELINE}")
+    github.post_marker(f"setup-ready:{STORY}:{SHA}")
+    target = _target(github=github)
+
+    # Act
+    target.execute_loop()
+
+    # Assert
+    assert (github.calls, github.is_draft) == ([], True)

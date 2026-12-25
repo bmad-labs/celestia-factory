@@ -7,7 +7,8 @@
       "user_words": "yes",
       "where": "https://github.com/tannt/shop/pull/43#pullrequestreview-3001",
       "pr": 43,
-      "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d"
+      "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d",
+      "approves": true
     },
     "response": {
       "status": "ok",

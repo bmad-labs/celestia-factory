@@ -22,6 +22,7 @@ class RecordDecisionRequest:
     pr: int | None = None
     sha: str | None = None
     work_unit: str | None = None
+    approves: bool | None = None
     post_on: str | None = None
 
     @classmethod
@@ -39,6 +40,7 @@ class RecordDecisionRequest:
             pr=params.get("pr"),
             sha=params.get("sha"),
             work_unit=params.get("work_unit"),
+            approves=params.get("approves"),
             post_on=params.get("post_on"),
         )
 
@@ -49,4 +51,5 @@ class RecordDecisionRequest:
             "pr": self.pr,
             "sha": self.sha,
             "work_unit": self.work_unit,
+            "approves": self.approves,
         }

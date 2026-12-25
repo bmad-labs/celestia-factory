@@ -389,6 +389,10 @@ class GitHubGhApi:
         """`gh pr ready`: a draft PR is marked ready before its merge, since GitHub refuses a draft."""
         self._call(["pr", "ready", str(number)], None, write=True)
 
+    def draft_pr(self, number: int) -> None:
+        """`gh pr ready --undo`: a PR that is a draft already stays one, so a retry is safe."""
+        self._call(["pr", "ready", str(number), "--undo"], None, write=True)
+
     def assign(self, number: int, login: str) -> None:
         """`gh pr edit --add-assignee`: adding the same assignee twice is harmless, so a retry is safe."""
         self._call(["pr", "edit", str(number), "--add-assignee", login], None, write=True)

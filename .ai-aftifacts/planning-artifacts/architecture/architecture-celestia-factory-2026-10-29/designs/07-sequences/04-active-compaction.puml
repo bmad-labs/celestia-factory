@@ -59,7 +59,7 @@ TICK -> CS : run (checkpoint seen, session idle again)
 activate CS $UC
 CS -> MSG : "/compact Keep the current task … checkpoint 0199a6f0-0800-…"
 activate MSG $EXT
-MSG --> CS : sent (socket; gated send-keys if no compaction starts in 30 s, R83)
+MSG --> CS : typed (gated send-keys; a refused line is typed again after 3 min)
 deactivate MSG
 CS -> MET : phase compact-sent
 deactivate CS

@@ -8,7 +8,6 @@ from celestia.modules.sessions.models.requests.compact_session_request import Co
 from celestia.modules.sessions.models.responses.tick_response import TickResponse
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.clock_api import ClockApi
-from celestia.shared.domain.apis.messaging_api import MessagingApi
 from celestia.shared.domain.apis.tmux_api import TmuxApi
 from celestia.shared.domain.constants.timings import (
     COMPACT_REPORT_WAIT,
@@ -39,7 +38,6 @@ from celestia.shared.domain.rules.doorbell import (
 from celestia.shared.domain.rules.prompt_draft import prompt_has_draft
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.send_keys_gate import may_type_keys
-from celestia.shared.domain.rules.session_message import user_turn_line
 from celestia.shared.domain.rules.wake_policy import may_wake
 from celestia.utils.factory_error import FactoryError
 
@@ -58,8 +56,8 @@ class CompactSessionUseCase:
     The step lives in `meter/<session_id>.state.json`, so a runner restart re-reads it and the tick sees
     the same step again. Every wait is awake time (`ClockApi.awake_since`), so a Mac sleep never expires
     a checkpoint wait or the restore window. The doorbell and the restore message ride the wake path
-    (`WakeAgentCommand` with its own body); `/compact` goes through the messaging socket and then the
-    gated `send-keys`, as `compaction.md` says.
+    (`WakeAgentCommand` with its own body). `/compact` is typed through the gated `send-keys`: a line on
+    the messaging socket reaches the model as text, and Claude Code never runs it as a command.
     """
 
     def __init__(
@@ -71,7 +69,6 @@ class CompactSessionUseCase:
         snapshots: SnapshotRepository,
         health: HealthProblemRepository,
         bus: CommandBus,
-        messaging: MessagingApi,
         tmux: TmuxApi,
         clock: ClockApi,
     ) -> None:
@@ -82,7 +79,6 @@ class CompactSessionUseCase:
         self._snapshots = snapshots
         self._health = health
         self._bus = bus
-        self._messaging = messaging
         self._tmux = tmux
         self._clock = clock
         # Pacing of one step, per session id. A restart loses it and repeats a send once; the step itself,
@@ -216,8 +212,7 @@ class CompactSessionUseCase:
         share: float | None,
         now: datetime,
     ) -> CompactionState:
-        """Step 2: `/compact <focus note>` through the socket, then the 30 s fallback types it."""
-        self._send_socket(entry, compaction.focus_note(checkpoint.id))
+        """Step 2: type `/compact <focus note>`; a line the gate refuses is typed on a later tick."""
         self._keys_at.pop(entry.session_id, None)
         self._entered_at.pop(entry.session_id, None)
         self._entered.pop(entry.session_id, None)
@@ -226,6 +221,7 @@ class CompactSessionUseCase:
         self._restore_at.pop(entry.session_id, None)
         self._restore_sends.pop(entry.session_id, None)
         self._clear_problem(entry)
+        self._type_note(entry, checkpoint.id, now)
         return replace(
             state,
             phase=CompactionPhase.COMPACT_SENT,
@@ -234,6 +230,11 @@ class CompactSessionUseCase:
             last_checkpoint_id=checkpoint.id,
             written_at=now,
         )
+
+    def _type_note(self, entry: Session, checkpoint_id: str, now: datetime) -> None:
+        if self._type_keys(entry, compaction.focus_note(checkpoint_id), now):
+            self._keys_at[entry.session_id] = now
+            self._entered_at[entry.session_id] = now
 
     def _await_checkpoint(
         self, entry: Session, state: CompactionState, profile: Profile, now: datetime
@@ -264,18 +265,16 @@ class CompactSessionUseCase:
         return state
 
     def _await_pre_compact(self, entry: Session, state: CompactionState, now: datetime) -> CompactionState:
-        """Step 2, second half: a socket line that started no compaction is typed once, then reported."""
+        """Step 2, second half: a line not typed yet is typed; one that started no compaction is reported."""
         if f"keys:{entry.session_id}" in self._reported:
-            return state
-        if self._clock.awake_since(state.written_at).total_seconds < COMPACT_REPORT_WAIT.total_seconds():
             return state
         typed_at = self._keys_at.get(entry.session_id)
         if typed_at is None:
-            if state.last_checkpoint_id is not None and self._type_keys(
-                entry, compaction.focus_note(state.last_checkpoint_id), now
-            ):
-                self._keys_at[entry.session_id] = now
-                self._entered_at[entry.session_id] = now
+            if self._clock.awake_since(state.written_at).total_seconds < COMPACT_REPORT_WAIT.total_seconds():
+                # After a runner restart the line can be typed already, and its compaction still runs.
+                return state
+            if state.last_checkpoint_id is not None and entry.status is SessionStatus.IDLE:
+                self._type_note(entry, state.last_checkpoint_id, now)
             return state
         if self._still_a_draft(entry, typed_at, now):
             return state
@@ -295,6 +294,8 @@ class CompactSessionUseCase:
         sends = self._restore_sends.get(entry.session_id, 0)
         sent_at = self._restore_at.get(entry.session_id)
         if sent_at is None:
+            # The compaction is done, so a report that it did not start is wrong now.
+            self._clear_problem(entry)
             if self._wake(entry, self._restore_body(entry, state)):
                 self._restore_sends[entry.session_id] = 1
                 self._restore_at[entry.session_id] = now
@@ -347,15 +348,6 @@ class CompactSessionUseCase:
             return False
         return presenter.step is not None
 
-    def _send_socket(self, entry: Session, text: str) -> None:
-        """One user turn on the session's inbox socket; a socket that refuses is logged and the keys follow."""
-        if not entry.messaging_socket:
-            return
-        try:
-            self._messaging.send_line(entry.messaging_socket, user_turn_line(text), entry.messaging_token)
-        except FactoryError as error:
-            logger.warning("%s: the inbox socket refused the line: %s", entry.agent_id, error.message)
-
     def _type_compact(self, entry: Session, text: str) -> None:
         """Type `/compact`, Tab (the command menu), the note, Enter.
 
@@ -388,8 +380,8 @@ class CompactSessionUseCase:
     def _still_a_draft(self, entry: Session, typed_at: datetime, now: datetime) -> bool:
         """Press Enter again when the typed `/compact` line is still sitting in the prompt.
 
-        A first Enter can land while the session is still settling the socket line, and then the text
-        stays a draft forever. Bounded: two more Enters, each after a short pause, and only while the
+        A first Enter can land while the session is still settling, and then the text stays a draft
+        forever. Bounded: two more Enters, each after a short pause, and only while the
         prompt still holds `/compact`; an empty prompt never gets one.
         """
         entered_at = self._entered_at.get(entry.session_id, typed_at)

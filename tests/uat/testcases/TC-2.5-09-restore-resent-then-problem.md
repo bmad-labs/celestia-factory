@@ -10,7 +10,7 @@ records one `compaction:<agent>` health problem and returns the step to `normal`
 `JsonRegistryRepository`, `JsonlRecordRepository`, `FileMeterRepository` and `JsonHealthProblemRepository`
 against the same scratch home, driven by `drive-restore.py`. Its clock is a stand-in the script moves 301 s
 at a time, so two five-minute windows pass in a second; its wake bus records the line instead of sending
-it, because the wake path itself is proven by TC-2.5-04 and TC-2.5-05 on the real runner. No Claude Code
+it, because the wake path itself is proven by TC-2.5-03 and TC-2.5-05 on the real runner. No Claude Code
 turn runs.
 
 ## Preconditions

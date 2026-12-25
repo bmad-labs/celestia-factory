@@ -1,0 +1,8 @@
+{
+  "session_id": "ec73a1e4-06d8-5779-b275-3429bd3373b1",
+  "context_pct": 85.0,
+  "phase": "compact-sent",
+  "checkpoint_due": false,
+  "written_at": "2026-12-25T02:16:17Z",
+  "last_checkpoint_id": "01a2aafc-0bd3-7417-8fe3-548d2d98c781"
+}

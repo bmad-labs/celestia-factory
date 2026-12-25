@@ -75,6 +75,7 @@ class WikiFileRepository:
         self._journal.note(str(relative))
         if path.exists():
             archived = self._archive_path(folder, page)
+            self._journal.note(archived.relative_to(self._factory_root).as_posix())
             replace_file(archived, path.read_bytes(), FILE_MODE)
             fsync_directory(archived.parent)
         replace_file(path, text.encode("utf-8"), FILE_MODE)

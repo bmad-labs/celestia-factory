@@ -118,6 +118,20 @@ def test_should_journal_every_path_when_the_page_the_log_and_the_index_are_writt
     assert journal.paths == [f"{FOLDER}/notes.md", f"{FOLDER}/log.md", f"{FOLDER}/index.md"]
 
 
+def test_should_journal_the_archived_version_when_a_page_is_replaced(tmp_path):
+    # Arrange
+    journal = FakeJournal()
+    target = _target(tmp_path, journal)
+    target.replace_page(FOLDER, "notes.md", "# Old\n")
+
+    # Act
+    target.replace_page(FOLDER, "notes.md", "# New\n")
+
+    # Assert
+    [archived] = (tmp_path / FOLDER / "archive").glob("notes.*.md")
+    assert archived.relative_to(tmp_path).as_posix() in journal.paths
+
+
 @pytest.mark.parametrize("page", ["../outside.md", "notes.txt"])
 def test_should_refuse_a_path_that_leaves_the_factory_folder_when_a_page_is_written(tmp_path, page):
     # Arrange

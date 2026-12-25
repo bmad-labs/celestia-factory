@@ -367,11 +367,23 @@ Commit your work first. Then install with `--force`, read `git diff`, and put ba
 release does not hold. Releases up to 0.7.0 kept no list of their files. An upgrade from one of them stops one
 time, and it can only say how many files differ from the new release.
 
+You can also push the new release while the Factory runs. Then do not add a new setting to `factory.toml` in the
+same push. The running version checks the new files first, and it refuses a setting that it does not know. Push
+the release alone, wait until these two commands print the same value, then push the setting:
+
+```sh
+cat ~/.celestia/<owner>-<name>/registry/runtime-good
+git fetch origin && git rev-parse "origin/$MAIN:.factory-runtime"
+```
+
+This can take more than an hour, because each Agent finishes its step before it restarts.
+
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | `CF615` on `npx celestia-factory install` | you changed Factory files, or the installed release is 0.7.0 or older | "Upgrade the Factory" above |
+| the health problem `CF608 factory.toml: ... was unexpected` after an upgrade | the running version does not know the new setting | remove the setting, push, then follow "Upgrade the Factory" above |
 | `CF607` on `npx celestia-factory install`, `claude ... missing` | the pinned Claude Code is not installed yet | step 5 |
 | `CF607` naming another tool | a tool is missing or too old | run the `Install:` line it prints |
 | `celestia: the origin remote is not github.com/<owner>/<name>` | no GitHub `origin`, or an SSH alias whose `HostName` is not `github.com` or `ssh.github.com` | step 2; check `ssh -G <alias> \| grep '^hostname '` |

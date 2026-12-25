@@ -29,7 +29,7 @@ from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.decision import DECISION, DECISIONS_LOG, PLAN_SUBJECTS
-from celestia.shared.domain.rules.escalation import escalations_from
+from celestia.shared.domain.rules.escalation import OWNER_ESCALATION_KEY, escalations_from
 from celestia.shared.domain.rules.health_digest import (
     DELIVERY_MANAGER,
     HEALTH_ITEM,
@@ -38,7 +38,7 @@ from celestia.shared.domain.rules.health_digest import (
     RUNNER,
     Problem,
 )
-from celestia.shared.domain.rules.inbox import ACKED, ITEM, NOTICE
+from celestia.shared.domain.rules.inbox import ACKED, ITEM, NOTICE, is_stale_shutdown
 from celestia.shared.domain.rules.lab_slot import closed_labs
 from celestia.shared.domain.rules.record_files import LAB_AGENT
 from celestia.shared.domain.types.health_problem import HealthProblem
@@ -182,7 +182,9 @@ def _item_rows(
 ) -> list[Obligation]:
     """One row per inbox item still waiting for its owner's outcome, keyed `item:<item id>`.
 
-    An Agent of a closed Lab has no session left to answer, so its items open no row.
+    An Agent of a closed Lab has no session left to answer, so its items open no row. A Lab Agent between
+    two sessions cannot answer either: its item opens a row again when its next session starts, and the
+    deadline counts from that start. A stop notice of an earlier session asks nothing of this one.
     """
     all_records = [record for records in records_by_log.values() for record in records]
     closed = closed_labs(records_by_log.get(LABS, ()))
@@ -190,6 +192,10 @@ def _item_rows(
     for path, records in records_by_log.items():
         owner = _agent_of(path, "inbox.jsonl")
         if owner is None or _lab_of(owner) in closed:
+            continue
+        session = next((entry for entry in sessions if entry.agent_id == owner), None)
+        in_lab = _lab_of(owner) is not None
+        if in_lab and session is None:
             continue
         acked = _acked(records)
         for item in records:
@@ -203,9 +209,13 @@ def _item_rows(
             opened_at = _moment(item.time)
             if opened_at is None:
                 continue
+            if session is not None and is_stale_shutdown(item, session.session_id, session.started_at):
+                continue
             if _item_settled(item, acked.get(item.id), to, all_records, sessions):
                 continue
-            deadline = opened_at + timedelta(minutes=settings.item_outcome_wait_min)
+            # `opened_at` stays: a later one would forget the rings whose request ids are already used.
+            readable_at = max(opened_at, session.started_at) if in_lab else opened_at
+            deadline = readable_at + timedelta(minutes=settings.item_outcome_wait_min)
             rows.append(
                 Obligation(
                     f"item:{item.id}",
@@ -216,6 +226,7 @@ def _item_rows(
                     settled_by=SETTLED_BY["item"],
                     summary=str(item.fields.get("summary") or ""),
                     item_kind=str(item.fields.get("item") or ""),
+                    readable_at=readable_at,
                 )
             )
     return rows
@@ -584,7 +595,7 @@ def _with_unsettled_turns(
     for row in rows:
         deadline = row.deadline
         for agent, at in turns:
-            if isinstance(agent, str) and at is not None and row.owner == agent and at > row.opened_at:
+            if isinstance(agent, str) and at is not None and row.owner == agent and at > row.clock_start:
                 deadline = at
         changed.append(replace(row, deadline=deadline) if deadline != row.deadline else row)
     return tuple(changed)
@@ -600,7 +611,9 @@ def overdue_rows(obligations: Iterable[Obligation], settings: TimeoutSettings, c
 
 
 def _overdue(row: Obligation, settings: TimeoutSettings, clock) -> bool:
-    return clock.awake_since(row.opened_at).total_seconds >= (row.deadline - row.opened_at).total_seconds()
+    return (
+        clock.awake_since(row.clock_start).total_seconds >= (row.deadline - row.clock_start).total_seconds()
+    )
 
 
 def _ring_spaced(rings: Sequence[Record], clock) -> bool:
@@ -679,7 +692,17 @@ def _idle(agent_id: str, sessions: tuple[Session, ...]) -> bool:
 
 
 def _open_escalation(escalations, story: str) -> bool:
-    return any(escalation.is_open and escalation.story_id == story for escalation in escalations)
+    """True when the User holds a question about the Story.
+
+    The sweep's own question about a late owner names the Story too, but it settles nothing: counted here,
+    it would hide the late row, close as caught up, and open again in the next loop.
+    """
+    return any(
+        escalation.is_open
+        and escalation.story_id == story
+        and not escalation.request_id.startswith(OWNER_ESCALATION_KEY)
+        for escalation in escalations
+    )
 
 
 def _moment(value: object) -> datetime | None:

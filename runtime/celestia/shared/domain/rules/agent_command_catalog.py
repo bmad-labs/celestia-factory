@@ -853,15 +853,20 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                           'pattern': '^(epic-[1-9][0-9]*|spec-[a-z0-9][a-z0-9-]*)$',
                                           'description': 'Work unit id: epic-<N> or spec-<slug> '
                                                          "(the Factory's Epic)"},
+                            'approves': {'type': 'boolean',
+                                         'description': 'True when the User approves; false when '
+                                                        'the User refuses, wants changes or '
+                                                        'answers something else. Required for '
+                                                        '`split`, `new-epic` and `silver-pr`'},
                             'post_on': {'type': 'string',
                                         'description': 'Issue or PR URL for the copy; default: the '
                                                        'Escalation issue or the PR'}},
              'required': ['request_id', 'subject', 'question', 'user_words', 'where'],
              'additionalProperties': False,
              'allOf': [{'if': {'properties': {'subject': {'const': 'silver-pr'}}},
-                        'then': {'required': ['pr', 'sha']}},
+                        'then': {'required': ['pr', 'sha', 'approves']}},
                        {'if': {'properties': {'subject': {'enum': ['split', 'new-epic']}}},
-                        'then': {'required': ['work_unit']}},
+                        'then': {'required': ['work_unit', 'approves']}},
                        {'if': {'properties': {'subject': {'const': 'escalation'}}},
                         'then': {'required': ['escalation_id']}}]}
         ),

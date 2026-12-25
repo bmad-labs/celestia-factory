@@ -120,7 +120,7 @@ Arrows are the only allowed dependencies. Actors reach the blackboard, GitHub wr
     - **Trigger**, per Role (Profile): the session's context reaches `active_compact_at` (a share of its `autocompact_window`), or it has been idle `active_compact_idle_min` minutes with at least `active_compact_idle_min_tokens` tokens (default 100K), before Claude Code's own idle compaction (about 54 minutes). The idle trigger fires only after new activity since the session's last compaction: a session that compacted, restored and then stayed quiet is not compacted again (User, 2026-10-30, D27).
     - **Safe point**: the session is `idle` (AD-12).
     - **Checkpoint**: the runner rings a checkpoint doorbell; the Agent writes `celestia handover write --scope checkpoint` (what it is doing, decisions in progress, next steps). The runner waits up to `checkpoint_wait_min` for that record. It never compacts without it.
-    - **Compact**: the runner sends `/compact <focus note>` to the session (inbox socket first, gated `send-keys` as fallback; R83). **Restore**: when the compaction is done (`SessionStart` with source `compact`), the runner sends a restore message through the wake path: read the checkpoint and the recent Diary, then continue. It sends the same message after an unplanned compaction.
+    - **Compact**: the runner types `/compact <focus note>` into the session through gated `send-keys`; a line on the inbox socket reaches the model as text, and Claude Code does not run it. **Restore**: when the compaction is done (`SessionStart` with source `compact`), the runner sends a restore message through the wake path: read the checkpoint and the recent Diary, then continue. It sends the same message after an unplanned compaction.
     - **Busy session**: past `late_checkpoint_at` of the window with no checkpoint, a `PostToolUse` hook adds a "checkpoint due" note after each tool call, so the Agent saves mid-turn.
     - **Backstop**: Claude Code's auto-compaction at the Profile window and its idle compaction stay on. A compaction the runner did not start is logged as unplanned for the daily review.
   - Sessions stay on until the Factory stops. Exceptions:
@@ -462,7 +462,7 @@ The paths in this table are the `[layout]` defaults; the folders and file names 
   - The Delivery Manager decides. It calls `celestia request` with `merge`, `grade`, `sync-staging`, `lab-create` or `lab-destroy`. The runner checks every precondition itself, and executes or refuses with a reason. A Lab is destroyed only when it has no active or parked Story.
   - Grades are computed only from results keyed by SHA: CI checks (tests and Quality Contract, AD-18), App Validator results, and the Review Lead verdict. The runner never executes product code.
   - Merge (R23):
-    1. Preconditions: Gold, or Silver with a User approval, at the graded SHA.
+    1. Preconditions: Gold, or Silver with a User approval, at the graded SHA. The newest `silver-pr` Decision Record at that PR and SHA decides, and one with `approves: false` approves nothing.
     2. The runner pushes the status-only `done` commit with the gate identity.
     3. It checks that the diff from the graded SHA to the new head changes only the allowed status lines (AD-6).
     4. It posts the check run `factory/graded` on that new head SHA, then merges at once with the plain merge API, as a squash whose subject starts with the Factory Story id.
@@ -473,7 +473,8 @@ The paths in this table are the `[layout]` defaults; the folders and file names 
     1. The PR is open, its base is `staging`, its head branch is `plan/<slug>`, and its head SHA is
        the request's `sha`. Else `CF101`, and the message names the branch and the base.
     2. A `decision.recorded` exists with `pr` = this PR, `sha` = that head SHA, `subject` = `split`
-       or `new-epic`, and `work_unit` = the request's `work_unit`. This record replaces the grade.
+       or `new-epic`, and `work_unit` = the request's `work_unit`. The newest such record decides, and
+       one with `approves: false` approves nothing. This record replaces the grade.
        In Epic 3 it also replaces the Review Lead verdict; Epic 5 adds the verdict for in-Epic
        changes. Else `CF401`.
     3. `staging_move_harmless` passes. Else `CF402`.

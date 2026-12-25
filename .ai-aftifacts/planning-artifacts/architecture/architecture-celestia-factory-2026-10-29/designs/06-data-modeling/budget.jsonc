@@ -3,7 +3,7 @@
 // `archive/budget/` keeps one version per change. Readers: claim check (can_claim), status, daily review, merge (cost.summary overhead).
 {
   "day": "2026-11-02",                              // local date; resets at local midnight
-  "budget_usd": 80,                                 // factory.toml budget_usd_per_day, copied at day start
+  "budget_usd": 80,                                 // factory.toml budget_usd_per_day, copied at day start; a raise counts at once
   "spent_usd": 31.4,                                // sum of meter readings today, list-price USD
   "by_role": { "dev": 9.1, "validator": 4.2, "review-lead": 7.7, "delivery-manager": 3.9, "po": 2.5, "architect": 0.8, "operations-director": 3.2 },
   "history": {                                      // one entry per local day, 31 kept, today included: the day's spend per Role

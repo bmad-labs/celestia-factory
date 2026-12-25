@@ -11,6 +11,7 @@ from celestia.modules.clocks.models.requests.sweep_obligations_request import (
 )
 from celestia.modules.clocks.models.responses.clock_response import ClockResponse
 from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
+from celestia.modules.help.usecases.close_escalation_usecase import CloseEscalationUseCase
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.clock_api import ClockApi
@@ -64,6 +65,11 @@ ESCALATIONS = "escalations.jsonl"
 OBLIGATIONS = "obligations.jsonl"
 # The key Story 9.28 writes when the Factory is logged out; read here, never written.
 LOGIN_KEY = "claude-login:"
+# What the User reads on the issue when the late Agent caught up before the User answered.
+CAUGHT_UP = (
+    "You do not need to answer this question any more. The Agent did the work, or its session ended. The "
+    "Factory goes on and closes this issue. If the work is late again, the Factory asks you again."
+)
 CHANNEL = "channel"
 CHANNEL_MESSAGE = "channel.message"
 SETTLES = {
@@ -89,6 +95,7 @@ class _State:
     deaf: frozenset[str]
     login: frozenset[str]
     markers: Mapping[str, HealthProblem]
+    health_unreadable: bool
     sessions: tuple[Session, ...]
     escalations: tuple[Escalation, ...]
     closed_at: Mapping[str, str]
@@ -102,8 +109,8 @@ class SweepObligationsUseCase:
     A ring writes one `notice` item and one `obligation.overdue` record, then wakes the owner. At the cap
     one health record follows, and the digest routes the problem to the Delivery Manager, or to the
     Operations Director when the DM owns the row. `escalate_after_min` after the deadline one Escalation
-    opens. Every write is keyed, so a replayed loop writes nothing twice; one failing row never stops the
-    others.
+    opens, and it closes again when the owner caught up before the User answered. Every write is keyed, so
+    a replayed loop writes nothing twice; one failing row never stops the others.
 
     The ledger is rebuilt from files each loop, so a restart keeps the same keys, owners and deadlines.
     """
@@ -120,6 +127,7 @@ class SweepObligationsUseCase:
         gate: Path,
         repo_slug: str,
         plan: PlanRepository,
+        close_escalation: CloseEscalationUseCase,
         layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
         self._layout = layout
@@ -133,6 +141,7 @@ class SweepObligationsUseCase:
         self._gate = gate
         self._repo_slug = repo_slug
         self._plan = plan
+        self._close_escalation = close_escalation
 
     def execute(self, request: SweepObligationsRequest) -> ClockResponse:
         now = self._clock.now()
@@ -141,19 +150,20 @@ class SweepObligationsUseCase:
         except (FactoryError, OSError, KeyError, ValueError) as error:
             logger.warning("factory.toml did not read; the sweep waits: %s", error)
             return ClockResponse(())
-        logs = read_obligation_logs(self._records)
+        logs, logs_read = read_obligation_logs(self._records)
         try:
             sessions = tuple(self._registry.sessions())
         except (FactoryError, OSError, KeyError, ValueError) as error:
             logger.warning("registry/sessions.json did not read; the sweep waits: %s", error)
             return ClockResponse(())
         names = {session.agent_id: session.display_name for session in sessions}
+        plan_present = self._plan_present()
         obligations = open_obligations(
             logs,
             sessions,
             settings,
             now,
-            plan_present=self._plan_present(),
+            plan_present=plan_present is not False,
             repo=self._repo_slug,
         )
         by_key = {row.key: row for row in obligations}
@@ -180,6 +190,9 @@ class SweepObligationsUseCase:
             except Exception as error:  # noqa: BLE001 -- one row never stops the sweep
                 logger.warning("%s: the obligation action failed: %r", row.key, error)
         self._ask_limits(state)
+        if logs_read and plan_present is not None and not state.health_unreadable:
+            # A row that is absent because its source did not read proves nothing.
+            self._close_caught_up(state)
         self._maintain_health(obligations, now, names)
         return ClockResponse(tuple(dict.fromkeys(woken)))
 
@@ -194,7 +207,8 @@ class SweepObligationsUseCase:
         unreadable: bool,
     ) -> _State:
         """The one read of the health file and the registry's statuses that the owner escalation uses."""
-        problems = self._problems()
+        read = self._problems()
+        problems = read or ()
         return _State(
             rows=tuple(obligations),
             escalating=frozenset(action.key for action in actions if action.kind == ESCALATION),
@@ -214,6 +228,7 @@ class SweepObligationsUseCase:
                 for problem in problems
                 if problem.key.startswith(RESTART_LIMIT_KEY)
             },
+            health_unreadable=read is None,
             sessions=tuple(sessions),
             escalations=escalations,
             closed_at=closed_at,
@@ -246,15 +261,15 @@ class SweepObligationsUseCase:
             )
         return closed
 
-    def _plan_present(self) -> bool:
-        """True when `staging`'s head holds the plan; a read fault counts as present, so it rings nobody."""
+    def _plan_present(self) -> bool | None:
+        """Whether `staging`'s head holds the plan; None when it did not read, which rings nobody."""
         try:
             return self._layout.plan_index in self._git.ls_tree(self._gate, REMOTE_STAGING_BRANCH)
         except (FactoryError, OSError) as error:
             logger.warning(
                 "the plan at %s did not read; the plan row waits: %s", REMOTE_STAGING_BRANCH, error
             )
-            return True
+            return None
 
     def _act(self, row: Obligation, action, now: datetime, names: Mapping[str, str], state: _State) -> bool:
         if action.kind == HEALTH:
@@ -332,6 +347,20 @@ class SweepObligationsUseCase:
                 self._ask(agent, rows, self._cause(agent, state), marker, None, state)
             except Exception as error:  # noqa: BLE001 -- one owner never stops the sweep
                 logger.warning("%s: the owner question failed: %r", agent, error)
+
+    def _close_caught_up(self, state: _State) -> None:
+        """Close each open owner question whose owner has no overdue row and no restart-limit marker."""
+        late = {row.owner for row in state.rows if row.key in state.overdue} | set(state.markers)
+        for escalation in state.escalations:
+            owner = _owner_of(escalation.request_id)
+            if owner is None or owner in late or not escalation.is_open:
+                continue
+            try:
+                self._close_escalation.close_resolved(
+                    escalation.request_id, f"{escalation.request_id}:closed", CAUGHT_UP
+                )
+            except Exception as error:  # noqa: BLE001 -- the next loop tries again
+                logger.warning("%s: the settled owner question did not close: %r", owner, error)
 
     def _ask(
         self,
@@ -449,11 +478,12 @@ class SweepObligationsUseCase:
     ) -> None:
         """Add a health problem again for an open row that has a health record; remove every stale one.
 
-        Only a health record written at or after the row's opening counts: the plan row keeps its key
-        across Factory runs, so an earlier run's health record must not suppress this opening's ask.
+        Only a health record written after the row's clock started counts: the plan row keeps its key
+        across Factory runs, and an item keeps its key across the sessions of a Lab Agent, so an earlier
+        record must not speak for this one.
         """
         rows = tuple(obligations)
-        opened = {row.key: row.opened_at for row in rows}
+        opened = {row.key: row.clock_start for row in rows}
         try:
             records = self._records.records(OBLIGATIONS)
         except (FactoryError, OSError, KeyError, ValueError) as error:
@@ -469,7 +499,7 @@ class SweepObligationsUseCase:
             and (at := _moment(record.time)) is not None
             and at >= opened[key]
         }
-        for problem in self._problems():
+        for problem in self._problems() or ():
             if not problem.key.startswith(OBLIGATION_KEY):
                 continue
             key = problem.key.removeprefix(OBLIGATION_KEY)
@@ -482,12 +512,13 @@ class SweepObligationsUseCase:
                 continue
             self._health.add(f"{OBLIGATION_KEY}{row.key}", self._health_detail(row, names), now)
 
-    def _problems(self):
+    def _problems(self) -> Sequence[HealthProblem] | None:
+        """The open health problems, or None when the file did not read."""
         try:
             return self._health.problems()
         except (FactoryError, OSError, KeyError, ValueError) as error:
             logger.warning("registry/health.json did not read: %s", error)
-            return ()
+            return None
 
     def _ring_summary(self, row: Obligation, names: Mapping[str, str]) -> str:
         """The ring names the owner and the ask, and the Story when the row is about one."""

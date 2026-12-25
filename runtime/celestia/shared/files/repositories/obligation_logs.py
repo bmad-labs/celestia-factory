@@ -26,23 +26,27 @@ OUTCOME_LOGS = ("requests", "help", "channel")
 logger = logging.getLogger(__name__)
 
 
-def read_obligation_logs(records: RecordRepository) -> dict[str, list[Record]]:
-    """Every record the projection reads, by path relative to `.factory/`; a fault reads as `[]`."""
+def read_obligation_logs(records: RecordRepository) -> tuple[dict[str, list[Record]], bool]:
+    """Every record the projection reads, by path relative to `.factory/`, and whether every file read.
+
+    A file that does not read is `[]`, so its rows are absent without being settled.
+    """
     logs: dict[str, list[Record]] = {}
-    for name in (*AGENT_LOGS, *STORY_LOGS, *FACTORY_LOGS):
-        _add(records, name, logs)
+    read = [_add(records, name, logs) for name in (*AGENT_LOGS, *STORY_LOGS, *FACTORY_LOGS)]
     if _needs_outcomes(logs):
-        for name in OUTCOME_LOGS:
-            _add(records, name, logs)
-    return logs
+        read += [_add(records, name, logs) for name in OUTCOME_LOGS]
+    return logs, all(read)
 
 
-def _add(records: RecordRepository, name: str, logs: dict[str, list[Record]]) -> None:
+def _add(records: RecordRepository, name: str, logs: dict[str, list[Record]]) -> bool:
+    """Read every file of one log into `logs`; False when a file did not list or read."""
+    complete = True
     for pattern in record_globs(name):
         try:
             paths = records.log_paths(pattern)
         except (FactoryError, OSError, KeyError, ValueError) as error:
             logger.warning("%s did not list: %s", pattern, error)
+            complete = False
             continue
         for path in paths:
             try:
@@ -50,6 +54,8 @@ def _add(records: RecordRepository, name: str, logs: dict[str, list[Record]]) ->
             except (FactoryError, OSError, KeyError, ValueError) as error:
                 logger.warning("%s did not read: %s", path, error)
                 logs[path] = []
+                complete = False
+    return complete
 
 
 def _needs_outcomes(logs: dict[str, Sequence[Record]]) -> bool:

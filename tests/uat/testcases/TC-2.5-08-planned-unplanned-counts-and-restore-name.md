@@ -8,7 +8,7 @@ step, and any `auto` report, add one to `compactions_unplanned`. The `SessionSta
 **Status**: PASS (2026-11-01, `tests/uat/run/2026-11-01-18`).
 
 **Host / environment**: the same scratch home and stand-in `claude` as TC-2.5-01, the private pane of
-TC-2.5-04, and the runner's real `$FACTORY_HOME/bin/celestia-hook pre-compact` and `session-start`. The
+TC-2.5-03, and the runner's real `$FACTORY_HOME/bin/celestia-hook pre-compact` and `session-start`. The
 hook answers `watchPaths` and reports through the socket; the runner binds the hook to the case's shell by
 its process tree, so each case shell registers itself first.
 

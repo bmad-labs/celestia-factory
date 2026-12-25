@@ -1,3 +1,5 @@
+import pytest
+
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.domain.rules.agent_command_catalog import COMMANDS
 from celestia.shared.domain.types.schema_violation import SchemaViolation
@@ -159,3 +161,30 @@ def test_should_name_the_misspelled_field_when_an_escalation_call_holds_one():
     # Assert
     assert violation is not None
     assert "option_ef" in violation.reason
+
+
+@pytest.mark.parametrize("subject", ["split", "new-epic", "silver-pr"])
+def test_should_refuse_a_merge_answer_when_it_does_not_say_whether_it_approves(subject):
+    # Arrange
+    target = JsonschemaValidator()
+    [schema] = [entry["schema"] for entry in COMMANDS if entry["method"] == "agent.decision.record"]
+    document = {
+        "request_id": "po:decision:epic-3:3f9a1c2",
+        "subject": subject,
+        "question": "Approve it?",
+        "user_words": "not yet",
+        "where": "https://github.com/acme/shop/pull/51",
+        "pr": 51,
+        "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+        "work_unit": "epic-3",
+    }
+    if subject == "silver-pr":
+        del document["work_unit"]
+
+    # Act
+    violations = [
+        target.first_violation(call, schema) for call in (document, {**document, "approves": False})
+    ]
+
+    # Assert
+    assert violations == [SchemaViolation((), "'approves' is a required property"), None]

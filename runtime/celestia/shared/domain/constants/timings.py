@@ -69,11 +69,11 @@ INBOX_REWAKE_AGE = RUNNER_TICK_INTERVAL
 # One rung lands per call, and the next `tick` proves it or escalates after this window: it covers the
 # socket hop and the turn start, and leaves `celestia inbox` free in between (AD-12).
 WAKE_PROOF_WINDOW = timedelta(seconds=10)
-# `compaction.md`: the `/compact` socket line has this long to start a `PreCompact` report before the
-# gated `send-keys` carries it, and a typed line gets the same window before the health problem.
-COMPACT_REPORT_WAIT = timedelta(seconds=30)
+# A typed `/compact` line has this long before the health problem. The step moves on only when the
+# compaction is done, and 24 of them took 19 to 57 s on 2026-12-23 and 2026-12-24.
+COMPACT_REPORT_WAIT = timedelta(minutes=3)
 # `compaction.md`: a typed `/compact` line still in the prompt this long is submitted again, at most
-# COMPACT_SUBMIT_RETRIES times, before the 30 s health problem above.
+# COMPACT_SUBMIT_RETRIES times, before the health problem above.
 COMPACT_SUBMIT_CHECK = timedelta(seconds=2)
 COMPACT_SUBMIT_RETRIES = 2
 # `compaction.md`: the restore message waits this long for the checkpoint read before it is sent again.

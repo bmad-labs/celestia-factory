@@ -29,7 +29,7 @@ APPROVAL_STEPS = [
     "`CF402`",
     "`CF104`",
     "`request_id`",
-    "Record the answer again at",
+    "record the answer again at",
     "Ask first",
     "draft",
     "assigned to the User",
@@ -119,7 +119,7 @@ def test_should_call_the_copy_on_the_pr_a_correction_when_the_record_lands():
     approval = _prose(APPROVAL)
     expected = [
         "The copy on the PR is for the User to correct, not an approval gate",
-        "A correction arrives as a `user-reply`, and you record it again at the new head",
+        "A correction arrives as a `user-reply`, and you record it again",
     ]
 
     # Act
@@ -134,15 +134,11 @@ def test_should_hold_the_merge_request_when_the_users_answer_says_to_wait():
     approval = _prose(APPROVAL)
     expected = [
         "Unless the User's answer says to wait",
-        'A "not yet", "I read the PR first" or "let me look" in `user_words` stands',
+        'Record a "not yet", "I read the PR first" or "let me look" with `approves: false`',
         "keep the PR open, send no merge request, and post one `celestia comment` on the PR saying you wait for the User's word",
-        (
-            "When the User then says go and the head has not moved, the record already covers that PR, "
-            "head and unit — the hold lives in the words, not in a field — so send the merge request at "
-            "that head and write no second record"
-        ),
-        "When the head moved, commit and push, record the answer at the new head",
-        "no record covers it, so a new `request_id` is right",
+        "When the User then says go, record that answer with `approves: true` and a new `request_id`",
+        "the newest record for that PR, head and unit counts",
+        "When the head moved, commit and push first, record the answer at the new head",
     ]
 
     # Act
@@ -156,24 +152,24 @@ def test_should_hold_the_merge_request_when_the_users_answer_says_to_wait():
     assert hold < delivery < merged
 
 
-def test_should_send_the_merge_request_at_the_recorded_head_when_the_hold_lifts():
+def test_should_record_the_changed_answer_at_the_same_head_when_only_the_answer_changes():
     # Arrange
     approval = _prose(APPROVAL)
     expected = [
-        (
-            "the record already covers that PR, head and unit — the hold lives in the words, not in a "
-            "field — so send the merge request at that head and write no second record"
-        ),
-        "When the head moved, commit and push, record the answer at the new head",
+        "When only the answer changes, record it again at the same head with a new `request_id`",
+        "the newest record counts, so the record and the User's last comment must agree",
+        "a changed answer at the same head takes the same id with `:2`, then `:3`",
+        "When the newest answer is a no or a wait, wait for the User",
+        "`approves` (`true` when the answer approves this unit, `false` when it refuses it, changes it or asks to wait)",
     ]
 
     # Act
     missing = [phrase for phrase in expected if phrase not in approval]
-    records_again = "when the words changed" in approval
+    old_rule = "no second record" in approval
 
     # Assert
     assert missing == []
-    assert records_again is False
+    assert old_rule is False
 
 
 def test_should_ask_in_a_draft_plan_pr_and_never_in_a_pane_when_the_user_has_not_answered():
@@ -212,8 +208,7 @@ def test_should_send_the_po_back_to_the_question_when_the_head_moved_after_the_r
             "record covers it, and a merge at the old head refuses `CF101`, because the PR is not there."
         ),
         "Never reuse the old record for a new commit.",
-        "Record the answer again at",
-        "Write no second record at a head one already covers",
+        "record the answer again at",
     ]
 
     # Act
@@ -333,7 +328,7 @@ def test_should_reuse_the_request_id_when_the_same_answer_is_retried_at_the_same
     # Arrange
     approval = _prose(APPROVAL)
     expected = [
-        "A retry of the same answer at the same head reuses that `request_id` and writes nothing new",
+        "A retry of the same answer at the same head reuses its `request_id` and writes nothing new",
     ]
 
     # Act

@@ -14,7 +14,8 @@ OBLIGATION_RECORD = "obligation.overdue"
 class Obligation:
     """One piece of open work the records name: its owner, its opening record and its deadline.
 
-    `story_id` is set when the row is about one Story.
+    `story_id` is set when the row is about one Story. `readable_at` is set when the owner could read the
+    work only after it opened; the deadline then counts from there.
     """
 
     key: str
@@ -26,6 +27,11 @@ class Obligation:
     settled_by: tuple[str, ...] = ()
     summary: str = ""
     item_kind: str | None = None
+    readable_at: datetime | None = None
+
+    @property
+    def clock_start(self) -> datetime:
+        return self.readable_at or self.opened_at
 
 
 @dataclass(frozen=True)

@@ -250,6 +250,7 @@ class SyncStagingHandler:
         # AD-6, AD-7: a Setup Story merged to `main` gets its status-only `done` in this same sync, so
         # one push carries the merge and the `done`.
         merged = self._write_setup_done(merge, head, staging_sha)
+        self._write_merged_done(merge)
         if self._git.ref_sha(merge, HEAD) != staging_sha:
             with_token(self._app_token, lambda token: self._git.push(merge, STAGING_BRANCH, token))
         self._write_merged_states(merged, self._git.ref_sha(merge, HEAD) or head)
@@ -381,6 +382,28 @@ class SyncStagingHandler:
                 self._done_on(merge, story.id)
                 merged.append((story.id, pr))
         return tuple(merged)
+
+    def _write_merged_done(self, merge: Path) -> None:
+        """Write the status-only `done` of each Story whose run is `merged` and whose spec does not say so.
+
+        The runner's own merge puts the `done` on the PR head. A PR that the User merged by hand carries
+        none, and a Story that depends on it could never be claimed.
+        """
+        try:
+            stories = self._plan.stories()
+        except (FactoryError, OSError) as error:
+            logger.warning("no `done` of a merge by hand is written; the plan did not read: %r", error)
+            return
+        for story in stories:
+            if story.kind == SETUP:
+                continue
+            try:
+                run = Run.from_records(self._records.records(record_source(RUN_STATE, story_id=story.id)))
+            except (FactoryError, OSError, KeyError, ValueError) as error:
+                logger.warning("Story %s: its run did not read, no `done` is written: %r", story.id, error)
+                continue
+            if run.state is RunState.MERGED:
+                self._done_on(merge, story.id)
 
     def _branch_content_merged(self, branch: str) -> bool:
         """True when `main` holds, at every path the branch changed, the branch tip's content.

@@ -1181,6 +1181,49 @@ def test_should_item_only_the_new_agent_row_when_an_acked_scheduled_row_still_ri
     assert "stale-claim 4-11" not in written.fields["summary"]
 
 
+def test_should_not_re_item_a_standing_acked_agent_row_when_no_digest_is_due():
+    # Arrange: the Delivery Manager acked the item, and the PO still waits at its prompt.
+    blocked = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BLOCKED, story_id=None)
+    early = _digest(
+        problems=[{"check": "blocked-session", "subject": "po", "detail": "waiting for the User"}],
+        minutes_ago=1,
+        request_id="runner:health-early:2026-11-02T08:59",
+    )
+    item = Record.create(
+        "runner",
+        "inbox.item",
+        "runner:health-item:early",
+        {"to": DELIVERY_MANAGER, "item": "health", "ref": early.id, "summary": "Health digest found"},
+        NOW - timedelta(minutes=1),
+    )
+    acked = Record.create(
+        DELIVERY_MANAGER,
+        "inbox.acked",
+        "delivery-manager:ack:early",
+        {"items": [item.id]},
+        NOW - timedelta(seconds=30),
+    )
+    records, _, bus, target = _case(
+        seeded={
+            "health.jsonl": [_digest(minutes_ago=14), early],
+            inbox_log(DELIVERY_MANAGER): [item, acked],
+        },
+        sessions=[blocked],
+        locks=FakeLocks(held={SESSION}),
+        awake_by_moment={
+            NOW - timedelta(minutes=14): timedelta(minutes=14),
+            NOW - timedelta(minutes=1): timedelta(minutes=1),
+        },
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    assert records.appended == []
+    assert bus.commands == []
+
+
 def test_should_write_the_blocked_session_row_on_a_non_due_pass():
     # Arrange
     blocked = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BLOCKED, story_id=None)

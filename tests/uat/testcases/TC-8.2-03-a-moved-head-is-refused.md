@@ -172,7 +172,7 @@ UNIT="$5"
 ID="$6"
 OUT="$7"
 QUESTION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["question"])' "$DECISION")"
-"$CELESTIA" decision record --request-id "$ID" --subject split --question "$QUESTION" \
+"$CELESTIA" decision record --request-id "$ID" --subject split --approves true --question "$QUESTION" \
   --user-words "Yes, merge the plan at this new head." \
   --where "uat:tc-8.2-03: the case types the second answer for the User" \
   --pr "$PR" --sha "$SHA" --work-unit "$UNIT" | tee "$OUT"

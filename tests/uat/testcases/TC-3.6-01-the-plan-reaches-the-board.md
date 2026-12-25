@@ -142,7 +142,7 @@ print("stand-in PR 51 at", sys.argv[2])
 PY
 python3 "$RUN_DIR/write-session.py" po po Nahida >/dev/null
 celestia decision record <<JSON > "$RUN_DIR/evidence/tc-3601-decision.json"
-{"request_id": "po:decision:plan-51", "subject": "split", "question": "Approve the Epic 3 plan?", "user_words": "yes", "where": "https://github.com/acme/uat36/pull/51", "pr": 51, "sha": "$HEAD", "work_unit": "epic-3"}
+{"request_id": "po:decision:plan-51", "subject": "split", "approves": true, "question": "Approve the Epic 3 plan?", "user_words": "yes", "where": "https://github.com/acme/uat36/pull/51", "pr": 51, "sha": "$HEAD", "work_unit": "epic-3"}
 JSON
 cat "$RUN_DIR/evidence/tc-3601-decision.json"
 ```
@@ -235,7 +235,7 @@ print("stand-in PR 52 at", sys.argv[2])
 PY
 python3 "$RUN_DIR/write-session.py" po po Nahida >/dev/null
 celestia decision record <<JSON > "$RUN_DIR/evidence/tc-3601-decision-52.json"
-{"request_id": "po:decision:plan-52", "subject": "split", "question": "Approve the Epic 3 plan?", "user_words": "yes", "where": "https://github.com/acme/uat36/pull/52", "pr": 52, "sha": "$HEAD2", "work_unit": "epic-3"}
+{"request_id": "po:decision:plan-52", "subject": "split", "approves": true, "question": "Approve the Epic 3 plan?", "user_words": "yes", "where": "https://github.com/acme/uat36/pull/52", "pr": 52, "sha": "$HEAD2", "work_unit": "epic-3"}
 JSON
 cat "$RUN_DIR/evidence/tc-3601-decision-52.json"
 ```
@@ -313,7 +313,7 @@ print("stand-in PR 53 at", sys.argv[2])
 PY
 python3 "$RUN_DIR/write-session.py" po po Nahida >/dev/null
 celestia decision record <<JSON > "$RUN_DIR/evidence/tc-3601-decision-53.json"
-{"request_id": "po:decision:plan-53", "subject": "split", "question": "Approve the Epic 3 plan?", "user_words": "yes", "where": "https://github.com/acme/uat36/pull/53", "pr": 53, "sha": "$HEAD3", "work_unit": "epic-3"}
+{"request_id": "po:decision:plan-53", "subject": "split", "approves": true, "question": "Approve the Epic 3 plan?", "user_words": "yes", "where": "https://github.com/acme/uat36/pull/53", "pr": 53, "sha": "$HEAD3", "work_unit": "epic-3"}
 JSON
 cat "$RUN_DIR/evidence/tc-3601-decision-53.json"
 ```

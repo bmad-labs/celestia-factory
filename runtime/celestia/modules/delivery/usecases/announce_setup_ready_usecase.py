@@ -1,10 +1,12 @@
 import logging
+import re
 from collections.abc import Sequence
 
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.entities.session import Session
+from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.plan_repository import PlanRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
@@ -28,12 +30,17 @@ MERGED = "MERGED"
 CLOSED = "CLOSED"
 READY_STEPS = ("Write the setup", "Test the setup", "You merge it", "The Factory builds on it")
 READY_CURRENT_STEP = 3
+SENT_BACK_CURRENT_STEP = 1
+STATE_CHANGED = "run.state-changed"
+# With a validated SHA on the run, a move to one of these states sends the Story back to a Dev Agent.
+REPAIR_STATES = (RunState.CLAIMED, RunState.BUILDING)
+SETUP_MARKER = re.compile(r"key=(setup-(?:ready|sent-back):[^;\s]+) -->")
 
 logger = logging.getLogger(__name__)
 
 
 class AnnounceSetupReadyUseCase:
-    """`loop`: tell the User a validated Setup PR is ready to merge (FR-27, AD-23).
+    """`loop`: tell the User a validated Setup PR is ready to merge, or that it was sent back (FR-27, AD-23).
 
     Only the User merges a Setup PR, and its CI cannot be green on `main` with no toolchain, so the User
     has no other signal that the validation ended and passed. This use case assigns the PR to the User
@@ -42,9 +49,13 @@ class AnnounceSetupReadyUseCase:
     (`validation_passed`); the run's current state does not matter, because the Delivery Manager may have
     parked or sent the Story on before the next tick (R1-15-1). Only an open, non-draft PR whose base is
     `main` and whose head is still the validated SHA is announced, so the comment never calls an
-    unvalidated head ready. A PR this loop saw open and then gone, one the run's `pr` field reports
-    merged or closed, and one that already carries the announce marker are settled and never polled
-    again; a restart re-reads a PR that is still open and settles it on its marker in one tick. A
+    unvalidated head ready. From the move that sends a validated Story back until its next `validating`
+    move, the PR is held at any head: it gets one comment keyed `setup-sent-back:<story>:<sha>` and
+    becomes a draft, because GitHub merges no draft. The newest of the two comments says who made a draft:
+    after a sent-back comment it is the runner's, and the next announce lifts it; any other draft is the
+    User's own hold and stays. A PR this loop saw open and then gone, one the run's `pr`
+    field reports merged or closed, and one that already carries the announce marker are settled and never
+    polled again; a restart re-reads a PR that is still open and settles it on its marker in one tick. A
     closed PR with no `pr` field and no open sighting in this process cannot be settled: the loop keeps
     its one lookup per tick until a record names the PR. Assign runs before the comment: a failed assign
     logs and returns, and the next loop retries both.
@@ -67,9 +78,9 @@ class AnnounceSetupReadyUseCase:
         self._github = github
         self._main_branch = main_branch
         # The PRs this process saw open at the validated head and the ones no announce can come back for,
-        # both keyed by the Story and the SHA. The marker on the PR is the restart-safe half.
-        self._seen_open: set[tuple[str, str]] = set()
-        self._settled: set[tuple[str, str]] = set()
+        # both keyed by the marker of the comment. The marker on the PR is the restart-safe half.
+        self._seen_open: set[str] = set()
+        self._settled: set[str] = set()
 
     def execute_loop(self) -> None:
         """Announce every validated Setup PR; a registry or plan it cannot read writes nothing."""
@@ -97,18 +108,23 @@ class AnnounceSetupReadyUseCase:
         kinds: dict[str, str],
         pushes: Sequence[Record],
     ) -> None:
-        run = Run.from_records(self._records.records(path))
+        moves = self._records.records(path)
+        run = Run.from_records(moves)
         if kinds.get(run.story_id) != SETUP or run.lab_id is None:
             return
         sha = run.validated_sha
         if sha is None:
             return
-        key = (run.story_id, sha)
-        if key in self._settled:
+        sent_back = _sent_back(moves)
+        held, ready = f"{_sent_back_prefix(run)}{sha}", f"setup-ready:{run.story_id}:{sha}"
+        marker, other = (held, ready) if sent_back else (ready, held)
+        # One SHA can be sent back and validated again, so each switch opens the other side.
+        self._settled.discard(other)
+        if marker in self._settled:
             return
         validator = next((entry for entry in sessions if entry.agent_id == f"{run.lab_id}-{VALIDATOR}"), None)
         holdouts = self._records.records(record_source(HOLDOUTS, story_id=run.story_id))
-        if not validation_passed(run, holdouts, validator):
+        if not sent_back and not validation_passed(run, holdouts, validator):
             return
         push = self._push_at(run.story_id, sha, pushes)
         if push is None:
@@ -122,17 +138,13 @@ class AnnounceSetupReadyUseCase:
             return
         pull = self._github.find_pr(branch)
         if pull is None:
-            if self._settled_pr(run, key):
+            if self._settled_pr(run, marker):
                 return
             logger.info("%s: no open PR names %s; the next loop reads again", run.story_id, branch)
             return
         state = self._github.read_pr(pull.number)
-        if (
-            state.state != OPEN
-            or state.head_sha != sha
-            or state.is_draft
-            or state.base_branch != self._main_branch.name
-        ):
+        in_place = sent_back or state.head_sha == sha
+        if state.state != OPEN or not in_place or state.base_branch != self._main_branch.name:
             logger.info(
                 "%s: PR #%d is %s at %s into %s, not open at the validated %s; the next loop reads again",
                 run.story_id,
@@ -143,19 +155,44 @@ class AnnounceSetupReadyUseCase:
                 sha,
             )
             return
-        self._seen_open.add(key)
-        marker = f"setup-ready:{run.story_id}:{sha}"
-        if self._github.find_comment(pull.number, marker, review_thread=False):
+        self._seen_open.add(marker)
+        newest = self._newest_marker(pull.number, run.story_id)
+        if sent_back:
+            self._hold(pull.number, state.is_draft, newest, marker, sha)
+            return
+        if state.is_draft:
+            if newest is None or not newest.startswith(_sent_back_prefix(run)):
+                logger.info("%s: PR #%d is the User's draft; it is not announced", run.story_id, pull.number)
+                return
+            self._github.ready_pr(pull.number)
+        if newest == marker:
             # The comment proves the announce happened, so a later disappearance is settled at once;
             # that keeps the settle true across a restart that starts while the PR is still open.
-            self._settled.add(key)
+            self._settled.add(marker)
             return
         self._github.assign(pull.number, self._config.load().factory.user_github_login)
         text = _ready_text(self._main_branch.name, sha)
         self._github.comment(pull.number, f"{text}\n\n{agent_marker(RUNNER, marker)}")
 
-    def _settled_pr(self, run: Run, key: tuple[str, str]) -> bool:
-        """True when the Setup PR is merged or closed, or carries the announce marker, so it is settled.
+    def _newest_marker(self, number: int, story_id: str) -> str | None:
+        """The key of the newest ready or sent-back comment of this Story on the PR."""
+        newest = None
+        for comment in self._github.issue_comments(number):
+            found = SETUP_MARKER.search(comment.body)
+            if found is not None and found[1].split(":")[1] == story_id:
+                newest = found[1]
+        return newest
+
+    def _hold(self, number: int, is_draft: bool, newest: str | None, marker: str, sha: str) -> None:
+        """Say once that the PR was sent back, then make it a draft; a failed draft is tried in the next loop."""
+        if not is_draft:
+            if newest != marker:
+                self._github.comment(number, f"{_sent_back_text(sha)}\n\n{agent_marker(RUNNER, marker)}")
+            self._github.draft_pr(number)
+        self._settled.add(marker)
+
+    def _settled_pr(self, run: Run, marker: str) -> bool:
+        """True when the Setup PR is merged or closed, or carries this marker, so it is settled.
 
         `find_pr` lists open PRs only, so a None is either "not opened yet" or "gone". The run's `pr`
         field answers the second case when a move named it, and the marker proves the announce already
@@ -163,16 +200,15 @@ class AnnounceSetupReadyUseCase:
         head and no longer sees is gone. A restart that finds no `pr` and never saw the PR open cannot
         settle: that is the recorded limit of a memory and marker settle with no persisted PR number.
         """
-        marker = f"setup-ready:{run.story_id}:{key[1]}"
         if run.pr is not None:
             state = self._github.read_pr(run.pr)
             if state.state in (MERGED, CLOSED) or self._github.find_comment(
                 run.pr, marker, review_thread=False
             ):
-                self._settled.add(key)
+                self._settled.add(marker)
                 return True
-        if key in self._seen_open:
-            self._settled.add(key)
+        if marker in self._seen_open:
+            self._settled.add(marker)
             return True
         return False
 
@@ -206,6 +242,35 @@ class AnnounceSetupReadyUseCase:
         except (FactoryError, OSError) as error:
             logger.warning("the registry did not read, no setup PR is announced: %s", error)
             return None
+
+
+def _sent_back(moves: Sequence[Record]) -> bool:
+    """True when a repair began after the last validation, also when the Story was parked since."""
+    states = [move.fields.get("to") for move in moves if move.kind == STATE_CHANGED]
+    newest = next(
+        (state for state in reversed(states) if state in (RunState.VALIDATING, *REPAIR_STATES)), None
+    )
+    return newest in REPAIR_STATES
+
+
+def _sent_back_prefix(run: Run) -> str:
+    return f"setup-sent-back:{run.story_id}:"
+
+
+def _sent_back_text(sha: str) -> str:
+    """The comment for a reader with no Factory knowledge: why it waits, and how they learn it is ready."""
+    return "\n\n".join(
+        [
+            "**Please do not merge this pull request yet.**",
+            (
+                "It holds setup work: the tools and settings that your product needs. A check found something to "
+                "repair in this version, and the Factory works on it now."
+            ),
+            picture(READY_STEPS, SENT_BACK_CURRENT_STEP),
+            "You need to do nothing. When a new version passes its tests, the Factory tells you here.",
+            technical_details({"Commit that was sent back": sha}),
+        ]
+    )
 
 
 def _ready_text(main_branch: str, sha: str) -> str:

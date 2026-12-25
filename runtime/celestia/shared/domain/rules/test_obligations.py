@@ -55,6 +55,10 @@ def _item(to: str, at: datetime, item_id: str = "item-1", item: str = "message")
     )
 
 
+def _dev_session(started_at: datetime = NOW - timedelta(hours=1), session_id: str = "sid-dev"):
+    return make_session(DEV, Role.DEV, session_id, 2, status=SessionStatus.IDLE, started_at=started_at)
+
+
 def _ack(agent: str, item_id: str, at: datetime) -> Record:
     return _record(agent, "inbox.acked", f"ack:{item_id}", {"items": [item_id]}, at)
 
@@ -154,7 +158,7 @@ def test_should_open_an_item_obligation_for_the_recipient_when_an_inbox_item_is_
     records = {"agents/lab-1-dev/inbox.jsonl": [item]}
 
     # Act
-    rows = open_obligations(records, (), SETTINGS, NOW)
+    rows = open_obligations(records, (_dev_session(),), SETTINGS, NOW)
 
     # Assert
     [row] = rows
@@ -174,7 +178,7 @@ def test_should_settle_the_item_obligation_when_the_owner_acks_and_records_an_ou
     }
 
     # Act
-    rows = open_obligations(records, (), SETTINGS, NOW + timedelta(minutes=3))
+    rows = open_obligations(records, (_dev_session(),), SETTINGS, NOW + timedelta(minutes=3))
 
     # Assert
     assert rows == ()
@@ -186,7 +190,7 @@ def test_should_keep_the_item_obligation_open_when_the_owner_acks_and_records_no
     records = {"agents/lab-1-dev/inbox.jsonl": [item, _ack(DEV, item.id, NOW + timedelta(minutes=1))]}
 
     # Act
-    rows = open_obligations(records, (), SETTINGS, NOW + timedelta(minutes=20))
+    rows = open_obligations(records, (_dev_session(),), SETTINGS, NOW + timedelta(minutes=20))
 
     # Assert
     assert [row.key for row in rows] == [f"item:{item.id}"]
@@ -198,7 +202,7 @@ def test_should_settle_a_notice_item_on_its_ack_alone():
     records = {"agents/lab-1-dev/inbox.jsonl": [item, _ack(DEV, item.id, NOW + timedelta(minutes=1))]}
 
     # Act
-    rows = open_obligations(records, (), SETTINGS, NOW + timedelta(minutes=20))
+    rows = open_obligations(records, (_dev_session(),), SETTINGS, NOW + timedelta(minutes=20))
 
     # Assert
     assert rows == ()
@@ -505,7 +509,7 @@ def test_should_close_the_row_when_a_settling_record_comes_after_a_ring():
 
     # Act
     before = open_obligations(
-        {"agents/lab-1-dev/inbox.jsonl": inbox}, (), SETTINGS, NOW + timedelta(minutes=11)
+        {"agents/lab-1-dev/inbox.jsonl": inbox}, (_dev_session(),), SETTINGS, NOW + timedelta(minutes=11)
     )
     actions_before = overdue_actions(before, ring, SETTINGS, clock)
     settled = {
@@ -516,7 +520,7 @@ def test_should_close_the_row_when_a_settling_record_comes_after_a_ring():
         ],
         "requests.jsonl": [_outcome(DEV, NOW + timedelta(minutes=2))],
     }
-    after = open_obligations(settled, (), SETTINGS, NOW + timedelta(minutes=20))
+    after = open_obligations(settled, (_dev_session(),), SETTINGS, NOW + timedelta(minutes=20))
     actions_after = overdue_actions(after, ring, SETTINGS, clock)
 
     # Assert
@@ -541,7 +545,7 @@ def test_should_make_every_owned_row_overdue_when_the_session_turn_ended_unsettl
     clock = FakeClock(NOW + timedelta(minutes=1), {NOW: timedelta(minutes=1)})
 
     # Act
-    rows = open_obligations(records, (), SETTINGS, NOW + timedelta(minutes=1))
+    rows = open_obligations(records, (_dev_session(),), SETTINGS, NOW + timedelta(minutes=1))
     actions = overdue_actions(rows, {}, SETTINGS, clock)
 
     # Assert
@@ -944,7 +948,7 @@ def test_should_keep_an_item_open_when_the_outcome_is_before_its_arrival():
     }
 
     # Act
-    rows = open_obligations(records, (), SETTINGS, NOW + timedelta(minutes=30))
+    rows = open_obligations(records, (_dev_session(),), SETTINGS, NOW + timedelta(minutes=30))
 
     # Assert
     assert [row.key for row in rows] == [f"item:{item.id}"]
@@ -1187,7 +1191,10 @@ def test_should_carry_the_settling_records_of_each_row_kind():
             _push("1-2", SHA, NOW - timedelta(minutes=2), "01a24930-0000-7000-8000-000000000036")
         ],
     }
-    sessions = (make_session(VALIDATOR, Role.VALIDATOR, "sid", 1, status=SessionStatus.IDLE),)
+    sessions = (
+        make_session(VALIDATOR, Role.VALIDATOR, "sid", 1, status=SessionStatus.IDLE),
+        _dev_session(),
+    )
 
     # Act
     rows = open_obligations(records, sessions, SETTINGS, NOW, plan_present=False)
@@ -1234,7 +1241,81 @@ def test_should_open_an_item_row_only_when_the_lab_of_the_agent_is_not_closed(cl
     }
 
     # Act
-    rows = open_obligations(records, (), SETTINGS, NOW)
+    rows = open_obligations(records, (_dev_session(),), SETTINGS, NOW)
 
     # Assert
     assert [row.owner for row in rows] == owners
+
+
+def test_should_open_no_item_row_when_the_lab_agent_has_no_session():
+    # Arrange
+    records = {"agents/lab-1-dev/inbox.jsonl": [_item(DEV, NOW - timedelta(hours=2))]}
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW)
+
+    # Assert
+    assert rows == ()
+
+
+def test_should_count_the_item_deadline_from_the_session_start_when_the_lab_agent_started_later():
+    # Arrange: the item waited two hours between two sessions, and the new session is five minutes old.
+    arrived, started = NOW - timedelta(hours=2), NOW - timedelta(minutes=5)
+    records = {"agents/lab-1-dev/inbox.jsonl": [_item(DEV, arrived)]}
+    clock = FakeClock(NOW, {arrived: timedelta(hours=2), started: timedelta(minutes=5)})
+
+    # Act
+    rows = open_obligations(records, (_dev_session(started_at=started),), SETTINGS, NOW)
+    actions = overdue_actions(rows, {}, SETTINGS, clock)
+
+    # Assert
+    [row] = rows
+    assert (row.opened_at, row.deadline) == (arrived, started + timedelta(minutes=10))
+    assert actions == ()
+
+
+def test_should_ring_the_item_when_the_new_session_passed_its_own_deadline():
+    # Arrange
+    arrived, started = NOW - timedelta(hours=2), NOW - timedelta(minutes=11)
+    records = {"agents/lab-1-dev/inbox.jsonl": [_item(DEV, arrived)]}
+    clock = FakeClock(NOW, {arrived: timedelta(hours=2), started: timedelta(minutes=11)})
+
+    # Act
+    rows = open_obligations(records, (_dev_session(started_at=started),), SETTINGS, NOW)
+    actions = overdue_actions(rows, {}, SETTINGS, clock)
+
+    # Assert
+    assert [(action.kind, action.attempt) for action in actions] == [("rering", 1)]
+
+
+@pytest.mark.parametrize(("noticed_for", "opens"), [("sid-old", False), ("sid-dev", True)])
+def test_should_open_a_stop_notice_row_only_for_the_session_it_names(noticed_for, opens):
+    # Arrange
+    notice = _record(
+        "runner",
+        "inbox.item",
+        "runner:notice:story-end",
+        {"to": DEV, "item": "notice", "ref": "lab:lab-1", "summary": "Save", "session_id": noticed_for},
+        NOW,
+    )
+
+    # Act
+    rows = open_obligations({"agents/lab-1-dev/inbox.jsonl": [notice]}, (_dev_session(),), SETTINGS, NOW)
+
+    # Assert
+    assert bool(rows) is opens
+
+
+def test_should_keep_the_deadline_of_the_new_session_when_an_earlier_turn_ended_unsettled():
+    # Arrange
+    arrived, started = NOW - timedelta(hours=2), NOW - timedelta(minutes=5)
+    records = {
+        "agents/lab-1-dev/inbox.jsonl": [_item(DEV, arrived)],
+        "agents/lab-1-dev/turns.jsonl": [_turn(DEV, NOW - timedelta(hours=1))],
+    }
+
+    # Act
+    [row] = open_obligations(records, (_dev_session(started_at=started),), SETTINGS, NOW)
+
+    # Assert
+    assert row.deadline == started + timedelta(minutes=10)

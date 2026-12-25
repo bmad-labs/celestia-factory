@@ -119,7 +119,7 @@ HARNESS="$PROJECT_ROOT/tests/uat/harness/story-3-7"
 FACTORY="$FACTORY_HOME/gate/state/.factory"
 PR_SHA=$(cat "$RUN_DIR/evidence/tc-5804-sha.txt")
 celestia decision record <<JSON > "$RUN_DIR/evidence/tc-5804-record.json" 2>&1
-{"request_id": "delivery-manager:decision:51:silver", "subject": "silver-pr", "question": "May the runner merge Silver PR 51 at the graded SHA?", "user_words": "yes, the login change is safe", "where": "https://github.com/acme/uat37/pull/51#pullrequestreview-1001", "pr": 51, "sha": "$PR_SHA"}
+{"request_id": "delivery-manager:decision:51:silver", "subject": "silver-pr", "approves": true, "question": "May the runner merge Silver PR 51 at the graded SHA?", "user_words": "yes, the login change is safe", "where": "https://github.com/acme/uat37/pull/51#pullrequestreview-1001", "pr": 51, "sha": "$PR_SHA"}
 JSON
 celestia request <<JSON > "$RUN_DIR/evidence/tc-5804-merge.json" 2>&1
 {"request_id": "delivery-manager:request:merge:51:${PR_SHA:0:12}", "action": "merge", "story_id": "5-8", "pr": 51, "sha": "$PR_SHA"}

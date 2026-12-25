@@ -131,7 +131,7 @@ class CheckTurnOutcomeUseCase:
         except (FactoryError, OSError, KeyError, ValueError) as error:
             logger.warning("factory.toml did not read; the turn reason names no row: %s", error)
             settings = TimeoutSettings()
-        logs = read_obligation_logs(self._records)
+        logs, _ = read_obligation_logs(self._records)
         try:
             rows = open_obligations(logs, sessions, settings, self._now())
         except (FactoryError, OSError, KeyError, ValueError) as error:

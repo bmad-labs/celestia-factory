@@ -624,3 +624,15 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-installer-guards-local-changes.md`
   summary: A live Dev that ends its turn with no committed spec and no push gets no result and opens no obligation until its session ends.
   evidence: `build_outcome` answers None while the Dev is live, and `obligations.py` opens the `building` row from a `branch.pushed` record only. A spec at `draft` behaves the same way today.
+
+- source_spec: `spec-product-fixes.md`
+  summary: A `/compact` line that the gate refuses is typed later with the same checkpoint, and nobody is told when the gate refuses it every time.
+  evidence: `compact_session_usecase.py` `_await_pre_compact` types `state.last_checkpoint_id` and reports only after a typed line; a draft of the User in the pane keeps the gate shut.
+
+- source_spec: `spec-product-fixes.md`
+  summary: A typed `/compact` line can still start no compaction.
+  evidence: In one product the runner log held 61 "still a draft; Enter sent again" lines on 2026-12-25, and one session stayed at `compact-sent`; the cause is not known.
+
+- source_spec: `spec-product-fixes.md`
+  summary: A new session of a Lab Agent gets no ring for an old item when the earlier session used up the rings.
+  evidence: `obligations.py` `overdue_actions` counts rings from `opened_at`, and the ring request ids carry no session, so the next step is a question to the User.

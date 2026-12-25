@@ -78,7 +78,7 @@ json.dump(state, open(sys.argv[1], "w", encoding="utf-8"), indent=2)
 PY
 python3 "$RUN_DIR/write-session.py" po po Nahida >/dev/null
 celestia decision record <<JSON > /dev/null
-{"request_id": "po:decision:plan-52", "subject": "split", "question": "Approve?", "user_words": "yes", "where": "https://github.com/acme/uat35/pull/52", "pr": 52, "sha": "$HEAD", "work_unit": "epic-3"}
+{"request_id": "po:decision:plan-52", "subject": "split", "approves": true, "question": "Approve?", "user_words": "yes", "where": "https://github.com/acme/uat35/pull/52", "pr": 52, "sha": "$HEAD", "work_unit": "epic-3"}
 JSON
 python3 "$RUN_DIR/write-session.py" delivery-manager delivery-manager "Domain Keeper" >/dev/null
 celestia request <<JSON > "$RUN_DIR/evidence/tc-3504-code-path.json"
@@ -112,7 +112,7 @@ json.dump(state, open(sys.argv[1], "w", encoding="utf-8"), indent=2)
 PY
 python3 "$RUN_DIR/write-session.py" po po Nahida >/dev/null
 celestia decision record <<JSON > /dev/null
-{"request_id": "po:decision:plan-51-moved", "subject": "split", "question": "Approve?", "user_words": "yes", "where": "https://github.com/acme/uat35/pull/51", "pr": 51, "sha": "$HEAD", "work_unit": "epic-3"}
+{"request_id": "po:decision:plan-51-moved", "subject": "split", "approves": true, "question": "Approve?", "user_words": "yes", "where": "https://github.com/acme/uat35/pull/51", "pr": 51, "sha": "$HEAD", "work_unit": "epic-3"}
 JSON
 git -C "$FACTORY_HOME/gate" fetch -q origin
 git -C "$FACTORY_HOME/gate" checkout -q --detach origin/staging

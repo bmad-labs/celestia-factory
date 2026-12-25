@@ -79,7 +79,6 @@ from celestia.shared.domain.rules.approved_by import done_diff_only, with_approv
 from celestia.shared.domain.rules.board import BOARD, BOARD_PROBLEM, belongs_to_board, board_owner_of
 from celestia.shared.domain.rules.contacts_seed import lab_lists
 from celestia.shared.domain.rules.decision import (
-    DECISION,
     DECISIONS_LOG,
     PLAN_SUBJECTS,
     SILVER_SUBJECT,
@@ -1339,6 +1338,8 @@ class ExecuteRequestUseCase:
         self._retro(story_id, "merged")
         self._summarize(story_id)
         self._remove_story_worktree(story_id, run)
+        # A PR that the User merged by hand carries no `done`; the sync writes it for a `merged` run.
+        self._refresh_plan_tree()
         return self._done(request, submitted, now, already_merged_outcome(pr), merge_key(pr, sha))
 
     def _own_done_commit(self, state: PullRequestState, story_id: str, sha: str) -> bool:
@@ -2240,9 +2241,9 @@ class ExecuteRequestUseCase:
 
     def _approval(self, pr: int, sha: str, work_unit: str, reason: str | None = None) -> Record:
         """Step 2: the Decision Record the User made at this PR and head SHA, for this unit."""
-        for record in self._records.records(DECISIONS_LOG):
-            if record.kind == DECISION and approves_plan(record, pr, sha, work_unit):
-                return record
+        record = approves_plan(self._records.records(DECISIONS_LOG), pr, sha, work_unit)
+        if record is not None:
+            return record
         subjects = " or ".join(f"`{subject}`" for subject in PLAN_SUBJECTS)
         why = f" because {reason}" if reason is not None else ""
         raise FactoryError(

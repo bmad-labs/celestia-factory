@@ -31,6 +31,7 @@
 | `pr` | integer (prNumber) | No | GitHub pull request number; required when a split or new-epic approval covers a Plan PR |
 | `sha` | string (sha) | No | silver-pr: the graded SHA the approval covers; split or new-epic: the Plan PR head SHA |
 | `work_unit` | string (workUnit) | No | split or new-epic |
+| `approves` | boolean | No | False when the answer refuses, asks for changes or answers something else; absent on a record from before this field, which approves |
 | `copy_url` | string (url) | Yes | The copy posted on the issue or PR |
 
 Conditional rules:
@@ -83,6 +84,7 @@ Conditional rules:
   "where": "https://github.com/tannt/shop/pull/43#pullrequestreview-3001",
   "pr": 43,
   "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d",
+  "approves": true,
   "copy_url": "https://github.com/tannt/shop/pull/43#issuecomment-3002"
 }
 ```
