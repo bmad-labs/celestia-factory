@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from celestia.modules.control.usecases.fakes import FakeBus
 from celestia.modules.help.help_controller import HelpController
 from celestia.modules.help.usecases.close_escalation_usecase import CloseEscalationUseCase
 from celestia.modules.help.usecases.fakes import (
@@ -49,7 +50,9 @@ def _controller(records, github=None, sessions=None):
         MoveHelpUpUseCase(records, bus, lambda: NOW),
         OpenEscalationUseCase(github, records, sessions or FakeSessions(), FakeConfig(), REPO, lambda: NOW),
         CloseEscalationUseCase(github, records, REPO, lambda: NOW),
-        RecordDecisionUseCase(github, records, sessions or FakeSessions(), lambda: NOW),
+        RecordDecisionUseCase(
+            github, records, sessions or FakeSessions(), FakeBus(), FakeConfig(), lambda: NOW
+        ),
     )
 
 

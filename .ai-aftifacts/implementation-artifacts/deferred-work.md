@@ -639,3 +639,6 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-whole-disk-search-guard.md`
   summary: Example 13 of `designs/05-claude-code-integration/hook-io.examples.json` (`Stop`) does not match its schema.
   evidence: `validate_json.py 05-claude-code-integration .` reports `BAD 1` for `hook-io.examples.json[13]`, on `main` at 0.9.1 too.
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-agents-finish-prs-1-own-prs.md`
+  summary: An Agent cannot withdraw a plain question, so a PR with a question that nobody needs any more waits for one word of the User before it closes.
+  evidence: `question_waits` ends for a word of the User or an ended Escalation; a `celestia comment` with `question: true` has no Escalation.

@@ -13,6 +13,7 @@ def rpc_methods(
         "agent.push": controller.agent_push,
         "agent.pr.open": controller.agent_pr_open,
         "agent.pr.show": controller.agent_pr_show,
+        "agent.pr.close": controller.agent_pr_close,
         "agent.comment": controller.agent_comment,
         "agent.issue.open": controller.agent_issue_open,
     }

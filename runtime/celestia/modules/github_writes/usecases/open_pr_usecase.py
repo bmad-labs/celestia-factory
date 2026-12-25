@@ -3,6 +3,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 
 from celestia.modules.github_writes.models.presenters.pull_request_presenter import PullRequestPresenter
+from celestia.modules.github_writes.models.requests.agent_call import refuse_mention
 from celestia.modules.github_writes.models.requests.open_pull_request_request import (
     OpenPullRequestRequest,
 )
@@ -92,6 +93,12 @@ class OpenPrUseCase:
             raise FactoryError(
                 ErrorCode.ROLE_NOT_ALLOWED, f"Your Role cannot open a {request.kind} PR (AD-23)"
             )
+        refuse_mention(
+            self._config.load().factory.user_github_login,
+            title=request.title,
+            summary=request.summary,
+            body=request.body,
+        )
         worktree = own_worktree_for_branch(
             self._git, self._work, request.agent_id, request.role, request.branch, self._snapshots
         )

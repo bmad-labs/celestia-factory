@@ -39,7 +39,7 @@ In the order the handler checks them.
 | Status | Code | Name | When |
 | --- | --- | --- | --- |
 | refused | CF207 | `SESSION_NOT_FACTORY` | The caller is not inside a session the runner started |
-| invalid | CF101 | `INPUT_INVALID` | Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>` |
+| invalid | CF101 | `INPUT_INVALID` | Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User and is no question |
 | invalid | CF104 | `REQUEST_ID_REUSED` | Request id reused with other input |
 | failed | CF501 | `GITHUB_UNAVAILABLE` | GitHub did not answer |
 | failed | CF502 | `GITHUB_REJECTED` | GitHub refused |

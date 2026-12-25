@@ -872,7 +872,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),
-            ("CF101", "Input does not match the schema"),
+            ("CF101", "Input does not match the schema, or the question or `where` mentions the User"),
             ("CF104", "Request id reused with other input"),
             ("CF501", "GitHub did not answer"),
             ("CF301", "The record file stayed locked"),
@@ -1061,7 +1061,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),
-            ("CF101", "Input does not match the schema"),
+            ("CF101", "Input does not match the schema, or a text mentions the User"),
             ("CF104", "Request id reused with other input"),
             ("CF201", "Not the Review Lead"),
             ("CF304", "CI or the App Validator has not passed at this SHA"),
@@ -1379,7 +1379,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),
-            ("CF101", "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`"),
+            ("CF101", "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User"),
             ("CF104", "Request id reused with other input"),
             ("CF201", "Your Role cannot open this PR kind (AD-23)"),
             ("CF206", "Not your branch"),
@@ -1407,6 +1407,46 @@ COMMANDS: tuple[dict[str, object], ...] = (
             ("CF207", "The caller is not inside a session the runner started"),
             ("CF101", "Input does not match the schema"),
             ("CF201", "Your Role cannot call this command"),
+            ("CF501", "GitHub did not answer"),
+            ("CF502", "GitHub refused, or the PR does not exist"),
+        ),
+    },
+    {
+        "command": "celestia pr close",
+        "method": "agent.pr.close",
+        "description": "Close your own pull request without a merge and say why on it. The Delivery Manager also closes a Story PR.",
+        "roles": (
+            "po", "architect", "delivery-manager", "operations-director",
+        ),
+        "schema": (
+            {'type': 'object',
+             'properties': {'request_id': {'type': 'string',
+                                           'minLength': 8,
+                                           'maxLength': 128,
+                                           'pattern': '^[A-Za-z0-9:._/-]+$',
+                                           'description': 'Idempotency key you choose, unique per '
+                                                          'call. Retry with the same key after a '
+                                                          'cut call'},
+                            'number': {'type': 'integer',
+                                       'minimum': 1,
+                                       'description': 'GitHub pull request number'},
+                            'reason': {'type': 'string',
+                                       'minLength': 1,
+                                       'maxLength': 20000,
+                                       'description': 'Why the PR is not needed, in plain words. '
+                                                      'The runner posts it as the last comment'},
+                            'replaced_by': {'type': 'integer',
+                                            'minimum': 1,
+                                            'description': 'The PR that now carries the work, if '
+                                                           'there is one'}},
+             'required': ['request_id', 'number', 'reason'],
+             'additionalProperties': False}
+        ),
+        "errors": (
+            ("CF207", "The caller is not inside a session the runner started"),
+            ("CF101", "Input does not match the schema, the reason mentions the User or holds a raw record id, the PR is merged, or a question on it still waits for the User"),
+            ("CF201", "Your Role cannot call this command"),
+            ("CF303", "Another Agent or the User opened this PR"),
             ("CF501", "GitHub did not answer"),
             ("CF502", "GitHub refused, or the PR does not exist"),
         ),
@@ -1445,7 +1485,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),
-            ("CF101", "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`"),
+            ("CF101", "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User and is no question"),
             ("CF104", "Request id reused with other input"),
             ("CF501", "GitHub did not answer"),
             ("CF502", "GitHub refused"),
@@ -1480,7 +1520,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),
-            ("CF101", "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`"),
+            ("CF101", "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User"),
             ("CF104", "Request id reused with other input"),
             ("CF201", "Your Role cannot assign the User"),
             ("CF501", "GitHub did not answer"),
@@ -1652,6 +1692,7 @@ CONTRACT_METHODS: frozenset[str] = frozenset({
     "agent.push",
     "agent.pr.open",
     "agent.pr.show",
+    "agent.pr.close",
     "agent.comment",
     "agent.issue.open",
     "agent.records.tail",

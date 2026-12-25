@@ -156,6 +156,9 @@ A good example, for a shop:
 A status update is not a message to the User. Put it in your Diary, a Channel or the Handover Note. Ask
 the User only for a decision or a rescue.
 
+Never write the User's GitHub name with `@`: GitHub sends the User a message for it, so the runner refuses the text
+with `CF101`. Only a question calls the User.
+
 ## Record the User's answer
 
 When the User answers you, on the issue or typed in your tab, record the answer at once:

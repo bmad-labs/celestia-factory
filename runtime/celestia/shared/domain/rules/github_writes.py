@@ -57,6 +57,7 @@ ASSIGN_USER_ROLES = frozenset({Role.DELIVERY_MANAGER, Role.REVIEW_LEAD, Role.OPE
 _STORY_WORKTREE = "story-"
 _KEY_DIGEST = 12
 _QUESTION_MARKER = re.compile(r"<!-- factory-agent=[^;]+; question=true(?P<keys>(?:; key=[^;\s]+)+) -->\s*\Z")
+_OWNER_MARKER = re.compile(r"<!-- factory-agent=(?P<agent>[^;\s]+); key=[^;\s]+ -->")
 _BOT_SUFFIX = "[bot]"
 _OBJECT_URL = re.compile(r"^https://github\.com/[^/]+/[^/]+/(?:issues|pull)/(\d+)(?:[/#?].*)?$")
 
@@ -160,6 +161,40 @@ def ask_once(
     if replaced is None:
         return github.comment(number, body)
     return github.edit_comment(replaced.id, body)
+
+
+def question_waits(
+    github: GitHubApi, number: int, user_login: str, escalations: Iterable[Escalation]
+) -> bool | None:
+    """Whether a question on the PR still waits for the User; None when nobody asked one there.
+
+    The User's word ends the wait, as in `ask_once`. An Escalation that ended waits for nobody, even when
+    the User never wrote.
+    """
+    comments = github.issue_comments(number)
+    asked = _question_comments(comments, github.bot_login())
+    if not asked:
+        return None
+    ended = {
+        outside_action_key("comment", f"pr-{number}", escalation.request_id)
+        for escalation in escalations
+        if escalation.on_pr and escalation.pr == number and not escalation.is_open
+    }
+    # An edited comment keeps the keys of the questions it replaced; the last key is the one it shows.
+    live = [comment for comment in asked if _question_keys(comment)[-1] not in ended]
+    if not live:
+        return False
+    last_word = _last_user_word(github, number, "pr", user_login, comments)
+    return any(last_word is None or last_word < comment.created_at for comment in live)
+
+
+def pr_owner(body: str) -> str | None:
+    """The fixed id of the Agent that opened the PR, from the last marker of its text; None without one.
+
+    The runner writes that marker under the words of the Agent. The User may add words of their own below it.
+    """
+    markers = _OWNER_MARKER.findall(body)
+    return markers[-1] if markers else None
 
 
 def _waiting_escalations(

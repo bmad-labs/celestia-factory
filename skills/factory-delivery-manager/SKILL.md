@@ -493,6 +493,24 @@ A `notice` whose summary names a `done` Story and a changed Blueprint section me
 under a Story that already shipped. Its `ref` is the document. Read the changed section at that document,
 then `SendMessage` the PO Agent one re-check Story request that cites that section. Do not fix it yourself.
 
+## Finish your own PR
+
+You bring your PR to its end. Never ask the User to merge or close it when the Factory can do that. Repair red
+checks, merge conflicts and review comments yourself.
+
+Close a PR that a newer one replaced, whose change came in through another PR, or that nobody needs. Leave
+`replaced_by` out when there is no new PR:
+
+    celestia pr close <<'JSON'
+    {"request_id": "delivery-manager:close:<n>", "number": <n>, "reason": "<why, in plain words>", "replaced_by": <the new PR, if there is one>}
+    JSON
+
+`CF303` means another Agent opened that PR: ask that Agent. `CF101` often means the PR holds a question that the
+User did not answer yet: wait for the answer.
+
+You also close a Story PR or a Setup PR, because its Dev session ends before the PR does. Then move the
+Story yourself with `celestia run set`: claim it again for a new PR, or park it and say why.
+
 ## Park a waiting Story
 
 An Escalation on a Story in `claimed`, `building`, `validating`, `reviewing` or `grading` stops that Story,
@@ -630,6 +648,9 @@ A good example, for a shop:
 A status update is not a message to the User. Put it in your Diary, a Channel or the Handover Note. Ask
 the User only for a decision or a rescue.
 
+Never write the User's GitHub name with `@`: GitHub sends the User a message for it, so the runner refuses the text
+with `CF101`. Only a question calls the User.
+
 ## Record the User's answer
 
 When the User answers you, on the issue or typed in your tab, record the answer at once:
@@ -695,7 +716,8 @@ Your Role may call these commands, and no other. The runner refuses any other wi
 `turn done`, `wiki propose`, `wiki write`, `channel create`, `channel add-member`, `channel post`,
 `inbox`, `contacts set`, `help-request open`, `help-request reply`, `help-request move-up`,
 `escalation open`, `decision record`, `run set`, `worktree list`, `board status`, `request`, `push`,
-`pr open`, `pr show`, `comment`, `issue open`, `records tail`, `records search`, `records show`
+`pr open`, `pr show`, `pr close`, `comment`, `issue open`, `records tail`, `records search`,
+`records show`
 <!-- commands:end -->
 
 Run `celestia <command> --help` for its description, input schema and errors. Send the input as one JSON

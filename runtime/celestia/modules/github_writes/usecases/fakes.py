@@ -37,7 +37,12 @@ class FakeGitHub(FakeQuestionThread):
     pull: int | None = 42
     merged_at: str | None = "2026-11-02T08:45:00Z"
     comment_bodies: tuple = ()
+    head_branch: str = "story/5-9"
+    pr_state: str = "closed"
+    pr_body: str = "The work.\n\n<!-- factory-agent=po; key=pr:plan/epic-2:0a1b2c3d4e5f -->"
+    by_factory: bool = True
     label_error: FactoryError | None = None
+    comment_error: FactoryError | None = None
     created_labels: list[str] = field(default_factory=list)
     lookups: list[tuple] = field(default_factory=list)
     pulled: list[NewPullRequest] = field(default_factory=list)
@@ -45,6 +50,7 @@ class FakeGitHub(FakeQuestionThread):
     commented: list[tuple[int, str, int | None]] = field(default_factory=list)
     issued: list[NewIssue] = field(default_factory=list)
     reviewed: list[tuple[int, NewReview]] = field(default_factory=list)
+    ended: list[int] = field(default_factory=list)
 
     def create_label(self, name: str) -> None:
         if self.label_error is not None:
@@ -64,6 +70,8 @@ class FakeGitHub(FakeQuestionThread):
         return self.existing_comment
 
     def comment(self, number: int, body: str, in_reply_to: int | None = None) -> Comment:
+        if self.comment_error is not None:
+            raise self.comment_error
         self.commented.append((number, body, in_reply_to))
         self.write(number, body)
         return COMMENT
@@ -100,12 +108,17 @@ class FakeGitHub(FakeQuestionThread):
             number,
             f"https://github.com/acme/shop/pull/{number}",
             self.head_sha,
-            "story/5-9",
+            self.head_branch,
             "staging",
-            "closed",
+            self.pr_state,
             self.merged_at,
             "5-9: readiness",
+            body=self.pr_body,
+            by_factory=self.by_factory,
         )
+
+    def close_pr(self, number: int) -> None:
+        self.ended.append(number)
 
     def find_review(self, number: int, sha: str, body: str) -> Review | None:
         self.lookups.append(("review", number, sha, body))

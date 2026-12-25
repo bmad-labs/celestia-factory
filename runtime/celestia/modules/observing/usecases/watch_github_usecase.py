@@ -58,7 +58,7 @@ from celestia.shared.domain.rules.github_watch import (
     watch_document,
     watch_snapshot,
 )
-from celestia.shared.domain.rules.github_writes import needs_manual_label
+from celestia.shared.domain.rules.github_writes import needs_manual_label, question_waits
 from celestia.shared.domain.rules.inbox import RUNNER, inbox_log
 from celestia.shared.domain.rules.pr_grade import SILVER
 from celestia.shared.domain.rules.protected_path import BLUEPRINT_BRANCH, user_only_path
@@ -508,6 +508,7 @@ class WatchGitHubUseCase:
             plan_moved.update(plans)
             return 0, error
         self._label_manual(open_pulls)
+        self._release_user(open_pulls, login)
         read = 0
         failure: FactoryError | None = None
         for pull in open_pulls:
@@ -560,6 +561,35 @@ class WatchGitHubUseCase:
                 self._github.add_manual_label(pull.number)
             except FactoryError as error:
                 logger.warning("PR %d did not get the label %s: %s", pull.number, MANUAL_LABEL, error.message)
+
+    def _release_user(self, pulls: tuple[OpenPull, ...], login: str) -> None:
+        """End the User's assignment on each PR whose question has its answer; a refused call is tried again.
+
+        A PR that waits for the User in another way keeps it: `Manual`, a draft, or a PR with no question.
+        """
+        user = login.casefold()
+        assigned = [
+            pull
+            for pull in pulls
+            if pull.by_factory
+            and not pull.is_draft
+            and user in (assignee.casefold() for assignee in pull.assignees)
+            and MANUAL_LABEL.casefold() not in (label.casefold() for label in pull.labels)
+        ]
+        if not assigned:
+            return
+        director_merges = self._config.load().factory.director_merges_proposals
+        escalations = escalations_from(self._records.records(ESCALATION_LOG))
+        for pull in assigned:
+            try:
+                if needs_manual_label(pull, self._main_branch) and not (
+                    director_merges and self._merges_without_user(pull)
+                ):
+                    continue
+                if question_waits(self._github, pull.number, login, escalations) is False:
+                    self._github.unassign(pull.number, login)
+            except FactoryError as error:
+                logger.warning("PR %d stays assigned to the User: %s", pull.number, error.message)
 
     def _merges_without_user(self, pull: OpenPull) -> bool:
         """True for a Proposal or a design change that touches no path AD-9 keeps for the User."""

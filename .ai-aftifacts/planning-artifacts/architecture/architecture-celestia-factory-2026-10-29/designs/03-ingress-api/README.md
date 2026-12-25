@@ -59,6 +59,7 @@ Socket rules for every caller: [`runner-socket.md`](runner-socket.md).
 | `celestia push` | `agent.push` | github | every Role | `PushOwnBranchUseCase` | [doc](rpc/agent.push.md) |
 | `celestia pr open` | `agent.pr.open` | github | every Role | `OpenPrUseCase` | [doc](rpc/agent.pr.open.md) |
 | `celestia pr show` | `agent.pr.show` | github | `delivery-manager`, `review-lead`, `operations-director` | `ShowPrUseCase` | [doc](rpc/agent.pr.show.md) |
+| `celestia pr close` | `agent.pr.close` | github | `po`, `architect`, `delivery-manager`, `operations-director` | `ClosePrUseCase` | [doc](rpc/agent.pr.close.md) |
 | `celestia comment` | `agent.comment` | github | every Role | `PostCommentUseCase` | [doc](rpc/agent.comment.md) |
 | `celestia issue open` | `agent.issue.open` | github | every Role | `OpenIssueUseCase` | [doc](rpc/agent.issue.open.md) |
 | `celestia records tail` | `agent.records.tail` | read | every Role | `TailRecordsUseCase` | [doc](rpc/agent.records.tail.md) |

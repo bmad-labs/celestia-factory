@@ -285,7 +285,7 @@ class GitHubGhApi:
                 "view",
                 str(number),
                 "--json",
-                "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft,labels,body",
+                "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft,labels,body,author",
             ]
         )
         merged_at = answer.get("mergedAt") if isinstance(answer, dict) else None
@@ -301,13 +301,13 @@ class GitHubGhApi:
             answer.get("isDraft") is True if isinstance(answer, dict) else False,
             tuple(_text(label, "name") for label in answer.get("labels", [])),
             _body(answer),
+            isinstance(answer, dict) and (answer.get("author") or {}).get("login") == self._app_author(),
         )
 
     def open_pulls(self) -> tuple[OpenPull, ...]:
-        fields = "number,headRefName,baseRefName,labels,author,isCrossRepository"
+        fields = "number,headRefName,baseRefName,labels,author,isCrossRepository,isDraft,assignees"
         answer = self._json(["pr", "list", "--state", "open", "--limit", "100", "--json", fields])
-        # `gh pr list` names an App `app/<slug>`, where a comment's author is the bare slug.
-        factory = f"app/{self._token.identity().slug}"
+        factory = self._app_author()
         return tuple(
             OpenPull(
                 _integer(entry, "number"),
@@ -315,9 +315,15 @@ class GitHubGhApi:
                 _text(entry, "baseRefName"),
                 tuple(_text(label, "name") for label in entry.get("labels", [])),
                 _login(entry) == factory and entry.get("isCrossRepository") is False,
+                entry.get("isDraft") is True,
+                tuple(_text(assignee, "login") for assignee in entry.get("assignees", [])),
             )
             for entry in answer
         )
+
+    def _app_author(self) -> str:
+        """The Factory as a PR's author: `gh pr` names an App `app/<slug>`, where a comment has the bare slug."""
+        return f"app/{self._token.identity().slug}"
 
     def pull_paths(self, number: int) -> tuple[str, ...]:
         paths: list[str] = []
@@ -397,6 +403,12 @@ class GitHubGhApi:
     def assign(self, number: int, login: str) -> None:
         """`gh pr edit --add-assignee`: adding the same assignee twice is harmless, so a retry is safe."""
         self._call(["pr", "edit", str(number), "--add-assignee", login], None, write=True)
+
+    def unassign(self, number: int, login: str) -> None:
+        self._call(["pr", "edit", str(number), "--remove-assignee", login], None, write=True)
+
+    def close_pr(self, number: int) -> None:
+        self._call(["pr", "close", str(number)], None, write=True)
 
     def merge_pr(self, number: int, sha: str, subject: str | None = None) -> None:
         """`--subject` names the Story id, so the retrospective matches the squash commit to it.

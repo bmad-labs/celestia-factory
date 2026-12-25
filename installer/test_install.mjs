@@ -14,6 +14,7 @@ import {
   STACK_PRESETS,
   TREES,
   askPresetOn,
+  codeOwnersNote,
   findExecutable,
   install,
   mainBranchProblem,
@@ -1274,3 +1275,42 @@ test("should return the absolute path of a tool on PATH only when that file is e
   assert.equal(missing, null);
   assert.equal(absent, null);
 });
+
+test("should print one line and leave CODEOWNERS alone when it gives every file to an owner", async () => {
+  // Arrange
+  const text = "# owners\n* @octocat @acme/web # everyone\n/docs/ @hubot\n";
+  fs.mkdirSync(inTarget(".github"), { recursive: true });
+  fs.writeFileSync(inTarget(".github", "CODEOWNERS"), text);
+
+  // Act
+  await install(options());
+
+  // Assert
+  const notes = printed.filter((line) => line.includes("CODEOWNERS"));
+  assert.equal(notes.length, 1);
+  assert.match(notes[0], /^\.github\/CODEOWNERS gives every file to @octocat @acme\/web, so GitHub asks/);
+  assert.match(notes[0], /Remove that line/);
+  assert.equal(fs.readFileSync(inTarget(".github", "CODEOWNERS"), "utf8"), text);
+});
+
+for (const [name, files] of [
+  ["there is no CODEOWNERS file", {}],
+  ["it names folders only", { CODEOWNERS: "/src/ @octocat\n*.md @octocat\n" }],
+  ["the * line has no owner", { CODEOWNERS: "* @octocat\n*\n" }],
+  ["the * line is a comment", { CODEOWNERS: "# * @octocat\n" }],
+  ["GitHub reads another file first", { ".github/CODEOWNERS": "/src/ @octocat\n", CODEOWNERS: "* @octocat\n" }],
+]) {
+  test(`should find no owner of every file when ${name}`, () => {
+    // Arrange
+    for (const [file, text] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(inTarget(file)), { recursive: true });
+      fs.writeFileSync(inTarget(file), text);
+    }
+
+    // Act
+    const note = codeOwnersNote(targetRoot);
+
+    // Assert
+    assert.equal(note, null);
+  });
+}

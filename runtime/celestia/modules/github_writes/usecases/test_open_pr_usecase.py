@@ -1278,3 +1278,19 @@ def test_should_assign_nobody_when_an_agent_asks_for_it_on_a_pr_that_does_not_wa
 
     # Assert
     assert github.pulled[0].assignee is None
+
+
+@pytest.mark.parametrize("field", ["title", "summary", "body"])
+def test_should_refuse_cf101_before_any_github_call_when_a_pr_text_mentions_the_user(tmp_path, field):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(tmp_path, github)
+
+    # Act
+    act = lambda: target.execute(_request(PO, **{field: "Please merge, @phanes."}))
+
+    # Assert
+    with pytest.raises(FactoryError, match=f"{field}: the text mentions the User") as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert (github.lookups, github.pulled) == ([], [])

@@ -50,7 +50,7 @@ In the order the handler checks them.
 | Status | Code | Name | When |
 | --- | --- | --- | --- |
 | refused | CF207 | `SESSION_NOT_FACTORY` | The caller is not inside a session the runner started |
-| invalid | CF101 | `INPUT_INVALID` | Input does not match the schema |
+| invalid | CF101 | `INPUT_INVALID` | Input does not match the schema, or the question or `where` mentions the User |
 | invalid | CF104 | `REQUEST_ID_REUSED` | Request id reused with other input |
 | failed | CF501 | `GITHUB_UNAVAILABLE` | GitHub did not answer |
 | failed | CF301 | `LOCK_TIMEOUT` | The record file stayed locked |

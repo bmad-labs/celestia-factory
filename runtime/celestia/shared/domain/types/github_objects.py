@@ -33,7 +33,8 @@ class PullRequestState:
     """One PR as `gh pr view` reads it: its head SHA and branch, its base, its state, and when it merged.
 
     The merge path picks its branch by the head name (AD-16 Plan branch); the merged time is FR-22
-    evidence; the title becomes the squash subject (`<Story id>: <PR title> (#<n>)`).
+    evidence; the title becomes the squash subject (`<Story id>: <PR title> (#<n>)`). `by_factory` is True
+    when the Factory's App opened it.
     """
 
     number: int
@@ -47,6 +48,7 @@ class PullRequestState:
     is_draft: bool = False
     labels: tuple[str, ...] = ()
     body: str = ""
+    by_factory: bool = False
 
 
 @dataclass(frozen=True)
@@ -61,6 +63,8 @@ class OpenPull:
     base: str = ""
     labels: tuple[str, ...] = ()
     by_factory: bool = False
+    is_draft: bool = False
+    assignees: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

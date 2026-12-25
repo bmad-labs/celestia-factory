@@ -1,4 +1,5 @@
 from celestia.modules.github_writes.models.presenters.comment_presenter import CommentPresenter
+from celestia.modules.github_writes.models.requests.agent_call import refuse_mention
 from celestia.modules.github_writes.models.requests.post_comment_request import PostCommentRequest
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
@@ -41,6 +42,7 @@ class PostCommentUseCase:
         return CommentPresenter(comment.id, comment.url)
 
     def _comment(self, request: PostCommentRequest) -> Comment:
+        refuse_mention(self._config.load().factory.user_github_login, text=request.text)
         return comment_once(
             self._github,
             request.number,

@@ -3,6 +3,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 
+from celestia.modules.github_writes.models.requests.agent_call import refuse_mention
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.modules.story.models.presenters.verdict_presenter import VerdictPresenter
 from celestia.modules.story.models.requests.submit_verdict_request import SubmitVerdictRequest
@@ -12,6 +13,7 @@ from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX, RETRO_
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run
 from celestia.shared.domain.enums.role import Role
+from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
@@ -87,6 +89,7 @@ class SubmitVerdictUseCase:
         snapshots: SnapshotRepository,
         sessions: RegistryRepository,
         bus: CommandBus,
+        config: ConfigRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._github = github
@@ -94,6 +97,7 @@ class SubmitVerdictUseCase:
         self._snapshots = snapshots
         self._sessions = sessions
         self._bus = bus
+        self._config = config
         self._now = now
 
     def execute(self, request: SubmitVerdictRequest) -> VerdictPresenter:
@@ -198,6 +202,9 @@ class SubmitVerdictUseCase:
         refusal = citation_refusal(request.findings)
         if refusal is not None:
             raise FactoryError(ErrorCode.INPUT_INVALID, refusal)
+        login = self._config.load().factory.user_github_login
+        for number, finding in enumerate(request.findings, start=1):
+            refuse_mention(login, **{f"finding {number}": inline_body(number, finding)})
 
     def _validated(self, request: SubmitVerdictRequest) -> Run:
         """The run, after `CF304` proves a `validating` move recorded this very SHA; no `gh` call yet."""

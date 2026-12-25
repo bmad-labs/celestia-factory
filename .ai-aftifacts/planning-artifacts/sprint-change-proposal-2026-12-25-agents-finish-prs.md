@@ -1,6 +1,6 @@
 # Sprint change proposal: Agents finish their own PRs
 
-Date: 2026-12-25. Status: waits for the approval of the User. No document edit is applied. Scope: moderate. Contract: `.ai-aftifacts/specs/spec-agents-finish-prs/SPEC.md`.
+Date: 2026-12-25. Status: approved by the User on 2026-12-25. Scope: moderate. Contract: `.ai-aftifacts/specs/spec-agents-finish-prs/SPEC.md`.
 
 ## 1. Issue
 
@@ -20,14 +20,14 @@ The User gets work that an Agent can do: close an old PR, merge a safe PR, look 
 New command `celestia pr close`, method `agent.pr.close`: `request_id`, `number`, `reason`, optional `replaced_by`.
 
 - Roles: PO, Architect, Operations Director, Delivery Manager.
-- The runner closes a PR only when the Factory opened it and its body names the caller as its Agent. The Delivery Manager may also close a `story/*` PR, because a Dev session ends before its PR does. Else `CF303`.
-- A PR with an open question to the User is refused (`CF101`): the Agent closes the question first.
+- The runner closes a PR only when the Factory opened it and its body names the caller as its Agent. The Delivery Manager may also close a `story/*` or a `setup/*` PR, because a Dev session ends before its PR does. Else `CF303`.
+- A PR with a question that the User did not answer yet is refused (`CF101`): the Agent waits for the answer.
 - The runner posts the reason as one comment, then closes the PR. A repeated call changes nothing.
 
 ### 3.2 Call the User (CAP-2, CAP-3)
 
-- The runner removes the assignment of the User when the question on that PR is closed.
-- A comment, a PR text or a verdict that mentions the User's login is refused with `CF101`, except a comment with `question: true`.
+- The watch removes the assignment of the User when the question on that PR has its answer, or when its Escalation ended. A PR that only the User can merge (`Manual`, a draft) stays assigned.
+- A comment, a PR text, an issue or a verdict that mentions the User's login is refused with `CF101`, except a comment with `question: true`.
 - The Role skills say it once: finish your own PR; never ask the User to merge or close it when `user-call-rules.md` gives it to the Agents.
 
 ### 3.3 Review comments (CAP-4, CAP-5, CAP-6)

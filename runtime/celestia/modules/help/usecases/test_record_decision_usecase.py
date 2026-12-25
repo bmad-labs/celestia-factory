@@ -7,6 +7,7 @@ from celestia.modules.control.usecases.fakes import FakeBus
 from celestia.modules.help.models.requests.record_decision_request import RecordDecisionRequest
 from celestia.modules.help.usecases.fakes import (
     COMMENT,
+    FakeConfig,
     FakeGitHub,
     FakeSessions,
     repository,
@@ -46,7 +47,9 @@ def _target(records, github=None, bus=None):
     sessions = FakeSessions(
         (make_session("delivery-manager", Role.DELIVERY_MANAGER, "s-dm", 501, display_name="Nahida"),)
     )
-    return RecordDecisionUseCase(github or FakeGitHub(), records, sessions, bus or FakeBus(), lambda: NOW)
+    return RecordDecisionUseCase(
+        github or FakeGitHub(), records, sessions, bus or FakeBus(), FakeConfig(), lambda: NOW
+    )
 
 
 def test_should_post_the_copy_and_write_the_decision_when_the_user_answered_on_the_issue(tmp_path):
@@ -575,6 +578,24 @@ def test_should_refuse_a_raw_record_id_when_the_agent_wrote_the_text(name):
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.message.startswith(f"{name}: ")
+
+
+@pytest.mark.parametrize("name", ["question", "where"])
+def test_should_post_nothing_when_the_agents_words_mention_the_user(tmp_path, name):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    escalation_id = _seed(records)
+    github = FakeGitHub()
+    target = _target(records, github)
+    params = {**PARAMS, "escalation_id": escalation_id, name: "The comment of @phanes"}
+
+    # Act
+    act = lambda: target.execute(RecordDecisionRequest.from_params(params, DM))
+
+    # Assert
+    with pytest.raises(FactoryError, match=f"{name}: the text mentions the User"):
+        act()
+    assert (github.commented, len(records.records(DECISIONS_LOG))) == ([], 0)
 
 
 def test_should_accept_a_raw_record_id_when_the_user_wrote_it():

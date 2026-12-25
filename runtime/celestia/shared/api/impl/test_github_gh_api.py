@@ -437,7 +437,7 @@ def test_should_read_a_pull_request_with_its_branches_and_merge_time_when_the_me
         "view",
         "42",
         "--json",
-        "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft,labels,body",
+        "number,url,headRefOid,headRefName,state,mergedAt,baseRefName,title,isDraft,labels,body,author",
         "--repo",
         "acme/shop",
     ]
@@ -1006,11 +1006,12 @@ def test_should_read_who_opened_each_pull_and_its_labels_when_the_watch_lists_th
     # Arrange
     factory = {"login": f"app/{FakeToken().identity().slug}", "is_bot": True}
     user = {"login": "octocat", "is_bot": False}
+    waits = {"isDraft": True, "assignees": [user]}
     setup = {"headRefName": "setup/ci", "baseRefName": "main", "labels": [{"name": "silver"}]}
     answer = [
         {"number": 51, **setup, "author": factory, "isCrossRepository": False},
         {"number": 52, **setup, "author": user, "isCrossRepository": False},
-        {"number": 53, **setup, "author": factory, "isCrossRepository": True},
+        {"number": 53, **setup, "author": factory, "isCrossRepository": True, **waits},
     ]
     mock_run = FakeRun((0, json.dumps(answer), ""))
     target = _target(mock_run)
@@ -1019,9 +1020,10 @@ def test_should_read_who_opened_each_pull_and_its_labels_when_the_watch_lists_th
     pulls = target.open_pulls()
 
     # Assert
-    assert pulls == tuple(
-        OpenPull(number, "setup/ci", "main", ("silver",), by_factory)
-        for number, by_factory in ((51, True), (52, False), (53, False))
+    assert pulls == (
+        OpenPull(51, "setup/ci", "main", ("silver",), True),
+        OpenPull(52, "setup/ci", "main", ("silver",), False),
+        OpenPull(53, "setup/ci", "main", ("silver",), False, True, ("octocat",)),
     )
     assert mock_run.argvs[0][:7] == ["gh", "pr", "list", "--state", "open", "--limit", "100"]
 
@@ -2372,3 +2374,54 @@ def test_should_send_the_whole_body_on_stdin_when_an_issue_is_edited():
         "--repo",
         "acme/shop",
     ]
+
+
+def test_should_remove_the_assignee_when_unassign_is_called():
+    # Arrange
+    mock_run = FakeRun((0, "", ""))
+    target = _target(mock_run)
+
+    # Act
+    target.unassign(42, "octocat")
+
+    # Assert
+    assert mock_run.argvs[0] == [
+        "gh", "pr", "edit", "42", "--remove-assignee", "octocat", "--repo", "acme/shop",
+    ]  # fmt: skip
+
+
+def test_should_close_the_pr_and_keep_its_branch_when_close_pr_is_called():
+    # Arrange
+    mock_run = FakeRun((0, "", ""))
+    target = _target(mock_run)
+
+    # Act
+    target.close_pr(42)
+
+    # Assert
+    assert mock_run.argvs[0] == ["gh", "pr", "close", "42", "--repo", "acme/shop"]
+
+
+@pytest.mark.parametrize(
+    ("author", "expected"),
+    [({"login": f"app/{FakeToken().identity().slug}"}, True), ({"login": "octocat"}, False), (None, False)],
+)
+def test_should_say_whether_the_factory_opened_the_pr_when_it_reads_one(author, expected):
+    # Arrange
+    answer = {
+        "number": 42,
+        "url": PR_URL,
+        "headRefOid": "abc123",
+        "headRefName": "plan/epic-3",
+        "baseRefName": "staging",
+        "state": "OPEN",
+        "title": "3: the plan",
+        "author": author,
+    }
+    target = _target(FakeRun((0, json.dumps(answer), "")))
+
+    # Act
+    pull = target.read_pr(42)
+
+    # Assert
+    assert pull.by_factory is expected
