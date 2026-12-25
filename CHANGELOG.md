@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/bmad-labs/celestia-factory/compare/v0.10.0...v0.10.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* refuse a stop by name in every Agent session ([#36](https://github.com/bmad-labs/celestia-factory/issues/36)) ([343bfb8](https://github.com/bmad-labs/celestia-factory/commit/343bfb884d178dd0e3ec3b61852ad04704a0654e))
+
 ## [0.10.0](https://github.com/bmad-labs/celestia-factory/compare/v0.9.1...v0.10.0) (2026-12-25)
 
 
