@@ -1146,12 +1146,12 @@ class ExecuteRequestUseCase:
     def _refresh_plan_tree(self) -> None:
         """Reset `gate/merge` to the merged `staging` head, so the next claim reads this plan.
 
-        The merge already landed, so a refusal or a missing handler is logged and never raised: the write
-        is maintenance, and its next timer or claim retries it. Both call sites are idempotent.
+        The merge already landed, so an error here is logged and never raised: the write is maintenance, and
+        the next sync repeats it. Every call site is idempotent.
         """
         try:
             self._bus.execute(SyncStagingCommand())
-        except (FactoryError, OSError, LookupError) as error:
+        except Exception as error:  # noqa: BLE001 -- the merge is a fact
             logger.warning("the plan tree was not refreshed after the merge: %s", error)
 
     def _write_dependency_report(
@@ -1361,6 +1361,9 @@ class ExecuteRequestUseCase:
             self._retro(story_id, "merged")
         self._summarize(story_id)
         self._remove_story_worktree(story_id, merging)
+        # The next claim reads this Story's `done` in `gate/merge`; without a board no timer moves that tree
+        # after a Story merge.
+        self._refresh_plan_tree()
         return self._done(
             request,
             submitted,

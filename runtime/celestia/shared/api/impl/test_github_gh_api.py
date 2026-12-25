@@ -1615,6 +1615,24 @@ def test_should_answer_cf104_when_the_sha_holds_a_factory_review_with_another_bo
     assert "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345" in raised.value.message
 
 
+@pytest.mark.parametrize("empty", ["", None])
+@pytest.mark.parametrize(("verdict", "found_id"), [(None, None), ("Approve.", 1002)])
+def test_should_skip_the_empty_review_of_a_thread_reply_when_the_lookup_runs(empty, verdict, found_id):
+    # Arrange
+    sha = "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+    review = {"commit_id": sha, "user": {"login": "celestia-factory[bot]"}, "html_url": PR_URL}
+    reviews = [review | {"id": 1001, "body": empty}]
+    if verdict is not None:
+        reviews.append(review | {"id": 1002, "body": verdict})
+    target = _target(FakeRun((0, json.dumps(reviews), "")))
+
+    # Act
+    found = target.find_review(42, sha, "Approve.")
+
+    # Assert
+    assert (found and found.id) == found_id
+
+
 def test_should_ignore_a_review_on_another_sha_when_the_lookup_runs():
     # Arrange
     answer = json.dumps(

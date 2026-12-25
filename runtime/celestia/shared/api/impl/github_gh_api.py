@@ -509,13 +509,20 @@ class GitHubGhApi:
         return answer if isinstance(answer, list) else []
 
     def find_review(self, number: int, sha: str, body: str) -> Review | None:
-        """Only the Factory bot's own review of `sha` is ours; a human or Copilot review is ignored."""
+        """Only the Factory bot's own review of `sha` is ours; a human or Copilot review is ignored.
+
+        GitHub also keeps a review with no body for each reply in a thread. A verdict always has a body, so
+        a review without one is no verdict.
+        """
         answered = self._documents(["api", f"repos/{self._repo}/pulls/{number}/reviews", "--paginate"])
         ours = self._token.identity().author_name
         on_sha = [
             entry
             for entry in answered
-            if isinstance(entry, dict) and entry.get("commit_id") == sha and _user_login(entry) == ours
+            if isinstance(entry, dict)
+            and entry.get("commit_id") == sha
+            and _user_login(entry) == ours
+            and _body(entry).strip()
         ]
         for entry in on_sha:
             if _body(entry).strip() == body.strip():
@@ -882,7 +889,7 @@ def _permission_refused(error: str) -> bool:
 
 
 def _body(entry: Any) -> str:
-    return str(entry.get("body", "")) if isinstance(entry, dict) else ""
+    return str(entry.get("body") or "") if isinstance(entry, dict) else ""
 
 
 def _excerpt(body: str) -> str:

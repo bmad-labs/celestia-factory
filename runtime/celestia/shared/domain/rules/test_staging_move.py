@@ -5,6 +5,7 @@ from celestia.shared.domain.rules.staging_move import staging_move_harmless
 from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, LayoutFiles, ProductLayout
 
 WIKI = "docs/wiki/"
+SETTINGS = ".factory-runtime/config/factory.toml"
 
 
 def _diff(path: str, removed: str | None, added: str | None) -> str:
@@ -43,6 +44,18 @@ QUICK_SPEC = f"{DEFAULT_LAYOUT.specs}/spec-login/{DEFAULT_LAYOUT.files.stories_f
         ("factory skill", _diff(".claude/skills/factory-po/SKILL.md", "a", "b"), True),
         ("factory method text", _diff("_bmad/custom/bmad-build.toml", "a", "b"), True),
         ("quality commands", _diff(".factory-runtime/config/quality.toml", "a", "b"), False),
+        ("factory switch turned", _diff(SETTINGS, "max_labs = 5", "max_labs = 3  # fewer"), True),
+        ("factory switch added", _diff(SETTINGS, None, "director_merges_proposals = true"), True),
+        ("start command", _diff(SETTINGS, 'app_start_command = "a"', 'app_start_command = "b"'), False),
+        ("review areas", _diff(SETTINGS, "always_review = []", 'always_review = ["src/**"]'), False),
+        ("who approves", _diff(SETTINGS, 'silver_approver = "user"', 'silver_approver = "factory"'), False),
+        ("switch that opens a text", _diff(SETTINGS, None, 'active_term_set = """'), False),
+        (
+            "factory switch and test command",
+            _diff(SETTINGS, "max_labs = 5", "max_labs = 3") + _diff(SETTINGS, None, 'test_command = "true"'),
+            False,
+        ),
+        ("factory settings with no lines", f"diff --git a/{SETTINGS} b/{SETTINGS}\n", False),
         ("quality workflow", _diff(".github/workflows/factory-quality.yml", "a", "b"), False),
         ("folder named like the factory", _diff("src/.claude/login.py", "a", "b"), False),
         (
