@@ -21,11 +21,11 @@ claimed --> parked : Escalation open, or dispatch refused (runner)
 reviewing --> grading : approve, threads agreed\n(runner)
 reviewing --> claimed : send-back\n(Review Cycle)
 reviewing --> parked : Escalation open
-grading --> merging : Gold, or Silver +\nDecision Record (runner)
+grading --> merging : Gold or Silver, approved\n(runner)
 grading --> claimed : Bronze\n(Review Cycle)
-grading --> parked : Silver: waits for the User
+grading --> parked : waits for the User
 parked --> claimed : answered, DM re-dispatches
-parked --> merging : Silver approved (runner)
+parked --> merging : approved (runner)
 merging --> merged : squash merge done (runner)
 claimed --> merged : setup Story, User merged to main\n(runner sync)
 building --> merged : setup Story, User merged to main\n(runner sync)

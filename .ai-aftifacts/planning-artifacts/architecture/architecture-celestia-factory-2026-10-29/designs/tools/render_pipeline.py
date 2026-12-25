@@ -36,7 +36,7 @@ LANES = [
     ("Lane 2 · Review and merge — Review Lead, runner, User (read right to left)", [
         ("agent", "REVIEW LEAD", "Review", ["CI + validation", "passed; one review"], ["send-back → Claim", "(Review Cycle; 5 → rescue)"]),
         ("runner", "RUNNER", "Grade", ["pr_grade at", "the SHA"], ["Bronze → Claim", "(Review Cycle)"]),
-        ("user", "USER (Silver only)", "User review", ["Escalation; GitHub", "watch brings the yes"], ["no answer by deadline", "→ Story waits, parked"]),
+        ("user", "USER (when asked)", "User review", ["Escalation; GitHub", "watch brings the yes"], ["no answer by deadline", "→ Story waits, parked"]),
         ("runner", "RUNNER", "Merge", ["done commit, check,", "squash to staging"], ["stale-base → Claim", "(rebase, no cycle)"]),
         ("runner", "RUNNER", "Merged", ["cost summary,", "readiness, board"], ["readiness drops →", "fix Story first"]),
     ]),

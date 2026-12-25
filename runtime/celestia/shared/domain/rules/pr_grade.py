@@ -1,15 +1,16 @@
 """AD-16, FR-33: one PR Grade from results keyed by one SHA, so one input set has one answer.
 
-Gold means the PR merges alone: every check finished green, every Holdout Scenario passed at the SHA, the
+Gold means nothing speaks against the merge: every check finished green, every Holdout Scenario passed at the SHA, the
 Review Lead approved, no risk flag was raised, and every changed path is inside the Dev Agent's AD-23 row.
-Silver keeps the PR safe to review but asks the User first. Bronze sends it back to the Lab, because the
-SHA itself is not green. A `neutral` check passes only on the `quality-weakened` carrier: the other checks
+Silver names what to look at before the merge. `gold_approver` and `silver_approver` say who approves each of
+them. Bronze sends it back to the Lab, because the SHA itself is not green. A `neutral` check passes only on the `quality-weakened` carrier: the other checks
 gate, and a skipped or unfinished one proves nothing.
 """
 
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from celestia.shared.domain.entities.config import FactorySettings
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.rules.quality_contract import GATE_CHECK, NEUTRAL, SUCCESS, WEAKENED_CHECK
 from celestia.shared.domain.rules.review_packet import COMPLETED, holdout_results, newest_checks
@@ -20,6 +21,8 @@ from celestia.shared.domain.types.github_objects import CheckRun
 GOLD = "gold"
 SILVER = "silver"
 BRONZE = "bronze"
+# A value of `gold_approver` and `silver_approver`; the other one is `factory`.
+USER = "user"
 
 HOLDOUTS_FAILED = "holdouts"
 REVIEW_NOT_APPROVED = "review"
@@ -60,6 +63,11 @@ def pr_grade(
     if ranked:
         return Grade(SILVER, risk_flags=ranked)
     return Grade(GOLD)
+
+
+def user_approves(grade: str, settings: FactorySettings) -> bool:
+    """Whether a Story PR of this grade waits for the User; Bronze waits for nobody, because it never merges."""
+    return {GOLD: settings.gold_approver, SILVER: settings.silver_approver}.get(grade) == USER
 
 
 def _failed(

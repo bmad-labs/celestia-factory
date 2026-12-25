@@ -19,6 +19,8 @@ main_branch = "main"                          # the branch that plays the role o
 factory_wiki_path = "docs/wiki/"              # where the Factory Wiki is published on staging (D17)
 open_iterm_on_start = true                    # D26: celestia start opens the iTerm2 view (tmux -CC); default true
 director_merges_proposals = true              # AD-9: the Operations Director's safe changes merge without the User; default false
+gold_approver = "factory"                     # who approves the merge of a Gold Story PR: "factory" or "user" (FR-33)
+silver_approver = "user"                      # the same for a Silver Story PR; "factory" merges it after the Review Lead's approve
 allow_main_merge = false                      # [POST-MVP] AD-24; the MVP refuses true
 allow_production_deploy = false               # [POST-MVP] AD-24; the MVP refuses true
 

@@ -221,12 +221,14 @@ Optional keys:
 | Key | Default | Set it when |
 | --- | --- | --- |
 | `max_labs` | `5` | you want fewer Stories built at the same time |
-| `always_review` | `[]` | some paths must always wait for you, for example `["src/auth/**"]` |
+| `always_review` | `[]` | some paths must wait for you, for example `["src/auth/**"]`. They make the PR Silver, so they wait while `silver_approver` is `"user"` |
 | `app_start_command` | from the preset | the preset command does not start your app |
 | `test_command` | from the preset | your tests do not run with the preset command, or the repo root has no `package.json`, `pyproject.toml` or `go.mod` |
 | `app_env_keys` | `[]` | your app needs secrets from the keychain while it is tested |
 | `open_browser` | `true` | the Mac has no browser, for example a VM |
 | `director_merges_proposals` | `false` | the Operations Director may merge safe changes to the Factory and to the design without you. The Review Lead checks each one, and one issue per day lists them: `Blueprint Changed — <date>`. Merge rules, permissions, workflows, the budget, settings and the product scope still wait for you with the label `Manual`. After you set it to `true`, remove that label from an open PR you want to hand over |
+| `gold_approver` | `"factory"` | you want to approve each Gold PR (no risk found) before it merges: set `"user"` |
+| `silver_approver` | `"user"` | you do not want to approve Silver PRs (a risk to look at): set `"factory"`. The Review Lead's approval is then enough, also for a new package, a changed test and your `always_review` paths |
 | `main_branch` | `main` | your releases go to another branch; set it with `--main-branch` in step 6, so the quality workflow names it too |
 | `[layout]` | from `_bmad/config.toml`, else `.ai-aftifacts/...` | your BMAD folders, holdouts folder or Blueprint parts sit elsewhere. Keys: `planning_artifacts`, `implementation_artifacts`, `specs`, `holdouts`, `[layout.blueprint]` part globs, `[layout.files]` file names. Every path is relative to the repo root; a bad one refuses with `CF608` and names the key. Keep the top-level keys above this table |
 
@@ -346,7 +348,8 @@ pane.
 | `celestia hold <agent>` | stop wake lines in one Agent's pane while you type there; `--off` to release |
 | `celestia stop` | each Agent saves its work, then the Factory stops; this can take 3 minutes |
 
-Gold PRs merge to `staging` by themselves. Silver PRs wait for you. The Factory never merges to `main`: you
+By default Gold PRs merge to `staging` by themselves, and Silver PRs wait for you. `gold_approver` and
+`silver_approver` in `factory.toml` change this. The Factory never merges to `main`: you
 move a tested release from `staging` to `main`.
 
 ## Upgrade the Factory

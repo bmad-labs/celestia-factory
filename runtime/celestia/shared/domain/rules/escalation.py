@@ -190,8 +190,14 @@ def escalations_from(records: Sequence[Record]) -> tuple[Escalation, ...]:
     return tuple(found)
 
 
+# Why the runner closed a question the User never answered: `gold_approver` or `silver_approver` changed.
+NO_APPROVAL_NEEDED = "the settings need no approval of the User any more"
+
+
 def silver_escalations(records: Sequence[Record], pr: int) -> tuple[Escalation, ...]:
-    """Every `silver-review` Escalation the runner opened for this PR, closed or not, oldest first.
+    """Every approval question the runner opened for this PR, closed or not, oldest first.
+
+    A Gold PR that waits for the User asks with the same `silver-review` kind.
 
     The runner closes what it opened: an Agent's Silver Escalation stays with its opener (`answered_by`).
     """

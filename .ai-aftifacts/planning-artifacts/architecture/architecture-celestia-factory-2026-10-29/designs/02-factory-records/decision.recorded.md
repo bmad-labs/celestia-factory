@@ -9,7 +9,7 @@
 | Module | `help` |
 | Schema | [`P_DECISION`](P_DECISION.schema.json); record schema [`decision.recorded.schema.json`](decision.recorded.schema.json) |
 | Written when | The User approved or answered in words; this record is the only approval that counts (FR-18). |
-| Read by | The runner (merge preconditions for Silver, split approval); every Agent; the User sees the posted copy. |
+| Read by | The runner (merge preconditions for a grade the User approves, split approval); every Agent; the User sees the posted copy. |
 | Requirements | FR-5, FR-18, AD-14 |
 
 ## Fields

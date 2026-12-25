@@ -375,8 +375,7 @@ def test_should_point_the_review_item_at_the_pr_and_send_it_to_the_dm():
         "item": "user-review",
         "ref": "https://github.com/acme/shop/pull/52",
         "summary": (
-            "The User's review PRR_kwDOA on Silver PR #52 is APPROVED. Read that review, then record "
-            "the decision."
+            "The User's review PRR_kwDOA on PR #52 is APPROVED. Read that review, then record the decision."
         ),
     }
 
@@ -416,11 +415,10 @@ def test_should_tell_two_reviews_of_one_pr_apart_when_their_states_differ():
 
     # Assert
     approved_text = (
-        "The User's review PRR_kwDOA on Silver PR #52 is APPROVED. Read that review, then record the "
-        "decision."
+        "The User's review PRR_kwDOA on PR #52 is APPROVED. Read that review, then record the decision."
     )
     changes_text = (
-        "The User's review PRR_kwDOB on Silver PR #52 is CHANGES_REQUESTED. Read that review, then record "
+        "The User's review PRR_kwDOB on PR #52 is CHANGES_REQUESTED. Read that review, then record "
         "the decision."
     )
     assert (approved.fields["summary"], changes.fields["summary"]) == (approved_text, changes_text)
@@ -454,7 +452,7 @@ def test_should_point_the_silver_comment_item_at_the_comment_and_send_it_to_the_
         "to": "delivery-manager",
         "item": "user-review",
         "ref": "https://github.com/acme/shop/issues/57#issuecomment-1003",
-        "summary": "The User commented on Silver PR #52. Read the comment, then record the decision.",
+        "summary": "The User commented on PR #52. Read the comment, then record the decision.",
     }
 
 

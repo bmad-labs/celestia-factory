@@ -48,7 +48,7 @@ and cover these six points in this order:
 
 - **PRs in review with their cycle counts**: each open PR, its SHA and the Review Cycles it spent.
 - **Open threads and disagreements**: every thread still argued with the Delivery Manager, and your view.
-- **Silver PRs waiting for the User**: each PR, its grade and what the User must decide.
+- **PRs waiting for the User's approval**: each PR, its grade and what the User must decide.
 - **Findings that keep coming back**: what the Labs often get wrong, so the next reviews look for it.
 - **Agreed readings of unclear Blueprint sections**: each section, the reading both sides accepted and why.
 - **Risks**: what the next Epic must watch in the code, the Blueprint or the process.

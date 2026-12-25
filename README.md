@@ -57,8 +57,8 @@ Celestia Factory takes the opposite path: **more autonomy, not more parallel ses
 2. **Plan.** The PO agent reads the Blueprint, writes back what it understood and the gaps it found, and splits the work into epics and stories (BMAD-METHOD format). You approve the split once.
 3. **Build.** Each story goes to a Domain (a lab): one agent writes the code, a second agent uses the app like a real user and runs the holdout scenarios.
 4. **Review.** The review lead reviews the whole PR, with one inline comment per finding, and gives it a **PR Grade**:
-   - **Gold** — merges to the staging branch automatically.
-   - **Silver** — a risk flag was raised (for example a breaking API change); you review it first.
+   - **Gold** — merges to the staging branch automatically by default.
+   - **Silver** — a risk flag was raised (for example a breaking API change); by default you review it first. Two settings say who approves Gold and Silver.
    - **Bronze** — a check failed; it goes back to the Domain.
 5. **Release.** When a feature is done, you get a short report. You test it on the staging branch like a customer; anything wrong becomes a new story. You move tested releases to `main` yourself, or turn on a setting that lets the factory do it (and deploy) after your "yes".
 6. **Improve.** Every day the operations director reads the factory's history, interviews the agents, researches best practice, and opens small improvement PRs for you to approve.

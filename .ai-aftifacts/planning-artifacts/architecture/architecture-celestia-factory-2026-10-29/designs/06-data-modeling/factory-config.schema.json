@@ -88,6 +88,16 @@
       "type": "boolean",
       "description": "default false; true lets the runner merge a Proposal or a design-only Blueprint Change that touches no User-only path (AD-9, AD-16)"
     },
+    "gold_approver": {
+      "type": "string",
+      "enum": ["factory", "user"],
+      "description": "Who approves the merge of a Gold Story PR; default \"factory\" (AD-16, FR-33)"
+    },
+    "silver_approver": {
+      "type": "string",
+      "enum": ["factory", "user"],
+      "description": "Who approves the merge of a Silver Story PR; default \"user\" (AD-16, FR-33)"
+    },
     "factory_wiki_path": {
       "type": "string",
       "minLength": 1

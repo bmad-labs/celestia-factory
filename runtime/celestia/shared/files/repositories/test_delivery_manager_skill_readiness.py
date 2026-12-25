@@ -12,7 +12,7 @@ from celestia.shared.files.repositories.po_skill_section import section
 
 DM_SKILL = Path(__file__).resolve().parents[5] / "skills" / "factory-delivery-manager" / "SKILL.md"
 DROP = "## Readiness drop"
-MERGE = "## Merge a Gold PR"
+MERGE = "## Merge a graded PR"
 
 
 def _prose(text: str) -> str:
