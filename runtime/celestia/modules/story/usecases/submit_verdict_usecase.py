@@ -21,8 +21,10 @@ from celestia.shared.domain.rules.github_writes import agent_marker, display_nam
 from celestia.shared.domain.rules.inbox import ITEM, inbox_log
 from celestia.shared.domain.rules.protected_path import BLUEPRINT_BRANCH, PROPOSAL_BRANCH
 from celestia.shared.domain.rules.record_files import record_source
+from celestia.shared.domain.rules.review_findings import open_finding_refusal
 from celestia.shared.domain.rules.review_packet import review_refusal
 from celestia.shared.domain.rules.review_verdict import (
+    APPROVE,
     SEND_BACK,
     SHORT_SHA,
     VERDICT_ITEM,
@@ -105,8 +107,7 @@ class SubmitVerdictUseCase:
         document = self._snapshots.read(path)
         numbered = list(enumerate(request.findings, start=1))
         if document is not None:
-            # A stored file answers even when this Story's rule would refuse a fresh call: an older
-            # verdict with no finding is a fact, and it is repaired by deleting the file and calling again.
+            # A stored file answers even when this Story's rule would refuse a fresh call.
             return self._answer_file(path, document, request, numbered)
         self._check_contents(request)
         # A Story verdict proves the run locally before any `gh` read, so `CF304` is refused even when
@@ -129,6 +130,8 @@ class SubmitVerdictUseCase:
         # CI and the holdouts are read only for a Story PR that will post.
         if before is not None:
             self._check_checks(request, before)
+        if request.verdict == APPROVE or not request.findings:
+            self._check_earlier(request)
         review = self._post(request, numbered)
         self._record(path, request, review, numbered, _merger(state))
         return VerdictPresenter(path, review.url)
@@ -151,14 +154,6 @@ class SubmitVerdictUseCase:
             raise FactoryError(
                 ErrorCode.REQUEST_ID_REUSED,
                 f"request_id: {request.request_id} was used with other input in {path}; use a new request id",
-            )
-        stored_verdict = document.get("verdict")
-        stored_findings = document.get("findings")
-        if stored_verdict == SEND_BACK and not stored_findings:
-            raise FactoryError(
-                ErrorCode.REQUEST_ID_REUSED,
-                f"findings: {path} holds a send-back with no finding; delete it and call again so the "
-                "verdict is re-issued",
             )
         url = _written_url(document, path)
         stored = review_id(url)
@@ -223,6 +218,20 @@ class SubmitVerdictUseCase:
         refusal = review_refusal(checks, holdouts, request.sha, before.validated_sha)
         if refusal is not None:
             raise FactoryError(ErrorCode.REVIEW_NOT_READY, refusal)
+
+    def _check_earlier(self, request: SubmitVerdictRequest) -> None:
+        """An approval needs every earlier finding settled, `CF415`; a send-back with no new one needs one open."""
+        refusal = open_finding_refusal(
+            self._github.review_threads(request.pr), self._github.bot_login(), request.pr
+        )
+        if request.verdict == APPROVE and refusal is not None:
+            raise FactoryError(ErrorCode.REVIEW_COMMENT_OPEN, refusal)
+        if request.verdict == SEND_BACK and refusal is None:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                "findings: a send-back with no finding needs an earlier one that is still open; "
+                "approve the PR or name the findings",
+            )
 
     def _check_kind(self, request: SubmitVerdictRequest) -> PullRequestState:
         """The PR's branch kind against the Story id: `CF101` when the two disagree.

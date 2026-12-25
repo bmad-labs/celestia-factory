@@ -2425,3 +2425,101 @@ def test_should_say_whether_the_factory_opened_the_pr_when_it_reads_one(author, 
 
     # Assert
     assert pull.by_factory is expected
+
+
+def _graphql_page(connection, *nodes):
+    page = {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": list(nodes)}
+    return json.dumps({"data": {"repository": {"pullRequest": {connection: page}}}})
+
+
+def _graphql_node(comment_id, **changes):
+    return {
+        "fullDatabaseId": str(comment_id),
+        "url": f"https://github.com/acme/shop/pull/42#discussion_r{comment_id}",
+        "createdAt": "2026-11-02T09:00:00Z",
+        "body": f"finding {comment_id}",
+        "author": {"login": "celestia-factory", "__typename": "Bot"},
+        **changes,
+    }
+
+
+def test_should_read_every_page_of_threads_and_comments_when_review_threads_runs():
+    # Arrange
+    def thread(comment_id, resolved):
+        first = {"nodes": [_graphql_node(comment_id)]}
+        last = {"nodes": [_graphql_node(comment_id + 1, author={"login": "octocat", "__typename": "User"})]}
+        return {"id": f"T{comment_id}", "isResolved": resolved, "first": first, "last": last}
+
+    empty = {"id": "T0", "isResolved": False, "first": {"nodes": []}, "last": {"nodes": []}}
+    pages = _graphql_page("reviewThreads", thread(10, True), empty)
+    pages += _graphql_page("reviewThreads", thread(20, False))
+    comments = _graphql_page("comments", {"id": "C30", "isMinimized": True, **_graphql_node(30, author=None)})
+    mock_run = FakeRun((0, pages, ""), (0, comments, ""))
+    target = _target(mock_run)
+
+    # Act
+    threads = target.review_threads(42)
+
+    # Assert
+    assert [(t.node_id, t.inline, t.settled, t.first.id, t.last.id) for t in threads] == [
+        ("T10", True, True, 10, 11),
+        ("T20", True, False, 20, 21),
+        ("C30", False, True, 30, 30),
+    ]
+    assert (threads[0].first.author, threads[0].last.author) == ("celestia-factory[bot]", "octocat")
+    assert threads[2].first.author == "ghost"
+    for argv in mock_run.argvs:
+        assert argv[:4] == ["gh", "api", "graphql", "--paginate"]
+        assert argv[-1] == "number=42"
+    threads_query, comments_query = (argv[5] for argv in mock_run.argvs)
+    for query in (threads_query, comments_query):
+        for name in ("fullDatabaseId", "url", "createdAt", "body", "author{login __typename}", "$endCursor"):
+            assert name in query
+    for name in ("isResolved", "first:comments(first:1)", "last:comments(last:1)"):
+        assert name in threads_query
+    assert "isMinimized" in comments_query
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        '{"data": {"repository": null}}',
+        "{}",
+        "not json",
+        _graphql_page("reviewThreads", None),
+        _graphql_page("reviewThreads", {"id": "T1", "first": {"nodes": [{}]}, "last": {"nodes": [{}]}}),
+    ],
+)
+def test_should_refuse_cf502_when_the_thread_read_answers_no_pr(answer):
+    # Arrange
+    target = _target(FakeRun((0, answer, "")))
+
+    # Act
+    act = lambda: target.review_threads(42)
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.GITHUB_REJECTED
+
+
+@pytest.mark.parametrize(
+    ("method", "mutation"),
+    [
+        ("resolve_thread", "resolveReviewThread(input:{threadId:$id})"),
+        ("hide_comment", "classifier:RESOLVED"),
+    ],
+)
+def test_should_name_the_node_in_the_mutation_when_a_finding_is_settled(method, mutation):
+    # Arrange
+    mock_run = FakeRun((0, "{}", ""))
+    target = _target(mock_run)
+
+    # Act
+    getattr(target, method)("NODE_1")
+
+    # Assert
+    [argv] = mock_run.argvs
+    assert argv[:3] == ["gh", "api", "graphql"]
+    assert mutation in argv[4]
+    assert argv[-1] == "id=NODE_1"

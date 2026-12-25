@@ -269,6 +269,9 @@ The Review Lead can approve a PR or send it back, checking it against the Bluepr
 #### FR-10: Delivery Manager handles comments
 The Delivery Manager can ask the Review Lead why, contest a comment as out of scope, or send a fix plan to the Lab.
 - Each exchange is written in the thread of the comment it is about, so every point is discussed and resolved on its own.
+- The Agent that owns the PR answers each comment: done, with the commit that repairs it; or a question; or a reason against it.
+- The Review Lead reads each answer. It settles a finished comment with a reply, and GitHub then shows the comment as resolved. It answers an unfinished one with what is missing. No other Agent settles a comment.
+- An open comment stops the Review Lead's approval, the PR Grade and the merge of that PR.
 - When the Delivery Manager disagrees with a Review Lead comment, the two talk in that comment's thread to clarify and reach agreement. The PR gets no PR Grade until every thread is agreed.
 - The Delivery Manager raises an Escalation that shows both views, with the code quoted (FR-20), when they still disagree after 10 exchanges, or earlier when both see that more discussion will not lead to agreement.
 

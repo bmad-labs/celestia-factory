@@ -102,6 +102,35 @@
                     "body": {
                       "type": "string",
                       "description": "The PR's full text"
+                    },
+                    "open_findings": {
+                      "type": "array",
+                      "description": "The Review Lead's findings that nobody settled, in GitHub's order. One of them blocks the merge (`CF415`)",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "comment_id": {
+                            "type": "integer"
+                          },
+                          "url": {
+                            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/url"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "last_writer": {
+                            "type": "string",
+                            "description": "Agent id, or GitHub login, of the newest comment about this finding"
+                          }
+                        },
+                        "required": [
+                          "comment_id",
+                          "url",
+                          "text",
+                          "last_writer"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -115,7 +144,8 @@
                     "base",
                     "labels",
                     "title",
-                    "body"
+                    "body",
+                    "open_findings"
                   ],
                   "additionalProperties": false
                 }

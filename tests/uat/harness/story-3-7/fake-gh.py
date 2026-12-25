@@ -14,6 +14,8 @@ A Proposal adds `pulls/<n>/files`, `issue edit` and a merge into `main`; its PR 
 `headRefOid`.
 A question about a PR adds three calls: `pr edit` keeps the PR's labels and assignees in `pr_labels` and
 `pr_assignees`, `PATCH issues/comments/<id>` edits one comment, and `issue view` answers the state too.
+A review comment that gets settled adds `api graphql`: the two reads of a PR's threads and comments, and the two
+mutations, which keep the settled node ids in `settled`.
 When `$UAT_BOARD_STATE` names `"app_can_write": false`, every `project` call is refused while
 `GH_TOKEN` is not `uat-board-pat`, with GitHub's own 403 message, as TC-3.6-02 asks.
 """
@@ -69,6 +71,7 @@ def main() -> int:
         ("pr_labels", {}),
         ("pr_assignees", {}),
         ("merged_pulls", {}),
+        ("settled", []),
     ):
         state.setdefault(key, value)
     with open(LOG, "a", encoding="utf-8") as handle:
@@ -297,6 +300,8 @@ def _answer(state: dict, board: dict, arguments: list[str], body: str) -> str | 
             }
         )
         return url
+    if command == "api" and rest[0] == "graphql":
+        return _graphql(state, rest)
     if command == "api" and "/issues/comments/" in rest[0] and flag(rest, "--method") == "PATCH":
         return _comment_edit(state, int(rest[0].split("/")[-1]), json.loads(body)["body"])
     if command == "api" and rest[0] == f"repos/{REPO}/commits/main":
@@ -331,6 +336,76 @@ def _answer(state: dict, board: dict, arguments: list[str], body: str) -> str | 
         return json.dumps(state["reviews"])
     sys.stderr.write(f"fake gh: unsupported command {arguments}\n")
     return None
+
+
+def _graphql(state: dict, rest: list[str]) -> str:
+    """The reads and the mutations of a review comment's state; `-f` and `-F` give the variables."""
+    fields = dict(value.split("=", 1) for value in rest if "=" in value)
+    query = fields["query"]
+    if query.startswith("mutation"):
+        if fields["id"] not in state["settled"]:
+            state["settled"].append(fields["id"])
+        name, answer = (
+            ("resolveReviewThread", {"thread": {"isResolved": True}})
+            if "resolveReviewThread" in query
+            else ("minimizeComment", {"minimizedComment": {"isMinimized": True}})
+        )
+        return json.dumps({"data": {name: answer}})
+    number = fields["number"]
+    written = state["comments"].get(number, [])
+    if "reviewThreads" in query:
+        connection, nodes = (
+            "reviewThreads",
+            [
+                {
+                    "id": f"THREAD_{comment['id']}",
+                    "isResolved": f"THREAD_{comment['id']}" in state["settled"],
+                    "first": {"nodes": [_graphql_comment(number, {**comment, "author": review["user"]})]},
+                    "last": {
+                        "nodes": [
+                            _graphql_comment(number, entry)
+                            for entry in [
+                                {**comment, "author": review["user"]},
+                                *(reply for reply in written if reply.get("in_reply_to") == comment["id"]),
+                            ][-1:]
+                        ]
+                    },
+                }
+                for review in state["reviews"]
+                if f"/pull/{number}#" in review.get("html_url", "")
+                for comment in review.get("comments", [])
+            ],
+        )
+    else:
+        connection, nodes = (
+            "comments",
+            [
+                {
+                    "id": f"COMMENT_{entry['id']}",
+                    "isMinimized": f"COMMENT_{entry['id']}" in state["settled"],
+                    **_graphql_comment(number, entry),
+                }
+                for entry in written
+                if "in_reply_to" not in entry
+            ],
+        )
+    page = {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}
+    return json.dumps({"data": {"repository": {"pullRequest": {connection: page}}}})
+
+
+def _graphql_comment(number: str, entry: dict) -> dict:
+    """GraphQL gives the id as a text and names the App without `[bot]`."""
+    login = entry["author"]["login"]
+    return {
+        "fullDatabaseId": str(entry["id"]),
+        "url": entry.get("url") or f"https://github.com/{REPO}/pull/{number}#discussion_r{entry['id']}",
+        "createdAt": entry.get("createdAt") or now(),
+        "body": entry.get("body", ""),
+        "author": {
+            "login": login.removesuffix("[bot]"),
+            "__typename": "Bot" if login.endswith("[bot]") else "User",
+        },
+    }
 
 
 def _pull_files(base: str, head: str) -> list[dict]:

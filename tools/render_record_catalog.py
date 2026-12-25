@@ -48,7 +48,6 @@ NAME_KINDS = {
     "cost": ("cost.reading", "cost.summary"),
     "grades": ("grade.pr",),
     "readiness": ("grade.readiness",),
-    "threads": ("review.thread",),
     "requests": ("request.submitted", "request.done", "request.refused"),
     "labs": ("lab.created", "lab.destroyed"),
     "wiki-proposals": ("wiki.proposed", "wiki.proposal-closed"),

@@ -3,7 +3,7 @@
 Proves the spec's rows "Key changes to `factory`", "Key changes to `user`" and "`silver_approver = "factory"`"
 (`spec-agents-finish-prs-2-approver-per-grade.md`, FR-33): the runner reads the key again without a restart.
 
-**Status**: NOT RUN
+**Status**: PASS 2026-12-25 (VM, run `tests/uat/run/2026-12-25-03/`)
 
 **Host / environment**: the VM `factory-lab`, the shared harness `$PROJECT_ROOT/tests/uat/harness/story-3-7/` and its
 scratch home `/tmp/cfuat-37/home`. `always_review = ["src/auth/**"]` makes a change of `src/auth/login.py` Silver.
@@ -45,7 +45,7 @@ export RUN_DIR
 sed -i '' 's/^silver_approver = "user"/silver_approver = "factory"/' "$FACTORY_HOME/config/factory.toml"
 "$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 180 5 -- grep -q 'the settings need no approval' "$FACTORY_HOME/gate/state/.factory/escalations.jsonl"
 cp "$FACTORY_HOME/gate/state/.factory/escalations.jsonl" "$RUN_DIR/evidence/tc-ap01-escalations.jsonl"
-cat "$FACTORY_HOME/gate/state/.factory/inbox/delivery-manager.jsonl" > "$RUN_DIR/evidence/tc-ap01-inbox.jsonl"
+cat "$FACTORY_HOME/gate/state/.factory/agents/delivery-manager/inbox.jsonl" > "$RUN_DIR/evidence/tc-ap01-inbox.jsonl"
 ```  
 **Then** the grade says that the PR waits, and the PR held one question (verify: `grep -c 'it waits for the approval of the User' "$RUN_DIR/evidence/tc-ap01-grade.json"` prints `1`, and `cat "$RUN_DIR/evidence/tc-ap01-asked.txt"` prints `1`)  
 **And** the question closed, and the Delivery Manager has one notice (verify: `grep -c 'the settings need no approval' "$RUN_DIR/evidence/tc-ap01-escalations.jsonl"` and `grep -c 'ask for its merge' "$RUN_DIR/evidence/tc-ap01-inbox.jsonl"` each print `1`)  

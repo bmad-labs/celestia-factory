@@ -27,7 +27,7 @@ def _prose(text: str) -> str:
 @pytest.mark.parametrize(
     "wording",
     [
-        "every thread is agreed",
+        "settled every finding",
         "`celestia request`",
         "`action: grade`",
         "`delivery-manager:request:grade:<pr>:<sha12>`",

@@ -47,7 +47,7 @@ from celestia.shared.api.impl.git_test_repos import make_origin, push_change, ru
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.api.impl.pyyaml_parser import PyYamlParser
 from celestia.shared.bus.command_bus import CommandBus
-from celestia.shared.domain.apis.fakes import FakeQuestionThread
+from celestia.shared.domain.apis.fakes import FakeQuestionThread, finding_thread
 from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
 from celestia.shared.domain.entities.config import TermSet
 from celestia.shared.domain.entities.fakes import make_session
@@ -1294,6 +1294,78 @@ def test_should_merge_with_no_decision_record_when_the_verdict_approves_a_change
     assert _records_of(world.records, "request.refused") == []
     assert world.records.records(DECISIONS_LOG) == []
     assert run_git("rev-list", "--count", f"{world.head}..plan/epic-3", cwd=world.origin).strip() == "0"
+
+
+def _open_finding_worlds():
+    """Each kind of merge the runner makes, ready to merge: its world and its request."""
+
+    def story(tmp_path):
+        world = _story_merge_world(tmp_path)
+        return world, _merge_request(world.head)
+
+    def retro(tmp_path):
+        world = _retro_world(tmp_path)
+        _seed_plan_verdict(world, world.head)
+        return world, _retro_request(world.head)
+
+    def plan_inside(tmp_path):
+        world = _merge_inside_plan(tmp_path)
+        _seed_plan_verdict(world, world.head)
+        return world, _request(sha=world.head, work_unit="epic-3")
+
+    def plan_new_unit(tmp_path):
+        world = _world(tmp_path, seed_staging=(PLAN_INDEX, APPROVED_PLAN), plan_text=NEW_UNIT_PLAN)
+        _seed_decision(world.records, sha=world.head, unit="epic-4")
+        return world, _request(sha=world.head, work_unit="epic-4")
+
+    return [story, retro, plan_inside, plan_new_unit]
+
+
+@pytest.mark.parametrize("make", _open_finding_worlds(), ids=lambda make: make.__name__)
+def test_should_refuse_cf415_then_merge_on_the_same_request_when_the_finding_is_settled(tmp_path, make):
+    # Arrange
+    world, request = make(tmp_path)
+    world.github.threads = (finding_thread(1001),)
+
+    # Act
+    refused = world.target.execute(request)
+    merges_while_open = len(_events(world.github, "merge"))
+    world.github.threads = (finding_thread(1001, settled=True),)
+    merged = world.target.execute(request)
+
+    # Assert
+    assert (refused.to_data()["code"], merges_while_open) == ("CF415", 0)
+    assert "#discussion_r1001" in _records_of(world.records, "request.refused")[0].fields["message"]
+    assert merged.to_data()["outcome"].startswith(f"PR {PR} squash-merged")
+    assert len(_events(world.github, "merge")) == 1
+
+
+def test_should_grade_and_ask_the_user_only_when_every_finding_is_settled(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path, config=FakeConfig(gold_approver="user"))
+    world.github.threads = (finding_thread(1001),)
+
+    # Act
+    refused = world.target.execute(_grade_request(world.head))
+    before = (len(_grades(world)), len(world.github.posted))
+    world.github.threads = (finding_thread(1001, settled=True),)
+    world.target.execute(_grade_request(world.head))
+
+    # Assert
+    assert (refused.to_data()["code"], before) == ("CF415", (0, 0))
+    assert (len(_grades(world)), len(world.github.posted)) == (1, 1)
+
+
+def test_should_finish_a_started_merge_when_a_finding_is_open(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path, state="merging")
+    world.github.threads = (finding_thread(1001),)
+
+    # Act
+    world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert len(_events(world.github, "merge")) == 1
 
 
 def test_should_refresh_the_plan_tree_when_a_plan_pr_merges(tmp_path):

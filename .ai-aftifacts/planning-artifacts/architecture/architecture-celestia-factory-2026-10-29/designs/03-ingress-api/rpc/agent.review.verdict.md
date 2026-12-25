@@ -21,8 +21,8 @@
 | `pr` |  | integer (prNumber) | Yes | GitHub pull request number |
 | `sha` |  | string (sha) | Yes | Full git commit SHA |
 | `verdict` |  | string | Yes | Review Lead verdict. Values: `approve`, `send-back` |
-| `summary` |  | string | Yes | Short overall message: verdict and finding count |
-| `findings` |  | array of object | Yes |  |
+| `summary` |  | string | Yes | The exact line: `Approve.`, `Send back: <n> findings.`, or `Send back: earlier comments are still open.` |
+| `findings` |  | array of object | Yes | The new findings. A `send-back` names at least one, or an earlier one is still open |
 |  | `path` | string | No |  |
 |  | `line` | integer | No |  |
 |  | `severity` | string | Yes | Values: `blocking`, `should-fix`, `suggestion` |
@@ -50,6 +50,7 @@ In the order the handler checks them.
 | refused | CF201 | `ROLE_NOT_ALLOWED` | Not the Review Lead |
 | refused | CF304 | `REVIEW_NOT_READY` | CI or the App Validator has not passed at this SHA |
 | refused | CF414 | `VERDICT_SHA_NOT_HEAD` | This SHA is not the PR head; review the head, or ask the DM to re-grade |
+| refused | CF415 | `REVIEW_COMMENT_OPEN` | `approve` while a review comment of this PR is open |
 | failed | CF501 | `GITHUB_UNAVAILABLE` | GitHub did not answer |
 | failed | CF502 | `GITHUB_REJECTED` | GitHub refused |
 | failed | CF301 | `LOCK_TIMEOUT` | The record file stayed locked |

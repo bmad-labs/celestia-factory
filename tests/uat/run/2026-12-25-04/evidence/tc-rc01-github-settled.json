@@ -1,0 +1,228 @@
+{
+  "next_pr": 42,
+  "next_issue": 60,
+  "next_comment": 3007,
+  "main_sha": "343da6a20e9b82727d778c3463fdc73cb6b79cba",
+  "prs": [],
+  "issues": [],
+  "comments": {
+    "51": [
+      {
+        "id": 3002,
+        "url": "https://github.com/acme/uat37/pull/51#issuecomment-3002",
+        "body": "**[Aether \u00b7 Review Lead]**\n\n2. [blocking] PRD FR-2: No test covers the closing time.\n\n<!-- factory-agent=review-lead; key=review.verdict:5-8:51-67afad86f7e4#2 -->",
+        "author": {
+          "login": "celestia-factory[bot]"
+        },
+        "createdAt": "2026-12-25T12:56:44Z"
+      },
+      {
+        "id": 3003,
+        "url": "https://github.com/acme/uat37/pull/51#discussion_r3003",
+        "body": "**[Amber \u00b7 Dev Agent]**\n\nDone in 06a07e2.\n\n<!-- factory-agent=lab-1-dev; key=comment:pr-51:34c5662e1aab -->",
+        "in_reply_to": 3001,
+        "author": {
+          "login": "celestia-factory[bot]"
+        },
+        "createdAt": "2026-12-25T12:56:45Z"
+      },
+      {
+        "id": 3004,
+        "url": "https://github.com/acme/uat37/pull/51#issuecomment-3004",
+        "body": "**[Amber \u00b7 Dev Agent]**\n\nAnswer to [this comment](https://github.com/acme/uat37/pull/51#issuecomment-3002):\n\nDone in 06a07e2.\n\n<!-- factory-agent=lab-1-dev; key=comment:pr-51:bc89782f15bd -->",
+        "author": {
+          "login": "celestia-factory[bot]"
+        },
+        "createdAt": "2026-12-25T12:56:46Z"
+      },
+      {
+        "id": 3005,
+        "url": "https://github.com/acme/uat37/pull/51#discussion_r3005",
+        "body": "**[Aether \u00b7 Review Lead]**\n\nThe shop closes now. Finished.\n\n<!-- factory-agent=review-lead; key=comment:pr-51:3696629c8db8 -->",
+        "in_reply_to": 3001,
+        "author": {
+          "login": "celestia-factory[bot]"
+        },
+        "createdAt": "2026-12-25T12:56:47Z"
+      },
+      {
+        "id": 3006,
+        "url": "https://github.com/acme/uat37/pull/51#issuecomment-3006",
+        "body": "**[Aether \u00b7 Review Lead]**\n\nAnswer to [this comment](https://github.com/acme/uat37/pull/51#issuecomment-3002):\n\nThe shop closes now. Finished.\n\n<!-- factory-agent=review-lead; key=comment:pr-51:732dbc2a2243 -->",
+        "author": {
+          "login": "celestia-factory[bot]"
+        },
+        "createdAt": "2026-12-25T12:56:49Z"
+      }
+    ]
+  },
+  "reviews": [
+    {
+      "id": 1000,
+      "html_url": "https://github.com/acme/uat37/pull/51#pullrequestreview-1000",
+      "body": "Send back: 2 findings.",
+      "commit_id": "67afad86f7e4ee0617b6824db0a8f7973574e656",
+      "event": "COMMENT",
+      "user": {
+        "login": "celestia-factory[bot]"
+      },
+      "comments": [
+        {
+          "path": "src/shop.py",
+          "line": 1,
+          "side": "RIGHT",
+          "body": "1. [blocking] PRD FR-1: The shop never closes.",
+          "id": 3001
+        }
+      ]
+    },
+    {
+      "id": 1001,
+      "html_url": "https://github.com/acme/uat37/pull/51#pullrequestreview-1001",
+      "body": "Approve.",
+      "commit_id": "06a07e271e1460e0b6a7b797da759d82fcff3fc4",
+      "event": "COMMENT",
+      "user": {
+        "login": "celestia-factory[bot]"
+      },
+      "comments": []
+    }
+  ],
+  "labels": [
+    "create",
+    "create",
+    "create"
+  ],
+  "pulls": [],
+  "merges": [
+    {
+      "number": 51,
+      "argv": [
+        "merge",
+        "51",
+        "--squash",
+        "--match-head-commit",
+        "1457eff90ce5d5a6e7d35bebb4edc472f494ac5a",
+        "--subject",
+        "5-8: Lock an account after five wrong passwords (#51)",
+        "--repo",
+        "acme/uat37"
+      ]
+    }
+  ],
+  "check_runs": [
+    {
+      "name": "factory/graded",
+      "head_sha": "1457eff90ce5d5a6e7d35bebb4edc472f494ac5a",
+      "status": "completed",
+      "conclusion": "success",
+      "external_id": "merge:51:1457eff90ce5d5a6e7d35bebb4edc472f494ac5a",
+      "output": {
+        "title": "gold",
+        "summary": "Story 5-8 graded gold at 06a07e271e14; the commit moves status lines only"
+      }
+    }
+  ],
+  "checks": {
+    "67afad86f7e4ee0617b6824db0a8f7973574e656": [
+      {
+        "name": "factory-quality",
+        "status": "completed",
+        "conclusion": "success",
+        "app": {
+          "slug": "celestia-factory"
+        }
+      },
+      {
+        "name": "factory-quality/tests",
+        "status": "completed",
+        "conclusion": "success",
+        "app": {
+          "slug": "celestia-factory"
+        }
+      },
+      {
+        "name": "quality-weakened",
+        "status": "completed",
+        "conclusion": "success",
+        "app": {
+          "slug": "celestia-factory"
+        }
+      }
+    ],
+    "06a07e271e1460e0b6a7b797da759d82fcff3fc4": [
+      {
+        "name": "factory-quality",
+        "status": "completed",
+        "conclusion": "success",
+        "app": {
+          "slug": "celestia-factory"
+        }
+      },
+      {
+        "name": "factory-quality/tests",
+        "status": "completed",
+        "conclusion": "success",
+        "app": {
+          "slug": "celestia-factory"
+        }
+      },
+      {
+        "name": "quality-weakened",
+        "status": "completed",
+        "conclusion": "success",
+        "app": {
+          "slug": "celestia-factory"
+        }
+      }
+    ]
+  },
+  "commit_pulls": {},
+  "pr_labels": {
+    "51": [
+      "gold"
+    ]
+  },
+  "pr_assignees": {
+    "51": []
+  },
+  "merged_pulls": {},
+  "settled": [
+    "THREAD_3001",
+    "COMMENT_3002"
+  ],
+  "pr": {
+    "number": 51,
+    "url": "https://github.com/acme/uat37/pull/51",
+    "headRefOid": "1457eff90ce5d5a6e7d35bebb4edc472f494ac5a",
+    "headRefName": "story/5-8-silver",
+    "baseRefName": "staging",
+    "state": "MERGED",
+    "mergedAt": "2026-12-25T12:56:57Z",
+    "title": "Lock an account after five wrong passwords",
+    "labels": [
+      {
+        "name": "gold"
+      }
+    ],
+    "reviews": [
+      {
+        "id": "1000",
+        "author": {
+          "login": "celestia-factory[bot]"
+        },
+        "state": "COMMENT",
+        "submittedAt": "2026-12-25T12:56:57Z"
+      },
+      {
+        "id": "1001",
+        "author": {
+          "login": "celestia-factory[bot]"
+        },
+        "state": "COMMENT",
+        "submittedAt": "2026-12-25T12:56:57Z"
+      }
+    ]
+  },
+  "next_review": 1002
+}

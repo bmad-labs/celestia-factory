@@ -2,7 +2,7 @@
 
 `epics.md:1544-1555` and the Story's spec put the judgement in the DM skill: the verdict item, one fix
 list and one claim for an agreed send-back, one thread reply for a questioned finding, the PR-level
-fallback, the grade held until every thread is agreed, and the ten-exchange Escalation. The last count
+fallback, the refused merge while a finding is open, and the ten-exchange Escalation. The last count
 must be `DISAGREEMENT_EXCHANGE_CAP`, so a constant drift fails this test.
 """
 
@@ -52,10 +52,13 @@ def _prose(text: str) -> str:
         "If GitHub refuses that reply (`CF502`) because the thread was deleted or resolved",
         "answer at PR level",
         "no `in_reply_to`",
-        "Name the finding's number and its `path:line`",
         "Say in the Escalation's view that the reply was refused",
         "A finding with no `comment_id`",
-        "Send no `celestia request` `grade` while one thread of the PR is not agreed",
+        "read its id in `open_findings` of `celestia pr show --number <pr>`",
+        "The Dev Agent answers each one with `in_reply_to` that id",
+        "Only the Review Lead settles a finding",
+        "refuses the `approve`, the grade and the merge with `CF415`",
+        "Then send the same request again",
         "`decision` Escalation",
         "quotes the code inline in a fenced block",
         "gives both views",

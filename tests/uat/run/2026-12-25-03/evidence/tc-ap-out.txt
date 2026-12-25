@@ -1,0 +1,14 @@
+  0s: not yet
+  5s: not yet
+  10s: not yet
+  15s: not yet
+  20s: not yet
+  25s: not yet
+  30s: not yet
+  35s: not yet
+  40s: not yet
+  45s: not yet
+  50s: not yet
+met after 55s (attempt 12): grep -q the settings need no approval /tmp/cfuat-37/home/gate/state/.factory/escalations.jsonl
+tmux_stopped=0
+home_removed=0

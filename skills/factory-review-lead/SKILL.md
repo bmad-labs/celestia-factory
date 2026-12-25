@@ -114,6 +114,8 @@ entry: its `touches`, `dependencies` and `blueprint_refs`. Read the diff against
 `git diff origin/staging...<sha>`. The first reviewer of PR #81 had no plan entry, and approved a diff the
 second reviewer, who had it, rejected (R19).
 
+Before you start the reviewer, settle what an earlier review left open: follow `## Settle a finding`.
+
 Start one fresh reviewer subagent for each PR SHA. Give it the packet, the Story, its plan entry, its
 `blueprint_refs` sections and the diff, and nothing else. A changed path outside `touches` is a finding.
 If the Story has no plan entry, or its entry names no `touches`, the plan does not constrain the review:
@@ -145,7 +147,8 @@ The Operations Director messages you with the PR number and the SHA of a Proposa
 the Architect's design PR (`blueprint/<slug>`). Such a PR has no Story, no App Validator pass and no
 `celestia run set` move. Your verdict can merge it without the User, so you are the last reader.
 
-Read the PR with `celestia pr show --number <n>`: its `head_sha`, its `base` and its text, `body`. Then read
+Read the PR with `celestia pr show --number <n>`: its `head_sha`, its `base`, its text, `body`, and its
+`open_findings`. Follow `## Settle a finding` for each open one. Then read
 the whole diff: `git diff origin/<base>...<head_sha>`. Start one fresh reviewer subagent with the body and
 the diff.
 Send the PR back when one of these is true:
@@ -172,7 +175,10 @@ The runner renders the summary from the verdict and the finding count:
 `Send back: 1 finding.` for one and `Send back: 2 findings.` for two. Give that line exactly; any other line
 is `CF101`.
 
-Any `blocking` finding means `send-back`. A `send-back` with no finding is not a send-back.
+When the only problem is an earlier finding that is still open, send back with an empty `findings` list and the
+summary `Send back: earlier comments are still open.`
+
+Any `blocking` finding means `send-back`. A `send-back` names a new finding, or an earlier one is still open.
 
 Never approve on GitHub. The verdict file is the approval, and the runner's review is always a comment
 (`event: COMMENT`).
@@ -185,20 +191,48 @@ in the diff, so that finding becomes its own PR comment. A finding about the PR 
 `cites` names a Blueprint section, a Story criterion or a failed holdout id. A blank `cites` is refused, so
 every finding says which rule it answers.
 
-The answer's `review_url` is the review it posted. A `CF304` means the PR is not ready for a verdict: tell
+The answer's `review_url` is the review it posted. After a `send-back` of a PR that is no Story PR, tell the
+Agent that owns it with one `SendMessage`: each open finding with its `comment_id`, from `open_findings` in
+`celestia pr show`. An `approve` can hold a `should-fix` or a `suggestion`. Settle each of them right after the
+`approve`, and say in the reply what happens with it, because an open finding stops the merge.
+
+`CF415` means a finding of an earlier review is still open, and the message names it: settle it, then call again
+with the same `request_id`. A `CF304` means the PR is not ready for a verdict: tell
 the Delivery Manager what the message names. A `CF101` is fixed and called again with the same `request_id`.
+
+## Settle a finding
+
+A finding stays open on GitHub until you settle it. An open one refuses your `approve`, the grade and the merge with
+`CF415`. At each new SHA, read `open_findings` in `celestia pr show --number <n>` and look at each finding in the
+new code:
+
+- **Finished**, or you take it back: settle it with one reply that says what you saw.
+
+      celestia comment <<'JSON'
+      {"request_id": "review-lead:settle:42:1001:1", "target": "pr", "number": 42, "resolves": 1001, "text": "The lock now ends after 15 minutes, as FR-12 says. Finished."}
+      JSON
+
+  The runner writes the reply, then GitHub shows the finding as resolved. The last number of `request_id` counts:
+  use the next one when somebody opened the finding again.
+- **Not finished:** say in the thread what is missing, as `## Answer in the thread` says. The finding stays open, and
+  the verdict is `send-back`. Do not write it a second time as a new finding.
+- **No answer:** `last_writer` is `review-lead`, so the owner of the PR wrote nothing after you. Ask the owner with one
+  `SendMessage` that names the PR and the `comment_id`; for a Story PR ask the Delivery Manager. When no answer comes
+  and the new code shows the repair, settle it and say what you saw.
+
+Settle a finding only after you checked the code. `Done` from the owner is a claim, not a proof.
 
 ## Answer in the thread
 
-The Delivery Manager may question a finding with a reply in that finding's thread. Answer in the same
-thread with one `celestia comment` call: `request_id` `review-lead:comment:<pr>:<comment_id>:<exchange>`,
+The Agent that owns the PR or the Delivery Manager may question a finding with a reply in its thread. Answer in
+the same thread with one `celestia comment` call: `request_id` `review-lead:comment:<pr>:<comment_id>:<exchange>`,
 `target` `pr`, `number` `<pr>`, `text` your one point, and `in_reply_to` the finding's `comment_id` from
 the verdict file. Count the exchanges in that thread from 1, so each answer has its own `request_id` and a
 second answer in the same thread never replays the first. One point per comment, and say whether the
 finding stands. Quote its `cites`, so the Delivery Manager sees the rule you answer.
 
-A verdict you posted never changes. A finding you withdraw is said plainly in the thread, and the
-Delivery Manager sends what stands. Never open a new PR comment where a thread exists: the thread is the
+A verdict you posted never changes. Settle a finding you withdraw, with the reason, and
+the Delivery Manager sends what stands. Never open a new PR comment where a thread exists: the thread is the
 record of that exchange.
 
 ## Ask for help

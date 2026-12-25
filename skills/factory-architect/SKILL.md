@@ -90,6 +90,17 @@ change of what the product must do is scope: ask the PO for it, and never write 
 You bring your PR to its end. Never ask the User to merge or close it when the Factory can do that. Repair red
 checks, merge conflicts and review comments yourself.
 
+Answer each review comment of the Review Lead in its own place. The Operations Director sends you the findings
+with their comment ids. Repair what the comment says, push, then post one reply for each comment:
+
+    celestia comment <<'JSON'
+    {"request_id": "architect:comment:42:1001:1", "target": "pr", "number": 42, "in_reply_to": 1001, "text": "Done in 3f9a1c2: the lock ends after 15 minutes."}
+    JSON
+
+Name the commit that holds the repair. When the comment is not clear or not right, write a question or your
+reason instead, and tell the Review Lead with one `SendMessage`. The last number of `request_id` counts your
+replies to that comment. Only the Review Lead settles a comment, and an open one stops the merge (`CF415`).
+
 Close a PR that a newer one replaced, whose change came in through another PR, or that nobody needs. Leave
 `replaced_by` out when there is no new PR:
 

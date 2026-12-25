@@ -4,6 +4,7 @@ from collections.abc import Mapping
 
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
+from celestia.shared.domain.rules.review_findings import open_finding_refusal
 from celestia.shared.domain.rules.review_verdict import APPROVE, verdict_path
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
@@ -31,6 +32,13 @@ def approved_verdict(snapshots: SnapshotRepository, pr: int, sha: str, then: str
             f"must approve `{sha[:MESSAGE_SHA]}` before {then}",
         )
     return document
+
+
+def refuse_open_finding(github: GitHubApi, pr: int) -> None:
+    """`CF415` while one finding of the Review Lead on this PR is open (FR-10); no grade and no merge passes it."""
+    refusal = open_finding_refusal(github.review_threads(pr), github.bot_login(), pr)
+    if refusal is not None:
+        raise FactoryError(ErrorCode.REVIEW_COMMENT_OPEN, refusal)
 
 
 def merge_at_head(github: GitHubApi, pr: int, head: str, title: str, detail: str, decider: str) -> None:

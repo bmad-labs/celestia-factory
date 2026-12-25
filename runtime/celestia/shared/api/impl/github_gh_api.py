@@ -38,6 +38,7 @@ from celestia.shared.domain.types.github_objects import (
     PullRequestState,
     PullReview,
     Review,
+    ReviewThread,
     UserIssue,
 )
 from celestia.shared.domain.types.github_repo import GitHubRepo
@@ -56,6 +57,25 @@ ACTIONS_APP = "github-actions"
 # `gh label create --force` without a color picks a new random one on each call.
 GRADE_LABEL_COLORS = {GOLD: "D4AF37", SILVER: "C0C0C0", BRONZE: "CD7F32"}
 MANUAL_LABEL_COLOR = "1D76DB"
+
+_COMMENT_FIELDS = "fullDatabaseId url createdAt body author{login __typename}"
+_PULL_QUERY = (
+    "query($owner:String!,$name:String!,$number:Int!,$endCursor:String){repository(owner:$owner,name:$name)"
+    "{pullRequest(number:$number){%s(first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{%s}}}}}"
+)
+REVIEW_THREADS_QUERY = _PULL_QUERY % (
+    "reviewThreads",
+    (
+        f"id isResolved first:comments(first:1){{nodes{{{_COMMENT_FIELDS}}}}} "
+        f"last:comments(last:1){{nodes{{{_COMMENT_FIELDS}}}}}"
+    ),
+)
+PULL_COMMENTS_QUERY = _PULL_QUERY % ("comments", f"id isMinimized {_COMMENT_FIELDS}")
+RESOLVE_THREAD = "mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}"
+HIDE_COMMENT = (
+    "mutation($id:ID!){minimizeComment(input:{subjectId:$id,classifier:RESOLVED})"
+    "{minimizedComment{isMinimized}}}"
+)
 
 type Run = Callable[..., subprocess.CompletedProcess[str]]
 
@@ -552,6 +572,50 @@ class GitHubGhApi:
                 continue
         return tuple(comments)
 
+    def review_threads(self, number: int) -> tuple[ReviewThread, ...]:
+        """Only GraphQL names the state of a thread. A page holds one document, so two reads page on their own."""
+        try:
+            threads = [
+                ReviewThread(
+                    _text(node, "id"),
+                    True,
+                    bool(node["isResolved"]),
+                    _graphql_comment(node["first"]["nodes"][0]),
+                    _graphql_comment(node["last"]["nodes"][0]),
+                )
+                for node in self._graphql_nodes(REVIEW_THREADS_QUERY, "reviewThreads", number)
+                if node["first"]["nodes"]
+            ]
+            for node in self._graphql_nodes(PULL_COMMENTS_QUERY, "comments", number):
+                comment = _graphql_comment(node)
+                threads.append(
+                    ReviewThread(_text(node, "id"), False, bool(node["isMinimized"]), comment, comment)
+                )
+        except KeyError, TypeError, ValueError:
+            raise FactoryError(
+                ErrorCode.GITHUB_REJECTED, f"gh api graphql answered no readable comments of PR {number}"
+            ) from None
+        return tuple(threads)
+
+    def resolve_thread(self, node_id: str) -> None:
+        self._call(
+            ["api", "graphql", "-f", f"query={RESOLVE_THREAD}", "-f", f"id={node_id}"], None, write=True
+        )
+
+    def hide_comment(self, node_id: str) -> None:
+        self._call(["api", "graphql", "-f", f"query={HIDE_COMMENT}", "-f", f"id={node_id}"], None, write=True)
+
+    def _graphql_nodes(self, query: str, connection: str, number: int) -> list[dict[str, Any]]:
+        """Every node of one connection of the PR, over all its pages."""
+        owner, name = str(self._repo).split("/")
+        arguments = ["api", "graphql", "--paginate", "-f", f"query={query}"]
+        arguments += ["-f", f"owner={owner}", "-f", f"name={name}", "-F", f"number={number}"]
+        return [
+            node
+            for page in self._documents(arguments)
+            for node in page["data"]["repository"]["pullRequest"][connection]["nodes"]
+        ]
+
     def bot_login(self) -> str:
         return self._token.identity().author_name
 
@@ -852,6 +916,19 @@ def _login(entry: Any) -> str:
     """`comments[].author.login`: the account that wrote the comment."""
     author = entry.get("author") if isinstance(entry, dict) else None
     return _text(author, "login")
+
+
+def _graphql_comment(node: dict[str, Any]) -> IssueComment:
+    """One comment as GraphQL answers it: the id is a string, and a deleted account has no author."""
+    author = node.get("author") or {"login": "ghost"}
+    login = _text(author, "login")
+    return IssueComment(
+        int(_text(node, "fullDatabaseId")),
+        f"{login}[bot]" if author.get("__typename") == "Bot" else login,
+        _moment(node, "createdAt"),
+        _text(node, "url"),
+        _body(node),
+    )
 
 
 def _anchor_line(entry: Any) -> int | None:

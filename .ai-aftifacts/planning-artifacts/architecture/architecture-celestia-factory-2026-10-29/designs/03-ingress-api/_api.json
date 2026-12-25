@@ -2931,7 +2931,7 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 300,
-          "description": "Short overall message: verdict and finding count"
+          "description": "The exact line: `Approve.`, `Send back: <n> findings.`, or `Send back: earlier comments are still open.`"
         },
         "findings": {
           "type": "array",
@@ -2968,7 +2968,8 @@
               "text"
             ],
             "additionalProperties": false
-          }
+          },
+          "description": "The new findings. A `send-back` names at least one, or an earlier one is still open"
         }
       },
       "required": [
@@ -3021,6 +3022,10 @@
       [
         "CF414",
         "This SHA is not the PR head; review the head, or ask the DM to re-grade"
+      ],
+      [
+        "CF415",
+        "`approve` while a review comment of this PR is open"
       ],
       [
         "CF501",
@@ -4036,8 +4041,8 @@
       "review-lead",
       "operations-director"
     ],
-    "requirements": "AD-9, AD-16, AD-21",
-    "description": "Read one pull request from GitHub: its state, head SHA, base branch, labels, title and full text.",
+    "requirements": "FR-10, AD-9, AD-16, AD-21",
+    "description": "Read one pull request from GitHub: its state, head SHA, base branch, labels, title, full text and open review findings.",
     "input": {
       "type": "object",
       "properties": {
@@ -4096,6 +4101,35 @@
         "body": {
           "type": "string",
           "description": "The PR's full text"
+        },
+        "open_findings": {
+          "type": "array",
+          "description": "The Review Lead's findings that nobody settled, in GitHub's order. One of them blocks the merge (`CF415`)",
+          "items": {
+            "type": "object",
+            "properties": {
+              "comment_id": {
+                "type": "integer"
+              },
+              "url": {
+                "$ref": "common:url"
+              },
+              "text": {
+                "type": "string"
+              },
+              "last_writer": {
+                "type": "string",
+                "description": "Agent id, or GitHub login, of the newest comment about this finding"
+              }
+            },
+            "required": [
+              "comment_id",
+              "url",
+              "text",
+              "last_writer"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
@@ -4109,7 +4143,8 @@
         "base",
         "labels",
         "title",
-        "body"
+        "body",
+        "open_findings"
       ],
       "additionalProperties": false
     },
@@ -4158,7 +4193,15 @@
               "Manual"
             ],
             "title": "Shorter health digest",
-            "body": "## What changes\n..."
+            "body": "## What changes\n...",
+            "open_findings": [
+              {
+                "comment_id": 1001,
+                "url": "https://github.com/acme/shop/pull/42#discussion_r1001",
+                "text": "1. [blocking] FR-25: the text does not say how to undo the change.",
+                "last_writer": "operations-director"
+              }
+            ]
           }
         }
       }
@@ -4286,8 +4329,8 @@
       "dev",
       "validator"
     ],
-    "requirements": "FR-10, FR-19",
-    "description": "Comment on a PR or issue, or reply in a review thread. One point per comment.",
+    "requirements": "FR-9, FR-10, FR-19",
+    "description": "Comment on a PR or issue, answer a review comment, or settle one. One point per comment.",
     "input": {
       "type": "object",
       "properties": {
@@ -4311,11 +4354,16 @@
         "in_reply_to": {
           "type": "integer",
           "minimum": 1,
-          "description": "Review comment id to reply to (PR threads)"
+          "description": "Id of the review comment this text answers. A comment at PR level has no thread, so the runner posts a PR comment that links it"
         },
         "question": {
           "type": "boolean",
           "description": "True when the comment asks the User a question. The runner edits the open question comment while the User has not answered, else it posts a new one. Not with `in_reply_to`"
+        },
+        "resolves": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Review Lead only: id of the finding that this reply settles. The runner writes the reply, then resolves the thread, or hides a comment at PR level as resolved. Only with `target` `pr`; not with `in_reply_to` or `question`"
         }
       },
       "required": [
@@ -4349,11 +4397,15 @@
       ],
       [
         "CF101",
-        "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User and is no question"
+        "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User and is no question; or `resolves` names a comment that is no finding of the Review Lead on this PR"
       ],
       [
         "CF104",
         "Request id reused with other input"
+      ],
+      [
+        "CF201",
+        "`resolves` from another Role than the Review Lead"
       ],
       [
         "CF501",
@@ -4385,6 +4437,25 @@
           "data": {
             "comment_id": 1003,
             "url": "https://github.com/tannt/shop/pull/42#discussion_r1003"
+          }
+        }
+      },
+      {
+        "title": "Settle a finding",
+        "request": {
+          "request_id": "review-lead:settle:42:1001",
+          "target": "pr",
+          "number": 42,
+          "text": "The lock now ends after 15 minutes, as FR-12 says. Finished.",
+          "resolves": 1001
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "comment_id": 1005,
+            "url": "https://github.com/tannt/shop/pull/42#discussion_r1005"
           }
         }
       }

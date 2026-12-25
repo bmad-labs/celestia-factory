@@ -20,7 +20,15 @@
           "Manual"
         ],
         "title": "Shorter health digest",
-        "body": "## What changes\n..."
+        "body": "## What changes\n...",
+        "open_findings": [
+          {
+            "comment_id": 1001,
+            "url": "https://github.com/acme/shop/pull/42#discussion_r1001",
+            "text": "1. [blocking] FR-25: the text does not say how to undo the change.",
+            "last_writer": "operations-director"
+          }
+        ]
       }
     }
   }

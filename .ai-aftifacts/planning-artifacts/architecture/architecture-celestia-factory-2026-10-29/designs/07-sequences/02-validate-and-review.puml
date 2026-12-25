@@ -98,7 +98,7 @@ activate DM $UC
 alt send-back
     DM -> GH : celestia comment in_reply_to (ask why, or contest out of scope; ≤ 10 exchanges, FR-10)
     DM -> SC : celestia run set claimed (one Review Cycle; 5 → rescue Escalation, FR-11)
-else approve, every thread agreed
+else approve, every finding settled
     DM -> SC : celestia request grade (see 03)
 end
 deactivate DM

@@ -26,6 +26,7 @@ def _prose(text: str) -> str:
     "wording",
     [
         "Answer in the same thread",
+        "The Agent that owns the PR or the Delivery Manager may question a finding",
         "`request_id` `review-lead:comment:<pr>:<comment_id>:<exchange>`",
         "`target` `pr`",
         "`number` `<pr>`",
@@ -36,7 +37,7 @@ def _prose(text: str) -> str:
         "say whether the finding stands",
         "Quote its `cites`",
         "A verdict you posted never changes",
-        "A finding you withdraw is said plainly in the thread",
+        "Settle a finding you withdraw, with the reason",
         "the Delivery Manager sends what stands",
         "Never open a new PR comment where a thread exists",
     ],

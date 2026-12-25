@@ -7,6 +7,7 @@ import pytest
 
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
 from celestia.modules.delivery.usecases.merge_proposal_usecase import MergeProposalUseCase
+from celestia.shared.domain.apis.fakes import finding_thread
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.change_issue import CHANGE_ISSUES
 from celestia.shared.domain.rules.review_verdict import verdict_path
@@ -40,6 +41,13 @@ class FakeGitHub:
     merge_error: FactoryError | None = None
     after_error: PullRequestState | None = None
     events: list = field(default_factory=list)
+    threads: tuple = ()
+
+    def review_threads(self, number):
+        return self.threads
+
+    def bot_login(self):
+        return "celestia-factory[bot]"
 
     def read_pr(self, number):
         return self.state
@@ -204,6 +212,7 @@ RUNNING = (CheckRun("ci", "in_progress", None),)
         (World(FakeGitHub(checks=RED)), "CF304", "factory/unit: failure"),
         (World(FakeGitHub(repo_checks=RUNNING)), "CF304", "ci: in_progress"),
         (World(FakeGitHub(other_checks=RED)), "CF304", "factory/unit: failure"),
+        (World(FakeGitHub(threads=(finding_thread(1001),))), "CF415", "#discussion_r1001"),
         (World(verdict=None), "CF304", "no verdict"),
         (World(verdict="send-back"), "CF304", "send-back"),
         (World(changed=(CODE,), start_error=START_ERROR), "CF999", "does not start"),
@@ -237,6 +246,21 @@ def test_should_answer_done_and_keep_a_row_only_for_its_own_merge_when_the_pr_is
     # Assert
     assert outcome == f"PR {PR} was already merged"
     assert (world.github.events, len(world.rows)) == ([], rows)
+
+
+def test_should_merge_when_the_finding_that_stopped_it_is_settled():
+    # Arrange
+    github = FakeGitHub(threads=(finding_thread(1001),))
+    world = World(github)
+    with pytest.raises(FactoryError, match="1001"):
+        world.target.execute(_request(), NOW)
+    github.threads = (finding_thread(1001, settled=True),)
+
+    # Act
+    world.target.execute(_request(), NOW)
+
+    # Assert
+    assert [event[0] for event in github.events] == ["check", "merge"]
 
 
 def test_should_keep_the_row_when_only_the_answer_of_the_merge_was_lost():
