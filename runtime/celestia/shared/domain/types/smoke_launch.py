@@ -7,8 +7,8 @@ from pathlib import Path
 class SmokeLaunch:
     """One scratch Claude Code session of a smoke run, with the argv shape a real Agent launch uses (AD-1).
 
-    `settings` is the rendered `--settings` file, and `environment` is laid over the process env the way
-    `factory-exec` lays a session's env over its window's.
+    `settings` is the rendered `--settings` file, and `environment` is laid over the whole process env.
+    `factory-exec` keeps only the terminal names of its window, so a smoke run cannot show a missing name.
     """
 
     binary: str

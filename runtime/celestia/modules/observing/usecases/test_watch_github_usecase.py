@@ -1,6 +1,6 @@
 import json
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -2055,6 +2055,104 @@ def test_should_keep_an_old_answer_on_a_code_line_from_a_new_question_when_the_o
 
     # Assert
     assert _line_items(records) == []
+
+
+OLD_WORDS = "It does not answer that question."
+
+
+def _summaries(records, agent: str = OPENER) -> dict[str, str]:
+    """The summary of each item by its link."""
+    return {item.fields["ref"]: item.fields["summary"] for item in records.records(inbox_log(agent))}
+
+
+def _two_questions(records) -> None:
+    """A first question, and a newer one that asks to approve a version; the User wrote between the two."""
+    _seed_question(records)
+    _seed_question(records, kind="silver-review", request_id="dm:escalation:pr:2", opened_at=REPLY)
+
+
+def test_should_name_the_newer_question_when_the_words_of_the_user_are_older(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _two_questions(records)
+    new = _silver_comment(3004, created_at=NOW)
+    github = FakeGitHub(
+        comments={QUESTION_PR: (_silver_comment(), new)},
+        reviews={QUESTION_PR: (_line_review(),)},
+        review_lines=CODE_LINE,
+    )
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    found = _summaries(records)
+    old = found[_silver_comment().url]
+    assert old.startswith("The User wrote this on PR #52 before the question")
+    assert f"for version {SILVER_SHA[:7]}" in old
+    assert OLD_WORDS in old
+    assert OLD_WORDS in found[f"{_pull_url()}#discussion_r8103"]
+    assert found[_pull_url()].startswith("Older than the question")
+    assert found[_pull_url()].endswith("on PR #52 is APPROVED.")
+    assert OLD_WORDS not in found[new.url]
+
+
+def test_should_take_the_time_of_the_question_comment_when_its_record_was_written_later(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_question(records, request_id="dm:escalation:pr:2", opened_at=REPLY)
+    key = outside_action_key("comment", f"pr-{QUESTION_PR}", "dm:escalation:pr:2")
+    asked = replace(
+        _silver_comment(3001, author="celestia-factory", created_at=OPENED), body=f"<!-- {key} -->"
+    )
+    answer = _silver_comment(3005, created_at=FOLLOW_UP)
+    github = FakeGitHub(comments={QUESTION_PR: (asked, answer)})
+    target = _target(records, github)
+
+    # Act
+    before = target._older_than_question(QUESTION_PR, OPENER, (asked, answer))
+
+    # Assert
+    assert before(answer.created_at) is None
+    assert before(OPENED - timedelta(minutes=1)).request_id == "dm:escalation:pr:2"
+
+
+def test_should_mark_no_words_as_old_when_the_agent_asked_nothing_on_the_pr(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_question(records, opener="po")
+    target = _target(records)
+
+    # Act
+    before = target._older_than_question(QUESTION_PR, OPENER, ())
+
+    # Assert
+    assert before(OPENED - timedelta(minutes=1)) is None
+
+
+def test_should_mark_the_old_words_when_the_newer_question_on_a_silver_pr_is_answered(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_run(records)
+    _seed_question(records, kind="silver-review", opened_at=REPLY)
+    _answer(records)
+    held = replace(_inline(9002, created_at=NOW), review_id=LINE_REVIEW)
+    github = FakeGitHub(
+        comments={SILVER_PR: (_silver_comment(),)},
+        reviews={SILVER_PR: (_line_review(),)},
+        inline_comments=(held,),
+    )
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    found = _summaries(records)
+    assert OLD_WORDS in found[_silver_comment().url]
+    assert found[_pull_url()].startswith("Older than the question")
+    assert OLD_WORDS in found[held.url]
 
 
 def test_should_read_the_code_lines_again_when_the_first_read_was_cut(tmp_path):

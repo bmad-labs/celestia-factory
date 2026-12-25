@@ -286,7 +286,17 @@ while the User has not answered. Ask nothing more yourself. Park the Story and k
 2. Claim the next ready Story in the global order. Do not wait for the User.
 
 A `user-review` inbox item means the User wrote on the PR. Read the User's words in the item's `text`;
-its `ref` is the PR link. Then act on them:
+its `ref` is the PR link. When the item's `summary` says that the words are older than a question, sort them
+first:
+
+- **An old stop or an old wish for a change still counts**, also a `CHANGES_REQUESTED` review with no text,
+  unless the User wrote a newer answer. Act on it as below.
+- **An old approval**, such as a `1` or an `APPROVED` review, never approves a version that was asked about
+  later. It approves the version whose approval question was on the PR when the User wrote it, while this
+  version is still the graded one. When you cannot tell, record no approval and ask the User on the PR, with
+  one `celestia comment` with `question: true`. When a question there still waits, wait for its answer first.
+
+A `user-reply` item about the approval question of the runner follows the same rules. Then act on the words:
 
 - **The User approves.** Record the answer at once: one `celestia decision record` with `subject`
   `silver-pr`, `approves: true`, the `pr`, the graded `sha` and the `where` link to the review or the
@@ -299,8 +309,10 @@ its `ref` is the PR link. Then act on them:
   `--pr <pr>`. That claim spends no Review Cycle.
 - **The User says to wait.** Record the answer with `approves: false`, also when an earlier answer approved.
   Send no merge request until a newer answer approves.
-- **The User answers with a number alone.** `1` approves. `2` asks for changes but names none: ask on the PR
-  what to change, with one `celestia comment` with `question: true`, and wait for the answer.
+- **The User answers with a number alone.** On the approval question of the runner, `1` approves. `2` asks for
+  changes but names none, as a `CHANGES_REQUESTED` review with no text does: record `approves: false`, ask on the
+  PR what to change, with one `celestia comment` with `question: true`, and wait for the answer. On any other
+  question, the number names an option of that question.
 - **The User asks a question.** Answer it at PR level with one `celestia comment`: `target` `pr`, `number`
   `<pr>`, no `in_reply_to`, and one `request_id` for the first exchange and a new one for each later
   exchange.

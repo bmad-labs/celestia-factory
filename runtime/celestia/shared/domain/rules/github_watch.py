@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
+from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
 from celestia.shared.domain.rules.escalation import reply_target
@@ -44,11 +45,17 @@ PLAN_REPLY_HINT = "The User replied on Plan PR #{pr}. Read the comment, then rec
 # A waiting Silver PR is the DM's: the User's review or comment is the answer the grade asked for (FR-33).
 REVIEW_HINT = "The User's review {review} on PR #{pr} is {state}. Read that review, then record the decision."
 SILVER_COMMENT_HINT = "The User commented on PR #{pr}. Read the comment, then record the decision."
-# The User's words from before the newest question on the PR: an old "1" approves no newer version.
+# The User's words from before the newest question of the Agent: an old "1" approves no newer version.
 EARLY_HINT = (
-    "The User wrote this on PR #{pr} before the newest question that waits there. It is no answer to that "
-    "question. Read it."
+    'The User wrote this on PR #{pr} before the question "{question}"{version} was asked. It does not answer '
+    "that question. Read it."
 )
+EARLY_REVIEW_HINT = (
+    'Older than the question "{question}"{version}, so no answer to it: '
+    "the User's review {review} on PR #{pr} is {state}."
+)
+QUESTION_LIMIT = 40
+SHORT_SHA = 7
 PO = "po"
 DM = "delivery-manager"
 # `_common.schema.json#/$defs/sha`: a commit id the `main` cursor accepts.
@@ -208,46 +215,80 @@ def reply_item(issue: int, comment: IssueComment, opener: str, now: datetime, re
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REPLY}:{comment.id}", fields, now)
 
 
-def pr_reply_item(pr: int, comment: IssueComment, to: str, now: datetime) -> Record:
-    """The PR half of `reply_item`: the answer to an Escalation that is a comment on its PR."""
+def pr_reply_item(
+    pr: int, comment: IssueComment, to: str, now: datetime, before: Escalation | None = None
+) -> Record:
+    """The PR half of `reply_item`: the answer to an Escalation that is a comment on its PR.
+
+    `before` is the newest question of the Agent when the User wrote this before it was asked.
+    """
     fields = {
         "to": to,
         "item": USER_REPLY,
         "ref": comment.url,
-        "summary": summary(PR_REPLY_HINT.format(pr=pr)),
+        "summary": _hint(PR_REPLY_HINT, before, pr),
         **_words(comment.body),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REPLY}:{comment.id}", fields, now)
 
 
-def pr_review_reply_item(pr: int, review: PullReview, to: str, now: datetime) -> Record:
+def pr_review_reply_item(
+    pr: int, review: PullReview, to: str, now: datetime, before: Escalation | None = None
+) -> Record:
     """`pr_reply_item` for an answer the User gave as a review; it names the review as `review_item` does."""
     fields = {
         "to": to,
         "item": USER_REPLY,
         "ref": review.pull_url,
-        "summary": summary(PR_REVIEW_HINT.format(pr=pr, review=review.id, state=review.state)),
+        "summary": _review_hint(PR_REVIEW_HINT, before, pr, review),
         **_words(review.body),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REPLY}:{review.id}", fields, now)
 
 
 def pr_inline_reply_item(
-    pr: int, review: PullReview, comment_id: int, body: str, to: str, now: datetime, early: bool = False
+    pr: int,
+    review: PullReview,
+    comment_id: int,
+    body: str,
+    to: str,
+    now: datetime,
+    before: Escalation | None = None,
 ) -> Record:
     """`pr_reply_item` for an answer the User gave on a code line.
 
     The key ends like the one of `inline_comment_item`, so `message_request_ids` knows both as one message.
-    `early` says that the User sent it before the newest question that waits on the PR.
+    `before` is the newest question of the Agent when the User sent this before it was asked.
     """
     fields = {
         "to": to,
         "item": USER_REPLY,
         "ref": f"{review.pull_url}#discussion_r{comment_id}",
-        "summary": summary((EARLY_HINT if early else PR_REPLY_HINT).format(pr=pr)),
+        "summary": _hint(PR_REPLY_HINT, before, pr),
         **_words(body),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REPLY}:review-comment:{comment_id}", fields, now)
+
+
+def _hint(answer: str, before: Escalation | None, pr: int) -> str:
+    """The summary of the User's words: `answer`, or that they are older than the question `before`."""
+    return summary((EARLY_HINT if before else answer).format(pr=pr, **_question(before)))
+
+
+def _review_hint(answer: str, before: Escalation | None, pr: int, review: PullReview) -> str:
+    """`_hint` for a review; both forms name its id and its state."""
+    words = {"pr": pr, "review": review.id, "state": review.state, **_question(before)}
+    return summary((EARLY_REVIEW_HINT if before else answer).format(**words))
+
+
+def _question(before: Escalation | None) -> dict[str, str]:
+    """The first words of the question and the version it asks about, so the Agent can judge which one it is."""
+    if before is None:
+        return {}
+    question = before.question
+    if len(question) > QUESTION_LIMIT:
+        question = question[: QUESTION_LIMIT - len(CUT_MARKER)] + CUT_MARKER
+    return {"question": question, "version": f" for version {before.sha[:SHORT_SHA]}" if before.sha else ""}
 
 
 def message_request_ids(request_id: str) -> tuple[str, str]:
@@ -272,7 +313,7 @@ def plan_reply_item(pr: int, comment: IssueComment, now: datetime) -> Record:
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REPLY}:{comment.id}", fields, now)
 
 
-def review_item(pr: int, review: PullReview, now: datetime) -> Record:
+def review_item(pr: int, review: PullReview, now: datetime, before: Escalation | None = None) -> Record:
     """One `inbox.item` of `user-review` for a review of a waiting Silver PR.
 
     It points at the PR, because `gh` answers no permalink for a review, and its text names the review's
@@ -284,25 +325,29 @@ def review_item(pr: int, review: PullReview, now: datetime) -> Record:
         "to": DM,
         "item": USER_REVIEW,
         "ref": review.pull_url,
-        "summary": summary(REVIEW_HINT.format(pr=pr, review=review.id, state=review.state)),
+        "summary": _review_hint(REVIEW_HINT, before, pr, review),
         **_words(review.body),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REVIEW}:{review.id}", fields, now)
 
 
-def silver_comment_item(pr: int, comment: IssueComment, now: datetime) -> Record:
+def silver_comment_item(
+    pr: int, comment: IssueComment, now: datetime, before: Escalation | None = None
+) -> Record:
     """The comment half of `review_item`: the DM gets it, and it points at the comment itself."""
     fields = {
         "to": DM,
         "item": USER_REVIEW,
         "ref": comment.url,
-        "summary": summary(SILVER_COMMENT_HINT.format(pr=pr)),
+        "summary": _hint(SILVER_COMMENT_HINT, before, pr),
         **_words(comment.body),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REVIEW}:{comment.id}", fields, now)
 
 
-def inline_comment_item(pr: int, comment_id: int, body: str, comment_url: str, now: datetime) -> Record:
+def inline_comment_item(
+    pr: int, comment_id: int, body: str, comment_url: str, now: datetime, before: Escalation | None = None
+) -> Record:
     """One `inbox.item` of `user-review` for an inline review comment.
 
     `ref` is the comment's own `#discussion_r<id>` permalink, and the key names the source
@@ -313,7 +358,7 @@ def inline_comment_item(pr: int, comment_id: int, body: str, comment_url: str, n
         "to": DM,
         "item": USER_REVIEW,
         "ref": comment_url,
-        "summary": summary(SILVER_COMMENT_HINT.format(pr=pr)),
+        "summary": _hint(SILVER_COMMENT_HINT, before, pr),
         **_words(body),
     }
     return Record.create(RUNNER, ITEM, f"{RUNNER}:{USER_REVIEW}:review-comment:{comment_id}", fields, now)

@@ -11,28 +11,93 @@ from celestia.shared.domain.types.product_layout import ProductLayout
 SECRET_NAME = re.compile(
     r"TOKEN|SECRET|PASSW|PASSPHRASE|CREDENTIAL|PRIVATE|API_?KEY|ACCESS_?KEY|AUTH", re.IGNORECASE
 )
-# Shell, terminal and tmux state of the capturing shell; the Agent window sets its own.
-SHELL_STATE_NAMES = frozenset(
+# What an Agent needs of the User's login shell. Any other name stays there, because a key can have a name
+# that does not look like a secret.
+LOGIN_NAMES = frozenset(
     {
-        "PWD",
-        "OLDPWD",
-        "SHLVL",
-        "_",
-        "TMUX",
-        "TMUX_PANE",
-        "TERM",
-        "TERM_PROGRAM",
-        "TERM_PROGRAM_VERSION",
-        "COLORTERM",
+        # The User, the shell and the text settings.
+        "HOME",
+        "USER",
+        "LOGNAME",
+        "SHELL",
+        "PATH",
+        "FPATH",
+        "MANPATH",
+        "INFOPATH",
+        "TMPDIR",
+        "LANG",
+        "LANGUAGE",
+        "TZ",
+        "EDITOR",
+        "VISUAL",
+        "PAGER",
+        "LESS",
+        "LSCOLORS",
+        "LS_COLORS",
+        "CLICOLOR",
+        "NO_COLOR",
+        "__CF_USER_TEXT_ENCODING",
+        # The network: certificates and proxies.
+        "SSL_CERT_FILE",
+        "SSL_CERT_DIR",
+        "NODE_EXTRA_CA_CERTS",
+        "REQUESTS_CA_BUNDLE",
+        "CURL_CA_BUNDLE",
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
+        "NO_PROXY",
+        "http_proxy",
+        "https_proxy",
+        "all_proxy",
+        "no_proxy",
+        # The places of build tools.
+        "JAVA_HOME",
+        "ANDROID_HOME",
+        "ANDROID_SDK_ROOT",
+        "GOPATH",
+        "GOROOT",
+        "CARGO_HOME",
+        "RUSTUP_HOME",
+        "PYENV_ROOT",
+        "BUN_INSTALL",
+        "PNPM_HOME",
+        "VOLTA_HOME",
+        "DEVELOPER_DIR",
+        "SDKROOT",
+        "DOCKER_HOST",
+        "DOCKER_CONTEXT",
+        "DOCKER_CONFIG",
+        "HOMEBREW_PREFIX",
+        "HOMEBREW_CELLAR",
+        "HOMEBREW_REPOSITORY",
+        "NVM_DIR",
+        "NVM_BIN",
+        "NVM_INC",
+        "NVM_CD_FLAGS",
+        "COREPACK_ENABLE_AUTO_PIN",
+        "UV_CACHE_DIR",
+        "UV_PYTHON_INSTALL_DIR",
+        "PIP_CACHE_DIR",
+        "PLATFORMIO_CORE_DIR",
+        "XDG_CONFIG_HOME",
+        "XDG_CACHE_HOME",
+        "XDG_DATA_HOME",
+        "XDG_STATE_HOME",
+        # The User's choice to send no usage data.
+        "DISABLE_TELEMETRY",
+        "DO_NOT_TRACK",
+        "HOMEBREW_NO_ANALYTICS",
     }
 )
+LOCALE_PREFIX = "LC_"
 
 
 def session_environment(
     login: Mapping[str, str], home: Path, agent_id: str, role: Role, worktree: Path, layout: ProductLayout
 ) -> dict[str, str]:
-    """The env of an Agent window: the User's login env without secret-looking names, then the Factory's
-    own variables, the same on start and resume (configuration.md, Environment variables).
+    """The env of an Agent window: the known names of the User's login env without secret-looking ones, then
+    the Factory's own variables, the same on start and resume (configuration.md, Environment variables).
 
     `worktree` is the one the launch gave the session; the hooks judge every write against it (AD-23).
     `layout` gives the `CELESTIA_*` variables, so a Role skill names the product's folders, not literals.
@@ -41,7 +106,7 @@ def session_environment(
     kept = {
         name: value
         for name, value in login.items()
-        if name not in SHELL_STATE_NAMES and not SECRET_NAME.search(name)
+        if (name in LOGIN_NAMES or name.startswith(LOCALE_PREFIX)) and not SECRET_NAME.search(name)
     }
     login_path = kept.get("PATH", "")
     environment = {

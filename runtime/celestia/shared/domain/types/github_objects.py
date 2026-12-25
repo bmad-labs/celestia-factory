@@ -159,7 +159,8 @@ class IssueComment:
     """One comment on an issue: who wrote it, when, where it is, and the words it holds (D21, CAP-11).
 
     The inbox item carries `body` in its `text`, so the Agent reads the User's answer without a second
-    GitHub read; `url` stays the link it can open.
+    GitHub read; `url` stays the link it can open. `review_id` is the review that holds a comment on a code
+    line; its `created_at` is the time it was written, and the review says when it was sent.
     """
 
     id: int
@@ -167,6 +168,7 @@ class IssueComment:
     created_at: datetime
     url: str
     body: str = ""
+    review_id: int | None = None
 
 
 @dataclass(frozen=True)

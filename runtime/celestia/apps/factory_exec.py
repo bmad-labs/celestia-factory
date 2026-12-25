@@ -1,8 +1,9 @@
 """`factory-exec <session-id> <env-file> -- <command…>`: start the session's `claude` with its environment
 and hold the session's lock for the life of that process (AD-1).
 
-The environment comes in a private file, read and deleted first, so no value shows in `ps`; it is laid
-over the window's own environment, which keeps tmux's `TERM`. The lock lives under the file's
+The environment comes in a private file, read and deleted first, so no value shows in `ps`. Of the window's
+own environment only the names of the terminal stay, such as tmux's `TERM`, because the rest is in the file
+already or `session_environment` removed it, as it does with `SSH_AUTH_SOCK`. The lock lives under the file's
 `$FACTORY_HOME/registry/locks/`. The script replaces itself with the command, so the tmux pane pid is
 the `claude` pid that caller binding looks for. Standard library only.
 """
@@ -22,6 +23,7 @@ from celestia.shared.domain.types.factory_home import FactoryHome
 
 SESSION_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 USAGE = "usage: factory-exec <session-id> <env-file> -- <command…>"
+TERMINAL_NAMES = ("TERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "COLORTERM", "TMUX", "TMUX_PANE")
 EXIT_INVALID = 2
 EXIT_REFUSED = 3
 
@@ -49,8 +51,9 @@ def main(argv: Sequence[str], own: Mapping[str, str] = os.environ, execve: Execv
         return _fail(f"CF602 a live process already holds session {session_id}", EXIT_REFUSED)
     # The lock belongs to the open descriptor, which the command inherits across exec.
     os.set_inheritable(descriptor, True)
+    terminal = {name: own[name] for name in TERMINAL_NAMES if name in own}
     try:
-        execve(command[0], command, {**own, **environment})
+        execve(command[0], command, {**terminal, **environment})
     except OSError as error:
         return _fail(f"factory-exec: cannot run {command[0]}: {error}", EXIT_INVALID)
     return 0

@@ -573,6 +573,7 @@ class GitHubGhApi:
                         _moment(entry, "created_at"),
                         _text(entry, "html_url"),
                         _body(entry),
+                        _optional_integer(entry, "pull_request_review_id"),
                     )
                 )
             except FactoryError:

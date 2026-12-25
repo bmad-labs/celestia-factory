@@ -48,6 +48,45 @@ def test_should_drop_the_variable_when_its_name_looks_like_a_secret_or_shell_sta
     assert result["EDITOR"] == "vim"
 
 
+@pytest.mark.parametrize("name", ["LITELLM_KEY", "ACME_SIGNING", "UNKNOWN_SETTING", "HOMEBREW_GITHUB_X"])
+def test_should_drop_the_variable_when_its_name_is_not_a_known_one(name):
+    # Arrange
+    login = {name: "value", "EDITOR": "vim"}
+
+    # Act
+    result = session_environment(login, HOME, "po", Role.PO, HOME / "work" / "po", DEFAULT_LAYOUT)
+
+    # Assert
+    assert name not in result
+    assert result["EDITOR"] == "vim"
+
+
+@pytest.mark.parametrize(
+    "name", ["HOME", "LC_ALL", "JAVA_HOME", "https_proxy", "NODE_EXTRA_CA_CERTS", "NVM_DIR"]
+)
+def test_should_keep_the_variable_when_a_tool_of_an_agent_needs_it(name):
+    # Arrange
+    login = {name: "value"}
+
+    # Act
+    result = session_environment(login, HOME, "po", Role.PO, HOME / "work" / "po", DEFAULT_LAYOUT)
+
+    # Assert
+    assert result[name] == "value"
+
+
+@pytest.mark.parametrize("name", ["LC_API_KEY", "LC_TOKEN"])
+def test_should_drop_the_variable_when_a_locale_name_looks_like_a_secret(name):
+    # Arrange
+    login = {name: "value"}
+
+    # Act
+    result = session_environment(login, HOME, "po", Role.PO, HOME / "work" / "po", DEFAULT_LAYOUT)
+
+    # Assert
+    assert name not in result
+
+
 def test_should_set_factory_variables_over_the_login_env_and_put_bin_first_on_path_when_built():
     # Arrange
     login = {

@@ -36,7 +36,7 @@ def _env_file(tmp_path, environment) -> Path:
 def test_should_lock_delete_the_env_file_and_exec_with_its_env_over_the_own_when_the_lock_is_free(tmp_path):
     # Arrange
     env_file = _env_file(tmp_path, {"FACTORY_HOME": str(tmp_path), "PATH": "/h/bin:/usr/bin"})
-    own = {"TERM": "tmux-256color", "PATH": "/usr/bin"}
+    own = {"TERM": "tmux-256color", "PATH": "/usr/bin", "SSH_AUTH_SOCK": "/tmp/agent", "ACME_KEY": "made-up"}
     mock_execve = FakeExecve()
 
     # Act
