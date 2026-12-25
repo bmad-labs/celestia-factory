@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.4](https://github.com/bmad-labs/celestia-factory/compare/v0.11.3...v0.11.4) (2026-12-25)
+
+
+### Bug Fixes
+
+* keep private keys out of a session, and never take old words for a new approval ([#50](https://github.com/bmad-labs/celestia-factory/issues/50)) ([7e6a8bf](https://github.com/bmad-labs/celestia-factory/commit/7e6a8bfa58eb135ecc19004ec2815648739e0313))
+
 ## [0.11.3](https://github.com/bmad-labs/celestia-factory/compare/v0.11.2...v0.11.3) (2026-12-25)
 
 
