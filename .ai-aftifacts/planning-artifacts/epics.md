@@ -1768,7 +1768,7 @@ So that approved work lands safely without me and `main` is never touched (FR-12
 **And** the run moves `merging` then `merged`, and the board status becomes done
 
 **Given** `staging` moved since the grade
-**When** the move changed more than other Stories' `done` lines or `factory_wiki_path` (`staging_move_harmless`)
+**When** the move changed more than other Stories' `done` lines, `factory_wiki_path` or the Factory's own folders without `.factory-runtime/config/` (`staging_move_harmless`)
 **Then** the merge is refused with `CF402`; the Lab rebases and the PR is validated, reviewed and graded again (no Review Cycle)
 
 **Given** a merge is cut by a crash

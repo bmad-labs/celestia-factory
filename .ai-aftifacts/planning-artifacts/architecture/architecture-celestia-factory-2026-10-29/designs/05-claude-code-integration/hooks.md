@@ -14,6 +14,7 @@ with an exit code, stdout JSON or stderr. Contract per exchange: [`hook-io.schem
 | Time | 5 s (10 s for SessionStart). The runner call inside a hook has a 1 s connect and 2 s answer limit |
 | Fail closed | A deny hook that crashes or times out denies (AD-9). Report-only hooks never block on a failure |
 | Runner down | Deny hooks decide from local data (the rules in `shared/domain/rules/`, the role in env, the paths in config); reports go to `spool/hooks.jsonl` (D13) |
+| Runner busy | A hook that got no answer in 2 s goes on by itself. The runner still records its report. A late `hook.turn-check` is refused (`CF207`), because its answer reaches nobody |
 | No writes | A hook never writes `.factory/` (D9); the runner writes the records it reports |
 | Identity | The hook sends `session_id` and its own pid; the runner finds the registered `claude` ancestor (AD-2) |
 

@@ -72,8 +72,19 @@ METHODS = {
 }
 
 
+def _own_chain(peer_pid):
+    return [peer_pid]
+
+
 @contextmanager
-def serving(bind_caller, methods=METHODS, executor=None, on_outcome=None, layout=DEFAULT_LAYOUT):
+def serving(
+    bind_caller,
+    methods=METHODS,
+    executor=None,
+    on_outcome=None,
+    layout=DEFAULT_LAYOUT,
+    process_chain=_own_chain,
+):
     """Runs the server on its own event loop thread, as the runner does."""
     loop = asyncio.new_event_loop()
     executor = executor or ThreadPoolExecutor(max_workers=1)
@@ -87,6 +98,7 @@ def serving(bind_caller, methods=METHODS, executor=None, on_outcome=None, layout
         frozenset({"control.status"}),
         on_outcome=on_outcome,
         layout=layout,
+        process_chain=process_chain,
     )
     thread = threading.Thread(target=loop.run_forever, daemon=True)
     thread.start()
@@ -101,12 +113,12 @@ def serving(bind_caller, methods=METHODS, executor=None, on_outcome=None, layout
         executor.shutdown()
 
 
-def _user(peer_pid):
+def _user(chain):
     return Caller()
 
 
-def _agent(peer_pid):
-    return AGENT if peer_pid == os.getpid() else Caller()
+def _agent(chain):
+    return AGENT if os.getpid() in chain else Caller()
 
 
 def _send_raw(line: bytes) -> list[dict]:
@@ -237,7 +249,7 @@ def test_should_refuse_with_cf201_when_a_role_calls_a_command_of_another_role():
 
 def test_should_reach_the_handler_when_the_operations_director_calls_the_session_log():
     # Arrange
-    with serving(lambda peer_pid: OD):
+    with serving(lambda chain: OD):
         target = RunnerRpcApi(SOCKET)
 
         # Act
@@ -281,7 +293,7 @@ def test_should_refuse_with_cf201_before_looking_for_a_handler_when_the_role_may
 
 def test_should_refuse_with_cf101_naming_the_field_when_a_value_breaks_the_schema():
     # Arrange
-    with serving(lambda peer_pid: PO):
+    with serving(lambda chain: PO):
         target = RunnerRpcApi(SOCKET)
 
         # Act
@@ -295,7 +307,7 @@ def test_should_refuse_with_cf101_naming_the_field_when_a_value_breaks_the_schem
 
 def test_should_refuse_with_cf101_naming_the_field_when_a_required_field_is_missing():
     # Arrange
-    with serving(lambda peer_pid: PO):
+    with serving(lambda chain: PO):
         target = RunnerRpcApi(SOCKET)
 
         # Act
@@ -308,7 +320,7 @@ def test_should_refuse_with_cf101_naming_the_field_when_a_required_field_is_miss
 
 def test_should_refuse_with_cf103_when_an_input_text_names_a_holdout_path():
     # Arrange
-    with serving(lambda peer_pid: PO):
+    with serving(lambda chain: PO):
         target = RunnerRpcApi(SOCKET)
 
         # Act
@@ -327,7 +339,7 @@ def test_should_refuse_with_cf201_when_the_catalog_does_not_list_an_agent_method
     call = b'{"jsonrpc": "2.0", "id": 3, "method": "agent.nope"}\n'
 
     # Act
-    with serving(lambda peer_pid: PO):
+    with serving(lambda chain: PO):
         replies = _send_raw(call)
 
     # Assert
@@ -339,7 +351,7 @@ def test_should_answer_method_not_found_when_the_contract_does_not_name_the_meth
     call = b'{"jsonrpc": "2.0", "id": 3, "method": "hook.nope"}\n'
 
     # Act
-    with serving(lambda peer_pid: PO):
+    with serving(lambda chain: PO):
         replies = _send_raw(call)
 
     # Assert
@@ -354,7 +366,7 @@ def test_should_answer_cf611_and_name_the_command_when_no_handler_serves_a_contr
     )
 
     # Act
-    with serving(lambda peer_pid: DM):
+    with serving(lambda chain: DM):
         replies = _send_raw(call)
 
     # Assert
@@ -368,7 +380,7 @@ def test_should_answer_cf611_when_no_handler_serves_a_contract_method_outside_th
     call = b'{"jsonrpc": "2.0", "id": 3, "method": "hook.stop"}\n'
 
     # Act
-    with serving(lambda peer_pid: DM):
+    with serving(lambda chain: DM):
         replies = _send_raw(call)
 
     # Assert
@@ -420,7 +432,7 @@ def test_should_raise_cf601_when_no_runner_listens():
 
 def test_should_refuse_with_cf207_when_peer_exited_before_it_was_bound():
     # Arrange
-    with serving(lambda peer_pid: None):
+    with serving(lambda chain: None):
         target = RunnerRpcApi(SOCKET)
 
         # Act
@@ -490,9 +502,100 @@ def test_should_answer_status_while_worker_runs_a_long_entry():
             release.set()
 
 
+class LeavingPeer:
+    """A caller that gives up while the worker is busy: `ps` lists it no more once `left` is set."""
+
+    def __init__(self):
+        self.left = threading.Event()
+
+    def chain(self, peer_pid):
+        return [] if self.left.is_set() else [peer_pid]
+
+
+def _call_and_leave(method, methods):
+    """Call `method` while the worker is busy, leave after 200 ms, then free the worker and let it finish."""
+    peer = LeavingPeer()
+    release = threading.Event()
+    executor = ThreadPoolExecutor(max_workers=1)
+    executor.submit(release.wait, 10)
+    bind = lambda chain: AGENT if chain else None
+    with serving(bind, methods=methods, executor=executor, process_chain=peer.chain):
+        client = RunnerRpcApi(SOCKET, answer_timeout=timedelta(milliseconds=200))
+        with pytest.raises(FactoryError):
+            client.call(method, {})
+        peer.left.set()
+        release.set()
+        executor.submit(lambda: None).result(5)
+
+
+@pytest.mark.parametrize(
+    "method",
+    [
+        "hook.session-start",
+        "hook.pre-compact",
+        "hook.message-sent",
+        "hook.alert",
+        "hook.stop",
+        "hook.stop-failure",
+    ],
+)
+def test_should_keep_a_hook_report_when_the_hook_left_before_the_worker_was_free(method):
+    # Arrange
+    kept = []
+    methods = {method: lambda caller, params: kept.append(caller.agent_id) or Response.ok("Done", {})}
+
+    # Act
+    _call_and_leave(method, methods)
+
+    # Assert
+    assert kept == ["lab-1-dev"]
+
+
+@pytest.mark.parametrize("method", ["hook.turn-check", "agent.inbox"])
+def test_should_not_run_a_call_that_needs_its_answer_when_the_caller_left(method):
+    # Arrange
+    reached = []
+    methods = {method: lambda caller, params: reached.append(method) or Response.ok("Done", {})}
+
+    # Act
+    _call_and_leave(method, methods)
+
+    # Assert
+    assert reached == []
+
+
+def test_should_answer_the_report_when_the_first_process_list_failed():
+    # Arrange
+    reads = []
+
+    def chain(peer_pid):
+        reads.append(peer_pid)
+        if len(reads) == 1:
+            raise FactoryError(ErrorCode.UNKNOWN, "ps could not list processes")
+        return [peer_pid]
+
+    methods = {"hook.pre-compact": _echo}
+    with serving(_agent, methods=methods, process_chain=chain):
+        target = RunnerRpcApi(SOCKET)
+
+        # Act
+        result = target.call("hook.pre-compact", {})
+
+    # Assert
+    assert result["data"]["agent_id"] == "lab-1-dev"
+
+
 def test_should_refuse_second_server_and_keep_first_socket_when_lock_is_held():
     # Arrange
-    second = RpcServer(SOCKET, METHODS, _user, ThreadPoolExecutor(max_workers=1), LOCK, JsonschemaValidator())
+    second = RpcServer(
+        SOCKET,
+        METHODS,
+        _user,
+        ThreadPoolExecutor(max_workers=1),
+        LOCK,
+        JsonschemaValidator(),
+        process_chain=_own_chain,
+    )
     with serving(_user):
         # Act
         act = lambda: asyncio.run(second.start())
@@ -565,7 +668,7 @@ def test_should_mark_nothing_when_the_method_is_refused():
 def test_should_refuse_with_cf103_when_an_input_text_names_the_configured_holdouts_folder():
     # Arrange
     post = {**CHANNEL_MESSAGE, "text": "Read qa/scenarios/HS-1.md"}
-    with serving(lambda peer_pid: PO, layout=ProductLayout(holdouts="qa/scenarios")):
+    with serving(lambda chain: PO, layout=ProductLayout(holdouts="qa/scenarios")):
         target = RunnerRpcApi(SOCKET)
 
         # Act

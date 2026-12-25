@@ -7,6 +7,7 @@ import pytest
 
 from celestia.shared.api.impl.git_cli_api import ISOLATED_ENVIRONMENT, GitCliApi
 from celestia.shared.api.impl.git_test_repos import make_origin, push_change, run_git
+from celestia.shared.domain.rules.diff_paths import changes
 from celestia.shared.domain.rules.protected_path import setup_pr_offenders
 from celestia.shared.domain.types.app_identity import AppIdentity
 from celestia.shared.domain.types.file_change import FileChange
@@ -850,6 +851,27 @@ def test_should_answer_the_raw_name_when_a_tree_holds_a_non_ascii_path(tmp_path,
 
     # Assert
     assert name in paths
+
+
+def test_should_name_both_paths_when_a_product_file_moved_into_a_factory_folder(tmp_path, origin):
+    # Arrange
+    gate = tmp_path / "gate"
+    target = GitCliApi()
+    target.clone(str(origin), gate, TOKEN)
+    base = push_change(origin, "main", "src/login.py", "one\ntwo\nthree\n", tmp_path / "first")
+    scratch = tmp_path / "second"
+    run_git("clone", "--quiet", str(origin), str(scratch))
+    (scratch / ".claude").mkdir()
+    run_git("mv", "src/login.py", ".claude/login.py", cwd=scratch)
+    run_git("commit", "--quiet", "-m", "move the file", cwd=scratch)
+    run_git("push", "--quiet", "origin", "main", cwd=scratch)
+    target.fetch(gate, TOKEN)
+
+    # Act
+    text = target.diff(gate, base, "origin/main")
+
+    # Assert
+    assert [path for path, _ in changes(text)] == [".claude/login.py", "src/login.py"]
 
 
 def test_should_answer_the_added_and_removed_lines_when_the_diff_is_read(tmp_path, origin):

@@ -362,6 +362,32 @@ def test_should_remove_the_compaction_problem_when_the_compaction_finished_late(
     assert list(health.messages) == []
 
 
+def test_should_remove_the_compaction_problem_when_the_agent_runs_a_new_session():
+    # Arrange
+    health = FakeHealth()
+    health.add("compaction:po", "po started no compaction within 180 s of the typed focus note", NOW)
+    target, _, _ = _target(state=None, health=health)
+
+    # Act
+    _run(target)
+
+    # Assert
+    assert list(health.messages) == []
+
+
+def test_should_keep_the_compaction_problem_when_the_same_session_goes_on():
+    # Arrange
+    health = FakeHealth()
+    health.add("compaction:po", "po read no checkpoint within 5 minutes of two restore messages", NOW)
+    target, _, _ = _target(state=_state(), health=health)
+
+    # Act
+    _run(target)
+
+    # Assert
+    assert list(health.messages) == ["compaction:po"]
+
+
 def test_should_not_type_the_focus_note_when_the_user_typed_in_the_last_five_minutes():
     # Arrange
     clock = Clock()
