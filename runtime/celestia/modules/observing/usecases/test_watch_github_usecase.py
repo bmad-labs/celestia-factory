@@ -1997,6 +1997,111 @@ def test_should_report_a_review_as_the_answer_when_the_question_is_on_the_pr(tmp
     assert "APPROVED" in item.fields["summary"]
 
 
+LINE_REVIEW = 7001
+CODE_LINE = {LINE_REVIEW: ((8103, "src/lock.py", 4, "Take option 1."), (8104, "src/lock.py", 9, " "))}
+
+
+def _line_review(submitted_at: datetime = ANSWER) -> PullReview:
+    """A review of the User that holds its words on code lines only."""
+    return replace(_review(pr=QUESTION_PR, submitted_at=submitted_at), numeric_id=LINE_REVIEW)
+
+
+class CutLines(FakeGitHub):
+    """GitHub answers everything but the first `cuts` reads of a review's code lines."""
+
+    cuts = 0
+
+    def review_comments(self, number, review_id):
+        if self.cuts > 0:
+            self.cuts -= 1
+            raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "the read was cut")
+        return super().review_comments(number, review_id)
+
+
+def _line_items(records, agent: str = OPENER) -> list[str]:
+    return [
+        item.fields["text"]
+        for item in records.records(inbox_log(agent))
+        if "#discussion_r" in item.fields["ref"]
+    ]
+
+
+def test_should_report_an_answer_on_a_code_line_once_when_the_question_is_on_the_pr(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_question(records)
+    github = FakeGitHub(reviews={QUESTION_PR: (_line_review(),)}, review_lines=CODE_LINE)
+    snapshots = FakeSnapshots()
+    _target(records, github, snapshots=snapshots).execute(WatchGitHubRequest())
+
+    # Act
+    _target(records, github, snapshots=snapshots).execute(WatchGitHubRequest())
+
+    # Assert
+    assert _line_items(records) == ["Take option 1."]
+
+
+def test_should_keep_an_old_answer_on_a_code_line_from_a_new_question_when_the_old_one_is_closed(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_question(records)
+    _closed(records)
+    _seed_question(records, request_id="dm:escalation:pr:2", opened_at=REPLY)
+    github = FakeGitHub(reviews={QUESTION_PR: (_line_review(ANSWER),)}, review_lines=CODE_LINE)
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert _line_items(records) == []
+
+
+def test_should_read_the_code_lines_again_when_the_first_read_was_cut(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_question(records)
+    github = CutLines(
+        comments={QUESTION_PR: (_silver_comment(),)},
+        reviews={QUESTION_PR: (_line_review(),)},
+        review_lines=CODE_LINE,
+    )
+    github.cuts = 1
+    target = _target(records, github)
+    with pytest.raises(FactoryError, match="the read was cut"):
+        target.execute(WatchGitHubRequest())
+    first = [item.fields["ref"] for item in records.records(inbox_log(OPENER))]
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert _silver_comment().url in first
+    assert _line_items(records) == ["Take option 1."]
+
+
+def test_should_open_one_problem_when_the_code_lines_never_read(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    _seed_question(records)
+    github = CutLines(reviews={QUESTION_PR: (_line_review(),)}, review_lines=CODE_LINE)
+    github.cuts = 99
+    health = FakeHealth()
+    target = _target(records, github, health=health)
+
+    for _ in range(2):
+        with pytest.raises(FactoryError, match="the read was cut"):
+            target.execute(WatchGitHubRequest())
+
+    # Act
+    for _ in range(3):
+        target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert [problem.key for problem in health.problems()] == [f"github-inline:{QUESTION_PR}"]
+    assert github.cuts == 99 - 3
+
+
 def test_should_report_no_comment_from_before_the_question_when_the_pr_is_read_first(tmp_path):
     # Arrange
     records = _records(tmp_path)

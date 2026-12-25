@@ -18,9 +18,27 @@ _SPRINT_LINE = re.compile(r"^\s*(?P<key>[A-Za-z0-9_.-]+):\s*[a-z-]+\s*$")
 DONE = "done"
 # The Factory's own folders. The runner runs its deployed runtime, never the branch of a PR, so a change here
 # proves nothing false about the tested product. `config/` holds the commands of the Quality Contract and the
-# start of the app: a change there does.
+# start of the app: a change there does, unless it moves only the switches below.
 FACTORY_FOLDERS = (".factory-runtime/", ".claude/", "_bmad/custom/")
 PRODUCT_CHECKS = ".factory-runtime/config/"
+FACTORY_SETTINGS = ".factory-runtime/config/factory.toml"
+# The settings that name no check, path or start command of the product and no approval of a Story. The merge
+# switch lets a safe change of the Factory or of the design merge without the User; a design change that reaches
+# `staging` counts by itself. A setting that is not in this list counts as a change of the product's checks.
+FACTORY_SWITCHES = (
+    "active_term_set",
+    "budget_usd_per_day",
+    "claude_code_version",
+    "director_merges_proposals",
+    "login_timeout_min",
+    "max_labs",
+    "open_browser",
+    "open_iterm_on_start",
+)
+# One whole setting on one line: a value that opens a list, a table or a multi-line string does not match.
+_SWITCH_LINE = re.compile(
+    rf"^(?:{'|'.join(FACTORY_SWITCHES)})\s*=\s*(?:true|false|[0-9]+(?:\.[0-9]+)?|\"[^\"\\]*\")\s*(?:#.*)?$"
+)
 
 
 def staging_move_harmless(
@@ -57,6 +75,8 @@ def _harmless(
         return True
     if path.startswith(FACTORY_FOLDERS) and not path.startswith(PRODUCT_CHECKS):
         return True
+    if path == FACTORY_SETTINGS:
+        return readable and _switches_only(lines)
     name = path.rpartition("/")[2]
     if name == layout.files.sprint_status:
         return readable and _sprint_done(lines)
@@ -65,6 +85,11 @@ def _harmless(
     if _story_spec(path, layout):
         return readable and _spec_done(lines)
     return False
+
+
+def _switches_only(lines: list[str]) -> bool:
+    """True when every changed line of `factory.toml` is one Factory switch."""
+    return bool(lines) and all(_SWITCH_LINE.match(line[1:]) for line in lines)
 
 
 def _story_spec(path: str, layout: ProductLayout) -> bool:

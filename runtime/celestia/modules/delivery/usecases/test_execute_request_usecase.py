@@ -7109,6 +7109,38 @@ def test_should_write_one_cost_summary_when_the_story_merges(tmp_path):
     assert summarized == [SummarizeStoryCostCommand(GRADE_STORY)]
 
 
+def test_should_refresh_the_plan_tree_when_the_story_merges(tmp_path):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+    states = []
+    world.bus.register(SyncStagingCommand, lambda command: states.append(_states(world)[-1].fields["to"]))
+
+    # Act
+    world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert states == ["merged"]
+
+
+def test_should_answer_done_when_the_refresh_after_a_story_merge_breaks(tmp_path, caplog):
+    # Arrange
+    world = _story_merge_world(tmp_path)
+
+    def broken(command):
+        raise ValueError("the sync broke")
+
+    world.bus.register(SyncStagingCommand, broken)
+
+    # Act
+    with caplog.at_level(logging.WARNING):
+        result = world.target.execute(_merge_request(world.head))
+
+    # Assert
+    assert result.to_data()["state"] == "accepted"
+    assert _states(world)[-1].fields["to"] == "merged"
+    assert "the sync broke" in caplog.text
+
+
 class RefusingGitHub(FakeGitHub):
     """The stand-in `gh` whose merge answers an error, so the Story goes back to its Lab."""
 
