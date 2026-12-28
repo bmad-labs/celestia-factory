@@ -34,7 +34,7 @@ def _prose(text: str) -> str:
         "any other line is `CF101`",
         "Any `blocking` finding means `send-back`.",
         "An `approve` of a Story PR carries an `explanation`.",
-        "the User reads no source code",
+        "The User is a developer, but has not read this code",
         "Use no file name, no function name and no code there",
         "`changes`: up to 6, each change (`what`) with its reason (`why`)",
         "A `send-back` names a new finding, or an earlier one is still open.",

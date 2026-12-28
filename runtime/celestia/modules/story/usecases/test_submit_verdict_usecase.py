@@ -1575,7 +1575,7 @@ def test_should_keep_the_explanation_in_the_file_when_a_story_pr_is_approved(tmp
 @pytest.mark.parametrize(
     ("explanation", "named"),
     [
-        (None, "reads no source code"),
+        (None, "has not read this code"),
         ({**EXPLANATION, "headline": "See @phanes"}, "mentions the User"),
         ({**EXPLANATION, "before": ["``` starts"], "watch_out": "See @phanes"}, "mentions the User"),
     ],

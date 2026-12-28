@@ -112,7 +112,7 @@ def test_should_cut_the_context_at_a_flag_boundary_when_thirteen_flags_overflow(
     # Assert
     assert len(context) <= 20_000
     assert len(context) > 18_000
-    assert context.endswith("… and 2 more\n\n</details>")
+    assert context.endswith("… and 1 more\n\n</details>")
     assert context.count("```diff") * 2 == context.count("```")
     assert "Read the changed lines" in context
 

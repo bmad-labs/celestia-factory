@@ -43,8 +43,7 @@ One blind review, 17 findings.
 - Accepted: a slow label call delays the answer of `celestia pr open`; the call has a request id, so a retry is safe.
 - Accepted: `gh label create --force` sets the colour of a label the product has already, as the grade labels do.
 - Accepted: a second Blueprint drift with the same text rings after the reminder time; the merged product change says so.
-- Open for the User: FR-20 of the PRD and C20 of the intent say that the User reads code; AD-9 does not name
-  `apps/factory_exec.py`; `obligations.md` does not name the new clock of a parked Story.
+- Open for the User: AD-9 does not name `apps/factory_exec.py`; `obligations.md` does not name the new clock of a parked Story.
 
 ## Verification
 
