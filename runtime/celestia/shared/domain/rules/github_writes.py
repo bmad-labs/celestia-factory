@@ -18,7 +18,7 @@ from celestia.shared.domain.constants.branches import (
     RETRO_BRANCH_PREFIX,
     SETUP_BRANCH_PREFIX,
 )
-from celestia.shared.domain.constants.labels import MANUAL_LABEL
+from celestia.shared.domain.constants.labels import CATEGORY_LABELS, MANUAL_LABEL
 from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.escalation_kind import EscalationKind
@@ -300,6 +300,38 @@ def needs_manual_label(pull: OpenPull, main_branch: MainBranch) -> bool:
         and pull.base == main_branch.name
         and MANUAL_LABEL.casefold() not in (label.casefold() for label in pull.labels)
     )
+
+
+def category_label(branch: str) -> str | None:
+    """What a PR is for, from the start of its head branch; None for a branch of no Factory kind."""
+    kind, separator, _ = branch.partition("/")
+    return CATEGORY_LABELS.get(kind) if separator else None
+
+
+def needs_category_label(pull: OpenPull) -> bool:
+    """True for a Factory PR that carries no category yet; GitHub compares label names without case.
+
+    A category the User put there instead stays, so a PR never carries two.
+    """
+    known = {category.casefold() for category in CATEGORY_LABELS.values()}
+    return (
+        pull.by_factory
+        and category_label(pull.branch) is not None
+        and known.isdisjoint(label.casefold() for label in pull.labels)
+    )
+
+
+def label_category(github: GitHubApi, number: int, branch: str) -> bool:
+    """Set the category of one PR; False when GitHub refused it."""
+    category = category_label(branch)
+    if category is None:
+        return True
+    try:
+        github.add_category_label(number, category)
+    except Exception as error:  # noqa: BLE001 -- a label never stops the open, the merge or the watch
+        logger.warning("PR %d did not get the label %s: %r", number, category, error)
+        return False
+    return True
 
 
 def issue_or_pr_number(url: str) -> int | None:

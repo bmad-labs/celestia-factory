@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "P_HELP_REPLIED.schema.json",
   "title": "P_HELP_REPLIED",
-  "description": "A helper answers, or says it is working on it (never silent)",
+  "description": "A helper answers, says it is working on it, or says it cannot help (never silent)",
   "type": "object",
   "required": [
     "help_id",
@@ -16,7 +16,8 @@
     "reply": {
       "enum": [
         "answer",
-        "wait"
+        "wait",
+        "cannot-help"
       ]
     },
     "text": {

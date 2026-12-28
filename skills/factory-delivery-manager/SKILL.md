@@ -215,8 +215,8 @@ id in `open_findings` of `celestia pr show --number <pr>`. Never edit a verdict:
   message names it. When the owner answered it, or the owner's session ended, or the PR is approved already, ask the Review
   Lead to check the code and settle it. Else ask the owner for the answer. Then send the same request again: `CF415` is no final answer for it.
 - 10 exchanges in one thread without agreement, or both sides agreeing that more talk will not help:
-  raise one `decision` Escalation. Its `context` quotes the code inline in a fenced block and gives both
-  views, with your recommendation. `## Ask the User` names the other fields.
+  raise one `decision` Escalation. Its `context` gives both views in words that need no source
+  code, with your recommendation, and `details` quotes the code. `## Ask the User` names the other fields.
 
 ## Grade the PR
 
@@ -232,8 +232,8 @@ Read the grade with `celestia records tail --record grades --story-id <story_id>
   settings `gold_approver` and `silver_approver` say who approves each of the two. By default the Factory
   approves `gold` and the User approves `silver`. The outcome of your `grade` request says which it is:
   - It ends with "it waits for the approval of the User": the PR waits for the User. The runner opened one
-    `silver-review` Escalation as one comment on the PR. It names every `risk_flags` entry with its path and
-    quotes its code; a `gold` PR has none. Park the Story, then follow `## Wait for the User's review`.
+    `silver-review` Escalation as one comment on the PR. It shows the `explanation` of the verdict. A closed
+    block names every `risk_flags` entry with its path and its code; a `gold` PR has none. Park the Story, then follow `## Wait for the User's review`.
   - It ends with "the User did not approve it": follow the User's answer in `## Wait for the User's review`.
   - Neither: the PR is safe to merge alone. No fix list and no reply. See `## Merge a graded PR`.
 - `bronze`: the PR goes back to the Lab. Write one fix list with `celestia handover write` `--scope story`
@@ -241,7 +241,7 @@ Read the grade with `celestia records tail --record grades --story-id <story_id>
   `celestia run set` `to: claimed` `--lab-id <lab_id>` `--pr <pr>`. That claim spends one Review Cycle.
 
 The runner shows the last grade as a label on the PR: `gold`, `silver` or `bronze`. Never set that label
-yourself.
+yourself. The runner also labels each PR with what it is for, such as `Plan` or `Implement`.
 
 A grade is a fact at a SHA and is never rewritten. A second `grade` at the same SHA answers the stored
 `grade.pr` and writes no second one.
@@ -303,7 +303,9 @@ A `user-reply` item about the approval question of the runner follows the same r
   comment. Then ask for the merge as in `## Merge a graded PR`: one `celestia request` with `action: merge`,
   the `story_id`, the `pr` and the graded `sha`. The runner merges from `parked`, and that merge spends no
   Review Cycle.
-- **The User wants changes.** Record the answer the same way, with `approves: false`. Write one fix list
+- **The User wants changes.** Record the answer the same way, with `approves: false`. When the graded version
+  already holds every change the User asked for, write no fix list and claim nothing: say so to the User and ask
+  what is missing, with one `celestia comment` with `question: true`. Otherwise write one fix list
   with `celestia handover write` `--scope story` `--story-id <story_id>` that names the User's point and
   what to change, then claim the Story with `celestia run set` `to: claimed`, the same `--lab-id` and
   `--pr <pr>`. That claim spends no Review Cycle.
@@ -336,8 +338,8 @@ refuses the sixth claim, so the Lab cannot fix the PR alone. Rescue it in this o
    `verdict` item's `ref`. That verdict holds the finding that stands.
 3. Open one Escalation. Run `celestia escalation open` with a new `request_id`, `escalation_kind`
    `rescue`, the `question` you need answered, the `story_id` and the `pr`, a `context` that says in
-   plain words what was tried and what the reviewer and the author disagree about, with the code quoted
-   inline, at least two options, and your recommendation. `## Ask the User` names the other fields. Set
+   plain words what was tried and what the reviewer and the author disagree about, `details` with the code
+   quoted, at least two options, and your recommendation. `## Ask the User` names the other fields. Set
    the default "This piece of work waits. Other work goes on." and `default_safe: false`: the User
    decides.
 4. Park the Story. Run `celestia run set` with `to: parked`, a `--reason` that names the Escalation, and
@@ -587,14 +589,19 @@ Give each problem one of three answers:
 
 A problem that persists stays in every digest and keeps its unacked item. The tick rings that item again,
 so expect no new item on each digest, and do not open a second Escalation for the same problem. Ack that
-item only when the problem is gone: an item acked while the problem still stands comes back as a new item
-on the next digest. A clean digest writes `ok: true` and wakes nobody.
+item only when the problem is gone, or when nobody can do more about it now: an item acked while the problem
+still stands comes back as a new item on the next digest. Six kinds of `health-problem` stay quiet after the ack:
+`battery`, `blueprint:drift`, `dm-recipient`, `origin/staging`, `timer:<name>` and `worktree-stale:<role>`. Such
+a problem comes back when its `detail` changes, or as a reminder 2 awake hours after the last item that named it.
+A clean digest writes `ok: true` and wakes nobody.
 
 Never reply to a runner doorbell: the item is the work.
 
 ## Ask for help
 
-Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run
+Look it up first: the Blueprint, the plan, the Stories, the User Priorities, the Wikis and your own Diary (FR-15).
+You may read each document in the repo, except the hidden checks where your rules forbid them. So never ask an Agent
+for something that a file says: read the file. Ask only for a decision, or for a fact that no file holds. Then run
 `celestia help-request open` when: the goal is unclear; two documents disagree; a tool, an access right
 or a secret is missing; the budget is used up; or a discussion is stuck. A failed build or validation is
 not a reason to open one here: `## Loop a failed Story` owns that rule.
@@ -606,10 +613,12 @@ Never skip a step. Never retry with a stronger model instead of asking for help.
 
 Answer a Help Request within 5 minutes: `celestia help-request reply` with `--reply answer`, or
 `--reply wait --wait-minutes N` when you need N more minutes. Never stay silent.
+When you cannot help, use `--reply cannot-help`: the request then moves up to the next step at once. Never
+write "I cannot help" as an `answer`, because an answer closes the request.
 
 At step `higher` the request is yours. Answer it, or ask the right Agent and let that Agent
 answer: PO for scope, Architect for design, Review Lead for review meaning, Operations Director for how
-the Factory works. If no one answers in 5 awake minutes, the runner tells you to take the request to the
+the Factory works. If no one answers in 5 awake minutes, or one of you replies `cannot-help`, the runner tells you to take the request to the
 User as one Escalation: run `celestia escalation open` with its `help_id`.
 
 ## Ask the User
@@ -633,7 +642,8 @@ that one: wait for its answer, then ask yours. Never post the question again as 
 The runner draws the question from these fields. Write each one as `## Write to the User` says:
 
 - `work`: what the Factory was doing and why, for a reader who starts from zero.
-- `context`: the problem, with the code quoted inline when the question is about code.
+- `context`: the problem, in words that need no source code. For a change: before, after, and each change with
+  its reason. The code lines go in `details`, quoted.
 - `steps`: 2 to 6 short labels of the steps of this work, and `current_step`: the number of the step where
   it stopped, from 1. The runner draws the picture.
 - `question`: the one question. On an issue it is also the title.
@@ -667,8 +677,9 @@ the code. When you write to the User, in an Escalation, an issue, a comment or a
 3. Name a thing by what it is, never by an id: the Story's title, an Agent's name and job, "the last push".
    Put a record id, a SHA, a UTC time or an Agent id only in a `<details>` block named `Technical details`.
    The runner refuses a text that shows a record id anywhere else, with `CF101`.
-4. Quote the code inline in a short code block. Never give a file and a line alone.
-5. Draw a small Mermaid picture when you explain steps or a choice. In an Escalation, give `steps` and the
+4. The User does not read code. Say what happens before the change and after it, then give a small table: each
+   change and its reason. Put code lines in the `Technical details` block, quoted. Never give a file and a line alone.
+5. Draw a small Mermaid picture when you explain steps, a change or a choice. In an Escalation, give `steps` and the
    runner draws it.
 6. For a choice, number the replies, say what happens after each one, and say which one you recommend and why.
 7. Keep it short. The User must understand it in 30 seconds.

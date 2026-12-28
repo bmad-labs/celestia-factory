@@ -8,6 +8,7 @@ import pytest
 from celestia.shared.api.impl.github_gh_api import GitHubGhApi
 from celestia.shared.domain.apis.github_api import ReviewLineRefused
 from celestia.shared.domain.constants.branches import STAGING_BRANCH
+from celestia.shared.domain.constants.labels import CATEGORY_LABELS
 from celestia.shared.domain.rules.github_watch import FACTORY_MARKER
 from celestia.shared.domain.types.app_identity import AppIdentity
 from celestia.shared.domain.types.github_objects import (
@@ -2543,3 +2544,21 @@ def test_should_name_the_node_in_the_mutation_when_a_finding_is_settled(method, 
     assert argv[:3] == ["gh", "api", "graphql"]
     assert mutation in argv[4]
     assert argv[-1] == "id=NODE_1"
+
+
+@pytest.mark.parametrize("category", sorted(set(CATEGORY_LABELS.values())))
+def test_should_add_the_category_and_remove_no_label_when_a_pr_opens(category):
+    # Arrange
+    mock_run = FakeRun((0, "", ""), (0, "", ""))
+    target = _target(mock_run)
+
+    # Act
+    target.add_category_label(51, category)
+
+    # Assert
+    created, edited = mock_run.argvs
+    assert created[:4] == ["gh", "label", "create", category]
+    assert "--force" in created
+    assert "--color" in created
+    assert edited[:6] == ["gh", "pr", "edit", "51", "--add-label", category]
+    assert "--remove-label" not in edited

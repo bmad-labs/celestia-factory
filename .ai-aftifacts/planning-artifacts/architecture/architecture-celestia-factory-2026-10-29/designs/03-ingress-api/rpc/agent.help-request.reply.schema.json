@@ -41,8 +41,10 @@
           "reply": {
             "enum": [
               "answer",
-              "wait"
-            ]
+              "wait",
+              "cannot-help"
+            ],
+            "description": "`answer` closes the request. `wait` keeps it at your step for `wait_minutes`. `cannot-help` moves it up to the next step at once"
           },
           "text": {
             "$ref": "../../06-data-modeling/_common.schema.json#/$defs/text"

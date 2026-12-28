@@ -2,6 +2,7 @@ from celestia.modules.reading.reading_controller import ReadingController
 from celestia.modules.reading.reading_module import rpc_methods
 from celestia.modules.reading.usecases.fakes import FakeRecords, FakeTranscripts
 from celestia.modules.reading.usecases.read_session_log_usecase import ReadSessionLogUseCase
+from celestia.modules.reading.usecases.restore_read import RestoreRead
 from celestia.modules.reading.usecases.search_records_usecase import SearchRecordsUseCase
 from celestia.modules.reading.usecases.show_record_usecase import ShowRecordUseCase
 from celestia.modules.reading.usecases.tail_records_usecase import TailRecordsUseCase
@@ -17,9 +18,9 @@ def test_should_hold_the_four_read_methods_when_the_module_is_read(tmp_path):
     # Arrange
     records = FakeRecords()
     target = ReadingController(
-        TailRecordsUseCase(records),
+        TailRecordsUseCase(records, RestoreRead(JsonCompactionStateRepository(tmp_path / "meter"))),
         SearchRecordsUseCase(records),
-        ShowRecordUseCase(records, tmp_path, JsonCompactionStateRepository(tmp_path / "meter")),
+        ShowRecordUseCase(records, tmp_path, RestoreRead(JsonCompactionStateRepository(tmp_path / "meter"))),
         ReadSessionLogUseCase(records, FakeTranscripts(), FactoryHome(tmp_path)),
     )
 
@@ -39,9 +40,9 @@ def test_should_answer_an_empty_tail_when_the_method_runs(tmp_path):
     # Arrange
     records = FakeRecords()
     controller = ReadingController(
-        TailRecordsUseCase(records),
+        TailRecordsUseCase(records, RestoreRead(JsonCompactionStateRepository(tmp_path / "meter"))),
         SearchRecordsUseCase(records),
-        ShowRecordUseCase(records, tmp_path, JsonCompactionStateRepository(tmp_path / "meter")),
+        ShowRecordUseCase(records, tmp_path, RestoreRead(JsonCompactionStateRepository(tmp_path / "meter"))),
         ReadSessionLogUseCase(records, FakeTranscripts(), FactoryHome(tmp_path)),
     )
     [tail, *_] = rpc_methods(controller).values()

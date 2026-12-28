@@ -5,6 +5,7 @@ changed lines at that path quoted from the graded diff.
 """
 
 import re
+from dataclasses import replace
 
 import pytest
 
@@ -17,14 +18,23 @@ from celestia.shared.domain.rules.silver_review import (
     SETUP_EFFECTS,
     SETUP_OPTIONS,
     SETUP_STEPS,
+    ask_reasons,
     escalation_context,
     quoted,
     quoted_paths,
 )
+from celestia.shared.domain.types.change_explanation import ChangeExplanation
 
 ALWAYS = RiskFlag("always-review", "src/auth/login.py")
 DEPENDENCY = RiskFlag("unplanned-dependency", "package.json")
 FINDING = RiskFlag("breaking-api", "src/api/routes.py")
+EXPLANATION = ChangeExplanation(
+    headline="A locked person can sign in again after 15 minutes.",
+    before=("5 wrong passwords", "It stays locked"),
+    after=("5 wrong passwords", "It opens after 15 minutes"),
+    changes=(("The lock ends after 15 minutes", "The old lock never ended"),),
+    watch_out="Tested with a simulated clock only.",
+)
 DIFF = "".join(f"+ line {number}\n" for number in range(1, QUOTE_LINES + 3))
 # Issue #138's flags, in the order the record holds them (2026-12-08-01, J7).
 ISSUE_138 = (
@@ -101,8 +111,8 @@ def test_should_cut_the_context_at_a_flag_boundary_when_thirteen_flags_overflow(
 
     # Assert
     assert len(context) <= 20_000
-    assert len(context) > 19_000
-    assert context.endswith("… and 1 more")
+    assert len(context) > 18_000
+    assert context.endswith("… and 2 more\n\n</details>")
     assert context.count("```diff") * 2 == context.count("```")
     assert "Read the changed lines" in context
 
@@ -118,7 +128,7 @@ def test_should_keep_the_marker_inside_the_cap_when_the_last_block_just_fits():
 
     # Assert
     assert len(context) <= 20_000
-    assert context.endswith("… and 2 more")
+    assert context.endswith("… and 2 more\n\n</details>")
 
 
 def test_should_keep_the_hunk_header_and_the_added_line_when_the_diff_holds_them():
@@ -165,7 +175,8 @@ def test_should_quote_each_flags_code_and_recommend_a_next_step_when_a_silver_es
     context = target((ALWAYS, DEPENDENCY, FINDING), quotes)
 
     # Assert
-    assert context.startswith("All automatic checks passed and the reviewer approved the code")
+    assert context.startswith("The reviewer wrote no summary of this change.")
+    assert "All automatic checks passed and the reviewer approved the code" in context
     assert "silver" not in context.casefold()
     assert "1. `src/auth/login.py`: you asked to see every change of this file" in context
     assert "+ LOCKED = True" in context
@@ -338,7 +349,7 @@ def test_should_read_the_later_path_when_a_middle_group_is_larger_than_the_conte
     # Assert
     assert "1. `src/a.py`: you asked to see every change of this file" in context
     assert "102. `tests/test_x.py`: a test checks less than before" in context
-    assert context.endswith("… and 100 more")
+    assert context.endswith("… and 100 more\n\n</details>")
     assert len(context) <= 20_000
 
 
@@ -471,3 +482,121 @@ def test_should_print_the_package_in_the_flag_line_when_the_flag_has_a_subject(s
 
     # Assert
     assert line in context
+
+
+def test_should_show_the_change_and_its_reason_before_any_code_when_the_reviewer_explained_it():
+    # Arrange
+    target = escalation_context
+
+    # Act
+    context = target((ALWAYS,), {ALWAYS.path: "+ LOCKED = True"}, EXPLANATION)
+
+    # Assert
+    shown, _, closed = context.partition("<details>")
+    order = [
+        "**A locked person can sign in again after 15 minutes.**",
+        "```mermaid",
+        "It stays locked",
+        "It opens after 15 minutes",
+        "| The lock ends after 15 minutes | The old lock never ended |",
+        "**Watch out:** Tested with a simulated clock only.",
+        "**Why the Factory asks you**",
+    ]
+    assert [shown.index(part) for part in order] == sorted(shown.index(part) for part in order)
+    assert "```diff" not in shown
+    assert ALWAYS.path not in shown
+    assert "+ LOCKED = True" in closed
+    assert closed.endswith("</details>")
+
+
+def test_should_leave_the_warning_out_when_the_reviewer_names_none():
+    # Arrange
+    target = escalation_context
+
+    # Act
+    context = target((ALWAYS,), {}, replace(EXPLANATION, watch_out=None))
+
+    # Assert
+    assert "Watch out" not in context
+
+
+def test_should_explain_the_change_and_close_no_block_when_a_gold_pr_asks():
+    # Arrange
+    target = escalation_context
+
+    # Act
+    context = target((), {}, EXPLANATION)
+
+    # Assert
+    assert context.startswith("**A locked person can sign in again")
+    assert "nothing in it needs a special look" in context
+    assert "<details>" not in context
+
+
+@pytest.mark.parametrize(
+    ("flags", "line"),
+    [
+        (
+            tuple(RiskFlag("always-review", f"design/{n}.md") for n in range(12)),
+            "- You asked to see every change of some files, and this pull request changes such files (12 files).",
+        ),
+        ((ALWAYS, ALWAYS), "this pull request changes such files (1 file)."),
+        (
+            tuple(RiskFlag("unplanned-dependency", "uv.lock", subject) for subject in ISSUE_138),
+            "`markdown-it-py 4.3.0` and 10 more. Approve only if you want them.",
+        ),
+        (
+            (RiskFlag("unplanned-dependency", "uv.lock", "left-pad 1.3.0", "MIT"),),
+            "does not name: `left-pad 1.3.0` (licence: MIT). Approve only if you want them.",
+        ),
+        (
+            (RiskFlag("major-upgrade", "package.json", "httpx 0.26.0 → 1.0.0"),),
+            "which can break the product: `httpx 0.26.0 → 1.0.0`.",
+        ),
+        (
+            (RiskFlag("breaking-api", "src/a.py"),),
+            "The reviewer left an open remark: the change can break other code that uses this part (1 file).",
+        ),
+        ((RiskFlag("weakened-test", "tests/a.py"),), "- A test checks less than before (1 file)."),
+        ((RiskFlag("holds-no-path", ""),), "- The change needs a human look."),
+    ],
+)
+def test_should_give_one_line_per_kind_of_risk_when_it_touches_many_files(flags, line):
+    # Arrange
+    target = ask_reasons
+
+    # Act
+    reasons = target(flags)
+
+    # Assert
+    assert line in reasons
+    assert reasons.count("\n- ") == 1
+
+
+def test_should_keep_the_context_inside_the_cap_when_the_explanation_is_as_long_as_it_may_be():
+    # Arrange
+    target = escalation_context
+    longest = ChangeExplanation(
+        "h" * 200, ("[" * 80,) * 5, ("]" * 80,) * 5, (("<" * 160, "|" * 160),) * 6, "w" * 300
+    )
+    flags = tuple(RiskFlag("always-review", f"src/area_{n}.py") for n in range(14))
+    quotes = {flag.path: "+" + "z" * QUOTE_CHARS for flag in flags}
+
+    # Act
+    context = target(flags, quotes, longest)
+
+    # Assert
+    assert len(context) <= 20_000
+    assert context.endswith("</details>")
+
+
+def test_should_keep_the_whole_question_readable_when_the_words_hold_html_or_a_line_break():
+    # Arrange
+    words = replace(EXPLANATION, headline="The <title>\nof a book <!-- shows", watch_out="Not <b>tested")
+
+    # Act
+    context = escalation_context((ALWAYS,), {}, words)
+
+    # Assert
+    assert context.startswith("**The &lt;title> of a book &lt;!-- shows**\n")
+    assert "**Watch out:** Not &lt;b>tested" in context

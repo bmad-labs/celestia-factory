@@ -134,7 +134,7 @@ def test_should_refuse_an_answered_request_when_it_is_moved_up(tmp_path):
     # Arrange
     records = repository(tmp_path, NOW)
     help_id = _open(records)
-    ReplyHelpUseCase(records, CommandBus(), lambda: NOW).execute(
+    ReplyHelpUseCase(records, CommandBus(), lambda: None, lambda: NOW).execute(
         ReplyHelpRequest.from_params(
             {
                 "request_id": "lab-1-validator:reply:0001",

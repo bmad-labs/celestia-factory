@@ -26,6 +26,7 @@ from celestia.modules.auth.commands import COMMAND_HANDLERS as AUTH_COMMAND_HAND
 from celestia.modules.auth.commands.handlers.require_login_handler import RequireLoginHandler
 from celestia.modules.auth.usecases.login_coordinator import LoginCoordinator
 from celestia.modules.clocks import clocks_module
+from celestia.modules.clocks.models.requests.advance_help_clocks_request import AdvanceHelpClocksRequest
 from celestia.modules.clocks.usecases.advance_help_clocks_usecase import AdvanceHelpClocksUseCase
 from celestia.modules.clocks.usecases.apply_escalation_deadlines_usecase import (
     ApplyEscalationDeadlinesUseCase,
@@ -144,6 +145,7 @@ from celestia.modules.publishing.usecases.sync_board_usecase import SyncBoardUse
 from celestia.modules.reading import reading_module
 from celestia.modules.reading.reading_controller import ReadingController
 from celestia.modules.reading.usecases.read_session_log_usecase import ReadSessionLogUseCase
+from celestia.modules.reading.usecases.restore_read import RestoreRead
 from celestia.modules.reading.usecases.search_records_usecase import SearchRecordsUseCase
 from celestia.modules.reading.usecases.show_record_usecase import ShowRecordUseCase
 from celestia.modules.reading.usecases.tail_records_usecase import TailRecordsUseCase
@@ -800,7 +802,7 @@ def build_runner(
     )
     help = HelpController(
         OpenHelpUseCase(records, bus),
-        ReplyHelpUseCase(records, bus),
+        ReplyHelpUseCase(records, bus, lambda: advance_help.execute(AdvanceHelpClocksRequest())),
         MoveHelpUpUseCase(records, bus),
         OpenEscalationUseCase(github, records, sessions.registry, config_repository, repo),
         close_escalation,
@@ -952,10 +954,11 @@ def build_runner(
     # The reload is the loop's last entry: it comes after `publishing.loop` committed the state, and the
     # runner writes nothing after it asks launchd to boot the job out (AD-1).
     _move_restart_last(entries, restart_runner)
+    restore_read = RestoreRead(compaction_states)
     reading = ReadingController(
-        TailRecordsUseCase(records),
+        TailRecordsUseCase(records, restore_read),
         SearchRecordsUseCase(records),
-        ShowRecordUseCase(records, home.factory_root, compaction_states),
+        ShowRecordUseCase(records, home.factory_root, restore_read),
         ReadSessionLogUseCase(records, ClaudeTranscriptRepository(home.claude_config), home),
     )
     _drain_spool(home, observing)

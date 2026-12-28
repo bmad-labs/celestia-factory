@@ -319,7 +319,19 @@ def _validating_logs(deadline_minutes_ago: int = 1) -> dict[str, list[Record]]:
 
 
 class FakePlan:
-    """The plan with one Story title; every other Story is not in it, as the real read refuses it."""
+    """The plan with one Story title; every other Story is not in it, as the real read refuses it.
+
+    `ids` holds the Story ids that `stories()` lists; an empty tuple drops no row of the sweep.
+    """
+
+    def __init__(self, ids: tuple[str, ...] = ()) -> None:
+        self.ids = ids
+        self.failure: Exception | None = None
+
+    def stories(self):
+        if self.failure is not None:
+            raise self.failure
+        return tuple(SimpleNamespace(id=story_id) for story_id in self.ids)
 
     def story(self, story_id):
         if story_id != STORY:
@@ -340,7 +352,9 @@ class FakeCloseEscalation:
         self.closed.append((opened_request_id, request_id, outcome))
 
 
-def _target(records, clock, sessions=(), health=None, bus=None, git=None, settings=None, close=None):
+def _target(
+    records, clock, sessions=(), health=None, bus=None, git=None, settings=None, close=None, plan=None
+):
     return SweepObligationsUseCase(
         records,
         FakeRegistry(sessions),
@@ -351,7 +365,7 @@ def _target(records, clock, sessions=(), health=None, bus=None, git=None, settin
         git or FakeGit(),
         Path("/gate"),
         "acme-shop",
-        FakePlan(),
+        plan or FakePlan(),
         close or FakeCloseEscalation(),
     )
 
@@ -2416,3 +2430,48 @@ def test_should_drop_the_health_problem_of_an_earlier_session_when_a_lab_agent_s
 
     # Assert
     assert list(health.problems()) == []
+
+
+def _parked_long_ago(story: str = "1-2"):
+    """A Story that is parked for five hours, so its owner is late, and a clock that was awake since."""
+    since = NOW - timedelta(hours=5)
+    parked = Record.create(
+        "delivery-manager",
+        "run.state-changed",
+        f"seed:parked:{story}",
+        {"story_id": story, "from": "building", "to": "parked", "lab_id": "lab-1", "sha": "a" * 40},
+        since,
+    )
+    return FakeRecords({f"runs/{story}/state.jsonl": [parked]}), FakeClock(NOW, {since: timedelta(hours=5)})
+
+
+@pytest.mark.parametrize(
+    ("ids", "late"),
+    [(("1-2", "1-3"), True), (("1-3",), False), ((), True)],
+    ids=["planned", "dropped", "empty"],
+)
+def test_should_report_a_parked_story_late_only_while_the_plan_holds_it(ids, late):
+    # Arrange
+    records, clock = _parked_long_ago()
+    target = _target(records, clock, plan=FakePlan(ids))
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert bool(_overdue_records(records)) is late
+
+
+def test_should_keep_a_dropped_story_silent_when_the_plan_does_not_read_later():
+    # Arrange
+    records, clock = _parked_long_ago()
+    plan = FakePlan(("1-3",))
+    target = _target(records, clock, plan=plan)
+    target.execute(SweepObligationsRequest())
+    plan.failure = FactoryError(ErrorCode.UNKNOWN, "the plan did not read")
+
+    # Act
+    target.execute(SweepObligationsRequest())
+
+    # Assert
+    assert _overdue_records(records) == []

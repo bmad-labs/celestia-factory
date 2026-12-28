@@ -99,7 +99,7 @@ def test_should_keep_the_silver_and_gold_sentences_when_the_dm_reads_the_grade_s
     grade = _prose(section(SECTION, DM_SKILL))
     expected = [
         "one `silver-review` Escalation as one comment on the PR",
-        "names every `risk_flags` entry with its path",
+        "names every `risk_flags` entry with its path and its code",
         "shows the last grade as a label on the PR: `gold`, `silver` or `bronze`",
         "No fix list and no reply.",
         "`silver-review` Escalation",

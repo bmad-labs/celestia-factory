@@ -56,6 +56,21 @@ def picture(steps: Sequence[str], current_step: int) -> str:
     return "\n".join([*lines, "```"])
 
 
+def before_after(before: Sequence[str], after: Sequence[str]) -> str:
+    """A Mermaid picture of the steps before a change above the steps after it, each row with its own title."""
+    lines = ["```mermaid", "flowchart TB"]
+    for row, title, steps in (("before", "Before", before), ("after", "After this change", after)):
+        lines += [f'    subgraph {row}["{title}"]', "        direction LR"]
+        lines += [f'        {row}{n}["{_mermaid_label(step)}"]' for n, step in enumerate(steps, start=1)]
+        if len(steps) > 1:
+            lines.append("        " + " --> ".join(f"{row}{n}" for n in range(1, len(steps) + 1)))
+        lines.append("    end")
+    lines.append("    before --> after")
+    lines.append("    style before fill:#ffe3e0,stroke:#b42318,color:#000000")
+    lines.append("    style after fill:#dcf5e3,stroke:#1a7f37,color:#000000")
+    return "\n".join([*lines, "```"])
+
+
 def reply_table(options: Sequence[str], effects: Sequence[str], recommended_option: int | None) -> str:
     """The replies the User can give by number, with what happens after each one."""
     rows = [
@@ -73,6 +88,11 @@ def table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
     """A Markdown table; a cell's `|`, `<` and line breaks cannot end the cell or open a tag."""
     lines = [_row(header), _row(["---"] * len(header))]
     return "\n".join([*lines, *(_row([_cell(cell) for cell in row]) for row in rows)])
+
+
+def one_line(text: str) -> str:
+    """The text as one line that opens no HTML tag, so it cannot hide or break the parts after it."""
+    return " ".join(text.split()).replace("<", "&lt;")
 
 
 def technical_details(facts: Mapping[str, object], details: str | None = None) -> str:

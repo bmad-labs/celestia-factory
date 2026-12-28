@@ -37,6 +37,7 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Comment on an issue or PR | `gh issue comment <n> --repo <r> --body-file -` | bot | `PostCommentUseCase`, `RecordDecisionUseCase` (copy) | comment URL on stdout | `gh issue view <n> --repo <r> --json comments` |
 | Edit the open question comment | `gh api repos/<r>/issues/comments/<id> --method PATCH --input -` | bot | `OpenEscalationUseCase` (`pr`), `PostCommentUseCase` (`question`) | `id`, `html_url` | `gh issue view <n> --repo <r> --json comments` (a question marker by the bot); for a PR also its reviews |
 | Set the grade label | `gh label create <grade> --repo <r> --color <hex> --force` for `gold`, `silver`, `bronze`, then `gh pr edit <n> --repo <r> --add-label <grade> --remove-label <other> --remove-label <other>` | bot | `ExecuteRequestUseCase` (`grade`) | exit code; a failure is logged | — (setting twice is harmless) |
+| Set the category label | `gh label create <category> --repo <r> --color <hex> --force`, then `gh pr edit <n> --repo <r> --add-label <category>` | bot | `OpenPrUseCase`, `PublishWikiCommand` handler, `WatchGitHubUseCase` | exit code; a failure is logged, and the next loop tries again on an open PR | the `labels` of the open PR list: a PR that has it gets no write |
 | Set the `Manual` label | `gh label create Manual --repo <r> --color <hex> --force`, then `gh pr edit <n> --repo <r> --add-label Manual` | bot | `WatchGitHubUseCase` | exit code; a failure is logged and the next loop tries again | the `labels` of the open PR list: a PR that has it gets no write |
 | Changed paths of a PR | `gh api repos/<r>/pulls/<n>/files --paginate` | bot | `WatchGitHubUseCase` (the `Manual` label) | `[].filename`, `[].previous_filename` | — |
 | Assign a PR | `gh pr edit <n> --repo <r> --add-assignee <login>` | bot | `WatchGitHubUseCase` (a design PR that waits for the User), `AnnounceSetupReadyUseCase`, `OpenEscalationUseCase` (`pr`), `PostCommentUseCase` (`question`) | exit code | — (adding the same assignee twice is harmless) |
@@ -80,7 +81,7 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Review | `body` | `summary` + marker | verdict and finding count only |
 | Review | `comments[]` | one per finding with a line: `path`, `line`, `side: RIGHT`, body `<n>. [<severity>] <cites>: <text>` | a finding with no line becomes its own issue comment on the PR (FR-9) |
 | Open issue | `--title` | Escalation `question`; else `celestia issue open` `title` | ≤ 120 characters |
-| Open issue | body | Escalation: the shared layout below + marker | code quoted inline (FR-20) |
+| Open issue | body | Escalation: the shared layout below + marker | words that need no source code; the quoted code stands in a closed block (FR-20) |
 | Open issue | `--label` | `factory:escalation`, `factory:release`, `factory:story` | |
 | Open issue | `--assignee` | `user_github_login` | only for DM, Review Lead, Operations Director (`CF201` otherwise) |
 | Merge | `--match-head-commit` | the head after the `done` commit (AD-16) | GitHub refuses if the head moved |
@@ -94,7 +95,7 @@ The User reads no source and no Factory document. The runner draws every Escalat
 in one layout (`shared/domain/rules/user_message.py`):
 
 1. The work: what the Factory was doing (`work`).
-2. The problem (`context`).
+2. The problem (`context`). An approval question names this part "What this change does".
 3. A Mermaid picture of the `steps`, with `current_step` marked. The runner encodes each label, so no label breaks it.
 4. The question (`question`).
    A question on a PR says "Answer with a comment on this pull request", one on an issue says "this issue".
@@ -114,10 +115,37 @@ block or a `<details>` block is allowed. Agent-to-Agent messages, Diaries and Wi
 A mention of `user_github_login` sends the User a notice. So a comment without `question: true`, a PR title or body, an
 issue, the reason of a closed PR, the Agent's words of a decision and a finding of a verdict are refused `CF101` when they mention the User outside code.
 
-An approval question says what to check and why. It does not name the grade: the PR label shows it. `gold_approver` and
+An approval question shows what the change does before it shows any code. The Review Lead writes the words with the
+`approve` verdict (`explanation`), and the runner draws them:
+
+1. One sentence: what is different for the person who uses the product.
+2. A Mermaid picture of the steps before the change and after it.
+3. A table: each change and its reason.
+4. What no test proved, when there is such a thing.
+5. Why the Factory asks: one line per kind of risk.
+6. A closed block with each file and its changed lines.
+
+A verdict from before this layout has no `explanation`; the question then says so. An approval question does not name the grade: the PR label shows it. `gold_approver` and
 `silver_approver` say which grades ask it. When a changed key makes the question needless, the runner closes the
 record and ends the assignment. The comment stays as it is. On a Setup PR (its
 base is `main_branch`) it says that the User presses **Merge** after reply 1, because the runner never merges that PR.
+
+## The category label
+
+Each PR the Factory opens says what it is for. The runner sets the label right after it opens the PR, because a Wiki PR
+merges within seconds. The watch adds one to an open PR of the Factory that has none. A category that the
+User put there instead stays.
+
+| Head branch | Label |
+| --- | --- |
+| `proposal/` | `Factory Enhancement` |
+| `plan/` | `Plan` |
+| `wiki/` | `Memory Update` |
+| `story/`, `setup/` | `Implement` |
+| `blueprint/` | `Design` |
+| `retro/` | `Retrospective` |
+
+The grade label and `Manual` stand beside it.
 
 ## The `Manual` label
 

@@ -1,8 +1,9 @@
 """The obligation ledger: open work derived from the records, and the actions its deadline asks (AD-26).
 
-The rows come only from records, so a restart rebuilds the same keys, owners and deadlines. `open_obligations`
-never stores a row; `overdue_actions` decides what the sweep does with a row whose deadline passed. Both are
-pure: the caller reads the files, writes the records and rings the owners.
+The rows come only from records, so a restart rebuilds the same keys, owners and deadlines. The plan only
+takes rows away: a parked Story it dropped has none. `open_obligations` never stores a row; `overdue_actions`
+decides what the sweep does with a row whose deadline passed. Both are pure: the caller reads the files,
+writes the records and rings the owners.
 """
 
 import logging
@@ -33,7 +34,13 @@ from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.enums.session_status import SessionStatus
 from celestia.shared.domain.rules.decision import DECISION, DECISIONS_LOG, PLAN_SUBJECTS
-from celestia.shared.domain.rules.escalation import OWNER_ESCALATION_KEY, escalations_from
+from celestia.shared.domain.rules.escalation import (
+    ANSWERED,
+    CLOSED,
+    DEFAULT_USED,
+    OWNER_ESCALATION_KEY,
+    escalations_from,
+)
 from celestia.shared.domain.rules.health_digest import (
     DELIVERY_MANAGER,
     HEALTH_ITEM,
@@ -69,7 +76,7 @@ SETTLED_BY: Mapping[str, tuple[str, ...]] = {
     "validating": ("a holdout.result", "a run.state-changed move", "an Escalation on the Story"),
     "reviewing": ("a review.verdict at its sha", "a run.state-changed move"),
     "grading": ("a run.state-changed move",),
-    "parked": ("a run.state-changed move", "an Escalation on the Story"),
+    "parked": ("a run.state-changed move", "an Escalation on the Story", "a plan without the Story"),
     "plan": (
         "a branch.pushed on a plan/ branch",
         f"a decision.recorded with subject {' or '.join(PLAN_SUBJECTS)}",
@@ -84,20 +91,22 @@ def open_obligations(
     now: datetime,
     plan_present: bool = True,
     repo: str = "",
+    planned: frozenset[str] | None = None,
 ) -> tuple[Obligation, ...]:
     """Every obligation still open in `records_by_log`, one per open piece of work (AC 1).
 
     Item rows and run rows come from their opening records, and the building row from the newest
     `branch.pushed` of a Story whose `sha` has no `run.build-result`. The `plan:` row opens only when the
     caller read no plan at `staging`'s head, at the oldest start of the PO's newest session id; a resume,
-    a restart or a clear keeps that id and the window, while a new PO session opens a new one. A settled
+    a restart or a clear keeps that id and the window, while a new PO session opens a new one. `planned`
+    holds the Story ids of the plan, or None when it did not read, which drops no row. A settled
     row is absent. `now` is kept for the signature; no key, owner or deadline reads it, so two calls over
     the same records agree.
     """
     entries = tuple(sessions)
     rows: list[Obligation] = [
         *_item_rows(records_by_log, settings, entries),
-        *_run_rows(records_by_log, entries, settings),
+        *_run_rows(records_by_log, entries, settings, planned),
         *_building_rows(records_by_log, settings),
     ]
     if not plan_present:
@@ -356,8 +365,13 @@ def _run_rows(
     records_by_log: Mapping[str, Sequence[Record]],
     sessions: tuple[Session, ...],
     settings: TimeoutSettings,
+    planned: frozenset[str] | None,
 ) -> list[Obligation]:
-    """One row for the newest `run.state-changed` of each Story that still asks its owner for work."""
+    """One row for the newest `run.state-changed` of each Story that still asks its owner for work.
+
+    The end of a question about a parked Story opens a new row: its owner could not act while the User held
+    the question, so the clock and the rings start there.
+    """
     holdouts = _logs_with_suffix(records_by_log, "holdouts.jsonl")
     escalations = escalations_from(records_by_log.get(ESCALATIONS, ()))
     verdicts = {
@@ -381,16 +395,25 @@ def _run_rows(
         state = _state(newest.fields.get("to"))
         run = Run.from_records(records)
         named = str(newest.fields.get("story_id") or story)
+        # A parked Story the plan dropped cannot resume (`CF411`), so its owner has no step left to take.
+        if state == RunState.PARKED and planned is not None and named not in planned:
+            continue
         owner = _owner_of(state, run, newest, named, holdouts, sessions, escalations, verdicts)
         if owner is None:
             continue
-        key = f"run:{named}:{state}:{newest.id}"
+        opened_by = newest.id
         deadline = _deadline_of(state, newest, holdouts, run, sessions, settings, named)
+        if state == RunState.PARKED:
+            asked = {question.id for question in _questions(escalations, named)}
+            ended = _newest_end(records_by_log.get(ESCALATIONS, ()), asked)
+            if ended is not None and ended[0] > opened_at:
+                opened_at, opened_by = ended
+                deadline = opened_at + timedelta(minutes=settings.parked_wait_min)
         rows.append(
             Obligation(
-                key,
+                f"run:{named}:{state}:{opened_by}",
                 owner,
-                newest.id,
+                opened_by,
                 opened_at,
                 deadline,
                 story_id=named,
@@ -746,17 +769,37 @@ def _idle(agent_id: str, sessions: tuple[Session, ...]) -> bool:
 
 
 def _open_escalation(escalations, story: str) -> bool:
-    """True when the User holds a question about the Story.
+    """True when the User holds a question about the Story."""
+    return any(escalation.is_open for escalation in _questions(escalations, story))
+
+
+def _newest_end(records: Sequence[Record], asked: set[str]) -> tuple[datetime, str] | None:
+    """The time and the record id of the newest end among the questions `asked`.
+
+    A question ends once, at its first answer, used default or close. A later answer to it gives no new time,
+    or an owner who notes answers again and again would never be reported.
+    """
+    ends: dict[str, tuple[datetime, str]] = {}
+    for record in records:
+        question = record.fields.get("escalation_id")
+        at = _moment(record.time)
+        if record.kind not in (ANSWERED, DEFAULT_USED, CLOSED) or question not in asked or at is None:
+            continue
+        ends[question] = min(ends.get(question, (at, record.id)), (at, record.id))
+    return max(ends.values(), default=None)
+
+
+def _questions(escalations, story: str) -> list:
+    """The questions to the User about the Story, open or ended.
 
     The sweep's own question about a late owner names the Story too, but it settles nothing: counted here,
     it would hide the late row, close as caught up, and open again in the next loop.
     """
-    return any(
-        escalation.is_open
-        and escalation.story_id == story
-        and not escalation.request_id.startswith(OWNER_ESCALATION_KEY)
+    return [
+        escalation
         for escalation in escalations
-    )
+        if escalation.story_id == story and not escalation.request_id.startswith(OWNER_ESCALATION_KEY)
+    ]
 
 
 def _moment(value: object) -> datetime | None:

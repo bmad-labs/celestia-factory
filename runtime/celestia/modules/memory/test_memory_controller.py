@@ -10,6 +10,7 @@ from celestia.modules.memory.usecases.list_memory_usecase import ListMemoryUseCa
 from celestia.modules.memory.usecases.retire_memory_usecase import RetireMemoryUseCase
 from celestia.modules.memory.usecases.write_handover_usecase import WriteHandoverUseCase
 from celestia.modules.reading.models.requests.show_record_request import ShowRecordRequest
+from celestia.modules.reading.usecases.restore_read import RestoreRead
 from celestia.modules.reading.usecases.show_record_usecase import ShowRecordUseCase
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.domain.enums.role import Role
@@ -231,7 +232,9 @@ def test_should_answer_the_whole_note_when_records_show_reads_its_id(target, tmp
     records = JsonlRecordRepository(
         tmp_path, FileWriteJournal(tmp_path / "journal.txt"), JsonschemaValidator(), lambda: NOW
     )
-    show = ShowRecordUseCase(records, tmp_path, JsonCompactionStateRepository(tmp_path / "meter"))
+    show = ShowRecordUseCase(
+        records, tmp_path, RestoreRead(JsonCompactionStateRepository(tmp_path / "meter"))
+    )
     params = {"record": "handover", "id": written.data["record_id"]}
 
     # Act

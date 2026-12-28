@@ -60,9 +60,15 @@ def test_should_pin_the_committed_epic_context_when_the_first_fact_is_read(wordi
 
 
 @pytest.mark.parametrize(
-    "wording", ["`factory-plan.yaml`", "It is not intent or planning context", "Do not read it"]
+    "wording",
+    [
+        "`factory-plan.yaml`",
+        "It is not intent: the Story text says what to build.",
+        "Read only the entry of your own Story there",
+        "Do not edit it.",
+    ],
 )
-def test_should_ignore_the_factory_plan_when_the_second_fact_is_read(wording):
+def test_should_let_the_dev_read_only_its_own_plan_entry_when_the_second_fact_is_read(wording):
     # Arrange
     facts = _workflow()["persistent_facts"]
 

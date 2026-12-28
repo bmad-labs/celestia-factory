@@ -28,6 +28,7 @@
 |  | `severity` | string | Yes | Values: `blocking`, `should-fix`, `suggestion` |
 |  | `cites` | string | Yes | Blueprint section, Story criterion or failed scenario id |
 |  | `text` | string (text) | Yes |  |
+| `explanation` |  | object (changeExplanation) | No | For an `approve` with a `story_id`, and required there: what the PR changes, in plain words with no file name and no code. The User reads it when the PR waits for an approval |
 
 ## Result
 
@@ -45,7 +46,7 @@ In the order the handler checks them.
 | Status | Code | Name | When |
 | --- | --- | --- | --- |
 | refused | CF207 | `SESSION_NOT_FACTORY` | The caller is not inside a session the runner started |
-| invalid | CF101 | `INPUT_INVALID` | Input does not match the schema, or a text mentions the User |
+| invalid | CF101 | `INPUT_INVALID` | Input does not match the schema, a text mentions the User, or an `approve` with a `story_id` has no `explanation` |
 | invalid | CF104 | `REQUEST_ID_REUSED` | Request id reused with other input |
 | refused | CF201 | `ROLE_NOT_ALLOWED` | Not the Review Lead |
 | refused | CF304 | `REVIEW_NOT_READY` | CI or the App Validator has not passed at this SHA |
@@ -88,20 +89,50 @@ JSON
 }
 ```
 
-### Too early
+### Approve
 
 **Command**
 
 ```sh
 celestia review verdict <<'JSON'
-{"request_id": "review-lead:verdict:42:8c1d", "story_id": "1-2", "pr": 42, "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d", "verdict": "approve", "summary": "Approve.", "findings": []}
+{"request_id": "review-lead:verdict:42:9d2e", "story_id": "1-2", "pr": 42, "sha": "9d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e", "verdict": "approve", "summary": "Approve.", "findings": [], "explanation": {"headline": "A person who types a wrong password five times can sign in again after 15 minutes.", "before": ["5 wrong passwords", "The account is locked", "It stays locked"], "after": ["5 wrong passwords", "The account is locked", "It opens after 15 minutes"], "changes": [{"what": "The lock ends after 15 minutes", "why": "The product rule asks for it, and the old lock never ended"}, {"what": "The count of wrong passwords starts again after a good sign-in", "why": "Old mistakes must not lock a person who signed in correctly"}], "watch_out": "Tested with a simulated clock only."}}
 JSON
 ```
 
 **On the socket**
 
 ```json
-{"jsonrpc": "2.0", "id": 7, "method": "agent.review.verdict", "params": {"request_id": "review-lead:verdict:42:8c1d", "story_id": "1-2", "pr": 42, "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d", "verdict": "approve", "summary": "Approve.", "findings": []}}
+{"jsonrpc": "2.0", "id": 7, "method": "agent.review.verdict", "params": {"request_id": "review-lead:verdict:42:9d2e", "story_id": "1-2", "pr": 42, "sha": "9d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e", "verdict": "approve", "summary": "Approve.", "findings": [], "explanation": {"headline": "A person who types a wrong password five times can sign in again after 15 minutes.", "before": ["5 wrong passwords", "The account is locked", "It stays locked"], "after": ["5 wrong passwords", "The account is locked", "It opens after 15 minutes"], "changes": [{"what": "The lock ends after 15 minutes", "why": "The product rule asks for it, and the old lock never ended"}, {"what": "The count of wrong passwords starts again after a good sign-in", "why": "Old mistakes must not lock a person who signed in correctly"}], "watch_out": "Tested with a simulated clock only."}}}
+```
+
+**Result** (stdout, and the JSON-RPC `result`)
+
+```json
+{
+  "status": "ok",
+  "code": "CF000",
+  "message": "Done",
+  "data": {
+    "verdict_path": "reviews/42/9d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e.json",
+    "review_url": "https://github.com/tannt/shop/pull/42#pullrequestreview-1002"
+  }
+}
+```
+
+### Too early
+
+**Command**
+
+```sh
+celestia review verdict <<'JSON'
+{"request_id": "review-lead:verdict:42:8c1d", "story_id": "1-2", "pr": 42, "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d", "verdict": "approve", "summary": "Approve.", "findings": [], "explanation": {"headline": "A person who types a wrong password five times can sign in again after 15 minutes.", "before": ["5 wrong passwords", "The account is locked", "It stays locked"], "after": ["5 wrong passwords", "The account is locked", "It opens after 15 minutes"], "changes": [{"what": "The lock ends after 15 minutes", "why": "The product rule asks for it, and the old lock never ended"}, {"what": "The count of wrong passwords starts again after a good sign-in", "why": "Old mistakes must not lock a person who signed in correctly"}], "watch_out": "Tested with a simulated clock only."}}
+JSON
+```
+
+**On the socket**
+
+```json
+{"jsonrpc": "2.0", "id": 7, "method": "agent.review.verdict", "params": {"request_id": "review-lead:verdict:42:8c1d", "story_id": "1-2", "pr": 42, "sha": "8c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d", "verdict": "approve", "summary": "Approve.", "findings": [], "explanation": {"headline": "A person who types a wrong password five times can sign in again after 15 minutes.", "before": ["5 wrong passwords", "The account is locked", "It stays locked"], "after": ["5 wrong passwords", "The account is locked", "It opens after 15 minutes"], "changes": [{"what": "The lock ends after 15 minutes", "why": "The product rule asks for it, and the old lock never ended"}, {"what": "The count of wrong passwords starts again after a good sign-in", "why": "Old mistakes must not lock a person who signed in correctly"}], "watch_out": "Tested with a simulated clock only."}}}
 ```
 
 **Result** (stdout, and the JSON-RPC `result`)

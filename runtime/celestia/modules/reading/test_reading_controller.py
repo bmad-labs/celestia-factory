@@ -7,6 +7,7 @@ from celestia.modules.reading.models.requests.show_record_request import ShowRec
 from celestia.modules.reading.reading_controller import ReadingController
 from celestia.modules.reading.usecases.fakes import FakeRecords, FakeTranscripts
 from celestia.modules.reading.usecases.read_session_log_usecase import ReadSessionLogUseCase
+from celestia.modules.reading.usecases.restore_read import RestoreRead
 from celestia.modules.reading.usecases.search_records_usecase import SearchRecordsUseCase
 from celestia.modules.reading.usecases.show_record_usecase import ShowRecordUseCase
 from celestia.modules.reading.usecases.tail_records_usecase import TailRecordsUseCase
@@ -38,9 +39,9 @@ def _entry(sequence: int) -> Record:
 def _controller(root: Path) -> ReadingController:
     records = FakeRecords({DIARY: [_entry(1), _entry(2)]})
     return ReadingController(
-        TailRecordsUseCase(records),
+        TailRecordsUseCase(records, RestoreRead(JsonCompactionStateRepository(root / "meter"))),
         SearchRecordsUseCase(records),
-        ShowRecordUseCase(records, root, JsonCompactionStateRepository(root / "meter")),
+        ShowRecordUseCase(records, root, RestoreRead(JsonCompactionStateRepository(root / "meter"))),
         ReadSessionLogUseCase(records, FakeTranscripts(), FactoryHome(root)),
     )
 

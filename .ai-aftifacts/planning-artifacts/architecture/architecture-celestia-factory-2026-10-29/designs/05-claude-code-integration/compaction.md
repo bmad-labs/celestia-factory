@@ -42,7 +42,7 @@ tick: context_tokens >= active_compact_at × window      (from meter/<session_id
   │
   └─ 4. SessionStart report (source compact) → restore message through the wake path (wake.md):
          read the checkpoint and the recent Diary, then continue
-         the runner sees the Agent's `celestia records show` of that checkpoint → phase normal
+         the runner serves that checkpoint to the Agent (`celestia records show` or `records tail`) → phase normal
          not seen within 5 min → one more restore message; then a health.digest problem
          state.json checkpoint_due = false
          the first tick that sees the session idle with phase normal

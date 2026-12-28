@@ -5,6 +5,7 @@ import pytest
 from celestia.modules.reading.models.presenters.records_presenter import DONE
 from celestia.modules.reading.models.requests.show_record_request import ShowRecordRequest
 from celestia.modules.reading.usecases.fakes import FakeRecords
+from celestia.modules.reading.usecases.restore_read import RestoreRead
 from celestia.modules.reading.usecases.show_record_usecase import ShowRecordUseCase
 from celestia.shared.domain.entities.compaction_state import CompactionState
 from celestia.shared.domain.entities.record import Record
@@ -52,7 +53,9 @@ def test_should_find_the_note_when_only_another_agents_folder_holds_it(tmp_path)
     folder.mkdir(parents=True)
     (folder / "notes.jsonl").touch()
     records = FakeRecords({"labs/lab-1/agents/lab-1-dev/handover/notes.jsonl": [note]})
-    target = ShowRecordUseCase(records, tmp_path, JsonCompactionStateRepository(tmp_path / "meter"))
+    target = ShowRecordUseCase(
+        records, tmp_path, RestoreRead(JsonCompactionStateRepository(tmp_path / "meter"))
+    )
     request = ShowRecordRequest.from_params({"record": "handover", "id": note.id})
 
     # Act
@@ -65,7 +68,9 @@ def test_should_find_the_note_when_only_another_agents_folder_holds_it(tmp_path)
 def test_should_answer_the_file_when_a_snapshot_path_is_shown(tmp_path):
     # Arrange
     (tmp_path / "budget.json").write_text('{"day": "2026-11-02", "spent_usd": 31.4}')
-    target = ShowRecordUseCase(FakeRecords(), tmp_path, JsonCompactionStateRepository(tmp_path / "meter"))
+    target = ShowRecordUseCase(
+        FakeRecords(), tmp_path, RestoreRead(JsonCompactionStateRepository(tmp_path / "meter"))
+    )
     request = ShowRecordRequest.from_params({"path": "budget.json"})
 
     # Act
@@ -82,7 +87,9 @@ def test_should_cut_the_snapshot_at_the_token_cap_when_the_file_is_large(tmp_pat
     # Arrange
     text = "x" * (OUTPUT_TOKEN_CAP * CHARACTERS_PER_TOKEN + 500)
     (tmp_path / "sessions.json").write_text(text)
-    target = ShowRecordUseCase(FakeRecords(), tmp_path, JsonCompactionStateRepository(tmp_path / "meter"))
+    target = ShowRecordUseCase(
+        FakeRecords(), tmp_path, RestoreRead(JsonCompactionStateRepository(tmp_path / "meter"))
+    )
 
     # Act
     presenter = target.execute(ShowRecordRequest.from_params({"path": "sessions.json"}))
@@ -97,7 +104,9 @@ def test_should_answer_the_snapshot_whole_when_the_file_fits_the_cap(tmp_path):
     # Arrange
     text = "x" * (OUTPUT_TOKEN_CAP * CHARACTERS_PER_TOKEN)
     (tmp_path / "control.json").write_text(text)
-    target = ShowRecordUseCase(FakeRecords(), tmp_path, JsonCompactionStateRepository(tmp_path / "meter"))
+    target = ShowRecordUseCase(
+        FakeRecords(), tmp_path, RestoreRead(JsonCompactionStateRepository(tmp_path / "meter"))
+    )
 
     # Act
     presenter = target.execute(ShowRecordRequest.from_params({"path": "control.json"}))
@@ -111,7 +120,9 @@ def test_should_answer_the_page_when_a_wiki_page_is_shown(tmp_path):
     # Arrange
     (tmp_path / "wiki").mkdir()
     (tmp_path / "wiki/decisions.md").write_text("# Decisions\n")
-    target = ShowRecordUseCase(FakeRecords(), tmp_path, JsonCompactionStateRepository(tmp_path / "meter"))
+    target = ShowRecordUseCase(
+        FakeRecords(), tmp_path, RestoreRead(JsonCompactionStateRepository(tmp_path / "meter"))
+    )
 
     # Act
     presenter = target.execute(ShowRecordRequest.from_params({"path": "wiki/decisions.md"}))
@@ -123,7 +134,9 @@ def test_should_answer_the_page_when_a_wiki_page_is_shown(tmp_path):
 def test_should_refuse_cf102_when_the_id_is_in_no_file_of_the_name(tmp_path):
     # Arrange
     (tmp_path / "agents").mkdir()
-    target = ShowRecordUseCase(FakeRecords(), tmp_path, JsonCompactionStateRepository(tmp_path / "meter"))
+    target = ShowRecordUseCase(
+        FakeRecords(), tmp_path, RestoreRead(JsonCompactionStateRepository(tmp_path / "meter"))
+    )
     request = ShowRecordRequest.from_params({"record": "handover", "id": NOTE_ID})
 
     # Act
@@ -137,7 +150,9 @@ def test_should_refuse_cf102_when_the_id_is_in_no_file_of_the_name(tmp_path):
 
 def test_should_refuse_cf102_when_the_snapshot_file_does_not_exist(tmp_path):
     # Arrange
-    target = ShowRecordUseCase(FakeRecords(), tmp_path, JsonCompactionStateRepository(tmp_path / "meter"))
+    target = ShowRecordUseCase(
+        FakeRecords(), tmp_path, RestoreRead(JsonCompactionStateRepository(tmp_path / "meter"))
+    )
 
     # Act
     act = lambda: target.execute(ShowRecordRequest.from_params({"path": "control.json"}))
@@ -150,7 +165,9 @@ def test_should_refuse_cf102_when_the_snapshot_file_does_not_exist(tmp_path):
 
 def test_should_refuse_cf101_when_the_snapshot_path_is_a_log(tmp_path):
     # Arrange
-    target = ShowRecordUseCase(FakeRecords(), tmp_path, JsonCompactionStateRepository(tmp_path / "meter"))
+    target = ShowRecordUseCase(
+        FakeRecords(), tmp_path, RestoreRead(JsonCompactionStateRepository(tmp_path / "meter"))
+    )
 
     # Act
     act = lambda: target.execute(ShowRecordRequest.from_params({"path": "agents/po/diary/entries.jsonl"}))
@@ -163,7 +180,9 @@ def test_should_refuse_cf101_when_the_snapshot_path_is_a_log(tmp_path):
 
 def test_should_refuse_cf102_when_a_record_name_is_not_in_the_catalog(tmp_path):
     # Arrange
-    target = ShowRecordUseCase(FakeRecords(), tmp_path, JsonCompactionStateRepository(tmp_path / "meter"))
+    target = ShowRecordUseCase(
+        FakeRecords(), tmp_path, RestoreRead(JsonCompactionStateRepository(tmp_path / "meter"))
+    )
 
     # Act
     act = lambda: target.execute(ShowRecordRequest.from_params({"record": "nope", "id": NOTE_ID}))
@@ -225,7 +244,7 @@ def test_should_end_the_restore_when_the_served_record_is_the_sessions_checkpoin
     # Arrange
     note = _checkpoint_note()
     states = _checkpoint_state(tmp_path, CompactionPhase.RESTORE_SENT)
-    target = ShowRecordUseCase(_handover_file(tmp_path, note), tmp_path, states)
+    target = ShowRecordUseCase(_handover_file(tmp_path, note), tmp_path, RestoreRead(states))
     request = ShowRecordRequest.from_params({"record": "handover", "id": note.id})
 
     # Act
@@ -247,7 +266,7 @@ def test_should_keep_the_restore_step_when_another_record_is_read(tmp_path):
         {"scope": "story", "text": "x"},
     )
     states = _checkpoint_state(tmp_path, CompactionPhase.RESTORE_SENT)
-    target = ShowRecordUseCase(_handover_file(tmp_path, other), tmp_path, states)
+    target = ShowRecordUseCase(_handover_file(tmp_path, other), tmp_path, RestoreRead(states))
     request = ShowRecordRequest.from_params({"record": "handover", "id": other.id})
 
     # Act
@@ -261,7 +280,7 @@ def test_should_keep_the_restore_step_when_the_caller_has_no_state(tmp_path):
     # Arrange
     note = _checkpoint_note()
     states = JsonCompactionStateRepository(tmp_path / "meter")
-    target = ShowRecordUseCase(_handover_file(tmp_path, note), tmp_path, states)
+    target = ShowRecordUseCase(_handover_file(tmp_path, note), tmp_path, RestoreRead(states))
     request = ShowRecordRequest.from_params({"record": "handover", "id": note.id})
 
     # Act
@@ -275,7 +294,7 @@ def test_should_move_no_step_when_the_read_of_a_plain_note_ends(tmp_path):
     # Arrange
     note = _note()
     states = _checkpoint_state(tmp_path, CompactionPhase.NORMAL)
-    target = ShowRecordUseCase(_handover_file(tmp_path, note), tmp_path, states)
+    target = ShowRecordUseCase(_handover_file(tmp_path, note), tmp_path, RestoreRead(states))
     request = ShowRecordRequest.from_params({"record": "handover", "id": note.id})
 
     # Act

@@ -47,14 +47,14 @@ REVIEW_HINT = "The User's review {review} on PR #{pr} is {state}. Read that revi
 SILVER_COMMENT_HINT = "The User commented on PR #{pr}. Read the comment, then record the decision."
 # The User's words from before the newest question of the Agent: an old "1" approves no newer version.
 EARLY_HINT = (
-    'The User wrote this on PR #{pr} before the question "{question}"{version} was asked. It does not answer '
-    "that question. Read it."
+    'Older than the question "{question}"{version}, so no answer to it: the User\'s words on PR #{pr}. '
+    "They can answer an earlier question. Read them."
 )
 EARLY_REVIEW_HINT = (
     'Older than the question "{question}"{version}, so no answer to it: '
     "the User's review {review} on PR #{pr} is {state}."
 )
-QUESTION_LIMIT = 40
+QUESTION_LIMIT = 45
 SHORT_SHA = 7
 PO = "po"
 DM = "delivery-manager"

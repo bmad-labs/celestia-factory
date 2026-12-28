@@ -52,7 +52,7 @@
               },
               "context": {
                 "$ref": "../../06-data-modeling/_common.schema.json#/$defs/text",
-                "description": "The problem in plain words; quote the code inline (FR-20)"
+                "description": "The problem in words that need no source code; quoted code goes in `details` (FR-20)"
               },
               "steps": {
                 "type": "array",

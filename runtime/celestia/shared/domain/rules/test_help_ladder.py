@@ -1,5 +1,7 @@
 from datetime import UTC, datetime
 
+import pytest
+
 from celestia.shared.domain.entities.help_request import HelpRequest
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.help_step import HelpStep
@@ -7,8 +9,6 @@ from celestia.shared.domain.rules.help_ladder import (
     CANNOT_HELP,
     HELP_LOG,
     helpers_for,
-    lab_general_channel,
-    lab_partner,
     may_answer,
     moved_up_record,
     next_open_record,
@@ -77,15 +77,23 @@ def test_should_move_lab_to_the_dm_and_dm_to_higher_and_higher_back_to_the_dm():
     assert steps == [HelpStep.DELIVERY_MANAGER, HelpStep.HIGHER, HelpStep.DELIVERY_MANAGER]
 
 
-def test_should_ask_the_lab_channel_members_but_not_the_requester_when_the_step_is_lab():
+@pytest.mark.parametrize(
+    ("requester", "expected"),
+    [
+        ("lab-3-dev", ("lab-3-validator",)),
+        ("lab-3-validator", ("lab-3-dev",)),
+        ("po", ()),
+    ],
+)
+def test_should_ask_only_the_other_lab_agent_when_the_step_is_lab(requester, expected):
     # Arrange
     target = helpers_for
 
     # Act
-    helpers = target(HelpStep.LAB, "lab-1-dev", ("lab-1-dev", "lab-1-validator"))
+    helpers = target(HelpStep.LAB, requester)
 
     # Assert
-    assert helpers == ("lab-1-validator",)
+    assert helpers == expected
 
 
 def test_should_ask_the_delivery_manager_when_the_step_is_the_dm_or_higher():
@@ -210,19 +218,6 @@ def test_should_point_the_helper_item_at_the_request_when_the_step_opens():
         "ref": FIRST,
         "summary": "help waits",
     }
-
-
-def test_should_name_the_lab_channel_and_the_other_agent_when_the_caller_is_a_lab_agent():
-    # Arrange
-    target = lab_general_channel
-
-    # Act
-    channel, partner, shared = target("lab-3-dev"), lab_partner("lab-3-dev"), target("po")
-
-    # Assert
-    assert channel == "lab-3-general"
-    assert partner == "lab-3-validator"
-    assert shared is None
 
 
 def test_should_keep_the_five_fields_and_no_parent_when_the_first_request_opens():

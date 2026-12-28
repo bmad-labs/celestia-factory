@@ -2057,7 +2057,7 @@ def test_should_keep_an_old_answer_on_a_code_line_from_a_new_question_when_the_o
     assert _line_items(records) == []
 
 
-OLD_WORDS = "It does not answer that question."
+OLD_WORDS = "so no answer to it: the User's words on PR #52."
 
 
 def _summaries(records, agent: str = OPENER) -> dict[str, str]:
@@ -2089,7 +2089,8 @@ def test_should_name_the_newer_question_when_the_words_of_the_user_are_older(tmp
     # Assert
     found = _summaries(records)
     old = found[_silver_comment().url]
-    assert old.startswith("The User wrote this on PR #52 before the question")
+    assert old.startswith("Older than the question")
+    assert old.endswith("They can answer an earlier question. Read them.")
     assert f"for version {SILVER_SHA[:7]}" in old
     assert OLD_WORDS in old
     assert OLD_WORDS in found[f"{_pull_url()}#discussion_r8103"]
@@ -2574,3 +2575,89 @@ def test_should_try_again_and_finish_the_loop_when_the_end_of_the_assignment_is_
 
     # Assert
     assert github.unassigned == [(QUESTION_PR, "octocat")] * 2
+
+
+def test_should_add_the_missing_category_when_a_factory_pull_is_open(tmp_path):
+    # Arrange
+    pulls = (
+        OpenPull(61, "story/1-2-x", "staging", ("silver",), True),
+        OpenPull(62, "plan/epic-3", "staging", ("Plan",), True),
+        OpenPull(63, "setup/mine", "main", (), False),
+    )
+    github = FakeGitHub(pulls=pulls)
+    target = _target(_records(tmp_path), github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.categories == [(61, "Implement")]
+
+
+def test_should_read_the_plan_answer_when_the_category_is_refused(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    github = FakeGitHub(
+        pulls=(
+            OpenPull(PLAN_PR, "plan/epic-3", "staging", (), True),
+            OpenPull(61, "story/1-2-x", "staging", (), True),
+        ),
+        comments={PLAN_PR: (_plan_comment(),)},
+        label_error=FactoryError(ErrorCode.GITHUB_REJECTED, "HTTP 403"),
+    )
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.categories == [(PLAN_PR, "Plan")]
+    assert len(records.records(inbox_log("po"))) == 1
+
+
+def _late_question(records, opened_at: datetime = REPLY):
+    """A question whose comment stands on the PR since `OPENED`, and whose record a retry wrote later."""
+    _seed_question(records, request_id="dm:escalation:late", opened_at=opened_at)
+    key = outside_action_key("comment", f"pr-{QUESTION_PR}", "dm:escalation:late")
+    return replace(
+        _silver_comment(3001, author="celestia-factory", created_at=OPENED), body=f"<!-- {key} -->"
+    )
+
+
+def test_should_report_the_answer_when_a_retry_recorded_the_question_after_it(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    asked = _late_question(records)
+    answer = _silver_comment(3005, created_at=ANSWER)
+    github = FakeGitHub(
+        comments={QUESTION_PR: (asked, answer)},
+        reviews={QUESTION_PR: (_line_review(),)},
+        review_lines=CODE_LINE,
+    )
+    target = _target(records, github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    found = _summaries(records)
+    assert found[answer.url].startswith("The User replied on PR #52.")
+    assert _line_items(records) == ["Take option 1."]
+
+
+def test_should_read_the_pr_from_its_question_again_when_the_first_read_failed(tmp_path):
+    # Arrange
+    records = _records(tmp_path)
+    asked = _late_question(records)
+    answer = _silver_comment(3005, created_at=ANSWER)
+    snapshots = FakeSnapshots()
+    broken = FakeGitHub(comments={QUESTION_PR: (asked, answer)}, failing=frozenset({QUESTION_PR}))
+    with pytest.raises(FactoryError):
+        _target(records, broken, snapshots=snapshots).execute(WatchGitHubRequest())
+    works = FakeGitHub(comments={QUESTION_PR: (asked, answer)})
+
+    # Act
+    _target(records, works, snapshots=snapshots).execute(WatchGitHubRequest())
+
+    # Assert
+    assert answer.url in _summaries(records)

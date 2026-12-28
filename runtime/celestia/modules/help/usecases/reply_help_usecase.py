@@ -10,6 +10,7 @@ from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.help_status import HelpStatus
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.rules.help_ladder import (
+    CANNOT_HELP,
     HELP_LOG,
     REPLIED,
     WAIT,
@@ -28,9 +29,9 @@ class ReplyHelpUseCase:
     """`agent.help-request.reply`: a helper answers, or says how many more minutes it needs (FR-34).
 
     An answer closes the step as `answered`, and a wait reply leaves it open and restarts its clock at N
-    minutes. A step can name more than one helper (the Lab's partner and the Delivery Manager), so every
-    helper asked there may still answer after another helper closed the step; only a second answer by the
-    same helper is refused. Either way the requester gets one `help-reply` item and one wake, after the
+    minutes. A `cannot-help` reply moves the request up at once: `move_up` runs the step clock, which moves
+    it. The next loop does the same when that call fails. At step `higher` more than one Agent may answer, so
+    each may still answer after another one closed the step; only a second answer by the same helper is refused. Either way the requester gets one `help-reply` item and one wake, after the
     reply is written.
     """
 
@@ -38,10 +39,12 @@ class ReplyHelpUseCase:
         self,
         records: RecordRepository,
         bus: CommandBus,
+        move_up: Callable[[], object],
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._records = records
         self._bus = bus
+        self._move_up = move_up
         self._now = now
 
     def execute(self, request: ReplyHelpRequest) -> HelpRepliedPresenter:
@@ -71,7 +74,15 @@ class ReplyHelpUseCase:
             )
         written = self._records.append(HELP_LOG, reply)
         self._deliver(request, help_request.requester, written)
+        if request.reply == CANNOT_HELP:
+            self._advance(request.help_id)
         return HelpRepliedPresenter(written.id)
+
+    def _advance(self, help_id: str) -> None:
+        try:
+            self._move_up()
+        except Exception as error:  # noqa: BLE001 -- the reply is written; the next loop moves the request
+            logger.warning("Help Request %s did not move up yet: %r", help_id, error)
 
     def _deliver(self, request: ReplyHelpRequest, requester: str, reply: Record) -> None:
         """Write the requester's item, then ring it once; a failed wake leaves the item for the tick."""
@@ -95,4 +106,6 @@ class ReplyHelpUseCase:
 def _summary(request: ReplyHelpRequest) -> str:
     if request.reply == WAIT:
         return f"{request.agent_id} needs {request.wait_minutes} more minutes: {request.text}"
+    if request.reply == CANNOT_HELP:
+        return f"{request.agent_id} cannot help; your Help Request moved up: {request.text}"
     return f"{request.agent_id} answered your Help Request: {request.text}"

@@ -594,7 +594,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
     {
         "command": "celestia help-request reply",
         "method": "agent.help-request.reply",
-        "description": "Answer a Help Request you were asked, or say you are on it and how many minutes you need. Never stay silent.",
+        "description": "Answer a Help Request you were asked, say you are on it and how many minutes you need, or say you cannot help. Never stay silent.",
         "roles": (
             "po", "architect", "delivery-manager", "review-lead", "operations-director", "dev", "validator",
         ),
@@ -610,7 +610,11 @@ COMMANDS: tuple[dict[str, object], ...] = (
                             'help_id': {'type': 'string',
                                         'pattern': '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
                                         'description': 'UUIDv7, lower-case hex; sorts by time'},
-                            'reply': {'enum': ['answer', 'wait']},
+                            'reply': {'enum': ['answer', 'wait', 'cannot-help'],
+                                      'description': '`answer` closes the request. `wait` keeps it '
+                                                     'at your step for `wait_minutes`. '
+                                                     '`cannot-help` moves it up to the next step '
+                                                     'at once'},
                             'text': {'type': 'string', 'minLength': 1, 'maxLength': 20000},
                             'wait_minutes': {'type': 'integer', 'minimum': 1, 'maximum': 120}},
              'required': ['request_id', 'help_id', 'reply', 'text'],
@@ -694,8 +698,9 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                        'context': {'type': 'string',
                                                    'minLength': 1,
                                                    'maxLength': 20000,
-                                                   'description': 'The problem in plain words; '
-                                                                  'quote the code inline (FR-20)'},
+                                                   'description': 'The problem in words that need '
+                                                                  'no source code; quoted code '
+                                                                  'goes in `details` (FR-20)'},
                                        'steps': {'type': 'array',
                                                  'items': {'type': 'string',
                                                            'minLength': 1,
@@ -1059,13 +1064,91 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                                    'additionalProperties': False},
                                          'description': 'The new findings. A `send-back` names at '
                                                         'least one, or an earlier one is still '
-                                                        'open'}},
+                                                        'open'},
+                            'explanation': {'type': 'object',
+                                            'description': 'For an `approve` with a `story_id`, '
+                                                           'and required there: what the PR '
+                                                           'changes, in plain words with no file '
+                                                           'name and no code. The User reads it '
+                                                           'when the PR waits for an approval',
+                                            'required': ['headline', 'before', 'after', 'changes'],
+                                            'properties': {'headline': {'type': 'string',
+                                                                        'minLength': 1,
+                                                                        'maxLength': 200,
+                                                                        'description': 'One '
+                                                                                       'sentence: '
+                                                                                       'what is '
+                                                                                       'different '
+                                                                                       'for the '
+                                                                                       'person who '
+                                                                                       'uses the '
+                                                                                       'product'},
+                                                           'before': {'type': 'array',
+                                                                      'minItems': 1,
+                                                                      'maxItems': 5,
+                                                                      'items': {'type': 'string',
+                                                                                'minLength': 1,
+                                                                                'maxLength': 80},
+                                                                      'description': 'What '
+                                                                                     'happened '
+                                                                                     'before this '
+                                                                                     'PR, one '
+                                                                                     'short step '
+                                                                                     'per entry'},
+                                                           'after': {'type': 'array',
+                                                                     'minItems': 1,
+                                                                     'maxItems': 5,
+                                                                     'items': {'type': 'string',
+                                                                               'minLength': 1,
+                                                                               'maxLength': 80},
+                                                                     'description': 'What happens '
+                                                                                    'with this PR, '
+                                                                                    'one short '
+                                                                                    'step per '
+                                                                                    'entry'},
+                                                           'changes': {'type': 'array',
+                                                                       'minItems': 1,
+                                                                       'maxItems': 6,
+                                                                       'items': {'type': 'object',
+                                                                                 'required': ['what',
+                                                                                              'why'],
+                                                                                 'properties': {'what': {'type': 'string',
+                                                                                                         'minLength': 1,
+                                                                                                         'maxLength': 160},
+                                                                                                'why': {'type': 'string',
+                                                                                                        'minLength': 1,
+                                                                                                        'maxLength': 160}},
+                                                                                 'additionalProperties': False},
+                                                                       'description': 'Each change '
+                                                                                      'with its '
+                                                                                      'reason, the '
+                                                                                      'most '
+                                                                                      'important '
+                                                                                      'first; one '
+                                                                                      'entry for '
+                                                                                      'all files '
+                                                                                      'of one '
+                                                                                      'change'},
+                                                           'watch_out': {'type': 'string',
+                                                                         'minLength': 1,
+                                                                         'maxLength': 300,
+                                                                         'description': 'What no '
+                                                                                        'test '
+                                                                                        'proved, '
+                                                                                        'or what '
+                                                                                        'can go '
+                                                                                        'wrong; '
+                                                                                        'absent '
+                                                                                        'when '
+                                                                                        'there is '
+                                                                                        'nothing'}},
+                                            'additionalProperties': False}},
              'required': ['request_id', 'pr', 'sha', 'verdict', 'summary', 'findings'],
              'additionalProperties': False}
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),
-            ("CF101", "Input does not match the schema, or a text mentions the User"),
+            ("CF101", "Input does not match the schema, a text mentions the User, or an `approve` with a `story_id` has no `explanation`"),
             ("CF104", "Request id reused with other input"),
             ("CF201", "Not the Review Lead"),
             ("CF304", "CI or the App Validator has not passed at this SHA"),

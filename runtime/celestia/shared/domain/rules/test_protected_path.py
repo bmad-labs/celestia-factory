@@ -1033,6 +1033,7 @@ RUNTIME_CODE = ".factory-runtime/celestia"
         ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/approved_by.py", False),
         ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/can_claim.py", False),
         ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/session_environment.py", False),
+        ("proposal/x", f"{RUNTIME_CODE}/apps/factory_exec.py", False),
         ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/staging_move.py", False),
         ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/review_packet.py", False),
         ("proposal/x", ".factory-runtime/../src/app.py", False),

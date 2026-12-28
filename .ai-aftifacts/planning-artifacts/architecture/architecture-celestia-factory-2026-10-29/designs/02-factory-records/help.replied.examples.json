@@ -19,5 +19,15 @@
     "help_id": "0199a6f0-0101-7000-8000-000000000101",
     "reply": "answer",
     "text": "Use the validator's seed user; I asked the PO to add a fixture Story for epic-2."
+  },
+  {
+    "id": "0199a6f0-0016-7000-8000-000000000016",
+    "time": "2026-11-02T09:00:00Z",
+    "agent": "lab-1-validator",
+    "kind": "help.replied",
+    "request_id": "lab-1-validator:help-reply:0101-1",
+    "help_id": "0199a6f0-0101-7000-8000-000000000101",
+    "reply": "cannot-help",
+    "text": "I cannot create a user in the test data; the Delivery Manager must decide it."
   }
 ]

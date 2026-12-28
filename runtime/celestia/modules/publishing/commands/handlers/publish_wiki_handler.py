@@ -19,7 +19,7 @@ from celestia.shared.domain.constants.branches import (
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.wiki_publish_repository import WikiPublishRepository
 from celestia.shared.domain.repositories.wiki_repository import WikiRepository
-from celestia.shared.domain.rules.github_writes import agent_marker
+from celestia.shared.domain.rules.github_writes import agent_marker, label_category
 from celestia.shared.domain.rules.inbox import RUNNER
 from celestia.shared.domain.rules.wiki_publish import (
     wiki_branch,
@@ -114,6 +114,8 @@ class PublishWikiHandler:
         self._states.save(WikiPublishState(digest=state.digest, pending=pending))
         with_token(self._app_token, lambda token: self._git.push(worktree, wiki_branch(day), token))
         pr = self._github.find_pr(wiki_branch(day)) or self._open(pending, prefix)
+        # A PR that a cut publish left open can lack it, and the merge comes before the next watch.
+        label_category(self._github, pr.number, wiki_branch(day))
         self._merge(pr.number, head, pending, prefix)
         self._states.save(WikiPublishState(digest=digest))
 

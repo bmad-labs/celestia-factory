@@ -41,6 +41,9 @@ ISSUE_CLOSED = "issue closed on GitHub"
 # Where the User answers, in the words the question uses.
 ON_ISSUE = "issue"
 ON_PR = "pull request"
+# The title of the context: what is wrong, or for an approval what the User approves.
+PROBLEM = "The problem"
+CHANGE = "What this change does"
 # A GitHub issue title is read in the list, so the question is cut to one line the User sees whole.
 QUESTION_TITLE_LIMIT = 120
 ELLIPSIS = "…"
@@ -77,15 +80,18 @@ class EscalationAsk:
             return line
         return line[: QUESTION_TITLE_LIMIT - len(ELLIPSIS)].rstrip() + ELLIPSIS
 
-    def body(self, facts: Mapping[str, object] | None = None, place: str = ON_ISSUE) -> str:
+    def body(
+        self, facts: Mapping[str, object] | None = None, place: str = ON_ISSUE, about: str = PROBLEM
+    ) -> str:
         """The question in the shared layout; `facts` are the ids that go in `Technical details`.
 
-        `place` names what the question stands on, so the User knows where to answer.
+        `place` names what the question stands on, so the User knows where to answer. `about` is the title of
+        the context.
         """
         parts = []
         if self.work:
             parts += ["**What the Factory was doing**", closed_fence(self.work.strip())]
-        parts += ["**The problem**", closed_fence(self.context.strip())]
+        parts += [f"**{about}**", closed_fence(self.context.strip())]
         if self.steps and self.current_step:
             parts += ["**Where the work is now**", picture(self.steps, self.current_step)]
         parts += ["**The question**", self.question, "**Your reply**", *self._replies(place)]

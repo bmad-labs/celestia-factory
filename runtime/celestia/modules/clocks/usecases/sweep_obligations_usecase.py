@@ -72,8 +72,9 @@ OBLIGATIONS = "obligations.jsonl"
 LOGIN_KEY = "claude-login:"
 # What the User reads on the issue when the late Agent caught up before the User answered.
 CAUGHT_UP = (
-    "You do not need to answer this question any more. The Agent did the work, or its session ended. The "
-    "Factory goes on and closes this issue. If the work is late again, the Factory asks you again."
+    "You do not need to answer this question any more. The Agent did the work, its session ended, or the work "
+    "left the plan. The Factory goes on and closes this issue. If work of this Agent is late again, the "
+    "Factory asks you again."
 )
 CHANNEL = "channel"
 CHANNEL_MESSAGE = "channel.message"
@@ -147,6 +148,8 @@ class SweepObligationsUseCase:
         self._repo_slug = repo_slug
         self._plan = plan
         self._close_escalation = close_escalation
+        # A dropped Story keeps its silence through a loop in which the plan does not read.
+        self._last_planned: frozenset[str] | None = None
 
     def execute(self, request: SweepObligationsRequest) -> ClockResponse:
         now = self._clock.now()
@@ -170,6 +173,7 @@ class SweepObligationsUseCase:
             now,
             plan_present=plan_present is not False,
             repo=self._repo_slug,
+            planned=self._planned() if plan_present else self._last_planned,
         )
         by_key = {row.key: row for row in obligations}
         done = _done_actions(logs.get(OBLIGATIONS, ()))
@@ -276,6 +280,17 @@ class SweepObligationsUseCase:
                 "the plan at %s did not read; the plan row waits: %s", REMOTE_STAGING_BRANCH, error
             )
             return None
+
+    def _planned(self) -> frozenset[str] | None:
+        """The Story ids of the plan, or of its last read when it does not read now or holds no Story.
+
+        None before the first read since the runner started, which drops no row.
+        """
+        try:
+            self._last_planned = frozenset(story.id for story in self._plan.stories()) or self._last_planned
+        except (FactoryError, OSError, KeyError, ValueError) as error:
+            logger.warning("the plan did not read; its last read counts: %s", error)
+        return self._last_planned
 
     def _act(self, row: Obligation, action, now: datetime, names: Mapping[str, str], state: _State) -> bool:
         if action.kind == HEALTH:

@@ -29,6 +29,7 @@ catalog. An entity holds its own state rules as methods; it never loads or saves
 | --- | --- |
 | `AgentId` | A fixed id (AD-2); `role()`, `lab()` |
 | `StoryId` | A Factory Story id (AD-6); `flow()` |
+| `ChangeExplanation` | What a PR changes and why, for a reader of no source code: `headline`, `before`, `after`, `changes`, `watch_out` (FR-20) |
 | `Sha`, `RequestId`, `OutsideActionKey` | Git SHA; idempotency key of a write; `<kind>:<story-or-pr>:<sha-or-seq>` (AD-16) |
 | `Money` | List-price USD with its basis (`list`) |
 | `AwakeDuration` | Elapsed time with logged sleep intervals removed (AD-12) |
@@ -51,7 +52,7 @@ Decisions that more than one module needs. Input in, answer out; no I/O.
 | `risk_flags` | diff, `always_review` globs and the technical design globs of the layout, Quality Contract diff, and the Story's planned packages (`factory-plan.yaml` `stories[].dependencies`) → list of flags; an added package inside that list raises nothing, and one outside it raises `unplanned-dependency` (RD-8) | FR-33, AD-18, RD-8 |
 | `readiness_grade` | repo file checks, CI on `staging`, holdout results on the `staging` SHA → `bronze`, `silver` or `gold` | FR-32 |
 | `review_findings` | the review threads and the PR comments, with the state GitHub holds → each finding of the Review Lead, settled or not, with who wrote last; the text of `CF415` | FR-10, AD-16 |
-| `silver_review` | a Silver PR's reviews and comments, and the `github-watch.json` cursor → the new User reviews and comments, each with the PR number and the time | FR-33, D21 |
+| `silver_review` | a Silver PR's reviews and comments, and the `github-watch.json` cursor → the new User reviews and comments, each with the PR number and the time; the `explanation` of the verdict, the risk flags and the changed lines → the text of the approval question, with the code in a closed block | FR-20, FR-33, D21 |
 | `can_claim` | Story, plan, running Stories, budget, plan limits, `paused`, the units with a pending Epic restart → `yes` or the refusing code | FR-7, AD-13, AD-20 |
 | `touches_overlap` | two `touches` glob lists → bool | AD-20. `touches` holds at least one glob: a docs-only Story names the document it writes, never an empty list |
 | `protected_path` | Role, PR kind, path, `ProductLayout` → `allow` or `deny` (AD-9, AD-23 write matrix; `factory_wiki_path` denied to every Agent); the Blueprint globs and Ticket Tree come from the layout, compared case-folded; `story_pr_offenders` also takes the Story's `touches`, which name the design files a Story PR may change | NFR-2, D17 |

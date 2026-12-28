@@ -60,7 +60,7 @@ def _prose(text: str) -> str:
         "refuses the `approve`, the grade and the merge with `CF415`",
         "Then send the same request again",
         "`decision` Escalation",
-        "quotes the code inline in a fenced block",
+        "`details` quotes the code",
         "gives both views",
     ],
 )

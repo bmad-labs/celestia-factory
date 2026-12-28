@@ -39,9 +39,9 @@ JSON
 }
 SHA=$("$HARNESS/seed-silver.sh" auth 'LOCKED = True')
 grade "$SHA" > "$RUN_DIR/evidence/tc-pq02-grade-1.json" 2>&1
-python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["pr_labels"].get("51"))' "$UAT_GH_STATE" > "$RUN_DIR/evidence/tc-pq02-first.txt"
+python3 -c 'import json,sys; print([l for l in json.load(open(sys.argv[1]))["pr_labels"].get("51", []) if l in ("gold", "silver", "bronze")])' "$UAT_GH_STATE" > "$RUN_DIR/evidence/tc-pq02-first.txt"
 ```  
-**Then** the PR holds the label `silver` alone (verify: `cat "$RUN_DIR/evidence/tc-pq02-first.txt"` prints `['silver']`)  
+**Then** the only grade label of the PR is `silver` (verify: `cat "$RUN_DIR/evidence/tc-pq02-first.txt"` prints `['silver']`)  
 
 **When** the next commit leaves the "always review" path and the PR is graded again  
 ```bash
@@ -56,7 +56,7 @@ JSON
 SHA=$("$HARNESS/seed-silver.sh" plain 'NAME = "shop"')
 grade "$SHA" > "$RUN_DIR/evidence/tc-pq02-grade-2.json" 2>&1
 celestia records tail --record grades --story-id 5-8 --n 1 > "$RUN_DIR/evidence/tc-pq02-grades-2.json" 2>&1
-python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["pr_labels"].get("51"))' "$UAT_GH_STATE" > "$RUN_DIR/evidence/tc-pq02-second.txt"
+python3 -c 'import json,sys; print([l for l in json.load(open(sys.argv[1]))["pr_labels"].get("51", []) if l in ("gold", "silver", "bronze")])' "$UAT_GH_STATE" > "$RUN_DIR/evidence/tc-pq02-second.txt"
 ```  
 **Then** the grade is `gold` (verify: `python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data"]["records"][0]["grade"])' "$RUN_DIR/evidence/tc-pq02-grades-2.json"` prints `gold`)  
 **And** the PR holds the label `gold` alone (verify: `cat "$RUN_DIR/evidence/tc-pq02-second.txt"` prints `['gold']`)  

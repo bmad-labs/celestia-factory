@@ -10,6 +10,7 @@ from celestia.shared.domain.entities.fakes import make_session
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.session_status import SessionStatus
+from celestia.shared.domain.rules.escalation import OWNER_ESCALATION_KEY
 from celestia.shared.domain.rules.obligations import (
     SETTLED_BY,
     open_obligations,
@@ -1409,3 +1410,90 @@ def test_should_not_name_a_busy_owner_whose_launch_has_an_end_record():
 
     # Assert
     assert owners == frozenset()
+
+
+def _asked_and_ended(*ends: tuple[str, datetime], request_id: str = "dm:escalation:1") -> list[Record]:
+    """One question about the parked Story, and the records that end it."""
+    question = _record(
+        "delivery-manager",
+        "escalation.opened",
+        request_id,
+        {
+            "issue": 7,
+            "escalation_kind": "decision",
+            "question": "Go on?",
+            "context": "context",
+            "options": ["yes", "no"],
+            "recommendation": "yes",
+            "default": "wait",
+            "default_safe": False,
+            "deadline": (NOW + timedelta(hours=1)).isoformat(),
+            "story_id": STORY,
+        },
+        NOW - timedelta(hours=2),
+    )
+    return [
+        question,
+        *(
+            _record("delivery-manager", kind, f"end:{number}", {"escalation_id": question.id}, at)
+            for number, (kind, at) in enumerate(ends)
+        ),
+    ]
+
+
+PARKED_AT = NOW - timedelta(hours=3)
+ANSWERED_AT = NOW - timedelta(minutes=5)
+
+
+@pytest.mark.parametrize(
+    ("ends", "request_id", "starts"),
+    [
+        ([("escalation.answered", ANSWERED_AT)], "dm:escalation:1", ANSWERED_AT),
+        (
+            [("escalation.answered", ANSWERED_AT), ("escalation.closed", NOW - timedelta(minutes=1))],
+            "dm:escalation:1",
+            ANSWERED_AT,
+        ),
+        ([("escalation.closed", ANSWERED_AT)], f"{OWNER_ESCALATION_KEY}delivery-manager", PARKED_AT),
+    ],
+    ids=["answered", "first-end-counts", "own-question-of-the-sweep"],
+)
+def test_should_start_the_clock_of_a_parked_story_at_the_answer_when_the_user_held_a_question(
+    ends, request_id, starts
+):
+    # Arrange
+    records = {
+        f"runs/{STORY}/state.jsonl": [
+            _move(STORY, "parked", PARKED_AT, "01a24930-0000-7000-8000-000000000014")
+        ],
+        "escalations.jsonl": _asked_and_ended(*ends, request_id=request_id),
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW)
+
+    # Assert
+    [row] = [row for row in rows if ":parked:" in row.key]
+    assert row.deadline == starts + timedelta(minutes=SETTINGS.parked_wait_min)
+
+
+@pytest.mark.parametrize(
+    ("state", "planned", "open_rows"),
+    [
+        ("parked", frozenset({"9-9"}), 0),
+        ("parked", frozenset({STORY}), 1),
+        ("parked", None, 1),
+        ("claimed", frozenset({"9-9"}), 1),
+    ],
+)
+def test_should_drop_only_the_row_of_a_parked_story_when_the_plan_does_not_hold_it(state, planned, open_rows):
+    # Arrange
+    records = {
+        f"runs/{STORY}/state.jsonl": [_move(STORY, state, PARKED_AT, "01a24930-0000-7000-8000-000000000014")]
+    }
+
+    # Act
+    rows = open_obligations(records, (), SETTINGS, NOW, planned=planned)
+
+    # Assert
+    assert len([row for row in rows if f":{state}:" in row.key]) == open_rows

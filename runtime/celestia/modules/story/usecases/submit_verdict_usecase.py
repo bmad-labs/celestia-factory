@@ -186,11 +186,12 @@ class SubmitVerdictUseCase:
             len(plain) == len(stored)
             and plain == recorded
             and all(document.get(name) == value for name, value in asked.items())
+            and document.get("explanation") == _recorded_explanation(request)
             and request.summary == verdict_line(str(document.get("verdict")), len(plain))
         )
 
     def _check_contents(self, request: SubmitVerdictRequest) -> None:
-        """The summary line and every citation, in that order, before anything is read or written."""
+        """The summary line, every citation and the explanation, before anything is read or written."""
         refusal = summary_refusal(request.summary, request.verdict, len(request.findings))
         if refusal is not None:
             raise FactoryError(ErrorCode.INPUT_INVALID, refusal)
@@ -200,6 +201,15 @@ class SubmitVerdictUseCase:
         login = self._config.load().factory.user_github_login
         for number, finding in enumerate(request.findings, start=1):
             refuse_mention(login, **{f"finding {number}": inline_body(number, finding)})
+        if request.explanation is not None:
+            for text in request.explanation.texts():
+                refuse_mention(login, explanation=text)
+        elif request.verdict == APPROVE and request.story_id is not None:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                "explanation: the User may have to approve this PR and reads no source code; say what it "
+                "changes with `headline`, `before`, `after` and `changes`",
+            )
 
     def _validated(self, request: SubmitVerdictRequest) -> Run:
         """The run, after `CF304` proves a `validating` move recorded this very SHA; no `gh` call yet."""
@@ -413,6 +423,8 @@ class SubmitVerdictUseCase:
         }
         if request.story_id is not None:
             fields = {"story_id": request.story_id, **fields}
+        if request.explanation is not None:
+            fields["explanation"] = request.explanation.recorded()
         record = Record.create(request.agent_id, REVIEW_VERDICT, request.request_id, fields, self._now())
         self._snapshots.replace(path, record.to_dict())
 
@@ -420,6 +432,10 @@ class SubmitVerdictUseCase:
 def _merger(state: PullRequestState) -> str:
     """The Role that asks the runner to merge this PR kind, so the verdict goes to it (AD-16)."""
     return DIRECTOR if state.head_branch.startswith(DIRECTOR_PREFIXES) else DM
+
+
+def _recorded_explanation(request: SubmitVerdictRequest) -> dict[str, object] | None:
+    return request.explanation.recorded() if request.explanation is not None else None
 
 
 def _owner(request: SubmitVerdictRequest) -> str:

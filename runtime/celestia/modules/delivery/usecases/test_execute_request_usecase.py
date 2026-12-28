@@ -4630,6 +4630,33 @@ def test_should_open_one_silver_review_escalation_when_the_grade_is_silver(tmp_p
     assert world.github.labels == [(PR, "silver")]
 
 
+def test_should_explain_the_change_and_close_the_code_when_the_reviewer_explained_it(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path, config=FakeConfig(always_review=("src/payments",)))
+    head = _push(world, tmp_path, "src/payments/refund.py", "REFUND = True\n", "payments")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+    world.snapshots.documents[verdict_path(PR, head)]["explanation"] = {
+        "headline": "A buyer gets the money back in one step.",
+        "before": ["The buyer writes a mail"],
+        "after": ["The buyer presses Refund"],
+        "changes": [{"what": "A Refund button", "why": "A mail took two days"}],
+    }
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    [(_, body, _)] = world.github.posted
+    shown = body.partition("<details>")[0]
+    assert "**What this change does**\n\n**A buyer gets the money back in one step.**" in shown
+    assert "| A Refund button | A mail took two days |" in shown
+    assert "REFUND = True" not in shown
+    assert "src/payments/refund.py" not in shown
+    assert machine_words(body) == []
+
+
 def test_should_ask_one_question_with_no_risk_when_the_user_approves_gold(tmp_path):
     # Arrange
     world = _gold_world(tmp_path, config=FakeConfig(gold_approver="user"))

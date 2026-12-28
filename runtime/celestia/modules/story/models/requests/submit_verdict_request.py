@@ -7,6 +7,7 @@ from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.review_verdict import APPROVE, SEND_BACK, Finding
 from celestia.shared.domain.rules.user_message import raw_id_problem
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.change_explanation import ChangeExplanation
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -28,6 +29,7 @@ class SubmitVerdictRequest:
     verdict: str
     summary: str
     findings: tuple[Finding, ...]
+    explanation: ChangeExplanation | None = None
 
     @classmethod
     def from_params(cls, params: dict[str, Any], caller: Caller) -> SubmitVerdictRequest:
@@ -43,6 +45,7 @@ class SubmitVerdictRequest:
             verdict=_verdict(params.get("verdict")),
             summary=user_text(params, "summary"),
             findings=_findings(params.get("findings")),
+            explanation=_explanation(params.get("explanation")),
         )
 
 
@@ -81,6 +84,17 @@ def _verdict(value: Any) -> str:
     if value not in VERDICTS:
         raise FactoryError(ErrorCode.INPUT_INVALID, f"verdict: {value!r} is not approve or send-back")
     return value
+
+
+def _explanation(value: Any) -> ChangeExplanation | None:
+    """What the PR changes, for the User; the runner checked its shape against the contract of the call."""
+    if value is None:
+        return None
+    explanation = ChangeExplanation.from_document(value)
+    problem = next(filter(None, map(raw_id_problem, explanation.texts())), None)
+    if problem is not None:
+        raise FactoryError(ErrorCode.INPUT_INVALID, f"explanation: {problem}")
+    return explanation
 
 
 def _findings(value: Any) -> tuple[Finding, ...]:

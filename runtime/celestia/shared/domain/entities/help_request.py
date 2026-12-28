@@ -11,6 +11,7 @@ from celestia.shared.domain.types.awake_duration import AwakeDuration
 
 ANSWER = "answer"
 WAIT = "wait"
+CANNOT_HELP = "cannot-help"
 
 
 @dataclass(frozen=True)
@@ -18,7 +19,8 @@ class HelpRequest:
     """One Help Request at one ladder step, rebuilt from the `help.*` records about it (FR-34, D8).
 
     The records are the state: an `open` step is closed by an `answer` reply or by a `help.moved-up` line.
-    A `wait` reply does not close it; it sets the step clock to the minutes the helper asked for.
+    A `wait` reply does not close it; it sets the step clock to the minutes the helper asked for. A
+    `cannot-help` reply ends the clock, so the request moves up.
     """
 
     id: str
@@ -80,6 +82,11 @@ class HelpRequest:
         """The latest `wait` reply of this step, which sets its clock; None when no wait came."""
         waits = [reply for reply in self.replies if reply.fields.get("reply") == WAIT]
         return waits[-1] if waits else None
+
+    @property
+    def cannot_help(self) -> bool:
+        """True when a helper of this step said that it cannot help."""
+        return any(reply.fields.get("reply") == CANNOT_HELP for reply in self.replies)
 
     @property
     def deadline_base(self) -> datetime:
