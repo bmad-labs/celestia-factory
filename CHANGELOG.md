@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.1](https://github.com/bmad-labs/celestia-factory/compare/v0.12.0...v0.12.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* tell the Agents that the User is a developer who has not read this code ([#55](https://github.com/bmad-labs/celestia-factory/issues/55)) ([3f07340](https://github.com/bmad-labs/celestia-factory/commit/3f07340f192f075ce71163088e4bbc01bb2b6ebc))
+
 ## [0.12.0](https://github.com/bmad-labs/celestia-factory/compare/v0.11.4...v0.12.0) (2026-12-28)
 
 
