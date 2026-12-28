@@ -28,7 +28,7 @@ needed.
 grep -l "## Write to the User" "$PROJECT_ROOT"/skills/factory-*/SKILL.md \
   > "$RUN_DIR/evidence/tc-21203-skills.txt"
 wc -l < "$RUN_DIR/evidence/tc-21203-skills.txt"
-grep -c "4. The User does not read code." \
+grep -c "4. The User is a developer" \
   "$PROJECT_ROOT"/skills/factory-*/SKILL.md | grep -c ':1$'
 grep -c "Start from zero. First say what the Factory was doing and why, then the problem, then what you need." \
   "$PROJECT_ROOT"/skills/factory-*/SKILL.md | grep -c ':1$'

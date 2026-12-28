@@ -1,7 +1,7 @@
 """FR-33, FR-12: the words of an approval question, so the User can judge the pull request in 30 seconds.
 
 A Silver grade asks the User unless `silver_approver` is `factory`, and a Gold grade when `gold_approver` is
-`user`. The User reads no source code, so the ask first shows what the PR changes and why, in the words of the
+`user`. The User has not read this code, so the ask first shows what the PR changes and why, in the words of the
 Review Lead, then why the Factory asks. The risks with their paths and the changed lines, quoted once each from
 the graded diff, stand in a closed block. It does not name the grade, which the PR shows as a label.
 """
@@ -80,7 +80,7 @@ ASK_REASONS = (
     "**Why the Factory asks you**\n\nAll automatic checks passed and the reviewer approved the code. "
     "But the change touches something that only you can approve:"
 )
-CODE_OPEN = "<details>\n<summary>For a person who reads code: the files and the changed lines</summary>"
+CODE_OPEN = "<details>\n<summary>The code: the files and the changed lines</summary>"
 CODE_CLOSE = "</details>"
 # A lock file can name dozens of packages; the closed block lists each one.
 NAMED_PACKAGES = 10

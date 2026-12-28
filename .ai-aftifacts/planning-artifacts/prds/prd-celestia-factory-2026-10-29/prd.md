@@ -378,7 +378,7 @@ Every Agent-to-Agent conversation is written to a Channel file, a PR thread or a
 
 #### FR-20: Messages the User understands in 30 seconds
 Every message to the User is clear enough to understand in under 30 seconds. The User is a developer, so technical terms are fine, but the User has not read the project code.
-- When a message is about code, it quotes the relevant code inline (a short code block or the function). It never points to a file and line alone, so the User never has to open the code to check a point.
+- When a message is about code, it explains the change first, and quotes the relevant code in a closed block (a short code block or the function). It never points to a file and line alone, so the User never has to open the code to check a point.
 - Each message states the point first: what happened, what the Agent needs, and its recommendation.
 - This covers Escalations, Release reports and PRs the User reads; a PR starts with a short summary, and detail sits below.
 

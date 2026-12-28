@@ -143,8 +143,8 @@ the code. When you write to the User, in an Escalation, an issue, a comment or a
 3. Name a thing by what it is, never by an id: the Story's title, an Agent's name and job, "the last push".
    Put a record id, a SHA, a UTC time or an Agent id only in a `<details>` block named `Technical details`.
    The runner refuses a text that shows a record id anywhere else, with `CF101`.
-4. The User does not read code. Say what happens before the change and after it, then give a small table: each
-   change and its reason. Put code lines in the `Technical details` block, quoted. Never give a file and a line alone.
+4. The User is a developer: technical words are fine, and they understand code. But they have not read this code.
+   Say what happens before the change and after it, then give a small table: each change and its reason. Put code lines in the `Technical details` block, quoted. Never give a file and a line alone.
 5. Draw a small Mermaid picture when you explain steps, a change or a choice. In an Escalation, give `steps` and the
    runner draws it.
 6. For a choice, number the replies, say what happens after each one, and say which one you recommend and why.

@@ -207,7 +207,7 @@ class SubmitVerdictUseCase:
         elif request.verdict == APPROVE and request.story_id is not None:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
-                "explanation: the User may have to approve this PR and reads no source code; say what it "
+                "explanation: the User may have to approve this PR and has not read this code; say what it "
                 "changes with `headline`, `before`, `after` and `changes`",
             )
 
