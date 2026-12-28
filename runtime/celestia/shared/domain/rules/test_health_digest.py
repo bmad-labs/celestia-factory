@@ -5,6 +5,7 @@ stall is 30 awake minutes of no new record, a check that answers nothing reports
 problem the previous digest did not name writes an item.
 """
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -29,6 +30,7 @@ from celestia.shared.domain.rules.health_digest import (
     STUCK_LAB,
     ChildProcess,
     Problem,
+    already_told,
     blocked_sessions,
     dedupe,
     dependency_changed,
@@ -38,6 +40,7 @@ from celestia.shared.domain.rules.health_digest import (
     failing_checks,
     hung_sessions,
     last_digest,
+    may_stay_quiet,
     new_problems,
     recorded_problems,
     request_key,
@@ -868,3 +871,83 @@ def test_should_keep_the_request_key_within_128_characters_for_a_long_suffix():
 
     # Assert
     assert len(result) <= 128
+
+
+@pytest.mark.parametrize(
+    ("check", "subject", "quiet"),
+    [
+        (HEALTH_PROBLEM, "battery", True),
+        (HEALTH_PROBLEM, "blueprint:drift", True),
+        (HEALTH_PROBLEM, "dm-recipient", True),
+        (HEALTH_PROBLEM, "origin/staging", True),
+        (HEALTH_PROBLEM, "timer:publishing.loop", True),
+        (HEALTH_PROBLEM, "worktree-stale:dev", True),
+        (HEALTH_PROBLEM, "sync:main-staging", False),
+        (HEALTH_PROBLEM, "battery-low", False),
+        (STAGING_FAILING, "origin/staging", False),
+        (HUNG_SESSION, "dm-recipient", False),
+    ],
+)
+def test_should_let_only_a_recorded_problem_of_a_quiet_kind_stay_quiet_when_it_was_read(
+    check, subject, quiet
+):
+    # Arrange
+    problem = Problem(check, subject, "It stands.")
+
+    # Act
+    answer = may_stay_quiet(problem)
+
+    # Assert
+    assert answer is quiet
+
+
+QUIET = Problem(HEALTH_PROBLEM, "timer:publishing.loop", "failed 3 times in a row")
+TOLD_AT = NOW - timedelta(minutes=45)
+LATER = NOW - timedelta(minutes=15)
+
+
+@pytest.mark.parametrize(
+    ("told", "later", "awake", "expected"),
+    [
+        ((QUIET,), (QUIET,), timedelta(minutes=45), True),
+        ((QUIET,), (replace(QUIET, detail="failed 9 times in a row"),), timedelta(minutes=45), True),
+        (
+            (QUIET,),
+            (replace(QUIET, detail="failed 3 times in a row: no login"),),
+            timedelta(minutes=45),
+            False,
+        ),
+        ((QUIET,), (), timedelta(minutes=45), False),
+        ((QUIET,), (QUIET,), timedelta(minutes=119), True),
+        ((QUIET,), (QUIET,), timedelta(hours=2), False),
+        ((replace(QUIET, subject="battery"),), (QUIET,), timedelta(minutes=45), False),
+    ],
+    ids=["same", "growing-count", "new-detail", "was-gone", "before-reminder", "reminder", "other-name"],
+)
+def test_should_count_a_problem_as_told_only_while_it_stands_unchanged_when_an_item_named_it(
+    told, later, awake, expected
+):
+    # Arrange
+    first = digest_record(told, TOLD_AT)
+    digests = [first, digest_record(later, LATER)]
+    items = [digest_item(told, first, TOLD_AT)]
+
+    # Act
+    answer = already_told(QUIET, digests, items, FakeClock(NOW, awake=awake))
+
+    # Assert
+    assert answer is expected
+
+
+def test_should_not_count_a_problem_as_told_when_the_length_limit_cut_its_name():
+    # Arrange
+    many = tuple(Problem(HEALTH_PROBLEM, f"timer:entry-number-{n}", "failed") for n in range(40))
+    digest = digest_record(many, TOLD_AT)
+    items = [digest_item(many, digest, TOLD_AT)]
+    clock = FakeClock(NOW, awake=timedelta(minutes=45))
+
+    # Act
+    first, last = (already_told(problem, [digest], items, clock) for problem in (many[0], many[-1]))
+
+    # Assert
+    assert (first, last) == (True, False)

@@ -6,10 +6,10 @@
 [workflow]
 
 # Appended to the default empty list. A Lab run trusts the committed epic context and never compiles
-# its own (R56), and it never reads the Factory plan as intent.
+# its own (R56), and it takes only the limits of its own Story from the Factory plan.
 persistent_facts = [
   "Celestia Factory Lab run. The epic context is read, never compiled. The file `epic-<N>-context.md` in the implementation artifacts folder is committed by the PO Agent in a Plan PR. It is valid when it exists, is non-empty, and starts with `# Epic <N> Context:` for the right epic number. Do not compare file modification times; the committed context stays valid when a planning file is newer. If it is missing or invalid, HALT `blocked` with `epic context missing`; never compile it.",
-  "Celestia Factory Lab run. `factory-plan.yaml` in the implementation artifacts folder is a Factory index. It is not intent or planning context. Do not read it and do not edit it.",
+  "Celestia Factory Lab run. `factory-plan.yaml` in the implementation artifacts folder is a Factory index. It is not intent: the Story text says what to build. Read only the entry of your own Story there, for its `touches` (the files the Story may change) and its `dependencies` (the packages it may add). Do not edit it.",
 ]
 
 # Replaces the default "". HALT runs this after it writes the terminal result: a Lab run ends at

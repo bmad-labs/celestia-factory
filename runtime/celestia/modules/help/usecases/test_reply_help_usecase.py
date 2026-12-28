@@ -2,9 +2,11 @@ from datetime import UTC, datetime
 
 import pytest
 
+from celestia.modules.clocks.models.requests.advance_help_clocks_request import AdvanceHelpClocksRequest
+from celestia.modules.clocks.usecases.advance_help_clocks_usecase import AdvanceHelpClocksUseCase
 from celestia.modules.help.models.requests.open_help_request import OpenHelpRequest
 from celestia.modules.help.models.requests.reply_help_request import ReplyHelpRequest
-from celestia.modules.help.usecases.fakes import repository
+from celestia.modules.help.usecases.fakes import FakeClock, repository
 from celestia.modules.help.usecases.open_help_usecase import OpenHelpUseCase
 from celestia.modules.help.usecases.reply_help_usecase import ReplyHelpUseCase
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
@@ -58,7 +60,7 @@ def test_should_close_the_request_as_answered_and_ring_the_requester_when_a_help
     records = repository(tmp_path, NOW)
     help_id = _opened(records)
     woken = []
-    target = ReplyHelpUseCase(records, _bus(woken), lambda: NOW)
+    target = ReplyHelpUseCase(records, _bus(woken), lambda: None, lambda: NOW)
 
     # Act
     result = target.execute(ReplyHelpRequest.from_params(_reply(help_id=help_id), VALIDATOR))
@@ -84,7 +86,7 @@ def test_should_keep_the_request_open_and_extend_its_clock_when_a_helper_asks_fo
     # Arrange
     records = repository(tmp_path, NOW)
     help_id = _opened(records)
-    target = ReplyHelpUseCase(records, _bus([]), lambda: NOW)
+    target = ReplyHelpUseCase(records, _bus([]), lambda: None, lambda: NOW)
 
     # Act
     target.execute(
@@ -104,7 +106,7 @@ def test_should_keep_the_request_open_and_extend_its_clock_when_a_helper_asks_fo
 def test_should_refuse_an_unknown_help_request_when_no_record_has_that_id(tmp_path):
     # Arrange
     records = repository(tmp_path, NOW)
-    target = ReplyHelpUseCase(records, _bus([]), lambda: NOW)
+    target = ReplyHelpUseCase(records, _bus([]), lambda: None, lambda: NOW)
 
     # Act
     act = lambda: target.execute(ReplyHelpRequest.from_params(_reply(), VALIDATOR))
@@ -119,7 +121,7 @@ def test_should_refuse_an_agent_that_is_not_a_helper_when_it_answers(tmp_path):
     # Arrange
     records = repository(tmp_path, NOW)
     help_id = _opened(records)
-    target = ReplyHelpUseCase(records, _bus([]), lambda: NOW)
+    target = ReplyHelpUseCase(records, _bus([]), lambda: None, lambda: NOW)
 
     # Act
     act = lambda: target.execute(ReplyHelpRequest.from_params(_reply(help_id=help_id), PO))
@@ -134,7 +136,7 @@ def test_should_refuse_a_second_answer_when_the_request_already_closed(tmp_path)
     # Arrange
     records = repository(tmp_path, NOW)
     help_id = _opened(records)
-    target = ReplyHelpUseCase(records, _bus([]), lambda: NOW)
+    target = ReplyHelpUseCase(records, _bus([]), lambda: None, lambda: NOW)
     target.execute(ReplyHelpRequest.from_params(_reply(help_id=help_id), VALIDATOR))
 
     # Act
@@ -169,7 +171,7 @@ def test_should_deliver_a_second_helpers_answer_when_another_helper_answered_fir
     )
     records.append(HELP_LOG, opened)
     woken = []
-    target = ReplyHelpUseCase(records, _bus(woken), lambda: NOW)
+    target = ReplyHelpUseCase(records, _bus(woken), lambda: None, lambda: NOW)
     target.execute(
         ReplyHelpRequest.from_params(
             _reply(request_id="lab-1-validator:reply:0001", help_id=opened.id), VALIDATOR
@@ -196,7 +198,7 @@ def test_should_refuse_a_second_answer_from_the_same_helper_when_it_already_answ
     # Arrange
     records = repository(tmp_path, NOW)
     help_id = _opened(records)
-    target = ReplyHelpUseCase(records, _bus([]), lambda: NOW)
+    target = ReplyHelpUseCase(records, _bus([]), lambda: None, lambda: NOW)
     target.execute(ReplyHelpRequest.from_params(_reply(help_id=help_id), VALIDATOR))
 
     # Act
@@ -217,7 +219,7 @@ def test_should_answer_the_first_reply_again_when_the_same_request_id_retries(tm
     records = repository(tmp_path, NOW)
     help_id = _opened(records)
     woken = []
-    target = ReplyHelpUseCase(records, _bus(woken), lambda: NOW)
+    target = ReplyHelpUseCase(records, _bus(woken), lambda: None, lambda: NOW)
     request = ReplyHelpRequest.from_params(_reply(help_id=help_id), VALIDATOR)
 
     # Act
@@ -235,7 +237,7 @@ def test_should_refuse_a_reused_request_id_with_other_words_when_the_reply_retri
     # Arrange
     records = repository(tmp_path, NOW)
     help_id = _opened(records)
-    target = ReplyHelpUseCase(records, _bus([]), lambda: NOW)
+    target = ReplyHelpUseCase(records, _bus([]), lambda: None, lambda: NOW)
     target.execute(ReplyHelpRequest.from_params(_reply(help_id=help_id), VALIDATOR))
 
     # Act
@@ -254,7 +256,7 @@ def test_should_let_a_routing_agent_answer_when_the_dm_routed_a_higher_step(tmp_
     records = repository(tmp_path, NOW)
     reviewer = Caller("review-lead", Role.REVIEW_LEAD, None)
     help_id = _opened(records, reviewer, request_id="review-lead:help:0001")
-    target = ReplyHelpUseCase(records, _bus([]), lambda: NOW)
+    target = ReplyHelpUseCase(records, _bus([]), lambda: None, lambda: NOW)
     params = {
         "request_id": "architect:reply:0001",
         "help_id": help_id,
@@ -268,3 +270,87 @@ def test_should_let_a_routing_agent_answer_when_the_dm_routed_a_higher_step(tmp_
     # Assert
     assert result.record_id
     assert requests_from(records.records(HELP_LOG))[0].status == "answered"
+
+
+def _clock_run(records, bus):
+    """The step clock at the time of the request, so only a `cannot-help` reply can move a step."""
+    clocks = AdvanceHelpClocksUseCase(records, bus, FakeClock(NOW))
+    return lambda: clocks.execute(AdvanceHelpClocksRequest())
+
+
+def test_should_ask_the_delivery_manager_at_once_when_the_lab_mate_cannot_help(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    help_id = _opened(records)
+    woken = []
+    bus = _bus(woken)
+    target = ReplyHelpUseCase(records, bus, _clock_run(records, bus), lambda: NOW)
+    request = ReplyHelpRequest.from_params(
+        _reply(help_id=help_id, reply="cannot-help", text="I cannot create a user."), VALIDATOR
+    )
+
+    # Act
+    first = target.execute(request)
+    again = target.execute(request)
+
+    # Assert
+    lab, manager = requests_from(records.records(HELP_LOG))
+    assert (lab.status, lab.moved_up.fields["reason"]) == ("moved-up", "cannot-help")
+    assert (manager.step, manager.helpers, manager.parent_id) == (
+        HelpStep.DELIVERY_MANAGER,
+        ("delivery-manager",),
+        help_id,
+    )
+    assert manager.is_open
+    assert woken == ["lab-1-dev", "delivery-manager"]
+    [told] = records.records(inbox_log("lab-1-dev"))
+    assert "cannot help; your Help Request moved up" in told.fields["summary"]
+    assert first.to_data() == again.to_data()
+
+
+def test_should_tell_the_delivery_manager_to_ask_the_user_when_no_one_can_help_at_higher(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    opened = records.append(
+        HELP_LOG,
+        open_record(
+            "lab-1-dev",
+            HelpStep.HIGHER,
+            ("delivery-manager",),
+            {"blocked": "b", "tried": "t", "looked": ["l"], "options": ["o"], "recommendation": "r"},
+            NOW,
+            "lab-1-dev:help:0009",
+        ),
+    )
+    bus = _bus([])
+    target = ReplyHelpUseCase(records, bus, _clock_run(records, bus), lambda: NOW)
+
+    # Act
+    target.execute(ReplyHelpRequest.from_params(_reply(help_id=opened.id, reply="cannot-help"), PO))
+
+    # Assert
+    [request] = requests_from(records.records(HELP_LOG))
+    [notice] = records.records(inbox_log("delivery-manager"))
+    assert request.status == "moved-up"
+    assert "ask the User as one Escalation" in notice.fields["summary"]
+
+
+def test_should_keep_the_reply_and_let_the_loop_move_the_request_when_the_move_fails(tmp_path):
+    # Arrange
+    records = repository(tmp_path, NOW)
+    help_id = _opened(records)
+
+    def broken():
+        raise FactoryError(ErrorCode.UNKNOWN, "the record file stayed locked")
+
+    target = ReplyHelpUseCase(records, _bus([]), broken, lambda: NOW)
+    request = ReplyHelpRequest.from_params(_reply(help_id=help_id, reply="cannot-help"), VALIDATOR)
+
+    # Act
+    target.execute(request)
+    waiting = requests_from(records.records(HELP_LOG))[0].status
+    _clock_run(records, _bus([]))()
+
+    # Assert
+    assert waiting == "open"
+    assert [found.status for found in requests_from(records.records(HELP_LOG))] == ["moved-up", "open"]

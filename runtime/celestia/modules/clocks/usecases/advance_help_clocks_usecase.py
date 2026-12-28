@@ -13,6 +13,7 @@ from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.help_step import HelpStep
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.rules.help_ladder import (
+    CANNOT_HELP,
     DELIVERY_MANAGER,
     HELP_LOG,
     RUNNER,
@@ -33,6 +34,8 @@ logger = logging.getLogger(__name__)
 class AdvanceHelpClocksUseCase:
     """`loop`: every Help Request whose 5-minute step ran out moves up, in awake time (FR-34, AD-12).
 
+    A request whose helper said that it cannot help moves up without a wait.
+
     The step clock starts when the request was written, or when its newest wait reply set the minutes.
     A sleep of the Mac is skipped, so a request never runs out while nobody could answer it. Each move
     writes `help.moved-up` and the next step, then rings the next helpers; a lost loop re-checks the
@@ -50,9 +53,12 @@ class AdvanceHelpClocksUseCase:
         for help_request in requests_from(self._records.records(HELP_LOG)):
             if not help_request.is_open:
                 continue
-            if not help_request.step_expired(self._clock.awake_since(help_request.deadline_base)):
+            if help_request.cannot_help:
+                reason = CANNOT_HELP
+            elif help_request.step_expired(self._clock.awake_since(help_request.deadline_base)):
+                reason = WAIT_EXPIRED if help_request.wait_reply is not None else TIMEOUT
+            else:
                 continue
-            reason = WAIT_EXPIRED if help_request.wait_reply is not None else TIMEOUT
             if help_request.step is HelpStep.HIGHER:
                 # FR-16: from `higher` the Delivery Manager takes it to the User, never another step.
                 woken.extend(self._escalate(help_request, reason, now))
@@ -89,7 +95,7 @@ class AdvanceHelpClocksUseCase:
             ),
         )
         line = summary(
-            f"A Help Request ran out at step higher: ask the User as one Escalation ({help_request.blocked})"
+            f"A Help Request got no answer at step higher: ask the User as one Escalation ({help_request.blocked})"
         )
         item = notice(
             DELIVERY_MANAGER,

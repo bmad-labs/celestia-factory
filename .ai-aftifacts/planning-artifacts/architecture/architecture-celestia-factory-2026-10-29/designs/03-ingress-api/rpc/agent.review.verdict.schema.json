@@ -91,6 +91,10 @@
               "additionalProperties": false
             },
             "description": "The new findings. A `send-back` names at least one, or an earlier one is still open"
+          },
+          "explanation": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/changeExplanation",
+            "description": "For an `approve` with a `story_id`, and required there: what the PR changes, in plain words with no file name and no code. The User reads it when the PR waits for an approval"
           }
         },
         "required": [

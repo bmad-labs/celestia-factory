@@ -9,7 +9,7 @@
 | Module | `story` |
 | Schema | [`P_VERDICT`](P_VERDICT.schema.json); record schema [`review.verdict.schema.json`](review.verdict.schema.json) |
 | Written when | The reviewer finished one PR SHA (AD-21, D5). |
-| Read by | The DM (inbox); the runner's grade. |
+| Read by | The DM (inbox); the runner's grade and its approval question. |
 | Requirements | FR-9, FR-10, AD-21 |
 
 ## Fields
@@ -36,6 +36,7 @@
 |  | `cites` | string | Yes | Blueprint section, Story criterion or failed holdout scenario id |
 |  | `text` | string (text) | Yes |  |
 |  | `comment_id` | integer | No | GitHub review-comment id of this finding's inline comment; a reply names that thread |
+| `explanation` |  | changeExplanation | No | What the PR changes, for the User; the approval question shows it. Present on an `approve` with a `story_id` |
 
 ## Errors
 
@@ -81,5 +82,47 @@
       "text": "Keep the counter in the session store, not a new table."
     }
   ]
+}
+```
+
+### Approve
+
+```json
+{
+  "id": "0199a6f0-0026-7000-8000-000000000026",
+  "time": "2026-11-02T10:00:00Z",
+  "agent": "review-lead",
+  "kind": "review.verdict",
+  "request_id": "review-lead:verdict:42:9d2e",
+  "story_id": "1-2",
+  "pr": 42,
+  "sha": "9d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e",
+  "verdict": "approve",
+  "review_url": "https://github.com/tannt/shop/pull/42#pullrequestreview-1002",
+  "findings": [],
+  "explanation": {
+    "headline": "A person who types a wrong password five times can sign in again after 15 minutes.",
+    "before": [
+      "5 wrong passwords",
+      "The account is locked",
+      "It stays locked"
+    ],
+    "after": [
+      "5 wrong passwords",
+      "The account is locked",
+      "It opens after 15 minutes"
+    ],
+    "changes": [
+      {
+        "what": "The lock ends after 15 minutes",
+        "why": "The product rule asks for it, and the old lock never ended"
+      },
+      {
+        "what": "The count of wrong passwords starts again after a good sign-in",
+        "why": "Old mistakes must not lock a person who signed in correctly"
+      }
+    ],
+    "watch_out": "Tested with a simulated clock only."
+  }
 }
 ```

@@ -147,9 +147,10 @@ def test_should_open_at_higher_when_the_review_lead_asks(tmp_path):
     assert opened.fields["helpers"] == ["delivery-manager"]
 
 
-def test_should_ask_the_lab_other_agent_when_the_lab_channel_names_no_one(tmp_path):
+def test_should_not_ask_the_delivery_manager_when_it_is_a_member_of_the_lab_channel(tmp_path):
     # Arrange
     records = repository(tmp_path, NOW)
+    _channel(records, ("delivery-manager", "lab-1-dev", "lab-1-validator"))
     target = OpenHelpUseCase(records, _bus(records, []), lambda: NOW)
     request = OpenHelpRequest.from_params(_params(), DEV)
 
@@ -159,6 +160,7 @@ def test_should_ask_the_lab_other_agent_when_the_lab_channel_names_no_one(tmp_pa
     # Assert
     assert result.to_data()["helpers"] == ["lab-1-validator"]
     assert records.records(inbox_log("lab-1-validator"))[0].fields["item"] == "help"
+    assert records.records(inbox_log("delivery-manager")) == []
 
 
 def test_should_refuse_an_empty_looked_when_the_request_has_no_place_looked_at(tmp_path):

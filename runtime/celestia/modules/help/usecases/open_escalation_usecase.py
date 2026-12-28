@@ -6,13 +6,16 @@ from celestia.modules.help.models.requests.open_escalation_request import OpenEs
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.enums.escalation_kind import EscalationKind
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.rules.escalation import (
+    CHANGE,
     ESCALATION_LABEL,
     ESCALATION_LOG,
     ON_PR,
+    PROBLEM,
     RUNNER,
     EscalationAsk,
     escalations_from,
@@ -121,12 +124,13 @@ class OpenEscalationUseCase:
                 f"pr: PR {pr} is {state.state.lower()}, so it waits for no answer; leave `pr` out to ask in an "
                 "issue",
             )
+        approval = request.escalation_kind is EscalationKind.SILVER_REVIEW
         try:
             ask_once(
                 self._github,
                 pr,
                 "pr",
-                ask.body(request.facts(), ON_PR),
+                ask.body(request.facts(), ON_PR, CHANGE if approval else PROBLEM),
                 display_name_of(request.agent_id, self._sessions.sessions()),
                 request.role,
                 request.agent_id,

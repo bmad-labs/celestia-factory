@@ -58,6 +58,10 @@ class GitHubApi(Protocol):
         """`gh pr edit <n> --add-label <grade>`, and `--remove-label` for the other grades (FR-33)."""
         ...
 
+    def add_category_label(self, number: int, category: str) -> None:
+        """`gh pr edit <n> --add-label <category>`: what the PR is for; every other label stays."""
+        ...
+
     def add_manual_label(self, number: int) -> None:
         """`gh pr edit <n> --add-label Manual`: only the User can merge this PR; every other label stays."""
         ...
@@ -171,7 +175,8 @@ class GitHubApi(Protocol):
         """The Factory's own review of `sha` whose body is `body`, so a retried verdict posts no second.
 
         A review of `sha` by the Factory bot whose body differs is `CF104`: one verdict stands per PR and
-        SHA. A review by anyone else at that SHA is ignored.
+        SHA. A review with no body is a reply and no verdict, so it is skipped. A review by anyone else at
+        that SHA is ignored.
         """
         ...
 

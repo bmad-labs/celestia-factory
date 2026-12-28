@@ -75,6 +75,10 @@
         },
         "additionalProperties": false
       }
+    },
+    "explanation": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/changeExplanation",
+      "description": "What the PR changes, for the User; the approval question shows it. Present on an `approve` with a `story_id`"
     }
   }
 }

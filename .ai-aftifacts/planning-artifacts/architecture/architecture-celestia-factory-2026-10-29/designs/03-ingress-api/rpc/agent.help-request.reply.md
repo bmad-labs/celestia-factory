@@ -4,7 +4,7 @@
 | --- | --- |
 | Method | `agent.help-request.reply` |
 | Command | `celestia help-request reply` (JSON on stdin; `celestia help-request reply --help` prints this contract) |
-| Description | Answer a Help Request you were asked, or say you are on it and how many minutes you need. Never stay silent. |
+| Description | Answer a Help Request you were asked, say you are on it and how many minutes you need, or say you cannot help. Never stay silent. |
 | Group | help |
 | Called by | every Role |
 | Handled by | `help` · `HelpController` → `ReplyHelpUseCase` |
@@ -18,7 +18,7 @@
 | --- | --- | --- | --- |
 | `request_id` | string (requestId) | Yes | Idempotency key you choose, unique per call. Retry with the same key after a cut call |
 | `help_id` | string (uuid7) | Yes | UUIDv7, lower-case hex; sorts by time |
-| `reply` | string | Yes | Values: `answer`, `wait` |
+| `reply` | string | Yes | `answer` closes the request. `wait` keeps it at your step for `wait_minutes`. `cannot-help` moves it up to the next step at once. Values: `answer`, `wait`, `cannot-help` |
 | `text` | string (text) | Yes |  |
 | `wait_minutes` | integer | No |  |
 
@@ -75,6 +75,35 @@ JSON
   "message": "Done",
   "data": {
     "record_id": "0199a6f0-0015-7000-8000-000000000015"
+  }
+}
+```
+
+### Cannot help
+
+**Command**
+
+```sh
+celestia help-request reply <<'JSON'
+{"request_id": "lab-1-validator:help-reply:0101-1", "help_id": "0199a6f0-0101-7000-8000-000000000101", "reply": "cannot-help", "text": "I cannot create a user in the test data; the Delivery Manager must decide it."}
+JSON
+```
+
+**On the socket**
+
+```json
+{"jsonrpc": "2.0", "id": 7, "method": "agent.help-request.reply", "params": {"request_id": "lab-1-validator:help-reply:0101-1", "help_id": "0199a6f0-0101-7000-8000-000000000101", "reply": "cannot-help", "text": "I cannot create a user in the test data; the Delivery Manager must decide it."}}
+```
+
+**Result** (stdout, and the JSON-RPC `result`)
+
+```json
+{
+  "status": "ok",
+  "code": "CF000",
+  "message": "Done",
+  "data": {
+    "record_id": "0199a6f0-0016-7000-8000-000000000016"
   }
 }
 ```

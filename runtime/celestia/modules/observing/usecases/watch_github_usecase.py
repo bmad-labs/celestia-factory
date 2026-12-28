@@ -62,6 +62,8 @@ from celestia.shared.domain.rules.github_watch import (
     watch_snapshot,
 )
 from celestia.shared.domain.rules.github_writes import (
+    label_category,
+    needs_category_label,
     needs_manual_label,
     outside_action_key,
     question_waits,
@@ -248,12 +250,12 @@ class WatchGitHubUseCase:
         answer reaches the inbox even when the User then merges the PR, which ends its questions.
         """
         questions: dict[int, list[Escalation]] = {}
-        first_asked: dict[tuple[int, str], datetime] = {}
+        asked_by: dict[tuple[int, str], list[Escalation]] = {}
         for escalation in escalations_from(self._records.records(ESCALATION_LOG)):
             if not escalation.on_pr:
                 continue
             asker = (escalation.issue, reply_target(escalation.opener, escalation.request_id))
-            first_asked[asker] = min(escalation.opened_at, first_asked.get(asker, escalation.opened_at))
+            asked_by.setdefault(asker, []).append(escalation)
             if escalation.is_watched:
                 questions.setdefault(escalation.issue, []).append(escalation)
         seen = cursor(stored)
@@ -262,8 +264,10 @@ class WatchGitHubUseCase:
         for pr, asked in questions.items():
             waiting = [escalation for escalation in asked if escalation.is_open] or asked[-1:]
             readers = {reply_target(escalation.opener, escalation.request_id) for escalation in waiting}
-            since = seen.get(pr) or min(first_asked[pr, reader] for reader in readers)
-            moved[pr] = since
+            # A PR that did not read yet stays out of the cursor, so the next loop reads it from the start.
+            since = seen.get(pr)
+            if since is not None:
+                moved[pr] = since
             elsewhere = {DM} & readers if pr in silver_prs else set()
             try:
                 if readers - elsewhere:
@@ -271,10 +275,11 @@ class WatchGitHubUseCase:
                         pr,
                         login,
                         since,
-                        {reader: first_asked[pr, reader] for reader in readers - elsewhere},
+                        [question for (at, _), found in asked_by.items() if at == pr for question in found],
+                        {reader: asked_by[pr, reader] for reader in readers - elsewhere},
                         {
                             reader: [
-                                escalation.opened_at
+                                escalation
                                 for escalation in waiting
                                 if reply_target(escalation.opener, escalation.request_id) == reader
                             ]
@@ -285,7 +290,8 @@ class WatchGitHubUseCase:
                         openers,
                     )
                     # The other half may still miss a message; the item's request id keeps a re-read quiet.
-                    moved[pr] = since if elsewhere else newest
+                    if not elsewhere:
+                        moved[pr] = newest
                 state = self._github.issue_state(pr).upper()
             except FactoryError as error:
                 logger.warning("the question on PR %d did not read: %s", pr, error.message)
@@ -305,31 +311,37 @@ class WatchGitHubUseCase:
                         now,
                     ),
                 )
-            moved.pop(pr)
+            moved.pop(pr, None)
         return read, failure
 
     def _report_pr_messages(
         self,
         pr: int,
         login: str,
-        since: datetime,
-        readers: dict[str, datetime],
-        waiting: dict[str, list[datetime]],
+        since: datetime | None,
+        asked: Sequence[Escalation],
+        readers: dict[str, list[Escalation]],
+        waiting: dict[str, list[Escalation]],
         now: datetime,
         items: list[Record],
         openers: dict[str, str],
     ) -> datetime:
         """Write each reader's `user-reply` for the new comments and reviews; the time of the newest one.
 
-        `readers` maps each Agent to the time of its first question on the PR, and `waiting` to the times of
-        its questions that wait now. The summary of words from before the newest question of that Agent names this
-        question, so an old answer does not look like the answer to a new approval question.
+        `asked` holds the questions of every Agent on the PR. With no cursor the read starts at the first of
+        them: the new cursor must not pass words for an Agent that this loop does not read, such as the
+        Delivery Manager of a parked Story.
+        `readers` maps each Agent to its questions on the PR, and `waiting` to those that wait now. Nothing
+        from before the first of them counts. The summary of words from before the newest question of that
+        Agent names this question, so an old answer does not look like the answer to a new approval question.
         A comment on a code line counts from the time its review was sent. It reaches only an Agent whose
         question waited then.
         When the lines of a review do not read, the error comes after all items, so the cursor stays and the
         next loop reads them again.
         """
         thread = self._github.pull_comments(pr)
+        first = {reader: _first_asked(pr, questions, thread) for reader, questions in readers.items()}
+        since = since or _first_asked(pr, asked, thread)
         comments = new_comments(thread, login, since)
         reviews = new_reviews(self._github.pull_reviews(pr), login, since)
         lines: dict[str, tuple[tuple[int, str], ...]] = {}
@@ -339,7 +351,8 @@ class WatchGitHubUseCase:
                 lines[review.id] = self._review_lines(pr, review, now)
             except FactoryError as error:
                 failure = error
-        for reader, asked_at in sorted(readers.items()):
+        for reader, asked_at in sorted(first.items()):
+            waits_since = _first_asked(pr, waiting[reader], thread)
             before = self._older_than_question(pr, reader, thread)
             replies = [
                 *(
@@ -357,7 +370,7 @@ class WatchGitHubUseCase:
                         pr, review, comment_id, body, reader, now, before(review.submitted_at)
                     )
                     for review in reviews
-                    if review.submitted_at >= min(waiting[reader])
+                    if review.submitted_at >= waits_since
                     for comment_id, body in lines.get(review.id, ())
                 ),
             ]
@@ -369,11 +382,12 @@ class WatchGitHubUseCase:
 
     def _older_than_question(
         self, pr: int, reader: str, thread: Sequence[IssueComment]
-    ) -> Callable[[datetime], Escalation | None]:
+    ) -> Callable[[datetime | None], Escalation | None]:
         """For a time of the User's words: the newest question of `reader` on the PR when it was asked later.
 
         An answered question counts too, because old words can be read after its answer. The question's own
         comment gives its time: a record that a retry wrote is younger than the question the User answered.
+        Words with no known time are not older.
         """
         questions = [
             escalation
@@ -385,10 +399,10 @@ class WatchGitHubUseCase:
         ]
         if not questions:
             return lambda moment: None
-        newest = max(questions, key=lambda escalation: escalation.opened_at)
-        key = outside_action_key("comment", f"pr-{pr}", newest.request_id)
-        asked_at = min([newest.opened_at, *(comment.created_at for comment in thread if key in comment.body)])
-        return lambda moment: newest if moment < asked_at else None
+        # Two questions in one edited comment share its time, so the record decides between them.
+        newest = max(questions, key=lambda question: (_asked_at(pr, question, thread), question.opened_at))
+        asked_at = _asked_at(pr, newest, thread)
+        return lambda moment: newest if moment is not None and moment < asked_at else None
 
     def _review_lines(self, pr: int, review: PullReview, now: datetime) -> tuple[tuple[int, str], ...]:
         """The id and the words of each comment the review holds on a code line.
@@ -528,9 +542,9 @@ class WatchGitHubUseCase:
                     self._report(DM, item, items, openers)
                 sent = {review.numeric_id: review.submitted_at for review in reviews}
                 for comment in inline:
-                    # A review that is not in the list was sent after the list was read.
+                    # A review that is not in the list was sent after the list was read, at no known time.
                     held = comment.review_id is not None
-                    moment = sent.get(comment.review_id, now) if held else comment.created_at
+                    moment = sent.get(comment.review_id) if held else comment.created_at
                     self._report_inline(pr, comment, now, items, openers, before(moment))
             silver_moved[pr] = (
                 min(skipped) if skipped else silver_last_seen(fresh_comments, tuple(reported), since or now)
@@ -565,7 +579,7 @@ class WatchGitHubUseCase:
                 and (record.fields.get("pr"), record.fields.get("sha")) == (state.number, escalation.sha)
                 for record in self._records.records(DECISIONS_LOG)
             )
-            if decided or self._user_wrote(state.number, login, escalation.opened_at):
+            if decided or self._user_wrote(state.number, login, escalation):
                 continue
             run = Run.from_records(
                 self._records.records(record_source("run-state", story_id=escalation.story_id))
@@ -591,12 +605,13 @@ class WatchGitHubUseCase:
             if waits:
                 self._wake(DM, NOTICE)
 
-    def _user_wrote(self, pr: int, login: str, since: datetime) -> bool:
-        """Whether the User wrote on the PR since then; a read that fails answers yes, so the question stays."""
+    def _user_wrote(self, pr: int, login: str, question: Escalation) -> bool:
+        """Whether the User wrote on the PR since the question; a read that fails answers yes, so it stays."""
         try:
+            thread = self._github.pull_comments(pr)
+            since = _first_asked(pr, (question,), thread)
             return bool(
-                new_comments(self._github.pull_comments(pr), login, since)
-                or new_reviews(self._github.pull_reviews(pr), login, since)
+                new_comments(thread, login, since) or new_reviews(self._github.pull_reviews(pr), login, since)
             )
         except FactoryError as error:
             logger.warning("the messages of PR %d did not read: %s", pr, error.message)
@@ -685,6 +700,10 @@ class WatchGitHubUseCase:
             logger.warning("the open pull requests did not read: %s", error.message)
             plan_moved.update(plans)
             return 0, error
+        for pull in open_pulls:
+            # One refusal ends the round: a missing right would else cost one slow write per PR in each loop.
+            if needs_category_label(pull) and not label_category(self._github, pull.number, pull.branch):
+                break
         self._label_manual(open_pulls)
         self._release_user(open_pulls, login)
         read = 0
@@ -921,6 +940,20 @@ class WatchGitHubUseCase:
             self._bus.execute(WakeAgentCommand(opener, kind))
         except Exception as error:  # noqa: BLE001 -- the items are written; the tick rings again (D16)
             logger.warning("%s: the %s wake failed: %r", opener, kind, error)
+
+
+def _asked_at(pr: int, question: Escalation, thread: Sequence[IssueComment]) -> datetime:
+    """When `question` came to stand on the PR: the time of its own comment, else of its record."""
+    key = outside_action_key("comment", f"pr-{pr}", question.request_id)
+    return min((comment.created_at for comment in thread if key in comment.body), default=question.opened_at)
+
+
+def _first_asked(pr: int, questions: Sequence[Escalation], thread: Sequence[IssueComment]) -> datetime:
+    """The first moment one of `questions` stood in its record or on the PR.
+
+    A retry writes a record that is younger than the comment the User answered, so the older time counts.
+    """
+    return min(min(question.opened_at, _asked_at(pr, question, thread)) for question in questions)
 
 
 def _without_updated_at(document: dict[str, Any]) -> dict[str, Any]:

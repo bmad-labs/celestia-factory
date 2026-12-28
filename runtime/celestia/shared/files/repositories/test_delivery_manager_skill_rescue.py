@@ -39,7 +39,7 @@ def _prose(text: str) -> str:
         "the `question` you need answered",
         "the `story_id`",
         "and the `pr`",
-        "code quoted inline",
+        "`details` with the code quoted",
         "at least two options",
         "your recommendation",
         "This piece of work waits. Other work goes on.",

@@ -10,7 +10,7 @@ from celestia.utils.factory_error import FactoryError
 
 @dataclass(frozen=True)
 class ReplyHelpRequest:
-    """`agent.help-request.reply`: an answer, or "working on it, N min" (FR-34)."""
+    """`agent.help-request.reply`: an answer, "working on it, N min", or "I cannot help" (FR-34)."""
 
     agent_id: str
     request_id: str

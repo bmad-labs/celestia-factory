@@ -90,3 +90,45 @@ def test_should_place_the_lab_section_after_the_holdout_section(role):
 
     # Assert
     assert order == (order[0], order[0] + 1)
+
+
+@pytest.mark.parametrize("role", (*SHARED, *LAB))
+def test_should_tell_the_agent_to_read_the_file_when_a_file_holds_the_answer(role):
+    # Arrange
+    expected = [
+        "Look it up first: the Blueprint, the plan, the Stories, the User Priorities, the Wikis",
+        "You may read each document in the repo, except the hidden checks",
+        "never ask an Agent for something that a file says: read the file",
+    ]
+
+    # Act
+    text = _prose(section("## Ask for help", _skill(role)))
+
+    # Assert
+    assert [wording for wording in expected if wording not in text] == []
+
+
+def test_should_name_the_command_that_reads_the_plan_entry_when_the_dev_checks_the_touches():
+    # Arrange
+    expected = 'Read that entry yourself: `git show "HEAD:$CELESTIA_IMPLEMENTATION_ARTIFACTS/$CELESTIA_FILE_FACTORY_PLAN"`'
+
+    # Act
+    text = _prose(section("## Before you code", _skill("dev")))
+
+    # Assert
+    assert expected in text
+
+
+@pytest.mark.parametrize("role", (*SHARED, *LAB))
+def test_should_name_the_reply_that_moves_a_request_up_when_an_agent_cannot_help(role):
+    # Arrange
+    expected = [
+        "When you cannot help, use `--reply cannot-help`",
+        'Never write "I cannot help" as an `answer`, because an answer closes the request.',
+    ]
+
+    # Act
+    text = _prose(section("## Ask for help", _skill(role)))
+
+    # Assert
+    assert [wording for wording in expected if wording not in text] == []

@@ -62,7 +62,8 @@ _GLOB_CHARS = frozenset("*?[")
 class RiskFlag:
     """One reason a PR is Silver: the flag's name, the path a reader opens, and the package it names.
 
-    `subject` is the package and version an unplanned dependency adds (`ruff 0.17.3`); `licence` is the
+    `subject` is the package and version an unplanned dependency adds (`ruff 0.17.3`), or the package
+    and both versions of a major upgrade; `licence` is the
     licence the lock file names for it, or None when no manifest here holds one. The record keeps
     `{flag, path}`; the subject and the licence live in memory for the Silver text.
     """
@@ -117,7 +118,7 @@ def dependency_flags(
                     )
                 continue
             if _first_number(version) > _first_number(base[name]):
-                found.append(RiskFlag(MAJOR_UPGRADE, path))
+                found.append(RiskFlag(MAJOR_UPGRADE, path, f"{name} {base[name]} → {version}"))
     return tuple(found)
 
 

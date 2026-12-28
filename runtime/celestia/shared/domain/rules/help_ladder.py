@@ -27,6 +27,7 @@ ANSWER = "answer"
 WAIT = "wait"
 TIMEOUT = "timeout"
 WAIT_EXPIRED = "wait-expired"
+# A reply that says so, and the reason of the move it causes.
 CANNOT_HELP = "cannot-help"
 # The four Agents the DM may route a `higher` step to (FR-34): scope, design, review meaning, how it works.
 ROUTING_AGENTS = ("po", "architect", "review-lead", "operations-director")
@@ -57,10 +58,14 @@ def next_step(step: HelpStep) -> HelpStep:
     return NEXT_STEP[step]
 
 
-def helpers_for(step: HelpStep, requester: str, lab_members: Sequence[str] = ()) -> tuple[str, ...]:
-    """The Agents asked at one step: the Lab's `general` Channel, or the Delivery Manager."""
+def helpers_for(step: HelpStep, requester: str) -> tuple[str, ...]:
+    """The Agents asked at one step: the Lab's other Agent, or the Delivery Manager.
+
+    The Delivery Manager is a member of the Lab's `general` Channel too, but it is asked at the next step only.
+    """
     if step is HelpStep.LAB:
-        return tuple(member for member in lab_members if member != requester)
+        partner = lab_partner(requester)
+        return (partner,) if partner is not None else ()
     return STEP_HELPERS[step]
 
 
@@ -163,14 +168,8 @@ def reply_item(
     return Record.create(helper, ITEM, f"{helper}:help-reply-item:{reply_id}", fields, now)
 
 
-def lab_general_channel(agent_id: str) -> str | None:
-    """The `general` Channel of a Lab Agent's Lab (`lab-1-general`), or None for a shared Agent."""
-    lab = lab_of(agent_id)
-    return f"{lab}-general" if lab is not None else None
-
-
 def lab_partner(agent_id: str) -> str | None:
-    """The Lab's other Agent, for a Lab whose `general` Channel has no header yet."""
+    """The Lab's other Agent, or None for a shared Agent."""
     lab = lab_of(agent_id)
     if lab is None:
         return None

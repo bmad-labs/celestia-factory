@@ -1,8 +1,9 @@
 """FR-33, FR-12: the words of an approval question, so the User can judge the pull request in 30 seconds.
 
 A Silver grade asks the User unless `silver_approver` is `factory`, and a Gold grade when `gold_approver` is
-`user`; the ask says why, names every risk with the path a reader opens, and each path's
-changed lines quoted once from the graded diff. It does not name the grade, which the PR shows as a label.
+`user`. The User reads no source code, so the ask first shows what the PR changes and why, in the words of the
+Review Lead, then why the Factory asks. The risks with their paths and the changed lines, quoted once each from
+the graded diff, stand in a closed block. It does not name the grade, which the PR shows as a label.
 """
 
 from collections.abc import Mapping, Sequence
@@ -17,7 +18,8 @@ from celestia.shared.domain.rules.risk_flags import (
     WEAKENED_TEST,
     RiskFlag,
 )
-from celestia.shared.domain.rules.user_message import sentence_start
+from celestia.shared.domain.rules.user_message import before_after, one_line, sentence_start, table
+from celestia.shared.domain.types.change_explanation import ChangeExplanation
 
 # A quote long enough to judge a flag and short enough to read on a phone. The character bounds keep one
 # minified line from filling the Escalation context (`text` caps at 20 000).
@@ -56,6 +58,12 @@ FLAG_WORDS = {
     WEAKENED_TEST: "a test checks less than before",
     UNPLANNED_DEPENDENCY: "a new package that the plan does not name",
 }
+# The same for the open part of the question, which names no file.
+ASK_WORDS = {
+    ALWAYS_REVIEW: "You asked to see every change of some files, and this pull request changes such files",
+    BREAKING_SCHEMA: "The reviewer left an open remark: the change of the stored data can break old data",
+    BREAKING_API: "The reviewer left an open remark: the change can break other code that uses this part",
+}
 # One next step per flag: FR-17's recommendation, tied to the code the User is looking at (J24).
 RECOMMENDATIONS = {
     ALWAYS_REVIEW: "Read the changed lines before you approve.",
@@ -65,18 +73,25 @@ RECOMMENDATIONS = {
     LOOSENED_QUALITY: "Read why the quality check was loosened before you approve.",
     WEAKENED_TEST: "Read the test that lost cases before you approve.",
 }
-ESCALATION_HEADING = (
-    "All automatic checks passed and the reviewer approved the code, but the change touches something that only "
-    "you can approve.\n\nThese are the changes to look at, with the code and what to check:"
+NO_EXPLANATION = (
+    "The reviewer wrote no summary of this change. The top of this pull request says what it does."
 )
+ASK_REASONS = (
+    "**Why the Factory asks you**\n\nAll automatic checks passed and the reviewer approved the code. "
+    "But the change touches something that only you can approve:"
+)
+CODE_OPEN = "<details>\n<summary>For a person who reads code: the files and the changed lines</summary>"
+CODE_CLOSE = "</details>"
+# A lock file can name dozens of packages; the closed block lists each one.
+NAMED_PACKAGES = 10
 
 NO_RISK_CONTEXT = (
     "All automatic checks passed, the reviewer approved the code, and nothing in it needs a special look. Your "
     "settings say that you approve such a change before the merge."
 )
 RECOMMENDATION = (
-    "The automatic checks passed and the reviewer approved the code. Send reply 1 if you want each change above, "
-    "and reply 2 if one of them is wrong."
+    "The automatic checks passed and the reviewer approved the code. Send reply 1 if you want this change, "
+    "and reply 2 if something in it is wrong."
 )
 NO_RISK_RECOMMENDATION = (
     "The automatic checks passed and the reviewer approved the code. Send reply 1 if you want this change, "
@@ -159,16 +174,62 @@ def _groups(flags: Sequence[RiskFlag]) -> list[list[tuple[int, RiskFlag]]]:
     return numbered
 
 
-def escalation_context(flags: Sequence[RiskFlag], quotes: Mapping[str, str]) -> str:
-    """The Escalation's context: one block per path, one next step per distinct recommendation (FR-33, J24).
+def explained(explanation: ChangeExplanation | None) -> str:
+    """What the PR changes and why, as one sentence, a picture and a table; no file name and no code."""
+    if explanation is None:
+        return NO_EXPLANATION
+    parts = [
+        f"**{one_line(explanation.headline)}**",
+        before_after(explanation.before, explanation.after),
+        table(("What changes", "Why"), explanation.changes),
+    ]
+    if explanation.watch_out:
+        parts.append(f"**Watch out:** {one_line(explanation.watch_out)}")
+    return "\n\n".join(parts)
 
-    A block holds its path's numbered flags, its code once, then each distinct recommendation under the
-    numbers it covers. The recommendation sits after the code, because a generic sentence at the end is
-    what J24 found unusable. A Gold grade has no flag, so its context says that nothing needs a special look.
+
+def ask_reasons(flags: Sequence[RiskFlag]) -> str:
+    """Why the PR waits for the User: one line per kind of risk, however many files it touches."""
+    kinds: dict[str, list[RiskFlag]] = {}
+    for flag in flags:
+        kinds.setdefault(flag.flag, []).append(flag)
+    return "\n".join([ASK_REASONS, "", *(_reason(kind, found) for kind, found in kinds.items())])
+
+
+def _reason(kind: str, flags: Sequence[RiskFlag]) -> str:
+    files = len({flag.path for flag in flags if flag.path})
+    counted = f"{files} file" if files == 1 else f"{files} files"
+    packages = list(
+        dict.fromkeys(
+            f"`{flag.subject}` (licence: {flag.licence})" if flag.licence else f"`{flag.subject}`"
+            for flag in flags
+            if flag.subject
+        )
+    )
+    named = ", ".join(packages[:NAMED_PACKAGES])
+    more = f" and {len(packages) - NAMED_PACKAGES} more" if len(packages) > NAMED_PACKAGES else ""
+    if kind == MAJOR_UPGRADE and packages:
+        return f"- A package moves to a new major version, which can break the product: {named}{more}."
+    if kind == UNPLANNED_DEPENDENCY and packages:
+        return (
+            f"- It adds packages that the plan does not name: {named}{more}. Approve only if you want them."
+        )
+    words = ASK_WORDS.get(kind) or sentence_start(FLAG_WORDS.get(kind, "the change needs a human look"))
+    return f"- {words} ({counted})." if files else f"- {words}."
+
+
+def escalation_context(
+    flags: Sequence[RiskFlag], quotes: Mapping[str, str], explanation: ChangeExplanation | None = None
+) -> str:
+    """The Escalation's context: what changes, why the User is asked, then the code in a closed block (FR-33).
+
+    The closed block holds one part per path: its numbered flags, its code once, then each distinct
+    recommendation under the numbers it covers. A Gold grade has no flag, so its context says that nothing
+    needs a special look.
     """
     if not flags:
-        return NO_RISK_CONTEXT
-    lines = [ESCALATION_HEADING]
+        return f"{explained(explanation)}\n\n{NO_RISK_CONTEXT}"
+    lines = [explained(explanation), ask_reasons(flags), CODE_OPEN]
     kept: list[str] = []
     kept_flags = 0
     for index, group in enumerate(_groups(flags)):
@@ -182,7 +243,7 @@ def escalation_context(flags: Sequence[RiskFlag], quotes: Mapping[str, str]) -> 
             if kept_flags:
                 kept.append(block)
             break
-    return "\n\n".join([*lines, *kept, _omitted(len(flags) - kept_flags)]).rstrip()
+    return _joined(lines, kept, len(flags) - kept_flags)
 
 
 def _group_block(
@@ -200,8 +261,12 @@ def _group_block(
 
 def _fits(lines: list[str], kept: list[str], block: str, omitted: int) -> bool:
     """Whether one more block, the blocks already kept and the marker stay inside `CONTEXT_CHARS`."""
-    candidate = "\n\n".join([*lines, *kept, block, _omitted(omitted)]).rstrip()
-    return len(candidate) <= CONTEXT_CHARS
+    return len(_joined(lines, [*kept, block], omitted)) <= CONTEXT_CHARS
+
+
+def _joined(lines: Sequence[str], kept: Sequence[str], omitted: int) -> str:
+    """The whole context: the parts, the count of the flags left out, and the end of the closed block."""
+    return "\n\n".join(part for part in (*lines, *kept, _omitted(omitted), CODE_CLOSE) if part)
 
 
 def _prefix_that_fits(

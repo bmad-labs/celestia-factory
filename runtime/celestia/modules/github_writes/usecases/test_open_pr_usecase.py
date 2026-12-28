@@ -1294,3 +1294,27 @@ def test_should_refuse_cf101_before_any_github_call_when_a_pr_text_mentions_the_
         act()
     assert raised.value.error_code is ErrorCode.INPUT_INVALID
     assert (github.lookups, github.pulled) == ([], [])
+
+
+def test_should_label_the_pr_with_its_category_when_it_opens(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _target(tmp_path, github)
+
+    # Act
+    target.execute(_request(PO))
+
+    # Assert
+    assert github.categories == [(42, "Plan")]
+
+
+def test_should_answer_the_open_pr_when_the_category_is_refused(tmp_path):
+    # Arrange
+    github = FakeGitHub(label_error=FactoryError(ErrorCode.GITHUB_REJECTED, "HTTP 403"))
+    target = _target(tmp_path, github)
+
+    # Act
+    result = target.execute(_request(PO))
+
+    # Assert
+    assert (result.pr, github.categories) == (42, [(42, "Plan")])

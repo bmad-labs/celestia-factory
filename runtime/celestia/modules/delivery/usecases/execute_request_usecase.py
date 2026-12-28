@@ -136,6 +136,7 @@ from celestia.shared.domain.rules.quality_contract import CONTRACT_PATH, contrac
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.retro_pr_only import retro_pr_only, retro_unit
 from celestia.shared.domain.rules.review_packet import COMPLETED
+from celestia.shared.domain.rules.review_verdict import verdict_path
 from celestia.shared.domain.rules.risk_flags import (
     MANIFEST_NAMES,
     RiskFlag,
@@ -163,6 +164,7 @@ from celestia.shared.domain.rules.silver_review import STEPS as SILVER_STEPS
 from celestia.shared.domain.rules.staging_move import staging_move_offender
 from celestia.shared.domain.rules.story_spec import spec_paths, spec_status
 from celestia.shared.domain.rules.story_worktree import branch_is_ours, story_worktree
+from celestia.shared.domain.types.change_explanation import ChangeExplanation
 from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import PullRequestState
 from celestia.shared.domain.types.main_branch import MainBranch
@@ -716,7 +718,7 @@ class ExecuteRequestUseCase:
                     if setup
                     else f"May the Factory merge pull request #{request.pr}?"
                 ),
-                context=escalation_context(flags, quotes),
+                context=escalation_context(flags, quotes, self._explanation(request.pr, request.sha)),
                 options=SETUP_OPTIONS if setup else SILVER_OPTIONS,
                 recommendation=RECOMMENDATION if flags else NO_RISK_RECOMMENDATION,
                 default="The pull request waits, and nothing is merged.",
@@ -732,6 +734,12 @@ class ExecuteRequestUseCase:
             )
         )
         self._close_superseded(earlier, short, now)
+
+    def _explanation(self, pr: int, sha: str) -> ChangeExplanation | None:
+        """The Review Lead's words about this change; None for a verdict that an older release wrote."""
+        document = self._snapshots.read(verdict_path(pr, sha)) or {}
+        words = document.get("explanation")
+        return ChangeExplanation.from_document(words) if words is not None else None
 
     def _silver_work(self, request: ExecuteRequestRequest, setup: bool) -> str:
         """What the pull request is for: the Story's title when the plan reads, else general words."""

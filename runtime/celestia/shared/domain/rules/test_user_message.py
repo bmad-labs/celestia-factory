@@ -6,6 +6,7 @@ import pytest
 
 from celestia.shared.domain.rules.user_message import (
     QUOTE_LIMIT,
+    before_after,
     closed_fence,
     local_time,
     mention_problem,
@@ -306,3 +307,19 @@ def test_should_accept_the_text_when_github_notifies_no_user(text):
 
     # Assert
     assert problem is None
+
+
+def test_should_draw_the_old_steps_above_the_new_ones_when_a_change_is_shown():
+    # Arrange
+    target = before_after
+
+    # Act
+    drawing = target(("One question", 'It says: "none"'), ("Two questions",))
+
+    # Assert
+    assert drawing.startswith("```mermaid\nflowchart TB\n")
+    assert drawing.index('subgraph before["Before"]') < drawing.index('subgraph after["After this change"]')
+    assert "before1 --> before2" in drawing
+    assert 'before2["It says#58; #34;none#34;"]' in drawing
+    assert "after1 -->" not in drawing
+    assert drawing.endswith("```")

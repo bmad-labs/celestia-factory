@@ -87,7 +87,14 @@ class FakeGitHub:
         self.opened = []
         self.checks = []
         self.merges = []
+        self.categories = []
+        self.label_error = None
         self._events = events
+
+    def add_category_label(self, number, category):
+        self.categories.append((number, category))
+        if self.label_error is not None:
+            raise self.label_error
 
     def find_pr(self, branch):
         return self.open_prs.get(branch)
@@ -321,6 +328,7 @@ def test_should_publish_the_pages_again_on_the_open_pr_when_a_cut_publish_was_le
 
     # Assert
     assert github.opened == []
+    assert github.categories == [(7, "Memory Update")]
     assert [call[1] for call in _pushed(git)] == [wiki_branch(DAY)]
     assert [check[2] for check in github.checks] == [wiki_key(DAY, HEAD)]
     assert github.merges == [(7, HEAD, f"wiki: publish {DAY}")]
@@ -703,3 +711,18 @@ def test_should_launch_the_dev_when_a_sent_back_story_is_reclaimed_after_a_refus
 
 def _pushed(git):
     return [call for call in git.calls if call[0] == "push"]
+
+
+@pytest.mark.parametrize("refused", [None, FactoryError(ErrorCode.GITHUB_REJECTED, "HTTP 403")])
+def test_should_label_the_publish_and_merge_it_when_the_label_is_set_or_refused(tmp_path, refused):
+    # Arrange
+    github = FakeGitHub()
+    github.label_error = refused
+    target, _, _ = _target(tmp_path, {"index.md": "# Index\n"}, github=github, changed=[f"{PREFIX}index.md"])
+
+    # Act
+    _run(target)
+
+    # Assert
+    assert github.categories == [(7, "Memory Update")]
+    assert github.merges == [(7, HEAD, f"wiki: publish {DAY}")]

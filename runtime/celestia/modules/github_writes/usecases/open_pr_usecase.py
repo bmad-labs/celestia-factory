@@ -21,6 +21,7 @@ from celestia.shared.domain.rules.board import BOARD, board_owner_of, story_issu
 from celestia.shared.domain.rules.github_writes import (
     body_for,
     display_name_of,
+    label_category,
     may_open_kind,
     outside_action_key,
     pr_base,
@@ -146,6 +147,7 @@ class OpenPrUseCase:
         )
         if request.story_id is not None:
             self._record_pr(worktree, pr.number)
+        label_category(self._github, pr.number, request.branch)
         return PullRequestPresenter(pr.number, pr.url, base)
 
     def _assignee(self, request: OpenPullRequestRequest) -> str | None:

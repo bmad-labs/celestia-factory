@@ -37,6 +37,7 @@ from celestia.shared.domain.rules.health_digest import (
     OPERATIONS_DIRECTOR,
     ChildProcess,
     Problem,
+    already_told,
     blocked_sessions,
     dedupe,
     dependency_changed,
@@ -48,6 +49,7 @@ from celestia.shared.domain.rules.health_digest import (
     hung_sessions,
     last_digest,
     last_scheduled_digest,
+    may_stay_quiet,
     new_problems,
     problems_in,
     recorded_problems,
@@ -87,7 +89,8 @@ class RunHealthDigestUseCase:
     hears of the fault and the digest still lands. A problem that the previous digest named rides its
     unacked item, which the tick rings again, so only a new problem writes an item and a wake. Once that
     item is acked, a problem that still stands writes its next item at the next scheduled digest;
-    so does one that healed and came back in between.
+    so does one that healed and came back in between. A problem of a quiet kind waits after the ack until
+    its detail changes or a reminder is due.
     """
 
     def __init__(
@@ -153,8 +156,20 @@ class RunHealthDigestUseCase:
             problems,
             now,
             scheduled=True,
-            new=_fresh(previous, problems, held),
+            new=self._not_told(_fresh(previous, problems, held), digests),
             operations_reachable=operations_reachable,
+        )
+
+    def _not_told(self, problems: tuple[Problem, ...], digests: Sequence[Record]) -> tuple[Problem, ...]:
+        """`problems` without each quiet one the Delivery Manager was told as it stands now.
+
+        An inbox that does not read keeps nothing quiet.
+        """
+        items, _ = self._read(inbox_log(DELIVERY_MANAGER))
+        return tuple(
+            problem
+            for problem in problems
+            if not (may_stay_quiet(problem) and already_told(problem, digests, items, self._clock))
         )
 
     def _health_read(self) -> tuple[list | None, Problem | None]:

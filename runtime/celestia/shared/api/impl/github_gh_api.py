@@ -57,6 +57,14 @@ ACTIONS_APP = "github-actions"
 # `gh label create --force` without a color picks a new random one on each call.
 GRADE_LABEL_COLORS = {GOLD: "D4AF37", SILVER: "C0C0C0", BRONZE: "CD7F32"}
 MANUAL_LABEL_COLOR = "1D76DB"
+CATEGORY_LABEL_COLORS = {
+    "Factory Enhancement": "5319E7",
+    "Plan": "0E8A16",
+    "Memory Update": "BFD4F2",
+    "Implement": "D93F0B",
+    "Design": "D4C5F9",
+    "Retrospective": "FBCA04",
+}
 
 _COMMENT_FIELDS = "fullDatabaseId url createdAt body author{login __typename}"
 _PULL_QUERY = (
@@ -211,11 +219,15 @@ class GitHubGhApi:
                 arguments += ["--remove-label", name]
         self._call(arguments, None, write=True)
 
+    def add_category_label(self, number: int, category: str) -> None:
+        self._add_label(number, category, CATEGORY_LABEL_COLORS[category])
+
     def add_manual_label(self, number: int) -> None:
-        self._call(
-            ["label", "create", MANUAL_LABEL, "--color", MANUAL_LABEL_COLOR, "--force"], None, write=True
-        )
-        self._call(["pr", "edit", str(number), "--add-label", MANUAL_LABEL], None, write=True)
+        self._add_label(number, MANUAL_LABEL, MANUAL_LABEL_COLOR)
+
+    def _add_label(self, number: int, name: str, color: str) -> None:
+        self._call(["label", "create", name, "--color", color, "--force"], None, write=True)
+        self._call(["pr", "edit", str(number), "--add-label", name], None, write=True)
 
     def find_issue(self, key: str) -> Issue | None:
         slug = self._token.identity().slug

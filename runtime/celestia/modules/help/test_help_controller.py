@@ -46,7 +46,7 @@ def _controller(records, github=None, sessions=None):
     github = github or FakeGitHub()
     return HelpController(
         OpenHelpUseCase(records, bus, lambda: NOW),
-        ReplyHelpUseCase(records, bus, lambda: NOW),
+        ReplyHelpUseCase(records, bus, lambda: None, lambda: NOW),
         MoveHelpUpUseCase(records, bus, lambda: NOW),
         OpenEscalationUseCase(github, records, sessions or FakeSessions(), FakeConfig(), REPO, lambda: NOW),
         CloseEscalationUseCase(github, records, REPO, lambda: NOW),

@@ -168,6 +168,7 @@ class FakeGitHub:
     closed: list[int] = field(default_factory=list)
     label_error: FactoryError | None = None
     manual_labels: list[int] = field(default_factory=list)
+    categories: list[tuple[int, str]] = field(default_factory=list)
     assigned: list[tuple[int, str]] = field(default_factory=list)
     unassigned: list[tuple[int, str]] = field(default_factory=list)
     unassign_error: FactoryError | None = None
@@ -239,6 +240,11 @@ class FakeGitHub:
 
     def bot_login(self) -> str:
         return "celestia-factory[bot]"
+
+    def add_category_label(self, number: int, category: str) -> None:
+        self.categories.append((number, category))
+        if self.label_error is not None:
+            raise self.label_error
 
     def add_manual_label(self, number: int) -> None:
         self.manual_labels.append(number)

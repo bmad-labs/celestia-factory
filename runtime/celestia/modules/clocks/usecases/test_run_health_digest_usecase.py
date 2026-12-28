@@ -1753,3 +1753,53 @@ def test_should_skip_the_operations_director_item_on_a_read_fault_and_resume_it(
     # Assert
     [od_item] = records.records(inbox_log("operations-director"))
     assert key in od_item.fields["summary"]
+
+
+@pytest.mark.parametrize(
+    ("subject", "awake_minutes", "rings"),
+    [("battery", 20, False), ("battery", 121, True), ("sync:main-staging", 20, True)],
+    ids=["quiet", "reminder", "other-kind"],
+)
+def test_should_ring_an_acked_problem_again_only_when_it_is_not_quiet_or_a_reminder_is_due(
+    subject, awake_minutes, rings
+):
+    # Arrange
+    entry = {"check": "health-problem", "subject": subject, "detail": "It stands."}
+    previous = _digest(problems=[entry])
+    item = Record.create(
+        "runner",
+        "inbox.item",
+        "runner:health-item:earlier",
+        {
+            "to": DELIVERY_MANAGER,
+            "item": "health",
+            "ref": previous.id,
+            "summary": f"Health digest found health-problem {subject}",
+        },
+        NOW - timedelta(minutes=20),
+    )
+    acked = Record.create(
+        DELIVERY_MANAGER,
+        "inbox.acked",
+        "delivery-manager:ack:earlier",
+        {"items": [item.id]},
+        NOW - timedelta(minutes=10),
+    )
+    records, _, bus, target = _case(
+        seeded={
+            "health.jsonl": [previous],
+            inbox_log(DELIVERY_MANAGER): [item, acked],
+            RUN_LOG: [],
+        },
+        awake=timedelta(minutes=awake_minutes),
+        health=FakeHealthProblems([HealthProblem(subject, "It stands.", NOW - timedelta(hours=3))]),
+    )
+
+    # Act
+    target.execute(RunHealthDigestRequest())
+
+    # Assert
+    [saved] = [record for path, record in records.appended if path == "health.jsonl"]
+    written = [record for path, record in records.appended if path == inbox_log(DELIVERY_MANAGER)]
+    assert [problem["subject"] for problem in saved.fields["problems"]] == [subject]
+    assert (len(written), len(bus.commands)) == ((1, 1) if rings else (0, 0))

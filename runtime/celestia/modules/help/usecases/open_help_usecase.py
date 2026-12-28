@@ -8,18 +8,14 @@ from celestia.modules.sessions.commands.wake_agent_command import WakeAgentComma
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.repositories.record_repository import RecordRepository
-from celestia.shared.domain.rules.channel import members_of
 from celestia.shared.domain.rules.help_ladder import (
     HELP_LOG,
     helpers_for,
-    lab_general_channel,
-    lab_partner,
     open_record,
     start_step,
     step_item,
 )
 from celestia.shared.domain.rules.inbox import inbox_log, summary
-from celestia.shared.domain.rules.record_files import channel_file
 
 logger = logging.getLogger(__name__)
 
@@ -43,10 +39,7 @@ class OpenHelpUseCase:
 
     def execute(self, request: OpenHelpRequest) -> HelpOpenedPresenter:
         step = start_step(request.agent_id)
-        helpers = helpers_for(step, request.agent_id, self._lab_members(request.agent_id))
-        if not helpers:
-            # A Lab Channel that names no other Agent yet, or none at all: the Lab's other Agent asks.
-            helpers = _partner(request.agent_id)
+        helpers = helpers_for(step, request.agent_id)
         opened = self._records.append(
             HELP_LOG,
             open_record(request.agent_id, step, helpers, request.fields(), self._now(), request.request_id),
@@ -55,13 +48,6 @@ class OpenHelpUseCase:
         for helper in newcomers:
             self._wake(helper)
         return HelpOpenedPresenter(opened.id, str(step), helpers)
-
-    def _lab_members(self, agent_id: str) -> tuple[str, ...]:
-        """The members of the Lab's `general` Channel; empty for a shared Agent or no Channel yet."""
-        channel = lab_general_channel(agent_id)
-        if channel is None:
-            return ()
-        return members_of(self._records.records(channel_file(channel)))
 
     def _append_item(self, requester: str, opened: Record, helper: str) -> bool:
         """Write the helper's item; True when this call wrote it, so a retry rings nobody twice."""
@@ -77,8 +63,3 @@ class OpenHelpUseCase:
             self._bus.execute(WakeAgentCommand(helper, "help"))
         except Exception as error:  # noqa: BLE001 -- the item is written; the tick rings again (D16)
             logger.warning("%s: the Help Request wake failed: %r", helper, error)
-
-
-def _partner(agent_id: str) -> tuple[str, ...]:
-    partner = lab_partner(agent_id)
-    return (partner,) if partner is not None else ()

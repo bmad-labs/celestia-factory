@@ -230,6 +230,79 @@
       "type": "string",
       "pattern": "^CF[0-9]{3}$",
       "description": "Factory code (01-project-structure/error-codes.md)"
+    },
+    "changeExplanation": {
+      "type": "object",
+      "description": "What one PR changes, in words a reader needs no source code for. The runner draws `before` and `after` as a picture and `changes` as a table",
+      "required": [
+        "headline",
+        "before",
+        "after",
+        "changes"
+      ],
+      "properties": {
+        "headline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "One sentence: what is different for the person who uses the product"
+        },
+        "before": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": "What happened before this PR, one short step per entry"
+        },
+        "after": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": "What happens with this PR, one short step per entry"
+        },
+        "changes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "required": [
+              "what",
+              "why"
+            ],
+            "properties": {
+              "what": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "why": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              }
+            },
+            "additionalProperties": false
+          },
+          "description": "Each change with its reason, the most important first; one entry for all files of one change"
+        },
+        "watch_out": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "What no test proved, or what can go wrong; absent when there is nothing"
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

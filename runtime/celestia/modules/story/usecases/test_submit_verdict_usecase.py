@@ -72,6 +72,13 @@ LOCK_BODY = (
 )
 COUNT_BODY = "2. [should-fix] architecture §4.3: Keep the counter in the session store, not a new table."
 WHOLE_BODY = "2. [suggestion] Story 4-2 criterion 3: The PR title does not name the Story id."
+EXPLANATION = {
+    "headline": "A locked person can sign in again after 15 minutes.",
+    "before": ["5 wrong passwords", "It stays locked"],
+    "after": ["5 wrong passwords", "It opens after 15 minutes"],
+    "changes": [{"what": "The lock ends after 15 minutes", "why": "The old lock never ended"}],
+    "watch_out": "Tested with a simulated clock only.",
+}
 KEY = f"review.verdict:{STORY}:{PR}-{SHA[:12]}"
 
 
@@ -260,6 +267,8 @@ def _request(**changes) -> SubmitVerdictRequest:
         "findings": [LOCK, COUNT],
     }
     params.update(changes)
+    if params["verdict"] == "approve" and params.get("story_id") is not None:
+        params.setdefault("explanation", EXPLANATION)
     return SubmitVerdictRequest.from_params(params, REVIEW_LEAD)
 
 
@@ -1543,3 +1552,73 @@ def test_should_refuse_cf101_when_a_proposal_verdict_names_a_story_id(tmp_path):
     with pytest.raises(FactoryError, match="carries no Story id"):
         act()
     assert _nothing_posted(world)
+
+
+def test_should_keep_the_explanation_in_the_file_when_a_story_pr_is_approved(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    request = _request(verdict="approve", summary="Approve.", findings=[])
+
+    # Act
+    world.target.execute(request)
+    again = world.target.execute(request)
+
+    # Assert
+    document = world.snapshots.read(_file_path(request))
+    violation = JsonschemaValidator().first_violation(
+        document, bundled_schema("02-factory-records/P_VERDICT.schema.json")
+    )
+    assert (document["explanation"], violation) == (EXPLANATION, None)
+    assert (again.to_data()["review_url"], world.github.creates) == (REVIEW_URL, 1)
+
+
+@pytest.mark.parametrize(
+    ("explanation", "named"),
+    [
+        (None, "reads no source code"),
+        ({**EXPLANATION, "headline": "See @phanes"}, "mentions the User"),
+        ({**EXPLANATION, "before": ["``` starts"], "watch_out": "See @phanes"}, "mentions the User"),
+    ],
+)
+def test_should_refuse_the_approval_when_the_user_cannot_use_its_explanation(tmp_path, explanation, named):
+    # Arrange
+    world = _ready_world(tmp_path)
+    request = _request(verdict="approve", summary="Approve.", findings=[], explanation=explanation)
+
+    # Act
+    act = lambda: world.target.execute(request)
+
+    # Assert
+    with pytest.raises(FactoryError, match=named) as refused:
+        act()
+    assert refused.value.error_code is ErrorCode.INPUT_INVALID
+    assert _nothing_posted(world)
+
+
+def test_should_refuse_the_explanation_when_it_holds_a_raw_record_id():
+    # Arrange
+    words = {**EXPLANATION, "before": ["``` starts"], "watch_out": f"See {FIXED_ID}."}
+
+    # Act
+    act = lambda: _request(verdict="approve", summary="Approve.", findings=[], explanation=words)
+
+    # Assert
+    with pytest.raises(FactoryError, match="explanation: the text holds the record id"):
+        act()
+
+
+def test_should_refuse_a_reused_request_when_only_the_explanation_differs(tmp_path):
+    # Arrange
+    world = _ready_world(tmp_path)
+    world.target.execute(_request(verdict="approve", summary="Approve.", findings=[]))
+    other = _request(
+        verdict="approve", summary="Approve.", findings=[], explanation={**EXPLANATION, "headline": "Other."}
+    )
+
+    # Act
+    act = lambda: world.target.execute(other)
+
+    # Assert
+    with pytest.raises(FactoryError) as refused:
+        act()
+    assert refused.value.error_code is ErrorCode.REQUEST_ID_REUSED

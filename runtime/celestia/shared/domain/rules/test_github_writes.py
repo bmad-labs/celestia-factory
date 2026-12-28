@@ -15,10 +15,12 @@ from celestia.shared.domain.rules.github_writes import (
     agent_marker,
     ask_once,
     body_for,
+    category_label,
     comment_once,
     issue_or_pr_number,
     may_assign_user,
     may_open_kind,
+    needs_category_label,
     needs_manual_label,
     outside_action_key,
     own_branch,
@@ -582,3 +584,52 @@ def test_should_keep_waiting_only_for_an_approval_when_the_default_was_used(kind
 
     # Assert
     assert answer is waits
+
+
+@pytest.mark.parametrize(
+    ("branch", "expected"),
+    [
+        ("proposal/faster-watch", "Factory Enhancement"),
+        ("plan/epic-3", "Plan"),
+        ("wiki/publish-2026-12-28", "Memory Update"),
+        ("story/1-2-login", "Implement"),
+        ("setup/ci-workflow", "Implement"),
+        ("blueprint/fr-12", "Design"),
+        ("retro/epic-3", "Retrospective"),
+        ("feature/login", None),
+        ("plan", None),
+    ],
+)
+def test_should_name_what_a_pull_is_for_when_its_branch_names_a_factory_kind(branch, expected):
+    # Arrange
+    target = category_label
+
+    # Act
+    answer = target(branch)
+
+    # Assert
+    assert answer == expected
+
+
+@pytest.mark.parametrize(
+    ("branch", "labels", "by_factory", "expected"),
+    [
+        ("plan/epic-3", (), True, True),
+        ("story/1-2-login", ("silver",), True, True),
+        ("setup/ci-workflow", ("Manual",), True, True),
+        ("plan/epic-3", ("Plan",), True, False),
+        ("plan/epic-3", ("plan",), True, False),
+        ("story/1-2-login", ("Design",), True, False),
+        ("plan/epic-3", (), False, False),
+        ("feature/login", (), True, False),
+    ],
+)
+def test_should_ask_for_the_category_only_when_a_factory_pull_lacks_it(branch, labels, by_factory, expected):
+    # Arrange
+    target = needs_category_label
+
+    # Act
+    answer = target(OpenPull(51, branch, "staging", labels, by_factory))
+
+    # Assert
+    assert answer is expected

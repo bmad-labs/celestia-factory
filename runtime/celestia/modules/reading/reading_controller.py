@@ -28,7 +28,7 @@ class ReadingController:
         self._session_log = session_log
 
     def records_tail(self, caller: Caller, params: dict[str, Any]) -> Response:
-        presenter = self._tail.execute(TailRecordsRequest.from_params(params, caller))
+        presenter = self._tail.execute(TailRecordsRequest.from_params(params, caller), caller)
         return Response.ok(presenter.message, presenter.to_data())
 
     def records_search(self, caller: Caller, params: dict[str, Any]) -> Response:

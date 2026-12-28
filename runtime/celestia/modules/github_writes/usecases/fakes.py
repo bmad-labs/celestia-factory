@@ -44,6 +44,7 @@ class FakeGitHub(FakeQuestionThread):
     label_error: FactoryError | None = None
     comment_error: FactoryError | None = None
     created_labels: list[str] = field(default_factory=list)
+    categories: list[tuple[int, str]] = field(default_factory=list)
     lookups: list[tuple] = field(default_factory=list)
     pulled: list[NewPullRequest] = field(default_factory=list)
     closed: list[int] = field(default_factory=list)
@@ -56,6 +57,11 @@ class FakeGitHub(FakeQuestionThread):
         if self.label_error is not None:
             raise self.label_error
         self.created_labels.append(name)
+
+    def add_category_label(self, number: int, category: str) -> None:
+        self.categories.append((number, category))
+        if self.label_error is not None:
+            raise self.label_error
 
     def find_pr(self, branch: str) -> PullRequest | None:
         self.lookups.append(("pr", branch))

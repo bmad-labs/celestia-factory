@@ -65,6 +65,7 @@ USER_ONLY = (
     *(
         f".factory-runtime/celestia/{path}"
         for path in (
+            "apps/factory_exec.py",
             "apps/hook_app.py",
             "modules/guarding/**",
             "modules/control/**",

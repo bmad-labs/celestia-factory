@@ -22,7 +22,7 @@ Variant 1:
 | `escalation_kind` | string | Yes | Why the User is asked. Values: `decision`, `rescue`, `silver-review` |
 | `work` | string (text) | Yes | What the Factory was doing, from zero, in plain words. The User reads it first |
 | `question` | string | Yes | One plain question; on an issue it is also the title |
-| `context` | string (text) | Yes | The problem in plain words; quote the code inline (FR-20) |
+| `context` | string (text) | Yes | The problem in words that need no source code; quoted code goes in `details` (FR-20) |
 | `steps` | array of string | Yes | Short plain step labels in order. The runner draws the picture from them; send no Mermaid text |
 | `current_step` | integer | Yes | The number in `steps`, from 1, where the work is now |
 | `options` | array of string | Yes | The replies; the User may answer with the number of one |

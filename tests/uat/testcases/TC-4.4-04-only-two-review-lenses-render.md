@@ -74,7 +74,7 @@ awk '/^### On Complete/{done=1} done && /^## /{exit} done' \
 **And** they are `Edge Case Hunter` and `Verification Gap Reviewer` — verify: `grep -c '^#### Edge Case Hunter ' "$RUN_DIR/evidence/tc-4404-lenses.txt"` prints `1` and `grep -c '^#### Verification Gap Reviewer ' "$RUN_DIR/evidence/tc-4404-lenses.txt"` prints `1`  
 **And** neither blanked lens appears — verify: `grep -c 'Blind Hunter\|Intent Alignment Auditor' "$RUN_DIR/evidence/tc-4404-lenses.txt"` prints `0`  
 **And** the workflow names `epic context missing` once in the persistent facts and once in the completion step — verify: `grep -c 'epic context missing' "$RUN_DIR/evidence/tc-4404-fact-section.txt"` prints `1`, `grep -c 'epic context missing' "$RUN_DIR/evidence/tc-4404-complete-section.txt"` prints `1`, and `grep -c 'epic context missing' "$RUN_DIR/evidence/tc-4404-workflow.md"` prints `2`  
-**And** the second fact and the hand-off line render — verify: `grep -c 'Do not read it and do not edit it' "$RUN_DIR/evidence/tc-4404-workflow.md"` prints `1` and `grep -c 'FACTORY_RESULT status=' "$RUN_DIR/evidence/tc-4404-workflow.md"` prints `1`  
+**And** the second fact and the hand-off line render — verify: `grep -c 'Read only the entry of your own Story there' "$RUN_DIR/evidence/tc-4404-workflow.md"` prints `1` and `grep -c 'FACTORY_RESULT status=' "$RUN_DIR/evidence/tc-4404-workflow.md"` prints `1`  
 
 **Cleanup**:
 ```bash

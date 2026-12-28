@@ -6,14 +6,19 @@ later digest what is new.
 """
 
 import hashlib
+import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 
 from celestia.shared.domain.apis.clock_api import ClockApi
 from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
-from celestia.shared.domain.constants.timings import HEALTH_DIGEST_INTERVAL, HEALTH_STALL_WINDOW
+from celestia.shared.domain.constants.timings import (
+    HEALTH_DIGEST_INTERVAL,
+    HEALTH_REMINDER_INTERVAL,
+    HEALTH_STALL_WINDOW,
+)
 from celestia.shared.domain.entities.help_request import HelpRequest
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run
@@ -21,7 +26,7 @@ from celestia.shared.domain.entities.session import Session
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.enums.run_state import RunState
 from celestia.shared.domain.enums.session_status import SessionStatus
-from celestia.shared.domain.rules.inbox import ITEM, summary
+from celestia.shared.domain.rules.inbox import ITEM, SUMMARY_LIMIT, summary
 from celestia.shared.domain.rules.lesson_evidence import PASSING
 from celestia.shared.domain.rules.live_session import is_live, live_dev_session
 from celestia.shared.domain.rules.review_packet import newest_checks
@@ -55,6 +60,12 @@ DEV_AGENT = Role.DEV.value
 VALIDATOR_AGENT = Role.VALIDATOR.value
 BUILD_RESULT = "run.build-result"
 IN_REVIEW = "in-review"
+# The recorded problems that may stay quiet after the ack: no session is reported as stopped or missing.
+QUIET_SUBJECTS = ("battery", "blueprint:drift", "dm-recipient", "origin/staging")
+QUIET_SUBJECT_PREFIXES = ("timer:", "worktree-stale:")
+DIGEST_FOUND = "Health digest found "
+# A count that grows while one fault stands; the fault is the same one.
+_GROWING_COUNT = re.compile(r"\b\d+ (?=times in a row)")
 
 
 @dataclass(frozen=True)
@@ -385,6 +396,35 @@ def new_problems(
     return tuple(problem for problem in current if (problem.check, problem.subject) not in still_held)
 
 
+def may_stay_quiet(problem: Problem) -> bool:
+    """True for a recorded problem of a quiet kind; every other kind rings until it ends."""
+    return problem.check == HEALTH_PROBLEM and (
+        problem.subject in QUIET_SUBJECTS or problem.subject.startswith(QUIET_SUBJECT_PREFIXES)
+    )
+
+
+def already_told(
+    problem: Problem, digests: Sequence[Record], items: Iterable[Record], clock: ClockApi
+) -> bool:
+    """True when the last item that names `problem` still tells the Delivery Manager how it stands now.
+
+    An item points to a whole digest but names only the problems that were new, so the name counts. Since
+    that digest the problem must stand in every one with the same detail; a growing count is no change. The
+    item is too old after `HEALTH_REMINDER_INTERVAL` of awake time, and stays so until the next one.
+    """
+    naming = {item.fields.get("ref") for item in items if _names(item, problem)}
+    known = _without_count(problem)
+    for digest in reversed(digests):
+        if known not in map(_without_count, problems_in(digest)):
+            return False
+        if digest.id in naming:
+            moment = _moment(digest.time)
+            return moment is not None and (
+                clock.awake_since(moment).total_seconds < HEALTH_REMINDER_INTERVAL.total_seconds()
+            )
+    return False
+
+
 def last_digest(records: Iterable[Record]) -> Record | None:
     """The newest `health.digest` of `health.jsonl`: the record that decides what is new."""
     digests = [record for record in records if record.kind == HEALTH_DIGEST]
@@ -435,7 +475,7 @@ def digest_record(problems: Sequence[Problem], now: datetime, scheduled: bool = 
 
 def digest_item(problems: Sequence[Problem], digest: Record, now: datetime) -> Record:
     """One `health` item for the Delivery Manager: it names the digest and every problem that is new."""
-    text = "Health digest found " + "; ".join(f"{problem.check} {problem.subject}" for problem in problems)
+    text = DIGEST_FOUND + "; ".join(f"{problem.check} {problem.subject}" for problem in problems)
     fields = {"to": DELIVERY_MANAGER, "item": HEALTH_ITEM, "ref": digest.id, "summary": summary(text)}
     return Record.create(RUNNER, ITEM, f"{RUNNER}:health-item:{digest.id}", fields, now)
 
@@ -457,7 +497,7 @@ def digest_items(
     subjects = dict.fromkeys(problem.subject for problem in problems if problem.subject in operations)
     for subject in subjects:
         named = [problem for problem in problems if problem.subject == subject]
-        text = "Health digest found " + "; ".join(f"{problem.check} {problem.subject}" for problem in named)
+        text = DIGEST_FOUND + "; ".join(f"{problem.check} {problem.subject}" for problem in named)
         fields = {
             "to": OPERATIONS_DIRECTOR,
             "item": HEALTH_ITEM,
@@ -532,6 +572,22 @@ def _moment(text: str) -> datetime | None:
         return datetime.fromisoformat(text)
     except ValueError:
         return None
+
+
+def _names(item: Record, problem: Problem) -> bool:
+    """Whether the summary of a `health` item names `problem`; a name the limit cut does not count."""
+    text = str(item.fields.get("summary", ""))
+    if item.fields.get("item") != HEALTH_ITEM or not text.startswith(DIGEST_FOUND):
+        return False
+    names = text.removeprefix(DIGEST_FOUND).split("; ")
+    if len(text) >= SUMMARY_LIMIT:
+        names.pop()
+    return f"{problem.check} {problem.subject}" in names
+
+
+def _without_count(problem: Problem) -> Problem:
+    """`problem` with no failure count in its detail: the count grows in each loop of the same fault."""
+    return replace(problem, detail=_GROWING_COUNT.sub("", problem.detail))
 
 
 def _keys(problems: Iterable[dict[str, str]]) -> set[tuple[str | None, str | None]]:

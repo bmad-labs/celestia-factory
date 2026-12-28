@@ -854,8 +854,8 @@
     "schema": "P_HELP_REPLIED",
     "writer": "helper (`celestia help-request reply`)",
     "module": "help",
-    "when": "A helper answered, or said it needs N more minutes.",
-    "readers": "The requester (inbox); the runner's clock (a wait reply resets the step limit to N minutes).",
+    "when": "A helper answered, said it needs N more minutes, or said it cannot help.",
+    "readers": "The requester (inbox); the runner's clock (a wait reply resets the step limit to N minutes, a `cannot-help` reply moves the request up at once).",
     "requirements": "FR-34",
     "examples": [
       {
@@ -883,6 +883,19 @@
           "help_id": "0199a6f0-0101-7000-8000-000000000101",
           "reply": "answer",
           "text": "Use the validator's seed user; I asked the PO to add a fixture Story for epic-2."
+        }
+      },
+      {
+        "title": "Cannot help",
+        "message": {
+          "id": "0199a6f0-0016-7000-8000-000000000016",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "lab-1-validator",
+          "kind": "help.replied",
+          "request_id": "lab-1-validator:help-reply:0101-1",
+          "help_id": "0199a6f0-0101-7000-8000-000000000101",
+          "reply": "cannot-help",
+          "text": "I cannot create a user in the test data; the Delivery Manager must decide it."
         }
       }
     ],
@@ -1694,7 +1707,7 @@
     "writer": "Review Lead (`celestia review verdict`)",
     "module": "story",
     "when": "The reviewer finished one PR SHA (AD-21, D5).",
-    "readers": "The DM (inbox); the runner's grade.",
+    "readers": "The DM (inbox); the runner's grade and its approval question.",
     "requirements": "FR-9, FR-10, AD-21",
     "examples": [
       {
@@ -1728,6 +1741,46 @@
               "text": "Keep the counter in the session store, not a new table."
             }
           ]
+        }
+      },
+      {
+        "title": "Approve",
+        "message": {
+          "id": "0199a6f0-0026-7000-8000-000000000026",
+          "time": "2026-11-02T10:00:00Z",
+          "agent": "review-lead",
+          "kind": "review.verdict",
+          "request_id": "review-lead:verdict:42:9d2e",
+          "story_id": "1-2",
+          "pr": 42,
+          "sha": "9d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e",
+          "verdict": "approve",
+          "review_url": "https://github.com/tannt/shop/pull/42#pullrequestreview-1002",
+          "findings": [],
+          "explanation": {
+            "headline": "A person who types a wrong password five times can sign in again after 15 minutes.",
+            "before": [
+              "5 wrong passwords",
+              "The account is locked",
+              "It stays locked"
+            ],
+            "after": [
+              "5 wrong passwords",
+              "The account is locked",
+              "It opens after 15 minutes"
+            ],
+            "changes": [
+              {
+                "what": "The lock ends after 15 minutes",
+                "why": "The product rule asks for it, and the old lock never ended"
+              },
+              {
+                "what": "The count of wrong passwords starts again after a good sign-in",
+                "why": "Old mistakes must not lock a person who signed in correctly"
+              }
+            ],
+            "watch_out": "Tested with a simulated clock only."
+          }
         }
       }
     ],

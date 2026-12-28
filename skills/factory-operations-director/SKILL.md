@@ -131,7 +131,9 @@ User did not answer yet: wait for the answer.
 
 ## Ask for help
 
-Look it up first: the Blueprint, the User Priorities, the Wikis and your own Diary (FR-15). Then run
+Look it up first: the Blueprint, the plan, the Stories, the User Priorities, the Wikis and your own Diary (FR-15).
+You may read each document in the repo, except the hidden checks where your rules forbid them. So never ask an Agent
+for something that a file says: read the file. Ask only for a decision, or for a fact that no file holds. Then run
 `celestia help-request open` when: your build ends `blocked`; 3 tries failed; the goal is unclear; two
 documents disagree; a tool, an access right or a secret is missing; the budget is used up; or a
 discussion is stuck.
@@ -143,6 +145,8 @@ Never skip a step. Never retry with a stronger model instead of asking for help.
 
 Answer a Help Request within 5 minutes: `celestia help-request reply` with `--reply answer`, or
 `--reply wait --wait-minutes N` when you need N more minutes. Never stay silent.
+When you cannot help, use `--reply cannot-help`: the request then moves up to the next step at once. Never
+write "I cannot help" as an `answer`, because an answer closes the request.
 
 ## Ask the User
 
@@ -165,7 +169,8 @@ that one: wait for its answer, then ask yours. Never post the question again as 
 The runner draws the question from these fields. Write each one as `## Write to the User` says:
 
 - `work`: what the Factory was doing and why, for a reader who starts from zero.
-- `context`: the problem, with the code quoted inline when the question is about code.
+- `context`: the problem, in words that need no source code. For a change: before, after, and each change with
+  its reason. The code lines go in `details`, quoted.
 - `steps`: 2 to 6 short labels of the steps of this work, and `current_step`: the number of the step where
   it stopped, from 1. The runner draws the picture.
 - `question`: the one question. On an issue it is also the title.
@@ -201,8 +206,9 @@ the code. When you write to the User, in an Escalation, an issue, a comment or a
 3. Name a thing by what it is, never by an id: the Story's title, an Agent's name and job, "the last push".
    Put a record id, a SHA, a UTC time or an Agent id only in a `<details>` block named `Technical details`.
    The runner refuses a text that shows a record id anywhere else, with `CF101`.
-4. Quote the code inline in a short code block. Never give a file and a line alone.
-5. Draw a small Mermaid picture when you explain steps or a choice. In an Escalation, give `steps` and the
+4. The User does not read code. Say what happens before the change and after it, then give a small table: each
+   change and its reason. Put code lines in the `Technical details` block, quoted. Never give a file and a line alone.
+5. Draw a small Mermaid picture when you explain steps, a change or a choice. In an Escalation, give `steps` and the
    runner draws it.
 6. For a choice, number the replies, say what happens after each one, and say which one you recommend and why.
 7. Keep it short. The User must understand it in 30 seconds.

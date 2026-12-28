@@ -90,26 +90,29 @@ def test_should_name_the_manifest_when_a_dependency_is_new_at_the_head(path, bas
 
 
 @pytest.mark.parametrize(
-    ("path", "base", "head"),
+    ("path", "base", "head", "subject"),
     [
         (
             "package.json",
             '{"dependencies": {"left-pad": "^1.2.0"}}',
             '{"dependencies": {"left-pad": "^2.0.0"}}',
+            "left-pad ^1.2.0 → ^2.0.0",
         ),
         (
             "pyproject.toml",
             '[project]\ndependencies = ["requests==2.31.0"]\n',
             '[project]\ndependencies = ["requests==3.0.0"]\n',
+            "requests 2.31.0 → 3.0.0",
         ),
         (
             "go.mod",
             "module app\n\nrequire example.com/foo v1.2.0\n",
             "module app\n\nrequire example.com/foo v2.0.0\n",
+            "example.com/foo 1.2.0 → 2.0.0",
         ),
     ],
 )
-def test_should_name_the_manifest_when_a_dependency_crosses_a_major_version(path, base, head):
+def test_should_name_the_manifest_when_a_dependency_crosses_a_major_version(path, base, head, subject):
     # Arrange
     manifests = {path: (base, head)}
 
@@ -117,7 +120,7 @@ def test_should_name_the_manifest_when_a_dependency_crosses_a_major_version(path
     target = dependency_flags(manifests)
 
     # Assert
-    assert target == (RiskFlag(MAJOR_UPGRADE, path),)
+    assert target == (RiskFlag(MAJOR_UPGRADE, path, subject),)
 
 
 def test_should_raise_no_flag_when_a_dependency_moves_compatibly():
@@ -421,7 +424,7 @@ def test_should_still_flag_a_major_upgrade_when_the_package_is_planned():
     target = dependency_flags(manifests, ("httpx",))
 
     # Assert
-    assert target == (RiskFlag(MAJOR_UPGRADE, "package.json"),)
+    assert target == (RiskFlag(MAJOR_UPGRADE, "package.json", "httpx ^0.26.0 → ^1.0.0"),)
 
 
 def test_should_match_a_planned_package_case_insensitively():
