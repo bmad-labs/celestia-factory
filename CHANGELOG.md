@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/bmad-labs/celestia-factory/compare/v0.11.4...v0.12.0) (2026-12-28)
+
+
+### Features
+
+* label every pull request, explain a change in plain words, and ask for help one step at a time ([#53](https://github.com/bmad-labs/celestia-factory/issues/53)) ([8ebb130](https://github.com/bmad-labs/celestia-factory/commit/8ebb1301df5ebe079105c97e9cf4bbe07c6a1255))
+
 ## [0.11.4](https://github.com/bmad-labs/celestia-factory/compare/v0.11.3...v0.11.4) (2026-12-25)
 
 
