@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/bmad-labs/celestia-factory/compare/v0.13.0...v0.14.0) (2026-12-29)
+
+
+### Features
+
+* let the User turn the battery warning off ([#59](https://github.com/bmad-labs/celestia-factory/issues/59)) ([6e06600](https://github.com/bmad-labs/celestia-factory/commit/6e066005225dbb146402c1628dcfc3a057b72239))
+
 ## [0.13.0](https://github.com/bmad-labs/celestia-factory/compare/v0.12.1...v0.13.0) (2026-12-29)
 
 
