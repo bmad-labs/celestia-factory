@@ -16,6 +16,7 @@ key refuses the start with `CF604`; a wrong value, an unknown key or a missing P
 | `user_priorities_path` | path | — (required) | The User Priorities file every Agent reads (FR-28) |
 | `user_github_login` | string | — (required) | Assignee of Escalations and Release reports (FR-17) |
 | `open_iterm_on_start` | boolean | `true` | `celestia start` opens the iTerm2 view, one tab per Agent (D26) |
+| `warn_on_battery` | boolean | `true` | The runner warns the User once per battery period (AD-1). `false`: no warning, and an open one closes in the next loop. The Mac is held awake in both cases |
 | `factory_wiki_path` | path | `docs/wiki/` | Where the runner publishes the Factory Wiki on `staging` (D17, AD-4) |
 | `main_branch` | string | `main` | The product branch that plays the role of `main` in every AD: the runtime deploy, the `staging` sync, the Blueprint, Proposal and Setup PR base, and the head watch. The installer's `--main-branch` writes it into a new `factory.toml` and into `factory-quality.yml`. `CF608` refuses a name that is not a branch name, and a name that equals, holds or sits under a Factory branch (`staging`, `factory/state`, `HEAD`, `story`, `setup`, `plan`, `retro`, `blueprint`, `proposal`, `wiki`), compared case-folded |
 | `github_app_id` | integer | — (required) | The one Factory App in the MVP, acting as bot and gate (AD-14); post-MVP `bot_app_id` and `gate_app_id` |

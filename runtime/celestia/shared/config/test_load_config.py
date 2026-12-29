@@ -32,6 +32,7 @@ OPTIONAL_KEYS = [
     "factory_wiki_path",
     "main_branch",
     "open_iterm_on_start",
+    "warn_on_battery",
     "allow_main_merge",
     "allow_production_deploy",
 ]
@@ -181,6 +182,7 @@ def test_should_use_the_configuration_defaults_when_optional_keys_are_absent(nod
     assert config.factory.max_labs == 5
     assert config.factory.active_term_set == "teyvat"
     assert config.factory.open_iterm_on_start is True
+    assert config.factory.warn_on_battery is True
     assert config.factory.factory_wiki_path == "docs/wiki/"
     assert config.factory.always_review == ()
     assert config.factory.app_env_keys == ()

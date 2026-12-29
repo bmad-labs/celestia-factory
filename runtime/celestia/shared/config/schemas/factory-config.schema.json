@@ -84,6 +84,10 @@
     "open_browser": {
       "type": "boolean"
     },
+    "warn_on_battery": {
+      "type": "boolean",
+      "description": "default true; false: the runner gives no warning while the Mac runs on battery power (AD-1)"
+    },
     "director_merges_proposals": {
       "type": "boolean",
       "description": "default false; true lets the runner merge a Proposal or a design-only Blueprint Change that touches no User-only path (AD-9, AD-16)"

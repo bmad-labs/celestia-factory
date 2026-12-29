@@ -1,5 +1,7 @@
+from types import SimpleNamespace
+
 from celestia.modules.control.models.requests.watch_power_request import WatchPowerRequest
-from celestia.modules.control.usecases.fakes import FakeHealth, FakePower, FakeSnapshots
+from celestia.modules.control.usecases.fakes import FakeConfig, FakeHealth, FakePower, FakeSnapshots
 from celestia.modules.control.usecases.watch_power_usecase import (
     BATTERY_PROBLEM,
     WatchPowerUseCase,
@@ -11,8 +13,18 @@ PAUSED = {"paused": True, "holds": []}
 RUNNING = {"paused": False, "holds": []}
 
 
-def _target(snapshots, power=None, health=None):
-    return WatchPowerUseCase(power or FakePower(), snapshots, health or FakeHealth(), pid=lambda: 48211)
+def _settings(warn_on_battery):
+    return SimpleNamespace(factory=SimpleNamespace(warn_on_battery=warn_on_battery))
+
+
+def _target(snapshots, power=None, health=None, config=None):
+    return WatchPowerUseCase(
+        power or FakePower(),
+        snapshots,
+        health or FakeHealth(),
+        config or FakeConfig(_settings(True)),
+        pid=lambda: 48211,
+    )
 
 
 def test_should_hold_the_mac_awake_when_the_factory_runs():
@@ -140,3 +152,46 @@ def test_should_warn_nothing_when_the_power_source_does_not_read():
     # Assert
     assert health.added == []
     assert health.open == {}
+
+
+def test_should_hold_awake_and_warn_nothing_when_the_battery_warning_is_off():
+    # Arrange
+    power = FakePower(battery=True)
+    health = FakeHealth()
+    target = _target(FakeSnapshots(), power, health, FakeConfig(_settings(False)))
+
+    # Act
+    target.execute(WatchPowerRequest())
+
+    # Assert
+    assert health.added == []
+    assert power.held == [48211]
+
+
+def test_should_close_the_open_warning_when_the_user_turns_it_off_on_battery():
+    # Arrange
+    health = FakeHealth()
+    config = FakeConfig(_settings(True))
+    target = _target(FakeSnapshots(), FakePower(battery=True), health, config)
+    target.execute(WatchPowerRequest())
+    config.config = _settings(False)
+
+    # Act
+    target.execute(WatchPowerRequest())
+
+    # Assert
+    assert health.removed == [BATTERY_PROBLEM]
+    assert health.open == {}
+
+
+def test_should_still_warn_when_the_settings_do_not_read():
+    # Arrange
+    health = FakeHealth()
+    config = FakeConfig(error=FactoryError(ErrorCode.UNKNOWN, "factory.toml did not read"))
+    target = _target(FakeSnapshots(), FakePower(battery=True), health, config)
+
+    # Act
+    target.execute(WatchPowerRequest())
+
+    # Assert
+    assert health.added == [BATTERY_PROBLEM]

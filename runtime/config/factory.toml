@@ -16,6 +16,7 @@ app_env_keys = []                             # keychain items loaded for the ap
 claude_code_version = "2.1.308"               # pinned; start refuses on drift (CF605)
 login_timeout_min = 10                        # a pending Claude Code login stops after this (FR-39, AD-25)
 open_browser = true                           # celestia login opens the sign-in URL; set false on a VM (FR-39)
+warn_on_battery = true                        # warn once when the Mac runs on battery power; false: no warning (AD-1)
 director_merges_proposals = false             # true: safe Factory and design changes merge without the User (AD-9)
 gold_approver = "factory"                     # who approves the merge of a Gold Story PR: "factory" or "user" (FR-33)
 silver_approver = "user"                      # the same for a Silver Story PR; "factory" merges it after the Review Lead's approve

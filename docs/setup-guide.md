@@ -226,6 +226,7 @@ Optional keys:
 | `test_command` | from the preset | your tests do not run with the preset command, or the repo root has no `package.json`, `pyproject.toml` or `go.mod` |
 | `app_env_keys` | `[]` | your app needs secrets from the keychain while it is tested |
 | `open_browser` | `true` | the Mac has no browser, for example a VM |
+| `warn_on_battery` | `true` | your Mac often runs on battery and you want no warning about it: set `false` |
 | `director_merges_proposals` | `false` | the Operations Director may merge safe changes to the Factory and to the design without you. The Review Lead checks each one, and one issue per day lists them: `Blueprint Changed — <date>`. Merge rules, permissions, workflows, the budget, settings and the product scope still wait for you with the label `Manual`. After you set it to `true`, remove that label from an open PR you want to hand over |
 | `gold_approver` | `"factory"` | you want to approve each Gold PR (no risk found) before it merges: set `"user"` |
 | `silver_approver` | `"user"` | you do not want to approve Silver PRs (a risk to look at): set `"factory"`. The Review Lead's approval is then enough, also for a new package, a changed test and your `always_review` paths |
