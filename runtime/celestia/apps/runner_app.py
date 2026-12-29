@@ -1271,7 +1271,7 @@ def _control_controller(
         FileSkillRepository(),
         layout=layout,
     )
-    watch_power = WatchPowerUseCase(outside.power, snapshots, health)
+    watch_power = WatchPowerUseCase(outside.power, snapshots, health, config)
     return ControlController(
         start,
         GetStatusUseCase(health, stop, sessions.registry, snapshots, records, config, runtime_sha),

@@ -34,6 +34,7 @@ FACTORY_SWITCHES = (
     "max_labs",
     "open_browser",
     "open_iterm_on_start",
+    "warn_on_battery",
 )
 # One whole setting on one line: a value that opens a list, a table or a multi-line string does not match.
 _SWITCH_LINE = re.compile(

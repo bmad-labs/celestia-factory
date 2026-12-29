@@ -85,7 +85,7 @@ A missing item refuses the start with `CF604` naming it; so does an item that ca
 | Operation | Command or call | Called by | Reads |
 | --- | --- | --- | --- |
 | Stay awake | `caffeinate -i -m -s -w <runner pid>` while running and not paused | `StartFactoryUseCase`, `ResumeFactoryUseCase` | — |
-| Battery | `pmset -g batt` | each loop | `AC Power` or `Battery Power`; on battery, warn the User once (R17) |
+| Battery | `pmset -g batt` | each loop | `AC Power` or `Battery Power`; on battery, warn the User once (R17); with `warn_on_battery = false`, not read and no warning |
 | Caller pid | `getsockopt(SOL_LOCAL, LOCAL_PEERPID)` on the accepted socket | JSON-RPC transport | peer pid (AD-2) |
 | Ancestors | `sysctl kern.proc.pid.<pid>` (`kp_eproc.e_ppid`) up to pid 1, or `ps -o ppid= -p <pid>` as fallback | JSON-RPC transport | the nearest registered `claude` pid |
 | RSS | `ps -o rss= -p <claude pid>` | `RestartOnSignalUseCase` | kB, compared with `max_rss_mb` |

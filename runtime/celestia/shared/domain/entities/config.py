@@ -78,6 +78,7 @@ class FactorySettings:
     app_env_keys: tuple[str, ...] = ()
     login_timeout_min: int = 10
     open_browser: bool = True
+    warn_on_battery: bool = True
     director_merges_proposals: bool = False
     gold_approver: str = "factory"
     silver_approver: str = "user"

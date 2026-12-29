@@ -81,7 +81,7 @@ def controller(config):
             records,
             FakeSkills(),
         )
-        watch_power = WatchPowerUseCase(power, snapshots, health)
+        watch_power = WatchPowerUseCase(power, snapshots, health, FakeConfig(config))
         return ControlController(
             start,
             GetStatusUseCase(health, stops, registry, snapshots, records, FakeConfig(config), None),

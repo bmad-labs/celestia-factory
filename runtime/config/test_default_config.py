@@ -37,6 +37,7 @@ OPTIONAL_DEFAULTS = {
     "open_iterm_on_start": True,
     "login_timeout_min": 10,
     "open_browser": True,
+    "warn_on_battery": True,
     "director_merges_proposals": False,
     "gold_approver": "factory",
     "silver_approver": "user",
