@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/bmad-labs/celestia-factory/compare/v0.12.1...v0.13.0) (2026-12-29)
+
+
+### Features
+
+* keep a Story Gold when it updates the design its plan names ([#57](https://github.com/bmad-labs/celestia-factory/issues/57)) ([2f54792](https://github.com/bmad-labs/celestia-factory/commit/2f5479228f46f7124ea3187f4cef74c14e6d4c82))
+
 ## [0.12.1](https://github.com/bmad-labs/celestia-factory/compare/v0.12.0...v0.12.1) (2026-12-28)
 
 
