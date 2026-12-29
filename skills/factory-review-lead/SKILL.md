@@ -138,8 +138,10 @@ write for the reviewer. If the diff or the Blueprint is not enough to judge, ask
 
 When the diff changes a design file (`$CELESTIA_BLUEPRINT_DESIGN`), the Architect Agent reviews that part.
 Send the Architect the PR number, the SHA and the changed design files with `SendMessage`, and wait for the
-answer before you post the verdict. Each problem the Architect names is a finding that cites its design
-section. A new SHA that changes a design file again needs a new answer.
+answer before you post the verdict. Ask two things: is each change right, and does it still follow the intent, the
+PRD and the architecture. A design change alone does not ask the User, so this answer is the only check. Each problem
+the Architect names is a finding that cites its design section. A change that goes against the intent, the PRD or the
+architecture is a `blocking` finding: send the PR back. A new SHA that changes a design file again needs a new answer.
 
 ## Review a Factory or design change
 

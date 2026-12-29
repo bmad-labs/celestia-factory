@@ -31,7 +31,7 @@ key refuses the start with `CF604`; a wrong value, an unknown key or a missing P
 | `[layout]` | table | today's BMAD layout, below | The product layout (AD-6, AD-9, AD-10): see the next table. A file without the table behaves as before |
 | `director_merges_proposals` | boolean | `false` | `true` lets the runner merge a Proposal or a design-only Blueprint Change that touches no User-only path, after a Review Lead `approve` (AD-9, AD-16). `false` leaves every one to the User. The key is in `config/`, so only the User changes it |
 | `gold_approver` | `factory` or `user` | `factory` | Who approves the merge of a Gold Story PR (FR-33, AD-16). `user`: the PR waits for one question to the User. Read at the grade and at the merge |
-| `silver_approver` | `factory` or `user` | `user` | The same for a Silver Story PR. `factory`: it merges after the Review Lead's `approve`, also when it changes an `always_review` path or a technical design file. A Setup PR follows neither key |
+| `silver_approver` | `factory` or `user` | `user` | The same for a Silver Story PR. `factory`: it merges after the Review Lead's `approve`, also when it changes an `always_review` path. A Setup PR follows neither key |
 | `allow_main_merge`, `allow_production_deploy` | boolean | `false` | [POST-MVP] AD-24 switches; the MVP refuses `true` |
 | `deploy_mode`, `deploy_command`, `deploy_workflow` | string | — | [POST-MVP] AD-24 |
 
@@ -146,7 +146,7 @@ Ships: `teyvat.toml`, `enterprise.toml`.
 | Lab port range | `4000 + 100·n` | AD-20 |
 | Sleep gap | 60 s | AD-12 |
 | Shutdown grace | 10 s SIGTERM → SIGKILL | AD-1 |
-| Busy without progress | 5 min (`busy_no_progress_min`) | A `busy` Agent is one health problem naming the Agent and its oldest child command when either its unacked inbox items and transcript have not moved for this long, or that child command has run this long with or without unacked items. Nothing is killed. Matches FR-34's 5-minute ladder |
+| Busy without progress | 5 min (`busy_no_progress_min`); 20 min while a child command runs (`COMMAND_LIMIT_MIN`) | A `busy` Agent is one health problem naming the Agent, its oldest inbox item and its oldest child command when neither its transcript nor a helper's has a new line for this long, and an unacked item or a child command has waited or run this long too. A full check of a Story runs silently for up to 19 minutes, so a command gets the longer limit. Nothing is killed. The 5 minutes match FR-34's ladder |
 | Build PR wait | 15 min (`build_pr_wait_min`) | After a Dev spec reaches `in-review`, the runner waits this long for the remote branch to hold `HEAD` and an open Story PR to have it; then the result is `blocked` with the reason `no PR at <head>` |
 | Review wait | 10 min (`review_wait_min`) | A Story PR whose head passed validation with no `reviewing` move for this long is one health problem naming the Story (R10, R12); the runner already sent the `review-request` item, so this catches a lost one |
 | Build result wait | 10 min (`build_result_wait_min`) | A Story whose Dev pushed a head with no build result for this long is one health problem naming the Story (R21, R12) |

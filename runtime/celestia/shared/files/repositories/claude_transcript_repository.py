@@ -1,5 +1,7 @@
 import json
 from collections.abc import Sequence
+from contextlib import suppress
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +34,17 @@ class ClaudeTranscriptRepository:
     def find(self, session_id: str) -> Path | None:
         found = sorted((self._claude_config / PROJECTS).glob(f"*/{session_id}.jsonl"))
         return found[0] if found else None
+
+    def last_written(self, session_id: str) -> datetime | None:
+        transcript = self.find(session_id)
+        if transcript is None:
+            return None
+        newest = transcript.stat().st_mtime
+        for path in (transcript.parent / transcript.stem / SUBAGENTS).glob(SUBAGENT_GLOB):
+            # A helper file that does not read must not hide the session's own progress.
+            with suppress(OSError):
+                newest = max(newest, path.stat().st_mtime)
+        return datetime.fromtimestamp(newest, UTC)
 
     def slice(self, session_id: str, windows: Sequence[Window]) -> tuple[dict[str, Any], ...]:
         transcript = self.find(session_id)

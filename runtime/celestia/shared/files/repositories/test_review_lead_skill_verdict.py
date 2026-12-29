@@ -102,3 +102,22 @@ def test_should_name_the_send_back_rules_when_the_review_lead_reads_a_factory_ch
 
     # Assert
     assert missing is False
+
+
+@pytest.mark.parametrize(
+    "wording",
+    [
+        "does it still follow the intent, the PRD and the architecture",
+        "A design change alone does not ask the User",
+        "is a `blocking` finding: send the PR back",
+    ],
+)
+def test_should_name_the_design_check_when_the_review_lead_reads_a_story_pr(wording):
+    # Arrange
+    prose = _prose(section(BEFORE, REVIEW_LEAD_SKILL))
+
+    # Act
+    found = wording in prose
+
+    # Assert
+    assert found
