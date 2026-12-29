@@ -25,6 +25,7 @@ from celestia.shared.domain.rules.health_digest import (
     DEPENDENCY_KEY,
     HEALTH_PROBLEM,
     HUNG_SESSION,
+    OBLIGATION_OVERDUE,
     STAGING_FAILING,
     STALE_CLAIM,
     STUCK_LAB,
@@ -45,8 +46,10 @@ from celestia.shared.domain.rules.health_digest import (
     recorded_problems,
     request_key,
     stale_claims,
+    still_open,
     stuck_labs,
     unanswered_help_requests,
+    unread_input,
 )
 from celestia.shared.domain.rules.session_health import verdict_for
 from celestia.shared.domain.types.agent_status import AgentStatus
@@ -310,15 +313,15 @@ def test_should_report_a_waiting_agent_when_the_refresh_maps_it_to_blocked():
 def test_should_name_the_oldest_item_and_its_child_command_when_a_busy_agent_makes_no_progress():
     # Arrange
     busy = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BUSY)
-    first = Record.create("po", "inbox.item", "item-1", {"to": "po"}, NOW - timedelta(minutes=12))
+    first = Record.create("po", "inbox.item", "item-1", {"to": "po"}, NOW - timedelta(minutes=22))
     second = Record.create("po", "inbox.item", "item-2", {"to": "po"}, NOW - timedelta(minutes=2))
-    clock = FakeClock(NOW, awake=timedelta(minutes=12))
+    clock = FakeClock(NOW, awake=timedelta(minutes=22))
 
     # Act
     found = hung_sessions(
         [busy],
         {"po": [first, second]},
-        {"po": NOW - timedelta(minutes=12)},
+        {"po": NOW - timedelta(minutes=22)},
         {"po": ChildProcess("claude -p build", None)},
         clock,
         5,
@@ -329,7 +332,7 @@ def test_should_name_the_oldest_item_and_its_child_command_when_a_busy_agent_mak
         Problem(
             HUNG_SESSION,
             "po",
-            f"busy with no progress for 12 minutes; oldest item {first.id}; "
+            f"busy with no progress for 22 minutes; oldest item {first.id}; "
             "oldest child command: claude -p build",
         ),
     )
@@ -400,14 +403,14 @@ def test_should_start_the_progress_window_at_the_session_start_when_it_was_just_
 def test_should_report_a_busy_agent_with_no_unacked_item_when_its_oldest_child_outlasts_the_window():
     # Arrange: the DM shape — busy on a child shell after a direct SendMessage wrote only the dm Channel.
     busy = make_session("delivery-manager", Role.DELIVERY_MANAGER, SESSION, PID, status=SessionStatus.BUSY)
-    clock = FakeClock(NOW, awake=timedelta(minutes=8))
+    clock = FakeClock(NOW, awake=timedelta(minutes=22))
 
     # Act
     found = hung_sessions(
         [busy],
         {},
-        {"delivery-manager": NOW - timedelta(minutes=8)},
-        {"delivery-manager": ChildProcess("claude -p grade", 6 * 60)},
+        {"delivery-manager": NOW - timedelta(minutes=22)},
+        {"delivery-manager": ChildProcess("claude -p grade", 21 * 60)},
         clock,
         5,
     )
@@ -417,7 +420,8 @@ def test_should_report_a_busy_agent_with_no_unacked_item_when_its_oldest_child_o
         Problem(
             HUNG_SESSION,
             "delivery-manager",
-            "busy with no progress; oldest child command: claude -p grade, running 6 minutes",
+            "busy with no progress for 22 minutes; oldest item none; "
+            "oldest child command, running 21 minutes: claude -p grade",
         ),
     )
 
@@ -951,3 +955,46 @@ def test_should_not_count_a_problem_as_told_when_the_length_limit_cut_its_name()
 
     # Assert
     assert (first, last) == (True, False)
+
+
+@pytest.mark.parametrize(
+    ("silent", "child", "named"),
+    [(12, ChildProcess("pytest", 12 * 60), False), (12, None, True), (4, None, False)],
+    ids=["long-check-runs", "no-command", "short-silence"],
+)
+def test_should_wait_longer_for_a_busy_agent_when_a_command_runs(silent, child, named):
+    # Arrange
+    busy = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BUSY)
+    since = NOW - timedelta(minutes=silent)
+    item = Record.create("po", "inbox.item", "item-1", {"to": "po"}, since)
+    clock = FakeClock(NOW, awake=timedelta(minutes=silent))
+
+    # Act
+    found = hung_sessions([busy], {"po": [item]}, {"po": since}, {"po": child}, clock, 5)
+
+    # Assert
+    assert bool(found) is named
+
+
+@pytest.mark.parametrize(
+    ("current", "kept"),
+    [
+        ((), [STAGING_FAILING]),
+        ((Problem(OBLIGATION_OVERDUE, "item:1", "late"),), [OBLIGATION_OVERDUE, STAGING_FAILING]),
+        ((unread_input("obligations.jsonl", OSError("no file")),), [OBLIGATION_OVERDUE, STAGING_FAILING]),
+    ],
+    ids=["solved", "still-stands", "input-did-not-read"],
+)
+def test_should_repeat_only_an_open_problem_when_an_early_digest_is_written(current, kept):
+    # Arrange
+    problems = [
+        {"check": OBLIGATION_OVERDUE, "subject": "item:1", "detail": "late"},
+        {"check": STAGING_FAILING, "subject": "tests", "detail": "red"},
+    ]
+    previous = Record.create("runner", "health.digest", "runner:health:1", {"problems": problems}, NOW)
+
+    # Act
+    carried = still_open(previous, current)
+
+    # Assert
+    assert [problem.check for problem in carried] == kept

@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 
 from celestia.modules.clocks.models.requests.run_health_digest_request import (
@@ -33,7 +33,6 @@ from celestia.shared.domain.rules.health_digest import (
     DEPENDENCY_CHANGED,
     DEPENDENCY_KEY,
     HEALTH_ITEM,
-    HEALTH_PROBLEM,
     OPERATIONS_DIRECTOR,
     ChildProcess,
     Problem,
@@ -51,12 +50,13 @@ from celestia.shared.domain.rules.health_digest import (
     last_scheduled_digest,
     may_stay_quiet,
     new_problems,
-    problems_in,
     recorded_problems,
     request_key,
     stale_claims,
+    still_open,
     stuck_labs,
     unanswered_messages,
+    unread_input,
 )
 from celestia.shared.domain.rules.help_ladder import HELP_LOG, requests_from
 from celestia.shared.domain.rules.inbox import inbox_log, unacked
@@ -76,6 +76,8 @@ RUN_STATES = "runs/*/state.jsonl"
 SESSIONS = "registry/sessions.json"
 RECORDED = "registry/health.json"
 OBLIGATIONS = "obligations.jsonl"
+# The child Claude Code keeps while it works, so the Mac stays awake; it is no command of the Agent.
+KEEP_AWAKE = "caffeinate -i -t 300"
 
 
 class RunHealthDigestUseCase:
@@ -84,11 +86,11 @@ class RunHealthDigestUseCase:
     The scheduled record is the clock (AD-12): the gate reads the newest non-early `health.digest` and
     asks for the awake time since it, so no process timer runs and a sleep owes no digest. Five scheduled
     checks answer at that cadence; the Agent rows answer every loop, so a stranded owner or a waiting
-    Agent shows in one minute, and an early write carries the earlier problems forward without moving the
-    15-minute gate. A read that fails adds one `health-problem` naming the input, so the Delivery Manager
-    hears of the fault and the digest still lands. A problem that the previous digest named rides its
-    unacked item, which the tick rings again, so only a new problem writes an item and a wake. Once that
-    item is acked, a problem that still stands writes its next item at the next scheduled digest;
+    Agent shows in one minute, and an early write carries the earlier problems that still stand forward
+    without moving the 15-minute gate. A read that fails adds one `health-problem` naming the input, so the
+    Delivery Manager hears of the fault and the digest still lands. A problem that the previous digest named
+    rides its unacked item, which the tick rings again, so only a new problem writes an item and a wake. Once
+    that item is acked, a problem that still stands writes its next item at the next scheduled digest;
     so does one that healed and came back in between. A problem of a quiet kind waits after the ack until
     its detail changes or a reminder is due.
     """
@@ -139,7 +141,10 @@ class RunHealthDigestUseCase:
             new = new_problems(previous, _fresh(previous, agents, held), None)
             if not new:
                 return ClockResponse(())
-            problems = dedupe((*problems_in(previous), *agents))
+            _, obligations_unread = self._read(OBLIGATIONS)
+            recorded = recorded_problems(health_problems) if health_error is None else (health_error,)
+            current = (*agents, *self._runs(), *recorded, *obligations_unread)
+            problems = dedupe((*agents, *still_open(previous, current)))
             return self._write(
                 problems, now, scheduled=False, new=new, operations_reachable=operations_reachable
             )
@@ -178,7 +183,7 @@ class RunHealthDigestUseCase:
             return self._health.problems(), None
         except (FactoryError, OSError, KeyError, ValueError) as error:
             logger.warning("%s did not read: %s", RECORDED, error)
-            return None, _unreadable(RECORDED, error)
+            return None, unread_input(RECORDED, error)
 
     def _write(
         self,
@@ -303,7 +308,7 @@ class RunHealthDigestUseCase:
                 unacked_by_agent[session.agent_id] = unacked(self._records.records(path))
             except (FactoryError, OSError, KeyError, ValueError) as error:
                 logger.warning("%s did not read: %s", path, error)
-                inbox_problems.append(_unreadable(path, error))
+                inbox_problems.append(unread_input(path, error))
             if session.status is SessionStatus.BUSY:
                 last_growth[session.agent_id] = self._growth(session)
                 child_processes[session.agent_id] = self._oldest_child(session)
@@ -318,7 +323,7 @@ class RunHealthDigestUseCase:
             minutes = self._config.load().factory.timeouts.busy_no_progress_min
         except (FactoryError, OSError, KeyError, ValueError) as error:
             logger.warning("factory.toml did not read: %s", error)
-            return (*rows, _unreadable("factory.toml", error))
+            return (*rows, unread_input("factory.toml", error))
         return (
             *rows,
             *obligation_rows,
@@ -337,23 +342,22 @@ class RunHealthDigestUseCase:
         return obligation_problems(health_problems, records)
 
     def _growth(self, session: Session) -> datetime | None:
-        """When the session's transcript last grew; None when it is missing or cannot be read."""
+        """When the session or a helper last wrote; None when the transcript is missing or cannot be read."""
         try:
-            path = self._transcripts.find(session.session_id)
-            return datetime.fromtimestamp(path.stat().st_mtime, UTC) if path is not None else None
+            return self._transcripts.last_written(session.session_id)
         except OSError as error:
             logger.warning("the transcript of %s did not read: %s", session.agent_id, error)
             return None
 
     def _oldest_child(self, session: Session) -> ChildProcess | None:
-        """The oldest child of the Agent's process and its age; `ps` order is oldest first by elapsed time.
+        """The oldest command of the Agent's process and its age; `ps` order is oldest first by elapsed time.
 
         `ProcessApi.children` answers oldest first, by start time rather than by the order `ps` printed.
         """
         try:
             for pid in self._process.children(session.pid):
                 command = self._process.command_of(pid)
-                if command:
+                if command and command != KEEP_AWAKE:
                     return ChildProcess(command, self._process.age_seconds(pid))
         except (FactoryError, OSError) as error:
             logger.warning("the children of %s did not read: %s", session.agent_id, error)
@@ -365,7 +369,7 @@ class RunHealthDigestUseCase:
             paths = self._records.log_paths(RUN_STATES)
         except (FactoryError, OSError, KeyError, ValueError) as error:
             logger.warning("%s did not list: %s", RUN_STATES, error)
-            return [], (_unreadable(RUN_STATES, error),)
+            return [], (unread_input(RUN_STATES, error),)
         logs: list[Sequence[Record]] = []
         problems: list[Problem] = []
         for path in paths:
@@ -383,7 +387,7 @@ class RunHealthDigestUseCase:
             return self._registry.sessions(), ()
         except (FactoryError, OSError, KeyError, ValueError) as error:
             logger.warning("%s did not read: %s", SESSIONS, error)
-            return [], (_unreadable(SESSIONS, error),)
+            return [], (unread_input(SESSIONS, error),)
 
     def _staging(self) -> tuple[Problem, ...]:
         """`staging-failing`: the CI checks of the fetched `origin/staging`, or the fault that names it.
@@ -396,14 +400,14 @@ class RunHealthDigestUseCase:
             sha = self._git.ref_sha(self._gate, REMOTE_STAGING_BRANCH)
         except (FactoryError, OSError) as error:
             logger.warning("%s did not read: %s", REMOTE_STAGING_BRANCH, error)
-            return (_unreadable(REMOTE_STAGING_BRANCH, error),)
+            return (unread_input(REMOTE_STAGING_BRANCH, error),)
         if sha is None:
             return ()
         try:
             checks = self._github.check_runs(sha)
         except (FactoryError, OSError) as error:
             logger.warning("the %s checks did not read: %s", REMOTE_STAGING_BRANCH, error)
-            return (_unreadable(REMOTE_STAGING_BRANCH, error),)
+            return (unread_input(REMOTE_STAGING_BRANCH, error),)
         return failing_checks(checks)
 
     def _recorded(self, problems, error: Problem | None) -> tuple[Problem, ...]:
@@ -477,7 +481,7 @@ class RunHealthDigestUseCase:
             return self._records.records(path), ()
         except (FactoryError, OSError, KeyError, ValueError) as error:
             logger.warning("%s did not read: %s", path, error)
-            return [], (_unreadable(path, error),)
+            return [], (unread_input(path, error),)
 
     def _write_item(self, item: Record) -> Record | None:
         """Append the item to its recipient's inbox; a refused write writes no record, so the next digest retries."""
@@ -498,11 +502,6 @@ class RunHealthDigestUseCase:
             logger.warning("%s: the health digest wake failed: %r", agent_id, error)
             return False
         return True
-
-
-def _unreadable(path: str, error: Exception) -> Problem:
-    """One `health-problem` for an input that did not read: the Delivery Manager hears of it."""
-    return Problem(HEALTH_PROBLEM, path, f"{path} did not read: {error}")
 
 
 def _fresh(

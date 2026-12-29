@@ -1,6 +1,9 @@
 import json
+import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+
+import pytest
 
 from celestia.shared.domain.rules.transcript_slice import Window
 from celestia.shared.files.repositories.claude_transcript_repository import (
@@ -111,3 +114,35 @@ def test_should_answer_none_when_no_kept_transcript_carries_the_session(tmp_path
 
     # Assert
     assert found is None
+
+
+@pytest.mark.parametrize(("own", "helper", "newest"), [(5, 1, 1), (1, 5, 1), (5, None, 5)])
+def test_should_answer_the_newest_line_of_the_session_or_a_helper_when_asked_for_its_last_write(
+    tmp_path, own, helper, newest
+):
+    # Arrange
+    path = _transcript(tmp_path)
+    path.touch()
+    os.utime(path, ((NOW - timedelta(minutes=own)).timestamp(),) * 2)
+    if helper is not None:
+        _subagent(tmp_path, path, "agent-1", "tool-1", [_line("user", 1)])
+        log = path.parent / SESSION / "subagents" / "agent-1.jsonl"
+        os.utime(log, ((NOW - timedelta(minutes=helper)).timestamp(),) * 2)
+    target = ClaudeTranscriptRepository(tmp_path)
+
+    # Act
+    written = target.last_written(SESSION)
+
+    # Assert
+    assert written == NOW - timedelta(minutes=newest)
+
+
+def test_should_answer_no_last_write_when_no_transcript_carries_the_session(tmp_path):
+    # Arrange
+    target = ClaudeTranscriptRepository(tmp_path)
+
+    # Act
+    written = target.last_written(SESSION)
+
+    # Assert
+    assert written is None

@@ -7714,18 +7714,22 @@ DESIGN_FILE = ".ai-aftifacts/planning-artifacts/design/login.md"
 
 
 @pytest.mark.parametrize(
-    ("touches", "grade", "flagged"),
-    [((DESIGN_FILE,), "silver", [DESIGN_FILE]), ((), "bronze", [])],
-    ids=["named", "not-named"],
+    ("touches", "always_review", "grade", "flagged"),
+    [
+        ((DESIGN_FILE,), (), "gold", []),
+        ((DESIGN_FILE,), (DESIGN_FILE,), "silver", [DESIGN_FILE]),
+        ((), (), "bronze", []),
+    ],
+    ids=["named", "named-and-always-review", "not-named"],
 )
-def test_should_ask_the_user_or_send_back_when_a_story_pr_changes_a_design_file(
-    tmp_path, touches, grade, flagged
+def test_should_grade_a_story_pr_by_its_plan_entry_when_it_changes_a_design_file(
+    tmp_path, touches, always_review, grade, flagged
 ):
     # Arrange
     plan = FakePlan(
         (SimpleNamespace(id=GRADE_STORY, title="The graded Story", dependencies=(), touches=touches),)
     )
-    world = _gold_world(tmp_path, plan=plan)
+    world = _gold_world(tmp_path, plan=plan, config=FakeConfig(always_review=always_review))
     head = _push(world, tmp_path, DESIGN_FILE, "# Login\n", "design")
     _seed_reviewing(world.records, head)
     _seed_holdout(world.records, head)

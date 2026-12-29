@@ -106,6 +106,10 @@ class FakeTranscripts:
     def find(self, session_id):
         return self.paths.get(session_id)
 
+    def last_written(self, session_id):
+        path = self.paths.get(session_id)
+        return datetime.fromtimestamp(path.stat().st_mtime, UTC) if path is not None else None
+
     def slice(self, session_id, windows):
         return ()
 
@@ -908,9 +912,9 @@ def test_should_name_the_oldest_item_and_child_command_without_killing_when_a_bu
     # Arrange
     transcript = tmp_path / "session.jsonl"
     transcript.touch()
-    moment = (NOW - timedelta(minutes=10)).timestamp()
+    moment = (NOW - timedelta(minutes=25)).timestamp()
     os.utime(transcript, (moment, moment))
-    item = Record.create("po", "inbox.item", "item-1", {"to": "po"}, NOW - timedelta(minutes=10))
+    item = Record.create("po", "inbox.item", "item-1", {"to": "po"}, NOW - timedelta(minutes=25))
     busy = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BUSY, story_id=None)
     process = FakeProcess(children_of={PID: [9001]}, commands={9001: "claude -p slow build"})
     records, _, _, target = _case(
@@ -952,7 +956,7 @@ def test_should_use_busy_no_progress_min_when_the_config_sets_two_minutes(tmp_pa
         },
         sessions=[busy],
         locks=FakeLocks(held={SESSION}),
-        process=FakeProcess(children_of={PID: [9001]}, commands={9001: "claude -p slow build"}),
+        process=FakeProcess(),
         transcripts=FakeTranscripts({SESSION: transcript}),
         config=FakeConfig(busy_no_progress_min=2),
     )
@@ -971,7 +975,7 @@ def test_should_name_a_busy_agent_with_no_unacked_item_when_its_child_outlasts_t
     busy = make_session(
         "delivery-manager", Role.DELIVERY_MANAGER, SESSION, PID, status=SessionStatus.BUSY, story_id=None
     )
-    process = FakeProcess(children_of={PID: [9001]}, commands={9001: "claude -p grade"}, ages={9001: 6 * 60})
+    process = FakeProcess(children_of={PID: [9001]}, commands={9001: "claude -p grade"}, ages={9001: 22 * 60})
     records, _, bus, target = _case(
         seeded={"health.jsonl": [_digest(minutes_ago=20)]},
         sessions=[busy],
@@ -988,7 +992,7 @@ def test_should_name_a_busy_agent_with_no_unacked_item_when_its_child_outlasts_t
     [problem] = [entry for entry in saved.fields["problems"] if entry["check"] == "hung-session"]
     assert problem["subject"] == "delivery-manager"
     assert "claude -p grade" in problem["detail"]
-    assert "6 minutes" in problem["detail"]
+    assert "22 minutes" in problem["detail"]
     [item] = [record for path, record in records.appended if path == inbox_log("delivery-manager")]
     assert item.fields["item"] == "health"
     assert [type(command).__name__ for command in bus.commands] == ["WakeAgentCommand"]
@@ -1106,13 +1110,13 @@ def test_should_name_the_oldest_of_two_child_commands_when_a_busy_agent_stalls(t
     # Arrange
     transcript = tmp_path / "session.jsonl"
     transcript.touch()
-    moment = (NOW - timedelta(minutes=10)).timestamp()
+    moment = (NOW - timedelta(minutes=25)).timestamp()
     os.utime(transcript, (moment, moment))
-    item = Record.create("po", "inbox.item", "item-1", {"to": "po"}, NOW - timedelta(minutes=10))
+    item = Record.create("po", "inbox.item", "item-1", {"to": "po"}, NOW - timedelta(minutes=25))
     busy = make_session("po", Role.PO, SESSION, PID, status=SessionStatus.BUSY, story_id=None)
     process = FakeProcess(
-        children_of={PID: [9001, 9002]},
-        commands={9001: "claude -p oldest", 9002: "claude -p newer"},
+        children_of={PID: [9000, 9001, 9002]},
+        commands={9000: "caffeinate -i -t 300", 9001: "claude -p oldest", 9002: "claude -p newer"},
     )
     records, _, _, target = _case(
         seeded={
@@ -1133,6 +1137,7 @@ def test_should_name_the_oldest_of_two_child_commands_when_a_busy_agent_stalls(t
     [problem] = [entry for entry in saved.fields["problems"] if entry["check"] == "hung-session"]
     assert "claude -p oldest" in problem["detail"]
     assert "claude -p newer" not in problem["detail"]
+    assert "caffeinate" not in problem["detail"]
 
 
 def test_should_item_only_the_new_agent_row_when_an_acked_scheduled_row_still_rides_the_digest():
@@ -1159,11 +1164,15 @@ def test_should_item_only_the_new_agent_row_when_an_acked_scheduled_row_still_ri
     records, _, _, target = _case(
         seeded={
             "health.jsonl": [scheduled],
+            f"runs/{STORY}/state.jsonl": [_move("claimed", 35, "dm:claimed")],
             inbox_log(DELIVERY_MANAGER): [item, acked],
         },
         sessions=[blocked],
         locks=FakeLocks(held={SESSION}),
-        awake_by_moment={NOW - timedelta(minutes=14): timedelta(minutes=14)},
+        awake_by_moment={
+            NOW - timedelta(minutes=14): timedelta(minutes=14),
+            NOW - timedelta(minutes=35): timedelta(minutes=35),
+        },
     )
 
     # Act
@@ -1171,7 +1180,7 @@ def test_should_item_only_the_new_agent_row_when_an_acked_scheduled_row_still_ri
 
     # Assert
     [saved] = [record for path, record in records.appended if path == "health.jsonl"]
-    assert [problem["check"] for problem in saved.fields["problems"]] == ["stale-claim", "blocked-session"]
+    assert [problem["check"] for problem in saved.fields["problems"]] == ["blocked-session", "stale-claim"]
     [written] = [
         record
         for record in records.records(inbox_log(DELIVERY_MANAGER))

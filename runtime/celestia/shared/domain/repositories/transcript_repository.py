@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -15,6 +16,10 @@ class TranscriptRepository(Protocol):
 
     def find(self, session_id: str) -> Path | None:
         """The transcript file of one session, or None when no kept transcript carries that id."""
+        ...
+
+    def last_written(self, session_id: str) -> datetime | None:
+        """When the session or one of its helpers last wrote; None when no kept transcript carries that id."""
         ...
 
     def slice(self, session_id: str, windows: Sequence[Window]) -> tuple[dict[str, Any], ...]:

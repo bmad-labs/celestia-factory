@@ -535,7 +535,7 @@ class ExecuteRequestUseCase:
             sha,
             str(document["verdict"]),
             risk_flags(
-                always_review_flags(changed, (*settings.always_review, *self._layout.technical_design)),
+                always_review_flags(changed, settings.always_review),
                 dependency_flags(
                     self._manifests(changed, base, sha), entry.dependencies if entry is not None else ()
                 ),

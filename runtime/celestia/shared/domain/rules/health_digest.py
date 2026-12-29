@@ -14,6 +14,7 @@ from datetime import datetime
 from celestia.shared.domain.apis.clock_api import ClockApi
 from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
+from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
 from celestia.shared.domain.constants.timings import (
     HEALTH_DIGEST_INTERVAL,
     HEALTH_REMINDER_INTERVAL,
@@ -64,6 +65,10 @@ IN_REVIEW = "in-review"
 QUIET_SUBJECTS = ("battery", "blueprint:drift", "dm-recipient", "origin/staging")
 QUIET_SUBJECT_PREFIXES = ("timer:", "worktree-stale:")
 DIGEST_FOUND = "Health digest found "
+DID_NOT_READ = " did not read: "
+# A full check of a Story runs silently in the background for up to 19 minutes and ends without help. Of 157
+# silent stretches a warning named, 39 lasted longer than 10 minutes and 3 longer than 20.
+COMMAND_LIMIT_MIN = 20
 # A count that grows while one fault stands; the fault is the same one.
 _GROWING_COUNT = re.compile(r"\b\d+ (?=times in a row)")
 
@@ -210,51 +215,46 @@ def hung_sessions(
     clock: ClockApi,
     minutes: int,
 ) -> tuple[Problem, ...]:
-    """Every `busy` Agent that made no progress for `minutes`, with or without unacked work.
+    """Every `busy` Agent that made no progress for the limit, when a command or an unacked item waits.
 
-    The first shape has unacked inbox items: the clock starts at the later of the oldest item, the last
-    growth and the session's own start, and it runs in awake time, so a sleep or a fresh relaunch is
-    never blamed on the Agent. The second shape has no item but an oldest child command that has run
-    longer than `minutes`: a wedged Agent such as a DM busy on a shell after a direct `SendMessage`
-    wrote only the dm Channel. Nothing is signalled: the report names the oldest item and the oldest
-    child command so the Delivery Manager can act, and the wake rule stays as it is. A transcript that
-    does not read counts as no growth, and a child with no readable age proves nothing.
+    Progress is a new line of the session or of a helper. The silent time runs from the last one, or from
+    the session's own start, in awake time, so a sleep or a fresh relaunch is never blamed on the Agent.
+    The limit is `minutes`, or `COMMAND_LIMIT_MIN` when that is longer and a child command runs. The first
+    shape is a command that has itself run for the limit, such as a DM busy on a shell, also when it started
+    later in the silent time; an item that arrives in that time does not start the clock again. The second
+    shape is an item that has waited in silence for the limit. An Agent with neither is not reported. Nothing
+    is signalled: the report names the oldest item and the oldest child command so the Delivery Manager can
+    act, and the wake rule stays as it is. A transcript that does not read counts as no growth, and a child
+    with no readable age proves nothing.
     """
     found: list[Problem] = []
     for session in sessions:
         if session.status is not SessionStatus.BUSY:
             continue
         child = child_processes.get(session.agent_id)
-        command = child.command if child is not None else "none"
+        limit = minutes if child is None else max(minutes, COMMAND_LIMIT_MIN)
+        growth = max(last_growth.get(session.agent_id) or session.started_at, session.started_at)
+        silent = _awake_minutes(clock, growth)
+        running = child.age_seconds // 60 if child is not None and child.age_seconds is not None else 0
         items = unacked_by_agent.get(session.agent_id, ())
-        if not items:
-            if child is None or child.age_seconds is None or child.age_seconds < minutes * 60:
-                continue
-            found.append(
-                Problem(
-                    HUNG_SESSION,
-                    session.agent_id,
-                    f"busy with no progress; oldest child command: {command}, "
-                    f"running {child.age_seconds // 60} minutes",
-                )
-            )
+        waited = _awake_minutes(clock, _moment(items[0].time) or session.started_at) if items else 0
+        if silent < limit or max(running, waited) < limit:
             continue
-        oldest = items[0]
-        moment = _moment(oldest.time) or session.started_at
-        growth = last_growth.get(session.agent_id) or session.started_at
-        since = max(moment, growth, session.started_at)
-        stalled = int(clock.awake_since(since).total_seconds // 60)
-        if stalled < minutes:
-            continue
+        age = f", running {running} minutes" if child is not None and child.age_seconds is not None else ""
         found.append(
             Problem(
                 HUNG_SESSION,
                 session.agent_id,
-                f"busy with no progress for {stalled} minutes; oldest item {oldest.id}; "
-                f"oldest child command: {command}",
+                f"busy with no progress for {silent} minutes; "
+                f"oldest item {items[0].id if items else 'none'}; "
+                f"oldest child command{age}: {child.command if child is not None else 'none'}",
             )
         )
     return tuple(found)
+
+
+def _awake_minutes(clock: ClockApi, since: datetime) -> int:
+    return int(clock.awake_since(since).total_seconds // 60)
 
 
 def problems_in(record: Record | None) -> tuple[Problem, ...]:
@@ -262,6 +262,32 @@ def problems_in(record: Record | None) -> tuple[Problem, ...]:
     return tuple(
         Problem(str(entry.get("check")), str(entry.get("subject")), str(entry.get("detail", "")))
         for entry in _problems_of(record)
+    )
+
+
+def unread_input(path: str, error: Exception) -> Problem:
+    """One `health-problem` for an input that did not read: the Delivery Manager hears of it."""
+    return Problem(HEALTH_PROBLEM, path, f"{path}{DID_NOT_READ}{error}")
+
+
+def still_open(previous: Record | None, current: Sequence[Problem]) -> tuple[Problem, ...]:
+    """The problems of the previous digest that an early one repeats: each that `current` still finds.
+
+    `current` is every row an early pass reads again. It does not read `staging`, and a `dependency-changed`
+    key is gone once its item is written, so those rows stay until the next scheduled digest. When an input
+    of `current` did not read, a missing row proves nothing, and every problem stays. The exception is a
+    failed read of an Agent's commands: it gives no row, so this digest can miss a `hung-session`.
+    """
+    carried = problems_in(previous)
+    if any(map(_did_not_read, current)):
+        return carried
+    found = {(problem.check, problem.subject) for problem in current}
+    return tuple(
+        problem
+        for problem in carried
+        if (problem.check, problem.subject) in found
+        or problem.check in (STAGING_FAILING, DEPENDENCY_CHANGED)
+        or problem.subject == REMOTE_STAGING_BRANCH
     )
 
 
@@ -572,6 +598,10 @@ def _moment(text: str) -> datetime | None:
         return datetime.fromisoformat(text)
     except ValueError:
         return None
+
+
+def _did_not_read(problem: Problem) -> bool:
+    return problem.check == HEALTH_PROBLEM and problem.detail.startswith(f"{problem.subject}{DID_NOT_READ}")
 
 
 def _names(item: Record, problem: Problem) -> bool:
