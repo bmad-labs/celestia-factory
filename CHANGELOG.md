@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/bmad-labs/celestia-factory/compare/v0.14.0...v0.15.0) (2026-12-31)
+
+
+### Features
+
+* let the User set who approves each PR grade, and open fewer PRs ([#61](https://github.com/bmad-labs/celestia-factory/issues/61)) ([44f3ea5](https://github.com/bmad-labs/celestia-factory/commit/44f3ea5514f5f07f4ac61fde958680ee3a182749))
+
 ## [0.14.0](https://github.com/bmad-labs/celestia-factory/compare/v0.13.0...v0.14.0) (2026-12-29)
 
 
