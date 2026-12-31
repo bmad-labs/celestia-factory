@@ -1,0 +1,12 @@
+2026-12-31 01:40:22,637 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-12-31 01:41:22,640 INFO celestia.modules.publishing.usecases.publish_wiki_usecase: the Factory Wiki changed since the last publish; publishing it
+2026-12-31 01:41:22,640 INFO celestia.modules.publishing.commands.handlers.publish_wiki_handler: publishing the Factory Wiki (changed)
+2026-12-31 01:41:23,493 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime e332842c280ed64002e38fa97dfe208499d64e08 at /tmp/cfuat-37/home/runtime/e332842c280ed64002e38fa97dfe208499d64e08
+2026-12-31 01:41:23,661 WARNING celestia.modules.delivery.usecases.blueprint_drift_report: .ai-aftifacts/implementation-artifacts/factory-plan.yaml at HEAD is absent; a repo with no plan has no drift
+2026-12-31 01:41:23,834 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-31 01:41:23,856 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-31 01:41:23,856 INFO celestia.modules.control.usecases.restart_runner_usecase: the runner reloads into runtime e332842c280ed64002e38fa97dfe208499d64e08 when its sessions have restarted
+2026-12-31 01:42:23,866 INFO celestia.modules.publishing.usecases.publish_wiki_usecase: the Factory Wiki changed since the last publish; publishing it
+2026-12-31 01:42:23,867 INFO celestia.modules.publishing.commands.handlers.publish_wiki_handler: publishing the Factory Wiki (changed)
+2026-12-31 01:42:24,130 INFO celestia.modules.publishing.commands.handlers.publish_wiki_handler: Wiki publish PR 42 opened
+2026-12-31 01:42:28,596 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced

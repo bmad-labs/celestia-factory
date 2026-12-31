@@ -1,0 +1,4 @@
+main_moved=1
+main_is_91=0
+stale | CF304 | PR 91 changes the Blueprint and has no Blueprint review at `5ec36f486bf1`; the Operations Director must call `celestia blueprint review` for PR 91 at that SHA before it merges
+ok | done | PR 91 squash-merged to main

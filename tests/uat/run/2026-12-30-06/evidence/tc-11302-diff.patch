@@ -1,0 +1,43 @@
+diff --git a/.factory-runtime/celestia/shared/domain/rules/protected_path.py b/.factory-runtime/celestia/shared/domain/rules/protected_path.py
+index 03e86cf..7955af3 100644
+--- a/.factory-runtime/celestia/shared/domain/rules/protected_path.py
++++ b/.factory-runtime/celestia/shared/domain/rules/protected_path.py
+@@ -50,14 +50,13 @@ BLUEPRINT_BRANCH = "blueprint/"
+ PROPOSAL_BRANCH = "proposal/"
+ RUNTIME = (".factory-runtime/**",)
+ 
+-# AD-9: the only part of the repository a Proposal may change without the User.
++# AD-9: a Proposal changes only these folders without the User.
+ PROPOSAL_FREE = (*RUNTIME, ".claude/**", "_bmad/custom/**")
+ 
+ # AD-9: the User's own settings, the Agents' permissions and the workflows, which never merge without the
+ # User. Factory code is not on the list: the Review Lead refuses a weaker rule there (AD-9, AD-21).
+ USER_ONLY = (
+     ".factory-runtime/config/factory.toml",
+-    ".factory-runtime/config/quality.toml",
+     ".factory-runtime/settings/**",
+     ".factory-runtime/sandbox/**",
+     *GUARD_FILES,
+diff --git a/.factory-runtime/celestia/shared/domain/rules/test_protected_path.py b/.factory-runtime/celestia/shared/domain/rules/test_protected_path.py
+new file mode 100644
+index 0000000..6a12b20
+--- /dev/null
++++ b/.factory-runtime/celestia/shared/domain/rules/test_protected_path.py
+@@ -0,0 +1,17 @@
++import pytest
++
++from celestia.shared.domain.rules.protected_path import user_only_path
++
++
++@pytest.mark.parametrize(
++    "path", [".factory-runtime/config/quality.toml", ".factory-runtime/config/profiles/dev.toml"]
++)
++def test_should_name_no_path_when_a_proposal_changes_a_config_file(path):
++    # Arrange
++    branch = "proposal/tidy"
++
++    # Act
++    kept = user_only_path(branch, (path,))
++
++    # Assert
++    assert kept is None

@@ -12,7 +12,7 @@ from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.process_api import ProcessApi
 from celestia.shared.domain.apis.session_lock_api import SessionLockApi
-from celestia.shared.domain.constants.requests import DONE, MERGE_PROPOSAL, REFUSED, REQUESTS_LOG, SUBMITTED
+from celestia.shared.domain.constants.requests import ACTION_ROLES, DONE, REFUSED, REQUESTS_LOG, SUBMITTED
 from celestia.shared.domain.entities.config import name_of
 from celestia.shared.domain.entities.control import CONTROL, ControlState
 from celestia.shared.domain.entities.run import RUNNER, Run, RunMoveRefused
@@ -51,8 +51,8 @@ REQUEST_FIELDS = (
     "work_unit",
     "names",
     "board_status",
-    "change",
-    "reason",
+    "changes",
+    "story_ids",
 )
 
 
@@ -292,8 +292,14 @@ def _request_from(record) -> ExecuteRequestRequest:
     fields = record.fields
     params = {"request_id": record.request_id}
     params.update({name: fields[name] for name in REQUEST_FIELDS if name in fields})
-    role = Role.OPERATIONS_DIRECTOR if fields.get("action") == MERGE_PROPOSAL else Role.DELIVERY_MANAGER
+    # A record written before `changes` holds the one change beside the other fields.
+    single = "change" in fields
+    if single:
+        params["changes"] = [{"change": fields["change"], "reason": fields.get("reason")}]
+    role = ACTION_ROLES.get(str(fields.get("action")), Role.DELIVERY_MANAGER)
     request = ExecuteRequestRequest.from_params(params, Caller(str(record.agent), role))
+    if single:
+        request = replace(request, single_change=True)
     names = request.names
     if not isinstance(names, dict):
         return request

@@ -1,0 +1,38 @@
+{
+  "next_pr": 43,
+  "next_issue": 60,
+  "next_comment": 3001,
+  "main_sha": "055d36a8dcc2d138c5a8bb6dfe2b70d66c451774",
+  "prs": [
+    {
+      "number": 42,
+      "url": "https://github.com/acme/uat37/pull/42",
+      "head": "plan/version-compare",
+      "base": "staging",
+      "title": "Plan: read and compare version strings",
+      "body": "**[Nahida \u00b7 PO]**\n\n**What I understood**\n\nThe Factory read your product documents and planned the work. You want a developer to compare releases by their version strings: read a string such as 1.4.0 into three numbers, then compare two versions number by number, from left to right. It is one Python module with its tests beside it. The repo has no README, CI or test setup yet, so that comes first. Nothing is built until you answer the question below.\n\n**The question**\n\nMay the Factory build this product as one work unit (one group of tasks that is planned and approved together), with the three Stories (single tasks) below?\n\n- Work unit: `spec-version-compare`\n- Its spec: `.ai-aftifacts/specs/spec-version-compare/SPEC.md`. The usual spec tool, `bmad-spec`, is not installed in this repo, so Nahida, who plans the work, wrote the file by hand in the same layout.\n\n| Order | Story | What you get |\n| --- | --- | --- |\n| 1 | Set up the Python project, its checks and its CI | README, `.gitignore`, pull request template, CI, and the test and quality commands. No version logic yet. |\n| 2 | Read a version string into three numbers | `1.4.0` becomes 1, 4 and 0 |\n| 3 | Compare two versions by their numbers | `1.10.0` is newer than `1.9.0` |\n\nThe two feature Stories wait for the setup Story, and only you can merge the setup Story's pull request.\n\n```mermaid\nflowchart LR\n  A[Set up the project] --> M[You merge it] --> B[Read a version] --> C[Compare two versions]\n```\n\nReply with a number:\n\n1. **Yes, build it like this** (recommended). This plan merges and the setup Story can start. Both requirements are small and share one module, so a second group would only add waiting.\n2. **Change something.** Say what. The plan is changed here and you are asked again.\n3. **Wait.** Nothing merges and nothing is built until you write again.\n\n**Gaps**\n\n- **Other version strings.** The PRD does not say what happens with `1.4`, `v1.4.0` or `1.4.0-beta`. The Stories promise nothing for them. If you want a rule, such as an error, write it in your reply and it goes into the PRD first.\n- **Names and result.** The PRD names no functions. The plan uses `read_version` and `compare_versions` in `src/version_compare.py`. The comparison returns `-1` for older, `0` for equal and `1` for newer.\n- **Nothing to start.** The product is a library, but the Factory needs a start command. The setup Story uses one that loads the module and ends.\n- **New development packages.** The setup Story adds `pytest`, `pytest-cov`, `diff-cover`, `ruff`, `mypy` and `pylint`. The module itself needs no package.\n- **Missing build tool.** The Agent that builds a Story is told to use `bmad-build-auto` or `bmad-build`. This repo holds neither, so the first build can stop until BMAD is installed.\n- **No glossary.** The PRD has no list of terms, so the plan uses the PRD's own words.\n\n**The spec**\n\n- `.ai-aftifacts/specs/spec-version-compare/SPEC.md`\n\nBMAD is not installed in this repo: the PO wrote `SPEC.md` in the `bmad-spec` layout, and the PR already holds it.\n\n**Always review**\n\n- `src/auth/**`\n\n<!-- factory-agent=po; key=pr:plan/version-compare:f796150966bf -->"
+    }
+  ],
+  "issues": [],
+  "comments": {},
+  "reviews": [],
+  "labels": [
+    "create"
+  ],
+  "pulls": [],
+  "merges": [],
+  "check_runs": [],
+  "checks": {},
+  "commit_pulls": {},
+  "pr_labels": {
+    "42": [
+      "Plan"
+    ]
+  },
+  "pr_assignees": {
+    "42": []
+  },
+  "merged_pulls": {},
+  "settled": [],
+  "list_created": true
+}

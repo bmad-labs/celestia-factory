@@ -22,6 +22,8 @@ from celestia.modules.sessions.commands.wake_agent_command import WakeAgentComma
 from celestia.shared.api.impl.jsonschema_validator import JsonschemaValidator
 from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.entities.record import Record
+from celestia.shared.domain.rules.blueprint_review import review_path
+from celestia.shared.domain.rules.change_issue import CHANGE_ISSUES, NO_REVIEW
 from celestia.shared.domain.rules.escalation import ESCALATION_LOG
 from celestia.shared.domain.rules.github_writes import outside_action_key
 from celestia.shared.domain.rules.inbox import inbox_log
@@ -33,7 +35,7 @@ from celestia.shared.domain.types.github_objects import (
     UserIssue,
 )
 from celestia.shared.domain.types.main_branch import MainBranch
-from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, BlueprintGlobs, ProductLayout
 from celestia.shared.files.repositories.json_snapshot_repository import JsonSnapshotRepository
 from celestia.shared.files.repositories.jsonl_record_repository import JsonlRecordRepository
 from celestia.utils.error_codes import ErrorCode
@@ -122,6 +124,7 @@ def _target(
     sync_error=None,
     health=None,
     main_branch=None,
+    layout=DEFAULT_LAYOUT,
 ):
     """The real record store and bus; each wake and sync notes its command, and an item count."""
     bus = CommandBus()
@@ -147,6 +150,7 @@ def _target(
         bus,
         lambda: NOW,
         main_branch=main_branch or MainBranch(),
+        layout=layout,
     )
 
 
@@ -621,6 +625,7 @@ def test_should_write_no_snapshot_when_the_cursor_did_not_move(tmp_path):
             "escalations": [{"issue": ISSUE, "seen_until": "2026-11-02T08:30:00Z"}],
             "silver_prs": [],
             "plan_prs": [],
+            "blueprint_prs": [],
             "updated_at": "2026-11-02T08:30:00Z",
         }
     )
@@ -923,6 +928,7 @@ def test_should_keep_the_stored_main_head_when_a_quiet_loop_cannot_read_it(tmp_p
         "escalations": [],
         "silver_prs": [],
         "plan_prs": [],
+        "blueprint_prs": [],
         "updated_at": "2026-11-02T08:30:00Z",
     }
     snapshots = FakeSnapshots(stored)
@@ -1646,6 +1652,7 @@ def test_should_keep_the_issue_item_when_the_wake_fails(tmp_path):
         bus,
         lambda: NOW,
         main_branch=MainBranch(),
+        layout=DEFAULT_LAYOUT,
     )
 
     # Act
@@ -2321,7 +2328,7 @@ def test_should_label_the_open_pull_manual_when_only_the_user_can_merge_it(tmp_p
         OpenPull(63, "blueprint/fr-12", "main", ("Manual",), True),
         OpenPull(64, "setup/mine", "main", (), False),
     )
-    github = FakeGitHub(pulls=pulls)
+    github = FakeGitHub(pulls=pulls, paths={63: (INTENT_FILE,)})
     target = _target(records, github)
 
     # Act
@@ -2415,32 +2422,29 @@ def test_should_give_each_agent_one_item_when_a_rescue_and_a_silver_question_sha
     assert [item.fields["item"] for item in records.records(inbox_log(OPENER))] == ["user-review"]
 
 
+PLANNING = DEFAULT_LAYOUT.planning_artifacts
+DESIGN_FILE = f"{PLANNING}/architecture/shop/designs/api.md"
+SPINE_FILE = f"{PLANNING}/architecture/ARCHITECTURE-SPINE.md"
+INTENT_FILE = f"{PLANNING}/intent/intent.md"
+
+
 @pytest.mark.parametrize(
-    ("director_merges", "labelled", "reads", "assigned"),
-    [(True, [61, 63, 65], [62, 63, 64, 65], [65]), (False, [61, 62, 63, 64, 65], [], [])],
+    ("director_merges", "labelled", "reads"),
+    [(True, [61, 63], [62, 63]), (False, [61, 62, 63], [])],
 )
-def test_should_leave_safe_changes_unlabelled_only_when_the_director_may_merge_them(
-    tmp_path, director_merges, labelled, reads, assigned
+def test_should_leave_safe_proposals_unlabelled_only_when_the_director_may_merge_them(
+    tmp_path, director_merges, labelled, reads
 ):
     # Arrange
     pulls = tuple(
         OpenPull(number, branch, "main", (), True)
-        for number, branch in (
-            (61, "setup/ci"),
-            (62, "proposal/skill"),
-            (63, "proposal/budget"),
-            (64, "blueprint/design"),
-            (65, "blueprint/scope"),
-        )
+        for number, branch in ((61, "setup/ci"), (62, "proposal/skill"), (63, "proposal/budget"))
     )
-    planning = DEFAULT_LAYOUT.planning_artifacts
     github = FakeGitHub(
         pulls=pulls,
         paths={
             62: (".claude/skills/factory-dev/SKILL.md",),
             63: (".claude/skills/factory-dev/SKILL.md", ".factory-runtime/config/factory.toml"),
-            64: (f"{planning}/architecture/ARCHITECTURE-SPINE.md",),
-            65: (f"{planning}/prds/prd.md",),
         },
     )
     target = _target(_records(tmp_path), github, config=FakeConfig(director_merges=director_merges))
@@ -2450,7 +2454,172 @@ def test_should_leave_safe_changes_unlabelled_only_when_the_director_may_merge_t
 
     # Assert
     assert (github.manual_labels, github.path_reads) == (labelled, reads)
-    assert [number for number, _ in github.assigned] == assigned
+    assert (github.grade_labels, github.assigned) == ([], [])
+
+
+@pytest.mark.parametrize(
+    ("keys", "waiting"),
+    [
+        ({}, [72, 73]),
+        ({"director_merges": True}, [72, 73]),
+        ({"silver_approver": "factory"}, [73]),
+        ({"bronze_approver": "factory"}, [72]),
+        ({"gold_approver": "user"}, [71, 72, 73]),
+    ],
+)
+def test_should_give_a_blueprint_change_to_the_user_only_when_the_key_of_its_grade_says_so(
+    tmp_path, keys, waiting
+):
+    # Arrange
+    paths = {71: (DESIGN_FILE,), 72: (DESIGN_FILE, SPINE_FILE), 73: (DESIGN_FILE, INTENT_FILE)}
+    pulls = tuple(OpenPull(number, f"blueprint/{number}", "main", (), True) for number in paths)
+    github = FakeGitHub(pulls=pulls, paths=paths)
+    target = _target(_records(tmp_path), github, config=FakeConfig(**keys))
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.grade_labels == [(71, "gold"), (72, "silver"), (73, "bronze")]
+    assert github.manual_labels == waiting
+    assert github.assigned == [(number, "octocat") for number in waiting]
+    assert github.path_reads == [71, 72, 73]
+
+
+def test_should_give_a_blueprint_change_to_the_user_when_it_changes_a_path_kept_for_them(tmp_path):
+    # Arrange
+    paths = {71: (INTENT_FILE,), 72: (INTENT_FILE, ".factory-runtime/config/factory.toml")}
+    pulls = tuple(OpenPull(number, f"blueprint/{number}", "main", (), True) for number in paths)
+    github = FakeGitHub(pulls=pulls, paths=paths)
+    target = _target(_records(tmp_path), github, config=FakeConfig(bronze_approver="factory"))
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.grade_labels == [(71, "bronze"), (72, "bronze")]
+    assert (github.manual_labels, github.assigned) == ([72], [(72, "octocat")])
+
+
+@pytest.mark.parametrize(
+    ("labels", "written"),
+    [
+        ((), [(71, "bronze")]),
+        (("gold",), [(71, "bronze")]),
+        (("Design", "gold", "bronze", "Manual"), [(71, "bronze")]),
+        (("Design", "Bronze", "Manual"), []),
+    ],
+    ids=["none", "an older grade", "two grades", "the right one"],
+)
+def test_should_write_the_grade_label_only_when_the_pr_does_not_show_it(tmp_path, labels, written):
+    # Arrange
+    github = FakeGitHub(
+        pulls=(OpenPull(71, "blueprint/scope", "main", labels, True),), paths={71: (INTENT_FILE,)}
+    )
+    target = _target(_records(tmp_path), github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.grade_labels == written
+    assert github.manual_labels == ([] if "Manual" in labels else [71])
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"by_factory": False}, {"base": "staging"}, {"branch": "story/1-2-x"}, {"branch": "proposal/x"}],
+)
+def test_should_grade_no_other_pull_when_it_is_open(tmp_path, changes):
+    # Arrange
+    pull = {"branch": "blueprint/scope", "base": "main", "by_factory": True} | changes
+    github = FakeGitHub(pulls=(OpenPull(71, **pull),), paths={71: (INTENT_FILE,)})
+    snapshots = FakeSnapshots()
+    target = _target(_records(tmp_path), github, snapshots=snapshots)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert (github.grade_labels, github.path_reads) == ([], [])
+    assert snapshots.document["blueprint_prs"] == []
+
+
+def test_should_grade_again_on_the_next_loop_when_github_refuses_a_call(tmp_path):
+    # Arrange
+    github = FakeGitHub(
+        pulls=(OpenPull(71, "blueprint/scope", "main", (), True),),
+        paths={71: (INTENT_FILE,)},
+        paths_error=FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "cut"),
+        label_error=FactoryError(ErrorCode.GITHUB_REJECTED, "HTTP 403"),
+    )
+    target = _target(_records(tmp_path), github)
+    target.execute(WatchGitHubRequest())
+    unread = (list(github.grade_labels), list(github.manual_labels), list(github.assigned))
+    github.paths_error = None
+    target.execute(WatchGitHubRequest())
+    github.label_error = None
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert unread == ([], [], [])
+    assert (github.grade_labels, github.manual_labels) == ([(71, "bronze")] * 2, [71, 71])
+
+
+def test_should_grade_with_the_layout_of_the_product_when_it_names_its_own_design_folder(tmp_path):
+    # Arrange: the default layout makes this file Bronze.
+    layout = ProductLayout(blueprint=BlueprintGlobs(design=("docs/designs/**",)))
+    github = FakeGitHub(
+        pulls=(OpenPull(71, "blueprint/api", "main", (), True),), paths={71: ("docs/designs/api.md",)}
+    )
+    target = _target(_records(tmp_path), github, layout=layout)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert (github.grade_labels, github.manual_labels) == ([(71, "gold")], [])
+
+
+def test_should_write_manual_only_after_the_assignment_when_github_refuses_it_once(tmp_path):
+    # Arrange
+    github = FakeGitHub(
+        pulls=(OpenPull(71, "blueprint/scope", "main", (), True),),
+        paths={71: (INTENT_FILE,)},
+        assign_error=FactoryError(ErrorCode.GITHUB_REJECTED, "HTTP 403"),
+    )
+    target = _target(_records(tmp_path), github)
+    target.execute(WatchGitHubRequest())
+    refused = (list(github.assigned), list(github.manual_labels))
+    github.assign_error = None
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert refused == ([(71, "octocat")], [])
+    assert (github.assigned, github.manual_labels) == ([(71, "octocat")] * 2, [71])
+
+
+def test_should_grade_the_next_blueprint_pr_when_the_first_does_not_read(tmp_path):
+    # Arrange
+    paths = {71: (INTENT_FILE,), 72: (INTENT_FILE,)}
+    github = FakeGitHub(
+        pulls=tuple(OpenPull(number, f"blueprint/{number}", "main", (), True) for number in paths),
+        paths=paths,
+        unreadable=frozenset({71}),
+    )
+    target = _target(_records(tmp_path), github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.path_reads == [71, 72]
+    assert (github.grade_labels, github.manual_labels) == ([(72, "bronze")], [72])
+    assert github.assigned == [(72, "octocat")]
 
 
 def test_should_wait_with_the_label_when_the_changed_paths_do_not_read(tmp_path):
@@ -2484,12 +2653,18 @@ def _asked_pr(*later: IssueComment, key: str = "comment:pr-52:0a1b2c3d4e5f", **c
     )
 
 
-@pytest.mark.parametrize(("branch", "kept"), [("proposal/digest", False), ("blueprint/scope", True)])
-def test_should_end_the_assignment_on_a_change_only_when_the_director_merges_it(tmp_path, branch, kept):
+@pytest.mark.parametrize(
+    ("branch", "path", "kept"),
+    [
+        ("proposal/digest", ".claude/skills/factory-dev/SKILL.md", False),
+        ("blueprint/design", DESIGN_FILE, False),
+        ("blueprint/scope", INTENT_FILE, True),
+    ],
+)
+def test_should_end_the_assignment_on_a_change_only_when_the_factory_merges_it(tmp_path, branch, path, kept):
     # Arrange
     github = _asked_pr(_comment(2, body="Yes.", issue=QUESTION_PR), branch=branch, base="main")
-    scope = f"{DEFAULT_LAYOUT.planning_artifacts}/prds/prd.md"
-    github.paths = {QUESTION_PR: (scope if kept else ".claude/skills/factory-dev/SKILL.md",)}
+    github.paths = {QUESTION_PR: (path,)}
     target = _target(_records(tmp_path), github, config=FakeConfig(director_merges=True))
 
     # Act
@@ -2541,6 +2716,7 @@ def test_should_keep_the_assignment_when_the_pr_still_waits_for_the_user(tmp_pat
     # Arrange
     later = (_comment(2, body="Yes.", issue=QUESTION_PR),) if answered else ()
     github = _asked_pr(*later, **changes)
+    github.paths_error = FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "cut")
     target = _target(_records(tmp_path), github)
 
     # Act
@@ -2561,6 +2737,28 @@ def test_should_keep_the_assignment_when_nobody_asked_a_question_on_the_pr(tmp_p
 
     # Assert
     assert github.unassigned == []
+
+
+@pytest.mark.parametrize(
+    ("path", "asked", "ended"),
+    [(DESIGN_FILE, False, True), (DESIGN_FILE, True, False), (INTENT_FILE, False, False)],
+    ids=["gold", "gold with a question that waits", "bronze"],
+)
+def test_should_end_the_assignment_on_a_blueprint_pr_when_neither_its_grade_nor_a_question_waits(
+    tmp_path, path, asked, ended
+):
+    # Arrange
+    github = _asked_pr(branch="blueprint/scope", base="main")
+    github.paths = {QUESTION_PR: (path,)}
+    if not asked:
+        github.comments = {}
+    target = _target(_records(tmp_path), github)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.unassigned == ([(QUESTION_PR, "octocat")] if ended else [])
 
 
 def test_should_try_again_and_finish_the_loop_when_the_end_of_the_assignment_is_refused(tmp_path):
@@ -2661,3 +2859,216 @@ def test_should_read_the_pr_from_its_question_again_when_the_first_read_failed(t
 
     # Assert
     assert answer.url in _summaries(records)
+
+
+REVIEW = {
+    "result": "fits",
+    "before": "A lock had no end.",
+    "after": "A lock ends after 15 minutes.",
+    "why": "You asked for it.",
+    "diagram": "flowchart LR\n    A --> B",
+}
+BLUEPRINT_HEAD = "a" * 40
+MERGE_TIME = "2026-11-01T10:00:00Z"
+MERGE_DAY = datetime.fromisoformat(MERGE_TIME).astimezone().date().isoformat()
+
+
+def _blueprint_pull(number: int = 71) -> OpenPull:
+    return OpenPull(number, "blueprint/lock", "main", (), True, head_sha=BLUEPRINT_HEAD)
+
+
+def _blueprint_state(state: str, number: int = 71, merged_at: str | None = None) -> PullRequestState:
+    url = f"https://github.com/acme/shop/pull/{number}"
+    return PullRequestState(
+        number, url, BLUEPRINT_HEAD, "blueprint/lock", "main", state, merged_at, "The lock"
+    )
+
+
+def _rows(snapshots: FakeSnapshots) -> list[tuple]:
+    issues = snapshots.others.get(CHANGE_ISSUES, {"issues": []})["issues"]
+    return [
+        (issue["date"], row["pr"], row["change"], row["reason"], row.get("review"))
+        for issue in issues
+        for row in issue["changes"]
+    ]
+
+
+@pytest.mark.parametrize(
+    ("reviewed", "grade"),
+    [(BLUEPRINT_HEAD, "bronze"), ("b" * 40, "gold")],
+    ids=["this head", "an older head"],
+)
+def test_should_grade_bronze_only_when_the_review_of_the_same_head_names_a_conflict(
+    tmp_path, reviewed, grade
+):
+    # Arrange
+    conflict = REVIEW | {"result": "conflicts", "conflicts_with": "One sign-in page."}
+    snapshots = FakeSnapshots(others={review_path(71, reviewed): conflict})
+    github = FakeGitHub(pulls=(_blueprint_pull(),), paths={71: (DESIGN_FILE,)})
+    target = _target(_records(tmp_path), github, snapshots=snapshots)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.grade_labels == [(71, grade)]
+
+
+@pytest.mark.parametrize(
+    ("reviews", "row"),
+    [
+        ({review_path(71, BLUEPRINT_HEAD): REVIEW}, (REVIEW["after"], REVIEW["why"], REVIEW)),
+        ({}, ("The lock", NO_REVIEW, None)),
+    ],
+    ids=["with a review", "with no review"],
+)
+def test_should_add_one_row_on_the_day_of_the_merge_when_the_user_merged_a_blueprint_pr(
+    tmp_path, reviews, row
+):
+    # Arrange
+    snapshots = FakeSnapshots(others=dict(reviews))
+    github = FakeGitHub(pulls=(_blueprint_pull(),), paths={71: (DESIGN_FILE,)})
+    target = _target(_records(tmp_path), github, snapshots=snapshots)
+    target.execute(WatchGitHubRequest())
+    tracked = snapshots.document["blueprint_prs"]
+    github.pulls = ()
+    github.pr_states = {71: _blueprint_state("MERGED", merged_at=MERGE_TIME)}
+
+    # Act
+    target.execute(WatchGitHubRequest())
+    first = _rows(snapshots)
+    snapshots.others[CHANGE_ISSUES] = {"issues": []}
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert tracked == [71]
+    assert first == [(MERGE_DAY, 71, *row)]
+    assert (_rows(snapshots), snapshots.document["blueprint_prs"]) == ([], [])
+
+
+def test_should_add_no_row_and_read_no_pr_when_the_factory_wrote_the_row_of_its_merge(tmp_path):
+    # Arrange
+    row = {"pr": 71, "change": "By the Factory.", "reason": "You asked.", "merged_at": MERGE_TIME}
+    issues = {"issues": [{"date": MERGE_DAY, "seen_until": MERGE_TIME, "posted": 0, "changes": [row]}]}
+    snapshots = FakeSnapshots(_watch_document() | {"blueprint_prs": [71]}, others={CHANGE_ISSUES: issues})
+    github = FakeGitHub()
+    target = _target(_records(tmp_path), github, snapshots=snapshots)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert [entry[2] for entry in _rows(snapshots)] == ["By the Factory."]
+    assert (github.pr_reads, snapshots.document["blueprint_prs"]) == ([], [])
+
+
+@pytest.mark.parametrize(("state", "left"), [("CLOSED", []), ("OPEN", [71])])
+def test_should_add_no_row_when_the_pr_left_the_list_with_no_merge(tmp_path, state, left):
+    # Arrange
+    snapshots = FakeSnapshots(_watch_document() | {"blueprint_prs": [71]})
+    github = FakeGitHub(pr_states={71: _blueprint_state(state)})
+    target = _target(_records(tmp_path), github, snapshots=snapshots)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert (_rows(snapshots), snapshots.document["blueprint_prs"]) == ([], left)
+
+
+def test_should_add_the_row_on_the_next_loop_when_the_merge_did_not_read(tmp_path):
+    # Arrange
+    snapshots = FakeSnapshots(_watch_document() | {"blueprint_prs": [71]})
+    github = FakeGitHub(pr_states={71: _blueprint_state("MERGED", merged_at=MERGE_TIME)})
+    github.pr_error = FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "cut")
+    target = _target(_records(tmp_path), github, snapshots=snapshots)
+    target.execute(WatchGitHubRequest())
+    unread = (_rows(snapshots), snapshots.document["blueprint_prs"])
+    github.pr_error = None
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert unread == ([], [71])
+    assert ([row[1] for row in _rows(snapshots)], snapshots.document["blueprint_prs"]) == ([71], [])
+
+
+def test_should_keep_the_open_blueprint_prs_when_the_list_does_not_read(tmp_path):
+    # Arrange
+    snapshots = FakeSnapshots(_watch_document() | {"blueprint_prs": [71]})
+    github = FakeGitHub(list_error=FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "cut"), issues=(_issue(),))
+    target = _target(_records(tmp_path), github, snapshots=snapshots)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert snapshots.document["blueprint_prs"] == [71]
+
+
+def test_should_drop_the_reported_pr_when_every_other_read_of_the_loop_fails(tmp_path):
+    # Arrange
+    cut = FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "cut")
+    snapshots = FakeSnapshots(_watch_document() | {"blueprint_prs": [71]})
+    github = FakeGitHub(pr_states={71: _blueprint_state("MERGED", merged_at=MERGE_TIME)}, issue_error=cut)
+    target = _target(_records(tmp_path), github, snapshots=snapshots)
+
+    # Act
+    act = lambda: target.execute(WatchGitHubRequest())
+
+    # Assert
+    with pytest.raises(FactoryError, match="cut"):
+        act()
+    assert [row[1] for row in _rows(snapshots)] == [71]
+    assert snapshots.document["blueprint_prs"] == []
+
+
+class BrokenReviews(FakeSnapshots):
+    """A store whose review file of PR 71 does not read."""
+
+    def __init__(self, error: Exception, document=None) -> None:
+        super().__init__(document)
+        self.error = error
+
+    def read(self, name):
+        if name == review_path(71, BLUEPRINT_HEAD):
+            raise self.error
+        return super().read(name)
+
+
+UNREADABLE = pytest.mark.parametrize(
+    "error", [OSError("no access"), ValueError("no JSON")], ids=["no access", "no JSON"]
+)
+
+
+@UNREADABLE
+def test_should_grade_the_next_blueprint_pr_when_a_review_file_does_not_read(tmp_path, error):
+    # Arrange
+    pulls = (_blueprint_pull(71), _blueprint_pull(72))
+    github = FakeGitHub(pulls=pulls, paths={71: (DESIGN_FILE,), 72: (DESIGN_FILE,)})
+    snapshots = BrokenReviews(error)
+    target = _target(_records(tmp_path), github, snapshots=snapshots)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert github.grade_labels == [(72, "gold")]
+    assert snapshots.document["blueprint_prs"] == [71, 72]
+
+
+@UNREADABLE
+def test_should_report_the_next_merge_when_a_review_file_does_not_read(tmp_path, error):
+    # Arrange
+    merged = {number: _blueprint_state("MERGED", number, MERGE_TIME) for number in (71, 72)}
+    github = FakeGitHub(pr_states=merged)
+    snapshots = BrokenReviews(error, _watch_document() | {"blueprint_prs": [71, 72]})
+    target = _target(_records(tmp_path), github, snapshots=snapshots)
+
+    # Act
+    target.execute(WatchGitHubRequest())
+
+    # Assert
+    assert [row[1] for row in _rows(snapshots)] == [72]
+    assert snapshots.document["blueprint_prs"] == [71]

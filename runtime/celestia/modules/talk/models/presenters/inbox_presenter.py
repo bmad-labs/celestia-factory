@@ -12,8 +12,8 @@ class InboxItem:
 
     `text` is absent for every item kind but `user-reply`, `user-review` and `user-issue`: D10 makes the
     answer a pointer, and CAP-11 adds the words an Agent can act on without a second GitHub read.
-    `detail` is the failing check's summary and tail on the Delivery Manager's item about a red check,
-    because `summary` holds one line and cuts at 200.
+    `detail` is the failing check's summary and tail on the Delivery Manager's item about a red check, and
+    the waiting shared PRs on the `daily-review` item, because `summary` holds one line and cuts at 200.
     """
 
     id: str

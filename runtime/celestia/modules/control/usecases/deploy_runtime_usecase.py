@@ -147,7 +147,7 @@ class DeployRuntimeUseCase:
     def _waits(self, deployed: RuntimeDeploy | None, sha: str) -> bool:
         """True while the last deploy is too young for another restart of every Agent (AD-9).
 
-        A changed `config/` never waits: the User changed a setting, such as the budget, and needs it now.
+        A changed `config/` never waits: a new budget or other setting, Profile or term set is needed now.
         A broken copy of the running tree never waits either.
         """
         if deployed is None or self._now() - deployed.deployed_at >= RUNTIME_DEPLOY_INTERVAL:

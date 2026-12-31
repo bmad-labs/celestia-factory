@@ -9,6 +9,8 @@
 JOB=dev.celestia.acme-uat37.runner
 launchctl bootout "gui/$(id -u)/$JOB" 2>/dev/null || true
 rm -f "$HOME/Library/LaunchAgents/$JOB.plist" "$HOME/Library/LaunchAgents/$JOB.plist.previous"
+# The one-shot job of `start-agent.sh`.
+launchctl bootout "gui/$(id -u)/dev.celestia.acme-uat37.agent" 2>/dev/null || true
 pgrep -fl "runner_app.py --home /tmp/cfuat-37" | awk '{print $1}' | xargs -r kill 2>/dev/null || true
 sleep 1
 TMUX_BIN=$(command -v tmux 2>/dev/null || echo /opt/homebrew/bin/tmux)

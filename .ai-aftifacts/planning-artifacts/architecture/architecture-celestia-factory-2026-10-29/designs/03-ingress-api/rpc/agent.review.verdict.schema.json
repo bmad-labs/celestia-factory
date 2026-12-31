@@ -74,6 +74,10 @@
                     "suggestion"
                   ]
                 },
+                "breaking": {
+                  "type": "boolean",
+                  "description": "true: the change breaks code or stored data that exists (FR-33). Such a finding raises a risk flag, also after it is settled; absent means false"
+                },
                 "cites": {
                   "type": "string",
                   "minLength": 1,

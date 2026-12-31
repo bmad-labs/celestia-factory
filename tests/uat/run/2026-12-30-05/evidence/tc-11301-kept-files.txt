@@ -1,0 +1,8 @@
+72 .factory-runtime/config/factory.toml
+73 .factory-runtime/config/quality.toml
+74 .factory-runtime/settings/uat.json
+75 .factory-runtime/sandbox/uat.sb
+76 .claude/settings.json
+77 .mcp.json
+78 .github/workflows/uat.yml
+79 docs/uat.md

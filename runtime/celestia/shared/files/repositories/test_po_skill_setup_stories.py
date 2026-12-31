@@ -28,8 +28,8 @@ STEPS = [
 ]
 
 PER_FAILED_CHECK = (
-    "one `kind: setup` Story for each failed check of the Bronze and Silver tiers, "
-    "at the front of the `stories` list, before any feature Story"
+    "all the setup work that you know for a work unit into one `kind: setup` Story, at the front of the "
+    "`stories` list, before any feature Story: each failed check of the Bronze and Silver tiers"
 )
 
 FIX_STORY = """  - id: checkout.fix
@@ -90,7 +90,7 @@ def test_should_plan_the_setup_story_before_the_feature_story_when_the_example_i
     assert stories[1].depends_on == ("checkout.setup",)
 
 
-def test_should_state_one_setup_story_per_failed_check_when_the_po_reads_the_setup_section():
+def test_should_state_one_setup_story_for_all_failed_checks_when_the_po_reads_the_setup_section():
     # Arrange
     setup_section = section("### Setup Stories first")
 
@@ -99,6 +99,17 @@ def test_should_state_one_setup_story_per_failed_check_when_the_po_reads_the_set
 
     # Assert
     assert PER_FAILED_CHECK in stated
+
+
+def test_should_plan_no_second_setup_story_when_the_po_knows_the_work():
+    # Arrange
+    setup_section = _stated("### Setup Stories first")
+
+    # Act
+    stated = "never plan a second one for work you already know" in setup_section
+
+    # Assert
+    assert stated
 
 
 def test_should_name_the_quality_contract_keys_when_the_example_setup_story_is_read(tmp_path):

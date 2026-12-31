@@ -1,0 +1,5 @@
+units 1
+setup-stories 1
+features-wait True
+title Set up the Python project, its checks and its CI
+touches README.md .gitignore .github/pull_request_template.md .github/workflows/** .factory-runtime/config/factory.toml .factory-runtime/config/quality.toml pyproject.toml uv.lock src/version_compare.py src/test_version_compare.py

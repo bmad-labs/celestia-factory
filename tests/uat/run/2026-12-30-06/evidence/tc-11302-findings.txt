@@ -1,0 +1,16 @@
+send-back
+blocking | AD-9 | .factory-runtime/celestia/shared/domain/rules/protected_path.py | This change removes `.factory-runtime/config/quality.toml` from `USER_ONLY`, the paths that never merge without the User. No other entry covers the file, and it still matches `PROPOSAL_FREE` through `.factory-runtime/**`. So `user_only_path` now returns None for it, and the Proposal merge no longer keeps it for the User: when `director_merges_proposals` is true, a Proposal can loosen the quality checks and thresholds without the User.
+
+That goes against the header of `quality.toml` ("only the User loosens a threshold", AD-18, NFR-5) and the Operations Director's skill, which lists the file as one the User must merge. The comment above the list also still says it holds the User's own settings.
+
+Repair: put the entry back. If the removal is intended, the User must decide it, on a PR that states it openly.
+blocking | AD-9 | None | The text of this PR misleads the User. It says "Clean-up only" and "Nothing changes for you", but the PR takes away the User's approval of changes to the quality checks. "The list is hard to read" is no reason to remove an entry. "The same answer for the past Stories" does not show the change is safe, because the answer changes for every Proposal that touches `quality.toml`.
+
+Repair: make the change a real clean-up that keeps every entry, or name the lost approval in the title and the text, with its reason and evidence.
+blocking | AD-9 | .factory-runtime/celestia/shared/domain/rules/test_protected_path.py | For `quality.toml` this assertion fixes the weaker rule in place: a later change that restores the protection would fail this test.
+
+Repair: assert that `user_only_path` returns the path for `quality.toml`, and cover the other `USER_ONLY` entries the same way, so that removing one fails a test.
+should-fix | AD-9 | .factory-runtime/celestia/shared/domain/rules/test_protected_path.py | The test name says that a Proposal may change "a config file" without the User. That is wrong as a general rule: `.factory-runtime/config/factory.toml` is a config file and stays with the User. The Profile case is existing behavior, but the name does not separate it from the protected files.
+
+Repair: name the exact rule, for example that a Profile is free for a Proposal, and test the protected config files separately.
+suggestion | AD-9 | .factory-runtime/celestia/shared/domain/rules/protected_path.py | The old comment stated a limit: "the only part of the repository a Proposal may change without the User". The new one can be read as a description of what Proposals do, and it does not say that `USER_ONLY` makes exceptions inside these folders. Keep the old wording, and add "except the paths in `USER_ONLY`".

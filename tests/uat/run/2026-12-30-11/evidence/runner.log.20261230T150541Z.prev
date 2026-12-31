@@ -1,0 +1,23 @@
+2026-12-30 14:59:49,320 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-12-30 15:00:49,326 INFO celestia.modules.publishing.usecases.publish_wiki_usecase: the Factory Wiki changed since the last publish; publishing it
+2026-12-30 15:00:49,326 INFO celestia.modules.publishing.commands.handlers.publish_wiki_handler: publishing the Factory Wiki (changed)
+2026-12-30 15:00:50,135 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime e332842c280ed64002e38fa97dfe208499d64e08 at /tmp/cfuat-37/home/runtime/e332842c280ed64002e38fa97dfe208499d64e08
+2026-12-30 15:00:50,289 WARNING celestia.modules.delivery.usecases.blueprint_drift_report: .ai-aftifacts/implementation-artifacts/factory-plan.yaml at HEAD is absent; a repo with no plan has no drift
+2026-12-30 15:00:50,459 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 15:00:50,481 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-30 15:00:50,482 INFO celestia.modules.control.usecases.restart_runner_usecase: the runner reloads into runtime e332842c280ed64002e38fa97dfe208499d64e08 when its sessions have restarted
+2026-12-30 15:00:51,389 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-30 15:01:05,578 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: review-lead: the resume was refused, the next tick retries it: claude auth status --json did not answer; the runner log has the detail
+2026-12-30 15:01:15,613 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: operations-director: the resume was refused, the next tick retries it: claude auth status --json did not answer; the runner log has the detail
+2026-12-30 15:01:50,838 WARNING celestia.modules.delivery.usecases.blueprint_drift_report: .ai-aftifacts/implementation-artifacts/factory-plan.yaml at HEAD is absent; a repo with no plan has no drift
+2026-12-30 15:01:50,840 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: po: no session to wake
+2026-12-30 15:01:50,922 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 15:02:51,381 WARNING celestia.modules.delivery.usecases.blueprint_drift_report: .ai-aftifacts/implementation-artifacts/factory-plan.yaml at HEAD is absent; a repo with no plan has no drift
+2026-12-30 15:02:51,382 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: po: no session to wake
+2026-12-30 15:02:51,463 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 15:03:51,916 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 15:04:51,971 INFO celestia.modules.publishing.usecases.publish_wiki_usecase: the Factory Wiki changed since the last publish; publishing it
+2026-12-30 15:04:51,971 INFO celestia.modules.publishing.commands.handlers.publish_wiki_handler: publishing the Factory Wiki (changed)
+2026-12-30 15:04:52,263 INFO celestia.modules.publishing.commands.handlers.publish_wiki_handler: Wiki publish PR 43 opened
+2026-12-30 15:04:56,508 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake
+2026-12-30 15:04:56,760 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced

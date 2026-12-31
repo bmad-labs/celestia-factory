@@ -9,7 +9,7 @@ generated). It follows the canon's run-state table and the sequences in [`../07-
 | 2 · Review and merge (right to left) | Review → Grade → User review (when that grade waits for the User) → Merge → Merged | [`02-validate-and-review`](../07-sequences/02-validate-and-review.puml), [`03-grade-and-merge`](../07-sequences/03-grade-and-merge.puml) |
 
 By default a Gold PR skips "User review" and goes from Grade straight to Merge. `gold_approver` and `silver_approver`
-set which grades wait for the User.
+set which grades wait for the User. A PR with a failed check never merges.
 
 The Release report waits for the unit's feature and fix Stories only. The runner rings the DM when every one
 of them is `done` on `staging`, even while a setup Story of that unit is still open, and the notice names each

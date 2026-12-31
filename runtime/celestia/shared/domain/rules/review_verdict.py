@@ -43,6 +43,7 @@ class Finding:
     path: str | None = None
     line: int | None = None
     comment_id: int | None = None
+    breaking: bool = False
 
     def recorded(self, number: int) -> dict[str, object]:
         """The finding as the verdict file holds it, numbered from 1 in report order.
@@ -56,6 +57,8 @@ class Finding:
         if self.line is not None:
             document["line"] = self.line
         document.update(severity=self.severity, cites=self.cites, text=self.text)
+        if self.breaking:
+            document["breaking"] = True
         if self.comment_id is not None:
             document["comment_id"] = self.comment_id
         return document

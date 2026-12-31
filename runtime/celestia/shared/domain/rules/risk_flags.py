@@ -1,7 +1,7 @@
 """FR-33, AD-16, AD-18: the reasons a reviewed PR is Silver, each one naming a path.
 
 A flag is a fact the diff, the verdict or the Quality Contract shows: a path in `always_review`, a
-dependency the plan does not name, a major-version upgrade, a blocking schema or API finding, or a
+dependency the plan does not name, a major-version upgrade, a breaking schema or API finding, or a
 weakening the contract's carrier reports. The list is deduplicated and sorted, so one input set has one
 answer. A compatible upgrade, a removed dependency, a tightened threshold and a test file that gained
 cases raise nothing: a Silver grade asks the User, and a false flag spends that attention.
@@ -28,6 +28,8 @@ UNPLANNED_DEPENDENCY = "unplanned-dependency"
 MAJOR_UPGRADE = "major-upgrade"
 BREAKING_SCHEMA = "breaking-schema"
 BREAKING_API = "breaking-api"
+# The severity that sends a PR back; an approval that holds one never counts as free of risk.
+BLOCKING = "blocking"
 
 # The manifests and lockfiles the installer's stack presets ship (D28); a dependency change lives there.
 MANIFEST_NAMES = (
@@ -41,7 +43,7 @@ MANIFEST_NAMES = (
     "uv.lock",
     "go.sum",
 )
-# A blocking finding on a migration or a schema file is `breaking-schema`; every other one is `breaking-api`.
+# A breaking finding on a migration or a schema file is `breaking-schema`; every other one is `breaking-api`.
 SCHEMA_GLOBS = ("**/migrations/**", "**/schema.sql", "**/*.schema.json")
 
 _NUMBER = re.compile(r"\d+")
@@ -175,16 +177,18 @@ def _package_name(name: str) -> str:
 def finding_flags(
     findings: Iterable[Mapping[str, object]], changed_paths: Sequence[str]
 ) -> tuple[RiskFlag, ...]:
-    """One flag per finding an `approve` verdict still holds: `breaking-schema` on a migration, else
-    `breaking-api`.
+    """One flag per finding the Review Lead marked `breaking`, or that is `blocking`: `breaking-schema` on a
+    migration, else `breaking-api`.
 
-    AC 2 lets no open finding into Gold, and the flag set has no generic finding name, so an open
-    `should-fix` finding takes the same name as a blocking one. The flag names the finding's own path; a
-    finding about the PR as a whole names the first changed path.
+    Any other finding raises nothing: the grade already refuses a finding that is not settled, and a settled
+    small one is no risk to ask the User about. The flag names the finding's own path; a finding about the PR
+    as a whole names the first changed path.
     """
     fallback = changed_paths[0] if changed_paths else None
     found = []
     for finding in findings:
+        if finding.get("breaking") is not True and finding.get("severity") != BLOCKING:
+            continue
         path = finding.get("path")
         if not isinstance(path, str) or not path:
             path = fallback

@@ -1,0 +1,12 @@
+    rest rest on one research pass.
+  - Incomplete research file: a write guard (CF210) stopped the research skill
+    from saving its report file. The subagent did not work around it, and the
+    findings came back in full in its reply.
+
+✻ Cooked for 3m 11s · done 11:33 AM
+
+──────────────────────────────────────────────────────────────── Domain Keeper ─
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  Domain Keeper · Delivery Manager · claude-sonnet-5-6 medium · 0 sub · $1.59…
+  ⏵⏵ accept edits on (shift+tab to cycle) · /tasks to see subagents

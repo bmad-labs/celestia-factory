@@ -27,10 +27,11 @@ class JsonWikiPublishRepository:
             return WikiPublishState()
         if not isinstance(document, Mapping):
             return WikiPublishState()
-        digest = document.get("digest")
+        digest, day = document.get("digest"), document.get("day")
         return WikiPublishState(
             digest=digest if isinstance(digest, str) else None,
             pending=_pending(document.get("pending")),
+            day=day if isinstance(day, str) else None,
         )
 
     def save(self, state: WikiPublishState) -> None:
@@ -50,6 +51,8 @@ def _pending(document: Any) -> WikiPublishPending | None:
 
 def _document(state: WikiPublishState) -> dict[str, Any]:
     document: dict[str, Any] = {"digest": state.digest}
+    if state.day is not None:
+        document["day"] = state.day
     if state.pending is not None:
         document["pending"] = {
             "day": state.pending.day,

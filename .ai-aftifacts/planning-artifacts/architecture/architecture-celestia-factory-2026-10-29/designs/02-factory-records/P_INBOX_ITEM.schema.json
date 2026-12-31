@@ -61,7 +61,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 4000,
-      "description": "The failing check's summary and the last lines of its output, on the Delivery Manager's item about a red check, cut at 4000 characters; `ref` keeps the check link (Story 9.12)"
+      "description": "On the Delivery Manager's item about a red check: the failing check's summary and the last lines of its output; `ref` keeps the check link (Story 9.12). On the Operations Director's `daily-review` item: the list of open shared PRs that wait to merge. Cut at 4000 characters"
     }
   }
 }

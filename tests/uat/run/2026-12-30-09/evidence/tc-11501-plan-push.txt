@@ -1,0 +1,3 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"branch": "plan/a", "sha": "eae57274c6a6d5cd8ba9f5baeb6e859d8f1a130d"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"branch": "plan/b", "sha": "e7745098e36ea344705598e06721c648c6695872"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"branch": "plan/a", "sha": "801fafaf2f17edaa40c413caaea14785ade4c21a"}}

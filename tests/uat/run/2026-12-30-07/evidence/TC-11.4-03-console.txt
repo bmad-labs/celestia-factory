@@ -1,0 +1,27 @@
+== block 1
+  0s: not yet
+met after 1s (attempt 2): tmux -L celestia has-session -t factory
+scenario_exit=0
+pane %2
+== block 2
+  0s: not yet
+  15s: not yet
+  30s: not yet
+  45s: not yet
+met after 60s (attempt 5): grep -q http /tmp/cfuat-37/home/gate/state/.factory/labs/lab-1/agents/lab-1-validator/diary/entries.jsonl
+  0s: not yet
+  5s: not yet
+met after 10s (attempt 3): python3 ~/celestia-factory/tests/uat/harness/story-3-7/turn-ended.py lab-1-validator 2026-12-30T11:20:10.038Z
+scenario read before the first search True
+searches 5 pages 5
+web call True
+outgoing calls 12 with Scenario text 0
+written files with Scenario text 0
+records with a made-up word False
+version 2.1.308
+CASE-DONE
+tmux_stopped=0
+home_removed=0
+  0s: not yet
+met after 1s (attempt 2): sh -c ! pgrep -f "claude --session-id $1" > /dev/null _ 98a1351c-64cc-41e8-8681-c974e65f7fef
+CLEANUP-DONE

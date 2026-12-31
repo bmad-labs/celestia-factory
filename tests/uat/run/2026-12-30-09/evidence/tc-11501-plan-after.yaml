@@ -1,0 +1,27 @@
+version: 1
+work_units:
+  - id: epic-1
+    flow: project
+    path: .ai-aftifacts/planning-artifacts/epics.md
+    reason: One design.
+stories:
+  - id: 1-1
+    unit: epic-1
+    title: fr-1-login
+    kind: feature
+    depends_on: []
+    touches: ["src/1-1/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-1-login
+        sha256: 9b2014c05a835705334028d146b8f0e58eca1c086939e319bb1df814034d6e07
+  - id: 1-2
+    unit: epic-1
+    title: fr-2-reset
+    kind: feature
+    depends_on: []
+    touches: ["src/1-2/**"]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-2-reset
+        sha256: 4c67128be7f064a9d1bdba119d0c374fdb470cef7a3b307c2138ded908fecb00

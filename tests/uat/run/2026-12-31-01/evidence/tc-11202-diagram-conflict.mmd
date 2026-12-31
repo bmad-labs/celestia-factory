@@ -1,0 +1,6 @@
+flowchart LR
+    A["Visitor fills a basket"] --> B["Server keeps the basket for 30 days"]
+    B --> C["A link opens it on another device"]
+    A --> D["Visitor types an email address"]
+    D --> E["Conflict: server saves it before any order"]
+    C --> F["Visitor places the order, or leaves"]

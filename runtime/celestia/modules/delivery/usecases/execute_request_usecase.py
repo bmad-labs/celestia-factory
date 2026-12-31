@@ -21,20 +21,22 @@ from celestia.modules.delivery.usecases.blueprint_drift_report import (
     read_drift,
     reconcile_drift,
 )
+from celestia.modules.delivery.usecases.gate_worktree import open_gate_worktree
 from celestia.modules.delivery.usecases.merge_proposal_usecase import MergeProposalUseCase
 from celestia.modules.delivery.usecases.pr_merge import (
     CHECK_RUN,
     approved_verdict,
     merge_at_head,
     refuse_open_finding,
+    require_blueprint_review,
 )
+from celestia.modules.delivery.usecases.refresh_refs_usecase import RefreshRefsUseCase
 from celestia.modules.delivery.usecases.refresh_worktrees_usecase import RefreshWorktreesUseCase
 from celestia.modules.help.commands.open_escalation_command import OpenEscalationCommand
 from celestia.modules.metering.commands.record_run_cost_command import RecordRunCostCommand
 from celestia.modules.metering.commands.summarize_story_cost_command import (
     SummarizeStoryCostCommand,
 )
-from celestia.modules.publishing.commands.publish_wiki_command import PublishWikiCommand
 from celestia.modules.sessions.commands.epic_restart_command import EpicRestartCommand
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.commands.stop_session_command import StopSessionCommand
@@ -53,10 +55,12 @@ from celestia.shared.domain.constants.branches import (
     STAGING_BRANCH,
 )
 from celestia.shared.domain.constants.requests import (
+    ACTION_ROLES,
     DONE,
     GRADE,
     MERGE,
     MERGE_PROPOSAL,
+    REFRESH_REFS,
     REFUSED,
     REQUESTS_LOG,
     SUBMITTED,
@@ -87,6 +91,7 @@ from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepo
 from celestia.shared.domain.repositories.stop_repository import StopRepository
 from celestia.shared.domain.rules import done_commit
 from celestia.shared.domain.rules.approved_by import done_diff_only, with_approved_by
+from celestia.shared.domain.rules.blueprint_review import review_at
 from celestia.shared.domain.rules.board import BOARD, BOARD_PROBLEM, belongs_to_board, board_owner_of
 from celestia.shared.domain.rules.contacts_seed import lab_lists
 from celestia.shared.domain.rules.decision import (
@@ -130,8 +135,8 @@ from celestia.shared.domain.rules.plan_change import (
     stay_refusal,
 )
 from celestia.shared.domain.rules.plan_pr_only import plan_pr_only
-from celestia.shared.domain.rules.pr_grade import GOLD, SILVER, pr_grade, user_approves
-from celestia.shared.domain.rules.protected_path import story_pr_offenders
+from celestia.shared.domain.rules.pr_grade import BRONZE, GOLD, SILVER, pr_grade, user_approves
+from celestia.shared.domain.rules.protected_path import repo_path_matches, story_pr_offenders
 from celestia.shared.domain.rules.quality_contract import CONTRACT_PATH, contract_of, is_test_file
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.rules.retro_pr_only import retro_pr_only, retro_unit
@@ -190,7 +195,21 @@ LAB_NAME_KEYS = ("lab", "dev", "validator")
 VALIDATOR_AGENT = "validator"
 REFUSED_LAUNCH_SUFFIX = ":launch-refused"
 BOARD_STATUS = "board-status"
-BUILT_ACTIONS = (MERGE, GRADE, SYNC_STAGING, LAB_CREATE, LAB_DESTROY, BOARD_STATUS, MERGE_PROPOSAL)
+BUILT_ACTIONS = (
+    MERGE,
+    GRADE,
+    SYNC_STAGING,
+    LAB_CREATE,
+    LAB_DESTROY,
+    BOARD_STATUS,
+    MERGE_PROPOSAL,
+    REFRESH_REFS,
+)
+OWNER_NAMES = {
+    Role.DELIVERY_MANAGER: "Delivery Manager",
+    Role.OPERATIONS_DIRECTOR: "Operations Director",
+    Role.PO: "PO",
+}
 RUN_STATE = "run-state"
 HOLDOUTS = "holdouts"
 GRADES = "grades"
@@ -277,7 +296,8 @@ class CachedBoard:
 class ExecuteRequestUseCase:
     """`agent.request`: a privileged ask, checked by the runner and carried out or refused (AD-16).
 
-    The Delivery Manager asks for every action but `merge-proposal`, which is the Operations Director's.
+    The Delivery Manager asks for every action but `merge-proposal`, which is the Operations Director's,
+    and `refresh-refs`, which is the PO's.
 
     A Plan PR takes AD-16's Plan branch: its head branch picks the branch, a Decision Record at the head
     SHA replaces the grade, `plan_pr_only` proves every path is a Ticket Tree file, one commit stamps
@@ -308,6 +328,7 @@ class ExecuteRequestUseCase:
         health: HealthProblemRepository,
         worktrees: RefreshWorktreesUseCase,
         merge_proposal: MergeProposalUseCase,
+        refresh_refs: RefreshRefsUseCase,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         *,
         main_branch: MainBranch,
@@ -332,6 +353,7 @@ class ExecuteRequestUseCase:
         self._health = health
         self._worktrees = worktrees
         self._merge_proposal = merge_proposal
+        self._refresh_refs = refresh_refs
         self._now = now
         self._main_branch = main_branch
 
@@ -377,6 +399,12 @@ class ExecuteRequestUseCase:
             if request.action == MERGE_PROPOSAL:
                 outcome, outside_key = self._merge_proposal.execute(request, now)
                 return self._done(request, submitted, now, outcome, outside_key)
+            if request.action == REFRESH_REFS:
+                outcome, outside_key = self._refresh_refs.execute(request)
+                done = self._done(request, submitted, now, outcome, outside_key)
+                self._reconcile_blueprint(now)
+                self._refresh_plan_tree()
+                return done
             if request.story_id is not None:
                 return self._merge_story(request, submitted, now)
             return self._merge_plan(request, submitted, now)
@@ -385,16 +413,11 @@ class ExecuteRequestUseCase:
 
     def _check_caller(self, request: ExecuteRequestRequest) -> None:
         """The one Role that owns the action asks; any other is refused before any record (D19, D32)."""
-        if request.action == MERGE_PROPOSAL:
-            if request.role is not Role.OPERATIONS_DIRECTOR:
-                raise FactoryError(
-                    ErrorCode.ROLE_NOT_ALLOWED,
-                    f"Only the Operations Director asks the runner for `{MERGE_PROPOSAL}`",
-                )
-        elif request.role is not Role.DELIVERY_MANAGER:
+        owner = ACTION_ROLES.get(request.action, Role.DELIVERY_MANAGER)
+        if request.role is not owner:
             raise FactoryError(
                 ErrorCode.ROLE_NOT_ALLOWED,
-                "Only the Delivery Manager asks the runner for this privileged action",
+                f"Only the {OWNER_NAMES[owner]} asks the runner for `{request.action}`",
             )
 
     def _check_built(self, request: ExecuteRequestRequest) -> None:
@@ -485,8 +508,9 @@ class ExecuteRequestUseCase:
         An existing `grade.pr` for this PR and SHA is the answer: the grade is a fact at a SHA, so a retry
         never reads a moved `staging` and never writes a second record. Every read is a record, a check run
         or a file at the one SHA, except the Blueprint drift, which is read at `origin/staging` because
-        that is the Blueprint the Story must still match. The verdict and the checks must be settled
-        (`CF304`); a closed or merged PR, a moved head, or a run that is not `reviewing` is refused before
+        that is the Blueprint the Story must still match. The verdict and the checks must be settled, and a
+        change of a design file must have its Blueprint review (`CF304`); a closed or merged PR, a moved head,
+        or a run that is not `reviewing` is refused before
         either write. A grade that waits for the User opens one `silver-review` Escalation before the grade
         record, so the User hears about every flag.
         """
@@ -527,6 +551,9 @@ class ExecuteRequestUseCase:
         base = self._grade_base(sha, state.base_branch)
         drifted = self._drifted(story_id)
         changed = self._git.changed_paths(self._gate, base, sha)
+        blueprint_review = review_at(self._snapshots, pr, sha)
+        if any(repo_path_matches(path, self._layout.technical_design) for path in changed):
+            require_blueprint_review(blueprint_review, pr, sha, "it grades")
         settings = self._config.load().factory
         entry = self._planned(story_id)
         grade = pr_grade(
@@ -553,6 +580,7 @@ class ExecuteRequestUseCase:
             ),
             changed,
             drifted=drifted,
+            blueprint_conflict=blueprint_review is not None and blueprint_review.conflicts,
         )
         setup = state.base_branch == self._main_branch.name
         if _waits_for_user(grade.grade, setup, settings):
@@ -766,7 +794,7 @@ class ExecuteRequestUseCase:
         """
         pr, sha, name = request.pr, request.sha, str(existing.fields.get("grade"))
         settings = self._config.load().factory
-        if name != SILVER and not user_approves(name, settings):
+        if name == BRONZE or (name != SILVER and not user_approves(name, settings)):
             return
         records = self._records.records(ESCALATION_LOG)
         mine = silver_escalations(records, pr)
@@ -1047,7 +1075,6 @@ class ExecuteRequestUseCase:
         pr, sha = request.pr, request.sha
         if state.merged_at is not None:
             self._epic_restart(request.work_unit or retro_unit(state.head_branch, (), self._layout))
-            self._publish_wiki()
             return self._done(request, submitted, now, already_merged_outcome(pr), merge_key(pr, sha))
         self._check_retro_pr(state)
         self._check_pr(state, sha)
@@ -1074,7 +1101,6 @@ class ExecuteRequestUseCase:
                 f"PR {pr} did not merge: {error.message}; {RETRO_REMEDY.moved}",
             ) from error
         self._epic_restart(unit)
-        self._publish_wiki()
         return self._done(
             request,
             submitted,
@@ -1589,18 +1615,6 @@ class ExecuteRequestUseCase:
             self._bus.execute(EpicRestartCommand(work_unit))
         except Exception as error:  # noqa: BLE001 -- the merge is a fact
             logger.warning("the Epic restart after the %s retrospective was refused: %s", work_unit, error)
-
-    def _publish_wiki(self) -> None:
-        """Publish the Factory Wiki after a merged Retro PR (AD-4, D17).
-
-        The retrospective can change `.factory/wiki/`, and the day's publish has already run. The merge is
-        a fact, so a refusal here is logged and never raised: the publish gate compares the content digest
-        on the next `loop` and sends the command again, and the outside key finds a publish already cut.
-        """
-        try:
-            self._bus.execute(PublishWikiCommand("retro"))
-        except Exception as error:  # noqa: BLE001 -- the merge is a fact
-            logger.warning("the Wiki publish after the Retro PR merge was refused: %s", error)
 
     def _retro(self, story_id: str, ending: str) -> None:
         """Ring the DM when this Story ends its work unit, so the retrospective runs (FR-31).
@@ -2439,12 +2453,7 @@ class ExecuteRequestUseCase:
         return head, before, after
 
     def _open_worktree(self, sha: str) -> None:
-        """The gate's own worktree at the PR head: the runner never commits in an Agent's worktree."""
-        if (self._approve_worktree / ".git").exists():
-            self._git.reset_hard(self._approve_worktree, sha)
-            return
-        self._git.worktree_prune(self._gate)
-        self._git.worktree_add_detached(self._gate, self._approve_worktree, sha)
+        open_gate_worktree(self._git, self._gate, self._approve_worktree, sha)
 
     def _merge_pr(self, pr: int, head: str, title: str, detail: str) -> None:
         merge_at_head(self._github, pr, head, title, detail, "the Delivery Manager")
@@ -2576,8 +2585,13 @@ def _state_fields(story_id: str, run: Run, moved: Run, sha: str, pr: int) -> dic
 
 
 def _waits_for_user(grade: str, setup: bool, settings: FactorySettings) -> bool:
-    """Whether this grade asks the User; the keys do not move a Setup PR, which only the User merges (AD-24)."""
-    return grade == SILVER if setup else user_approves(grade, settings)
+    """Whether this grade asks the User; the keys do not move a Setup PR, which only the User merges (AD-24).
+
+    A Bronze Story PR goes back to the Lab, so it asks nobody.
+    """
+    if setup:
+        return grade == SILVER
+    return grade != BRONZE and user_approves(grade, settings)
 
 
 def _flag_records(flags: Iterable[RiskFlag]) -> list[dict[str, str]]:

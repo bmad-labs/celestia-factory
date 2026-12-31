@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "blueprint.review.schema.json",
+  "title": "blueprint.review \u2014 Blueprint Review",
+  "allOf": [
+    {
+      "$ref": "_envelope.schema.json"
+    },
+    {
+      "$ref": "P_BLUEPRINT_REVIEW.schema.json"
+    },
+    {
+      "properties": {
+        "kind": {
+          "const": "blueprint.review"
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

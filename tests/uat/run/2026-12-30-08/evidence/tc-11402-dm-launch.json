@@ -1,0 +1,26 @@
+{
+ "pane": "%3",
+ "session_id": "5cf98a4a-4ce8-44b2-9c78-4468efd0746e",
+ "argv": [
+  "--session-id",
+  "5cf98a4a-4ce8-44b2-9c78-4468efd0746e",
+  "--name",
+  "Domain Keeper",
+  "--settings",
+  "/tmp/cfuat-37/home/settings/delivery-manager.json",
+  "--setting-sources",
+  "project",
+  "--strict-mcp-config",
+  "--disallowedTools",
+  "AskUserQuestion",
+  "--permission-mode",
+  "acceptEdits",
+  "--model",
+  "claude-sonnet-5-6",
+  "--effort",
+  "medium",
+  "--autocompact",
+  "500000",
+  "Load the factory-delivery-manager skill and follow its boot read order."
+ ]
+}

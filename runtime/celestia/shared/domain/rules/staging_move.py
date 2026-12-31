@@ -21,12 +21,16 @@ DONE = "done"
 # start of the app: a change there does, unless it moves only the switches below.
 FACTORY_FOLDERS = (".factory-runtime/", ".claude/", "_bmad/custom/")
 PRODUCT_CHECKS = ".factory-runtime/config/"
+# The Agent Profiles and the Term Sets name no check, path or start command of the product. The two folders
+# are named, not the two files that do, so a file the Quality Contract calls from `config/` still counts.
+HARMLESS_CONFIG = (".factory-runtime/config/profiles", ".factory-runtime/config/term-sets")
 FACTORY_SETTINGS = ".factory-runtime/config/factory.toml"
 # The settings that name no check, path or start command of the product and no approval of a Story. The merge
-# switch lets a safe change of the Factory or of the design merge without the User; a design change that reaches
-# `staging` counts by itself. A setting that is not in this list counts as a change of the product's checks.
+# switch lets a safe Proposal merge without the User, and `bronze_approver` says who merges a bronze Blueprint
+# Change. A setting that is not in this list counts as a change of the product's checks.
 FACTORY_SWITCHES = (
     "active_term_set",
+    "bronze_approver",
     "budget_usd_per_day",
     "claude_code_version",
     "director_merges_proposals",
@@ -78,7 +82,9 @@ def _harmless(
         return True
     if path == FACTORY_SETTINGS:
         return readable and _switches_only(lines)
-    name = path.rpartition("/")[2]
+    folder, _, name = path.rpartition("/")
+    if folder in HARMLESS_CONFIG and name.endswith(".toml"):
+        return True
     if name == layout.files.sprint_status:
         return readable and _sprint_done(lines)
     if ticket_tree and _ticket_tree_file(path, layout):

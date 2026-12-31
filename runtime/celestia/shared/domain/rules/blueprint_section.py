@@ -28,7 +28,7 @@ def section_hash(document: str, anchor: str) -> str:
     Raises ValueError when no heading has that anchor.
     """
     lines = document.split("\n")
-    headings = _headings(lines)
+    headings = unfenced_headings(lines)
     start = next(
         (place for place, (_, _, text) in enumerate(headings) if slug(text) == anchor),
         None,
@@ -43,7 +43,7 @@ def section_hash(document: str, anchor: str) -> str:
     return hashlib.sha256(_normalized(lines[line_index:end]).encode("utf-8")).hexdigest()
 
 
-def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
+def unfenced_headings(lines: list[str]) -> list[tuple[int, int, str]]:
     """`(line index, level, text)` for every heading outside a fenced code block."""
     headings: list[tuple[int, int, str]] = []
     fence: tuple[str, int] | None = None

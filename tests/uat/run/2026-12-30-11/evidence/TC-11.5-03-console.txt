@@ -1,0 +1,66 @@
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  18s: not yet
+  21s: not yet
+  24s: not yet
+  27s: not yet
+  30s: not yet
+  33s: not yet
+  36s: not yet
+  39s: not yet
+  43s: not yet
+  46s: not yet
+  49s: not yet
+  52s: not yet
+  55s: not yet
+  58s: not yet
+met after 61s (attempt 21): sh -c grep -q "$(git --git-dir "$1" rev-parse main:.factory-runtime)" "$2" _ /tmp/cfuat-37/origin.git /tmp/cfuat-37/home/registry/runtime.json
+  0s: not yet
+met after 1s (attempt 2): sh -c ! pgrep -f "runner_app.py --home $1/home" _ /tmp/cfuat-37
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  18s: not yet
+  21s: not yet
+  24s: not yet
+  27s: not yet
+  30s: not yet
+  33s: not yet
+  36s: not yet
+  39s: not yet
+  43s: not yet
+  46s: not yet
+  49s: not yet
+  52s: not yet
+  55s: not yet
+  58s: not yet
+met after 61s (attempt 21): git -C /tmp/cfuat-37/home/gate/state cat-file -e HEAD:.factory/grades/readiness.jsonl
+pane %0
+  0s: not yet
+  20s: not yet
+  40s: not yet
+  61s: not yet
+  81s: not yet
+  101s: not yet
+  121s: not yet
+  141s: not yet
+  161s: not yet
+met after 181s (attempt 10): sh -c git --git-dir "$1" for-each-ref --format="%(refname)" "refs/heads/plan/*" | grep -q . _ /tmp/cfuat-37/origin.git
+  0s: not yet
+  10s: not yet
+  20s: not yet
+met after 30s (attempt 4): python3 ~/celestia-factory/tests/uat/harness/story-3-7/turn-ended.py po 2026-12-30T14:54:56.603Z
+units 1
+setup-stories 1
+features-wait True
+title Set up the Python project, its checks and its CI
+touches README.md .gitignore .github/pull_request_template.md .github/workflows/** .factory-runtime/config/factory.toml .factory-runtime/config/quality.toml pyproject.toml uv.lock src/version_compare.py src/test_version_compare.py
+tmux_stopped=0
+home_removed=0

@@ -1,0 +1,26 @@
+{
+ "pane": "%0",
+ "session_id": "0d7483f2-6a78-4b47-a14a-3af7669b8b10",
+ "argv": [
+  "--session-id",
+  "0d7483f2-6a78-4b47-a14a-3af7669b8b10",
+  "--name",
+  "Nahida",
+  "--settings",
+  "/tmp/cfuat-37/home/settings/po.json",
+  "--setting-sources",
+  "project",
+  "--strict-mcp-config",
+  "--disallowedTools",
+  "AskUserQuestion",
+  "--permission-mode",
+  "acceptEdits",
+  "--model",
+  "claude-opus-5-6",
+  "--effort",
+  "high",
+  "--autocompact",
+  "1000000",
+  "Load the factory-po skill and follow its boot read order."
+ ]
+}

@@ -1,0 +1,2 @@
+red | CF304 | PR 83 does not merge while a check is red or not finished: test: failure
+bronze | done | PR 83 squash-merged to main

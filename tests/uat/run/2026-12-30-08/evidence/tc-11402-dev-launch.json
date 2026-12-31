@@ -1,0 +1,26 @@
+{
+ "pane": "%2",
+ "session_id": "fd0ee443-b747-47b0-a9da-7301cd80ec5d",
+ "argv": [
+  "--session-id",
+  "fd0ee443-b747-47b0-a9da-7301cd80ec5d",
+  "--name",
+  "Domain 1 Dev Agent",
+  "--settings",
+  "/tmp/cfuat-37/home/settings/lab-1-dev.json",
+  "--setting-sources",
+  "project",
+  "--strict-mcp-config",
+  "--disallowedTools",
+  "AskUserQuestion",
+  "--permission-mode",
+  "acceptEdits",
+  "--model",
+  "claude-sonnet-5-6",
+  "--effort",
+  "high",
+  "--autocompact",
+  "500000",
+  "Load the factory-dev skill and follow its boot read order."
+ ]
+}

@@ -153,7 +153,7 @@ Each shared gate worktree has one owner: `gate/merge/` stays on `origin/staging`
 | `sessions` | business | runner | JSON-RPC `hook.session-start`, `agent.final-save`; timers `tick`, `loop` | APIs `ClaudeCliApi`, `TmuxApi`, `MessagingApi`, `DoorbellApi` |
 | `clocks` | business | runner | timers `loop`, `tick` | `sessions` by command |
 | `metering` | business | runner, status line | timer `tick`; JSON-RPC `hook.stop-failure`; status line | `sessions` by command |
-| `delivery` | business | runner | JSON-RPC `agent.request`, `agent.board.status`, `hook.stop`; timer `loop` | `sessions`, `metering`, `publishing` by command; APIs `GitHubApi`, `GitApi` |
+| `delivery` | business | runner | JSON-RPC `agent.request`, `agent.board.status`, `agent.blueprint.review`, `hook.stop`; timer `loop` | `sessions`, `metering`, `publishing` by command; APIs `GitHubApi`, `GitApi` |
 | `publishing` | business | runner | timers `loop`, `token` | APIs `GitApi`, `GitHubApi`, `KeychainApi` |
 | `observing` | business | runner | JSON-RPC `hook.message-sent`, `hook.alert`, `hook.pre-compact`; timer `loop` | `sessions` by command; API `GitHubApi` (watch) |
 | `memory` | business | runner | JSON-RPC `agent.diary.add`, `agent.memory.*`, `agent.handover.write` | repositories only |

@@ -17,7 +17,9 @@
       "Write",
       "Read",
       "Grep",
-      "Glob"
+      "Glob",
+      "WebSearch",
+      "WebFetch"
     ],
     "deny": [
       "Read(/{{home}}/registry/login.json)"

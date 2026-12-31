@@ -74,8 +74,10 @@ from celestia.modules.delivery.usecases.merge_proposal_usecase import MergePropo
 from celestia.modules.delivery.usecases.park_story_usecase import ParkStoryUseCase
 from celestia.modules.delivery.usecases.read_build_result_usecase import ReadBuildResultUseCase
 from celestia.modules.delivery.usecases.reconcile_runs_usecase import ReconcileRunsUseCase
+from celestia.modules.delivery.usecases.refresh_refs_usecase import RefreshRefsUseCase
 from celestia.modules.delivery.usecases.refresh_worktrees_usecase import RefreshWorktreesUseCase
 from celestia.modules.delivery.usecases.report_changes_usecase import ReportChangesUseCase
+from celestia.modules.delivery.usecases.review_blueprint_usecase import ReviewBlueprintUseCase
 from celestia.modules.github_writes import github_writes_module
 from celestia.modules.github_writes.github_writes_controller import GithubWritesController
 from celestia.modules.github_writes.usecases.close_pr_usecase import ClosePrUseCase
@@ -821,6 +823,7 @@ def build_runner(
             snapshots,
             merge_plan,
             main_branch=main_branch,
+            app_token=app_token,
             layout=layout,
         ),
         PostCommentUseCase(github, sessions.registry, records, config_repository),
@@ -866,6 +869,14 @@ def build_runner(
             main_branch=main_branch,
             layout=layout,
         ),
+        RefreshRefsUseCase(
+            outside.git,
+            app_token,
+            merge_plan,
+            home.gate,
+            home.gate / APPROVE_WORKTREE,
+            layout=layout,
+        ),
         main_branch=main_branch,
         layout=layout,
     )
@@ -904,6 +915,7 @@ def build_runner(
             records, sessions.registry, merge_plan, config_repository, github, main_branch=main_branch
         ),
         ReportChangesUseCase(github, records, snapshots, config_repository, bus),
+        ReviewBlueprintUseCase(github, snapshots, sessions.registry, config_repository, layout=layout),
     )
     for timer, named in delivery_module.timer_entries(delivery).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
@@ -936,7 +948,7 @@ def build_runner(
         JsonWikiLintDayRepository(home.wiki_lint_file),
         bus,
     )
-    daily_review = AnnounceDailyReviewUseCase(records, bus)
+    daily_review = AnnounceDailyReviewUseCase(records, bus, github)
     for timer, named in knowledge_module.timer_entries(lint_wikis, daily_review).items():
         entries[timer] += [TimerEntry(name, run) for name, run in named.items()]
     watch_runtime = WatchRuntimeUseCase(

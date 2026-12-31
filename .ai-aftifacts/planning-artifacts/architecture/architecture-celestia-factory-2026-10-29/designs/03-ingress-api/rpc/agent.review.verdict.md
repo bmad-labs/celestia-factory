@@ -26,6 +26,7 @@
 |  | `path` | string | No |  |
 |  | `line` | integer | No |  |
 |  | `severity` | string | Yes | Values: `blocking`, `should-fix`, `suggestion` |
+|  | `breaking` | boolean | No | true: the change breaks code or stored data that exists (FR-33). Such a finding raises a risk flag, also after it is settled; absent means false |
 |  | `cites` | string | Yes | Blueprint section, Story criterion or failed scenario id |
 |  | `text` | string (text) | Yes |  |
 | `explanation` |  | object (changeExplanation) | No | For an `approve` with a `story_id`, and required there: what the PR changes, in plain words with no file name and no code. The User reads it when the PR waits for an approval |

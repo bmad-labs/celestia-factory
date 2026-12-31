@@ -1,0 +1,2 @@
+silver | CF401 | PR 82 is silver and `silver_approver` is `user` in factory.toml, so the User merges it
+gold | done | PR 81 squash-merged to main

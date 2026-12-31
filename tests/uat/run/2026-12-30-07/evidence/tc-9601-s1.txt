@@ -1,0 +1,22 @@
+uv: found 0.12.22, minimum 0.11, ok
+tmux: found 3.7c, minimum 3.6b, ok
+git: found 2.39.5, minimum any, ok
+gh: found 2.103.3, minimum 2.103, ok
+claude (~/.celestia/tools/claude/2.1.308/claude): found 2.1.308, minimum any, ok
+factory-architect: bmad-architecture ok
+factory-architect: bmad-correct-course ok
+factory-architect: bmad-deep-recon ok
+factory-delivery-manager: bmad-retrospective ok
+factory-delivery-manager: bmad-deep-recon ok
+factory-dev: bmad-build-auto ok
+factory-dev: bmad-deep-recon ok
+factory-operations-director: bmad-deep-recon ok
+factory-po: bmad-spec ok
+factory-po: bmad-build ok
+factory-po: bmad-correct-course ok
+factory-po: bmad-create-epics-and-stories ok
+factory-po: bmad-sprint-planning ok
+factory-po: bmad-deep-recon ok
+factory-review-lead: bmad-deep-recon ok
+factory-validator: bmad-deep-recon ok
+All 5 tools and 16 skills pass.

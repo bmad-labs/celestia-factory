@@ -46,6 +46,9 @@ def _prose(text: str) -> str:
         "Omit both when the line is not in the diff",
         "that finding becomes its own PR comment",
         "A finding about the PR as a whole leaves `path` and `line` out",
+        'Set `"breaking": true` on a finding when the change breaks something that exists',
+        "No other finding asks the User",
+        "The `approve` itself must hold it",
         "`cites` names a Blueprint section, a Story criterion or a failed holdout id",
         "A blank `cites` is refused",
         "every finding says which rule it answers",
@@ -85,17 +88,32 @@ def test_should_place_the_verdict_section_between_the_review_and_the_help_sectio
         "`proposal/<slug>`",
         "`blueprint/<slug>`",
         "you are the last reader",
+        "body, that diff and the send-back list below",
         "weakens a rule that protects the User",
+        "an approval, an Agent permission, a guard, a budget limit or a check",
         "also a skill text",
+        "A changed default of a setting, in code or in a schema, counts too",
+        "also when the summary hides the change or calls it harmless",
+        "The runner does not stop Factory code, so you are the check before it merges",
         "no test covers the change",
         "changes what the product must do",
+        "of the PO or the Architect",
+        "Such a PR can hold several changes",
+        "check each change by itself",
+        "A change of a Proposal has no evidence in that message",
+        "does not agree with the rest of the Blueprint",
+        '":(exclude)$CELESTIA_HOLDOUTS"',
+        "When the PR changes a holdout, never read that file",
+        "Your verdict covers the other files",
+        "names each holdout file as not read",
+        "A PR that changes holdouts only gets an `approve` and that message",
         "with no `story_id`",
         "goes to the Operations Director",
     ],
 )
 def test_should_name_the_send_back_rules_when_the_review_lead_reads_a_factory_change(wording):
     # Arrange
-    prose = _prose(section("## Review a Factory or design change", REVIEW_LEAD_SKILL))
+    prose = _prose(section("## Review a Factory or Blueprint change", REVIEW_LEAD_SKILL))
 
     # Act
     missing = wording not in prose

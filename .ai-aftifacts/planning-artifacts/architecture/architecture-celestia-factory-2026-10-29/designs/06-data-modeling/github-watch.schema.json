@@ -81,6 +81,13 @@
       },
       "description": "Open Plan PRs, and the last User comment time read"
     },
+    "blueprint_prs": {
+      "type": "array",
+      "items": {
+        "$ref": "_common.schema.json#/$defs/prNumber"
+      },
+      "description": "Open Blueprint Change PRs. One that left the open list and merged gets a row in `change-issues.json`; absent in a file of an older release"
+    },
     "updated_at": {
       "$ref": "_common.schema.json#/$defs/date"
     }

@@ -1,0 +1,1 @@
+{"id":"01a2c75f-0f3b-732b-8d10-04d7bf5db253","time":"2026-12-30T14:33:45.530Z","agent":"po","kind":"guard.alert","request_id":"1f809494-600c-4783-8200-71a12c031ae9","rule":"holdout-read","agent_id":"po","session_id":"8b7cfdcf-9450-4f00-b00f-a72b55e4515e","tool":"Bash","target":"git"}

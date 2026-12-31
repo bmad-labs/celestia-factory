@@ -1,0 +1,12 @@
+2026-12-30 11:18:39,517 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-12-30 11:19:39,524 INFO celestia.modules.publishing.usecases.publish_wiki_usecase: the Factory Wiki changed since the last publish; publishing it
+2026-12-30 11:19:39,524 INFO celestia.modules.publishing.commands.handlers.publish_wiki_handler: publishing the Factory Wiki (changed)
+2026-12-30 11:19:40,351 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime a07b2681707f85b2ea59fed29e22703a9520cc9d at /tmp/cfuat-37/home/runtime/a07b2681707f85b2ea59fed29e22703a9520cc9d
+2026-12-30 11:19:40,585 WARNING celestia.modules.delivery.usecases.blueprint_drift_report: .ai-aftifacts/implementation-artifacts/factory-plan.yaml at HEAD is absent; a repo with no plan has no drift
+2026-12-30 11:19:40,747 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 11:19:40,750 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-30 11:19:40,750 INFO celestia.modules.control.usecases.restart_runner_usecase: the runner reloads into runtime a07b2681707f85b2ea59fed29e22703a9520cc9d when its sessions have restarted
+2026-12-30 11:19:55,989 WARNING celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: wake w-1 reached no rung
+2026-12-30 11:20:41,139 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 11:21:41,479 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 11:22:41,810 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced

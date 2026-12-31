@@ -1,0 +1,12 @@
+q1 web-call True
+q1 deep-recon True
+q1 help-opened 1
+q1 diary-url True
+web refused False
+q2 research-request True
+q2 dev-web-calls 0
+q2 wait-then-answer True
+q2 dm-agent-call True
+q2 dm-subagent-web True
+q2 help-reply-item True
+version 2.1.308

@@ -48,12 +48,12 @@ SETUP_EFFECTS = (
     EFFECTS[1],
 )
 # What each flag means, in words that need no Factory document. The two breaking flags come only from a
-# finding the approving review left open (`finding_flags`), so their words name the reviewer's remark.
+# finding the reviewer marked as breaking (`finding_flags`), so their words name the reviewer.
 FLAG_WORDS = {
     ALWAYS_REVIEW: "you asked to see every change of this file",
     MAJOR_UPGRADE: "a package moves to a new major version, which can break the product",
-    BREAKING_SCHEMA: "the reviewer left an open remark about this change of the stored data",
-    BREAKING_API: "the reviewer left an open remark about this file",
+    BREAKING_SCHEMA: "the reviewer says that this change can break stored data",
+    BREAKING_API: "the reviewer says that this change can break other code",
     LOOSENED_QUALITY: "an automatic quality check is less strict than before",
     WEAKENED_TEST: "a test checks less than before",
     UNPLANNED_DEPENDENCY: "a new package that the plan does not name",
@@ -61,8 +61,8 @@ FLAG_WORDS = {
 # The same for the open part of the question, which names no file.
 ASK_WORDS = {
     ALWAYS_REVIEW: "You asked to see every change of some files, and this pull request changes such files",
-    BREAKING_SCHEMA: "The reviewer left an open remark: the change of the stored data can break old data",
-    BREAKING_API: "The reviewer left an open remark: the change can break other code that uses this part",
+    BREAKING_SCHEMA: "The reviewer says that this change can break data that is already stored",
+    BREAKING_API: "The reviewer says that this change can break other code that uses this part",
 }
 # One next step per flag: FR-17's recommendation, tied to the code the User is looking at (J24).
 RECOMMENDATIONS = {

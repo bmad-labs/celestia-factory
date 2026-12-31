@@ -6,5 +6,6 @@
   "escalations": [ { "issue": 57, "seen_until": "2026-11-02T09:10:42Z" } ],   // open Escalations: last User comment read
   "silver_prs": [ { "pr": 43, "seen_until": "2026-11-02T09:05:00Z" } ],      // Silver PRs waiting for the User
   "plan_prs": [ { "pr": 51, "seen_until": "2026-11-02T09:08:00Z" } ],      // open Plan PRs: last User comment read
+  "blueprint_prs": [ 81, 83 ],                      // open Blueprint Change PRs: one that leaves the open list and merged gets a row in change-issues.json
   "updated_at": "2026-11-02T09:12:00Z"
 }

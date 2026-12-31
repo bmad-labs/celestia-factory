@@ -1,0 +1,2 @@
+main_moved_red=1
+main_is_83=0

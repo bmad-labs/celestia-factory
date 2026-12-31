@@ -311,19 +311,20 @@ def test_should_refuse_cf608_naming_the_key_when_main_branch_is_not_a_string(nod
     assert "main_branch" in error.message
 
 
-def test_should_let_the_factory_approve_gold_and_the_user_silver_when_no_key_is_set(node_config):
+def test_should_let_the_factory_approve_gold_and_the_user_the_rest_when_no_key_is_set(node_config):
     # Arrange
-    set_key(node_config, "gold_approver", None)
-    set_key(node_config, "silver_approver", None)
+    for key in ("gold_approver", "silver_approver", "bronze_approver"):
+        set_key(node_config, key, None)
 
     # Act
     factory = load_config(node_config, JsonschemaValidator()).factory
 
     # Assert
-    assert (factory.gold_approver, factory.silver_approver) == ("factory", "user")
+    approvers = (factory.gold_approver, factory.silver_approver, factory.bronze_approver)
+    assert approvers == ("factory", "user", "user")
 
 
-@pytest.mark.parametrize("key", ["gold_approver", "silver_approver"])
+@pytest.mark.parametrize("key", ["gold_approver", "silver_approver", "bronze_approver"])
 def test_should_refuse_cf608_naming_the_key_when_an_approver_is_unknown(node_config, key):
     # Arrange
     set_key(node_config, key, '"nobody"')
@@ -337,16 +338,27 @@ def test_should_refuse_cf608_naming_the_key_when_an_approver_is_unknown(node_con
     assert raised.value.error_code is ErrorCode.CONFIG_INVALID
 
 
-def test_should_refuse_cf608_when_a_key_names_who_approves_bronze(node_config):
+def test_should_let_the_factory_approve_bronze_when_the_key_says_so(node_config):
     # Arrange
-    set_key(node_config, "bronze_approver", '"user"')
+    set_key(node_config, "bronze_approver", '"factory"')
 
     # Act
-    error = _load_error(node_config)
+    factory = load_config(node_config, JsonschemaValidator()).factory
 
     # Assert
-    assert error.error_code is ErrorCode.CONFIG_INVALID
-    assert "'bronze_approver'" in error.message
+    assert factory.bronze_approver == "factory"
+
+
+@pytest.mark.parametrize(("value", "merges"), [(None, True), ("false", False)], ids=["no key", "false"])
+def test_should_let_the_director_merge_unless_the_switch_says_false(node_config, value, merges):
+    # Arrange
+    set_key(node_config, "director_merges_proposals", value)
+
+    # Act
+    factory = load_config(node_config, JsonschemaValidator()).factory
+
+    # Assert
+    assert factory.director_merges_proposals is merges
 
 
 def test_should_load_board_project_number_zero_when_no_board_is_set(node_config):

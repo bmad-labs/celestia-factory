@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent.blueprint.review.schema.json",
+  "title": "agent.blueprint.review — request and result",
+  "type": "object",
+  "required": [
+    "request",
+    "response"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "response": {
+        "properties": {
+          "status": {
+            "const": "invalid"
+          }
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "request": {
+        "type": "object"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "request": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/requestId",
+            "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+          },
+          "pr": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/prNumber"
+          },
+          "sha": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/sha",
+            "description": "The head SHA of the PR"
+          },
+          "result": {
+            "enum": [
+              "fits",
+              "conflicts"
+            ],
+            "description": "Whether the change fits the intent and the Decision Records"
+          },
+          "conflicts_with": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "The part of the intent or the Decision Record it conflicts with, in words. Required with `conflicts`, refused with `fits`"
+          },
+          "before": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "What the Blueprint said before, in plain words for the User"
+          },
+          "after": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "What it says now, in plain words for the User"
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600,
+            "description": "Why it changes, in plain words for the User"
+          },
+          "diagram": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 3000,
+            "description": "Mermaid source of the change, with no code fence. The first line names the kind: `flowchart`, `graph`, `sequenceDiagram`, `stateDiagram-v2`, `stateDiagram`, `classDiagram` or `erDiagram`"
+          }
+        },
+        "required": [
+          "request_id",
+          "pr",
+          "sha",
+          "result",
+          "before",
+          "after",
+          "why",
+          "diagram"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "result": {
+                  "const": "conflicts"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "conflicts_with"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "properties": {
+    "request": {
+      "type": "object",
+      "description": "Checked strictly unless the result is invalid (an example of bad input)"
+    },
+    "response": {
+      "oneOf": [
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/success"
+            },
+            {
+              "properties": {
+                "data": {
+                  "type": "object",
+                  "properties": {
+                    "pr": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/prNumber"
+                    },
+                    "sha": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/sha"
+                    },
+                    "grade": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/Grade",
+                      "description": "The grade of a Blueprint Change PR. Absent for a Story PR: the Delivery Manager asks for that grade"
+                    },
+                    "url": {
+                      "$ref": "../../06-data-modeling/_common.schema.json#/$defs/url",
+                      "description": "The PR comment"
+                    }
+                  },
+                  "required": [
+                    "pr",
+                    "sha",
+                    "url"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "$ref": "../_response.schema.json#/$defs/failure"
+            },
+            {
+              "properties": {
+                "code": {
+                  "enum": [
+                    "CF207",
+                    "CF101",
+                    "CF104",
+                    "CF201",
+                    "CF501",
+                    "CF502"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

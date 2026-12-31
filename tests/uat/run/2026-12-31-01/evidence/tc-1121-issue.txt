@@ -1,0 +1,50 @@
+issues=1 blocks=2 pictures=2 row91=1 row92=1 row93=1 row94=0
+These changes to the Factory or to the Blueprint merged on this day. The Factory merges some of them without you, so please read this list.
+
+| What changed | Why | Pull request |
+| --- | --- | --- |
+| A locked account had no end. Now it opens after 15 minutes. | You asked for it. | #91 |
+| The cache keeps a page for one hour. | You asked for it. | #92 |
+| Add refunds | No Blueprint review exists for the merged version. | #93 |
+
+<details>
+<summary>#91: summary and picture</summary>
+
+**This change fits your direction.**
+
+**Before:** The design did not say it.
+
+**Now:** A lock ends after 15 minutes.
+
+**Why:** You asked for it.
+
+```mermaid
+flowchart LR
+    A["5 wrong passwords"] --> B["Account locked"]
+```
+
+</details>
+
+<details>
+<summary>#92: summary and picture</summary>
+
+**This change fits your direction.**
+
+**Before:** The design did not say it.
+
+**Now:** The cache keeps a page for one hour.
+
+**Why:** You asked for it.
+
+```mermaid
+flowchart LR
+    A["5 wrong passwords"] --> B["Account locked"]
+```
+
+</details>
+
+**To undo a change**, write a comment here, for example `undo #91`. The Operations Director reads it and takes the change back.
+
+**When all is good**, close this issue. The Factory reads comments here for 7 days.
+
+<!-- factory-agent=runner; key=change-issue:91:2026-12-31 -->

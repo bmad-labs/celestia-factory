@@ -11,6 +11,14 @@ from celestia.utils.factory_error import FactoryError
 
 
 @dataclass(frozen=True)
+class ChangeWords:
+    """One change of a `merge-proposal`, in words for the User."""
+
+    change: str
+    reason: str
+
+
+@dataclass(frozen=True)
 class ExecuteRequestRequest:
     """`agent.request`: the DM's ask, with the fields its action needs and no identity of its own.
 
@@ -29,8 +37,10 @@ class ExecuteRequestRequest:
     work_unit: str | None = None
     names: dict[str, object] | None = None
     board_status: str | None = None
-    change: str | None = None
-    reason: str | None = None
+    changes: tuple[ChangeWords, ...] | None = None
+    # A record written before `changes` holds one `change` and `reason`; it replays as it was written.
+    single_change: bool = False
+    story_ids: tuple[str, ...] | None = None
     # A record written before the pronoun fields replays without them, so its identity stays unchanged.
     carry_pronouns: bool = True
 
@@ -52,8 +62,8 @@ class ExecuteRequestRequest:
             work_unit=_text(params.get("work_unit")),
             names=params.get("names"),
             board_status=_text(params.get("board_status")),
-            change=_user_text(params, "change"),
-            reason=_user_text(params, "reason"),
+            changes=_changes(params),
+            story_ids=tuple(map(str, params["story_ids"])) if "story_ids" in params else None,
         )
 
     def submitted_fields(self) -> dict[str, object]:
@@ -67,12 +77,15 @@ class ExecuteRequestRequest:
             "work_unit",
             "names",
             "board_status",
-            "change",
-            "reason",
         ):
             value = getattr(self, name)
             if value is not None:
                 fields[name] = value
+        if self.story_ids is not None:
+            fields["story_ids"] = list(self.story_ids)
+        if self.changes is not None:
+            listed = [{"change": words.change, "reason": words.reason} for words in self.changes]
+            fields.update(listed[0] if self.single_change else {"changes": listed})
         if self.names is not None:
             fields["names"] = {key: name_of(value) for key, value in self.names.items()}
             if self.carry_pronouns:
@@ -81,12 +94,27 @@ class ExecuteRequestRequest:
         return fields
 
 
-def _user_text(params: dict[str, Any], name: str) -> str | None:
-    """A text the User reads on GitHub, so it holds no record id (FR-20)."""
+def _changes(params: dict[str, Any]) -> tuple[ChangeWords, ...] | None:
+    entries = params.get("changes")
+    if entries is None:
+        return None
+    return tuple(
+        ChangeWords(
+            _user_text(entry, "change", f"changes.{index}.change"),
+            _user_text(entry, "reason", f"changes.{index}.reason"),
+        )
+        for index, entry in enumerate(entries)
+    )
+
+
+def _user_text(params: dict[str, Any], name: str, field: str) -> str:
+    """A text the User reads on GitHub: present, and it holds no record id (FR-20)."""
     text = _text(params.get(name))
-    problem = raw_id_problem(text) if text is not None else None
+    if text is None:
+        raise FactoryError(ErrorCode.INPUT_INVALID, f"{field}: give this text")
+    problem = raw_id_problem(text)
     if problem is not None:
-        raise FactoryError(ErrorCode.INPUT_INVALID, f"{name}: {problem}")
+        raise FactoryError(ErrorCode.INPUT_INVALID, f"{field}: {problem}")
     return text
 
 

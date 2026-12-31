@@ -1,0 +1,22 @@
+  0s: not yet
+met after 1s (attempt 2): grep -q "pane" ~/celestia-factory/tests/uat/run/2026-12-31-01/evidence/agent-launch.json
+  0s: not yet
+met after 1s (attempt 2): sh -c tmux -L celestia capture-pane -p -t "$1" | grep -qiE "trust|factory-" _ %0
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  18s: not yet
+  21s: not yet
+  24s: not yet
+  28s: not yet
+  31s: not yet
+  34s: not yet
+  37s: not yet
+  40s: not yet
+  43s: not yet
+  46s: not yet
+  49s: not yet
+met after 52s (attempt 18): python3 ~/celestia-factory/tests/uat/harness/story-3-7/turn-ended.py operations-director

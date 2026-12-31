@@ -6,11 +6,12 @@ failing checks named in order, Bronze keeping no flag, and one determinism check
 """
 
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 
 from celestia.shared.domain.entities.record import Record
-from celestia.shared.domain.rules.pr_grade import BRONZE, GOLD, SILVER, pr_grade
+from celestia.shared.domain.rules.pr_grade import BRONZE, GOLD, SILVER, pr_grade, user_approves
 from celestia.shared.domain.rules.quality_contract import GATE_CHECK, TESTS_CHECK, WEAKENED_CHECK
 from celestia.shared.domain.rules.review_verdict import APPROVE
 from celestia.shared.domain.rules.risk_flags import ALWAYS_REVIEW, RiskFlag
@@ -317,6 +318,18 @@ def test_should_answer_bronze_naming_stale_blueprint_when_a_section_drifted():
     assert target.risk_flags == ()
 
 
+def test_should_answer_bronze_naming_the_conflict_when_the_blueprint_review_names_one():
+    # Arrange
+    checks = (GATE, TESTS)
+    holdouts = (_holdout("HS-01", "pass"),)
+
+    # Act
+    target = pr_grade(checks, holdouts, SHA, APPROVE, (), (), blueprint_conflict=True)
+
+    # Assert
+    assert (target.grade, target.failed_checks) == (BRONZE, ("blueprint-conflict",))
+
+
 def test_should_pass_a_retried_check_when_its_newer_attempt_is_green():
     # Arrange
     checks = (
@@ -331,3 +344,16 @@ def test_should_pass_a_retried_check_when_its_newer_attempt_is_green():
 
     # Assert
     assert (target.grade, target.failed_checks) == (GOLD, ())
+
+
+@pytest.mark.parametrize("grade", [GOLD, SILVER, BRONZE])
+def test_should_read_the_key_of_the_grade_when_it_asks_who_approves(grade):
+    # Arrange
+    keys = {f"{name}_approver": "factory" for name in (GOLD, SILVER, BRONZE)}
+    settings = SimpleNamespace(**keys | {f"{grade}_approver": "user"})
+
+    # Act
+    waiting = [name for name in (GOLD, SILVER, BRONZE) if user_approves(name, settings)]
+
+    # Assert
+    assert waiting == [grade]

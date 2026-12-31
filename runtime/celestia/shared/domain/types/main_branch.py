@@ -34,7 +34,8 @@ class MainBranch:
     """The product branch that plays the role of `main`: `factory.toml` `main_branch` (default `main`).
 
     Every AD that says `main` means this branch. The Factory deploys from it, cuts and syncs `staging` from
-    it, bases Blueprint, Proposal and Setup PRs on it, and watches its head; only the User merges into it.
+    it, bases Blueprint, Proposal and Setup PRs on it, and watches its head. The User merges into it, and the
+    runner does where AD-9 and AD-16 allow.
     """
 
     name: str = DEFAULT_MAIN_BRANCH

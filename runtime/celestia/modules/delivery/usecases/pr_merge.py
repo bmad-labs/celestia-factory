@@ -1,9 +1,10 @@
-"""The two steps every gate merge shares: the Review Lead's approval, then the merge at that head (AD-16)."""
+"""The steps the gate merges and the grade share: the approval, the Blueprint review, the merge at that head (AD-16)."""
 
 from collections.abc import Mapping
 
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
+from celestia.shared.domain.rules.blueprint_review import BlueprintReview
 from celestia.shared.domain.rules.review_findings import open_finding_refusal
 from celestia.shared.domain.rules.review_verdict import APPROVE, verdict_path
 from celestia.utils.error_codes import ErrorCode
@@ -32,6 +33,16 @@ def approved_verdict(snapshots: SnapshotRepository, pr: int, sha: str, then: str
             f"must approve `{sha[:MESSAGE_SHA]}` before {then}",
         )
     return document
+
+
+def require_blueprint_review(review: BlueprintReview | None, pr: int, sha: str, then: str) -> None:
+    """`CF304` when nobody compared this Blueprint change with the User's direction at `sha` (D34)."""
+    if review is None:
+        raise FactoryError(
+            ErrorCode.REVIEW_NOT_READY,
+            f"PR {pr} changes the Blueprint and has no Blueprint review at `{sha[:MESSAGE_SHA]}`; the Operations "
+            f"Director must call `celestia blueprint review` for PR {pr} at that SHA before {then}",
+        )
 
 
 def refuse_open_finding(github: GitHubApi, pr: int) -> None:

@@ -9,22 +9,20 @@ from celestia.modules.delivery.usecases.pr_merge import (
     approved_verdict,
     merge_at_head,
     refuse_open_finding,
+    require_blueprint_review,
 )
 from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.constants.labels import MANUAL_LABEL
+from celestia.shared.domain.entities.config import FactorySettings
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
-from celestia.shared.domain.rules.change_issue import (
-    CHANGE_ISSUES,
-    Change,
-    issues_document,
-    issues_from,
-    time_text,
-    with_change,
-)
+from celestia.shared.domain.rules.blueprint_grade import blueprint_grade
+from celestia.shared.domain.rules.blueprint_review import BlueprintReview, review_at
+from celestia.shared.domain.rules.change_issue import Change, add_changes, time_text
 from celestia.shared.domain.rules.merge_record import already_merged_outcome, merge_key
+from celestia.shared.domain.rules.pr_grade import user_approves
 from celestia.shared.domain.rules.protected_path import (
     BLUEPRINT_BRANCH,
     PROPOSAL_BRANCH,
@@ -44,9 +42,11 @@ SWITCH = "director_merges_proposals"
 
 
 class MergeProposalUseCase:
-    """`merge-proposal`: merge a Proposal or a design change without the User, in AD-16's order of checks.
+    """`merge-proposal`: merge a Proposal or a Blueprint Change without the User, in AD-16's order of checks.
 
-    A path AD-9 keeps for the User never merges here, whatever the verdict says. `try_runtime` runs the
+    `director_merges_proposals` decides for a Proposal, the approver key of its grade for a Blueprint
+    Change. A path AD-9 keeps for the User never merges here, whatever a key or the verdict says. The
+    grade comes from the head this call merges and its Blueprint review, never from the label. `try_runtime` runs the
     start check on the runtime of a PR head and raises when that runtime does not start.
     """
 
@@ -76,30 +76,39 @@ class MergeProposalUseCase:
     def execute(self, request: ExecuteRequestRequest, now: datetime) -> tuple[str, str]:
         """The outcome text and the outside key of the merge."""
         pr, sha = request.pr, request.sha
-        if pr is None or sha is None or request.change is None or request.reason is None:
+        if pr is None or sha is None or not request.changes:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
-                "pr, sha, change, reason: a merge-proposal names the PR, its head, what changed and why",
-            )
-        if not self._config.load().factory.director_merges_proposals:
-            raise FactoryError(
-                ErrorCode.GRADE_BLOCKS_MERGE,
-                f"`{SWITCH}` is false in factory.toml, so the User merges PR {pr}",
+                "pr, sha, changes: a merge-proposal names the PR, its head, and what changed and why "
+                "for each change",
             )
         state = self._github.read_pr(pr)
         if state.merged_at is not None:
             # The gate's check run tells its own merge, cut before its row was written, from the User's.
             if state.head_sha == sha and any(run.name == CHECK_RUN for run in self._github.check_runs(sha)):
-                self._add_change(request, state.merged_at, now)
+                self._add_rows(request, state.merged_at, now)
             return already_merged_outcome(pr), merge_key(pr, sha)
+        settings = self._config.load().factory
+        blueprint = state.head_branch.startswith(BLUEPRINT_BRANCH)
+        if not blueprint and not settings.director_merges_proposals:
+            raise FactoryError(
+                ErrorCode.GRADE_BLOCKS_MERGE,
+                f"`{SWITCH}` is false in factory.toml, so the User merges PR {pr}",
+            )
         self._check_pull(state, sha)
         self._git.fetch(self._gate, self._app_token.current())
         changed = self._git.changed_paths(self._gate, self._main_branch.remote_ref, sha)
-        kept = user_only_path(state.head_branch, changed, self._layout)
+        # Before the label: the watch puts `Manual` on a PR whose grade waits, and the key says more.
+        review = review_at(self._snapshots, pr, sha) if blueprint else None
+        grade = self._approved_grade(pr, changed, settings, review) if blueprint else None
+        self._refuse_manual(state)
+        kept = user_only_path(state.head_branch, changed)
         if kept is not None:
             raise FactoryError(
                 ErrorCode.PROTECTED_PATH, f"PR {pr} changes `{kept}`, which only the User may merge"
             )
+        if blueprint:
+            require_blueprint_review(review, pr, sha, "it merges")
         self._check_runs(pr, sha)
         approved_verdict(self._snapshots, pr, sha, "this PR merges")
         refuse_open_finding(self._github, pr)
@@ -110,10 +119,12 @@ class MergeProposalUseCase:
             pr,
             sha,
             "Approved by the Review Lead",
-            f"Review Lead approved {sha[:MESSAGE_SHA]}; no path is kept for the User",
+            f"Review Lead approved {sha[:MESSAGE_SHA]}; "
+            + (f"the grade is {grade}; " if blueprint else "")
+            + "no path is kept for the User",
             "the Operations Director",
         )
-        self._add_change(request, time_text(now), now)
+        self._add_rows(request, time_text(now), now)
         return f"PR {pr} squash-merged to {self._main_branch}", merge_key(pr, sha)
 
     def _check_pull(self, state: PullRequestState, sha: str) -> None:
@@ -133,12 +144,36 @@ class MergeProposalUseCase:
                 f"PR {state.number} comes from {state.head_branch}; this action merges a `proposal/<slug>` "
                 "or `blueprint/<slug>` branch only",
             )
+        if not state.by_factory:
+            # The watch gives such a PR no grade label and no `Manual`, so the User would not see it wait.
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"The Factory did not open PR {state.number}; this action merges a Proposal or a Blueprint "
+                "Change PR of the Factory only",
+            )
         if state.head_sha != sha:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,
                 f"PR {state.number} is at {state.head_sha[:MESSAGE_SHA]}, not at {sha[:MESSAGE_SHA]}; ask "
                 "again at the head SHA, after a verdict there",
             )
+
+    def _approved_grade(
+        self, pr: int, changed: tuple[str, ...], settings: FactorySettings, review: BlueprintReview | None
+    ) -> str:
+        """The grade of a Blueprint Change at the head; `CF401` while the User approves that grade."""
+        grade = blueprint_grade(changed, self._layout, review)
+        if user_approves(grade, settings):
+            conflict = review is not None and review.conflicts
+            cause = "; its Blueprint review found a conflict with the User's direction" if conflict else ""
+            raise FactoryError(
+                ErrorCode.GRADE_BLOCKS_MERGE,
+                f"PR {pr} is {grade} and `{grade}_approver` is `user` in factory.toml, so the User merges it"
+                f"{cause}",
+            )
+        return grade
+
+    def _refuse_manual(self, state: PullRequestState) -> None:
         # The label may stand in any case, as GitHub compares names without it.
         if MANUAL_LABEL.casefold() in (label.casefold() for label in state.labels):
             raise FactoryError(
@@ -164,10 +199,11 @@ class MergeProposalUseCase:
                 f"PR {pr} does not merge while a check is red or not finished: {', '.join(sorted(bad))}",
             )
 
-    def _add_change(self, request: ExecuteRequestRequest, merged_at: str, now: datetime) -> None:
-        """One row for the User's daily issue; `ReportChangesUseCase` posts it on the next loop."""
-        issues = issues_from(self._snapshots.read(CHANGE_ISSUES))
-        change = Change(request.pr, request.change, request.reason, merged_at)
-        updated = with_change(issues, change, now)
-        if updated != issues:
-            self._snapshots.replace(CHANGE_ISSUES, issues_document(updated))
+    def _add_rows(self, request: ExecuteRequestRequest, merged_at: str, now: datetime) -> None:
+        """One row per change for the User's daily issue; `ReportChangesUseCase` posts them on the next loop."""
+        review = review_at(self._snapshots, request.pr, request.sha)
+        rows = [
+            Change(request.pr, words.change, words.reason, merged_at, review if index == 0 else None)
+            for index, words in enumerate(request.changes)
+        ]
+        add_changes(self._snapshots, rows, now)

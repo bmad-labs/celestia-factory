@@ -1,161 +1,162 @@
 # TC-9.6-01: A missing skill stops the start
 
-Proves Story 9.6 (`epics.md:2352-2372`; CAP-6 `SPEC.md:93-100`; D3; FR-1, FR-42; AD-22): a product with
-no `bmad-build-auto` makes `celestia install-check` exit 3 with `CF614`, one sentence names the skill, the
-product path and `npx bmad-method@6.12.4 install`, `celestia start` refuses before any Agent or pane
-exists, and the declared fallback `bmad-build` satisfies the need when it is present.
+Proves Story 9.6 (`epics.md:2352-2372`; CAP-6 `SPEC.md:93-100`; D3; FR-1, FR-42; AD-22) and Story 11.4 acceptance criterion 5:
+a product with no `bmad-build-auto` makes `celestia install-check` exit 3 with `CF614`, one sentence names the skill, the product
+path and `npx bmad-method@6.12.4 install`, `celestia start` refuses before any Agent or pane exists, the declared fallback
+`bmad-build` satisfies the need when it is present, and a product with no `bmad-deep-recon` is refused by name.
 
-**Status**: **NOT RUN** — drivable on `factory-lab` once this branch is deployed to the runtime, not
-scheduled. No block below has run.
+**Status**: PASS 2026-12-30 (VM, run `tests/uat/run/2026-12-30-07/`)
 
-**Host / environment**: the VM `factory-lab`, its installed scratch product
-`/Users/admin/uat/celestia-factory-test`, its Factory home and the `celestia` CLI shim. The host is not the
-test bed.
+**Host / environment**: the VM `factory-lab`, the shared harness `$PROJECT_ROOT/tests/uat/harness/story-3-7/` with
+`UAT_INSTALLED=1` and `UAT_REAL_LAUNCHD=1`: a scratch product whose origin is a local folder, a scratch Factory home and the
+real runner. The product of the guest, its registry and its settings are not touched. `claude` in the scratch home is the
+stand-in; `install-check` asks the pinned install of the guest for its version only.
 
-**Harness gate**: Control FULL — the agent moves two skill folders in the product and runs the real
-`celestia` CLI. Observation FULL — the response object, the exit code, the skill folder listing, the
-tmux pane list and the `session.started` records are read back; the case never treats the printed summary
-alone as the observation. The gate is unmeasured until the case runs.
+**Harness gate**: Control YES: the case moves skill folders in the scratch product and runs the real `celestia` CLI. Observation
+YES: the response object, the exit code, the folder list, the tmux panes and the `session.started` records are read.
 
 **Priority**: Critical.
 
-**Design ref**: `epics.md:2352-2372`; CAP-6 (`SPEC.md:93-100`); D3; FR-1, FR-42; AD-22;
-`designs/01-project-structure/error-codes.md` `CF614`; `skills/factory-dev/SKILL.md` `requires-skills`.
-
-## Environment
-
-```bash
-export PROJECT_ROOT="${PROJECT_ROOT:?export PROJECT_ROOT to the guest Factory checkout}"
-export PRODUCT="${PRODUCT:-/Users/admin/uat/celestia-factory-test}"
-export FACTORY_HOME="${FACTORY_HOME:?export FACTORY_HOME to the scratch Factory home}"
-export CELESTIA="${CELESTIA:-$FACTORY_HOME/bin/celestia}"
-export BLUEPRINT="${BLUEPRINT:?export BLUEPRINT to the product Blueprint path}"
-export RUN_DIR="${RUN_DIR:?export RUN_DIR to the folder of this run}"
-mkdir -p "$RUN_DIR/evidence"
-```
+**Design ref**: `epics.md:2352-2372`, Story 11.4; CAP-6 (`SPEC.md:93-100`); D3; FR-1, FR-42; AD-22;
+`designs/01-project-structure/error-codes.md` `CF614`; `skills/factory-*/SKILL.md` `requires-skills`.
 
 ## Preconditions
 
-- [ ] The VM is up: `tart-box status` reports `factory-lab is on`  
-- [ ] The product holds BMAD skills and the Role skills: `test -f "$PRODUCT/.claude/skills/bmad-build/SKILL.md"`
-  and `test -f "$PRODUCT/.claude/skills/factory-dev/SKILL.md"`  
-- [ ] The untouched product passes: `cd "$PRODUCT" && "$CELESTIA" install-check` exits 0  
-- [ ] No Agent runs before the case: `"$CELESTIA" stop` answers `Stopped.` and
-  `tmux -L celestia list-panes -a -F '#{pane_id}'` prints nothing  
-- [ ] This branch's check is the one the shim runs:
-  `grep -c "SKILL_MISSING" "$FACTORY_HOME/runtime/$(jq -r .sha "$FACTORY_HOME/registry/runtime.json")/celestia/shared/domain/rules/skill_check.py"`
-  prints `1`  
-- [ ] The two skills are not committed on `main`:
-  `git -C "$PRODUCT" cat-file -e main:.claude/skills/bmad-build 2>/dev/null` fails, so the checkout and
-  `origin/staging` can differ  
-- [ ] The guest's user-level skills hold no BMAD skill:
-  `ls "$HOME/.claude/skills" 2>/dev/null | grep -c '^bmad-'` prints `0`, so only the product tree can
-  satisfy the check  
-- [ ] The product's Role skills carry this branch's declaration:
-  `grep -l '^requires-skills:' "$PRODUCT"/.claude/skills/factory-*/SKILL.md | wc -l` prints `5`  
+- [ ] `RUN_DIR` names this run's folder and the VM `factory-lab` is running (verify: `tart-box status` starts with `tart-box: factory-lab is running`)  
+- [ ] No scratch home exists yet (verify: `test ! -e /tmp/cfuat-37; echo $?` prints `0`)  
+- [ ] The checkout holds the BMAD skills (verify: `test -f "$PROJECT_ROOT/.claude/skills/bmad-build-auto/SKILL.md"; echo $?` prints `0`)  
 
 ---
 
-### Scenario 1: `install-check` refuses with `CF614` and names the skill, the path and the command
+### Scenario 1: the complete product passes, and each checked need prints one line
+
+**Priority**: Critical
+**Design Ref**: `epics.md:2371-2372`; G1
+
+**Given** a scratch product with a pushed Blueprint and the seven Role skills, and with the BMAD skills in its checkout only  
+```bash
+export RUN_DIR UAT_INSTALLED=1 UAT_REAL_LAUNCHD=1
+HARNESS="$PROJECT_ROOT/tests/uat/harness/story-3-7"; E="$RUN_DIR/evidence"; mkdir -p "$E"
+W="$PROJECT_ROOT/tests/uat/harness/wait_until.sh"
+"$HARNESS/start-harness.sh" fresh > "$E/tc-9601-harness.txt" 2>&1
+. "$HARNESS/env.sh"
+python3 - "$HARNESS" <<'PY'
+import json, pathlib, sys
+harness = pathlib.Path(sys.argv[1])
+folder = pathlib.Path("/tmp/cfuat-37/tools/claude/2.1.308")
+(folder / "claude").write_text(f'''#!/bin/sh
+if [ "$1" = auth ]; then echo '{{"loggedIn": true, "authMethod": "oauth"}}'; exit 0; fi
+exec python3 "{harness}/claude-stand-in.py" "$@"
+''')
+(folder / "claude").chmod(0o755)
+# The stand-in cannot pass the smoke test of a real Claude Code, so the scratch home holds a passed one.
+(folder / "smoke-test.jsonl").write_text(json.dumps({"pin": "2.1.308", "passed": True}) + "\n")
+PY
+PRODUCT=/tmp/cfuat-37/product; SKILLS="$PRODUCT/.claude/skills"; OFF=/tmp/cfuat-37/skills-off; mkdir -p "$OFF"
+git clone --quiet --branch staging "$UAT_ORIGIN" "$PRODUCT"
+P="$PRODUCT/.ai-aftifacts/planning-artifacts"
+mkdir -p "$P/intent" "$P/prds" "$P/architecture/designs"
+echo '# Intent' > "$P/intent/intent.md"; echo '# PRD' > "$P/prds/prd.md"
+echo '# Spine' > "$P/architecture/spine.md"; echo '# Design' > "$P/architecture/designs/design.md"
+git -C "$PRODUCT" add .ai-aftifacts
+git -C "$PRODUCT" -c user.name=uat -c user.email=uat@example.com commit --quiet -m "the Blueprint"
+git -C "$PRODUCT" push --quiet origin staging
+cp -R "$PROJECT_ROOT"/.claude/skills/bmad-* "$SKILLS/"
+# The stand-in `gh` answers no `--version`, so the tool check reads the real one; it makes no GitHub call.
+check() { (cd "$PRODUCT" && PATH="/opt/homebrew/bin:$PATH" /tmp/cfuat-37/bin/celestia install-check "$@"); }
+folders() { find "$SKILLS" -maxdepth 1 -mindepth 1 -type d | sort; }
+```  
+**When** the real `celestia install-check` runs in the product  
+```bash
+check > "$E/tc-9601-s1.txt" 2>&1; echo "exit=$?" > "$E/tc-9601-s1-exit.txt"
+grep '^factory-' "$E/tc-9601-s1.txt" > "$E/tc-9601-s1-needs.txt"
+```  
+**Then** it exits 0 (verify: `cat "$E/tc-9601-s1-exit.txt"` prints `exit=0`)  
+**And** one line exists per need of the seven Role skills: Architect 3, Delivery Manager 2, Dev 2, Operations Director 1, PO 6, Review Lead 1, App Validator 1 (verify: `grep -c ' ok$' "$E/tc-9601-s1-needs.txt"` prints `16`)  
+**And** each of the seven names the research skill (verify: `grep -c ': bmad-deep-recon ok$' "$E/tc-9601-s1-needs.txt"` prints `7`)  
+
+---
+
+### Scenario 2: `install-check` refuses with `CF614` and names the skill, the path and the command
 
 **Priority**: Critical
 **Design Ref**: `epics.md:2360-2362, 2367-2369`; `error-codes.md` `CF614`; G4
 
-**Given** the product's `bmad-build-auto` and its fallback `bmad-build` are moved out of `.claude/skills`  
+**Given** `bmad-build-auto` and its fallback `bmad-build` are moved out of the product  
 ```bash
-export PRODUCT CELESTIA RUN_DIR
-mv "$PRODUCT/.claude/skills/bmad-build-auto" "$PRODUCT/.claude/skills/.bmad-build-auto.off" 2>/dev/null || true
-mv "$PRODUCT/.claude/skills/bmad-build" "$PRODUCT/.claude/skills/.bmad-build.off" 2>/dev/null || true
-find "$PRODUCT/.claude/skills" -maxdepth 1 -mindepth 1 -type d | sort > "$RUN_DIR/evidence/tc-9601-skills-before.txt"
-cd "$PRODUCT"
-"$CELESTIA" install-check --json > "$RUN_DIR/evidence/tc-9601-s1.json" 2> "$RUN_DIR/evidence/tc-9601-s1-err.txt"
-echo "exit=$?" > "$RUN_DIR/evidence/tc-9601-s1-exit.txt"
-find "$PRODUCT/.claude/skills" -maxdepth 1 -mindepth 1 -type d | sort > "$RUN_DIR/evidence/tc-9601-skills-after.txt"
+mv "$SKILLS/bmad-build-auto" "$SKILLS/bmad-build" "$OFF/"
+folders > "$E/tc-9601-s2-before.txt"
 ```  
 **When** the real `celestia install-check` runs in the product  
-**Then** it exits 3 with `CF614 SKILL_MISSING`  
-(verify: `cat "$RUN_DIR/evidence/tc-9601-s1-exit.txt"` prints `exit=3`, and
-`jq -r '.code' "$RUN_DIR/evidence/tc-9601-s1.json"` prints `CF614`)  
-
-**And** one sentence names `bmad-build-auto`, its fallback, the product path and the BMAD command  
-(verify: `jq -r '.message' "$RUN_DIR/evidence/tc-9601-s1.json"` holds `bmad-build-auto (fallback bmad-build)`,
-`$PRODUCT` and `npx bmad-method@6.12.4 install`)  
-
-**And** the Factory installs nothing: the skill folders are the same before and after the check  
-(verify: `diff "$RUN_DIR/evidence/tc-9601-skills-before.txt" "$RUN_DIR/evidence/tc-9601-skills-after.txt"`
-prints nothing)  
-
----
-
-### Scenario 2: `start` refuses before any Agent or pane exists
-
-**Priority**: Critical
-**Design Ref**: `epics.md:2364-2365`; CAP-6; AD-22
-
-**Given** the checkout holds both skills again but they were never committed or pushed, so the
-`origin/staging` worktree lacks them, and no Agent runs  
 ```bash
-export PRODUCT CELESTIA BLUEPRINT FACTORY_HOME RUN_DIR
-mv "$PRODUCT/.claude/skills/.bmad-build-auto.off" "$PRODUCT/.claude/skills/bmad-build-auto" 2>/dev/null || true
-mv "$PRODUCT/.claude/skills/.bmad-build.off" "$PRODUCT/.claude/skills/bmad-build" 2>/dev/null || true
-git -C "$PRODUCT" status --porcelain .claude/skills > "$RUN_DIR/evidence/tc-9601-s2-checkout.txt"
-"$CELESTIA" stop > "$RUN_DIR/evidence/tc-9601-s2-stop.txt" 2>&1 || true
-tmux -L celestia list-panes -a -F '#{pane_id}' > "$RUN_DIR/evidence/tc-9601-s2-panes-before.txt" 2>&1 || true
-"$CELESTIA" start "$BLUEPRINT" --json > "$RUN_DIR/evidence/tc-9601-s2.json" 2> "$RUN_DIR/evidence/tc-9601-s2-err.txt"
-echo "exit=$?" > "$RUN_DIR/evidence/tc-9601-s2-exit.txt"
-tmux -L celestia list-panes -a -F '#{pane_id}' > "$RUN_DIR/evidence/tc-9601-s2-panes-after.txt" 2>&1 || true
-find "$FACTORY_HOME/gate/state/.factory/agents" -name sessions.jsonl -newer "$RUN_DIR/evidence/tc-9601-s1.json" \
-  > "$RUN_DIR/evidence/tc-9601-s2-new-sessions.txt" 2>/dev/null || true
+check --json > "$E/tc-9601-s2.json" 2> "$E/tc-9601-s2-err.txt"; echo "exit=$?" > "$E/tc-9601-s2-exit.txt"
+folders > "$E/tc-9601-s2-after.txt"
 ```  
-**When** the real `celestia start` runs  
-**Then** it refuses with `CF614` and exit 3  
-(verify: `cat "$RUN_DIR/evidence/tc-9601-s2-exit.txt"` prints `exit=3`, and
-`jq -r '.code' "$RUN_DIR/evidence/tc-9601-s2.json"` prints `CF614`)  
-
-**And** the sentence names the product repo root, not the staging worktree, and says commit and push  
-(verify: `jq -r '.message' "$RUN_DIR/evidence/tc-9601-s2.json"` holds `$PRODUCT`, holds
-`commit and push`, holds `origin/staging`, and does not hold `work/staging`)  
-
-**And** no pane opened  
-(verify: `grep -c '^%' "$RUN_DIR/evidence/tc-9601-s2-panes-after.txt"` prints `0`, since a pane id
-starts with `%` and the `no server running` line does not)  
-
-**And** no `session.started` record was written by this start  
-(verify: `test ! -s "$RUN_DIR/evidence/tc-9601-s2-new-sessions.txt"`)  
+**Then** it exits 3 with `CF614` (verify: `cat "$E/tc-9601-s2-exit.txt"; jq -r .code "$E/tc-9601-s2.json"` prints `exit=3` and `CF614`)  
+**And** one sentence names the skill, its fallback, the product path and the BMAD command (verify: `jq -r .message "$E/tc-9601-s2.json"` holds `bmad-build-auto (fallback bmad-build)`, `/tmp/cfuat-37/product` and `npx bmad-method@6.12.4 install`)  
+**And** the Factory installs nothing (verify: `diff "$E/tc-9601-s2-before.txt" "$E/tc-9601-s2-after.txt"` prints nothing)  
 
 ---
 
-### Scenario 3: the fallback satisfies the need and every group prints one line
+### Scenario 3: the fallback satisfies the need
 
 **Priority**: Critical
 **Design Ref**: `epics.md:2364-2365, 2371-2372`; G1
 
-**Given** `bmad-build` is restored while `bmad-build-auto` stays absent  
+**Given** `bmad-build` is back and `bmad-build-auto` stays absent  
 ```bash
-export PRODUCT CELESTIA RUN_DIR
-mv "$PRODUCT/.claude/skills/.bmad-build.off" "$PRODUCT/.claude/skills/bmad-build"
-cd "$PRODUCT"
-"$CELESTIA" install-check > "$RUN_DIR/evidence/tc-9601-s3.txt" 2>&1
-echo "exit=$?" > "$RUN_DIR/evidence/tc-9601-s3-exit.txt"
-grep '^factory-' "$RUN_DIR/evidence/tc-9601-s3.txt" > "$RUN_DIR/evidence/tc-9601-s3-groups.txt" || true
+mv "$OFF/bmad-build" "$SKILLS/"
 ```  
-**When** the real `celestia install-check` runs  
-**Then** it exits 0  
-(verify: `cat "$RUN_DIR/evidence/tc-9601-s3-exit.txt"` prints `exit=0`)  
+**When** the real `celestia install-check` runs in the product  
+```bash
+check > "$E/tc-9601-s3.txt" 2>&1; echo "exit=$?" > "$E/tc-9601-s3-exit.txt"
+```  
+**Then** it exits 0 (verify: `cat "$E/tc-9601-s3-exit.txt"` prints `exit=0`)  
+**And** the line of the Dev names the fallback (verify: `grep -c '^factory-dev: bmad-build-auto (fallback bmad-build) ok$' "$E/tc-9601-s3.txt"` prints `1`)  
 
-**And** the Dev's line names the fallback  
-(verify: `grep -c '^factory-dev: bmad-build-auto (fallback bmad-build) ok$' "$RUN_DIR/evidence/tc-9601-s3-groups.txt"`
-prints `1`)  
+---
 
-**And** one line exists per checked skill group  
-(verify: `wc -l < "$RUN_DIR/evidence/tc-9601-s3-groups.txt"` prints `10`, the five Role skills' declared
-needs: Architect 2, Delivery Manager 1, Dev 1, Operations Director 1, PO 5)  
+### Scenario 4: a product without the research skill is refused by name
 
-## Cleanup
+**Priority**: Critical
+**Design Ref**: `epics.md` Story 11.4, criterion 5; D34
 
-- [ ] Put `bmad-build-auto` back if it was moved:
-  `mv "$PRODUCT/.claude/skills/.bmad-build-auto.off" "$PRODUCT/.claude/skills/bmad-build-auto" 2>/dev/null || true`  
-- [ ] Confirm the product passes again: `cd "$PRODUCT" && "$CELESTIA" install-check` exits 0  
-- [ ] Leave the product `/Users/admin/uat/celestia-factory-test` unchanged, apart from the restored folders.  
-- [ ] Keep the run's evidence folder.  
-- [ ] Stop the VM with `tart-box stop`, then write the result after `tart-box status` says it is off.  
+**Given** only `bmad-deep-recon` is missing  
+```bash
+mv "$OFF/bmad-build-auto" "$SKILLS/"; mv "$SKILLS/bmad-deep-recon" "$OFF/"
+```  
+**When** the real `celestia install-check` runs in the product  
+```bash
+check --json > "$E/tc-9601-s4.json" 2> "$E/tc-9601-s4-err.txt"; echo "exit=$?" > "$E/tc-9601-s4-exit.txt"
+```  
+**Then** it exits 3 with `CF614` (verify: `cat "$E/tc-9601-s4-exit.txt"; jq -r .code "$E/tc-9601-s4.json"` prints `exit=3` and `CF614`)  
+**And** the sentence names `bmad-deep-recon` one time and no other skill (verify: `jq -r .message "$E/tc-9601-s4.json" | grep -o 'missing [^;]*;'` prints `missing bmad-deep-recon;`)  
+
+---
+
+### Scenario 5: `start` refuses before any Agent or pane exists
+
+**Priority**: Critical
+**Design Ref**: `epics.md:2364-2365`; CAP-6; AD-22
+
+**Given** the checkout holds every skill again, but nobody pushed the BMAD skills to `staging`, and no Agent runs  
+```bash
+mv "$OFF/bmad-deep-recon" "$SKILLS/"
+check --json | jq -r .code > "$E/tc-9601-s5-check.txt"
+git --git-dir "$UAT_ORIGIN" ls-tree --name-only staging .claude/skills/ > "$E/tc-9601-s5-pushed.txt"
+```  
+**When** the real `celestia start` runs in the product  
+```bash
+(cd "$PRODUCT" && celestia start --json) > "$E/tc-9601-s5.json" 2> "$E/tc-9601-s5-err.txt"; echo "exit=$?" > "$E/tc-9601-s5-exit.txt"
+tmux -L celestia list-panes -a -F '#{pane_id} #{window_name}' > "$E/tc-9601-s5-panes.txt" 2>&1 || true
+find "$FACTORY_HOME/gate/state/.factory" -name sessions.jsonl > "$E/tc-9601-s5-sessions.txt" 2>/dev/null || true
+test ! -e "$FACTORY_HOME/registry/claude-argv.jsonl"; echo "no_launch=$?" > "$E/tc-9601-s5-launch.txt"
+```  
+**Then** it refuses with `CF614` and exit 3 (verify: `cat "$E/tc-9601-s5-exit.txt"; jq -r .code "$E/tc-9601-s5.json"` prints `exit=3` and `CF614`)  
+**And** the sentence names the product and what to do (verify: `jq -r .message "$E/tc-9601-s5.json"` holds `/tmp/cfuat-37/product`, `bmad-deep-recon`, `commit and push` and `origin/staging`, and does not hold `work/staging`)  
+**And** no Agent has a pane, a session record or a launch (verify: `grep -c '^%' "$E/tc-9601-s5-panes.txt"` prints `0`, `test ! -s "$E/tc-9601-s5-sessions.txt"; echo $?` prints `0`, and `cat "$E/tc-9601-s5-launch.txt"` prints `no_launch=0`)  
+
+**Cleanup**:
+```bash
+"$HARNESS/stop-harness.sh"
+```

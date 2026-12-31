@@ -30,7 +30,7 @@ files carry their notes as comments, so the example is also the annotated shape:
 | `.factory/worktrees.json` | Factory | runner | [jsonc](worktrees.jsonc) · [schema](worktrees.schema.json) · [example](worktrees.example.json) |
 | `.factory/github-watch.json` | Factory | runner (`WatchGitHubUseCase`) | [jsonc](github-watch.jsonc) · [schema](github-watch.schema.json) · [example](github-watch.example.json) |
 | `.factory/board.json` | Factory | runner (`SyncBoardCommand`) | [jsonc](board.jsonc) · [schema](board.schema.json) · [example](board.example.json) |
-| `.factory/change-issues.json` | Factory | runner (`MergeProposalUseCase`, `ReportChangesUseCase`) | [jsonc](change-issues.jsonc) · [schema](change-issues.schema.json) · [example](change-issues.example.json) |
+| `.factory/change-issues.json` | Factory | runner (`MergeProposalUseCase`, `WatchGitHubUseCase`, `ReportChangesUseCase`) | [jsonc](change-issues.jsonc) · [schema](change-issues.schema.json) · [example](change-issues.example.json) |
 | `~/.celestia/<repo>/registry/sessions.json` | Mac | runner | [jsonc](registry-sessions.jsonc) · [schema](registry-sessions.schema.json) · [example](registry-sessions.example.json) |
 | `~/.celestia/<repo>/registry/stop.json` | stop in progress | runner | runner-only progress, no schema: `mode` is `stop` for the Factory stop or `restart` for a per-session restart; absent when no stop runs. `control.status` reads `stopping` while either mode runs, never `restarting` |
 | `.ai-aftifacts/implementation-artifacts/factory-plan.yaml` | project | PO Agent, by Plan PR | [annotated example](factory-plan.example.yaml) · [schema](factory-plan.schema.json) |
@@ -72,6 +72,7 @@ their path; the Factory reads them (`PlanRepository`, `SyncBoardCommand`) and ne
 ├── help/requests.jsonl
 ├── runs/<story-id>/state.jsonl  holdouts.jsonl  cost.jsonl  grades.jsonl  <run evidence files>
 ├── reviews/<pr>/<sha>.json          # written once per SHA
+├── blueprint-reviews/<pr>/<sha>.json  # written once per SHA (D34)
 ├── grades/readiness.jsonl  staging-holdouts.jsonl
 ├── wiki/  index.md  log.md  <topic pages>        # Factory Wiki working copy (published to staging, D17)
 ├── labs/<lab-id>/                    # one folder per Lab (D24), kept after the Lab closes

@@ -65,6 +65,11 @@ MacosLaunchdApi.reload_after_exit = lambda self, label, plist: None
 REAL_LAUNCHD = os.environ.get("UAT_REAL_LAUNCHD", "") == "1"
 JOB_TOOLS = ("uv", "tmux", "python3.14")
 
+# `UAT_INSTALLED=1` makes the scratch product look like an installed one, for a real Agent: both branches hold
+# the runtime without its tests, the Factory skills and the User Priorities.
+INSTALLED = os.environ.get("UAT_INSTALLED", "") == "1"
+PRIORITIES = "# User Priorities\n\n1. The Factory stays safe for me.\n2. A clear text for each reader.\n"
+
 SETTINGS = {
     "budget_usd_per_day": "25",
     "user_priorities_path": '"docs/priorities.md"',
@@ -74,8 +79,8 @@ SETTINGS = {
     "github_installation_id": "7890",
     "board_project_number": "3",
 }
-if os.environ.get("UAT_DIRECTOR_MERGES", "") == "1":
-    SETTINGS["director_merges_proposals"] = "true"
+if os.environ.get("UAT_DIRECTOR_MERGES", "") == "0":
+    SETTINGS["director_merges_proposals"] = "false"
 
 BOARD = {
     "project": {"id": "PVT_board3", "number": 3, "title": "the product board"},
@@ -187,13 +192,21 @@ def origin() -> None:
     commit(seed, "the first commit")
     run("git", "-C", str(seed), "push", "--quiet", str(ORIGIN), "staging")
     deployed = seed / ".factory-runtime"
-    shutil.copytree(RUNTIME, deployed, ignore=shutil.ignore_patterns("__pycache__"))
+    left_out = ("__pycache__", "test_*.py") if INSTALLED else ("__pycache__",)
+    shutil.copytree(RUNTIME, deployed, ignore=shutil.ignore_patterns(*left_out))
     shutil.rmtree(deployed / "config")
     shutil.copytree(HOME / "config", deployed / "config")
     (deployed / "VERSION").write_text("uat-3.6\n", encoding="utf-8")
+    if INSTALLED:
+        shutil.copytree(PROJECT / "skills", seed / ".claude/skills")
+        (seed / "docs").mkdir()
+        (seed / "docs/priorities.md").write_text(PRIORITIES, encoding="utf-8")
     run("git", "-C", str(seed), "add", "--all")
     commit(seed, "the installed Factory")
     run("git", "-C", str(seed), "push", "--quiet", str(ORIGIN), "staging:main")
+    if INSTALLED:
+        run("git", "-C", str(seed), "push", "--quiet", str(ORIGIN), "staging")
+        return
     run("git", "-C", str(seed), "reset", "--quiet", "--hard", "HEAD~1")
 
 

@@ -1,0 +1,2 @@
+met after 0s (attempt 1): python3 /tmp/cfuat-37/outcomes.py operations-director:request:merge-proposal:71:new
+operations-director:request:merge-proposal:71:new | done | PR 71 squash-merged to main

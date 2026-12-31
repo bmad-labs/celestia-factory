@@ -7,6 +7,7 @@ from celestia.shared.domain.types.github_objects import (
     Comment,
     Issue,
     IssueComment,
+    MergedPull,
     NewIssue,
     NewPullRequest,
     NewReview,
@@ -41,6 +42,10 @@ class GitHubApi(Protocol):
         ...
 
     def open_pr(self, request: NewPullRequest) -> PullRequest: ...
+
+    def merged_pulls(self, branch: str) -> tuple[MergedPull, ...]:
+        """`gh pr list --head <branch> --state merged`: each merged PR whose head branch had this name."""
+        ...
 
     def find_comment(self, number: int, key: str, review_thread: bool) -> Comment | None:
         """The comment whose body carries `key`: an issue or PR comment, or a review-thread one."""

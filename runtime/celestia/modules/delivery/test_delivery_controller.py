@@ -1,8 +1,10 @@
 import pytest
 
 from celestia.modules.delivery.delivery_controller import DeliveryController
+from celestia.modules.delivery.models.presenters.blueprint_review_presenter import BlueprintReviewPresenter
 from celestia.modules.delivery.models.presenters.request_presenter import RequestPresenter
 from celestia.modules.delivery.models.requests.execute_request_request import ExecuteRequestRequest
+from celestia.modules.delivery.models.requests.review_blueprint_request import ReviewBlueprintRequest
 from celestia.modules.delivery.models.responses.build_result_response import BuildResultResponse
 from celestia.modules.delivery.models.responses.reconcile_response import ReconcileResponse
 from celestia.shared.domain.enums.role import Role
@@ -102,6 +104,19 @@ class StubRequest:
         return self.presenter
 
 
+class StubReview:
+    """The Blueprint review as the controller sees it: the request in, one answer out."""
+
+    def __init__(self) -> None:
+        self.requests: list[ReviewBlueprintRequest] = []
+
+    def execute(self, request: ReviewBlueprintRequest) -> BlueprintReviewPresenter:
+        self.requests.append(request)
+        return BlueprintReviewPresenter(
+            request.pr, request.sha, "https://github.com/acme/shop/pull/141", "gold"
+        )
+
+
 class StubChanges:
     def __init__(self) -> None:
         self.runs = 0
@@ -119,6 +134,7 @@ def _target(
     release=None,
     setup_ready=None,
     changes=None,
+    review=None,
 ):
     return DeliveryController(
         request or StubRequest(),
@@ -129,6 +145,7 @@ def _target(
         release or StubRelease(),
         setup_ready or StubSetupReady(),
         changes or StubChanges(),
+        review or StubReview(),
     )
 
 
@@ -148,6 +165,35 @@ def test_should_answer_the_request_record_and_the_outcome_when_the_method_runs()
         "data": {"request_record_id": RECORD, "state": "accepted", "outcome": "merged"},
     }
     assert (use_case.requests[0].pr, use_case.requests[0].work_unit) == (51, "epic-3")
+
+
+def test_should_answer_the_grade_and_the_link_when_the_director_reviews_a_blueprint_change():
+    # Arrange
+    use_case = StubReview()
+    target = _target(review=use_case)
+    caller = Caller("operations-director", Role.OPERATIONS_DIRECTOR, DM.session_id)
+    params = {
+        "request_id": "operations-director:blueprint-review:141:3f9a1c2b7d4e",
+        "pr": 141,
+        "sha": PARAMS["sha"],
+        "result": "fits",
+        "before": "A lock had no end.",
+        "after": "A lock ends after 15 minutes.",
+        "why": "You asked for it.",
+        "diagram": "flowchart LR\n    A --> B",
+    }
+
+    # Act
+    response = target.agent_blueprint_review(caller, params)
+
+    # Assert
+    assert response.data == {
+        "pr": 141,
+        "sha": PARAMS["sha"],
+        "url": "https://github.com/acme/shop/pull/141",
+        "grade": "gold",
+    }
+    assert use_case.requests[0].review.after == "A lock ends after 15 minutes."
 
 
 def test_should_answer_the_refusal_code_when_the_runner_refused_the_action():

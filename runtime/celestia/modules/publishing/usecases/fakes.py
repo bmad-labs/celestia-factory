@@ -61,6 +61,8 @@ class FakeGit:
         self.reset_moves_head = reset_moves_head
         self.remotes = dict(remotes or {})
         self.merge_bases: dict[tuple[str, str], str | None] = {}
+        # The changed paths of one head, where a test reads more than one branch.
+        self.changed_at: dict[str, tuple[str, ...]] = {}
 
     def _call(self, name, *arguments):
         self.calls.append((name, *arguments))
@@ -161,7 +163,7 @@ class FakeGit:
         return list(self.changes)
 
     def changed_paths(self, path, base, head):
-        return tuple(self.changed)
+        return tuple(self.changed_at.get(head, self.changed))
 
     def commit_subjects(self, path, base, head):
         self._call("commit_subjects", base, head)

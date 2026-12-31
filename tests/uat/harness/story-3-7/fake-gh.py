@@ -14,6 +14,9 @@ A Proposal adds `pulls/<n>/files`, `issue edit` and a merge into `main`; its PR 
 `headRefOid`.
 A question about a PR adds three calls: `pr edit` keeps the PR's labels and assignees in `pr_labels` and
 `pr_assignees`, `PATCH issues/comments/<id>` edits one comment, and `issue view` answers the state too.
+`pr list --head` keeps GitHub's `--state`: a merged PR is one the stand-in merged. A case that sets
+`"list_created": true` in `$UAT_GH_STATE` also gets each PR that `pr create` made in the open list and in `pr view`,
+with the head its branch has now.
 A review comment that gets settled adds `api graphql`: the two reads of a PR's threads and comments, and the two
 mutations, which keep the settled node ids in `settled`.
 When `$UAT_BOARD_STATE` names `"app_can_write": false`, every `project` call is refused while
@@ -125,6 +128,8 @@ def _pull_view(state: dict, number: int) -> dict:
     if not answer:
         listed = next((pr for pr in state["pulls"] if int(pr["number"]) == int(number)), {})
         answer = {**listed, **state["merged_pulls"].get(str(number), {})}
+    if state.get("list_created") and "head" in answer:
+        answer = _created(answer)
     answer.setdefault("number", int(number))
     answer.setdefault("url", f"https://github.com/{REPO}/pull/{number}")
     # `gh pr view --json title` always answers a title, so the stand-in must too; a seed that omits it is
@@ -135,6 +140,7 @@ def _pull_view(state: dict, number: int) -> dict:
     answer.setdefault("baseRefName", "staging")
     answer.setdefault("state", "OPEN")
     answer.setdefault("mergedAt", None)
+    answer.setdefault("author", {"login": "app/celestia-factory", "is_bot": True})
     answer["labels"] = [{"name": name} for name in state["pr_labels"].get(str(number), [])]
     answer["comments"] = state["comments"].get(str(number), [])
     # `gh pr view --json reviews` names a review by node id, its author, its state and its time; a posted
@@ -202,9 +208,8 @@ def _answer(state: dict, board: dict, arguments: list[str], body: str) -> str | 
         return None
     if command == "pr" and rest[0] == "list":
         if "--head" in rest:
-            head = flag(rest, "--head")
-            return json.dumps([pr for pr in state["prs"] if pr["head"] == head])
-        return json.dumps([_listed_pull(state, pull) for pull in state["pulls"]])
+            return json.dumps(_of_branch(state, flag(rest, "--head"), flag(rest, "--state")))
+        return json.dumps([_listed_pull(state, pull) for pull in _open_pulls(state)])
     if command == "pr" and rest[0] == "create":
         number = state.get("next_pr", 42)
         state["next_pr"] = number + 1
@@ -419,14 +424,54 @@ def _pull_files(base: str, head: str) -> list[dict]:
     return [{"filename": name} for name in names]
 
 
+def _merged_numbers(state: dict) -> set[int]:
+    return {int(merge["number"]) for merge in state["merges"]}
+
+
+def _of_branch(state: dict, head: str, wanted: str) -> list[dict]:
+    """The PRs of one branch: the merged ones, or the ones that are not merged."""
+    merged = _merged_numbers(state)
+    created = [pr for pr in state["prs"] if pr["head"] == head]
+    if wanted != "merged":
+        return [pr for pr in created if int(pr["number"]) not in merged]
+    seeded = [
+        {"number": int(number), "url": pull.get("url"), "body": pull.get("body", "")}
+        for number, pull in state["merged_pulls"].items()
+        if pull.get("headRefName") == head and int(number) not in {int(pr["number"]) for pr in created}
+    ]
+    found = [*(pr for pr in created if int(pr["number"]) in merged), *seeded]
+    return [{**pr, "isCrossRepository": False} for pr in found]
+
+
+def _created(pr: dict) -> dict:
+    """A PR `pr create` made, as GitHub answers it: its branch, its base and the head the branch has now."""
+    head = subprocess.run(
+        ["git", "--git-dir", os.environ["UAT_ORIGIN"], "rev-parse", f"refs/heads/{pr['head']}"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    return {**pr, "headRefName": pr["head"], "baseRefName": pr["base"], "headRefOid": head}
+
+
+def _open_pulls(state: dict) -> list[dict]:
+    """The seeded open PRs, and the created ones for a case that asks for them."""
+    if not state.get("list_created"):
+        return state["pulls"]
+    listed = {int(pull["number"]) for pull in state["pulls"]} | _merged_numbers(state)
+    return [*state["pulls"], *(_created(pr) for pr in state["prs"] if int(pr["number"]) not in listed)]
+
+
 def _listed_pull(state: dict, pull: dict) -> dict:
-    """One entry of `gh pr list`: a seed names what it needs, and the labels follow `gh pr edit`."""
+    """One entry of `gh pr list`: a seed names what it needs; labels and assignees follow `gh pr edit`."""
     return {
         "baseRefName": "staging",
+        "headRefOid": state.get("head_sha") or "0" * 40,
         "author": {"login": "app/celestia-factory", "is_bot": True},
         "isCrossRepository": False,
         **pull,
         "labels": [{"name": name} for name in state["pr_labels"].get(str(pull["number"]), [])],
+        "assignees": [{"login": login} for login in state["pr_assignees"].get(str(pull["number"]), [])],
     }
 
 
@@ -436,6 +481,7 @@ def _pr_edit(state: dict, rest: list[str]) -> None:
         ("--add-label", "pr_labels", True),
         ("--remove-label", "pr_labels", False),
         ("--add-assignee", "pr_assignees", True),
+        ("--remove-assignee", "pr_assignees", False),
     ):
         names = state[key].setdefault(rest[1], [])
         for index, value in enumerate(rest):

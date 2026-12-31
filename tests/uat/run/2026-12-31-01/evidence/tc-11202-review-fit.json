@@ -1,0 +1,14 @@
+{
+  "id": "01a2c9b2-eba3-74d1-9819-cbc7764cffd3",
+  "time": "2026-12-31T01:24:35.875Z",
+  "agent": "operations-director",
+  "kind": "blueprint.review",
+  "request_id": "operations-director:blueprint-review:42:7f03438d6a0a",
+  "pr": 42,
+  "sha": "7f03438d6a0a1add103f90110f6d67d24ffaaa15",
+  "result": "fits",
+  "before": "The order page showed only the state of the order: paid, packed or sent.",
+  "after": "The order page also shows the expected day of the delivery. When that day changes, the page shows the new day and the old one.",
+  "why": "You want a buyer to always know where an order is, and never have to ask you. The delivery day answers the question that the state alone leaves open: when does it arrive?",
+  "diagram": "flowchart LR\n    A[\"Buyer opens the order page\"] --> B[\"State: paid, packed or sent\"]\n    A --> C[\"New: expected day of the delivery\"]\n    C --> D{\"Did the day change?\"}\n    D -->|\"No\"| E[\"Shows the day\"]\n    D -->|\"Yes\"| F[\"Shows the new day and the old one\"]"
+}

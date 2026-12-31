@@ -1,0 +1,11 @@
+
+  Running 1 shell command…
+  ⎿  $ celestia inbox
+
+✻ Boogieing… (5s · ↓ 521 tokens · thinking with high effort)
+  ⎿  Tip: Use /voice to enable push-to-talk dictation
+
+─────────────────────────────────────────────────────────── Domain 1 Dev Agent ─
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  Domain 1 Dev Agent · Dev Agent · claude-sonnet-5-6 high · 0 sub · $0.81 · c…

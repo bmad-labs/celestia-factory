@@ -13,6 +13,7 @@ from celestia.shared.domain.rules.blueprint_drift import (
     blueprint_drift,
     section_hashes,
 )
+from celestia.shared.domain.rules.blueprint_refs import with_new_hashes
 from celestia.shared.domain.rules.blueprint_section import section_hash
 
 DOC = ".ai-aftifacts/planning-artifacts/prds/prd.md"
@@ -134,3 +135,20 @@ def test_should_name_one_section_once_when_the_refs_repeat_it():
 
     # Assert
     assert found == (Drift("6-6", (f"{DOC}#login",), _digest({f"{DOC}#login": section_hash(TEXT, "login")})),)
+
+
+def test_should_keep_a_story_drifted_when_only_another_story_got_the_new_hash():
+    # Arrange
+    current = section_hash(TEXT, "login")
+    plan = f"  - id: 6-6\n    sha256: {HASH}\n  - id: 6-7\n    sha256: {HASH}\n"
+    written = with_new_hashes(plan, "6-6", {HASH: current})
+    stories = [
+        _story(story_id, _ref(sha256=current if f"{story_id}\n    sha256: {current}" in written else HASH))
+        for story_id in ("6-6", "6-7")
+    ]
+
+    # Act
+    found = blueprint_drift(stories, section_hashes({DOC: TEXT}, [_ref()]))
+
+    # Assert
+    assert [drift.story_id for drift in found] == ["6-7"]

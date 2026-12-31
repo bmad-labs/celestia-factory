@@ -36,8 +36,8 @@ Sources:
 | ID | Requirement | Source |
 | --- | --- | --- |
 | NFR-4.1 | No agent merges into main. | D C8 |
-| NFR-4.2 | No agent changes the Blueprint directly; changes go by PR to the user. | D C10 |
-| NFR-4.3 | No agent changes factory rules, agent settings or skills without the user's merge. | D Q24 |
+| NFR-4.2 | No agent changes the Blueprint directly; changes go by PR, and the PR grade says if the user merges it (FR-4.5). | D C10, D Q24 |
+| NFR-4.3 | No agent changes the budget, the factory settings, the agent permissions or the workflows without the user's merge. Every other factory change needs a second agent's approval. | D Q24 |
 | NFR-4.4 | The dev agent cannot read holdout scenarios. Only the app validator runs them; the review lead sees the results. | D C11, D Q28, P (T6) |
 | NFR-4.5 | Only the delivery manager, the review lead and the operations director may ask the user. The PO and Architect agents reach the user only through Blueprint PRs. | S (Communication model), D Q15 |
 
@@ -98,7 +98,7 @@ Sources:
 | ID | Requirement | Source |
 | --- | --- | --- |
 | NFR-11.1 | No workflow or gate config can turn off NFR-4.1, NFR-4.2, NFR-4.3, NFR-4.4 or NFR-5.3. | P (Q43) |
-| NFR-11.2 | Every config change is a PR the user merges, and every merged change can be undone. | D Q24, P (Q44) |
+| NFR-11.2 | Every change of the factory settings is a PR the user merges, and every merged change can be undone. | D Q24, P (Q44) |
 
 ## Open items
 

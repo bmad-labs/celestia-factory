@@ -66,6 +66,7 @@ def test_should_build_the_call_when_every_field_is_valid():
         ({"findings": [{**FINDING, "cites": None}]}, "cites: finding 1 names no citation"),
         ({"findings": [{**FINDING, "line": 0}]}, "line: finding 1 names no line number"),
         ({"findings": [{**FINDING, "path": ""}]}, "path: finding 1 names no file"),
+        ({"findings": [{**FINDING, "breaking": "yes"}]}, "breaking: finding 1 says neither true nor false"),
     ],
 )
 def test_should_refuse_cf101_naming_the_field_when_a_guard_fails(changes, detail):
@@ -95,3 +96,17 @@ def test_should_refuse_a_raw_record_id_when_a_verdict_shows_one(name):
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.message.startswith(f"{name}: ")
+
+
+@pytest.mark.parametrize(
+    ("mark", "expected"), [({"breaking": True}, True), ({"breaking": False}, False), ({}, False)]
+)
+def test_should_keep_the_breaking_mark_when_a_finding_carries_one(mark, expected):
+    # Arrange
+    params = _params(findings=[{**FINDING, **mark}])
+
+    # Act
+    target = SubmitVerdictRequest.from_params(params, REVIEW_LEAD)
+
+    # Assert
+    assert target.findings[0].breaking is expected

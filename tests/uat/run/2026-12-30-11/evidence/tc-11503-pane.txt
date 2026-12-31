@@ -1,0 +1,24 @@
+  - Other version strings: the PRD doesn't say what happens with 1.4, v1.4.0 or
+    1.4.0-beta, so the Stories promise nothing for them. The PR invites the User
+    to set a rule.
+  - My naming choices: the PRD names no functions, so I chose read_version and
+    compare_versions, with a result of -1, 0 or 1. The User can change these on
+    the PR.
+  - BMAD isn't installed: I wrote the spec by hand in its layout. The Dev Agent
+    is told to build with bmad-build-auto or bmad-build, and this repo has
+    neither, so the first build may stop.
+  - No hidden acceptance checks yet: I haven't drafted any for these Stories.
+    They go in a separate Blueprint Change PR, and this gap isn't mentioned on
+    PR 42.
+
+  False alerts: the write guard refused my first seven file writes because I
+  used the /private/tmp spelling of this folder instead of /tmp. Any alerts from
+  that are false, and nothing was written outside the worktree.
+
+✻ Brewed for 3m 28s · done 2:58 PM
+
+─────────────────────────────────────────────────────────────────────── Nahida ─
+❯ Draft the hidden acceptance checks in a Blueprint Change PR
+────────────────────────────────────────────────────────────────────────────────
+  Nahida · PO · claude-opus-5-6 high · 0 sub · $2.18 · ctx 16 · 5h 28
+  ⏵⏵ accept edits on (shift+tab to cycle)

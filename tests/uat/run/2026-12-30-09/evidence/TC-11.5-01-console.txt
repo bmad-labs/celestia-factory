@@ -1,0 +1,174 @@
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  18s: not yet
+  21s: not yet
+  24s: not yet
+  27s: not yet
+  30s: not yet
+  33s: not yet
+  36s: not yet
+  39s: not yet
+  42s: not yet
+  45s: not yet
+  48s: not yet
+  51s: not yet
+  54s: not yet
+  57s: not yet
+met after 60s (attempt 21): git --git-dir /tmp/cfuat-37/origin.git merge-base --is-ancestor main staging
+Installed 5 packages in 3ms
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  18s: not yet
+  21s: not yet
+  24s: not yet
+  27s: not yet
+  30s: not yet
+  33s: not yet
+  36s: not yet
+  39s: not yet
+  42s: not yet
+  45s: not yet
+  48s: not yet
+  51s: not yet
+  54s: not yet
+  57s: not yet
+  60s: not yet
+met after 63s (attempt 22): sh -c grep -q "\"day\"" "$1" && ! grep -q pending "$1" _ /tmp/cfuat-37/home/registry/wiki-publish.json
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  18s: not yet
+  21s: not yet
+  24s: not yet
+  27s: not yet
+  30s: not yet
+  33s: not yet
+  36s: not yet
+  39s: not yet
+  42s: not yet
+  45s: not yet
+  48s: not yet
+  51s: not yet
+  54s: not yet
+  57s: not yet
+  60s: not yet
+  63s: not yet
+  66s: not yet
+  69s: not yet
+  72s: not yet
+  75s: not yet
+  78s: not yet
+  81s: not yet
+  84s: not yet
+  87s: not yet
+  90s: not yet
+  93s: not yet
+  96s: not yet
+  100s: not yet
+  103s: not yet
+  106s: not yet
+  109s: not yet
+  112s: not yet
+  115s: not yet
+  118s: not yet
+  121s: not yet
+met after 124s (attempt 42): sh -c test "$(grep -c "\"--limit\", \"100\"" "$1")" -gt "$2" _ ~/celestia-factory/tests/uat/run/2026-12-30-09/evidence/gh-calls.jsonl 5
+wiki_prs=1
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  13s: not yet
+  16s: not yet
+  19s: not yet
+  22s: not yet
+  25s: not yet
+  28s: not yet
+  31s: not yet
+  34s: not yet
+  37s: not yet
+  40s: not yet
+  43s: not yet
+  46s: not yet
+  49s: not yet
+  52s: not yet
+  55s: not yet
+  58s: not yet
+  61s: not yet
+  64s: not yet
+  67s: not yet
+  70s: not yet
+  73s: not yet
+  76s: not yet
+  79s: not yet
+  82s: not yet
+  85s: not yet
+  88s: not yet
+  91s: not yet
+  94s: not yet
+  97s: not yet
+  100s: not yet
+  103s: not yet
+  106s: not yet
+  109s: not yet
+  112s: not yet
+  115s: not yet
+  118s: not yet
+  121s: not yet
+  124s: not yet
+met after 127s (attempt 43): sh -c test "$(grep -c "\"--limit\", \"100\"" "$1")" -gt "$2" _ ~/celestia-factory/tests/uat/run/2026-12-30-09/evidence/gh-calls.jsonl 7
+wiki_prs=1
+plan_prs=1
+blueprint_prs=2
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  18s: not yet
+  21s: not yet
+  24s: not yet
+  27s: not yet
+  30s: not yet
+  33s: not yet
+  36s: not yet
+  39s: not yet
+  42s: not yet
+  46s: not yet
+  49s: not yet
+  52s: not yet
+  55s: not yet
+  58s: not yet
+met after 61s (attempt 21): grep -q Blueprint Changed /tmp/cfuat-37/gh-state.json
+These changes to the Factory or to the Blueprint merged on this day. The Factory merges some of them without you, so please read this list.
+
+| What changed | Why | Pull request |
+| --- | --- | --- |
+| The PO now reads the Handover Note first. | It builds nothing twice. | #71 (change 1) |
+| Each finding now names its file. | You find the place faster. | #71 (change 2) |
+
+**To undo a change**, write a comment here, for example `undo #71 change 2`. The Operations Director reads it and takes the change back.
+
+**When all is good**, close this issue. The Factory reads comments here for 7 days.
+
+<!-- factory-agent=runner; key=change-issue:71:2026-12-30 -->
+new_prs=0
+commits=1
+paths=.ai-aftifacts/implementation-artifacts/factory-plan.yaml
+<         sha256: 9d8b1b63179456f9a8e8800542bedf4970b394a66bfb7c47f6d6e99fd6b147c3
+>         sha256: 9b2014c05a835705334028d146b8f0e58eca1c086939e319bb1df814034d6e07
+2
+tmux_stopped=0
+home_removed=0

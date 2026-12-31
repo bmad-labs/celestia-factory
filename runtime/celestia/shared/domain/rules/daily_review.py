@@ -5,15 +5,19 @@ day's records and writes the page. The request id names the day, so the store an
 a second loop of the same day writes nothing.
 """
 
+from collections.abc import Sequence
 from datetime import datetime
 
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.inbox import ITEM, RUNNER, summary
 from celestia.shared.domain.rules.wiki import FACTORY_FOLDER
+from celestia.shared.domain.types.github_objects import OpenPull
 
 DAILY_REVIEW = "daily-review"
 REPORT_FOLDER = "reports"
+# `inbox.item` `detail` holds at most 4000 characters.
+DETAIL_LIMIT = 4000
 OPERATIONS_DIRECTOR = str(Role.OPERATIONS_DIRECTOR)
 
 
@@ -27,8 +31,11 @@ def report_page(day: str) -> str:
     return f"{REPORT_FOLDER}/{day}.md"
 
 
-def daily_review_item(day: str, now: datetime) -> Record:
-    """The day's one `daily-review` item: the day, the page to write, and the Wiki folder to read."""
+def daily_review_item(day: str, now: datetime, waiting: Sequence[OpenPull]) -> Record:
+    """The day's one `daily-review` item: the day, the page to write, and the Wiki folder to read.
+
+    `waiting` are the shared PRs that wait to merge; with none, the item carries no list.
+    """
     text = f"Daily review for {day}: write {report_page(day)} from the day's records."
     fields = {
         "to": OPERATIONS_DIRECTOR,
@@ -36,4 +43,7 @@ def daily_review_item(day: str, now: datetime) -> Record:
         "ref": FACTORY_FOLDER,
         "summary": summary(text),
     }
+    if waiting:
+        listed = "\n".join(f"- PR #{pull.number} on `{pull.branch}`" for pull in waiting)
+        fields["detail"] = f"Open shared PRs that wait to merge:\n{listed}"[:DETAIL_LIMIT]
     return Record.create(RUNNER, ITEM, daily_request_id(day), fields, now)

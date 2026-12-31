@@ -53,73 +53,16 @@ RUNTIME = (".factory-runtime/**",)
 # AD-9: the only part of the repository a Proposal may change without the User.
 PROPOSAL_FREE = (*RUNTIME, ".claude/**", "_bmad/custom/**")
 
-# AD-9: the merge, approval, guard, budget, token and deploy code, and every setting. A change here could
-# take a decision away from the User, so it never merges without them.
+# AD-9: the User's own settings, the Agents' permissions and the workflows, which never merge without the
+# User. Factory code is not on the list: the Review Lead refuses a weaker rule there (AD-9, AD-21).
 USER_ONLY = (
-    ".github/workflows/**",
-    *GUARD_FILES,
-    ".mcp.json",
-    ".factory-runtime/config/**",
+    ".factory-runtime/config/factory.toml",
+    ".factory-runtime/config/quality.toml",
     ".factory-runtime/settings/**",
     ".factory-runtime/sandbox/**",
-    *(
-        f".factory-runtime/celestia/{path}"
-        for path in (
-            "apps/factory_exec.py",
-            "apps/hook_app.py",
-            "modules/guarding/**",
-            "modules/control/**",
-            "modules/metering/**",
-            "modules/help/usecases/record_decision_usecase.py",
-            "modules/help/models/requests/record_decision_request.py",
-            "modules/publishing/commands/handlers/publish_wiki_handler.py",
-            "modules/sessions/commands/handlers/launch_session_handler.py",
-            "modules/delivery/commands/handlers/sync_staging_handler.py",
-            "modules/delivery/usecases/execute_request_usecase.py",
-            "modules/delivery/usecases/merge_proposal_usecase.py",
-            "modules/delivery/usecases/pr_merge.py",
-            "modules/delivery/usecases/report_changes_usecase.py",
-            "modules/story/usecases/submit_verdict_usecase.py",
-            "shared/config/**",
-            "shared/transports/hooks/**",
-            "shared/transports/rpc/rpc_server.py",
-            "shared/api/impl/claude_cli_process_api.py",
-            "shared/domain/constants/limits.py",
-            "shared/domain/entities/budget.py",
-            "shared/api/impl/github_app_token_api.py",
-            "shared/api/impl/macos_launchd_api.py",
-            "shared/api/impl/runtime_start_check.py",
-            "shared/files/repositories/file_runtime_repository.py",
-            "shared/domain/rules/agent_command_catalog.py",
-            "shared/domain/rules/agent_commands.py",
-            "shared/domain/rules/diff_paths.py",
-            "shared/domain/rules/done_commit.py",
-            "shared/domain/rules/protected_path.py",
-            "shared/domain/rules/holdout_path.py",
-            "shared/domain/rules/gh_write_command.py",
-            "shared/domain/rules/kill_by_name.py",
-            "shared/domain/rules/whole_disk_search.py",
-            "shared/domain/rules/plan_pr_only.py",
-            "shared/domain/rules/retro_pr_only.py",
-            "shared/domain/types/guard_paths.py",
-            "shared/domain/types/product_layout.py",
-            "shared/domain/rules/pr_grade.py",
-            "shared/domain/rules/risk_flags.py",
-            "shared/domain/rules/decision.py",
-            "shared/domain/rules/plan_change.py",
-            "shared/domain/rules/approved_by.py",
-            "shared/domain/rules/budget_guard.py",
-            "shared/domain/rules/can_claim.py",
-            "shared/domain/rules/quality_contract.py",
-            "shared/domain/rules/render_settings.py",
-            "shared/domain/rules/session_environment.py",
-            "shared/domain/rules/staging_move.py",
-            "shared/domain/rules/bind_caller.py",
-            "shared/domain/rules/github_writes.py",
-            "shared/domain/rules/review_verdict.py",
-            "shared/domain/rules/review_packet.py",
-        )
-    ),
+    *GUARD_FILES,
+    ".mcp.json",
+    ".github/workflows/**",
 )
 
 
@@ -288,31 +231,29 @@ def is_blueprint_file(path: str, layout: ProductLayout) -> bool:
     """
     if ".." in PurePosixPath(path).parts:
         return False
+    return repo_path_matches(path, layout.protected_blueprint)
+
+
+def repo_path_matches(path: str, globs: tuple[str, ...]) -> bool:
+    """True when a repo-relative path matches one glob, case-folded; a path outside the repo matches none."""
     relative = _relative_text(path)
-    return relative is not None and _matches(relative, layout.protected_blueprint)
+    return relative is not None and _matches(relative, globs)
 
 
-def user_only_path(branch: str, paths: Sequence[str], layout: ProductLayout) -> str | None:
+def user_only_path(branch: str, paths: Sequence[str]) -> str | None:
     """The first path of a Proposal or a Blueprint Change that only the User may merge, or None (AD-9).
 
-    A Proposal is free inside the Factory's own folders, a Blueprint Change inside the design. The scope
-    and the holdouts stay with the User also when a configured design folder holds them. Any other branch
-    is the User's whole.
+    A Proposal is free inside the Factory's own folders. A Blueprint Change keeps only the listed paths for
+    the User, and its grade decides for the rest (`blueprint_grade`). Any other branch is the User's whole.
     """
     for path in paths:
         relative = _relative_text(path)
         if relative is None:
             return path
-        if branch.startswith(PROPOSAL_BRANCH):
-            free = _matches(relative, PROPOSAL_FREE) and not _matches(relative, USER_ONLY)
-        elif branch.startswith(BLUEPRINT_BRANCH):
-            scope = (*layout.scope_globs, f"{layout.holdouts_folder}/**")
-            free = _matches(relative, (*layout.design_globs, layout.change_proposal)) and not _matches(
-                relative, scope
-            )
-        else:
-            free = False
-        if not free:
+        inside = branch.startswith(BLUEPRINT_BRANCH) or (
+            branch.startswith(PROPOSAL_BRANCH) and _matches(relative, PROPOSAL_FREE)
+        )
+        if not inside or _matches(relative, USER_ONLY):
             return path
     return None
 

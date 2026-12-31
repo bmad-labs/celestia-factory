@@ -30,6 +30,7 @@ from celestia.shared.domain.types.github_objects import (
     Comment,
     Issue,
     IssueComment,
+    MergedPull,
     NewIssue,
     NewPullRequest,
     NewReview,
@@ -140,6 +141,16 @@ class GitHubGhApi:
         for entry in answer:
             return PullRequest(_integer(entry, "number"), _text(entry, "url"))
         return None
+
+    def merged_pulls(self, branch: str) -> tuple[MergedPull, ...]:
+        fields = "number,url,body,isCrossRepository"
+        answer = self._json(["pr", "list", "--head", branch, "--state", "merged", "--json", fields])
+        # `--head` matches by name, so a fork's branch of the same name is listed too.
+        return tuple(
+            MergedPull(_integer(entry, "number"), _text(entry, "url"), _body(entry))
+            for entry in answer
+            if entry.get("isCrossRepository") is False
+        )
 
     def open_pr(self, request: NewPullRequest) -> PullRequest:
         arguments = [
@@ -337,7 +348,7 @@ class GitHubGhApi:
         )
 
     def open_pulls(self) -> tuple[OpenPull, ...]:
-        fields = "number,headRefName,baseRefName,labels,author,isCrossRepository,isDraft,assignees"
+        fields = "number,headRefName,headRefOid,baseRefName,labels,author,isCrossRepository,isDraft,assignees"
         answer = self._json(["pr", "list", "--state", "open", "--limit", "100", "--json", fields])
         factory = self._app_author()
         return tuple(
@@ -349,6 +360,7 @@ class GitHubGhApi:
                 _login(entry) == factory and entry.get("isCrossRepository") is False,
                 entry.get("isDraft") is True,
                 tuple(_text(assignee, "login") for assignee in entry.get("assignees", [])),
+                _text(entry, "headRefOid"),
             )
             for entry in answer
         )

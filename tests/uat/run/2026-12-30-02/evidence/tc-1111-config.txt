@@ -1,0 +1,2 @@
+0
+director_merges_proposals = false             # true: safe Factory changes merge without the User (AD-9)

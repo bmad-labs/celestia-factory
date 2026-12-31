@@ -1,7 +1,7 @@
 """Story 7.7: the Operations Director never publishes the Factory Wiki (AD-4, D17).
 
-The runner copies `.factory/wiki/` to `factory_wiki_path` on `staging`, before the daily review and after a
-merged Retro PR. The skill says so, and says the OD does not do it, so the one writer of the working copy
+The runner copies `.factory/wiki/` to `factory_wiki_path` on `staging`, at most once a day, before the daily
+review. The skill says so, and says the OD does not do it, so the one writer of the working copy
 never mistakes the published copy for its own.
 """
 
@@ -23,7 +23,8 @@ WIKI = "## Wiki"
         "(default `docs/wiki/`)",
         "`wiki/<date>`",
         "before your daily review",
-        "after each merged Retro PR",
+        "at most once a day",
+        "A merged Retro PR starts none.",
         "only when the Wiki changed",
         "A Lab Wiki is never published.",
     ],

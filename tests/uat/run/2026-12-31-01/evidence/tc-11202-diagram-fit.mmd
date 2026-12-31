@@ -1,0 +1,6 @@
+flowchart LR
+    A["Buyer opens the order page"] --> B["State: paid, packed or sent"]
+    A --> C["New: expected day of the delivery"]
+    C --> D{"Did the day change?"}
+    D -->|"No"| E["Shows the day"]
+    D -->|"Yes"| F["Shows the new day and the old one"]

@@ -18,6 +18,8 @@
       "Read",
       "Grep",
       "Glob",
+      "WebSearch",
+      "WebFetch",
       "Read(/{{home}}/work/lab-*/**)"
     ],
     "deny": [

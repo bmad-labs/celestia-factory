@@ -72,7 +72,7 @@ from celestia.shared.domain.types.factory_home import FactoryHome
 from celestia.shared.domain.types.github_objects import CheckRun, Comment, Issue, PullRequestState
 from celestia.shared.domain.types.github_repo import GitHubRepo
 from celestia.shared.domain.types.main_branch import MainBranch
-from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
+from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, BlueprintGlobs, ProductLayout
 from celestia.shared.files.repositories.json_health_problem_repository import (
     JsonHealthProblemRepository,
 )
@@ -249,6 +249,7 @@ class FakeConfig:
     names: dict = field(default_factory=lambda: {"po": "Nahida", "delivery-manager": "Domain Keeper"})
     gold_approver: str = "factory"
     silver_approver: str = "user"
+    bronze_approver: str = "user"
 
     def load(self):
         return SimpleNamespace(
@@ -262,6 +263,7 @@ class FakeConfig:
                 user_priorities_path=self.priorities,
                 gold_approver=self.gold_approver,
                 silver_approver=self.silver_approver,
+                bronze_approver=self.bronze_approver,
             ),
             term_set=TermSet(name=self.term_set, lab_naming_prompt="Name this Domain.", names=self.names),
         )
@@ -446,6 +448,17 @@ class StubMergeProposal:
         return f"PR {request.pr} squash-merged to main", f"merge:{request.pr}:{request.sha}"
 
 
+class StubRefreshRefs:
+    """The hash write as the request use case sees it: an outcome and its key."""
+
+    def __init__(self):
+        self.requests = []
+
+    def execute(self, request):
+        self.requests.append(request)
+        return "the hashes of 1-1 now match", "refresh-refs:abc"
+
+
 def _world(
     tmp_path,
     *,
@@ -464,6 +477,7 @@ def _world(
     main_branch=None,
     layout=DEFAULT_LAYOUT,
     merge_proposal=None,
+    refresh_refs=None,
 ) -> World:
     origin = make_origin(tmp_path)
     # The Factory's own working branch exists on every installed product repo (AD-7).
@@ -566,6 +580,7 @@ def _world(
         health,
         worktrees,
         merge_proposal or StubMergeProposal(),
+        refresh_refs or StubRefreshRefs(),
         lambda: NOW,
         main_branch=main_branch or MainBranch(),
         layout=layout,
@@ -3967,8 +3982,10 @@ def _rename(world, tmp_path, source, target, name, text=None):
     return _commit_and_push(world, scratch, f"rename {source}")
 
 
-def _gold_world(tmp_path, *, config=None, review_cycle=0, plan=None, records_wrapper=None):
-    world = _world(tmp_path, config=config, plan=plan, records_wrapper=records_wrapper)
+def _gold_world(
+    tmp_path, *, config=None, review_cycle=0, plan=None, records_wrapper=None, layout=DEFAULT_LAYOUT
+):
+    world = _world(tmp_path, config=config, plan=plan, records_wrapper=records_wrapper, layout=layout)
     _story_head(world, tmp_path)
     _seed_reviewing(world.records, world.head, review_cycle=review_cycle)
     _seed_holdout(world.records, world.head)
@@ -4344,6 +4361,20 @@ def test_should_write_silver_naming_the_path_when_a_changed_path_is_in_always_re
     assert grade.fields["risk_flags"] == [{"flag": "always-review", "path": "src/payments/refund.py"}]
 
 
+def test_should_ask_nobody_when_the_user_approves_bronze_and_a_story_pr_is_graded_twice(tmp_path):
+    # Arrange
+    world = _gold_world(tmp_path, config=FakeConfig(gold_approver="user", bronze_approver="user"))
+    world.github.checks = (CheckRun("factory-quality/tests", "completed", "failure"),)
+
+    # Act
+    world.target.execute(_grade_request(world.head))
+    world.target.execute(_grade_request(world.head, request_id="delivery-manager:grade:again"))
+
+    # Assert
+    assert _grades(world)[-1].fields["grade"] == "bronze"
+    assert (_silver_opened(world), world.github.posted, world.github.assigned) == ([], [], [])
+
+
 def test_should_write_bronze_naming_the_check_when_a_check_failed(tmp_path):
     # Arrange
     world = _gold_world(tmp_path)
@@ -4571,13 +4602,22 @@ def test_should_refuse_cf101_and_write_nothing_when_the_pr_is_not_open(tmp_path,
     assert _grades(world) == []
 
 
-def test_should_write_silver_and_name_the_open_finding_when_the_verdict_approves_with_one(tmp_path):
+@pytest.mark.parametrize(
+    ("breaking", "expected", "flags"),
+    [
+        (True, "silver", [{"flag": "breaking-api", "path": "src/app.py"}]),
+        (False, "gold", []),
+    ],
+)
+def test_should_write_silver_only_for_a_breaking_finding_when_the_verdict_approves_with_one(
+    tmp_path, breaking, expected, flags
+):
     # Arrange
     world = _gold_world(tmp_path)
     _seed_verdict(
         world.snapshots,
         world.head,
-        findings=({"severity": "should-fix", "path": "src/app.py"},),
+        findings=({"severity": "should-fix", "path": "src/app.py", "breaking": breaking},),
     )
 
     # Act
@@ -4585,8 +4625,8 @@ def test_should_write_silver_and_name_the_open_finding_when_the_verdict_approves
 
     # Assert
     grade = _grades(world)[-1]
-    assert grade.fields["grade"] == "silver"
-    assert grade.fields["risk_flags"] == [{"flag": "breaking-api", "path": "src/app.py"}]
+    assert grade.fields["grade"] == expected
+    assert grade.fields["risk_flags"] == flags
 
 
 def test_should_open_one_silver_review_escalation_when_the_grade_is_silver(tmp_path):
@@ -6557,7 +6597,7 @@ def test_should_merge_on_the_same_request_when_the_user_approved_after_the_refus
 @pytest.mark.parametrize("approver", ["factory", "user"])
 def test_should_never_merge_bronze_whoever_approves(tmp_path, approver):
     # Arrange
-    config = FakeConfig(gold_approver=approver, silver_approver=approver)
+    config = FakeConfig(gold_approver=approver, silver_approver=approver, bronze_approver=approver)
     world = _story_merge_world(tmp_path, config=config, grade="bronze")
     _seed_decision(world.records, subject="silver-pr", sha=world.head)
 
@@ -6979,19 +7019,20 @@ def _wiki_publishes(world):
     return [command for command in world.commands if isinstance(command, PublishWikiCommand)]
 
 
-def test_should_send_the_wiki_publish_when_the_retro_pr_merges(tmp_path):
+def test_should_send_no_wiki_publish_when_the_retro_pr_merges(tmp_path):
     # Arrange
     world = _retro_world(tmp_path)
     _seed_plan_verdict(world, world.head)
 
     # Act
-    world.target.execute(_retro_request(world.head))
+    result = world.target.execute(_retro_request(world.head))
 
     # Assert
-    assert _wiki_publishes(world) == [PublishWikiCommand("retro")]
+    assert result.to_data()["outcome"].startswith(f"PR {PR} squash-merged to staging")
+    assert _wiki_publishes(world) == []
 
 
-def test_should_send_the_wiki_publish_when_a_merged_retro_pr_is_replayed(tmp_path):
+def test_should_send_no_wiki_publish_when_a_merged_retro_pr_is_replayed(tmp_path):
     # Arrange
     world = _retro_world(tmp_path)
     world.github.state = replace(world.github.state, state="MERGED", merged_at="2026-11-02T08:59:00Z")
@@ -7000,25 +7041,7 @@ def test_should_send_the_wiki_publish_when_a_merged_retro_pr_is_replayed(tmp_pat
     world.target.execute(_retro_request(world.head))
 
     # Assert
-    assert _wiki_publishes(world) == [PublishWikiCommand("retro")]
-
-
-def test_should_leave_the_retro_merge_done_when_the_wiki_publish_is_refused(tmp_path, caplog):
-    # Arrange
-    world = _retro_world(tmp_path)
-    _seed_plan_verdict(world, world.head)
-
-    def refused(command):
-        raise FactoryError(ErrorCode.UNKNOWN, "the gate tree is missing")
-
-    world.bus._handlers[PublishWikiCommand] = refused
-
-    # Act
-    result = world.target.execute(_retro_request(world.head))
-
-    # Assert
-    assert result.to_data()["outcome"].startswith(f"PR {PR} squash-merged to staging")
-    assert "the Wiki publish after the Retro PR merge was refused" in caplog.text
+    assert _wiki_publishes(world) == []
 
 
 def test_should_send_the_epic_restart_when_the_retro_pr_merges(tmp_path):
@@ -7734,6 +7757,7 @@ def test_should_grade_a_story_pr_by_its_plan_entry_when_it_changes_a_design_file
     _seed_reviewing(world.records, head)
     _seed_holdout(world.records, head)
     _seed_verdict(world.snapshots, head)
+    _seed_blueprint_review(world.snapshots, head)
 
     # Act
     world.target.execute(_grade_request(head))
@@ -7742,6 +7766,68 @@ def test_should_grade_a_story_pr_by_its_plan_entry_when_it_changes_a_design_file
     record = world.records.records(record_source("grades", story_id=GRADE_STORY))[-1]
     assert record.fields["grade"] == grade
     assert [flag["path"] for flag in record.fields["risk_flags"]] == flagged
+
+
+def _seed_blueprint_review(snapshots, sha, **changes) -> None:
+    snapshots.documents[f"blueprint-reviews/{PR}/{sha}.json"] = {
+        "result": "fits",
+        "before": "The page had one field.",
+        "after": "The page has two fields.",
+        "why": "You asked for it.",
+        "diagram": "flowchart LR\n    A --> B",
+    } | changes
+
+
+def _design_world(tmp_path, design_file=DESIGN_FILE, layout=DEFAULT_LAYOUT):
+    """A world whose Story PR changes a design file its plan entry names, and the head of that PR."""
+    entry = SimpleNamespace(id=GRADE_STORY, title="The graded Story", dependencies=(), touches=(design_file,))
+    world = _gold_world(tmp_path, plan=FakePlan((entry,)), layout=layout)
+    _seed_blueprint_review(world.snapshots, world.head)
+    head = _push(world, tmp_path, design_file, "# Login\n", "design")
+    _seed_reviewing(world.records, head)
+    _seed_holdout(world.records, head)
+    _seed_verdict(world.snapshots, head)
+    return world, head
+
+
+@pytest.mark.parametrize(
+    ("design_file", "layout"),
+    [
+        (DESIGN_FILE, DEFAULT_LAYOUT),
+        ("docs/designs/login.md", ProductLayout(blueprint=BlueprintGlobs(design=("docs/designs/**",)))),
+    ],
+    ids=["the default layout", "the product's own design folder"],
+)
+def test_should_refuse_cf304_and_write_no_grade_when_a_design_file_has_no_review_at_the_head(
+    tmp_path, design_file, layout
+):
+    # Arrange
+    world, head = _design_world(tmp_path, design_file, layout)
+
+    # Act
+    result = world.target.execute(_grade_request(head))
+
+    # Assert
+    [refused] = _records_of(world.records, "request.refused")
+    assert result.to_data()["code"] == "CF304"
+    assert f"PR {PR} changes the Blueprint" in refused.fields["message"]
+    assert f"`{head[:12]}`" in refused.fields["message"]
+    assert "`celestia blueprint review`" in refused.fields["message"]
+    assert _grades(world) == []
+    assert world.github.labels == []
+
+
+def test_should_grade_bronze_and_name_the_conflict_when_the_design_change_conflicts(tmp_path):
+    # Arrange
+    world, head = _design_world(tmp_path)
+    _seed_blueprint_review(world.snapshots, head, result="conflicts", conflicts_with="One sign-in page.")
+
+    # Act
+    world.target.execute(_grade_request(head))
+
+    # Assert
+    record = world.records.records(record_source("grades", story_id=GRADE_STORY))[-1]
+    assert (record.fields["grade"], record.fields["failed_checks"]) == ("bronze", ["blueprint-conflict"])
 
 
 DIRECTOR = Caller("operations-director", Role.OPERATIONS_DIRECTOR, "7f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
@@ -7753,8 +7839,9 @@ def _proposal_request(caller=DIRECTOR, **changes) -> ExecuteRequestRequest:
         "action": "merge-proposal",
         "pr": 141,
         "sha": "a" * 40,
-        "change": "A Dev Agent keeps its own name.",
-        "reason": "You saw two Agents with the same name.",
+        "changes": [
+            {"change": "A Dev Agent keeps its own name.", "reason": "You saw two Agents with the same name."}
+        ],
     }
     return ExecuteRequestRequest.from_params(params | changes, caller)
 
@@ -7772,7 +7859,9 @@ def test_should_merge_a_proposal_once_and_tell_the_director_when_the_director_as
     assert first == second
     assert len(merge_proposal.requests) == 1
     [submitted] = _records_of(world.records, "request.submitted")
-    assert submitted.fields["change"] == "A Dev Agent keeps its own name."
+    assert submitted.fields["changes"] == [
+        {"change": "A Dev Agent keeps its own name.", "reason": "You saw two Agents with the same name."}
+    ]
     [item] = world.records.records("agents/operations-director/inbox.jsonl")
     assert item.fields["summary"] == "PR 141 squash-merged to main"
 
@@ -7819,10 +7908,83 @@ def test_should_refuse_cf201_when_the_other_role_owns_the_action(tmp_path, reque
 def test_should_refuse_cf101_when_a_text_for_the_user_holds_a_record_id(name):
     # Arrange
     text = "See 0199a6f0-0402-7000-8000-000000000402."
+    changes = [{"change": "New.", "reason": "Asked."}, {"change": "New.", "reason": "Asked."} | {name: text}]
 
     # Act
-    act = lambda: _proposal_request(**{name: text})
+    act = lambda: _proposal_request(changes=changes)
 
     # Assert
-    with pytest.raises(FactoryError, match=f"{name}: .*record id"):
+    with pytest.raises(FactoryError, match=rf"changes\.1\.{name}: .*record id"):
         act()
+
+
+PO = Caller("po", Role.PO, "8f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5")
+
+
+def _refresh_request(caller=PO) -> ExecuteRequestRequest:
+    params = {
+        "request_id": "po:request:refresh-refs:1",
+        "action": "refresh-refs",
+        "story_ids": ["1-1", "1-2"],
+        "sha": "a" * 40,
+    }
+    return ExecuteRequestRequest.from_params(params, caller)
+
+
+def test_should_refresh_once_then_reread_the_plan_and_tell_the_po_when_the_po_asks(tmp_path):
+    # Arrange
+    refresh_refs = StubRefreshRefs()
+    world = _world(tmp_path, refresh_refs=refresh_refs)
+    refreshes = []
+    world.bus.register(SyncStagingCommand, refreshes.append)
+
+    # Act
+    first = world.target.execute(_refresh_request())
+    second = world.target.execute(_refresh_request())
+
+    # Assert
+    assert first == second
+    assert len(refresh_refs.requests) == 1
+    assert refreshes == [SyncStagingCommand()]
+    [submitted] = _records_of(world.records, "request.submitted")
+    assert submitted.fields["story_ids"] == ["1-1", "1-2"]
+    [done] = _records_of(world.records, "request.done")
+    assert done.fields["outside_key"] == "refresh-refs:abc"
+    [item] = world.records.records("agents/po/inbox.jsonl")
+    assert item.fields["summary"] == "the hashes of 1-1 now match"
+    assert _request_from(submitted).submitted_fields() == submitted.fields
+    assert _request_from(submitted).role is Role.PO
+
+
+@pytest.mark.parametrize("caller", [DM, DIRECTOR], ids=["the Delivery Manager", "the Director"])
+def test_should_refuse_cf201_when_another_role_asks_for_refresh_refs(tmp_path, caller):
+    # Arrange
+    refresh_refs = StubRefreshRefs()
+    world = _world(tmp_path, refresh_refs=refresh_refs)
+
+    # Act
+    act = lambda: world.target.execute(_refresh_request(caller))
+
+    # Assert
+    with pytest.raises(FactoryError) as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.ROLE_NOT_ALLOWED
+    assert (refresh_refs.requests, world.records.records("requests.jsonl")) == ([], [])
+
+
+def test_should_clear_the_blueprint_drift_when_the_hashes_on_staging_are_renewed(tmp_path):
+    # Arrange: origin's `staging` holds the hashes that the hash write left there.
+    world = _world(
+        tmp_path,
+        seed_staging=[
+            (PLAN_INDEX, _grade_plan(section_hash(BLUEPRINT_TEXT, "login"))),
+            (BLUEPRINT, BLUEPRINT_TEXT),
+        ],
+    )
+    world.health.add("blueprint:drift", f"{GRADE_STORY} {BLUEPRINT}#login", NOW)
+
+    # Act
+    world.target.execute(_refresh_request())
+
+    # Assert
+    assert "blueprint:drift" not in world.health.open

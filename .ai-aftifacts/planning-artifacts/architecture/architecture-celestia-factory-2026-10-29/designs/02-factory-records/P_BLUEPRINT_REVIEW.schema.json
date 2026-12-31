@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "P_BLUEPRINT_REVIEW.schema.json",
+  "title": "P_BLUEPRINT_REVIEW",
+  "description": "The Operations Director's review of one Blueprint change at one PR SHA (AD-16, D34). Snapshot file, written once",
+  "type": "object",
+  "required": [
+    "pr",
+    "sha",
+    "result",
+    "before",
+    "after",
+    "why",
+    "diagram"
+  ],
+  "properties": {
+    "pr": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber"
+    },
+    "sha": {
+      "$ref": "../06-data-modeling/_common.schema.json#/$defs/sha"
+    },
+    "result": {
+      "enum": [
+        "fits",
+        "conflicts"
+      ],
+      "description": "Whether the change fits the User's direction; `conflicts` makes the grade Bronze"
+    },
+    "conflicts_with": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "description": "The part of the intent or the Decision Record the change conflicts with; absent with `fits`"
+    },
+    "before": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600,
+      "description": "What the Blueprint said before, in plain words"
+    },
+    "after": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600,
+      "description": "What it says now, in plain words"
+    },
+    "why": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600,
+      "description": "Why it changes, in plain words"
+    },
+    "diagram": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 3000,
+      "description": "Mermaid source of the change, with no code fence"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "result": {
+            "const": "conflicts"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "conflicts_with"
+        ]
+      }
+    }
+  ]
+}

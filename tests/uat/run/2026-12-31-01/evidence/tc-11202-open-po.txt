@@ -1,0 +1,2 @@
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"branch": "blueprint/delivery-day", "sha": "7f03438d6a0a1add103f90110f6d67d24ffaaa15"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"pr": 42, "url": "https://github.com/acme/uat37/pull/42", "base": "main"}}

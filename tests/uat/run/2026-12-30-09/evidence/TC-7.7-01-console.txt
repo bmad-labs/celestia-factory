@@ -1,0 +1,34 @@
+home /tmp/cfuat-37/home
+runtime /tmp/cfuat-37/runtime
+origin /tmp/cfuat-37/origin.git
+work /tmp/cfuat-37/home/work
+runner_pid=15827
+socket_exit=0
+deployed_exit=0
+cursor_exit=0
+main=35f160baa316a9948b6cf48149053487133f122b
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"path": "wiki/testing/publish.md"}}
+digest_len 64
+pending False
+creates 1
+head wiki/2026-12-30
+base staging
+title wiki: publish 2026-12-30
+body Publish the Factory Wiki to `docs/wiki/` from `.factory/wiki/`.\n\n<!-- factory-agent=runner; key=wiki:2026-12-30:d1b1f7c801d71c340efb6228f17c107247f35fb4 -->
+pr_head wiki/2026-12-30
+pr_base staging
+checks 1
+name factory/graded
+conclusion success
+head_sha_len 40
+external_id wiki:2026-12-30:d1b1f7c801d71c340efb6228f17c107247f35fb4
+key_sha_matches_head True
+head wiki/2026-12-30
+merges 1
+squash True
+match_head True
+subject wiki: publish 2026-12-30
+merged_state MERGED
+1
+0
+creates_before=1 creates_after=1

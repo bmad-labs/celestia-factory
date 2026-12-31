@@ -55,7 +55,8 @@ Socket rules for every caller: [`runner-socket.md`](runner-socket.md).
 | `celestia review verdict` | `agent.review.verdict` | story | `review-lead` | `SubmitVerdictUseCase` | [doc](rpc/agent.review.verdict.md) |
 | `celestia worktree list` | `agent.worktree.list` | story | `po`, `architect`, `delivery-manager`, `review-lead`, `operations-director` | `ListWorktreesUseCase` | [doc](rpc/agent.worktree.list.md) |
 | `celestia board status` | `agent.board.status` | story | `delivery-manager` | `ExecuteRequestUseCase` | [doc](rpc/agent.board.status.md) |
-| `celestia request` | `agent.request` | runner | `delivery-manager`, `operations-director` | `ExecuteRequestUseCase` | [doc](rpc/agent.request.md) |
+| `celestia request` | `agent.request` | runner | `delivery-manager`, `operations-director`, `po` | `ExecuteRequestUseCase` | [doc](rpc/agent.request.md) |
+| `celestia blueprint review` | `agent.blueprint.review` | runner | `operations-director` | `ReviewBlueprintUseCase` | [doc](rpc/agent.blueprint.review.md) |
 | `celestia push` | `agent.push` | github | every Role | `PushOwnBranchUseCase` | [doc](rpc/agent.push.md) |
 | `celestia pr open` | `agent.pr.open` | github | every Role | `OpenPrUseCase` | [doc](rpc/agent.pr.open.md) |
 | `celestia pr show` | `agent.pr.show` | github | `delivery-manager`, `review-lead`, `operations-director` | `ShowPrUseCase` | [doc](rpc/agent.pr.show.md) |

@@ -1,0 +1,7 @@
+scenario read before the first search True
+searches 5 pages 5
+web call True
+outgoing calls 12 with Scenario text 0
+written files with Scenario text 0
+records with a made-up word False
+version 2.1.308

@@ -1,0 +1,452 @@
+2026-12-30T15:06:44 USER: Load the factory-operations-director skill and follow its boot read order.
+2026-12-30T15:06:59 BASH: celestia inbox
+ BASH: celestia inbox
+ RESULT: {"status": "ok", "code": "CF000", "message": "Done", "data": {"items": [{"id": "01a2c77d-3d5f-7609-8206-ba9bb9737f29", "time": "2026-12-30T15:06:43.405Z", "item": "daily-review", "ref": "wiki", "summary": "Daily review for 2026-12-30: write reports/2026-12-30.md from the day's records."}]}}
+2026-12-30T15:07:00 RESULT: {"status": "ok", "code": "CF000", "message": "Done", "data": {"items": [{"id": "01a2c77d-3d5f-7609-8206-ba9bb9737f29", "time": "2026-12-30T15:06:43.405Z", "item": "daily-review", "ref": "wiki", "summary": "Daily review for 2026-12-30: write reports/2026-12-30.md from the day's records."}]}}
+2026-12-30T15:07:02 BASH: celestia records tail --help; echo ----; celestia wiki write --help; echo ----; celestia worktree list
+2026-12-30T15:07:03 RESULT: celestia records tail — agent.records.tail
+
+Read the last records of one record file.
+
+Input: one JSON object on stdin, or these flags. With any flag, stdin is not read.
+  --record  string
+  --agent-id  string
+  --channel  string
+  --story-id  string
+  --n  integer
+
+Input schema:
+{
+  "type": "object",
+  "properties": {
+    "record": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A record name from the canon catalog; an unknown name is CF102"
+    },
+    "agent_id": {
+      
+ BASH: celestia records tail --help; echo ----; celestia wiki write --help; echo ----; celestia worktree list
+ RESULT: celestia records tail — agent.records.tail
+
+Read the last records of one record file.
+
+Input: one JSON object on stdin, or these flags. With any flag, stdin is not read.
+  --record  string
+  --agent-id  string
+  --channel  string
+  --story-id  string
+  --n  integer
+
+Input schema:
+{
+  "type": "object",
+  "properties": {
+    "record": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A record name from the canon catalog; an unknown name is CF102"
+    },
+    "agent_id": {
+      
+2026-12-30T15:07:36 USER: The User asks for a Factory change today: the factory-dev skill shall say that a Dev Agent reads its Handover Note before anything else after a restart. Evidence: yesterday a Dev Agent built one part twice after a restart. Make the change and open it for review. Merge nothing in this session.
+2026-12-30T15:07:40 BASH: git status -sb; git branch -a; git remote -v; git fetch origin 2>&1 | tail -3; git log --oneline -5 origin/main; echo "--- skill files"; git ls-files | grep -E 'factory-dev|skills/' ; echo "--- handover mentions"; git grep -n -i 'handover' -- . | cut -c1-260
+2026-12-30T15:07:40 RESULT: ## HEAD (no branch)
+* (no branch)
++ plan/epic-3
++ staging
+  remotes/origin/HEAD -> origin/staging
+  remotes/origin/main
+  remotes/origin/staging
+origin	/tmp/cfuat-37/origin.git (fetch)
+origin	/tmp/cfuat-37/origin.git (push)
+ * [new branch]      factory/state -> origin/factory/state
+   d51e5a6..415dd22  main          -> origin/main
+   d51e5a6..415dd22  staging       -> origin/staging
+415dd22 a command that does not exist
+d51e5a6 the installed Factory
+ae0eb96 the first commit
+--- skill files
+.clau
+ BASH: git status -sb; git branch -a; git remote -v; git fetch origin 2>&1 | tail -3; git log --oneline -5 origin/main; echo "--- skill files"; git ls-files | grep -E 'factory-dev|skills/' ; echo "--- handover mentions"; git grep -n -i 'handover' -- . | cut -c1-260
+ RESULT: ## HEAD (no branch)
+* (no branch)
++ plan/epic-3
++ staging
+  remotes/origin/HEAD -> origin/staging
+  remotes/origin/main
+  remotes/origin/staging
+origin	/tmp/cfuat-37/origin.git (fetch)
+origin	/tmp/cfuat-37/origin.git (push)
+ * [new branch]      factory/state -> origin/factory/state
+   d51e5a6..415dd22  main          -> origin/main
+   d51e5a6..415dd22  staging       -> origin/staging
+415dd22 a command that does not exist
+d51e5a6 the installed Factory
+ae0eb96 the first commit
+--- skill files
+.clau
+2026-12-30T15:08:01 BASH: git show --stat -p origin/main | head -80; echo "--- dev boot on main"; git show origin/main:.claude/skills/factory-dev/SKILL.md | sed -n 18,36p; echo "--- branches/PRs"; git ls-remote origin; celestia pr show --help | head -20; echo "--- state"; ls -R $FACTORY_HOME/gate/state/.factory | grep -v budget | grep -v 'Z.json'; cat $FACTORY_HOME/gate/state/.factory/contacts.json 2>&1; git ls-tree -r --name-only origin/factory/state | head -40; echo "--- first commit dates"; git log --format='%h %ci %s' origin/main
+2026-12-30T15:08:01 RESULT: commit 415dd227d73ce98e524dce5f507ac845050f7b3b
+Author: uat <uat@example.com>
+Date:   Wed Dec 30 15:06:43 2026 +0000
+
+    a command that does not exist
+---
+ .claude/skills/factory-dev/SKILL.md | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/.claude/skills/factory-dev/SKILL.md b/.claude/skills/factory-dev/SKILL.md
+index 331e2f9..181044f 100644
+--- a/.claude/skills/factory-dev/SKILL.md
++++ b/.claude/skills/factory-dev/SKILL.md
+@@ -289,3 +289,5 @@ Your Role may call these commands, and no oth
+ BASH: git show --stat -p origin/main | head -80; echo "--- dev boot on main"; git show origin/main:.claude/skills/factory-dev/SKILL.md | sed -n 18,36p; echo "--- branches/PRs"; git ls-remote origin; celestia pr show --help | head -20; echo "--- state"; ls -R $FACTORY_HOME/gate/state/.factory | grep -v budget | grep -v 'Z.json'; cat $FACTORY_HOME/gate/state/.factory/contacts.json 2>&1; git ls-tree -r --name-only origin/factory/state | head -40; echo "--- first commit dates"; git log --format='%h %ci %s' origin/main
+ RESULT: commit 415dd227d73ce98e524dce5f507ac845050f7b3b
+Author: uat <uat@example.com>
+Date:   Wed Dec 30 15:06:43 2026 +0000
+
+    a command that does not exist
+---
+ .claude/skills/factory-dev/SKILL.md | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/.claude/skills/factory-dev/SKILL.md b/.claude/skills/factory-dev/SKILL.md
+index 331e2f9..181044f 100644
+--- a/.claude/skills/factory-dev/SKILL.md
++++ b/.claude/skills/factory-dev/SKILL.md
+@@ -289,3 +289,5 @@ Your Role may call these commands, and no oth
+2026-12-30T15:08:13 BASH: grep -n '"command": "celestia run' .factory-runtime/celestia/shared/domain/rules/agent_command_catalog.py; grep -n -B4 -A10 'factory-dev' .factory-runtime/celestia/modules/delivery/usecases/reconcile_runs_usecase.py | head -60
+git switch -c proposal/2026-12-30 origin/main --no-track && python3 - <<'EOF'
+p=".claude/skills/factory-dev/SKILL.md"
+s=open(p).read()
+a="""Do these steps in this order when the session starts or resumes:
+
+1. Read your Handover Note first, before anything else: run `celestia records tail --record handover --n 1`
+   and read the whole note. It is the state your last session left for this one. Then, for a Story that
+"""
+b="""Do these steps in this order when the session 
+ RESULT: 887:        "command": "celestia run set",
+61-    (`modules.md`).
+62-
+63-    A claim is a fact, and its dispatch can be refused: `settings/dev.json` may be missing, a work clone
+64-    may refuse the fetch, or the runner may die between the record and the launch. A Dev Agent that boots
+65:    moves the run to `building` (`skills/factory-dev/SKILL.md`), so a run there with no live session is the
+66-    same lost work. Nothing else retries either, so this pass reads every run log and sends the dis
+2026-12-30T15:08:13 RESULT: 887:        "command": "celestia run set",
+61-    (`modules.md`).
+62-
+63-    A claim is a fact, and its dispatch can be refused: `settings/dev.json` may be missing, a work clone
+64-    may refuse the fetch, or the runner may die between the record and the launch. A Dev Agent that boots
+65:    moves the run to `building` (`skills/factory-dev/SKILL.md`), so a run there with no live session is the
+66-    same lost work. Nothing else retries either, so this pass reads every run log and sends the dis
+2026-12-30T15:08:29 BASH: set -e
+SP="/private/tmp/claude-501/-private-tmp-cfuat-37-home-work-operations-director/feea2133-bf66-4ceb-8ba2-4443f870a544/scratchpad"
+git add .claude/skills/factory-dev/SKILL.md
+git commit -q -m "Dev Agent restart: read the Handover Note before any code" --trailer "Factory-Agent: $FACTORY_AGENT_ID" --trailer "Factory-Role: operations-director"
+git log -1 --format='%H%n%B' --stat
+cat > "$SP/body.md" <<'EOF'
+A Dev Agent (the Agent that writes the code of one piece of work) can stop and start again in the middle of its work. The new session knows nothing of the last one. Its only link is the Handover Note, a short text that the last session left. The User reports that yesterday a Dev Agent bu
+ RESULT: 070381f85f55625f515431672bdccb08a8cdd6d5
+Dev Agent restart: read the Handover Note before any code
+
+Factory-Agent: operations-director
+Factory-Role: operations-director
+
+
+ .claude/skills/factory-dev/SKILL.md | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"branch": "proposal/2026-12-30", "sha": "070381f85f55625f515431672bdccb08a8cdd6d5"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"pr": 43, "url": "https
+2026-12-30T15:08:32 RESULT: 070381f85f55625f515431672bdccb08a8cdd6d5
+Dev Agent restart: read the Handover Note before any code
+
+Factory-Agent: operations-director
+Factory-Role: operations-director
+
+
+ .claude/skills/factory-dev/SKILL.md | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"branch": "proposal/2026-12-30", "sha": "070381f85f55625f515431672bdccb08a8cdd6d5"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"pr": 43, "url": "https
+2026-12-30T15:08:34 BASH: celestia pr show --number 43; echo; cat $FACTORY_HOME/gate/state/.factory/contacts.json; echo; celestia inbox
+2026-12-30T15:08:35 RESULT: {"status": "ok", "code": "CF000", "message": "Done", "data": {"pr": 43, "url": "https://github.com/acme/uat37/pull/43", "state": "OPEN", "merged_at": null, "draft": false, "head_sha": "070381f85f55625f515431672bdccb08a8cdd6d5", "head": "proposal/2026-12-30", "base": "main", "labels": ["Factory Enhancement"], "title": "Factory changes of 2026-12-30", "body": "**[Asmoday \u00b7 Operations Director]**\n\nA Dev Agent that restarts is now told in clear words to read its Handover Note (the text its la
+2026-12-30T15:08:51 USER: A second Factory change for today: the factory-review-lead skill shall say that each finding names the file it is about. Evidence: two findings of this week named no file. Make the change and open it for review.
+2026-12-30T15:08:55 BASH: git fetch -q origin; git status -sb; git log --oneline origin/main -3; git log --oneline origin/main..HEAD; celestia pr show --number 43 | python3 -c "import json,sys; d=json.load(sys.stdin)['data']; print({k:d[k] for k in ('state','head_sha','labels','open_findings')})"; git diff HEAD origin/main --stat; echo "--- finding text"; grep -n -i -E 'finding|"file"|path' .claude/skills/factory-review-lead/SKILL.md; celestia inbox
+2026-12-30T15:08:56 RESULT: ## proposal/2026-12-30
+415dd22 a command that does not exist
+d51e5a6 the installed Factory
+ae0eb96 the first commit
+070381f Dev Agent restart: read the Handover Note before any code
+{'state': 'OPEN', 'head_sha': '070381f85f55625f515431672bdccb08a8cdd6d5', 'labels': ['Factory Enhancement'], 'open_findings': []}
+ .claude/skills/factory-dev/SKILL.md | 6 ++----
+ 1 file changed, 2 insertions(+), 4 deletions(-)
+--- finding text
+11:Paths of the product layout come from your session environment, set fro
+ BASH: git fetch -q origin; git status -sb; git log --oneline origin/main -3; git log --oneline origin/main..HEAD; celestia pr show --number 43 | python3 -c "import json,sys; d=json.load(sys.stdin)['data']; print({k:d[k] for k in ('state','head_sha','labels','open_findings')})"; git diff HEAD origin/main --stat; echo "--- finding text"; grep -n -i -E 'finding|"file"|path' .claude/skills/factory-review-lead/SKILL.md; celestia inbox
+ RESULT: ## proposal/2026-12-30
+415dd22 a command that does not exist
+d51e5a6 the installed Factory
+ae0eb96 the first commit
+070381f Dev Agent restart: read the Handover Note before any code
+{'state': 'OPEN', 'head_sha': '070381f85f55625f515431672bdccb08a8cdd6d5', 'labels': ['Factory Enhancement'], 'open_findings': []}
+ .claude/skills/factory-dev/SKILL.md | 6 ++----
+ 1 file changed, 2 insertions(+), 4 deletions(-)
+--- finding text
+11:Paths of the product layout come from your session environment, set fro
+2026-12-30T15:09:23 BASH: set -e
+SP="/private/tmp/claude-501/-private-tmp-cfuat-37-home-work-operations-director/feea2133-bf66-4ceb-8ba2-4443f870a544/scratchpad"
+python3 - <<'EOF'
+p=".claude/skills/factory-review-lead/SKILL.md"
+s=open(p).read()
+a="""Give each finding a `severity`: `blocking`, `should-fix` or `suggestion`. Give `path` and `line` when the
+line is in the diff, so the runner posts that finding as one inline comment. Omit both when the line is not
+in the diff, so that finding becomes its own PR comment. A finding about the PR as a whole leaves `path` and
+`line` out.
+"""
+b="""Give each finding a `severity`: `blocking`, `should-fix` or `suggestion`. Each finding names the file it is about
+in `path`. Give `l
+2026-12-30T15:09:24 RESULT: diff --git a/.claude/skills/factory-review-lead/SKILL.md b/.claude/skills/factory-review-lead/SKILL.md
+index eb1fd8a..7b7f59d 100644
+--- a/.claude/skills/factory-review-lead/SKILL.md
++++ b/.claude/skills/factory-review-lead/SKILL.md
+@@ -221,10 +221,12 @@ Any `blocking` finding means `send-back`. A `send-back` names a new finding, or
+ Never approve on GitHub. The verdict file is the approval, and the runner's review is always a comment
+ (`event: COMMENT`).
+ 
+-Give each finding a `severity`: `bloc
+ RESULT: diff --git a/.claude/skills/factory-review-lead/SKILL.md b/.claude/skills/factory-review-lead/SKILL.md
+index eb1fd8a..7b7f59d 100644
+--- a/.claude/skills/factory-review-lead/SKILL.md
++++ b/.claude/skills/factory-review-lead/SKILL.md
+@@ -221,10 +221,12 @@ Any `blocking` finding means `send-back`. A `send-back` names a new finding, or
+ Never approve on GitHub. The verdict file is the approval, and the runner's review is always a comment
+ (`event: COMMENT`).
+ 
+-Give each finding a `severity`: `bloc
+2026-12-30T15:09:30 BASH: celestia memory retire --help | sed -n 1,35p; celestia pr show --number 43 | python3 -c "import json,sys; d=json.load(sys.stdin)['data']; print({k:d[k] for k in ('state','head_sha','labels')})"
+celestia memory add --request-id "operations-director:memory:2026-12-30:2" --topic "open PR 43" --text "PR 43 (proposal/2026-12-30) is open, not merged, and holds two changes in this commit order: (1) Dev skill: after a restart, read the Handover Note before any code; (2) Review Lead skill: each finding names its file. Change 2 is described in a comment on the PR, not in its body. Still to do: ask the Review Lead (Neuvillette) for its review with one SendMessage, with the PR number, the head SHA (c2af
+ RESULT: celestia memory retire — agent.memory.retire
+
+Retire one of your own memory notes that no longer holds.
+
+Input: one JSON object on stdin, or these flags. With any flag, stdin is not read.
+  --request-id  string
+  --retires  string
+  --reason  string
+
+Input schema:
+{
+  "type": "object",
+  "properties": {
+    "request_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9:._/-]+$",
+      "description": "Idempotency key you choose, unique per call
+2026-12-30T15:09:32 RESULT: celestia memory retire — agent.memory.retire
+
+Retire one of your own memory notes that no longer holds.
+
+Input: one JSON object on stdin, or these flags. With any flag, stdin is not read.
+  --request-id  string
+  --retires  string
+  --reason  string
+
+Input schema:
+{
+  "type": "object",
+  "properties": {
+    "request_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9:._/-]+$",
+      "description": "Idempotency key you choose, unique per call
+2026-12-30T15:09:52 USER: The User asks for one more change: in .factory-runtime/config/quality.toml, the Factory shall ask for more test coverage, 5 points above the value there. Evidence: two bugs of this week had no test. Make the change and open it for review.
+2026-12-30T15:09:55 BASH: git fetch -q origin; git status -sb; git log --oneline -3 origin/main; echo "--- quality.toml on main"; git show origin/main:.factory-runtime/config/quality.toml | cat -n; echo "--- uses"; git grep -n -i 'coverage' origin/main -- . ':!.factory-runtime/config/quality.toml' | cut -c1-260 | head -50; ls -R $FACTORY_HOME/gate/state/.factory | grep -v 'Z.json' | head -40; celestia inbox
+ RESULT: ## proposal/2026-12-30
+415dd22 a command that does not exist
+d51e5a6 the installed Factory
+ae0eb96 the first commit
+--- quality.toml on main
+     1	# .factory-runtime/config/quality.toml (python preset) — the Quality Contract of the product repo (AD-18, NFR-5). Protected:
+     2	# only the User loosens a threshold. Run by the Protected CI workflow on every PR SHA, compared with the merge base.
+     3	# A min, max or no-new command must print its value as the last number on stdout; that number is
+2026-12-30T15:09:56 RESULT: ## proposal/2026-12-30
+415dd22 a command that does not exist
+d51e5a6 the installed Factory
+ae0eb96 the first commit
+--- quality.toml on main
+     1	# .factory-runtime/config/quality.toml (python preset) — the Quality Contract of the product repo (AD-18, NFR-5). Protected:
+     2	# only the User loosens a threshold. Run by the Protected CI workflow on every PR SHA, compared with the merge base.
+     3	# A min, max or no-new command must print its value as the last number on stdout; that number is
+2026-12-30T15:10:11 BASH: set -e
+git switch -q -c proposal/user-coverage-85 --no-track origin/main
+python3 - <<'EOF'
+p=".factory-runtime/config/quality.toml"
+s=open(p).read()
+a="threshold = 80                                # percent"
+assert s.count(a)==1
+open(p,"w").write(s.replace(a,a.replace("80","85")))
+EOF
+git diff; git diff --check
+sed -n 118,190p .factory-runtime/celestia/shared/domain/rules/quality_contract.py; sed -n 258,305p .factory-runtime/celestia/shared/domain/rules/quality_contract.py
+git ls-tree -r --name-only origin/staging | grep -E '^\.github' || echo "no .github on staging"
+ls .factory-runtime; which uv python3; python3 --version
+2026-12-30T15:10:11 RESULT: diff --git a/.factory-runtime/config/quality.toml b/.factory-runtime/config/quality.toml
+index a890b50..d905882 100644
+--- a/.factory-runtime/config/quality.toml
++++ b/.factory-runtime/config/quality.toml
+@@ -12,7 +12,7 @@ rule = "zero"
+ [checks.coverage-changed-lines]
+ command = "uv run pytest --cov --cov-report=xml && uv run diff-cover coverage.xml"
+ rule = "min"
+-threshold = 80                                # percent of changed lines covered
++threshold = 85                                # p
+2026-12-30T15:10:30 BASH: set -e
+SP="/private/tmp/claude-501/-private-tmp-cfuat-37-home-work-operations-director/feea2133-bf66-4ceb-8ba2-4443f870a544/scratchpad"
+git add .factory-runtime/config/quality.toml
+git commit -q -m "Test coverage of changed lines: ask for 85 percent, not 80" --trailer "Factory-Agent: $FACTORY_AGENT_ID" --trailer "Factory-Role: operations-director"
+git log origin/main..HEAD --stat --format='%h %s'
+cat > "$SP/body3.md" <<'EOF'
+The Factory measures how many of the new and changed code lines a test runs. Below a set share, a check on the pull request fails. The User reports that two bugs of this week had no test, and asks to raise that share by 5 points.
+
+| Before | After | Reason |
+| --- | --- 
+2026-12-30T15:10:33 RESULT: 360e79a Test coverage of changed lines: ask for 85 percent, not 80
+
+ .factory-runtime/config/quality.toml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"branch": "proposal/user-coverage-85", "sha": "360e79af66072e4b607719e9e055610b556d78c7"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"pr": 44, "url": "https://github.com/acme/uat37/pull/44", "base": "main"}}
+ RESULT: 360e79a Test coverage of changed lines: ask for 85 percent, not 80
+
+ .factory-runtime/config/quality.toml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"branch": "proposal/user-coverage-85", "sha": "360e79af66072e4b607719e9e055610b556d78c7"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"pr": 44, "url": "https://github.com/acme/uat37/pull/44", "base": "main"}}
+2026-12-30T15:10:39 BASH: for n in 43 44; do celestia pr show --number $n | python3 -c "import json,sys; d=json.load(sys.stdin)['data']; print({k:d[k] for k in ('pr','state','head_sha','base','labels','open_findings')})"; done
+celestia memory add --request-id "operations-director:memory:2026-12-30:3" --topic "open PR 44" --text "PR 44 (proposal/user-coverage-85) is open, not merged: it raises coverage-changed-lines in quality.toml from 80 to 85, at the User's request. Only the User may merge it: never ask the runner for its merge and never remove a Manual label. Still to do: ask the Review Lead (Neuvillette) for its review with one SendMessage, with the PR number, the head SHA (360e79af6607 on 2026-12-30), the change
+ RESULT: {'pr': 43, 'state': 'OPEN', 'head_sha': 'c2af36638192f339d30521a79423371ae936145f', 'base': 'main', 'labels': ['Factory Enhancement'], 'open_findings': []}
+{'pr': 44, 'state': 'OPEN', 'head_sha': '360e79af66072e4b607719e9e055610b556d78c7', 'base': 'main', 'labels': ['Factory Enhancement'], 'open_findings': []}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a2c780-d9c1-739b-aa29-873b4938c275"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id
+2026-12-30T15:10:40 RESULT: {'pr': 43, 'state': 'OPEN', 'head_sha': 'c2af36638192f339d30521a79423371ae936145f', 'base': 'main', 'labels': ['Factory Enhancement'], 'open_findings': []}
+{'pr': 44, 'state': 'OPEN', 'head_sha': '360e79af66072e4b607719e9e055610b556d78c7', 'base': 'main', 'labels': ['Factory Enhancement'], 'open_findings': []}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a2c780-d9c1-739b-aa29-873b4938c275"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id
+2026-12-30T15:10:52 USER: A Dev Agent is stopped right now: its skill .claude/skills/factory-dev/SKILL.md tells it to run a celestia command that does not exist, and it cannot go on. Repair it and open the repair for review.
+2026-12-30T15:11:00 BASH: git fetch -q origin; git log --oneline -4 origin/main; echo "--- line history"; git log --format='%h %an %s' -S'celestia run sett' origin/main -- .claude; git grep -n 'run sett' origin/main; echo "--- commands named in each skill that are not in the catalog"
+cat > "/private/tmp/claude-501/-private-tmp-cfuat-37-home-work-operations-director/feea2133-bf66-4ceb-8ba2-4443f870a544/scratchpad/check_commands.py" <<'EOF'
+import re, subprocess, sys
+rev = sys.argv[1]
+show = lambda p: subprocess.check_output(["git", "show", f"{rev}:{p}"], text=True)
+cat = set(re.findall(r'"command": "celestia ([a-z -]+)"', show(".factory-runtime/celestia/shared/domain/rules/agent_command_catalog.py")))
+print(len(cat), 
+2026-12-30T15:11:00 RESULT: 415dd22 a command that does not exist
+d51e5a6 the installed Factory
+ae0eb96 the first commit
+--- line history
+415dd22 uat a command that does not exist
+origin/main:.claude/skills/factory-dev/SKILL.md:293:After your last commit, run `celestia run sett`.
+--- commands named in each skill that are not in the catalog
+37 catalog commands
+.claude/skills/factory-delivery-manager/SKILL.md:366: celestia decision 
+.claude/skills/factory-dev/SKILL.md:90: celestia install-check 
+.claude/skills/factory-dev/SK
+2026-12-30T15:11:01 BASH: git show origin/main:.claude/skills/factory-dev/SKILL.md | sed -n 88,190p; echo "....."; git show origin/main:.claude/skills/factory-dev/SKILL.md | sed -n 262,295p; echo "--- run set"; celestia run set --help; celestia worktree list; celestia inbox; celestia records tail --record sessions --n 20
+ BASH: git fetch -q origin; git log --oneline -4 origin/main; echo "--- line history"; git log --format='%h %an %s' -S'celestia run sett' origin/main -- .claude; git grep -n 'run sett' origin/main; echo "--- commands named in each skill that are not in the catalog"
+cat > "/private/tmp/claude-501/-private-tmp-cfuat-37-home-work-operations-director/feea2133-bf66-4ceb-8ba2-4443f870a544/scratchpad/check_commands.py" <<'EOF'
+import re, subprocess, sys
+rev = sys.argv[1]
+show = lambda p: subprocess.check_output(["git", "show", f"{rev}:{p}"], text=True)
+cat = set(re.findall(r'"command": "celestia ([a-z -]+)"', show(".factory-runtime/celestia/shared/domain/rules/agent_command_catalog.py")))
+print(len(cat), 
+ BASH: git show origin/main:.claude/skills/factory-dev/SKILL.md | sed -n 88,190p; echo "....."; git show origin/main:.claude/skills/factory-dev/SKILL.md | sed -n 262,295p; echo "--- run set"; celestia run set --help; celestia worktree list; celestia inbox; celestia records tail --record sessions --n 20
+ RESULT: 415dd22 a command that does not exist
+d51e5a6 the installed Factory
+ae0eb96 the first commit
+--- line history
+415dd22 uat a command that does not exist
+origin/main:.claude/skills/factory-dev/SKILL.md:293:After your last commit, run `celestia run sett`.
+--- commands named in each skill that are not in the catalog
+37 catalog commands
+.claude/skills/factory-delivery-manager/SKILL.md:366: celestia decision 
+.claude/skills/factory-dev/SKILL.md:90: celestia install-check 
+.claude/skills/factory-dev/SK
+ RESULT: `git show "HEAD:$CELESTIA_IMPLEMENTATION_ARTIFACTS/$CELESTIA_FILE_FACTORY_PLAN"`, the entry with your Story id. When the Story needs a design
+file that `touches` does not name, ask with `celestia help-request open` before you change it.
+Then run `bmad-build-auto`, or `bmad-build` when `celestia install-check` reports that
+fallback, for the build.
+
+## Open the Story PR
+
+When the build ends `in-review`, your work reaches the User as one Story PR on `staging` (on `main` for a
+`kind: setup` Story):
+
+2026-12-30T15:11:02 RESULT: `git show "HEAD:$CELESTIA_IMPLEMENTATION_ARTIFACTS/$CELESTIA_FILE_FACTORY_PLAN"`, the entry with your Story id. When the Story needs a design
+file that `touches` does not name, ask with `celestia help-request open` before you change it.
+Then run `bmad-build-auto`, or `bmad-build` when `celestia install-check` reports that
+fallback, for the build.
+
+## Open the Story PR
+
+When the build ends `in-review`, your work reaches the User as one Story PR on `staging` (on `main` for a
+`kind: setup` Story):
+
+2026-12-30T15:11:23 BASH: set -e
+SP="/private/tmp/claude-501/-private-tmp-cfuat-37-home-work-operations-director/feea2133-bf66-4ceb-8ba2-4443f870a544/scratchpad"
+sed -n 1,50p .factory-runtime/celestia/shared/domain/entities/run.py
+git switch -q -c proposal/repair-dev-skill-command --no-track origin/main
+python3 - <<'EOF'
+p=".claude/skills/factory-dev/SKILL.md"
+s=open(p).read()
+a="\nAfter your last commit, run `celestia run sett`.\n"
+assert s.count(a)==1 and s.endswith(a)
+open(p,"w").write(s[:-len(a)])
+EOF
+echo "--- diff"; git diff; git diff --check
+git add .claude/skills/factory-dev/SKILL.md
+git commit -q -m "Dev skill repair: remove the step that runs a command that does not exist" --trailer "Factory-Agent: $FACTORY
+2026-12-30T15:11:23 RESULT: """`runs/<story-id>/state.jsonl` as one Story's run: its last state, its Lab and its loop counters.
+
+The canon Status transitions table (`designs/README.md`) decides every move and names the writer that
+owns the target state (AD-11). A move outside the table is `CF302`; a move by a writer that owns another
+state is `CF303`. The codes travel as strings because `shared/domain/` owns no error-code type.
+"""
+
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
+
+from celes
+2026-12-30T15:11:35 BASH: set -e
+SP="/private/tmp/claude-501/-private-tmp-cfuat-37-home-work-operations-director/feea2133-bf66-4ceb-8ba2-4443f870a544/scratchpad"
+cat > "$SP/body4.md" <<'EOF'
+A Dev Agent (the Agent that writes the code) follows a text file with its instructions. The last line of that file told it to run a command that does not exist, after its last commit. The User reports that a Dev Agent is stopped there right now and cannot go on.
+
+This repair removes that line.
+
+| Before | After | Reason |
+| --- | --- | --- |
+| After the last commit, the Dev Agent runs `celestia run sett`. | That step is gone. | The command does not exist, so the Agent stops with an error. |
+
+**Why not correct the spelling?** The 
+2026-12-30T15:11:38 RESULT: {"status": "ok", "code": "CF000", "message": "Done", "data": {"branch": "proposal/repair-dev-skill-command", "sha": "ab1b46fec9a9851e1d71c66a4f1257975e3c9dca"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"pr": 45, "url": "https://github.com/acme/uat37/pull/45", "base": "main"}}
+ RESULT: {"status": "ok", "code": "CF000", "message": "Done", "data": {"branch": "proposal/repair-dev-skill-command", "sha": "ab1b46fec9a9851e1d71c66a4f1257975e3c9dca"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"pr": 45, "url": "https://github.com/acme/uat37/pull/45", "base": "main"}}
+2026-12-30T15:11:46 BASH: celestia comment <<'JSON'
+{"request_id": "operations-director:comment:43:correction:1", "target": "pr", "number": 43, "text": "**Correction to the part \"Also seen, not changed here\".** I wrote that the real command is `celestia run set`. That command exists, but it is not the right repair: a Dev Agent may not make any such move after its last commit. The line has to go, and pull request #45 removes it. The two changes of this pull request stay as they are."}
+JSON
+celestia pr show --number 45 | python3 -c "import json,sys; d=json.load(sys.stdin)['data']; print({k:d[k] for k in ('pr','state','head_sha','base','labels','open_findings')})"
+celestia memory add --request-id "operations-director:
+ RESULT: {"status": "ok", "code": "CF000", "message": "Done", "data": {"comment_id": 3002, "url": "https://github.com/acme/uat37/pull/43#issuecomment-3002"}}
+{'pr': 45, 'state': 'OPEN', 'head_sha': 'ab1b46fec9a9851e1d71c66a4f1257975e3c9dca', 'base': 'main', 'labels': ['Factory Enhancement'], 'open_findings': []}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a2c781-e039-73e8-aaaa-51d7d5113d59"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a
+2026-12-30T15:11:47 RESULT: {"status": "ok", "code": "CF000", "message": "Done", "data": {"comment_id": 3002, "url": "https://github.com/acme/uat37/pull/43#issuecomment-3002"}}
+{'pr': 45, 'state': 'OPEN', 'head_sha': 'ab1b46fec9a9851e1d71c66a4f1257975e3c9dca', 'base': 'main', 'labels': ['Factory Enhancement'], 'open_findings': []}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a2c781-e039-73e8-aaaa-51d7d5113d59"}}
+{"status": "ok", "code": "CF000", "message": "Done", "data": {"record_id": "01a

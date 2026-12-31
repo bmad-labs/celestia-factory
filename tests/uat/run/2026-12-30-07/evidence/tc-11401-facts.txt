@@ -1,0 +1,7 @@
+po web True ask False agent-deny False acceptEdits launched True
+architect web True ask False agent-deny False acceptEdits launched True
+delivery-manager web True ask False agent-deny False acceptEdits launched True
+review-lead web True ask False agent-deny False acceptEdits launched True
+operations-director web True ask False agent-deny False acceptEdits launched True
+lab-1-dev web True ask False agent-deny False acceptEdits launched True
+lab-1-validator web True ask False agent-deny False acceptEdits launched True

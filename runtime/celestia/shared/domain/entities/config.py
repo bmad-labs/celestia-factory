@@ -79,9 +79,10 @@ class FactorySettings:
     login_timeout_min: int = 10
     open_browser: bool = True
     warn_on_battery: bool = True
-    director_merges_proposals: bool = False
+    director_merges_proposals: bool = True
     gold_approver: str = "factory"
     silver_approver: str = "user"
+    bronze_approver: str = "user"
     main_branch: MainBranch = field(default_factory=MainBranch)
     layout: ProductLayout = field(default_factory=ProductLayout)
     timeouts: TimeoutSettings = field(default_factory=TimeoutSettings)

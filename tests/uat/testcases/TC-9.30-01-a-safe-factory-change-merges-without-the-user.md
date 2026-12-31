@@ -4,17 +4,17 @@ Proves Story 9.30: with the switch on, an approved Proposal and an approved desi
 Director's request; one issue of the day shows each change; the User's comment there reaches the Operations Director; and every
 condition that keeps a PR for the User refuses the merge.
 
-**Status**: PASS 2026-12-24 (VM, run `tests/uat/run/2026-12-24-04/`)
+**Status**: PASS 2026-12-30 (VM, run `tests/uat/run/2026-12-30-09/`)
 
 **Host / environment**: the VM `factory-lab`, the shared harness `$PROJECT_ROOT/tests/uat/harness/story-3-7/` with
-`UAT_DIRECTOR_MERGES=1`. GitHub is the stand-in; the verdicts and the requests go through the real `celestia` CLI and runner.
+the shipped `director_merges_proposals = true`. GitHub is the stand-in; the verdicts and the requests go through the real `celestia` CLI and runner.
 
 **Harness gate**: Control YES: `as-agent.sh` calls the CLI as each Role. Observation YES: the scratch origin's `main`, the
 stand-in's issues, labels and call log are read, not the runner's report.
 
 ## Preconditions
 
-- [ ] `RUN_DIR` names this run's folder and the VM `factory-lab` is running (verify: `tart-box status` prints `tart-box: factory-lab is on`)  
+- [ ] `RUN_DIR` names this run's folder and the VM `factory-lab` is running (verify: `tart-box status` starts with `tart-box: factory-lab is running`)  
 - [ ] No scratch home exists yet (verify: `test ! -e /tmp/cfuat-37; echo $?` prints `0`)  
 
 ---
@@ -24,25 +24,28 @@ stand-in's issues, labels and call log are read, not the runner's report.
 **Priority**: Critical
 **Design Ref**: AD-9, AD-16, AD-21; `04-egress-api/github.md` D32; FR-25, FR-26, NFR-2
 
-**Given** four open PRs: a skill Proposal (71), a design PR (72), a Proposal that changes the merge rule (73) and a Proposal whose runtime does not load (74)  
+**Given** four open PRs: a skill Proposal (71), a design PR (72), a Proposal that changes `quality.toml` (73) and a Proposal whose runtime does not load (74)  
 ```bash
-export RUN_DIR UAT_DIRECTOR_MERGES=1
+export RUN_DIR
+unset UAT_DIRECTOR_MERGES
 HARNESS="$PROJECT_ROOT/tests/uat/harness/story-3-7"; E="$RUN_DIR/evidence"; mkdir -p "$E"
 W="$PROJECT_ROOT/tests/uat/harness/wait_until.sh"
 "$HARNESS/start-harness.sh" fresh > "$E/tc-9301-harness.txt" 2>&1
 . "$HARNESS/env.sh"
 INBOX="$FACTORY_HOME/gate/state/.factory/agents/operations-director/inbox.jsonl"
-T=/tmp/cfuat-37; RULE=.factory-runtime/celestia/shared/domain/rules/protected_path.py; HELP=.factory-runtime/celestia/shared/domain/rules/inbox.py
+T=/tmp/cfuat-37; CHECKS=.factory-runtime/config/quality.toml; HELP=.factory-runtime/celestia/shared/domain/rules/inbox.py
 echo 'Ask one short question.' > $T/skill; echo '# Design' > $T/design
-{ git --git-dir "$UAT_ORIGIN" show "main:$RULE"; echo '# uat'; } > $T/rule
+{ git --git-dir "$UAT_ORIGIN" show "main:$CHECKS"; echo '# uat'; } > $T/checks
 { echo 'import module_that_does_not_exist'; git --git-dir "$UAT_ORIGIN" show "main:$HELP"; } > $T/broken
 S71=$(PR=71 "$HARNESS/push-factory-change.sh" proposal/short-questions "Ask shorter questions" ".claude/skills/factory-po/NOTE.md=$T/skill")
-S72=$(PR=72 "$HARNESS/push-factory-change.sh" blueprint/cache-design "Describe the cache" ".ai-aftifacts/planning-artifacts/architecture/cache.md=$T/design")
-S73=$(PR=73 "$HARNESS/push-factory-change.sh" proposal/merge-rule "Change the merge rule" "$RULE=$T/rule")
+S72=$(PR=72 "$HARNESS/push-factory-change.sh" blueprint/cache-design "Describe the cache" ".ai-aftifacts/planning-artifacts/architecture/shop/designs/cache.md=$T/design")
+S73=$(PR=73 "$HARNESS/push-factory-change.sh" proposal/quality-check "Change a check" "$CHECKS=$T/checks")
 S74=$(PR=74 "$HARNESS/push-factory-change.sh" proposal/broken "Change the inbox text" "$HELP=$T/broken")
 approve() { printf '{"request_id":"review-lead:verdict:%s:%.12s","pr":%s,"sha":"%s","verdict":"approve","summary":"Approve.","findings":[]}' "$1" "$2" "$1" "$2" |
   "$HARNESS/as-agent.sh" review-lead review-lead Aether review verdict; }
-ask() { printf '{"request_id":"%s:request:merge-proposal:%s:%.12s:%s","action":"merge-proposal","pr":%s,"sha":"%s","change":"The PO wrote long questions. Now it writes one short question.","reason":"You read faster."}' "$1" "$2" "$3" "$4" "$2" "$3" |
+review() { printf '{"request_id":"operations-director:blueprint-review:%s:%.12s","pr":%s,"sha":"%s","result":"fits","before":"The Blueprint did not say it.","after":"The Blueprint says it.","why":"You asked for it.","diagram":"flowchart LR\\n    A --> B"}' "$1" "$2" "$1" "$2" |
+  "$HARNESS/as-agent.sh" operations-director operations-director Asmoday blueprint review; }
+ask() { printf '{"request_id":"%s:request:merge-proposal:%s:%.12s:%s","action":"merge-proposal","pr":%s,"sha":"%s","changes":[{"change":"The PO wrote long questions. Now it writes one short question.","reason":"You read faster."}]}' "$1" "$2" "$3" "$4" "$2" "$3" |
   "$HARNESS/as-agent.sh" "$1" "$1" Asmoday request; }
 cat > $T/outcomes.py <<'PY'
 import json, os, sys
@@ -59,7 +62,7 @@ main() { git --git-dir "$UAT_ORIGIN" rev-parse main; }
 **When** the runner's loop reads the open PRs  
 ```bash
 "$W" 150 3 -- grep -q '"73", "--add-label", "Manual"' "$UAT_GH_LOG"
-python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1]))["pr_labels"], sort_keys=True))' "$UAT_GH_STATE" | tee "$E/tc-9301-labels.txt"
+python3 -c 'import json,sys; print(json.dumps({n: ["Manual"] for n, names in json.load(open(sys.argv[1]))["pr_labels"].items() if "Manual" in names}))' "$UAT_GH_STATE" | tee "$E/tc-9301-labels.txt"
 ```  
 **Then** only PR 73 waits for the User (verify: `cat "$E/tc-9301-labels.txt"` prints `{"73": ["Manual"]}`)  
 
@@ -82,8 +85,8 @@ cp "$INBOX" "$E/tc-9301-inbox-71.jsonl"
 
 **When** the design PR gets its verdict and its request on the same day, and the User then writes in the issue  
 ```bash
-S72=$(PR=72 "$HARNESS/push-factory-change.sh" blueprint/cache-design "Describe the cache" ".ai-aftifacts/planning-artifacts/architecture/cache.md=$T/design")
-approve 72 "$S72" > "$E/tc-9301-verdict-72.json" 2>&1
+S72=$(PR=72 "$HARNESS/push-factory-change.sh" blueprint/cache-design "Describe the cache" ".ai-aftifacts/planning-artifacts/architecture/shop/designs/cache.md=$T/design")
+approve 72 "$S72" > "$E/tc-9301-verdict-72.json" 2>&1; review 72 "$S72" > "$E/tc-9301-review-72.json" 2>&1
 ask operations-director 72 "$S72" ok > "$E/tc-9301-ask-72.json" 2>&1
 "$W" 150 3 -- grep -q '"issue", "edit"' "$UAT_GH_LOG"
 python3 - "$UAT_GH_STATE" <<'PY' | tee "$E/tc-9301-issues.txt"
@@ -124,7 +127,7 @@ python3 $T/outcomes.py early label path check moved switch | tee "$E/tc-9301-ref
 echo "main_moved=$([ "$(main)" != "$M1" ]; echo $?)" | tee -a "$E/tc-9301-refusals.txt"
 ```  
 **Then** nothing merged (verify: `tc-9301-refusals.txt` ends with `main_moved=1`)  
-**And** each refusal names its reason: `early` CF304 no verdict, `label` CF401 the label Manual, `path` CF202 the file `protected_path.py`, `check` CF999 the module that does not exist, `moved` CF101 the head SHA, `switch` CF401 the setting (verify: `cat "$E/tc-9301-refusals.txt"`)  
+**And** each refusal names its reason: `early` CF304 no verdict, `label` CF401 the label Manual, `path` CF202 the file `quality.toml`, `check` CF999 the module that does not exist, `moved` CF101 the head SHA, `switch` CF401 the setting (verify: `cat "$E/tc-9301-refusals.txt"`)  
 
 **Cleanup**:
 ```bash

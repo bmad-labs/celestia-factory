@@ -47,7 +47,7 @@ In the order the handler checks them.
 | Status | Code | Name | When |
 | --- | --- | --- | --- |
 | refused | CF207 | `SESSION_NOT_FACTORY` | The caller is not inside a session the runner started |
-| invalid | CF101 | `INPUT_INVALID` | Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User |
+| invalid | CF101 | `INPUT_INVALID` | Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User; a second open Plan PR of a work unit, or a second open Blueprint Change PR of your Role and grade; or a `plan/`, `blueprint/` or `proposal/` branch whose PR already merged (D34) |
 | invalid | CF104 | `REQUEST_ID_REUSED` | Request id reused with other input |
 | refused | CF201 | `ROLE_NOT_ALLOWED` | Your Role cannot open this PR kind (AD-23) |
 | refused | CF206 | `BRANCH_NOT_OWN` | Not your branch |

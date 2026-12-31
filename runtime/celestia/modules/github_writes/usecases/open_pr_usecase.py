@@ -8,15 +8,17 @@ from celestia.modules.github_writes.models.requests.open_pull_request_request im
     OpenPullRequestRequest,
 )
 from celestia.modules.github_writes.usecases.own_branch import own_worktree_for_branch
+from celestia.shared.common.utils.with_token import with_token
+from celestia.shared.domain.apis.app_token_api import AppTokenApi
 from celestia.shared.domain.apis.git_api import GitApi
 from celestia.shared.domain.apis.github_api import GitHubApi
-from celestia.shared.domain.constants.branches import REMOTE_STAGING_BRANCH
+from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX, REMOTE_STAGING_BRANCH
 from celestia.shared.domain.entities.work_unit import WorkUnit
-from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.repositories.config_repository import ConfigRepository
 from celestia.shared.domain.repositories.plan_repository import PlanRepository
 from celestia.shared.domain.repositories.registry_repository import RegistryRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
+from celestia.shared.domain.rules.blueprint_review import review_at
 from celestia.shared.domain.rules.board import BOARD, board_owner_of, story_issue
 from celestia.shared.domain.rules.github_writes import (
     body_for,
@@ -25,9 +27,13 @@ from celestia.shared.domain.rules.github_writes import (
     may_open_kind,
     outside_action_key,
     pr_base,
+    pr_owner,
 )
+from celestia.shared.domain.rules.open_pr_limit import SHARED_PR_PREFIXES, plan_pr_units, shared_grade
+from celestia.shared.domain.rules.plan_change import Entries
 from celestia.shared.domain.rules.plan_pr_only import plan_pr_only
 from celestia.shared.domain.rules.proposal import cost_proposal, proposal_problem
+from celestia.shared.domain.rules.protected_path import BLUEPRINT_BRANCH
 from celestia.shared.domain.rules.read_back import read_back
 from celestia.shared.domain.rules.setup_worktree import (
     SETUP,
@@ -36,7 +42,7 @@ from celestia.shared.domain.rules.setup_worktree import (
     recorded_setup_branch,
 )
 from celestia.shared.domain.rules.story_spec import QUICK_FLOW
-from celestia.shared.domain.types.github_objects import NewPullRequest
+from celestia.shared.domain.types.github_objects import NewPullRequest, OpenPull, PullRequest
 from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
 from celestia.utils.error_codes import ErrorCode
@@ -44,7 +50,6 @@ from celestia.utils.factory_error import FactoryError
 
 PLAN = "plan"
 PROPOSAL = "proposal"
-BLUEPRINT = "blueprint"
 # Where the product repo keeps BMAD's spec skill, so the read-back states the fact the head tree holds.
 BMAD_SKILL = ".claude/skills/bmad-spec/SKILL.md"
 
@@ -55,7 +60,10 @@ class OpenPrUseCase:
     """`agent.pr.open`: one PR of the caller's kind, its base from AD-23, and the key found before it writes.
 
     The lookup is the open PR whose head is the caller's own branch, so a retried call returns the PR that
-    the first one opened and GitHub is asked nothing new (AD-16). A Plan PR's body is the read-back FR-5
+    the first one opened and GitHub is asked nothing new (AD-16). Work of the same kind shares one PR
+    (D34): a `plan/`, `blueprint/` or `proposal/` branch whose PR merged opens no new one, because a squash
+    merge would apply its old commits again; a second Plan PR of a work unit, and a second Blueprint Change
+    PR of one Role and grade, are `CF101` naming the open one. A Plan PR's body is the read-back FR-5
     asks for: the Agent writes what it understood and the gaps, the runner names the spec each added quick
     unit writes and where `bmad-spec` came from, and the always-review areas come from the config, so the
     User always sees the list the grade will use. A Plan PR is checked against the pushed head, the tree the
@@ -77,8 +85,10 @@ class OpenPrUseCase:
         plan: PlanRepository,
         *,
         main_branch: MainBranch,
+        app_token: AppTokenApi,
         layout: ProductLayout = DEFAULT_LAYOUT,
     ) -> None:
+        self._app_token = app_token
         self._layout = layout
         self._github = github
         self._sessions = sessions
@@ -104,6 +114,16 @@ class OpenPrUseCase:
             self._git, self._work, request.agent_id, request.role, request.branch, self._snapshots
         )
         base = pr_base(self._kind(request.kind, worktree), self._main_branch)
+        key = outside_action_key("pr", request.story_id or request.branch, request.request_id)
+        existing = self._github.find_pr(request.branch)
+        # Before any read of `origin/<branch>`: GitHub can delete it at the merge.
+        if existing is None and request.branch.startswith(SHARED_PR_PREFIXES):
+            merged = self._merged_pr_of_this_request(request.branch, key, base)
+            if merged is not None:
+                return PullRequestPresenter(merged.number, merged.url, base)
+        if request.branch.startswith((PLAN_BRANCH_PREFIX, BLUEPRINT_BRANCH)):
+            # The limit of one open PR compares this branch with the others as origin holds them now.
+            with_token(self._app_token, lambda token: self._git.fetch(worktree, token))
         if request.kind == PROPOSAL:
             self._refuse_thin_proposal(worktree, base, request)
         spec_paths: tuple[str, ...] = ()
@@ -117,16 +137,14 @@ class OpenPrUseCase:
             self._refuse_unwritable_paths(units, head)
             spec_paths = tuple(_plan_path(unit.path).as_posix() for unit in units if unit.flow == QUICK_FLOW)
             bmad_installed = BMAD_SKILL in head
-        existing = self._github.find_pr(request.branch)
         if existing is not None:
-            if self._waits_for_user(request):
-                # A retried N7 open returns the PR the first call made; the assign happens only at open,
-                # so the User is added here too. `assign` is idempotent (AD-16).
-                self._github.assign(existing.number, self._config.load().factory.user_github_login)
             if request.story_id is not None:
                 self._record_pr(worktree, existing.number)
             return PullRequestPresenter(existing.number, existing.url, base)
-        key = outside_action_key("pr", request.story_id or request.branch, request.request_id)
+        if request.branch.startswith(PLAN_BRANCH_PREFIX):
+            self._refuse_second_plan_pr(worktree, request.branch)
+        elif request.branch.startswith(BLUEPRINT_BRANCH):
+            self._refuse_second_blueprint_pr(worktree, base, request)
         display_name = display_name_of(request.agent_id, self._sessions.sessions())
         body = body_for(
             self._text(request, spec_paths, bmad_installed),
@@ -142,7 +160,9 @@ class OpenPrUseCase:
                 title=self._title(request),
                 body=body,
                 draft=request.draft,
-                assignee=self._assignee(request),
+                # GitHub sends every event of an assigned PR, so only a draft Plan PR, which holds the split
+                # question, opens with an assignee. The watch assigns a Blueprint Change that waits.
+                assignee=request.assignee if request.kind == PLAN and request.draft else None,
             )
         )
         if request.story_id is not None:
@@ -150,23 +170,84 @@ class OpenPrUseCase:
         label_category(self._github, pr.number, request.branch)
         return PullRequestPresenter(pr.number, pr.url, base)
 
-    def _assignee(self, request: OpenPullRequestRequest) -> str | None:
-        """The User, only on a PR that waits for them: GitHub sends every event of an assigned PR.
+    def _merged_pr_of_this_request(self, branch: str, key: str, base: str) -> PullRequest | None:
+        """The merged PR this request opened, for a repeat of it; `CF101` for any other merged PR.
 
-        A draft Plan PR holds the split question; any other assignee an Agent asks for is left out.
+        A read that fails opens nothing: without the answer, old commits cannot be ruled out.
         """
-        if self._waits_for_user(request):
-            return self._config.load().factory.user_github_login
-        return request.assignee if request.kind == PLAN and request.draft else None
+        merged = self._github.merged_pulls(branch)
+        for pull in merged:
+            if key in pull.body:
+                return PullRequest(pull.number, pull.url)
+        if merged:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"PR #{merged[0].number} of the branch `{branch}` is merged; a squash merge would apply its "
+                f"old commits again and bring back an undone change. Start a new branch from `{base}`, "
+                "commit this change there and open the PR from it",
+            )
+        return None
 
-    def _waits_for_user(self, request: OpenPullRequestRequest) -> bool:
-        """True for a Blueprint Change the User merges, so GitHub tells the User about it.
+    def _other_shared_pulls(self, prefix: str, branch: str) -> list[OpenPull]:
+        return [
+            pull
+            for pull in self._github.open_pulls()
+            if pull.by_factory and pull.branch.startswith(prefix) and pull.branch != branch
+        ]
 
-        The Architect's branch holds design only, so with the switch on it merges without the User (AD-9).
-        """
-        if request.kind != BLUEPRINT:
-            return False
-        return request.role is not Role.ARCHITECT or not self._config.load().factory.director_merges_proposals
+    def _refuse_second_plan_pr(self, worktree: Path, branch: str) -> None:
+        """`CF101` when an open Plan PR already changes a work unit this one changes (FR-5, D34)."""
+        pulls = self._other_shared_pulls(PLAN_BRANCH_PREFIX, branch)
+        if not pulls:
+            return
+        units = self._plan_units(worktree, f"origin/{branch}")
+        for pull in pulls:
+            shared = units & self._plan_units(worktree, f"origin/{pull.branch}")
+            if shared:
+                raise _second_pr(pull, f"work unit {', '.join(sorted(shared))}")
+
+    def _plan_units(self, worktree: Path, head_ref: str) -> frozenset[str]:
+        """The work units one Plan branch changes since it parted from `staging`; none when unknown."""
+        fork = self._git.merge_base(worktree, REMOTE_STAGING_BRANCH, head_ref)
+        if fork is None:
+            return frozenset()
+        plans: list[Entries] = []
+        for ref in (fork, head_ref):
+            try:
+                plans.append(self._entries_at(worktree, ref) or ([], []))
+            except FactoryError as error:
+                if error.error_code is not ErrorCode.PLAN_INVALID:
+                    raise
+                # A broken plan on another open PR names no unit; the changed files still do.
+                logger.warning("the plan at %s did not read: %s", ref, error.message)
+                plans = [([], []), ([], [])]
+                break
+        epics = (
+            self._git.file_at(worktree, fork, self._layout.epics),
+            self._git.file_at(worktree, head_ref, self._layout.epics),
+        )
+        changed = self._git.changed_paths(worktree, REMOTE_STAGING_BRANCH, head_ref)
+        return plan_pr_units(plans[0], plans[1], changed, epics, self._layout)
+
+    def _refuse_second_blueprint_pr(self, worktree: Path, base: str, request: OpenPullRequestRequest) -> None:
+        """`CF101` when this Role already has an open Blueprint Change PR of the same grade (FR-26, D34)."""
+        pulls = [
+            pull
+            for pull in self._other_shared_pulls(BLUEPRINT_BRANCH, request.branch)
+            if pr_owner(self._github.read_pr(pull.number).body) == request.agent_id
+        ]
+        if not pulls:
+            return
+        changed = self._git.changed_paths(worktree, f"origin/{base}", f"origin/{request.branch}")
+        for pull in pulls:
+            grade = shared_grade(
+                changed,
+                self._github.pull_paths(pull.number),
+                review_at(self._snapshots, pull.number, pull.head_sha),
+                self._layout,
+            )
+            if grade is not None:
+                raise _second_pr(pull, f"your Role at the {grade} grade")
 
     def _record_pr(self, worktree: Path, number: int) -> None:
         """Name the Story's PR in its worktree entry, so a later sync can answer for a moved head.
@@ -240,10 +321,14 @@ class OpenPrUseCase:
 
     def _units_at(self, worktree: Path, ref: str) -> list[WorkUnit] | None:
         """The plan units one commit holds; None when that commit holds no plan text."""
+        entries = self._entries_at(worktree, ref)
+        return None if entries is None else entries[0]
+
+    def _entries_at(self, worktree: Path, ref: str) -> Entries | None:
         text = self._git.file_at(worktree, ref, self._layout.plan_index)
         if text is None or not text.strip():
             return None
-        return self._plan.entries(text)[0]
+        return self._plan.entries(text)
 
     def _refuse_unwritable_paths(self, units: Sequence[WorkUnit], head: Sequence[str]) -> None:
         """`CF101` naming the path, before the wrong head opens, when the head cannot carry it (FR-42)."""
@@ -318,6 +403,14 @@ class OpenPrUseCase:
             settings.board_project_number,
             request.story_id,
         )
+
+
+def _second_pr(pull: OpenPull, subject: str) -> FactoryError:
+    return FactoryError(
+        ErrorCode.INPUT_INVALID,
+        f"PR #{pull.number} on branch `{pull.branch}` is already open for {subject}; commit this change "
+        f"on `{pull.branch}`, push it, and open no new PR",
+    )
 
 
 def _plan_path(path: str) -> PurePosixPath:

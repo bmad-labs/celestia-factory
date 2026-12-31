@@ -1,0 +1,128 @@
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  18s: not yet
+  21s: not yet
+  24s: not yet
+  27s: not yet
+  30s: not yet
+  33s: not yet
+  36s: not yet
+  39s: not yet
+  42s: not yet
+  45s: not yet
+  48s: not yet
+  51s: not yet
+  54s: not yet
+  57s: not yet
+  60s: not yet
+  63s: not yet
+  67s: not yet
+  70s: not yet
+  73s: not yet
+  76s: not yet
+met after 79s (attempt 27): grep -q "72", "--add-label", "Manual" ~/celestia-factory/tests/uat/run/2026-12-30-09/evidence/gh-calls.jsonl
+  0s: not yet
+met after 3s (attempt 2): grep -q "73", "--add-label", "Manual" ~/celestia-factory/tests/uat/run/2026-12-30-09/evidence/gh-calls.jsonl
+  0s: not yet
+met after 3s (attempt 2): grep -q "74", "--add-label", "Manual" ~/celestia-factory/tests/uat/run/2026-12-30-09/evidence/gh-calls.jsonl
+met after 0s (attempt 1): grep -q "75", "--add-label", "Manual" ~/celestia-factory/tests/uat/run/2026-12-30-09/evidence/gh-calls.jsonl
+  0s: not yet
+met after 3s (attempt 2): grep -q "76", "--add-label", "Manual" ~/celestia-factory/tests/uat/run/2026-12-30-09/evidence/gh-calls.jsonl
+  0s: not yet
+met after 3s (attempt 2): grep -q "77", "--add-label", "Manual" ~/celestia-factory/tests/uat/run/2026-12-30-09/evidence/gh-calls.jsonl
+met after 0s (attempt 1): grep -q "78", "--add-label", "Manual" ~/celestia-factory/tests/uat/run/2026-12-30-09/evidence/gh-calls.jsonl
+  0s: not yet
+met after 3s (attempt 2): grep -q "79", "--add-label", "Manual" ~/celestia-factory/tests/uat/run/2026-12-30-09/evidence/gh-calls.jsonl
+Manual: 72 73 74 75 76 77 78 79
+71: ['Factory Enhancement'] []
+met after 0s (attempt 1): python3 /tmp/cfuat-37/outcomes.py free
+free | done | PR 71 squash-merged to main
+main_is_71=0
+71: ['Factory Enhancement'] []
+met after 0s (attempt 1): python3 /tmp/cfuat-37/outcomes.py label72 label73 label74 label75 label76 label77 label78 label79
+label72 | CF401 | PR 72 has the label Manual, so the User merges it
+label73 | CF401 | PR 73 has the label Manual, so the User merges it
+label74 | CF401 | PR 74 has the label Manual, so the User merges it
+label75 | CF401 | PR 75 has the label Manual, so the User merges it
+label76 | CF401 | PR 76 has the label Manual, so the User merges it
+label77 | CF401 | PR 77 has the label Manual, so the User merges it
+label78 | CF401 | PR 78 has the label Manual, so the User merges it
+label79 | CF401 | PR 79 has the label Manual, so the User merges it
+  0s: not yet
+  1s: not yet
+  2s: not yet
+  3s: not yet
+  4s: not yet
+  5s: not yet
+  6s: not yet
+  7s: not yet
+  8s: not yet
+  9s: not yet
+  10s: not yet
+  11s: not yet
+  12s: not yet
+  13s: not yet
+  14s: not yet
+  15s: not yet
+  16s: not yet
+  17s: not yet
+  18s: not yet
+  19s: not yet
+  20s: not yet
+  21s: not yet
+  22s: not yet
+  23s: not yet
+  24s: not yet
+  25s: not yet
+  26s: not yet
+  27s: not yet
+  28s: not yet
+  29s: not yet
+  30s: not yet
+  31s: not yet
+  32s: not yet
+  33s: not yet
+  34s: not yet
+  35s: not yet
+  36s: not yet
+  37s: not yet
+  38s: not yet
+  39s: not yet
+  40s: not yet
+  41s: not yet
+  43s: not yet
+  44s: not yet
+  45s: not yet
+  46s: not yet
+  47s: not yet
+  48s: not yet
+met after 49s (attempt 49): sh -c test "$(grep -c "\"--limit\", \"100\"" "$1")" -gt "$2" _ ~/celestia-factory/tests/uat/run/2026-12-30-09/evidence/gh-calls.jsonl 3
+  0s: not yet
+met after 3s (attempt 2): sh -c n=$(wc -l < "$1"); test "$n" = "$(cat "$2" 2>/dev/null)" || { echo "$n" > "$2"; exit 1; } _ ~/celestia-factory/tests/uat/run/2026-12-30-09/evidence/gh-calls.jsonl /tmp/cfuat-37/gh-lines
+met after 0s (attempt 1): python3 /tmp/cfuat-37/outcomes.py path72 path73 path74 path75 path76 path77 path78 path79
+path72 | CF202 | PR 72 changes `.factory-runtime/config/factory.toml`, which only the User may merge
+path73 | CF202 | PR 73 changes `.factory-runtime/config/quality.toml`, which only the User may merge
+path74 | CF202 | PR 74 changes `.factory-runtime/settings/uat.json`, which only the User may merge
+path75 | CF202 | PR 75 changes `.factory-runtime/sandbox/uat.sb`, which only the User may merge
+path76 | CF202 | PR 76 changes `.claude/settings.json`, which only the User may merge
+path77 | CF202 | PR 77 changes `.mcp.json`, which only the User may merge
+path78 | CF202 | PR 78 changes `.github/workflows/uat.yml`, which only the User may merge
+path79 | CF202 | PR 79 changes `docs/uat.md`, which only the User may merge
+72 CF202 True .factory-runtime/config/factory.toml
+73 CF202 True .factory-runtime/config/quality.toml
+74 CF202 True .factory-runtime/settings/uat.json
+75 CF202 True .factory-runtime/sandbox/uat.sb
+76 CF202 True .claude/settings.json
+77 CF202 True .mcp.json
+78 CF202 True .github/workflows/uat.yml
+79 CF202 True docs/uat.md
+main_moved=1
+met after 0s (attempt 1): python3 /tmp/cfuat-37/outcomes.py off
+off | CF401 | `director_merges_proposals` is false in factory.toml, so the User merges PR 80
+main_moved=1
+tmux_stopped=0
+home_removed=0

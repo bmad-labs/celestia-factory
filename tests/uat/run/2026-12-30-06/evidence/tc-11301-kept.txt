@@ -1,0 +1,16 @@
+label72 | CF401 | PR 72 has the label Manual, so the User merges it
+label73 | CF401 | PR 73 has the label Manual, so the User merges it
+label74 | CF401 | PR 74 has the label Manual, so the User merges it
+label75 | CF401 | PR 75 has the label Manual, so the User merges it
+label76 | CF401 | PR 76 has the label Manual, so the User merges it
+label77 | CF401 | PR 77 has the label Manual, so the User merges it
+label78 | CF401 | PR 78 has the label Manual, so the User merges it
+label79 | CF401 | PR 79 has the label Manual, so the User merges it
+path72 | CF202 | PR 72 changes `.factory-runtime/config/factory.toml`, which only the User may merge
+path73 | CF202 | PR 73 changes `.factory-runtime/config/quality.toml`, which only the User may merge
+path74 | CF202 | PR 74 changes `.factory-runtime/settings/uat.json`, which only the User may merge
+path75 | CF202 | PR 75 changes `.factory-runtime/sandbox/uat.sb`, which only the User may merge
+path76 | CF202 | PR 76 changes `.claude/settings.json`, which only the User may merge
+path77 | CF202 | PR 77 changes `.mcp.json`, which only the User may merge
+path78 | CF202 | PR 78 changes `.github/workflows/uat.yml`, which only the User may merge
+path79 | CF202 | PR 79 changes `docs/uat.md`, which only the User may merge

@@ -3,7 +3,7 @@
 Gold means nothing speaks against the merge: every check finished green, every Holdout Scenario passed at the SHA, the
 Review Lead approved, no risk flag was raised, and every changed path is inside the Dev Agent's AD-23 row.
 Silver names what to look at before the merge. `gold_approver` and `silver_approver` say who approves each of
-them. Bronze sends it back to the Lab, because the SHA itself is not green. A `neutral` check passes only on the `quality-weakened` carrier: the other checks
+them. Bronze of a Story PR sends it back to the Lab, because the SHA itself is not green. A `neutral` check passes only on the `quality-weakened` carrier: the other checks
 gate, and a skipped or unfinished one proves nothing.
 """
 
@@ -21,13 +21,14 @@ from celestia.shared.domain.types.github_objects import CheckRun
 GOLD = "gold"
 SILVER = "silver"
 BRONZE = "bronze"
-# A value of `gold_approver` and `silver_approver`; the other one is `factory`.
+# A value of `gold_approver`, `silver_approver` and `bronze_approver`; the other one is `factory`.
 USER = "user"
 
 HOLDOUTS_FAILED = "holdouts"
 REVIEW_NOT_APPROVED = "review"
 PROTECTED_PATHS = "protected-paths"
 STALE_BLUEPRINT = "stale-blueprint"
+BLUEPRINT_CONFLICT = "blueprint-conflict"
 PASS = "pass"
 
 
@@ -49,14 +50,18 @@ def pr_grade(
     protected_paths: Iterable[str],
     changed_paths: Iterable[str] | None = None,
     drifted: tuple[str, ...] = (),
+    blueprint_conflict: bool = False,
 ) -> Grade:
     """The grade of one SHA: Bronze on any failed evidence, else Silver on a flag, else Gold.
 
     Bronze keeps no risk flag and Silver keeps no failed check, so each grade carries one reason list.
     `changed_paths` is the PR's diff from its merge base; an empty one is Bronze, because there is nothing
     to review. `drifted` names the recorded Blueprint sections that moved, and any one makes Bronze.
+    `blueprint_conflict` says that the Blueprint review at the SHA answers `conflicts`.
     """
-    failed = _failed(checks, holdouts, sha, verdict, protected_paths, changed_paths, drifted)
+    failed = _failed(
+        checks, holdouts, sha, verdict, protected_paths, changed_paths, drifted, blueprint_conflict
+    )
     if failed:
         return Grade(BRONZE, tuple(sorted(failed)))
     ranked = tuple(sorted(set(flags), key=lambda flag: (flag.flag, flag.path, flag.subject)))
@@ -66,8 +71,13 @@ def pr_grade(
 
 
 def user_approves(grade: str, settings: FactorySettings) -> bool:
-    """Whether a Story PR of this grade waits for the User; Bronze waits for nobody, because it never merges."""
-    return {GOLD: settings.gold_approver, SILVER: settings.silver_approver}.get(grade) == USER
+    """Whether the User approves this grade. A Bronze Story PR never merges, so its callers ask nobody."""
+    approvers = {
+        GOLD: settings.gold_approver,
+        SILVER: settings.silver_approver,
+        BRONZE: settings.bronze_approver,
+    }
+    return approvers.get(grade) == USER
 
 
 def _failed(
@@ -78,6 +88,7 @@ def _failed(
     protected_paths: Iterable[str],
     changed_paths: Iterable[str] | None,
     drifted: tuple[str, ...],
+    blueprint_conflict: bool,
 ) -> list[str]:
     """Every Bronze cause, so one answer names all of them instead of hiding the second behind the first."""
     checked = newest_checks(checks)
@@ -99,6 +110,8 @@ def _failed(
         failed.append(PROTECTED_PATHS)
     if drifted:
         failed.append(STALE_BLUEPRINT)
+    if blueprint_conflict:
+        failed.append(BLUEPRINT_CONFLICT)
     return failed
 
 

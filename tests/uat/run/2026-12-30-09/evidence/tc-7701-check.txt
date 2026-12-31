@@ -1,0 +1,7 @@
+checks 1
+name factory/graded
+conclusion success
+head_sha_len 40
+external_id wiki:2026-12-30:d1b1f7c801d71c340efb6228f17c107247f35fb4
+key_sha_matches_head True
+head wiki/2026-12-30

@@ -33,6 +33,7 @@
 |  | `path` | string | No |  |
 |  | `line` | integer | No |  |
 |  | `severity` | string | Yes | Values: `blocking`, `should-fix`, `suggestion` |
+|  | `breaking` | boolean | No | true: the change breaks code or stored data that exists (FR-33). Such a finding raises a risk flag, also after it is settled; absent means false |
 |  | `cites` | string | Yes | Blueprint section, Story criterion or failed holdout scenario id |
 |  | `text` | string (text) | Yes |  |
 |  | `comment_id` | integer | No | GitHub review-comment id of this finding's inline comment; a reply names that thread |

@@ -33,6 +33,7 @@ OUTCOME_METHODS: frozenset[str] = frozenset(
         "agent.review.verdict",
         "agent.request",
         "agent.board.status",
+        "agent.blueprint.review",
         "agent.push",
         "agent.pr.open",
         "agent.comment",

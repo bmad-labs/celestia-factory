@@ -1002,47 +1002,45 @@ RUNTIME_CODE = ".factory-runtime/celestia"
         ("proposal/x", ".claude/skills/factory-dev/SKILL.md", True),
         ("proposal/x", "_bmad/custom/bmad-build.toml", True),
         ("proposal/x", f"{RUNTIME_CODE}/modules/talk/talk_controller.py", True),
+        ("proposal/x", f"{RUNTIME_CODE}/modules/guarding/usecases/guard.py", True),
+        ("proposal/x", f"{RUNTIME_CODE}/modules/delivery/usecases/merge_proposal_usecase.py", True),
+        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/protected_path.py", True),
+        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/constants/limits.py", True),
+        ("proposal/x", f"{RUNTIME_CODE}/shared/config/schemas/factory-config.schema.json", True),
         ("proposal/x", ".factory-runtime/VERSION", True),
-        ("proposal/x", ".github/workflows/ci.yml", False),
+        ("proposal/x", ".factory-runtime/config/profiles/dev.toml", True),
+        ("proposal/x", ".factory-runtime/config/term-sets/teyvat.toml", True),
+        ("proposal/x", ".factory-runtime/config/factory.toml", False),
+        ("proposal/x", ".Factory-Runtime/Config/Factory.toml", False),
+        ("proposal/x", ".factory-runtime/config/factory.toml.example", True),
+        ("proposal/x", ".factory-runtime/config/quality.toml", False),
+        ("proposal/x", ".factory-runtime/config/profiles/quality.toml", True),
+        ("proposal/x", ".factory-runtime/settings/dev.json", False),
+        ("proposal/x", f"{RUNTIME_CODE}/settings/dev.py", True),
+        ("proposal/x", ".factory-runtime/sandbox/lab.json", False),
+        ("proposal/x", ".factory-runtime/sandboxes.md", True),
         ("proposal/x", ".claude/settings.json", False),
         ("proposal/x", ".Claude/Settings.local.json", False),
+        ("proposal/x", ".claude/skills/settings.md", True),
         ("proposal/x", ".mcp.json", False),
-        ("proposal/x", ".factory-runtime/config/factory.toml", False),
-        ("proposal/x", ".factory-runtime/config/profiles/dev.toml", False),
-        ("proposal/x", ".factory-runtime/settings/dev.json", False),
-        ("proposal/x", f"{RUNTIME_CODE}/modules/guarding/usecases/guard.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/modules/delivery/usecases/merge_proposal_usecase.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/protected_path.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/transports/hooks/hook_io.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/gh_write_command.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/kill_by_name.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/whole_disk_search.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/types/product_layout.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/modules/help/models/requests/record_decision_request.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/modules/publishing/commands/handlers/publish_wiki_handler.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/modules/sessions/commands/handlers/launch_session_handler.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/modules/delivery/commands/handlers/sync_staging_handler.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/transports/rpc/rpc_server.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/api/impl/claude_cli_process_api.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/constants/limits.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/entities/budget.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/agent_command_catalog.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/agent_commands.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/diff_paths.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/done_commit.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/approved_by.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/can_claim.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/session_environment.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/apps/factory_exec.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/staging_move.py", False),
-        ("proposal/x", f"{RUNTIME_CODE}/shared/domain/rules/review_packet.py", False),
+        ("proposal/x", ".claude/mcp.json", True),
+        ("proposal/x", ".github/workflows/ci.yml", False),
+        ("proposal/x", ".github/CODEOWNERS", False),
         ("proposal/x", ".factory-runtime/../src/app.py", False),
+        ("proposal/x", "_bmad/config.toml", False),
         ("proposal/x", "src/app.py", False),
         ("proposal/x", f"{PLANNING}/architecture/ARCHITECTURE-SPINE.md", False),
-        ("blueprint/x", f"{PLANNING}/architecture/ARCHITECTURE-SPINE.md", True),
-        ("blueprint/x", f"{PLANNING}/prds/prd.md", False),
-        ("blueprint/x", f"{DEFAULT_LAYOUT.holdouts_folder}/HS-01.md", False),
-        ("blueprint/x", ".claude/skills/factory-dev/SKILL.md", False),
+        ("blueprint/x", f"{PLANNING}/intent/intent.md", True),
+        ("blueprint/x", "src/app.py", True),
+        ("blueprint/x", f"{RUNTIME_CODE}/shared/domain/rules/protected_path.py", True),
+        ("blueprint/x", ".factory-runtime/config/factory.toml", False),
+        ("blueprint/x", ".factory-runtime/config/quality.toml", False),
+        ("blueprint/x", ".factory-runtime/settings/dev.json", False),
+        ("blueprint/x", ".factory-runtime/sandbox/lab.json", False),
+        ("blueprint/x", ".Claude/settings.json", False),
+        ("blueprint/x", ".mcp.json", False),
+        ("blueprint/x", ".github/workflows/factory-quality.yml", False),
+        ("blueprint/x", "../outside.md", False),
         ("setup/x", ".claude/skills/factory-dev/SKILL.md", False),
     ],
 )
@@ -1051,23 +1049,38 @@ def test_should_name_the_path_when_only_the_user_may_merge_it(branch, path, free
     expected = None if free else path
 
     # Act
-    answer = user_only_path(branch, (path,), DEFAULT_LAYOUT)
+    answer = user_only_path(branch, (path,))
 
     # Assert
     assert answer == expected
 
 
-def test_should_name_every_user_only_file_that_exists_when_the_list_is_read():
+def test_should_keep_the_settings_the_permissions_and_the_workflows_when_the_user_only_list_is_read():
     # Arrange
-    runtime = Path(__file__).resolve().parents[4]
-    listed = [glob for glob in USER_ONLY if glob.startswith(".factory-runtime/celestia/")]
+    listed = {
+        ".factory-runtime/config/factory.toml",
+        ".factory-runtime/config/quality.toml",
+        ".factory-runtime/settings/**",
+        ".factory-runtime/sandbox/**",
+        ".claude/settings*.json",
+        ".mcp.json",
+        ".github/workflows/**",
+    }
 
     # Act
-    missing = [
-        glob
-        for glob in listed
-        if not (runtime / glob.removeprefix(".factory-runtime/").removesuffix("/**")).exists()
-    ]
+    kept = sorted(USER_ONLY)
+
+    # Assert
+    assert kept == sorted(listed)
+
+
+def test_should_find_each_listed_runtime_path_when_the_runtime_tree_is_read():
+    # Arrange
+    runtime = Path(__file__).resolve().parents[4]
+    listed = ("config/factory.toml", "settings", "sandbox")
+
+    # Act
+    missing = [path for path in listed if not (runtime / path).exists()]
 
     # Assert
     assert missing == []
