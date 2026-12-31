@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/bmad-labs/celestia-factory/compare/v0.15.0...v0.16.0) (2026-12-31)
+
+
+### Features
+
+* show the User the answer first and one small picture on GitHub ([#63](https://github.com/bmad-labs/celestia-factory/issues/63)) ([ed63925](https://github.com/bmad-labs/celestia-factory/commit/ed63925c8c1032897b987c9e7d0fcd6151d2ceca))
+
 ## [0.15.0](https://github.com/bmad-labs/celestia-factory/compare/v0.14.0...v0.15.0) (2026-12-31)
 
 
