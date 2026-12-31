@@ -323,3 +323,48 @@ def test_should_draw_the_old_steps_above_the_new_ones_when_a_change_is_shown():
     assert 'before2["It says#58; #34;none#34;"]' in drawing
     assert "after1 -->" not in drawing
     assert drawing.endswith("```")
+
+
+def test_should_describe_the_steps_and_the_current_one_when_the_picture_is_drawn():
+    # Arrange
+    steps = ("Write the code", "Review the code.")
+
+    # Act
+    lines = picture(steps, 2).splitlines()
+
+    # Assert
+    assert lines[1:4] == [
+        "flowchart LR",
+        "    accTitle: Where the work is now",
+        "    accDescr: Step 1 is Write the code. Step 2 is Review the code (we are here).",
+    ]
+
+
+def test_should_describe_both_rows_when_a_change_is_shown():
+    # Arrange
+    target = before_after
+
+    # Act
+    lines = target(("Locked",), ("Open for 15 minutes",)).splitlines()
+
+    # Assert
+    assert lines[1:4] == [
+        "flowchart TB",
+        "    accTitle: Before and after this change",
+        "    accDescr: Before this change. Step 1 is Locked. After this change. Step 1 is Open for 15 minutes.",
+    ]
+
+
+@pytest.mark.parametrize(
+    "draw", [lambda step: picture((step, "end"), 2), lambda step: before_after((step,), ("end",))]
+)
+def test_should_keep_the_description_plain_and_on_one_line_when_a_step_holds_special_characters(draw):
+    # Arrange
+    step = 'Say "hi":\n<b>50%</b>; {now} #1'
+
+    # Act
+    drawing = draw(step)
+
+    # Assert
+    [description] = re.findall(r"^    accDescr: (.*)$", drawing, re.MULTILINE)
+    assert "Step 1 is Say hi b 50% /b now 1." in description

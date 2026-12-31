@@ -24,7 +24,7 @@
 | `request_id` | string (requestId) | Yes | Idempotency key. A second write with the same key and the same fields returns the first record |
 | **P_ESCALATION_OPENED** |  |  | A structured question to the User (FR-17). A question about a PR is a comment on that PR, assigned to the User, and `issue` holds the PR number, so `issue` equals `pr`. A question about no PR is a GitHub issue assigned to the User. An older record that names a `pr` and another `issue` stays on that issue until it closes. Two `escalation.opened` records may share one `issue`: when a Silver PR is graded again at a new SHA, the runner asks again on the PR and closes the earlier record with `escalation.closed` outcome `superseded by <sha12>`. No close of a record closes the PR. A record written before the shared layout has no `work`, `steps`, `current_step`, `option_effects` or `recommended_option`; a reader accepts it without them |
 | `issue` | integer (issueNumber) | Yes | The number of the PR or the issue that holds the question; equal to `pr` when the question is on the PR |
-| `work` | string (text) | No | What the Factory was doing, from zero, in plain words. The User reads it first |
+| `work` | string (text) | No | What the Factory was doing, from zero, in plain words. It stands below the question |
 | `question` | string | Yes | Plain-words question |
 | `context` | string (text) | Yes | The problem in plain words; code quoted inline (FR-20) |
 | `steps` | array of string | No | Short plain step labels in order. The runner draws the picture from them; send no Mermaid text |

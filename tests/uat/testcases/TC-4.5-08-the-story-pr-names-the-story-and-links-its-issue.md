@@ -4,7 +4,7 @@ Proves Story 4.5 acceptance criterion 6 (`epics.md:1322-1323`): on an `in-review
 one Story PR to `staging` whose title starts with the Factory Story id and whose body links the Story's
 GitHub issue, which the board cache is the only source of (D6, `github.md:55-58`).
 
-**Status**: PASS 2026-11-04-04 (VM, run `tests/uat/run/2026-11-04-04/`), 12/12 checks. The push lands on
+**Status**: PASS 2026-12-31 (VM, run `tests/uat/run/2026-12-31-03/`). The push lands on
 the stand-in origin, one `gh pr create` goes to `staging`, the title is `4-5: read the build result`, and
 the body holds the plain summary before `## Built`, then `## Decided`, then `Closes #40`.
 
@@ -88,6 +88,12 @@ json.dump(
         "body": "## Built\nOne result read behind hook.stop and the loop.\n\n## Decided\n"
         "A blocked result is the send-back.",
         "story_id": "4-5",
+        "explanation": {
+            "headline": "The Factory trusts the files of a build, not the report about them.",
+            "before": ["The build ends", "The runner reads the report"],
+            "after": ["The build ends", "NEW: the runner reads the files"],
+            "changes": [{"what": "The runner reads the files", "why": "A report can be wrong"}],
+        },
     },
     open(sys.argv[1], "w"),
 )

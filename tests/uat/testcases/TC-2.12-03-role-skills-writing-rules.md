@@ -30,7 +30,7 @@ grep -l "## Write to the User" "$PROJECT_ROOT"/skills/factory-*/SKILL.md \
 wc -l < "$RUN_DIR/evidence/tc-21203-skills.txt"
 grep -c "4. The User is a developer" \
   "$PROJECT_ROOT"/skills/factory-*/SKILL.md | grep -c ':1$'
-grep -c "Start from zero. First say what the Factory was doing and why, then the problem, then what you need." \
+grep -c "1. Put the point first: the result, or the question with its replies." \
   "$PROJECT_ROOT"/skills/factory-*/SKILL.md | grep -c ':1$'
 grep -c "A status update is not a message to the User." \
   "$PROJECT_ROOT"/skills/factory-*/SKILL.md | grep -c ':1$'

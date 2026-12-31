@@ -3,7 +3,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from celestia.modules.github_writes.models.requests.agent_call import refuse_mention
+from celestia.modules.github_writes.models.requests.agent_call import refuse_mention, refuse_mention_in_change
 from celestia.modules.sessions.commands.wake_agent_command import WakeAgentCommand
 from celestia.modules.story.models.presenters.verdict_presenter import VerdictPresenter
 from celestia.modules.story.models.requests.submit_verdict_request import SubmitVerdictRequest
@@ -202,8 +202,7 @@ class SubmitVerdictUseCase:
         for number, finding in enumerate(request.findings, start=1):
             refuse_mention(login, **{f"finding {number}": inline_body(number, finding)})
         if request.explanation is not None:
-            for text in request.explanation.texts():
-                refuse_mention(login, explanation=text)
+            refuse_mention_in_change(login, request.explanation)
         elif request.verdict == APPROVE and request.story_id is not None:
             raise FactoryError(
                 ErrorCode.INPUT_INVALID,

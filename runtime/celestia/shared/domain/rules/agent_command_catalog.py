@@ -688,8 +688,8 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                                 'minLength': 1,
                                                 'maxLength': 20000,
                                                 'description': 'What the Factory was doing, from '
-                                                               'zero, in plain words. The User '
-                                                               'reads it first'},
+                                                               'zero, in plain words. It stands '
+                                                               'below the question'},
                                        'question': {'type': 'string',
                                                     'minLength': 1,
                                                     'maxLength': 300,
@@ -1441,7 +1441,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
     {
         "command": "celestia blueprint review",
         "method": "agent.blueprint.review",
-        "description": "Operations Director only: say whether a PR that changes a Blueprint file fits the User's direction, and show the change as a picture. Records one review per PR and head SHA, and posts it as one PR comment. A new head needs a new review. `conflicts` makes the grade Bronze.",
+        "description": "Operations Director only: say whether a PR that changes a Blueprint file fits the User's direction, and show the change as a picture. Records one review per PR and head SHA, and shows it in one PR comment. A new head needs a new review, which edits that comment. `conflicts` makes the grade Bronze.",
         "roles": (
             "operations-director",
         ),
@@ -1586,15 +1586,96 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                                         "the User's `user_github_login` for a Plan "
                                                         "PR's split question; the runner leaves it "
                                                         'out on any PR that is not a draft Plan '
-                                                        'PR'}},
+                                                        'PR'},
+                            'explanation': {'type': 'object',
+                                            'description': 'What the PR changes, in plain words '
+                                                           'with no file name and no code. '
+                                                           'Required for `story` and `setup`, and '
+                                                           'refused `CF101` for another kind. The '
+                                                           'runner draws the picture and the table '
+                                                           'from it, above your `body`. The PR '
+                                                           'does not show `headline`, so say it in '
+                                                           '`summary` too',
+                                            'required': ['headline', 'before', 'after', 'changes'],
+                                            'properties': {'headline': {'type': 'string',
+                                                                        'minLength': 1,
+                                                                        'maxLength': 200,
+                                                                        'description': 'One '
+                                                                                       'sentence: '
+                                                                                       'what is '
+                                                                                       'different '
+                                                                                       'for the '
+                                                                                       'person who '
+                                                                                       'uses the '
+                                                                                       'product'},
+                                                           'before': {'type': 'array',
+                                                                      'minItems': 1,
+                                                                      'maxItems': 5,
+                                                                      'items': {'type': 'string',
+                                                                                'minLength': 1,
+                                                                                'maxLength': 80},
+                                                                      'description': 'What '
+                                                                                     'happened '
+                                                                                     'before this '
+                                                                                     'PR, one '
+                                                                                     'short step '
+                                                                                     'per entry'},
+                                                           'after': {'type': 'array',
+                                                                     'minItems': 1,
+                                                                     'maxItems': 5,
+                                                                     'items': {'type': 'string',
+                                                                               'minLength': 1,
+                                                                               'maxLength': 80},
+                                                                     'description': 'What happens '
+                                                                                    'with this PR, '
+                                                                                    'one short '
+                                                                                    'step per '
+                                                                                    'entry'},
+                                                           'changes': {'type': 'array',
+                                                                       'minItems': 1,
+                                                                       'maxItems': 6,
+                                                                       'items': {'type': 'object',
+                                                                                 'required': ['what',
+                                                                                              'why'],
+                                                                                 'properties': {'what': {'type': 'string',
+                                                                                                         'minLength': 1,
+                                                                                                         'maxLength': 160},
+                                                                                                'why': {'type': 'string',
+                                                                                                        'minLength': 1,
+                                                                                                        'maxLength': 160}},
+                                                                                 'additionalProperties': False},
+                                                                       'description': 'Each change '
+                                                                                      'with its '
+                                                                                      'reason, the '
+                                                                                      'most '
+                                                                                      'important '
+                                                                                      'first; one '
+                                                                                      'entry for '
+                                                                                      'all files '
+                                                                                      'of one '
+                                                                                      'change'},
+                                                           'watch_out': {'type': 'string',
+                                                                         'minLength': 1,
+                                                                         'maxLength': 300,
+                                                                         'description': 'What no '
+                                                                                        'test '
+                                                                                        'proved, '
+                                                                                        'or what '
+                                                                                        'can go '
+                                                                                        'wrong; '
+                                                                                        'absent '
+                                                                                        'when '
+                                                                                        'there is '
+                                                                                        'nothing'}},
+                                            'additionalProperties': False}},
              'required': ['request_id', 'kind', 'branch', 'title', 'summary', 'body'],
              'additionalProperties': False,
              'allOf': [{'if': {'properties': {'kind': {'enum': ['story', 'setup']}}},
-                        'then': {'required': ['story_id']}}]}
+                        'then': {'required': ['story_id', 'explanation']}}]}
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),
-            ("CF101", "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User; a second open Plan PR of a work unit, or a second open Blueprint Change PR of your Role and grade; or a `plan/`, `blueprint/` or `proposal/` branch whose PR already merged (D34)"),
+            ("CF101", "Input does not match the schema, `explanation` is missing for `story` or `setup` or given for another kind, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User; a second open Plan PR of a work unit, or a second open Blueprint Change PR of your Role and grade; or a `plan/`, `blueprint/` or `proposal/` branch whose PR already merged (D34)"),
             ("CF104", "Request id reused with other input"),
             ("CF201", "Your Role cannot open this PR kind (AD-23)"),
             ("CF206", "Not your branch"),

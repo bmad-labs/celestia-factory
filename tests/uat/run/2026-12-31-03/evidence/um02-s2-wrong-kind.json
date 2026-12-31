@@ -1,0 +1,1 @@
+{"status": "invalid", "code": "CF101", "message": "explanation: only a `story` or `setup` PR carries it; leave it out of a `plan` PR"}

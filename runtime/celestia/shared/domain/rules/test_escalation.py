@@ -133,17 +133,18 @@ def test_should_follow_the_shared_order_when_the_ask_has_every_field():
 
     # Assert
     parts = [
-        "**What the Factory was doing**",
-        "**The problem**",
-        "```mermaid",
         "**The question**",
         "| Reply | Your choice | What happens |",
         "**Why we recommend reply 1**",
         "**If you do not answer**",
+        "```mermaid",
+        "**What the Factory was doing**",
+        "**The problem**",
         "<details>",
     ]
     places = [body.index(part) for part in parts]
     assert places == sorted(places)
+    assert body.startswith(f"**The question**\n\n{ASK.question}\n\n**Your reply**")
     assert "```py\nif attempts >= 5: lock_until = now + delta\n```" in body
     visible, _, block = body.partition("<details>")
     assert "2026-11-03T09:00:00Z" in block
@@ -161,10 +162,44 @@ def test_should_render_an_older_ask_when_it_has_none_of_the_layout_fields():
     body = target.body()
 
     # Assert
-    assert body.startswith("**The problem**\n\nPR 42 failed review 5 times.")
+    assert body.startswith(f"**The question**\n\n{ASK.question}\n\n**Your reply**")
+    assert "**The problem**\n\nPR 42 failed review 5 times." in body
+    assert "**What the Factory was doing**" not in body
     assert "1. Unlock after 15 minutes\n2. Admin unlocks only" in body
     assert "```mermaid" not in body
     assert "so the work waits for your answer" in body
+
+
+@pytest.mark.parametrize("field", ["question", "recommendation", "default"])
+def test_should_keep_the_parts_below_visible_when_a_text_leaves_a_code_fence_open(field):
+    # Arrange
+    target = replace(ASK, **{field: "See:\n```py\nlock()"})
+
+    # Act
+    body = target.body()
+
+    # Assert
+    before, _, _ = body.partition("**The problem**")
+    assert before.count("```") == 2
+
+
+@pytest.mark.parametrize(
+    ("default", "shown"),
+    [
+        ("Run this:\n```sh\nmake", "After that: Run this:\n```sh\nmake\n```\n\nThe Factory does not decide"),
+        ("```make", "After that: ```make\n\nThe Factory does not decide"),
+    ],
+    ids=["an open fence", "a fence mark behind words"],
+)
+def test_should_keep_the_runner_sentence_out_of_the_code_when_the_default_holds_a_fence(default, shown):
+    # Arrange
+    target = replace(ASK, default=default)
+
+    # Act
+    body = target.body()
+
+    # Assert
+    assert shown in body
 
 
 def test_should_read_the_layout_fields_back_when_the_record_holds_them():

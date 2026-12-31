@@ -655,3 +655,7 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-11-4-every-agent-can-research.md`
   summary: The smoke test of a new Claude Code version does not try `WebSearch` and `WebFetch`.
   evidence: medium. `claude_smoke_probes.py:143` has its own allow list with no web tools, so a new version that breaks them passes. Unblock: the next Story that touches the smoke test.
+
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-clear-github-messages.md`
+  summary: The summary, the picture and the table of a Story PR stay at the first version when the Dev Agent changes the behavior after a send-back.
+  evidence: medium. `open_pr_usecase.py` answers an open PR early, and `github_api.py` has no call that edits a PR body. The approval question shows the newer words of the Review Lead.

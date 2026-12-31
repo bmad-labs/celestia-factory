@@ -157,3 +157,6 @@ def test_should_show_a_diagram_the_runner_accepts_when_the_od_copies_the_example
 
     # Assert
     assert problem is None
+    assert "accTitle: " in example["diagram"]
+    assert "accDescr: " in example["diagram"]
+    assert '["NEW: account opens again"]' in example["diagram"]

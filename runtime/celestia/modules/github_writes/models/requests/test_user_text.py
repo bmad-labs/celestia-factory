@@ -22,6 +22,12 @@ PULL = {
     "kind": "story",
     "branch": "story/1-2-lockout",
     "story_id": "1-2",
+    "explanation": {
+        "headline": "A locked account opens again.",
+        "before": ["It stays locked"],
+        "after": ["It opens"],
+        "changes": [{"what": "The lock ends", "why": "It never ended"}],
+    },
 }
 CASES = [
     (OpenIssueRequest, ISSUE, "title"),
@@ -59,3 +65,39 @@ def test_should_accept_the_request_when_the_record_id_is_in_a_details_block(requ
 
     # Assert
     assert getattr(request, name) == text
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        {"headline": f"See {RECORD_ID}"},
+        {"after": [f"It opens {RECORD_ID}"]},
+        {"changes": [{"what": "The lock ends", "why": f"See {RECORD_ID}"}]},
+        {"headline": "```", "watch_out": f"See {RECORD_ID}"},
+        {"watch_out": f"``` {RECORD_ID}"},
+        {"before": [f"``` {RECORD_ID}"]},
+        {"before": [f"~~~ {RECORD_ID}"]},
+        {"changes": [{"what": f"`<details>{RECORD_ID}</details>`", "why": "It never ended"}]},
+    ],
+    ids=[
+        "headline",
+        "after",
+        "why",
+        "after an open fence",
+        "behind a fence in a sentence",
+        "behind a fence in the picture",
+        "behind a tilde fence in the picture",
+        "in a details tag in the table",
+    ],
+)
+def test_should_refuse_the_pull_request_when_its_explanation_shows_a_record_id(words):
+    # Arrange
+    call = {**PULL, "explanation": {**PULL["explanation"], **words}}
+
+    # Act
+    act = lambda: OpenPullRequestRequest.from_params(call, CALLER)
+
+    # Assert
+    with pytest.raises(FactoryError, match=f"^explanation: .*{RECORD_ID}") as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID

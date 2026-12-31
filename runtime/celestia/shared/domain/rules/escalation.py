@@ -83,20 +83,21 @@ class EscalationAsk:
     def body(
         self, facts: Mapping[str, object] | None = None, place: str = ON_ISSUE, about: str = PROBLEM
     ) -> str:
-        """The question in the shared layout; `facts` are the ids that go in `Technical details`.
+        """The question and the replies first, then the reasons and the background.
+
+        `facts` are the ids that go in `Technical details`.
 
         `place` names what the question stands on, so the User knows where to answer. `about` is the title of
         the context.
         """
-        parts = []
+        parts = ["**The question**", closed_fence(self.question), "**Your reply**", *self._replies(place)]
+        parts += [self._recommendation_title(), closed_fence(self.recommendation)]
+        parts += ["**If you do not answer**", self._default_text()]
+        if self.steps and self.current_step:
+            parts += ["**Where the work is now**", picture(self.steps, self.current_step)]
         if self.work:
             parts += ["**What the Factory was doing**", closed_fence(self.work.strip())]
         parts += [f"**{about}**", closed_fence(self.context.strip())]
-        if self.steps and self.current_step:
-            parts += ["**Where the work is now**", picture(self.steps, self.current_step)]
-        parts += ["**The question**", self.question, "**Your reply**", *self._replies(place)]
-        parts += [self._recommendation_title(), self.recommendation]
-        parts += ["**If you do not answer**", self._default_text()]
         parts.append(
             technical_details({**(facts or {}), "Deadline": deadline_text(self.deadline)}, self.details)
         )
@@ -124,7 +125,10 @@ class EscalationAsk:
             after = "This is safe, so the Factory does it without you."
         else:
             after = "The Factory does not decide this without you, so the work waits for your answer."
-        return f"You have until {local_time(self.deadline)} (the time on your Mac). After that: {self.default}\n\n{after}"
+        until = f"You have until {local_time(self.deadline)} (the time on your Mac)."
+        # With the words in front of it, because a fence mark counts only at the start of a line.
+        default = closed_fence(f"{until} After that: {self.default}")
+        return f"{default}\n\n{after}"
 
 
 def may_escalate(role: Role) -> bool:

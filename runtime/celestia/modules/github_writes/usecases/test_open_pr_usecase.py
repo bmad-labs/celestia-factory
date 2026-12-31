@@ -38,6 +38,13 @@ PARAMS = {
     "summary": "Epic 2 splits into four Stories.",
     "body": "## Decided\nFour Stories.",
 }
+EXPLANATION = {
+    "headline": "A blocked build no longer opens a pull request.",
+    "before": ["The build ends", "The Factory trusts the report"],
+    "after": ["The build ends", "The Factory reads the files"],
+    "changes": [{"what": "The Factory reads the files", "why": "A report can be wrong"}],
+    "watch_out": "Tested with a small build only.",
+}
 
 
 def _request(caller, branch="plan/epic-2", **changes):
@@ -349,7 +356,7 @@ def test_should_refuse_cf201_before_any_github_call_when_the_role_cannot_open_th
     target = _target(tmp_path, github)
 
     # Act
-    act = lambda: target.execute(_request(PO, kind="story", story_id="1-2"))
+    act = lambda: target.execute(_request(PO, kind="story", story_id="1-2", explanation=EXPLANATION))
 
     # Assert
     with pytest.raises(FactoryError) as raised:
@@ -520,6 +527,7 @@ def test_should_open_a_setup_pr_on_main_when_the_dev_agent_asks(tmp_path):
         "kind": "setup",
         "branch": "setup/ci-workflow",
         "story_id": "3-4",
+        "explanation": EXPLANATION,
     }
 
     # Act
@@ -527,6 +535,11 @@ def test_should_open_a_setup_pr_on_main_when_the_dev_agent_asks(tmp_path):
 
     # Assert
     assert (result.base, github.pulled[0].base) == ("main", "main")
+    assert (
+        "\n\nEpic 2 splits into four Stories.\n\n**Your turn:** when the Factory asks you here, answer it"
+        in (github.pulled[0].body)
+    )
+    assert "and then press **Merge**." in github.pulled[0].body
 
 
 def test_should_open_a_setup_pr_on_the_configured_branch_when_main_branch_is_set(tmp_path):
@@ -566,6 +579,7 @@ def test_should_open_a_setup_pr_on_the_configured_branch_when_main_branch_is_set
         "kind": "setup",
         "branch": "setup/ci-workflow",
         "story_id": "3-4",
+        "explanation": EXPLANATION,
     }
 
     # Act
@@ -615,6 +629,7 @@ def test_should_open_a_setup_pr_on_main_when_the_agent_named_the_story_kind(tmp_
         "kind": "story",
         "branch": "setup/add-toolchain",
         "story_id": "todo-cli.setup",
+        "explanation": EXPLANATION,
     }
 
     # Act
@@ -622,6 +637,11 @@ def test_should_open_a_setup_pr_on_main_when_the_agent_named_the_story_kind(tmp_
 
     # Assert
     assert (result.base, github.pulled[0].base) == ("main", "main")
+    assert (
+        "\n\nEpic 2 splits into four Stories.\n\n**Your turn:** when the Factory asks you here, answer it"
+        in (github.pulled[0].body)
+    )
+    assert "and then press **Merge**." in github.pulled[0].body
 
 
 def test_should_refuse_cf101_when_a_setup_pr_names_no_story():
@@ -1024,6 +1044,7 @@ STORY_PARAMS = {
     "summary": "The runner now reads the build from the worktree.",
     "body": "## Built\nThe result read.",
     "story_id": "4-5",
+    "explanation": EXPLANATION,
 }
 BOARD = {
     "owner": "phanes",
@@ -1087,6 +1108,109 @@ def test_should_close_the_story_issue_when_the_board_cache_names_it(tmp_path):
     body = github.pulled[0].body
     assert body.splitlines()[-3] == "Closes #40"
     assert body.endswith("-->")
+
+
+def test_should_draw_the_change_between_the_summary_and_the_body_when_a_story_pr_opens(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _story_target(tmp_path, github)
+
+    # Act
+    target.execute(OpenPullRequestRequest.from_params(STORY_PARAMS, DEV))
+
+    # Assert
+    body = github.pulled[0].body
+    parts = [
+        "**[Ganyu · ",
+        STORY_PARAMS["summary"],
+        "**Your turn:** only when the Factory asks you in a comment here.",
+        "```mermaid",
+        "| The Factory reads the files | A report can be wrong |",
+        "**Watch out:** Tested with a small build only.",
+        "## Built",
+        "Closes #40",
+    ]
+    places = [body.index(part) for part in parts]
+    assert places == sorted(places)
+
+
+def test_should_leave_watch_out_out_when_the_dev_agent_gives_none(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _story_target(tmp_path, github)
+    words = {name: value for name, value in EXPLANATION.items() if name != "watch_out"}
+
+    # Act
+    target.execute(OpenPullRequestRequest.from_params({**STORY_PARAMS, "explanation": words}, DEV))
+
+    # Assert
+    assert "Watch out" not in github.pulled[0].body
+
+
+def test_should_keep_the_picture_visible_when_the_summary_leaves_a_code_fence_open(tmp_path):
+    # Arrange
+    github = FakeGitHub()
+    target = _story_target(tmp_path, github)
+    params = {**STORY_PARAMS, "summary": "Now it runs:\n```sh\nmake"}
+
+    # Act
+    target.execute(OpenPullRequestRequest.from_params(params, DEV))
+
+    # Assert
+    assert "```sh\nmake\n```\n\n**Your turn:**" in github.pulled[0].body
+
+
+@pytest.mark.parametrize("kind", ["story", "setup"])
+def test_should_refuse_cf101_naming_the_explanation_when_a_story_or_setup_pr_has_none(kind):
+    # Arrange
+    params = {name: value for name, value in STORY_PARAMS.items() if name != "explanation"}
+
+    # Act
+    act = lambda: OpenPullRequestRequest.from_params({**params, "kind": kind}, DEV)
+
+    # Assert
+    with pytest.raises(FactoryError, match="^explanation: ") as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+
+
+@pytest.mark.parametrize("kind", ["plan", "retro", "blueprint", "proposal"])
+def test_should_refuse_cf101_naming_the_explanation_when_another_kind_has_one(kind):
+    # Arrange
+    params = {**PARAMS, "kind": kind, "explanation": EXPLANATION}
+
+    # Act
+    act = lambda: OpenPullRequestRequest.from_params(params, PO)
+
+    # Assert
+    with pytest.raises(FactoryError, match="^explanation: only a `story` or `setup` PR") as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        {"headline": "See @phanes"},
+        {"before": ["``` starts"], "watch_out": "See @phanes"},
+        {"watch_out": "```@phanes"},
+    ],
+    ids=["headline", "after an open fence", "behind a fence that GitHub does not see"],
+)
+def test_should_refuse_cf101_before_any_github_call_when_the_explanation_mentions_the_user(tmp_path, words):
+    # Arrange
+    github = FakeGitHub()
+    target = _story_target(tmp_path, github)
+    params = {**STORY_PARAMS, "explanation": {**EXPLANATION, **words}}
+
+    # Act
+    act = lambda: target.execute(OpenPullRequestRequest.from_params(params, DEV))
+
+    # Assert
+    with pytest.raises(FactoryError, match="^explanation: the text mentions the User") as raised:
+        act()
+    assert raised.value.error_code is ErrorCode.INPUT_INVALID
+    assert (github.lookups, github.pulled) == ([], [])
 
 
 def test_should_open_the_pr_without_the_link_when_the_factory_has_no_board_cache(tmp_path):

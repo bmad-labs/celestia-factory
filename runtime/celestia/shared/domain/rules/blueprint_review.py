@@ -95,7 +95,12 @@ def review_at(snapshots: SnapshotRepository, pr: int, sha: str) -> BlueprintRevi
 
 def review_key(pr: int, sha: str) -> str:
     """The key in the marker of the PR comment, which a retry looks for (AD-16)."""
-    return f"blueprint-review:{pr}:{sha[:SHORT_SHA]}"
+    return f"{review_key_prefix(pr)}{sha[:SHORT_SHA]}"
+
+
+def review_key_prefix(pr: int) -> str:
+    """The part of the key that every review of this PR has, whatever its head."""
+    return f"blueprint-review:{pr}:"
 
 
 def diagram_problem(diagram: str) -> str | None:

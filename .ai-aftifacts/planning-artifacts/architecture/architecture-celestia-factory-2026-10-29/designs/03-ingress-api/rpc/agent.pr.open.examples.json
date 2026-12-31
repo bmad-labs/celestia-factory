@@ -7,7 +7,24 @@
       "title": "1-2: lock the account after 5 failed logins",
       "summary": "Login now locks after 5 failed tries and shows when it unlocks.",
       "body": "## Built\n...\n## Decided\n...",
-      "story_id": "1-2"
+      "story_id": "1-2",
+      "explanation": {
+        "headline": "A person who types a wrong password five times waits 15 minutes.",
+        "before": [
+          "5 wrong passwords",
+          "The person tries again at once"
+        ],
+        "after": [
+          "5 wrong passwords",
+          "NEW: the account is locked for 15 minutes"
+        ],
+        "changes": [
+          {
+            "what": "The account locks after 5 wrong passwords",
+            "why": "Nobody can guess a password with many tries"
+          }
+        ]
+      }
     },
     "response": {
       "status": "ok",

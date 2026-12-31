@@ -1,0 +1,48 @@
+PR 91 comments=1 pictures=1
+**[Asmoday · Operations Director]**
+
+**This change fits your direction.**
+
+**Before:** The design did not say it.
+
+**Now:** A lock ends after 15 minutes.
+
+**Why:** You asked for it.
+
+```mermaid
+flowchart LR
+    A["5 wrong passwords"] --> B["Account locked"]
+```
+
+<details>
+<summary>Technical details</summary>
+
+- Reviewed commit: `127a1453ba36`
+
+</details>
+
+<!-- factory-agent=operations-director; key=blueprint-review:91:127a1453ba36 -->
+PR 94 comments=1 pictures=1
+**[Asmoday · Operations Director]**
+
+**This change conflicts with your direction:** You want one sign-in page.
+
+**Before:** The design did not say it.
+
+**Now:** There are two sign-in pages.
+
+**Why:** You asked for it.
+
+```mermaid
+flowchart LR
+    A["5 wrong passwords"] --> B["Account locked"]
+```
+
+<details>
+<summary>Technical details</summary>
+
+- Reviewed commit: `a1fbefdc5313`
+
+</details>
+
+<!-- factory-agent=operations-director; key=blueprint-review:94:a1fbefdc5313 -->

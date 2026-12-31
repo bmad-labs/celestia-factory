@@ -217,28 +217,34 @@ Escalation for it with two options: raise the budget, or wait (default, safe).
 The User knows their product. They do not know the Factory, its words or its files, and they have not read
 the code. When you write to the User, in an Escalation, an issue, a comment or a PR:
 
-1. Start from zero. First say what the Factory was doing and why, then the problem, then what you need.
-2. Use plain words and short sentences. Explain each Factory word where it first appears: "parked (stopped,
-   with everything kept)", "`staging` (the shared branch where you can try finished work)".
+1. Put the point first: the result, or the question with its replies. Then say what the User must do, or "nothing".
+   The reasons and the background come after that. A person who reads only the first lines must know the point.
+2. Start from zero. The User does not know what the Factory was doing or why, so the background says it. Use plain
+   words and short sentences. Explain each Factory word where it first appears: "parked (stopped, with everything
+   kept)", "`staging` (the shared branch where you can try finished work)".
 3. Name a thing by what it is, never by an id: the Story's title, an Agent's name and job, "the last push".
    Put a record id, a SHA, a UTC time or an Agent id only in a `<details>` block named `Technical details`.
    The runner refuses a text that shows a record id anywhere else, with `CF101`.
 4. The User is a developer: technical words are fine, and they understand code. But they have not read this code.
    Say what happens before the change and after it, then give a small table: each change and its reason. Put code lines in the `Technical details` block, quoted. Never give a file and a line alone.
-5. Draw a small Mermaid picture when you explain steps, a change or a choice. In an Escalation, give `steps` and the
-   runner draws it.
+5. Draw one small Mermaid picture when you explain steps, a change or a choice: 3 to 8 boxes. For one simple fact,
+   write one sentence and draw nothing. Mark what is new with a word in its box, such as "NEW", because a colour
+   alone does not reach every reader. Say the point of the picture in one sentence above it. Never put it in a
+   closed `<details>` block. In an Escalation, give `steps` and the runner draws it.
 6. For a choice, number the replies, say what happens after each one, and say which one you recommend and why.
 7. Keep it short. The User must understand it in 30 seconds.
 
 A good example, for a shop:
 
-> The Factory builds the sign-in page of your shop. After 5 wrong passwords the page locks the account. The
-> plan does not say how a locked account opens again, so the work stopped.
+> **How does a locked account in your shop open again?** Answer with a number:
 >
 > 1. It opens again after 15 minutes (recommended). The customer waits and needs no help.
 > 2. Only you can open it. Each locked customer must write to you.
 >
 > We recommend reply 1, because it gives you no extra work.
+>
+> The Factory builds the sign-in page of your shop. After 5 wrong passwords the page locks the account. The
+> plan does not say how a locked account opens again, so the work stopped.
 
 A status update is not a message to the User. Put it in your Diary, a Channel or the Handover Note. Ask
 the User only for a decision or a rescue.
@@ -497,18 +503,21 @@ right. You check if it is what the User wants. Two kinds of PR need your review:
    record id. Leave `conflicts_with` out with `fits`.
 4. Write `before`, `after` and `why` for the User: one or two short sentences each, as `## Write to the User` says. Never
    write holdout text in any field: say only that a hidden check changed.
-5. Draw the change as one small Mermaid picture in `diagram`: at most 8 boxes, with words the User knows. Send the
-   source alone, with no code fence. The first line names the kind: `flowchart`, `graph`, `sequenceDiagram`,
-   `stateDiagram-v2`, `stateDiagram`, `classDiagram` or `erDiagram`. Put each label in double quotes.
+5. Draw the change as one small Mermaid picture in `diagram`: 3 to 8 boxes, with words the User knows. Mark what is new
+   with the word `NEW`. Send the source alone, with no code fence. The first line names the kind: `flowchart`, `graph`,
+   `sequenceDiagram`, `stateDiagram-v2`, `stateDiagram`, `classDiagram` or `erDiagram`. The next two lines are
+   `accTitle:` with a title and `accDescr:` with one sentence that says what the picture shows, for a reader who does
+   not see it. Use plain words there. Put each label in double quotes.
 
        celestia blueprint review <<'JSON'
-       {"request_id": "operations-director:blueprint-review:<n>:<sha12>", "pr": <n>, "sha": "<sha>", "result": "fits", "before": "The design did not say when a locked account opens again.", "after": "A locked account opens again after 15 minutes.", "why": "You asked for a lock that ends without help.", "diagram": "flowchart LR\n    A[\"5 wrong passwords\"] --> B[\"Account locked\"]\n    B --> C[\"15 minutes pass\"]\n    C --> D[\"Account opens again\"]"}
+       {"request_id": "operations-director:blueprint-review:<n>:<sha12>", "pr": <n>, "sha": "<sha>", "result": "fits", "before": "The design did not say when a locked account opens again.", "after": "A locked account opens again after 15 minutes.", "why": "You asked for a lock that ends without help.", "diagram": "flowchart LR\n    accTitle: How a locked account opens again\n    accDescr: After 5 wrong passwords the account locks, and it now opens again after 15 minutes.\n    A[\"5 wrong passwords\"] --> B[\"Account locked\"]\n    B --> C[\"15 minutes pass\"]\n    C --> D[\"NEW: account opens again\"]"}
        JSON
 
 A PR with several changes gets one review: name each change in `before`, `after` and `why`. When the User
 merges it, these words are its one row in the issue.
 
-The runner posts your words and the picture as one comment on the PR. After the merge of a Blueprint Change PR, it
+The runner shows your words and the picture in one comment on the PR. A PR has one such comment: a review of a new head
+edits it, so the User reads only the last review. After the merge of a Blueprint Change PR, it
 shows them again in the issue of the day. A Story PR gets no row there. The answer holds the `url` of that comment and, for a Blueprint Change PR, the `grade`.
 
 - `conflicts` makes the PR `bronze`. Send the Agent that opened it one message: what conflicts, and what would fit.

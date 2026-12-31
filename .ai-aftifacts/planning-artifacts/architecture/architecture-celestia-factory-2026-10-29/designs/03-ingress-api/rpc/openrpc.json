@@ -1529,7 +1529,7 @@
           "required": false,
           "schema": {
             "$ref": "#/components/schemas/text",
-            "description": "What the Factory was doing, from zero, in plain words. The User reads it first"
+            "description": "What the Factory was doing, from zero, in plain words. It stands below the question"
           }
         },
         {
@@ -2699,7 +2699,7 @@
     },
     {
       "name": "agent.blueprint.review",
-      "summary": "Operations Director only: say whether a PR that changes a Blueprint file fits the User's direction, and show the change as a picture. Records one review per PR and head SHA, and posts it as one PR comment. A new head needs a new review. `conflicts` makes the grade Bronze.",
+      "summary": "Operations Director only: say whether a PR that changes a Blueprint file fits the User's direction, and show the change as a picture. Records one review per PR and head SHA, and shows it in one PR comment. A new head needs a new review, which edits that comment. `conflicts` makes the grade Bronze.",
       "paramStructure": "by-name",
       "params": [
         {
@@ -2994,6 +2994,14 @@
             "type": "string",
             "minLength": 1,
             "description": "GitHub login to assign the PR to (RD-6): the User's `user_github_login` for a Plan PR's split question; the runner leaves it out on any PR that is not a draft Plan PR"
+          }
+        },
+        {
+          "name": "explanation",
+          "required": false,
+          "schema": {
+            "$ref": "#/components/schemas/changeExplanation",
+            "description": "What the PR changes, in plain words with no file name and no code. Required for `story` and `setup`, and refused `CF101` for another kind. The runner draws the picture and the table from it, above your `body`. The PR does not show `headline`, so say it in `summary` too"
           }
         }
       ],
