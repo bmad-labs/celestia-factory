@@ -643,3 +643,15 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-11-5-work-of-the-same-kind-shares-one-pr.md`
   summary: The limit of one open Plan PR per work unit and one Blueprint Change PR per Role and grade is checked at `pr open` only, so a later push to an open PR can break it.
   evidence: medium. `push_own_branch_usecase.py` runs no unit or grade check; only the skill text keeps one unit and one grade in a PR. Blocker: the Story names `pr open`; a refusal at push is new behavior. Unblock: a decision by the User, then one clause in AD-16 or D34 and the same check at push.
+
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-11-5-work-of-the-same-kind-shares-one-pr.md`
+  summary: No test goes red when the call of `same_but_hashes` in `_push` of `refresh_refs_usecase.py` is deleted.
+  evidence: low. `report-11-5-verify.md`, finding 1: no input reaches the guard today, and the compare of the parsed plan after it has a test.
+
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-11-4-every-agent-can-research.md`
+  summary: The stand-in `tests/uat/harness/story-3-7/claude-stand-in.py` does not answer `claude auth status`, so older cases that launch Agents can fail.
+  evidence: low. `report-11-4.md`, "Found, not changed". The new cases answer it in their own setup.
+
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-11-4-every-agent-can-research.md`
+  summary: The smoke test of a new Claude Code version does not try `WebSearch` and `WebFetch`.
+  evidence: medium. `claude_smoke_probes.py:143` has its own allow list with no web tools, so a new version that breaks them passes. Unblock: the next Story that touches the smoke test.

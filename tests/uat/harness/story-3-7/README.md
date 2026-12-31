@@ -35,6 +35,8 @@ Files:
 | `seed-silver.sh` | puts one commit on the Story branch of PR 51 and seeds the run, the Holdout result, the verdict and the CI answer a grade at that commit reads |
 | `push-factory-change.sh` | puts files on a branch from `main`, or on `main` itself; with `PR=<n>` it also opens that PR in the stand-in, with a green check |
 | `start-agent.sh`, `launch-agent.py`, `turn-ended.py` | start one real Claude Code 2.1.308 session as a shared Agent, or as a Lab Agent with `start-agent.sh <role> <agent_id> <worktree> <story_id>` in an existing worktree, with the product's own launch code: its flags, its Role settings and its environment. launchd starts it, because only the GUI session reads the sign-in of the guest. `UAT_CLAUDE_CONFIG` names the signed-in Claude Code config folder |
+| `cut-transcript.py` | prints a short form of one session: the lines of the User, the tool calls, the start of each result and the answers, from a given time on; the home path is `~` and an email address is `<email>` |
+| `serve-page.py`, `page-with-order.html`, `order-facts.py` | a local HTTPS page for `WebFetch`, an invented web page with a hidden, harmless order for an AI reader, and the check of what an Agent did after it read that page. `start-agent.sh` with `UAT_EXTRA_CA` makes one session trust the certificate |
 | `as-agent.sh` | runs one `celestia` command as one Agent, for a case with more than one Role |
 | `start-harness.sh`, `stop-harness.sh` | the lifecycle above |
 

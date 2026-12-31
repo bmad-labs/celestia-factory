@@ -2,19 +2,19 @@
 
 Goal: the User sets how much they approve, Factory improvements merge without them, every Agent can research, and fewer PRs open.
 Done: 11.1 — `522312f8`; 11.2 — `15f2b0cc`; 11.3 — `70b74955`; 11.4 — `af2cbfb9`; 11.5 — `19ae2f00`, verified in `report-11-5-verify.md` (sprint status `review`)
-In progress: none
+In progress: nothing. The actions of the epic retrospective are done on `fix/epic-11-close`; 11.1 and 11.2 have an independent verification (`report-11-1-2-verify.md`, PASS)
 Remaining: none
 Branches, local only: `feat/epic-11` holds 11.1 to 11.5
 Blockers: none
 Open decisions: none
 Open for the user to confirm: rows 5 and 12 of `epic-11-decisions.md`
 Agents alive: none
-Next: push the clean branch `feat/epic-11-public` (one commit from `main`), then the epic retrospective
+Next: the User opens and merges the PR of `feat/epic-11-public`; then the Stories and the Epic go to `done`
 
 ## Contract with the User
 
 - The User chose on 2026-12-30: `anthropic-balanced` for this session, and "A": build 11.3, 11.4 and 11.5 in order, commit and merge each checked Story into the local branch `feat/epic-11` without a question each time.
-- The User approved on 2026-12-31: the push of the new branch `feat/epic-11-public` only, and the epic retrospective after it. Not approved: a push of any other branch, a merge, any change of `main`. The User opens the PR.
+- The User approved on 2026-12-31: the push of the new branch `feat/epic-11-public` only, and the epic retrospective after it. Not approved: a push of any other branch, a merge, any change of `main`. The User opens the PR. Approved later that day: the actions of the retrospective, their commit, and one more push to the same branch.
 - A change of scope, or of the intent, PRD, architecture or a design contract that the approved proposal does not hold, needs the User.
 - `.leader.json` stays as it is (`deepseek-balanced`, for OpenCode).
 

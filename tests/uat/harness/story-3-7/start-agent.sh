@@ -3,6 +3,7 @@
 #   UAT_CLAUDE_CONFIG=<signed-in Claude Code config folder> start-agent.sh <role> [<agent_id> <worktree> <story_id>]
 # Run `start-harness.sh fresh` with `UAT_INSTALLED=1` first. With the role alone it starts the shared Agent in a new
 # worktree of `staging`; with the three other arguments it starts that Lab Agent in the worktree, which must exist.
+# `UAT_EXTRA_CA=<pem file>` makes this one session trust a local HTTPS page of a case.
 # Prints the pane id. `stop-harness.sh` ends the session.
 set -eu
 HARNESS_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -22,12 +23,12 @@ python3 - "$PLIST" "$JOB" "$HARNESS_DIR" "$OUT" "$@" <<'PY'
 import os, plistlib, sys
 
 path, job, harness, out, *agent = sys.argv[1:]
-names = ("RUN_DIR", "PROJECT_ROOT", "UAT_CLAUDE_CONFIG", "FACTORY_HOME", "PATH")
+names = ("RUN_DIR", "PROJECT_ROOT", "UAT_CLAUDE_CONFIG", "FACTORY_HOME", "PATH", "UAT_EXTRA_CA")
 plistlib.dump(
     {
         "Label": job,
         "ProgramArguments": ["/opt/homebrew/bin/uv", "run", "--no-project", f"{harness}/launch-agent.py", *agent],
-        "EnvironmentVariables": {name: os.environ[name] for name in names},
+        "EnvironmentVariables": {name: os.environ[name] for name in names if name in os.environ},
         "RunAtLoad": True,
         "AbandonProcessGroup": True,
         "StandardOutPath": out,

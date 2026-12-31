@@ -2365,10 +2365,10 @@ def test_should_read_the_labels_and_the_text_of_a_pull_request_when_the_merge_re
     assert pull.body == "What was built"
 
 
-def test_should_name_both_paths_of_a_moved_file_when_the_changed_paths_are_read():
+def test_should_name_a_deleted_file_and_both_paths_of_a_moved_file_when_the_changed_paths_are_read():
     # Arrange
     pages = json.dumps([{"filename": "new.py", "previous_filename": "old.py"}]) + json.dumps(
-        [{"filename": "second-page.py"}]
+        [{"filename": "second-page.py", "status": "modified"}, {"filename": "gone.md", "status": "removed"}]
     )
     mock_run = FakeRun((0, pages, ""))
     target = _target(mock_run)
@@ -2377,7 +2377,7 @@ def test_should_name_both_paths_of_a_moved_file_when_the_changed_paths_are_read(
     paths = target.pull_paths(42)
 
     # Assert
-    assert paths == ("new.py", "old.py", "second-page.py")
+    assert paths == ("new.py", "old.py", "second-page.py", "gone.md")
     assert mock_run.argvs[0] == ["gh", "api", "repos/acme/shop/pulls/42/files", "--paginate"]
 
 

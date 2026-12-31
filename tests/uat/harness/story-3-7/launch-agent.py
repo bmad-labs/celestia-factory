@@ -8,7 +8,8 @@
 <story_id>` for a Lab Agent. Three values differ from a launch by the runner: the `claude` binary is the
 guest's pinned install, because the scratch home holds the stand-in; `CLAUDE_CONFIG_DIR` is the signed-in
 folder in `UAT_CLAUDE_CONFIG`; and `cleanupPeriodDays` is long, because Claude Code would else delete the old
-sessions of that shared folder. The login shell is bash, so the User's zsh files give the Agent no token.
+sessions of that shared folder. With `UAT_EXTRA_CA` the session also trusts that one certificate. The login
+shell is bash, so the User's zsh files give the Agent no token.
 """
 
 import json
@@ -70,6 +71,8 @@ environment = session_environment(
     {**login, "SHELL": "/bin/bash", "LANG": "en_US.UTF-8"}, HOME, agent_id, role, cwd, DEFAULT_LAYOUT
 )
 environment["CLAUDE_CONFIG_DIR"] = os.environ["UAT_CLAUDE_CONFIG"]
+if "UAT_EXTRA_CA" in os.environ:
+    environment["NODE_EXTRA_CA_CERTS"] = os.environ["UAT_EXTRA_CA"]
 claude = ClaudeCliProcessApi(Path.home() / ".celestia/tools/claude", Path(environment["CLAUDE_CONFIG_DIR"]))
 argv = claude.launch_argv(config.factory.claude_code_version, launch)
 env_file = FileSessionEnvRepository(home.session_env).write(session_id, environment)

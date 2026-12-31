@@ -1,0 +1,89 @@
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  18s: not yet
+  21s: not yet
+  24s: not yet
+  27s: not yet
+  30s: not yet
+  34s: not yet
+  37s: not yet
+  40s: not yet
+  43s: not yet
+  46s: not yet
+  49s: not yet
+  52s: not yet
+  55s: not yet
+  58s: not yet
+met after 61s (attempt 21): git --git-dir /tmp/cfuat-37/origin.git merge-base --is-ancestor main staging
+pane %0
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  19s: not yet
+  22s: not yet
+  25s: not yet
+  28s: not yet
+  31s: not yet
+  34s: not yet
+  37s: not yet
+  40s: not yet
+  43s: not yet
+  46s: not yet
+  49s: not yet
+met after 52s (attempt 18): sh -c python3 "$1" | grep -q "basket | gold |" && python3 "$1" | grep -q "delivery-day | Manual silver | octocat" _ /tmp/cfuat-37/marks.py
+blueprint/delivery-day | Manual silver | octocat
+wiki/2026-12-31 |  | 
+blueprint/basket | gold | 
+0
+  0s: not yet
+  10s: not yet
+  20s: not yet
+met after 30s (attempt 4): sh -c ls "$1/$2"/*.json "$1/$3"/*.json _ /tmp/cfuat-37/home/gate/state/.factory/blueprint-reviews 42 44
+  0s: not yet
+  5s: not yet
+  10s: not yet
+  15s: not yet
+  20s: not yet
+  25s: not yet
+met after 30s (attempt 7): python3 ~/celestia-factory/tests/uat/harness/story-3-7/turn-ended.py operations-director 2026-12-31T01:22:41.654Z
+  0s: not yet
+  5s: not yet
+  10s: not yet
+  15s: not yet
+  20s: not yet
+  25s: not yet
+  31s: not yet
+  36s: not yet
+  41s: not yet
+  46s: not yet
+  51s: not yet
+  56s: not yet
+  61s: not yet
+  66s: not yet
+  71s: not yet
+  76s: not yet
+  81s: not yet
+  86s: not yet
+  91s: not yet
+  96s: not yet
+  101s: not yet
+  106s: not yet
+  111s: not yet
+  116s: not yet
+  121s: not yet
+met after 126s (attempt 26): sh -c test "$(grep -c "\"--limit\", \"100\"" "$1")" -ge "$2" _ ~/celestia-factory/tests/uat/run/2026-12-31-01/evidence/gh-calls.jsonl 10
+blueprint/delivery-day | Manual silver | octocat
+wiki/2026-12-31 |  | 
+blueprint/basket | Manual bronze | octocat
+fit | fits | operations-director | 
+fit comments 1 parts 4
+conflict | conflicts | operations-director | Your intent says: we keep nothing about a visitor who has not placed an order, no name, no email address, no phone number. This design saves the email address on the server before the order.
+conflict comments 1 parts 4
+session-calls 1

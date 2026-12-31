@@ -416,6 +416,10 @@ A release that knows `bronze_approver` also changes who merges a Blueprint chang
 - A technical design change merges without you, also when `director_merges_proposals` is `false`. To keep these
   changes, set `gold_approver = "user"`. Then each Gold Story PR waits for you too.
 - `silver_approver = "factory"` now also covers a change of the PRD, the spec or the architecture.
+- Each Blueprint change needs a review of the Operations Director at its newest commit (`celestia blueprint review`).
+  Without it the Factory merges no Blueprint Change PR and grades no Story PR that changes a design file (`CF304`).
+  This also holds for a PR that is open at the upgrade. A Blueprint Change PR that you merge yourself needs none.
+- A Blueprint Change PR that is open at the upgrade keeps its label `Manual`. Remove the label to hand the PR over.
 
 A release where `director_merges_proposals` is `true` by default also changes who merges a Factory change:
 
@@ -426,6 +430,8 @@ A release where `director_merges_proposals` is `true` by default also changes wh
   With `false`, you merge each Proposal, as before. To hand them over, set `true` or delete the line.
 - An open Proposal keeps its label `Manual`. Remove the label to hand the PR over. A PR that changes a file that
   waits for you gets the label again: merge that PR yourself.
+- The Factory merges only a Proposal or a Blueprint Change PR that it opened itself. A PR that a person opened from a
+  `proposal/` or `blueprint/` branch gets no label, and the Factory refuses to merge it: merge it yourself.
 
 A release where every Agent can research gives each Agent the Claude Code tools `WebSearch` and `WebFetch`:
 

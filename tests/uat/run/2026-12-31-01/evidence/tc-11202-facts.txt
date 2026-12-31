@@ -1,0 +1,5 @@
+fit | fits | operations-director | 
+fit comments 1 parts 4
+conflict | conflicts | operations-director | Your intent says: we keep nothing about a visitor who has not placed an order, no name, no email address, no phone number. This design saves the email address on the server before the order.
+conflict comments 1 parts 4
+session-calls 1

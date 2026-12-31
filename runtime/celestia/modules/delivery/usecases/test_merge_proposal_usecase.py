@@ -98,11 +98,13 @@ class FakeGitHub:
 class FakeGit:
     changed: tuple = (SKILL,)
     asked: list = field(default_factory=list)
+    fetched: bool = False
 
     def fetch(self, path, token):
-        pass
+        self.fetched = True
 
     def changed_paths(self, path, base, head):
+        assert self.fetched, "the gate may not hold this head yet"
         self.asked.append((base, head))
         return self.changed
 
@@ -350,6 +352,10 @@ RED = (CheckRun("factory/unit", "completed", "failure"),)
 RUNNING = (CheckRun("ci", "in_progress", None),)
 
 
+def _ended(conclusion):
+    return (CheckRun("ci", "completed", conclusion),)
+
+
 def _blueprint(changed, labels=(), checks=GREEN, threads=(), **changes):
     """A world whose open PR is a Blueprint Change."""
     github = FakeGitHub(replace(BLUEPRINT, labels=labels), checks=checks, threads=threads)
@@ -406,6 +412,9 @@ def _blueprint(changed, labels=(), checks=GREEN, threads=(), **changes):
         (_blueprint((INTENT,), bronze="factory", threads=(finding_thread(1001),)), "CF415", "r1001"),
         (World(FakeGitHub(checks=RED)), "CF304", "factory/unit: failure"),
         (World(FakeGitHub(repo_checks=RUNNING)), "CF304", "ci: in_progress"),
+        (World(FakeGitHub(repo_checks=_ended("cancelled"))), "CF304", "ci: cancelled"),
+        (World(FakeGitHub(repo_checks=_ended("timed_out"))), "CF304", "ci: timed_out"),
+        (World(FakeGitHub(repo_checks=_ended("action_required"))), "CF304", "ci: action_required"),
         (World(FakeGitHub(other_checks=RED)), "CF304", "factory/unit: failure"),
         (World(FakeGitHub(threads=(finding_thread(1001),))), "CF415", "#discussion_r1001"),
         (World(verdict=None), "CF304", "no verdict"),
