@@ -34,8 +34,8 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Read the review comments with their state | `gh api graphql --paginate -f query=<q> -f owner=<owner> -f name=<repo> -F number=<n>`, once for `reviewThreads` and once for `comments` | gate | `SubmitVerdictUseCase` (`approve`), `ExecuteRequestUseCase` (`grade`, `merge`), `MergeProposalUseCase`, `PostCommentUseCase` (`in_reply_to`, `resolves`), `ShowPrUseCase` | `reviewThreads.nodes[]`: `id`, `isResolved`, the first and the last comment; `comments.nodes[]`: `id`, `isMinimized`; for each comment `fullDatabaseId`, `url`, `createdAt`, `body`, `author.login`, `author.__typename` | — |
 | Resolve a review thread | `gh api graphql -f query=<resolveReviewThread> -f id=<thread id>` | bot | `PostCommentUseCase` (`resolves`) | exit code | the state read above; resolving twice is harmless |
 | Hide a finding at PR level | `gh api graphql -f query=<minimizeComment, classifier RESOLVED> -f id=<comment id>` | bot | `PostCommentUseCase` (`resolves`) | exit code | the state read above; hiding twice is harmless |
-| Comment on an issue or PR | `gh issue comment <n> --repo <r> --body-file -` | bot | `PostCommentUseCase`, `RecordDecisionUseCase` (copy), `ReviewBlueprintUseCase` | comment URL on stdout | `gh issue view <n> --repo <r> --json comments` |
-| Edit the open question comment | `gh api repos/<r>/issues/comments/<id> --method PATCH --input -` | bot | `OpenEscalationUseCase` (`pr`), `PostCommentUseCase` (`question`) | `id`, `html_url` | `gh issue view <n> --repo <r> --json comments` (a question marker by the bot); for a PR also its reviews |
+| Comment on an issue or PR | `gh issue comment <n> --repo <r> --body-file -` | bot | `PostCommentUseCase`, `RecordDecisionUseCase` (copy), `ReviewBlueprintUseCase` (the first review of a PR) | comment URL on stdout | `gh issue view <n> --repo <r> --json comments` |
+| Edit a comment of the Factory | `gh api repos/<r>/issues/comments/<id> --method PATCH --input -` | bot | `OpenEscalationUseCase` (`pr`), `PostCommentUseCase` (`question`), `ReviewBlueprintUseCase` (a new head) | `id`, `html_url` | `gh issue view <n> --repo <r> --json comments` (a marker by the bot: the open question, or a Blueprint review of the PR); for a question on a PR also its reviews |
 | Set the grade label | `gh label create <grade> --repo <r> --color <hex> --force` for `gold`, `silver`, `bronze`, then `gh pr edit <n> --repo <r> --add-label <grade> --remove-label <other> --remove-label <other>` | bot | `ExecuteRequestUseCase` (`grade`) | exit code; a failure is logged | — (setting twice is harmless) |
 | Set the category label | `gh label create <category> --repo <r> --color <hex> --force`, then `gh pr edit <n> --repo <r> --add-label <category>` | bot | `OpenPrUseCase`, `PublishWikiCommand` handler, `WatchGitHubUseCase` | exit code; a failure is logged, and the next loop tries again on an open PR | the `labels` of the open PR list: a PR that has it gets no write |
 | Set the `Manual` label | `gh label create Manual --repo <r> --color <hex> --force`, then `gh pr edit <n> --repo <r> --add-label Manual` | bot | `WatchGitHubUseCase` | exit code; a failure is logged and the next loop tries again | the `labels` of the open PR list: a PR that has it gets no write |
@@ -74,7 +74,7 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Open PR | `--title` | `celestia pr open` `title`; Wiki publish `wiki: publish <date>` | Story and Setup PRs start with the Factory Story id |
 | Open PR | `--head` | the caller's own branch, or `wiki/<date>` | own branch only (`CF206`) |
 | Open PR | `--base` | the PR kind (AD-23): Story, Plan, Retro, Wiki publish → `staging`; Blueprint, Proposal, Setup → `main` | never chosen by the Agent |
-| Open PR | body | `summary` + blank line + `body` + marker | plain summary first (FR-20) |
+| Open PR | body | `summary` + blank line + `body` + marker. For `story` and `setup` the runner puts these parts between the two: the "Your turn" line, then the before/after picture, the change table and `watch_out` from `explanation` | plain summary first (FR-20). The "Your turn" line is fixed text that stays true for the life of the PR, because nothing edits the body; on a Setup PR it says that the User answers and then presses **Merge** |
 | Open PR | `--draft` | `celestia pr open` `draft` (RD-6) | present only when the request sets `draft: true` |
 | Open PR | `--assignee` | `celestia pr open` `assignee` (RD-6) | present only when the request names a login; a Plan PR's split question goes to the User |
 | Review | `commit_id` | `celestia review verdict` `sha` | the graded SHA |
@@ -95,25 +95,29 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 The User reads no source and no Factory document. The runner draws every Escalation body, its own and an Agent's,
 in one layout (`shared/domain/rules/user_message.py`):
 
-1. The work: what the Factory was doing (`work`).
-2. The problem (`context`). An approval question names this part "What this change does".
-3. A Mermaid picture of the `steps`, with `current_step` marked. The runner encodes each label, so no label breaks it.
-4. The question (`question`).
+1. The question (`question`).
    A question on a PR says "Answer with a comment on this pull request", one on an issue says "this issue".
-5. A numbered reply table: the reply (`options`) and what happens (`option_effects`). The recommended row is marked.
+2. A numbered reply table: the reply (`options`) and what happens (`option_effects`). The recommended row is marked.
    The User may answer with the number alone, unless the effect asks for more words.
-6. The reason for the recommendation (`recommendation`).
-7. The default, with its deadline in the Mac's local time.
+3. The reason for the recommendation (`recommendation`).
+4. The default, with its deadline in the Mac's local time.
+5. A Mermaid picture of the `steps`, with `current_step` marked. The runner encodes each label, so no label breaks it.
+6. The work: what the Factory was doing (`work`).
+7. The problem (`context`). An approval question names this part "What this change does".
 8. A collapsed `Technical details` block: ids, SHAs, UTC times, Agent ids and `details`. They stand nowhere else.
 
 A record written before this layout has no `work`, `steps` or effects; its body leaves those parts out.
 
+Every picture the runner draws has a title (`accTitle`) and a description (`accDescr`) for a reader who does not see it.
+The description names the steps in plain words, without the characters that Mermaid reads as code.
+
 An Agent text that holds a raw record id (UUIDv7) is refused `CF101` before any call to GitHub: every Escalation text
 but `details`, the `outcome` that closes one, a comment, an issue or PR title and body, a verdict's `summary` and
 findings, and a Decision Record's `question` and `where`. The User's own words are never checked. The message quotes the id. An id inside a fenced code
-block or a `<details>` block is allowed. Agent-to-Agent messages, Diaries and Wikis are not checked.
+block or a `<details>` block is allowed. In a text of an `explanation` it is refused there too, because the runner puts each
+text in a picture, a table or a sentence, where no block hides it. Agent-to-Agent messages, Diaries and Wikis are not checked.
 
-A mention of `user_github_login` sends the User a notice. So a comment without `question: true`, a PR title or body, an
+A mention of `user_github_login` sends the User a notice. So a comment without `question: true`, a PR title or body, an `explanation`, an
 issue, the reason of a closed PR, the Agent's words of a decision and a finding of a verdict are refused `CF101` when they mention the User outside code.
 
 An approval question shows what the change does before it shows any code. The Review Lead writes the words with the
@@ -164,11 +168,13 @@ the User have no assignee.
 
 ## The Blueprint review comment (D34)
 
-`celestia blueprint review` posts one comment on the PR. It holds, in plain words: the result (`fits` or `conflicts`, with the
+`celestia blueprint review` keeps one comment on the PR. It holds, in plain words: the result (`fits` or `conflicts`, with the
 part of the intent or the Decision Record it conflicts with), what the Blueprint said before, what it says now, why, and one
-` ```mermaid ` diagram of the change. The body ends with the marker
+` ```mermaid ` diagram of the change. A closed `Technical details` block below it names the reviewed commit (12 characters), so the User sees
+when a newer commit has no review yet. The body ends with the marker
 `<!-- factory-agent=operations-director; key=blueprint-review:<pr>:<sha12> -->`, which finds the comment after a lost answer.
-A review of a new head is a new comment.
+A PR has one such comment. A review of a new head edits it, so it shows the last review; the record of each head stays in
+`.factory/blueprint-reviews/`. The runner edits only a comment that its bot wrote and that ends with this marker for this PR.
 
 ## The issue "Blueprint Changed" (D32, D34)
 
@@ -182,7 +188,7 @@ the User gets one notification per day. The body is plain words and one table wi
 | Why | the `reason` of that entry |
 | Pull request | `#<n>`, or `#<n> (change <k>)` when the PR has several rows |
 
-Below the table stands one closed block per reviewed Blueprint change, with its summary and its Mermaid diagram. GitHub refuses a body over
+Below the table stands one open block per reviewed Blueprint change, with its summary and its Mermaid diagram. The User can close it. GitHub refuses a body over
 65536 characters, so a block that does not fit is left out, and one line names its PR. Then the body says how
 to undo a change: write "undo #<n>" in a comment, and name the row when the PR has more than one. The comment reaches the Operations Director,
 who opens the revert. The User closes the issue after the review. The runner reads the comments of an issue that nobody closed for 7 days, because each open one costs two reads per loop. The body ends with the marker

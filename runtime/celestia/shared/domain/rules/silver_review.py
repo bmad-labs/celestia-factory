@@ -178,8 +178,12 @@ def explained(explanation: ChangeExplanation | None) -> str:
     """What the PR changes and why, as one sentence, a picture and a table; no file name and no code."""
     if explanation is None:
         return NO_EXPLANATION
+    return f"**{one_line(explanation.headline)}**\n\n{drawn_change(explanation)}"
+
+
+def drawn_change(explanation: ChangeExplanation) -> str:
+    """The picture of the change, the table of its reasons, and what no test proved."""
     parts = [
-        f"**{one_line(explanation.headline)}**",
         before_after(explanation.before, explanation.after),
         table(("What changes", "Why"), explanation.changes),
     ]

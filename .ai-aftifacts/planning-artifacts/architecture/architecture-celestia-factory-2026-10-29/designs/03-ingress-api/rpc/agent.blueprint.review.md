@@ -4,7 +4,7 @@
 | --- | --- |
 | Method | `agent.blueprint.review` |
 | Command | `celestia blueprint review` (JSON on stdin; `celestia blueprint review --help` prints this contract) |
-| Description | Operations Director only: say whether a PR that changes a Blueprint file fits the User's direction, and show the change as a picture. Records one review per PR and head SHA, and posts it as one PR comment. A new head needs a new review. `conflicts` makes the grade Bronze. |
+| Description | Operations Director only: say whether a PR that changes a Blueprint file fits the User's direction, and show the change as a picture. Records one review per PR and head SHA, and shows it in one PR comment. A new head needs a new review, which edits that comment. `conflicts` makes the grade Bronze. |
 | Group | runner |
 | Called by | `operations-director` |
 | Handled by | `delivery` · `DeliveryController` → `ReviewBlueprintUseCase` |

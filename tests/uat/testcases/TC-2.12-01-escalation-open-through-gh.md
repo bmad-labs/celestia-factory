@@ -74,8 +74,9 @@ print("header:", body.splitlines()[0])
 print("code-quoted:", body.count(chr(96) * 3) == 4
       and "lock_until = now + timedelta(minutes=15)" in body)
 print("order:", [part for part in
-                 ("**What the Factory was doing**", "**The problem**", "flowchart LR", "**The question**",
-                  "**Your reply**", "**Why we recommend reply 1**", "**If you do not answer**", "<details>")
+                 sorted(("**The question**", "**Your reply**", "**Why we recommend reply 1**",
+                         "**If you do not answer**", "flowchart LR", "**What the Factory was doing**",
+                         "**The problem**", "<details>"), key=body.find)
                  if part in body])
 row = json.loads(open(sys.argv[2], encoding="utf-8").read().splitlines()[-1])
 print("record:", row["kind"], row["agent"], row["issue"], row["escalation_kind"], row["default_safe"])
@@ -85,7 +86,7 @@ PY
 **Then** the answer is `ok` with the issue number, its URL and a deadline  
 **And** the call is `gh issue create --title … --body-file - --label factory:escalation --assignee octocat --repo acme/uat212`, with `GH_TOKEN` set and `GH_CONFIG_DIR` in the Factory home  
 **And** the title is the plain question and its length is at most 120  
-**And** the body starts with `**[Domain Keeper · Delivery Manager]**`, quotes the timer inline in a `py` block, and holds the eight parts in this order: work, problem, picture, question, reply table, reason, default, `Technical details`  
+**And** the body starts with `**[Domain Keeper · Delivery Manager]**`, quotes the timer inline in a `py` block, and holds the eight parts in this order: question, reply table, reason, default, picture, work, problem, `Technical details`  
 **And** the record is one `escalation.opened` whose `agent` is `delivery-manager`, whose `issue` is that number, whose `default_safe` is `false`, and whose deadline is after its own time  
 
 ### TC-2.12-01 (second part): the same request id opens no second issue

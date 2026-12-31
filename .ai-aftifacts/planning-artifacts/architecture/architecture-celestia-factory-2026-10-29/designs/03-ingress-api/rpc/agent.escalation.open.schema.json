@@ -42,7 +42,7 @@
               },
               "work": {
                 "$ref": "../../06-data-modeling/_common.schema.json#/$defs/text",
-                "description": "What the Factory was doing, from zero, in plain words. The User reads it first"
+                "description": "What the Factory was doing, from zero, in plain words. It stands below the question"
               },
               "question": {
                 "type": "string",

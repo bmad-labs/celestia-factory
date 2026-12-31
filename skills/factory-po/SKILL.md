@@ -740,28 +740,34 @@ write "I cannot help" as an `answer`, because an answer closes the request.
 The User knows their product. They do not know the Factory, its words or its files, and they have not read
 the code. When you write to the User, in an Escalation, an issue, a comment or a PR:
 
-1. Start from zero. First say what the Factory was doing and why, then the problem, then what you need.
-2. Use plain words and short sentences. Explain each Factory word where it first appears: "parked (stopped,
-   with everything kept)", "`staging` (the shared branch where you can try finished work)".
+1. Put the point first: the result, or the question with its replies. Then say what the User must do, or "nothing".
+   The reasons and the background come after that. A person who reads only the first lines must know the point.
+2. Start from zero. The User does not know what the Factory was doing or why, so the background says it. Use plain
+   words and short sentences. Explain each Factory word where it first appears: "parked (stopped, with everything
+   kept)", "`staging` (the shared branch where you can try finished work)".
 3. Name a thing by what it is, never by an id: the Story's title, an Agent's name and job, "the last push".
    Put a record id, a SHA, a UTC time or an Agent id only in a `<details>` block named `Technical details`.
    The runner refuses a text that shows a record id anywhere else, with `CF101`.
 4. The User is a developer: technical words are fine, and they understand code. But they have not read this code.
    Say what happens before the change and after it, then give a small table: each change and its reason. Put code lines in the `Technical details` block, quoted. Never give a file and a line alone.
-5. Draw a small Mermaid picture when you explain steps, a change or a choice. In an Escalation, give `steps` and the
-   runner draws it.
+5. Draw one small Mermaid picture when you explain steps, a change or a choice: 3 to 8 boxes. For one simple fact,
+   write one sentence and draw nothing. Mark what is new with a word in its box, such as "NEW", because a colour
+   alone does not reach every reader. Say the point of the picture in one sentence above it. Never put it in a
+   closed `<details>` block. In an Escalation, give `steps` and the runner draws it.
 6. For a choice, number the replies, say what happens after each one, and say which one you recommend and why.
 7. Keep it short. The User must understand it in 30 seconds.
 
 A good example, for a shop:
 
-> The Factory builds the sign-in page of your shop. After 5 wrong passwords the page locks the account. The
-> plan does not say how a locked account opens again, so the work stopped.
+> **How does a locked account in your shop open again?** Answer with a number:
 >
 > 1. It opens again after 15 minutes (recommended). The customer waits and needs no help.
 > 2. Only you can open it. Each locked customer must write to you.
 >
 > We recommend reply 1, because it gives you no extra work.
+>
+> The Factory builds the sign-in page of your shop. After 5 wrong passwords the page locks the account. The
+> plan does not say how a locked account opens again, so the work stopped.
 
 A status update is not a message to the User. Put it in your Diary, a Channel or the Handover Note. Ask
 the User only for a decision or a rescue.

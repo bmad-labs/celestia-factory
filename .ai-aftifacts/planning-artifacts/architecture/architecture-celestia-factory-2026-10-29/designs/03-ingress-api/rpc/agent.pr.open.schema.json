@@ -76,6 +76,10 @@
             "type": "string",
             "minLength": 1,
             "description": "GitHub login to assign the PR to (RD-6): the User's `user_github_login` for a Plan PR's split question; the runner leaves it out on any PR that is not a draft Plan PR"
+          },
+          "explanation": {
+            "$ref": "../../06-data-modeling/_common.schema.json#/$defs/changeExplanation",
+            "description": "What the PR changes, in plain words with no file name and no code. Required for `story` and `setup`, and refused `CF101` for another kind. The runner draws the picture and the table from it, above your `body`. The PR does not show `headline`, so say it in `summary` too"
           }
         },
         "required": [
@@ -101,7 +105,8 @@
             },
             "then": {
               "required": [
-                "story_id"
+                "story_id",
+                "explanation"
               ]
             }
           }

@@ -114,13 +114,13 @@ class ChangeIssue:
         return f"#{self.changes[0].pr}" if several is None else f"#{several} change 2"
 
     def _pictures(self, room: int) -> list[str]:
-        """One closed block per reviewed change; the ones that do not fit in `room` characters are named."""
+        """One open block per reviewed change; the ones that do not fit in `room` characters are named."""
         shown: list[str] = []
         left_out: list[str] = []
         for entry in self.changes:
             if entry.review is None:
                 continue
-            block = f"<details>\n<summary>#{entry.pr}: summary and picture</summary>\n\n{entry.review.text}\n\n</details>"
+            block = f"<details open>\n<summary>#{entry.pr}: summary and picture</summary>\n\n{entry.review.text}\n\n</details>"
             if len(block) > room:
                 left_out.append(f"#{entry.pr}")
                 continue

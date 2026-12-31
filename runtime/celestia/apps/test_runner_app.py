@@ -1504,7 +1504,7 @@ def test_should_serve_agent_escalation_open_with_the_factory_label_when_a_sessio
     [issued] = github.issued
     assert issued.labels == ("factory:escalation",)
     assert issued.assignee == "octocat"
-    assert issued.body.startswith("**[Nahida · Delivery Manager]**\n\n**What the Factory was doing**")
+    assert issued.body.startswith("**[Nahida · Delivery Manager]**\n\n**The question**")
     records = JsonlRecordRepository(
         home.factory_root, FileWriteJournal(home.write_journal), JsonschemaValidator()
     )

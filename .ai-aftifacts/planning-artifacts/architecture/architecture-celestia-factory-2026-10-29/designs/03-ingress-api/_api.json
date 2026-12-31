@@ -2095,7 +2095,7 @@
             },
             "work": {
               "$ref": "common:text",
-              "description": "What the Factory was doing, from zero, in plain words. The User reads it first"
+              "description": "What the Factory was doing, from zero, in plain words. It stands below the question"
             },
             "question": {
               "type": "string",
@@ -3930,7 +3930,7 @@
       "operations-director"
     ],
     "requirements": "FR-26, AD-16, D34",
-    "description": "Operations Director only: say whether a PR that changes a Blueprint file fits the User's direction, and show the change as a picture. Records one review per PR and head SHA, and posts it as one PR comment. A new head needs a new review. `conflicts` makes the grade Bronze.",
+    "description": "Operations Director only: say whether a PR that changes a Blueprint file fits the User's direction, and show the change as a picture. Records one review per PR and head SHA, and shows it in one PR comment. A new head needs a new review, which edits that comment. `conflicts` makes the grade Bronze.",
     "input": {
       "type": "object",
       "properties": {
@@ -4302,6 +4302,10 @@
           "type": "string",
           "minLength": 1,
           "description": "GitHub login to assign the PR to (RD-6): the User's `user_github_login` for a Plan PR's split question; the runner leaves it out on any PR that is not a draft Plan PR"
+        },
+        "explanation": {
+          "$ref": "common:changeExplanation",
+          "description": "What the PR changes, in plain words with no file name and no code. Required for `story` and `setup`, and refused `CF101` for another kind. The runner draws the picture and the table from it, above your `body`. The PR does not show `headline`, so say it in `summary` too"
         }
       },
       "required": [
@@ -4327,7 +4331,8 @@
           },
           "then": {
             "required": [
-              "story_id"
+              "story_id",
+              "explanation"
             ]
           }
         }
@@ -4363,7 +4368,7 @@
       ],
       [
         "CF101",
-        "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User; a second open Plan PR of a work unit, or a second open Blueprint Change PR of your Role and grade; or a `plan/`, `blueprint/` or `proposal/` branch whose PR already merged (D34)"
+        "Input does not match the schema, `explanation` is missing for `story` or `setup` or given for another kind, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User; a second open Plan PR of a work unit, or a second open Blueprint Change PR of your Role and grade; or a `plan/`, `blueprint/` or `proposal/` branch whose PR already merged (D34)"
       ],
       [
         "CF104",
@@ -4400,7 +4405,24 @@
           "title": "1-2: lock the account after 5 failed logins",
           "summary": "Login now locks after 5 failed tries and shows when it unlocks.",
           "body": "## Built\n...\n## Decided\n...",
-          "story_id": "1-2"
+          "story_id": "1-2",
+          "explanation": {
+            "headline": "A person who types a wrong password five times waits 15 minutes.",
+            "before": [
+              "5 wrong passwords",
+              "The person tries again at once"
+            ],
+            "after": [
+              "5 wrong passwords",
+              "NEW: the account is locked for 15 minutes"
+            ],
+            "changes": [
+              {
+                "what": "The account locks after 5 wrong passwords",
+                "why": "Nobody can guess a password with many tries"
+              }
+            ]
+          }
         },
         "response": {
           "status": "ok",

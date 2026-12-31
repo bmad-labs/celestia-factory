@@ -32,6 +32,8 @@ _CODE_SPAN = re.compile(r"(`[^`\\]+`)")
 _INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n).)+?(?<!`)\1(?!`)", re.DOTALL)
 _DETAILS_TAG = re.compile(r"<(?=/?details\b)", re.IGNORECASE)
 _MENTION = re.compile(r"@(?=\w)")
+# Mermaid ends, encodes or hides a description at one of these, so the description leaves them out.
+_NOT_IN_DESCRIPTION = re.compile(r"[\"#&:;<>`{}|\\]")
 # The number, then nothing, a separator with more words, or a courtesy word. "2 days" is not a reply.
 _REPLY_NUMBER = re.compile(
     r"[\s*_#(\"'>]*(?:(?:reply|option|answer|number|no\.)[\s*_#:]+)?(\d+)"
@@ -46,7 +48,11 @@ def picture(steps: Sequence[str], current_step: int) -> str:
     `current_step` counts from 1. The marker is a word too, because a colour alone does not reach every
     reader.
     """
-    lines = ["```mermaid", "flowchart LR"]
+    lines = [
+        "```mermaid",
+        "flowchart LR",
+        *_described("Where the work is now", _numbered(steps, current_step)),
+    ]
     for number, step in enumerate(steps, start=1):
         marker = f"<br/>{YOU_ARE_HERE}" if number == current_step else ""
         lines.append(f'    s{number}["{_mermaid_label(step)}{marker}"]')
@@ -58,7 +64,8 @@ def picture(steps: Sequence[str], current_step: int) -> str:
 
 def before_after(before: Sequence[str], after: Sequence[str]) -> str:
     """A Mermaid picture of the steps before a change above the steps after it, each row with its own title."""
-    lines = ["```mermaid", "flowchart TB"]
+    description = f"Before this change. {_numbered(before)} After this change. {_numbered(after)}"
+    lines = ["```mermaid", "flowchart TB", *_described("Before and after this change", description)]
     for row, title, steps in (("before", "Before", before), ("after", "After this change", after)):
         lines += [f'    subgraph {row}["{title}"]', "        direction LR"]
         lines += [f'        {row}{n}["{_mermaid_label(step)}"]' for n, step in enumerate(steps, start=1)]
@@ -147,6 +154,20 @@ def raw_id_problem(text: str) -> str | None:
     )
 
 
+def any_record_id_problem(text: str) -> str | None:
+    """The record id anywhere in a text the runner draws, as a refusal; else None.
+
+    A code fence or a `<details>` tag in such a text hides nothing on GitHub.
+    """
+    match = _RECORD_ID.search(text)
+    if match is None:
+        return None
+    return (
+        f"the text holds the record id {match.group(0)}, which means nothing to the User; describe the "
+        "thing in words"
+    )
+
+
 def mention_problem(text: str, user_login: str) -> str | None:
     """A mention of the User outside code, as a refusal; else None. GitHub notifies nobody from code."""
     shown = _INLINE_CODE.sub(" ", _FENCED.sub("\n", text))
@@ -193,6 +214,20 @@ def _quoted_time(match: re.Match[str]) -> str:
         return local_time(datetime.fromisoformat(match.group(0)))
     except ValueError, OverflowError:
         return "(a time)"
+
+
+def _described(title: str, description: str) -> list[str]:
+    """The lines that give the drawing a title and a description, for a reader who does not see it."""
+    return [f"    accTitle: {title}", f"    accDescr: {description}"]
+
+
+def _numbered(steps: Sequence[str], current_step: int | None = None) -> str:
+    """The steps as plain sentences on one line: a description does not decode what `_mermaid_label` writes."""
+    plain = (" ".join(_NOT_IN_DESCRIPTION.sub(" ", step).split()).rstrip(" .") for step in steps)
+    return " ".join(
+        f"Step {number} is {step}{f' {YOU_ARE_HERE}' if number == current_step else ''}."
+        for number, step in enumerate(plain, start=1)
+    )
 
 
 def _mermaid_label(text: str) -> str:

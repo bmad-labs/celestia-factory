@@ -34,7 +34,7 @@ git -C "$FACTORY_HOME/work" worktree add -q -B story/3-4-setup \
   "$FACTORY_HOME/work/lab-1/story-3-4" origin/staging
 python3 "$RUN_DIR/write-session.py" lab-1-dev dev "Lab 1 Dev" >/dev/null
 celestia pr open <<'JSON' > "$RUN_DIR/evidence/tc-3403-setup-pr.json"
-{"request_id": "lab-1-dev:pr:3-4", "kind": "setup", "branch": "story/3-4-setup", "title": "3-4: set the app start command", "summary": "The app starts with one command, so the App Validator can use it.", "body": "## Built\nCI, the PR template and the start command.", "story_id": "3-4"}
+{"request_id": "lab-1-dev:pr:3-4", "kind": "setup", "branch": "story/3-4-setup", "title": "3-4: set the app start command", "summary": "The app starts with one command, so the App Validator can use it.", "body": "## Built\nCI, the PR template and the start command.", "story_id": "3-4", "explanation": {"headline": "The app starts with one command.", "before": ["Read the notes", "Run three commands"], "after": ["NEW: run one command"], "changes": [{"what": "One start command", "why": "The App Validator can start the app"}]}}
 JSON
 cat "$RUN_DIR/evidence/tc-3403-setup-pr.json"
 grep '"story/3-4-setup"' "$UAT_GH_LOG" > "$RUN_DIR/evidence/tc-3403-setup-calls.jsonl"
@@ -55,7 +55,7 @@ cat "$RUN_DIR/evidence/tc-3403-setup-calls.jsonl"
 python3 "$RUN_DIR/write-session.py" lab-1-dev dev "Lab 1 Dev" >/dev/null
 grep -c '"pr", "create"' "$UAT_GH_LOG" > "$RUN_DIR/evidence/tc-3403-creates-before.txt"
 celestia pr open <<'JSON' > "$RUN_DIR/evidence/tc-3403-no-story.json"
-{"request_id": "lab-1-dev:pr:3-4-no-story", "kind": "setup", "branch": "story/3-4-setup", "title": "3-4: set the app start command", "summary": "The app starts with one command.", "body": "## Built\nCI."}
+{"request_id": "lab-1-dev:pr:3-4-no-story", "kind": "setup", "branch": "story/3-4-setup", "title": "3-4: set the app start command", "summary": "The app starts with one command.", "body": "## Built\nCI.", "explanation": {"headline": "The app starts with one command.", "before": ["Read the notes", "Run three commands"], "after": ["NEW: run one command"], "changes": [{"what": "One start command", "why": "The App Validator can start the app"}]}}
 JSON
 echo "exit=$?" >> "$RUN_DIR/evidence/tc-3403-no-story.json"
 cat "$RUN_DIR/evidence/tc-3403-no-story.json"

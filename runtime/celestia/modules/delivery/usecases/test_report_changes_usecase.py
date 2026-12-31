@@ -133,7 +133,7 @@ def test_should_add_a_row_to_the_same_issue_when_the_day_has_a_second_merge():
     assert "| change 142 | reason 142 | #142 |" in world.github.bodies[143]
 
 
-def test_should_show_a_row_and_a_closed_block_per_change_when_two_blueprint_changes_merge_in_a_day():
+def test_should_show_a_row_and_an_open_block_per_change_when_two_blueprint_changes_merge_in_a_day():
     # Arrange
     world = World()
     world.merge(141, review=FITS)
@@ -149,7 +149,7 @@ def test_should_show_a_row_and_a_closed_block_per_change_when_two_blueprint_chan
     assert [line for line in body.splitlines() if line.startswith("| change")] == [
         f"| change {pr} | reason {pr} | #{pr} |" for pr in (141, 142, 143)
     ]
-    assert body.count("<details>") == body.count("</details>") == body.count("```mermaid") == 2
+    assert body.count("<details open>") == body.count("</details>") == body.count("```mermaid") == 2
     assert "<summary>#141: summary and picture</summary>\n\n**This change fits" in body
     assert "conflicts with your direction:** One sign-in page." in body
 
@@ -166,7 +166,7 @@ def test_should_name_the_pr_and_stay_under_the_limit_when_the_pictures_do_not_fi
 
     # Assert
     [body] = world.github.bodies.values()
-    shown = body.count("<details>")
+    shown = body.count("<details open>")
     assert len(body) < 65_536
     assert 0 < shown < 30
     assert f"holds its own: #{141 + shown}" in body

@@ -98,8 +98,8 @@ When the build ends `in-review`, your work reaches the User as one Story PR on `
 1. Push your branch: `celestia push` with `branch` set to `story/<id>-<slug>` (`setup/<slug>` for a
    `kind: setup` Story).
 2. Open the PR: `celestia pr open` with `kind: story` (`kind: setup` for a setup Story), the Story id, a
-   `title` that starts with that id, a plain `summary` the User reads in 30 seconds, and a `body` with two
-   sections: `## Built` says what the Story changed, `## Decided` says what you chose and why.
+   `title` that starts with that id, a plain `summary` the User reads in 30 seconds, an `explanation`, and a
+   `body` with two sections: `## Built` says what the Story changed, `## Decided` says what you chose and why.
 3. For a `kind: setup` Story, leave the spec's `in-review` flip **uncommitted**: the runner reads the status
    from the worktree, and the PR carries product files only, never a Ticket Tree file (AD-23).
 4. Commit no run evidence. The runner moves `bmad-build-auto-result-*.md` and the saved patches to
@@ -109,6 +109,26 @@ When the build ends `in-review`, your work reaches the User as one Story PR on `
 When a Story was sent back, the runner writes no second `in-review` for the commit it already reported. For a
 `kind: setup` Story, push the new commit first and set the spec to `in-review` after that. When nothing needs
 a change, say why in an empty commit (`git commit --allow-empty`) and push it.
+
+The runner puts your `summary` at the top of the PR and draws the `explanation` below it, above your `body`. The runner
+also writes the "Your turn" line, so leave that out of the `summary`. A Story PR always has the picture, also for a
+small change. Write the `explanation` for a person who knows only the product, with no file name, no function name and
+no code:
+
+- `headline`: one sentence that says what is different for the person who uses the product. The PR does not show it, so
+  say the same in the `summary`.
+- `before` and `after`: 1 to 5 short steps each, 3 to 8 together. The runner draws the picture. Start a step that is
+  new with the word `NEW`.
+- `changes`: up to 6, each change (`what`) with its reason (`why`), the most important first.
+- `watch_out`: what no test proved, or what can go wrong. Leave it out when there is nothing.
+
+An example:
+
+    celestia pr open <<'JSON'
+    {"request_id": "lab-1-dev:pr:1-2", "kind": "story", "branch": "story/1-2-login-lockout", "story_id": "1-2", "title": "1-2: open a locked account after 15 minutes", "summary": "A locked account now opens again by itself after 15 minutes. Before, only support could open it.", "explanation": {"headline": "A person who types a wrong password five times can sign in again after 15 minutes.", "before": ["5 wrong passwords", "The account is locked", "Support opens it"], "after": ["5 wrong passwords", "The account is locked", "NEW: it opens after 15 minutes"], "changes": [{"what": "The lock ends after 15 minutes", "why": "Customers do not wait for support"}], "watch_out": "Tested with a simulated clock only."}, "body": "## Built\nThe lock has an end time, and the sign-in page shows it.\n\n## Decided\nThe 15 minutes, because the plan gave no number."}
+    JSON
+
+A `story` or `setup` PR without an `explanation` is `CF101`. No other kind takes one.
 
 A `blocked` build opens no PR: the Delivery Manager reads the result and sends the Story back to you.
 
@@ -175,28 +195,34 @@ write "I cannot help" as an `answer`, because an answer closes the request.
 The User knows their product. They do not know the Factory, its words or its files, and they have not read
 the code. When you write to the User, in an Escalation, an issue, a comment or a PR:
 
-1. Start from zero. First say what the Factory was doing and why, then the problem, then what you need.
-2. Use plain words and short sentences. Explain each Factory word where it first appears: "parked (stopped,
-   with everything kept)", "`staging` (the shared branch where you can try finished work)".
+1. Put the point first: the result, or the question with its replies. Then say what the User must do, or "nothing".
+   The reasons and the background come after that. A person who reads only the first lines must know the point.
+2. Start from zero. The User does not know what the Factory was doing or why, so the background says it. Use plain
+   words and short sentences. Explain each Factory word where it first appears: "parked (stopped, with everything
+   kept)", "`staging` (the shared branch where you can try finished work)".
 3. Name a thing by what it is, never by an id: the Story's title, an Agent's name and job, "the last push".
    Put a record id, a SHA, a UTC time or an Agent id only in a `<details>` block named `Technical details`.
    The runner refuses a text that shows a record id anywhere else, with `CF101`.
 4. The User is a developer: technical words are fine, and they understand code. But they have not read this code.
    Say what happens before the change and after it, then give a small table: each change and its reason. Put code lines in the `Technical details` block, quoted. Never give a file and a line alone.
-5. Draw a small Mermaid picture when you explain steps, a change or a choice. In an Escalation, give `steps` and the
-   runner draws it.
+5. Draw one small Mermaid picture when you explain steps, a change or a choice: 3 to 8 boxes. For one simple fact,
+   write one sentence and draw nothing. Mark what is new with a word in its box, such as "NEW", because a colour
+   alone does not reach every reader. Say the point of the picture in one sentence above it. Never put it in a
+   closed `<details>` block. In an Escalation, give `steps` and the runner draws it.
 6. For a choice, number the replies, say what happens after each one, and say which one you recommend and why.
 7. Keep it short. The User must understand it in 30 seconds.
 
 A good example, for a shop:
 
-> The Factory builds the sign-in page of your shop. After 5 wrong passwords the page locks the account. The
-> plan does not say how a locked account opens again, so the work stopped.
+> **How does a locked account in your shop open again?** Answer with a number:
 >
 > 1. It opens again after 15 minutes (recommended). The customer waits and needs no help.
 > 2. Only you can open it. Each locked customer must write to you.
 >
 > We recommend reply 1, because it gives you no extra work.
+>
+> The Factory builds the sign-in page of your shop. After 5 wrong passwords the page locks the account. The
+> plan does not say how a locked account opens again, so the work stopped.
 
 A status update is not a message to the User. Put it in your Diary, a Channel or the Handover Note. Ask
 the User only for a decision or a rescue.

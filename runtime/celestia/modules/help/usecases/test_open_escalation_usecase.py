@@ -71,7 +71,7 @@ def test_should_open_one_issue_for_the_user_when_the_dm_asks(tmp_path):
     assert issue.title == PARAMS["question"]
     assert issue.labels == ("factory:escalation",)
     assert issue.assignee == "phanes"
-    assert issue.body.startswith("**[Nahida · Delivery Manager]**\n\n**What the Factory was doing**")
+    assert issue.body.startswith("**[Nahida · Delivery Manager]**\n\n**The question**\n\n")
     assert "<!-- factory-agent=delivery-manager; key=escalation:delivery-manager:" in issue.body
     assert result.to_data() == {
         "escalation_id": escalations_from(records.records(ESCALATION_LOG))[0].id,

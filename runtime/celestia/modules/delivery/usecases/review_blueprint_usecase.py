@@ -20,10 +20,12 @@ from celestia.shared.domain.rules.blueprint_review import (
     changes_blueprint,
     review_at,
     review_key,
+    review_key_prefix,
     review_path,
 )
 from celestia.shared.domain.rules.github_writes import agent_marker, body_for, display_name_of
 from celestia.shared.domain.rules.protected_path import BLUEPRINT_BRANCH
+from celestia.shared.domain.rules.user_message import technical_details
 from celestia.shared.domain.types.github_objects import PullRequestState
 from celestia.shared.domain.types.product_layout import ProductLayout
 from celestia.utils.error_codes import ErrorCode
@@ -36,10 +38,11 @@ _BOT_SUFFIX = "[bot]"
 
 
 class ReviewBlueprintUseCase:
-    """`agent.blueprint.review`: one review per PR and head SHA (AD-16, D34).
+    """`agent.blueprint.review`: one review per PR and head SHA, and one comment per PR (AD-16, D34).
 
-    The record comes before the comment, because the grade and the merge read the record. A cut between the
-    two is repaired by the same call: it writes nothing twice and posts the comment that is missing.
+    A review of a new head replaces the words of the comment. The record comes before the comment, because
+    the grade and the merge read the record. A cut between the two is repaired by the same call: it writes
+    nothing twice and shows the review that is missing.
     """
 
     def __init__(
@@ -121,16 +124,23 @@ class ReviewBlueprintUseCase:
             )
 
     def _comment(self, request: ReviewBlueprintRequest, review: BlueprintReview) -> str:
-        """The link of the one PR comment of this review, posted now unless the Factory posted it before."""
+        """The link of the one Blueprint review comment of this PR, which shows `review` after this call."""
         key = review_key(request.pr, request.sha)
         marker = agent_marker(request.agent_id, key)
         # `gh` names the App without the ending that the REST API adds.
-        ours = self._github.bot_login().removesuffix(_BOT_SUFFIX)
-        for comment in self._github.pull_comments(request.pr):
-            if comment.author.removesuffix(_BOT_SUFFIX) == ours and marker in comment.body:
-                return comment.url
+        bot = self._github.bot_login().removesuffix(_BOT_SUFFIX)
+        reviews = [
+            comment
+            for comment in self._github.pull_comments(request.pr)
+            if comment.author.removesuffix(_BOT_SUFFIX) == bot and _is_review(comment.body, request.pr)
+        ]
+        if reviews and marker in _last_line(reviews[-1].body):
+            return reviews[-1].url
         display = display_name_of(request.agent_id, self._sessions.sessions())
-        body = body_for(review.text, display, request.role, request.agent_id, key)
+        text = f"{review.text}\n\n{technical_details({'Reviewed commit': request.sha[:SHORT_SHA]})}"
+        body = body_for(text, display, request.role, request.agent_id, key)
+        if reviews:
+            return self._github.edit_comment(reviews[-1].id, body).url
         return self._github.comment(request.pr, body).url
 
     def _label(self, pr: int, grade: str) -> None:
@@ -139,3 +149,12 @@ class ReviewBlueprintUseCase:
             self._github.set_grade_label(pr, grade)
         except FactoryError as error:
             logger.warning("PR %d did not get its grade label: %s", pr, error.message)
+
+
+def _is_review(body: str, pr: int) -> bool:
+    """True when the comment ends with the marker of a review of this PR; one that only quotes it does not."""
+    return f"; key={review_key_prefix(pr)}" in _last_line(body)
+
+
+def _last_line(body: str) -> str:
+    return body.rstrip().rpartition("\n")[2]

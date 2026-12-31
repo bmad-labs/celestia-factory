@@ -1578,6 +1578,7 @@ def test_should_keep_the_explanation_in_the_file_when_a_story_pr_is_approved(tmp
         (None, "has not read this code"),
         ({**EXPLANATION, "headline": "See @phanes"}, "mentions the User"),
         ({**EXPLANATION, "before": ["``` starts"], "watch_out": "See @phanes"}, "mentions the User"),
+        ({**EXPLANATION, "watch_out": "```@phanes"}, "mentions the User"),
     ],
 )
 def test_should_refuse_the_approval_when_the_user_cannot_use_its_explanation(tmp_path, explanation, named):

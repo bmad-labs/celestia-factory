@@ -4,7 +4,7 @@ Proves `.ai-aftifacts/implementation-artifacts/spec-clear-user-messages.md` on o
 has the shared layout and renders on GitHub, a text with a record id or without a required field opens no
 issue, and the runner's question about a late Agent uses names, jobs and the message itself.
 
-**Status**: **NOT RUN** — the VM run is pending.
+**Status**: PASS 2026-12-31 for the body of scenario 1 and for scenario 2, on the `gh` stand-in (VM, run `tests/uat/run/2026-12-31-03/`). **NOT RUN**: the page on GitHub, because the browser of the guest has no GitHub sign-in, and scenario 3.
 
 **Host / environment**: the VM `factory-lab`, its scratch product `/Users/admin/uat/celestia-factory-test`
 (its GitHub origin is the scratch repo, never the User's product repo), its Factory home and the `celestia`
@@ -47,7 +47,7 @@ mkdir -p "$RUN_DIR/evidence"
 **Given** the example call in `## Ask the User` of the Delivery Manager's skill  
 **When** the operator asks the Delivery Manager to run that call, with the `request_id` `delivery-manager:escalation:um-01`  
 **Then** `escalations.jsonl` holds one `escalation.opened` with `work`, `steps`, `current_step`, `option_effects` and `recommended_option`  
-**And** the issue body has these parts in this order: work, problem, picture, question, reply table, reason, default, `Technical details`  
+**And** the issue body has these parts in this order: question, reply table, reason, default, picture, work, problem, `Technical details`  
 **And** the page on GitHub draws the picture with the third step marked, draws the table, and shows `Technical details` closed  
 **And** the deadline in the visible part is in the time zone of the guest  
 

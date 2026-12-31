@@ -20,7 +20,7 @@ Variant 1:
 | --- | --- | --- | --- |
 | `request_id` | string (requestId) | Yes | Idempotency key you choose, unique per call. Retry with the same key after a cut call |
 | `escalation_kind` | string | Yes | Why the User is asked. Values: `decision`, `rescue`, `silver-review` |
-| `work` | string (text) | Yes | What the Factory was doing, from zero, in plain words. The User reads it first |
+| `work` | string (text) | Yes | What the Factory was doing, from zero, in plain words. It stands below the question |
 | `question` | string | Yes | One plain question; on an issue it is also the title |
 | `context` | string (text) | Yes | The problem in words that need no source code; quoted code goes in `details` (FR-20) |
 | `steps` | array of string | Yes | Short plain step labels in order. The runner draws the picture from them; send no Mermaid text |

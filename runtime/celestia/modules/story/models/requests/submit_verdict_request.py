@@ -2,7 +2,11 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from celestia.modules.github_writes.models.requests.agent_call import bound_caller, user_text
+from celestia.modules.github_writes.models.requests.agent_call import (
+    bound_caller,
+    change_explanation,
+    user_text,
+)
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.review_verdict import APPROVE, SEND_BACK, Finding
 from celestia.shared.domain.rules.user_message import raw_id_problem
@@ -90,11 +94,7 @@ def _explanation(value: Any) -> ChangeExplanation | None:
     """What the PR changes, for the User; the runner checked its shape against the contract of the call."""
     if value is None:
         return None
-    explanation = ChangeExplanation.from_document(value)
-    problem = next(filter(None, map(raw_id_problem, explanation.texts())), None)
-    if problem is not None:
-        raise FactoryError(ErrorCode.INPUT_INVALID, f"explanation: {problem}")
-    return explanation
+    return change_explanation(value)
 
 
 def _findings(value: Any) -> tuple[Finding, ...]:

@@ -253,9 +253,9 @@ each open PR you want to hand over.
 The Operations Director compares each Blueprint change with your intent and your decisions. You read the result in two
 places, each time with a short summary and a picture:
 
-- on the PR, before the merge: one comment of the Operations Director;
-- in the issue `Blueprint Changed — <date>`, after the merge: one row per change, and below the table one closed block per
-  change. Click the block to open it. When the merged version has no such check, the row shows the title of the PR and
+- on the PR, before the merge: one comment of the Operations Director, which always shows the last check;
+- in the issue `Blueprint Changed — <date>`, after the merge: one row per change, and below the table one open block per
+  change. Click the title of a block to close it. When the merged version has no such check, the row shows the title of the PR and
   says so, and there is no block.
 
 A Story PR can change a design file too. You find its picture on the PR only, not in that issue.

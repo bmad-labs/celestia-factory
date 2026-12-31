@@ -2,13 +2,18 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from celestia.modules.github_writes.models.requests.agent_call import bound_caller, user_text
+from celestia.modules.github_writes.models.requests.agent_call import (
+    bound_caller,
+    change_explanation,
+    user_text,
+)
 from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.types.caller import Caller
+from celestia.shared.domain.types.change_explanation import ChangeExplanation
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
-# The PR kinds whose PR names its Factory Story (AD-23).
+# The PR kinds whose PR names its Factory Story (AD-23) and shows a picture of its change.
 STORY_ID_KINDS = frozenset({"story", "setup"})
 # A GitHub login: letters, digits, hyphens and underscores, at most 39 characters, starting with a letter
 # or digit. An Enterprise Managed User login is `<handle>_<shortcode>`, so the underscore is a real login.
@@ -35,6 +40,7 @@ class OpenPullRequestRequest:
     story_id: str | None = None
     draft: bool = False
     assignee: str | None = None
+    explanation: ChangeExplanation | None = None
 
     @classmethod
     def from_params(cls, params: dict[str, Any], caller: Caller) -> OpenPullRequestRequest:
@@ -66,6 +72,7 @@ class OpenPullRequestRequest:
             story_id=story_id,
             draft=draft,
             assignee=_assignee(assignee),
+            explanation=_explanation(params.get("explanation"), kind),
         )
 
 
@@ -76,6 +83,24 @@ def _draft(value: object) -> bool:
     if not isinstance(value, bool):
         raise FactoryError(ErrorCode.INPUT_INVALID, "draft: a boolean true or false; the PR is a draft")
     return value
+
+
+def _explanation(value: Any, kind: str) -> ChangeExplanation | None:
+    """What a Story or a Setup PR changes; the runner checked its shape against the contract of the call."""
+    if kind not in STORY_ID_KINDS:
+        if value is not None:
+            raise FactoryError(
+                ErrorCode.INPUT_INVALID,
+                f"explanation: only a `story` or `setup` PR carries it; leave it out of a `{kind}` PR",
+            )
+        return None
+    if value is None:
+        raise FactoryError(
+            ErrorCode.INPUT_INVALID,
+            f"explanation: a `{kind}` PR shows the User what it changes; say it with `headline`, `before`, "
+            "`after` and `changes`",
+        )
+    return change_explanation(value)
 
 
 def _assignee(value: object) -> str | None:

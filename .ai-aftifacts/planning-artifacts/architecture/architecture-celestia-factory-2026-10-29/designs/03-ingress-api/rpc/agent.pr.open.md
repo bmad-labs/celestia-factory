@@ -25,10 +25,11 @@
 | `story_id` | string (storyId) | No | Factory Story id. Required for `story` and `setup`; the runner writes a Setup Story's `done` on the `main` → `staging` sync |
 | `draft` | boolean | No | Open the PR as a draft (RD-6): the PO's Plan PR with the split question, assigned to the User |
 | `assignee` | string | No | GitHub login to assign the PR to (RD-6): the User's `user_github_login` for a Plan PR's split question; the runner leaves it out on any PR that is not a draft Plan PR |
+| `explanation` | object (changeExplanation) | No | What the PR changes, in plain words with no file name and no code. Required for `story` and `setup`, and refused `CF101` for another kind. The runner draws the picture and the table from it, above your `body`. The PR does not show `headline`, so say it in `summary` too |
 
 Conditional rules:
 
-- When `kind` is `story` or `setup`: `story_id` required.
+- When `kind` is `story` or `setup`: `story_id`, `explanation` required.
 
 ## Result
 
@@ -47,7 +48,7 @@ In the order the handler checks them.
 | Status | Code | Name | When |
 | --- | --- | --- | --- |
 | refused | CF207 | `SESSION_NOT_FACTORY` | The caller is not inside a session the runner started |
-| invalid | CF101 | `INPUT_INVALID` | Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User; a second open Plan PR of a work unit, or a second open Blueprint Change PR of your Role and grade; or a `plan/`, `blueprint/` or `proposal/` branch whose PR already merged (D34) |
+| invalid | CF101 | `INPUT_INVALID` | Input does not match the schema, `explanation` is missing for `story` or `setup` or given for another kind, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User; a second open Plan PR of a work unit, or a second open Blueprint Change PR of your Role and grade; or a `plan/`, `blueprint/` or `proposal/` branch whose PR already merged (D34) |
 | invalid | CF104 | `REQUEST_ID_REUSED` | Request id reused with other input |
 | refused | CF201 | `ROLE_NOT_ALLOWED` | Your Role cannot open this PR kind (AD-23) |
 | refused | CF206 | `BRANCH_NOT_OWN` | Not your branch |
@@ -63,14 +64,14 @@ In the order the handler checks them.
 
 ```sh
 celestia pr open <<'JSON'
-{"request_id": "lab-1-dev:pr:1-2", "kind": "story", "branch": "story/1-2-login-lockout", "title": "1-2: lock the account after 5 failed logins", "summary": "Login now locks after 5 failed tries and shows when it unlocks.", "body": "## Built\n...\n## Decided\n...", "story_id": "1-2"}
+{"request_id": "lab-1-dev:pr:1-2", "kind": "story", "branch": "story/1-2-login-lockout", "title": "1-2: lock the account after 5 failed logins", "summary": "Login now locks after 5 failed tries and shows when it unlocks.", "body": "## Built\n...\n## Decided\n...", "story_id": "1-2", "explanation": {"headline": "A person who types a wrong password five times waits 15 minutes.", "before": ["5 wrong passwords", "The person tries again at once"], "after": ["5 wrong passwords", "NEW: the account is locked for 15 minutes"], "changes": [{"what": "The account locks after 5 wrong passwords", "why": "Nobody can guess a password with many tries"}]}}
 JSON
 ```
 
 **On the socket**
 
 ```json
-{"jsonrpc": "2.0", "id": 7, "method": "agent.pr.open", "params": {"request_id": "lab-1-dev:pr:1-2", "kind": "story", "branch": "story/1-2-login-lockout", "title": "1-2: lock the account after 5 failed logins", "summary": "Login now locks after 5 failed tries and shows when it unlocks.", "body": "## Built\n...\n## Decided\n...", "story_id": "1-2"}}
+{"jsonrpc": "2.0", "id": 7, "method": "agent.pr.open", "params": {"request_id": "lab-1-dev:pr:1-2", "kind": "story", "branch": "story/1-2-login-lockout", "title": "1-2: lock the account after 5 failed logins", "summary": "Login now locks after 5 failed tries and shows when it unlocks.", "body": "## Built\n...\n## Decided\n...", "story_id": "1-2", "explanation": {"headline": "A person who types a wrong password five times waits 15 minutes.", "before": ["5 wrong passwords", "The person tries again at once"], "after": ["5 wrong passwords", "NEW: the account is locked for 15 minutes"], "changes": [{"what": "The account locks after 5 wrong passwords", "why": "Nobody can guess a password with many tries"}]}}}
 ```
 
 **Result** (stdout, and the JSON-RPC `result`)

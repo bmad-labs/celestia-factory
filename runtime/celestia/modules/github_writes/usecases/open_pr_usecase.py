@@ -3,7 +3,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 
 from celestia.modules.github_writes.models.presenters.pull_request_presenter import PullRequestPresenter
-from celestia.modules.github_writes.models.requests.agent_call import refuse_mention
+from celestia.modules.github_writes.models.requests.agent_call import refuse_mention, refuse_mention_in_change
 from celestia.modules.github_writes.models.requests.open_pull_request_request import (
     OpenPullRequestRequest,
 )
@@ -41,7 +41,9 @@ from celestia.shared.domain.rules.setup_worktree import (
     load_worktrees,
     recorded_setup_branch,
 )
+from celestia.shared.domain.rules.silver_review import drawn_change
 from celestia.shared.domain.rules.story_spec import QUICK_FLOW
+from celestia.shared.domain.rules.user_message import closed_fence
 from celestia.shared.domain.types.github_objects import NewPullRequest, OpenPull, PullRequest
 from celestia.shared.domain.types.main_branch import MainBranch
 from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
@@ -50,6 +52,10 @@ from celestia.utils.factory_error import FactoryError
 
 PLAN = "plan"
 PROPOSAL = "proposal"
+# Words that stay true for the life of the PR: nothing edits its body after it opens.
+YOUR_TURN = "**Your turn:** only when the Factory asks you in a comment here."
+# Only the User merges a Setup PR.
+YOUR_TURN_SETUP = "**Your turn:** when the Factory asks you here, answer it, and then press **Merge**."
 # Where the product repo keeps BMAD's spec skill, so the read-back states the fact the head tree holds.
 BMAD_SKILL = ".claude/skills/bmad-spec/SKILL.md"
 
@@ -70,7 +76,8 @@ class OpenPrUseCase:
     User approves: a unit `path` the Plan row cannot carry, or the pushed head does not hold, answers
     `CF101` before the lookup, so a retry corrects the plan instead of opening a head that moves (FR-42). A
     Story PR names its Factory Story id first in the title and links the Story's issue, which the board
-    cache is the only source of (D6). A Proposal PR is checked before GitHub: its body must carry the parts
+    cache is the only source of (D6). A Story and a Setup PR show the picture and the table of the change
+    above the Agent's body. A Proposal PR is checked before GitHub: its body must carry the parts
     FR-25 asks for, and a change to what a Story costs must carry the cost section.
     """
 
@@ -104,16 +111,15 @@ class OpenPrUseCase:
             raise FactoryError(
                 ErrorCode.ROLE_NOT_ALLOWED, f"Your Role cannot open a {request.kind} PR (AD-23)"
             )
-        refuse_mention(
-            self._config.load().factory.user_github_login,
-            title=request.title,
-            summary=request.summary,
-            body=request.body,
-        )
+        login = self._config.load().factory.user_github_login
+        refuse_mention(login, title=request.title, summary=request.summary, body=request.body)
+        if request.explanation is not None:
+            refuse_mention_in_change(login, request.explanation)
         worktree = own_worktree_for_branch(
             self._git, self._work, request.agent_id, request.role, request.branch, self._snapshots
         )
-        base = pr_base(self._kind(request.kind, worktree), self._main_branch)
+        kind = self._kind(request.kind, worktree)
+        base = pr_base(kind, self._main_branch)
         key = outside_action_key("pr", request.story_id or request.branch, request.request_id)
         existing = self._github.find_pr(request.branch)
         # Before any read of `origin/<branch>`: GitHub can delete it at the merge.
@@ -147,7 +153,7 @@ class OpenPrUseCase:
             self._refuse_second_blueprint_pr(worktree, base, request)
         display_name = display_name_of(request.agent_id, self._sessions.sessions())
         body = body_for(
-            self._text(request, spec_paths, bmad_installed),
+            self._text(request, kind, spec_paths, bmad_installed),
             display_name,
             request.role,
             request.agent_id,
@@ -382,11 +388,18 @@ class OpenPrUseCase:
             return request.title
         return f"{request.story_id}: {request.title}"
 
-    def _text(self, request: OpenPullRequestRequest, spec_paths: Sequence[str], bmad_installed: bool) -> str:
-        """The Agent's own words, the Plan read-back around them, then the Story's issue link."""
+    def _text(
+        self, request: OpenPullRequestRequest, kind: str, spec_paths: Sequence[str], bmad_installed: bool
+    ) -> str:
+        """The Agent's own words with the Plan read-back or the drawn change, then the Story's issue link."""
         if request.kind == PLAN:
             areas = self._config.load().factory.always_review
             text = read_back(request.summary, request.body, areas, spec_paths, bmad_installed)
+        elif request.explanation is not None:
+            turn = YOUR_TURN_SETUP if kind == SETUP else YOUR_TURN
+            text = "\n\n".join(
+                (closed_fence(request.summary), turn, drawn_change(request.explanation), request.body)
+            )
         else:
             text = f"{request.summary}\n\n{request.body}"
         issue = self._issue(request)

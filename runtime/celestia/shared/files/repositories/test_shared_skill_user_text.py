@@ -30,7 +30,9 @@ def test_should_give_one_identical_writing_rule_when_the_seven_skills_are_compar
     # Assert
     assert len(paths) == 7
     [rule] = sections
-    assert "Start from zero." in rule
+    assert rule.index("Put the point first") < rule.index("Start from zero.")
+    assert "3 to 8 boxes" in rule
+    assert "Mark what is new with a word" in rule
     assert "Explain each Factory word where it first appears" in rule
     assert "Technical details" in rule
     assert raw_id_problem(rule) is None
