@@ -1,0 +1,31 @@
+Blueprint Changed — 2026-12-30 | assignee octocat | #71 True | #72 True
+These changes to the Factory or to the Blueprint merged on this day. The Factory merges some of them without you, so please read this list.
+
+| What changed | Why | Pull request |
+| --- | --- | --- |
+| The PO wrote long questions. Now it writes one short question. | You read faster. | #71 |
+| The PO wrote long questions. Now it writes one short question. | You read faster. | #72 |
+
+<details>
+<summary>#72: summary and picture</summary>
+
+**This change fits your direction.**
+
+**Before:** The Blueprint did not say it.
+
+**Now:** The Blueprint says it.
+
+**Why:** You asked for it.
+
+```mermaid
+flowchart LR
+    A --> B
+```
+
+</details>
+
+**To undo a change**, write a comment here, for example `undo #71`. The Operations Director reads it and takes the change back.
+
+**When all is good**, close this issue. The Factory reads comments here for 7 days.
+
+<!-- factory-agent=runner; key=change-issue:71:2026-12-30 -->

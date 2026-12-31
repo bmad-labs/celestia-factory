@@ -114,6 +114,7 @@ def _finding(entry: Any, number: int) -> Finding:
         text=_said(entry.get("text"), number),
         path=path,
         line=line,
+        breaking=_breaking(entry.get("breaking", False), number),
     )
 
 
@@ -136,6 +137,12 @@ def _severity(value: Any, number: int) -> str:
             ErrorCode.INPUT_INVALID,
             f"severity: finding {number} names no severity of {', '.join(SEVERITIES)}",
         )
+    return value
+
+
+def _breaking(value: Any, number: int) -> bool:
+    if not isinstance(value, bool):
+        raise FactoryError(ErrorCode.INPUT_INVALID, f"breaking: finding {number} says neither true nor false")
     return value
 
 

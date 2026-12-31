@@ -1,5 +1,5 @@
 // .factory/change-issues.json — one file. The open "Blueprint Changed" issues and their rows (D32).
-// Writer: runner (MergeProposalUseCase adds a row; ReportChangesUseCase moves the rest). A closed issue leaves the list.
+// Writer: runner (MergeProposalUseCase adds a row; WatchGitHubUseCase adds one for a Blueprint Change PR that the User merged; ReportChangesUseCase moves the rest). A closed issue leaves the list.
 {
   "issues": [
     {
@@ -8,7 +8,17 @@
       "seen_until": "2026-12-24T09:12:00Z",       // the last User comment read
       "posted": 1,                                // how many rows the issue body holds; fewer than the rows means one more edit
       "changes": [
-        { "pr": 141, "change": "A Dev Agent that restarts keeps its own name. Before, it took the name of its Lab.", "reason": "You saw two Agents with the same name.", "merged_at": "2026-12-24T09:10:00Z" }
+        { "pr": 141, "change": "A Dev Agent that restarts keeps its own name. Before, it took the name of its Lab.", "reason": "You saw two Agents with the same name.", "merged_at": "2026-12-24T09:10:00Z" },
+        {
+          "pr": 81, "change": "A locked account opens again after 15 minutes.", "reason": "The PRD asks for a lock that ends without help.", "merged_at": "2026-12-24T09:20:00Z",
+          "review": {                             // the Blueprint review at the merged head; absent for a Proposal, and when no review exists
+            "result": "fits",                     // fits | conflicts; conflicts also has "conflicts_with"
+            "before": "The design did not say when a locked account opens again.",
+            "after": "A locked account opens again after 15 minutes.",
+            "why": "The PRD asks for a lock that ends without help.",
+            "diagram": "flowchart LR\n    A[\"5 wrong passwords\"] --> B[\"Locked\"]\n    B --> C[\"Opens after 15 minutes\"]"
+          }
+        }
       ]
     }
   ]

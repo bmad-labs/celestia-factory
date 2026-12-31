@@ -375,6 +375,28 @@ def test_should_answer_cf611_and_name_the_command_when_no_handler_serves_a_contr
     assert "agent.request" in result["message"]
 
 
+def test_should_name_changes_when_a_merge_proposal_sends_one_change_and_reason():
+    # Arrange
+    params = {
+        "request_id": "od:request:0001",
+        "action": "merge-proposal",
+        "pr": 141,
+        "sha": "a" * 40,
+        "change": "New.",
+        "reason": "Asked.",
+    }
+    call = json.dumps({"jsonrpc": "2.0", "id": 3, "method": "agent.request", "params": params}) + "\n"
+
+    # Act
+    with serving(lambda chain: OD, methods=METHODS | {"agent.request": _never}):
+        replies = _send_raw(call.encode())
+
+    # Assert
+    result = replies[0]["result"]
+    assert result["code"] == "CF101"
+    assert "'changes' is a required property" in result["message"]
+
+
 def test_should_answer_cf611_when_no_handler_serves_a_contract_method_outside_the_agent_prefix():
     # Arrange
     call = b'{"jsonrpc": "2.0", "id": 3, "method": "hook.stop"}\n'

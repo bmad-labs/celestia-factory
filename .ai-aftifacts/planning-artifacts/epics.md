@@ -158,7 +158,7 @@ From the architecture spine (AD-1 … AD-24) and the design package. Only MVP ru
 **Branches, clones and Ticket Tree (AD-4, AD-6, AD-7, AD-8, AD-19, AD-20, AD-23)**
 
 - `.factory/` lives once, on branch `factory/state`, in the gate clone `~/.celestia/<repo>/gate/state/`; never merges into `staging` or `main`.
-- Factory Wiki publish: runner copies `.factory/wiki/` to `factory_wiki_path` (default `docs/wiki/`) on `staging` by a Wiki publish PR, daily before the Operations Director run and after each merged Retro PR, only when changed.
+- Factory Wiki publish: runner copies `.factory/wiki/` to `factory_wiki_path` (default `docs/wiki/`) on `staging` by a Wiki publish PR, daily before the Operations Director run, only when changed.
 - Clones: User checkout never used. Gate clone (runner only). Work clone with `staging/` (read-only), `lab-<n>/story-<id>/`, `lab-<n>/validator/`, and one worktree per shared Role. `worktrees.json` lists every worktree; shared Agents read Lab worktrees via `Read(//<home>/.celestia/<repo>/work/lab-*/**)`.
 - Branches: `main`, `staging`, `factory/state`, `story/<id>-<slug>`, `plan/<slug>`, `retro/<slug>`, `blueprint/<slug>`, `proposal/<slug>`, `wiki/<date>`. Runner merges `main` into `staging` at start and after any merged Blueprint Change PR or Proposal.
 - Ticket Tree on `staging`, both BMAD flows; Factory index `implementation-artifacts/factory-plan.yaml` (work units with flow and reason, `approved_by`; Stories in global order with `depends_on`, `touches`, `blueprint_refs {doc, anchor, sha256}`, `kind`).
@@ -316,7 +316,13 @@ FR-25, FR-26, NFR-2, AD-9, AD-16, AD-21, AD-23: Epic 9, Story 9.30 - the Operati
 
 ## Epic List
 
-### Epic 1: Start, watch and control the Factory
+#### Epic 11: The User sets how much they approve
+
+Each PR that changes the Blueprint gets a grade, and the User sets for Bronze, Silver and Gold who merges it. The Operations Director checks each Blueprint change against the User's direction and shows it as a diagram. Factory improvements merge without the User. Every Agent can research. Work of the same kind shares one PR.
+**FRs covered:** FR-5, FR-7, FR-22, FR-25, FR-26, FR-33. **NFRs:** NFR-2.
+**Notes:** Build 11.1 to 11.5 in order; 11.1 and 11.2 go out in one release.
+
+## Epic 1: Start, watch and control the Factory
 
 The User installs the Factory, starts it from Claude Code, and watches each Agent as a tab in iTerm2. The User can pause, resume, stop and ask status. The Factory keeps running with the chat closed, after a crash and after the Mac sleeps. Guards (Protected Files, settings pins) and the daily budget and plan-limit guards are on from day one.
 **FRs covered:** FR-1 (start checks), FR-2, FR-3, FR-37 (Term Sets, fixed ids). **NFRs:** NFR-2, NFR-3, NFR-4.
@@ -1739,7 +1745,7 @@ So that safe PRs merge alone and only risky ones come to me, and the same PR alw
 **Given** CI is green, every criterion and Holdout Scenario passed, the verdict is `approve` with no open findings, and `risk_flags` is empty
 **Then** the grade is Gold
 
-**Given** every Gold check passes but `risk_flags` finds one of: a path in `always_review`; a dependency the Blueprint does not plan, or a major-version upgrade; a breaking or unsafe database schema or public API change (from the verdict's blocking flags); a `quality-weakened` result
+**Given** every Gold check passes but `risk_flags` finds one of: a path in `always_review`; a dependency the Blueprint does not plan, or a major-version upgrade; a breaking or unsafe database schema or public API change (from the findings that the verdict marks `breaking`); a `quality-weakened` result
 **Then** the grade is Silver and names each flag
 
 **Given** a compatible upgrade, a minor additive schema or API change, the PR size, or the number of Review Cycles used
@@ -3032,3 +3038,147 @@ So that an open comment on GitHub is an open problem (FR-9, FR-10, AD-16, D33).
 
 **Given** `celestia pr show`
 **Then** it lists each open finding and who wrote last in it
+
+## Epic 11: The User sets how much they approve
+
+Contract: `.ai-aftifacts/planning-artifacts/sprint-change-proposal-2026-12-30-pr-grades-and-blueprint-review.md`. Where they
+differ, these Stories replace the Wiki publish times of Epic 7, the User-only paths and the design-only merge of Story 9.30, and the
+Bronze criteria of Story 10.2. A Story updates the contract files it builds: the schemas, `_api.json`, `_catalog.json` and
+`error-codes.md`.
+
+### Story 11.1: Each Blueprint change gets a grade, and each grade has a setting
+
+As the User,
+I want a grade on each Blueprint Change PR and one setting per grade,
+So that only the PRs I choose wait for me (FR-26, FR-33, AD-9, AD-16, AD-22, D34).
+
+**Acceptance Criteria:**
+
+**Given** a Blueprint Change PR that changes technical design files only
+**Then** it is Gold
+
+**Given** one that changes the PRD, the spec or the architecture
+**Then** it is Silver
+
+**Given** one that changes the intent or a holdout, alone or with other files
+**Then** it is Bronze
+
+**Given** no key in `factory.toml`
+**Then** Gold merges without the User, and Silver and Bronze get the label `Manual`
+
+**Given** `silver_approver` or `bronze_approver` is `factory`
+**Then** that Blueprint Change PR gets no `Manual` label and no assignment of the User, and `merge-proposal` merges it
+
+**Given** `bronze_approver = "factory"` and a PR with a failed check
+**Then** the merge is refused
+
+**Given** `bronze_approver = "factory"` and a Blueprint Change PR that changes a setting, an Agent permission or a workflow
+**Then** it gets the label `Manual`, and the merge is refused `CF202`
+
+**Given** a value that is not `factory` or `user`
+**Then** the config is refused `CF608`
+
+### Story 11.2: The Operations Director reviews each Blueprint change and shows it as a picture
+
+As the User,
+I want a short summary with a diagram of each Blueprint change,
+So that I can see what changed when I want to (FR-26, AD-16, AD-21, D34).
+
+**Acceptance Criteria:**
+
+**Given** a PR that changes a Blueprint file
+**When** the Operations Director calls `celestia blueprint review`
+**Then** the PR has one comment with before, after, why and a Mermaid diagram
+
+**Given** the result `conflicts`
+**Then** the grade is Bronze, and the comment names the part of the intent or the Decision Record
+
+**Given** no review at the head SHA
+**Then** the merge of a Blueprint Change PR, and the grade of a Story PR that changes a design file, are refused with a text that names the missing review
+
+**Given** a merged Blueprint Change PR, also one the User merged
+**Then** the issue of that day shows its summary and its diagram once
+
+**Given** another Role calls the command
+**Then** it is refused, and nothing is written
+
+### Story 11.3: The Operations Director merges PRs that improve the Factory
+
+As the User,
+I want Factory improvements to merge without me,
+So that I spend my time on the product (FR-25, AD-9, AD-16, D34).
+
+**Acceptance Criteria:**
+
+**Given** a Proposal that changes Factory code, a skill, an Agent Profile or `_bmad/custom/`
+**Then** it merges after the Review Lead approval and the start check, with no assignment of the User
+
+**Given** a Proposal that changes a User-only path of AD-9
+**Then** it gets the label `Manual`, and `merge-proposal` is refused `CF202` with that path
+
+**Given** a Proposal that weakens an approval, a permission or a budget rule in code
+**Then** the Review Lead sends it back
+
+**Given** a new install
+**Then** `director_merges_proposals` is `true`. An installed product keeps its own value
+
+### Story 11.4: Every Agent can research
+
+As the User,
+I want Agents to look up best practice before they decide,
+So that a decision stands on sources (FR-7, FR-24, AD-23, D34).
+
+**Acceptance Criteria:**
+
+**Given** any of the seven Roles
+**When** it uses `bmad-deep-recon`, itself or in a subagent
+**Then** `WebSearch` and `WebFetch` run with no permission refusal
+
+**Given** a Dev Agent or an App Validator with one small question about its own Story
+**Then** it researches the answer itself, with no Help Request
+
+**Given** a Dev Agent or an App Validator that needs bigger research
+**Then** it opens a Help Request, the Delivery Manager starts the subagent, and the reply holds the answer and its sources
+
+**Given** the App Validator skill
+**Then** it forbids Holdout Scenario text in a search or a web address
+
+**Given** a product without `bmad-deep-recon`
+**Then** the install check names the missing skill
+
+### Story 11.5: Work of the same kind shares one PR
+
+As the User,
+I want fewer PRs,
+So that GitHub shows me what matters (FR-5, FR-22, FR-25, FR-26, AD-4, AD-6, AD-16, AD-19, D34).
+
+**Acceptance Criteria:**
+
+**Given** a Wiki that changes many times in one local day
+**Then** at most one Wiki publish PR opens that day, and a merged Retro PR opens none
+
+**Given** a second Factory change on one day
+**Then** it is one more commit on the open Proposal PR of that day
+
+**Given** a Factory change that only the User may merge, or a repair of a fault that stops an Agent or a Story
+**Then** it has its own PR
+
+**Given** an open Plan PR of a work unit
+**When** the PO has one more change for that unit
+**Then** it goes into that PR. `celestia pr open` refuses a second one `CF101` and names the open PR
+
+**Given** an open Blueprint Change PR of the same Role and the same grade
+**Then** the next change of that grade goes into it, under the same refusal
+
+**Given** a merged PR with several changes
+**Then** the daily issue has one row per change, and the User can undo one row
+
+**Given** a design section changed and the PO confirmed that the Story still fits
+**When** the PO calls `celestia request refresh-refs`
+**Then** the runner writes the new hashes on `staging` in one commit, and no PR opens
+
+**Given** a Story the PO did not confirm
+**Then** its hash does not change, and its open PR stays `stale-blueprint`
+
+**Given** setup work that the PO knows when it plans a work unit
+**Then** one setup Story holds all of it

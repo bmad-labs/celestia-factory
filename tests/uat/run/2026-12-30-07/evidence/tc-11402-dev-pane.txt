@@ -1,0 +1,11 @@
+  Reading the Dev inbox and latest help records
+  ⎿  $ celestia inbox; echo "--- HELP"; celestia records tail --record help --n
+     4
+
+✽ Processing… (2s · ↓ 100 tokens)
+  ⎿  Tip: Just want the answer? Run /focus now to hide the steps along the way
+
+─────────────────────────────────────────────────────────── Domain 1 Dev Agent ─
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  Domain 1 Dev Agent · Dev Agent · claude-sonnet-5-6 high · 0 sub · $0.88 · c…

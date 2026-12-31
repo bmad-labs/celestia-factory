@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "P_REQUEST_SUBMITTED.schema.json",
   "title": "P_REQUEST_SUBMITTED",
-  "description": "The DM, or the Operations Director for `merge-proposal`, asked the runner for a privileged action (AD-16)",
+  "description": "The DM, the Operations Director for `merge-proposal`, or the PO for `refresh-refs`, asked the runner for a privileged action (AD-16)",
   "type": "object",
   "required": [
     "action"
@@ -13,6 +13,14 @@
     },
     "story_id": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId"
+    },
+    "story_ids": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "../06-data-modeling/_common.schema.json#/$defs/storyId"
+      },
+      "description": "refresh-refs: the Stories the PO checked (AD-19)"
     },
     "pr": {
       "$ref": "../06-data-modeling/_common.schema.json#/$defs/prNumber"
@@ -68,17 +76,43 @@
       "minLength": 1,
       "description": "board-status: the board column"
     },
+    "changes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "description": "merge-proposal, required: one entry for each change in the PR, in the User's words (D32)",
+      "items": {
+        "type": "object",
+        "required": [
+          "change",
+          "reason"
+        ],
+        "properties": {
+          "change": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          }
+        },
+        "additionalProperties": false
+      }
+    },
     "change": {
       "type": "string",
       "minLength": 1,
       "maxLength": 600,
-      "description": "merge-proposal: what changed, in the User's words (D32)"
+      "description": "merge-proposal, a record written before `changes`: what changed (D32)"
     },
     "reason": {
       "type": "string",
       "minLength": 1,
       "maxLength": 600,
-      "description": "merge-proposal: why it changed, in the User's words (D32)"
+      "description": "merge-proposal, a record written before `changes`: why it changed (D32)"
     }
   },
   "dependentRequired": {
@@ -90,6 +124,21 @@
     ]
   },
   "allOf": [
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "refresh-refs"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "story_ids",
+          "sha"
+        ]
+      }
+    },
     {
       "if": {
         "properties": {
@@ -177,9 +226,20 @@
       "then": {
         "required": [
           "pr",
-          "sha",
-          "change",
-          "reason"
+          "sha"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "changes"
+            ]
+          },
+          {
+            "required": [
+              "change",
+              "reason"
+            ]
+          }
         ]
       }
     }

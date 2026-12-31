@@ -2747,6 +2747,89 @@ def test_should_post_one_comment_review_and_write_the_verdict_when_a_review_lead
     }
 
 
+class BlueprintPullGitHub(FakeGitHub):
+    """An open Blueprint Change PR at SHA that changes one file of the product's own design folder."""
+
+    def __init__(self):
+        super().__init__()
+        self.grades = []
+
+    def read_pr(self, number):
+        url = f"https://github.com/acme/shop/pull/{number}"
+        return PullRequestState(
+            number, url, SHA, "blueprint/lock", "main", "OPEN", None, "The lock", by_factory=True
+        )
+
+    def pull_paths(self, number):
+        return ("docs/designs/a.md",)
+
+    def pull_comments(self, number):
+        return ()
+
+    def bot_login(self):
+        return "celestia-factory[bot]"
+
+    def set_grade_label(self, number, grade):
+        self.grades.append((number, grade))
+
+
+def _review_blueprint(tmp_path, monkeypatch, agent_id, role):
+    """One `agent.blueprint.review` of that Agent through the built runner: the answer, GitHub, the file."""
+    home = _guard_home(tmp_path, monkeypatch)
+    JsonRegistryRepository(home.sessions_file).save(
+        make_session(agent_id, role, GUARD_SESSION, os.getpid(), display_name="Asmoday")
+    )
+    config_directory = install_config(tmp_path / "config", "node")
+    factory = config_directory / "factory.toml"
+    factory.write_text(factory.read_text().replace("\ndesign = []", '\ndesign = ["docs/designs/**"]'))
+    github = BlueprintPullGitHub()
+    target = build_runner(home, REPO, config_directory, _outside(github=github))
+    params = {
+        "request_id": f"{agent_id}:blueprint-review:81:3f9a1c2b7d4e",
+        "pr": 81,
+        "sha": SHA,
+        "result": "fits",
+        "before": "A lock had no end.",
+        "after": "A lock ends after 15 minutes.",
+        "why": "You asked for it.",
+        "diagram": "flowchart LR\n    A --> B",
+    }
+    result, _ = asyncio.run(_call_while_serving(target, home, "agent.blueprint.review", params))
+    return result, github, home.factory_root / "blueprint-reviews" / "81" / f"{SHA}.json"
+
+
+def test_should_store_the_review_and_comment_as_the_director_when_the_product_names_its_design_folder(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    director = ("operations-director", Role.OPERATIONS_DIRECTOR)
+
+    # Act
+    result, github, path = _review_blueprint(tmp_path, monkeypatch, *director)
+
+    # Assert
+    assert result["status"] == "ok", result
+    assert (result["data"]["grade"], github.grades) == ("gold", [(81, "gold")])
+    written = json.loads(path.read_text(encoding="utf-8"))
+    assert (written["kind"], written["after"]) == ("blueprint.review", "A lock ends after 15 minutes.")
+    [(number, body, _)] = github.commented
+    assert (number, "Asmoday" in body) == (81, True)
+
+
+def test_should_refuse_cf201_and_write_nothing_when_another_role_reviews_a_blueprint_change(
+    tmp_path, monkeypatch
+):
+    # Arrange
+    manager = ("delivery-manager", Role.DELIVERY_MANAGER)
+
+    # Act
+    result, github, path = _review_blueprint(tmp_path, monkeypatch, *manager)
+
+    # Assert
+    assert (result["status"], result["code"]) == ("refused", "CF201")
+    assert (path.exists(), github.commented, github.grades) == (False, [], [])
+
+
 def test_should_answer_the_worktree_list_when_a_bound_po_session_calls_it(tmp_path, monkeypatch):
     # Arrange
     home = _guard_home(tmp_path, monkeypatch)

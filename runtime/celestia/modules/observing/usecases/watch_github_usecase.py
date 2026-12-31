@@ -11,6 +11,7 @@ from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.apis.github_api import GitHubApi
 from celestia.shared.domain.constants.branches import PLAN_BRANCH_PREFIX, SETUP_BRANCH_PREFIX, STAGING_BRANCH
 from celestia.shared.domain.constants.labels import MANUAL_LABEL
+from celestia.shared.domain.entities.config import FactorySettings
 from celestia.shared.domain.entities.escalation import Escalation
 from celestia.shared.domain.entities.record import Record
 from celestia.shared.domain.entities.run import Run
@@ -20,6 +21,9 @@ from celestia.shared.domain.repositories.config_repository import ConfigReposito
 from celestia.shared.domain.repositories.health_problem_repository import HealthProblemRepository
 from celestia.shared.domain.repositories.record_repository import RecordRepository
 from celestia.shared.domain.repositories.snapshot_repository import SnapshotRepository
+from celestia.shared.domain.rules.blueprint_grade import blueprint_grade
+from celestia.shared.domain.rules.blueprint_review import review_at
+from celestia.shared.domain.rules.change_issue import CHANGE_ISSUES, add_changes, issues_from, merged_change
 from celestia.shared.domain.rules.decision import DECISIONS_LOG, SILVER_SUBJECT
 from celestia.shared.domain.rules.escalation import (
     ESCALATION_LOG,
@@ -36,6 +40,7 @@ from celestia.shared.domain.rules.github_watch import (
     USER_ISSUE,
     USER_REPLY,
     WATCH,
+    blueprint_prs,
     cursor,
     inline_comment_item,
     issue_item,
@@ -69,12 +74,12 @@ from celestia.shared.domain.rules.github_writes import (
     question_waits,
 )
 from celestia.shared.domain.rules.inbox import NOTICE, RUNNER, inbox_log, notice, summary
-from celestia.shared.domain.rules.pr_grade import GOLD, SILVER, user_approves
+from celestia.shared.domain.rules.pr_grade import BRONZE, GOLD, SILVER, user_approves
 from celestia.shared.domain.rules.protected_path import BLUEPRINT_BRANCH, user_only_path
 from celestia.shared.domain.rules.record_files import record_source
 from celestia.shared.domain.types.github_objects import IssueComment, OpenPull, PullRequestState, PullReview
 from celestia.shared.domain.types.main_branch import MainBranch
-from celestia.shared.domain.types.product_layout import DEFAULT_LAYOUT, ProductLayout
+from celestia.shared.domain.types.product_layout import ProductLayout
 from celestia.utils.error_codes import ErrorCode
 from celestia.utils.factory_error import FactoryError
 
@@ -113,7 +118,7 @@ class WatchGitHubUseCase:
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         *,
         main_branch: MainBranch,
-        layout: ProductLayout = DEFAULT_LAYOUT,
+        layout: ProductLayout,
     ) -> None:
         self._github = github
         self._records = records
@@ -139,6 +144,7 @@ class WatchGitHubUseCase:
         moved: dict[int, datetime] = {}
         silver: dict[int, datetime] = {}
         plans: dict[int, datetime] = {}
+        blueprints = self._unreported_blueprints(stored)
         items: list[Record] = []
         openers: dict[str, str] = {}
         # Before the read: a Silver Escalation whose PR merged or closed is answered already.
@@ -147,11 +153,12 @@ class WatchGitHubUseCase:
         silver_prs = self._silver_prs()
         pr_read, pr_failure = self._watch_pr_questions(stored, login, now, moved, silver_prs, items, openers)
         silver_read = self._watch_silver(stored, login, now, silver_prs, silver, items, openers)
-        plan_read, plan_failure = self._watch_plans(stored, login, now, plans, items, openers)
+        plan_read, plan_failure = self._watch_plans(stored, login, now, plans, blueprints, items, openers)
         issue_read, issue_failure, issue_cursor = self._watch_issues(stored, login, now, items, openers)
         main = self._main_sha(stored)
         failure = failure or pr_failure or plan_failure or issue_failure
         if failure is not None and read + pr_read + silver_read + plan_read + issue_read == 0:
+            self._save_blueprints(stored, blueprints)
             raise failure
         for opener, kind in openers.items():
             self._wake(opener, kind)
@@ -162,7 +169,7 @@ class WatchGitHubUseCase:
             # The head is stored whatever the sync answered, so one head gets one sync (AD-7). A store
             # that fails must not replace the error the sync raised.
             try:
-                self._save(stored, moved, silver, plans, issue_cursor, main, now)
+                self._save(stored, moved, silver, plans, blueprints, issue_cursor, main, now)
             except OSError as error:
                 logger.warning("the watch cursor did not save: %r", error)
         kind = items[0].fields["item"] if items else USER_REPLY
@@ -684,6 +691,7 @@ class WatchGitHubUseCase:
         login: str,
         now: datetime,
         plan_moved: dict[int, datetime],
+        blueprints: set[int],
         items: list[Record],
         openers: dict[str, str],
     ) -> tuple[int, FactoryError | None]:
@@ -691,7 +699,7 @@ class WatchGitHubUseCase:
 
         No event says a Plan PR opened, so the loop lists the open PRs each time: a PR it has never seen
         joins the cursor, and one that merged or closed leaves it. A failed list keeps every cursor, so a
-        lost loop re-reads rather than forgets.
+        lost loop re-reads rather than forgets. `blueprints` holds the open Blueprint Change PRs the same way.
         """
         plans = plan_cursor(stored)
         try:
@@ -704,8 +712,10 @@ class WatchGitHubUseCase:
             # One refusal ends the round: a missing right would else cost one slow write per PR in each loop.
             if needs_category_label(pull) and not label_category(self._github, pull.number, pull.branch):
                 break
-        self._label_manual(open_pulls)
-        self._release_user(open_pulls, login)
+        self._report_merged_blueprints(open_pulls, blueprints)
+        blueprint_waits = self._grade_blueprint_changes(open_pulls)
+        self._label_manual(open_pulls, blueprint_waits, login)
+        self._release_user(open_pulls, blueprint_waits, login)
         read = 0
         failure: FactoryError | None = None
         for pull in open_pulls:
@@ -741,28 +751,102 @@ class WatchGitHubUseCase:
                 raise
             logger.warning("%s does not merge into staging: %s", self._main_branch, error.message)
 
-    def _label_manual(self, pulls: tuple[OpenPull, ...]) -> None:
+    def _report_merged_blueprints(self, pulls: tuple[OpenPull, ...], blueprints: set[int]) -> None:
+        """One row in the issue of its day for each Blueprint Change PR that merged since the last loop.
+
+        The merge of the Factory writes its own row, and then this pass has nothing to add. `blueprints`
+        changes in place: a PR leaves it once it closed or got its row. One that did not read stays, and so
+        does one that is still open, because the open list has a limit.
+        """
+        open_now = {pull.number for pull in pulls if self._is_blueprint_change(pull)}
+        gone = sorted(blueprints - open_now)
+        blueprints |= open_now
+        for number in gone:
+            try:
+                state = self._github.read_pr(number)
+                if state.state.upper() == "OPEN":
+                    continue
+                if state.merged_at is not None:
+                    review = review_at(self._snapshots, number, state.head_sha)
+                    change = merged_change(number, state.title, state.merged_at, review)
+                    add_changes(self._snapshots, (change,), datetime.fromisoformat(state.merged_at))
+            except (FactoryError, OSError, ValueError) as error:
+                logger.warning("the merge of PR %d is not reported yet: %s", number, error)
+                continue
+            blueprints.discard(number)
+
+    def _unreported_blueprints(self, stored: dict[str, Any] | None) -> set[int]:
+        """The Blueprint Change PRs of the last loop that have no row yet.
+
+        This stands before every GitHub read: a row leaves the file when the User closes its issue, and a PR
+        that is still in the watch then would get a second one.
+        """
+        blueprints = blueprint_prs(stored)
+        if not blueprints:
+            return blueprints
+        issues = issues_from(self._snapshots.read(CHANGE_ISSUES))
+        return blueprints - {change.pr for issue in issues for change in issue.changes}
+
+    def _is_blueprint_change(self, pull: OpenPull) -> bool:
+        return (
+            pull.by_factory
+            and pull.branch.startswith(BLUEPRINT_BRANCH)
+            and pull.base == self._main_branch.name
+        )
+
+    def _grade_blueprint_changes(self, pulls: tuple[OpenPull, ...]) -> dict[int, bool]:
+        """Show the grade of each open Blueprint Change PR as its one grade label.
+
+        The answer says by PR number whether the User merges it: the key of its grade says so, or it changes
+        a path AD-9 keeps for the User.
+
+        The files are read in every loop, because a new commit can change the grade. A PR whose files or
+        review did not read has no entry; that read and a refused label are tried again on the next loop.
+        """
+        waits: dict[int, bool] = {}
+        for pull in pulls:
+            if not self._is_blueprint_change(pull):
+                continue
+            try:
+                paths = self._github.pull_paths(pull.number)
+                review = review_at(self._snapshots, pull.number, pull.head_sha)
+                grade = blueprint_grade(paths, self._layout, review)
+                kept = user_only_path(pull.branch, paths) is not None
+                waits[pull.number] = kept or user_approves(grade, self._config.load().factory)
+                if {label.casefold() for label in pull.labels} & {GOLD, SILVER, BRONZE} != {grade}:
+                    self._github.set_grade_label(pull.number, grade)
+            except (FactoryError, OSError, ValueError) as error:
+                logger.warning("PR %d did not get its grade label: %s", pull.number, error)
+        return waits
+
+    def _label_manual(
+        self, pulls: tuple[OpenPull, ...], blueprint_waits: dict[int, bool], login: str
+    ) -> None:
         """Mark each PR that only the User can merge; a refused call is tried again on the next loop."""
         waiting = [pull for pull in pulls if needs_manual_label(pull, self._main_branch)]
         if not waiting:
             return
-        director_merges = self._config.load().factory.director_merges_proposals
+        settings = self._config.load().factory
         for pull in waiting:
             try:
-                if director_merges and self._merges_without_user(pull):
+                if not self._waits_for_user(pull, blueprint_waits, settings):
                     continue
-                if director_merges and pull.branch.startswith(BLUEPRINT_BRANCH):
-                    # It opened with no assignee, because most design PRs merge without the User. The label
-                    # comes last: a PR that has it is not visited again.
-                    self._github.assign(pull.number, self._config.load().factory.user_github_login)
+                if pull.branch.startswith(BLUEPRINT_BRANCH):
+                    # It opened with no assignee, because the grade was not known. The label comes last: a
+                    # PR that has it is not visited here again.
+                    self._github.assign(pull.number, login)
                 self._github.add_manual_label(pull.number)
             except FactoryError as error:
                 logger.warning("PR %d did not get the label %s: %s", pull.number, MANUAL_LABEL, error.message)
 
-    def _release_user(self, pulls: tuple[OpenPull, ...], login: str) -> None:
+    def _release_user(
+        self, pulls: tuple[OpenPull, ...], blueprint_waits: dict[int, bool], login: str
+    ) -> None:
         """End the User's assignment on each PR whose question has its answer; a refused call is tried again.
 
-        A PR that waits for the User in another way keeps it: `Manual`, a draft, or a PR with no question.
+        A PR that waits for the User in another way keeps it: `Manual`, a draft, or a PR with no question. A
+        Blueprint Change PR that does not wait needs no question to end it: the watch assigns the User
+        there itself, and a new commit or a changed key can end the wait.
         """
         user = login.casefold()
         assigned = [
@@ -775,24 +859,35 @@ class WatchGitHubUseCase:
         ]
         if not assigned:
             return
-        director_merges = self._config.load().factory.director_merges_proposals
+        settings = self._config.load().factory
         escalations = escalations_from(self._records.records(ESCALATION_LOG))
         for pull in assigned:
             try:
-                if needs_manual_label(pull, self._main_branch) and not (
-                    director_merges and self._merges_without_user(pull)
+                if (
+                    needs_manual_label(pull, self._main_branch)
+                    and self._waits_for_user(pull, blueprint_waits, settings) is not False
                 ):
                     continue
-                if question_waits(self._github, pull.number, login, escalations) is False:
+                asked = question_waits(self._github, pull.number, login, escalations)
+                if asked is False or (asked is None and pull.number in blueprint_waits):
                     self._github.unassign(pull.number, login)
             except FactoryError as error:
                 logger.warning("PR %d stays assigned to the User: %s", pull.number, error.message)
 
-    def _merges_without_user(self, pull: OpenPull) -> bool:
-        """True for a Proposal or a design change that touches no path AD-9 keeps for the User."""
+    def _waits_for_user(
+        self, pull: OpenPull, blueprint_waits: dict[int, bool], settings: FactorySettings
+    ) -> bool | None:
+        """Whether the User merges this PR into the main branch; None for a Blueprint Change not graded yet.
+
+        The switch and AD-9's paths decide for a Proposal.
+        """
         if pull.branch.startswith(SETUP_BRANCH_PREFIX):
-            return False
-        return user_only_path(pull.branch, self._github.pull_paths(pull.number), self._layout) is None
+            return True
+        if pull.branch.startswith(BLUEPRINT_BRANCH):
+            return blueprint_waits.get(pull.number)
+        if not settings.director_merges_proposals:
+            return True
+        return user_only_path(pull.branch, self._github.pull_paths(pull.number)) is not None
 
     def _login(self) -> str | None:
         """The User's GitHub login; a config that does not load reports it and watches nothing."""
@@ -924,15 +1019,28 @@ class WatchGitHubUseCase:
         seen: dict[int, datetime],
         silver: dict[int, datetime],
         plans: dict[int, datetime],
+        blueprints: set[int],
         issue_cursor: datetime,
         main: str,
         now: datetime,
     ) -> None:
         """Replace the cursor when it moved; a new version every loop would fill `.factory/archive/`."""
-        document = watch_document(seen, silver, plans, issue_cursor, main, now)
+        document = watch_document(seen, silver, plans, blueprints, issue_cursor, main, now)
         if stored is not None and _without_updated_at(stored) == _without_updated_at(document):
             return
         self._snapshots.replace(WATCH, document)
+
+    def _save_blueprints(self, stored: dict[str, Any] | None, blueprints: set[int]) -> None:
+        """Keep the open Blueprint Change PRs of a loop that keeps no cursor, because its other reads failed.
+
+        A merged PR that stays in the file gets a second row once the User closed the issue of the first.
+        """
+        if stored is None or blueprint_prs(stored) == blueprints:
+            return
+        try:
+            self._snapshots.replace(WATCH, {**stored, "blueprint_prs": sorted(blueprints)})
+        except OSError as error:
+            logger.warning("the open Blueprint Change PRs did not save: %r", error)
 
     def _wake(self, opener: str, kind: str) -> None:
         """Ring one opener after its items are written; one failed wake never stops the others."""

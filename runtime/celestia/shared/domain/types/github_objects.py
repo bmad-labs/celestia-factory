@@ -29,6 +29,15 @@ class PullRequest:
 
 
 @dataclass(frozen=True)
+class MergedPull:
+    """A merged PR of one branch, with the body that carries the key of the request that opened it."""
+
+    number: int
+    url: str
+    body: str
+
+
+@dataclass(frozen=True)
 class PullRequestState:
     """One PR as `gh pr view` reads it: its head SHA and branch, its base, its state, and when it merged.
 
@@ -65,6 +74,7 @@ class OpenPull:
     by_factory: bool = False
     is_draft: bool = False
     assignees: tuple[str, ...] = ()
+    head_sha: str = ""
 
 
 @dataclass(frozen=True)

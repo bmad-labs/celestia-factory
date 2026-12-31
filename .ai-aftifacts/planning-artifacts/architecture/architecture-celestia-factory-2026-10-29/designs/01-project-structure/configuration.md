@@ -30,9 +30,10 @@ key refuses the start with `CF604`; a wrong value, an unknown key or a missing P
 | `login_timeout_min` | integer | `10` | How long a pending Claude Code login waits before its child is stopped and its state cleared (FR-39, AD-25) |
 | `open_browser` | boolean | `true` | `celestia login` opens the printed authorize URL in the User's browser; `false` leaves it for the User, as on a VM or container host; `celestia login --clipboard` opens the URL once through the same `start` call and never opens it again; when `open_browser` is `false` or the open fails, `--clipboard` prints `Sign in at <url>` before waiting (FR-39) |
 | `[layout]` | table | today's BMAD layout, below | The product layout (AD-6, AD-9, AD-10): see the next table. A file without the table behaves as before |
-| `director_merges_proposals` | boolean | `false` | `true` lets the runner merge a Proposal or a design-only Blueprint Change that touches no User-only path, after a Review Lead `approve` (AD-9, AD-16). `false` leaves every one to the User. The key is in `config/`, so only the User changes it |
-| `gold_approver` | `factory` or `user` | `factory` | Who approves the merge of a Gold Story PR (FR-33, AD-16). `user`: the PR waits for one question to the User. Read at the grade and at the merge |
-| `silver_approver` | `factory` or `user` | `user` | The same for a Silver Story PR. `factory`: it merges after the Review Lead's `approve`, also when it changes an `always_review` path. A Setup PR follows neither key |
+| `director_merges_proposals` | boolean | `true` | `true` lets the runner merge a Proposal that touches no User-only path, after a Review Lead `approve` (AD-9, AD-16). `false` leaves every Proposal to the User. A Blueprint Change PR follows the approver keys below. The key is in `factory.toml`, so only the User changes it |
+| `gold_approver` | `factory` or `user` | `factory` | Who approves the merge of a Gold PR: a Story PR or a Blueprint Change PR (FR-33, AD-16). `user`: a Story PR waits for one question to the User, and a Blueprint Change PR gets the label `Manual`. Read at the grade and at the merge |
+| `silver_approver` | `factory` or `user` | `user` | The same for a Silver PR. `factory`: it merges after the Review Lead's `approve`, also when it changes an `always_review` path. A Setup PR follows no approver key |
+| `bronze_approver` | `factory` or `user` | `user` | The same for a Bronze Blueprint Change PR: it changes the intent or a holdout, or the Operations Director answered `conflicts`. A PR with a failed check, or with a path AD-9 keeps for the User, never merges without the User, whatever this key says (AD-16) |
 | `allow_main_merge`, `allow_production_deploy` | boolean | `false` | [POST-MVP] AD-24 switches; the MVP refuses `true` |
 | `deploy_mode`, `deploy_command`, `deploy_workflow` | string | — | [POST-MVP] AD-24 |
 
@@ -232,7 +233,7 @@ read, or a `[layout]` it cannot build, refuses the call (`CF608`).
 | `disableAllHooks` | `false` | A project setting cannot silence Factory hooks (AD-9) |
 | `permissions.defaultMode` | the Role's mode (never `bypassPermissions`) | AD-15 |
 | `permissions.deny` | `Read(//<home>/work/*/<holdouts>/**)` and `Read(//<home>/work/*/*/<holdouts>/**)` for every Role but the App Validator; the templates hold `{{holdouts}}`, the `[layout]` holdouts folder | AD-10 |
-| `permissions.allow` | `Bash`, `Edit`, `Write`; `Read(//<home>/.celestia/<repo>/work/lab-*/**)` for shared Agents | AD-8, AD-15 |
+| `permissions.allow` | `Bash`, `Edit`, `Write`, `Read`, `Grep`, `Glob`, `WebSearch`, `WebFetch`; `Read(//<home>/.celestia/<repo>/work/lab-*/**)` for shared Agents | AD-8, AD-15 |
 | `crossSessionInbound` | `accept` | AD-3, AD-12 |
 | `cleanupPeriodDays` | `30` | AD-1 |
 | `statusLine` | `~/.celestia/<repo>/bin/celestia-statusline` (runs `apps/statusline_app.py`), `refreshInterval: 30` | AD-13 |

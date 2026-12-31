@@ -213,9 +213,10 @@
         "lab-create",
         "lab-destroy",
         "board-status",
-        "merge-proposal"
+        "merge-proposal",
+        "refresh-refs"
       ],
-      "description": "Privileged action the DM, or the Operations Director for `merge-proposal`, asks the runner for (AD-16, D15)"
+      "description": "Privileged action the DM, the Operations Director for `merge-proposal`, or the PO for `refresh-refs`, asks the runner for (AD-16, D15)"
     },
     "ResponseStatus": {
       "enum": [

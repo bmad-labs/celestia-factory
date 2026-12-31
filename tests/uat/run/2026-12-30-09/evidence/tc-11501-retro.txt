@@ -1,0 +1,3 @@
+met after 0s (attempt 1): python3 /tmp/cfuat-37/outcomes.py delivery-manager:request:merge:90:b6edcecb954a
+delivery-manager:request:merge:90:b6edcecb954a | done | PR 90 squash-merged to staging with the epic-1 retrospective reviewed by the Review Lead
+wiki_prs=1

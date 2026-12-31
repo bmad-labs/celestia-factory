@@ -1,0 +1,26 @@
+== block 1
+== block 2
+== block 3
+  0s: not yet
+met after 5s (attempt 2): sh -c test "$(ls "$1"/settings/*.json | wc -l)" -eq 7 _ /tmp/cfuat-37/home
+met after 0s (attempt 1): python3 -c 
+import json, sys
+from pathlib import Path
+home = Path(sys.argv[1])
+lines = (home / "registry/claude-argv.jsonl").read_text(encoding="utf-8").splitlines()
+argvs = [json.loads(line)["argv"] for line in lines]
+named = {argv[argv.index("--settings") + 1] for argv in argvs if "--settings" in argv}
+agents = ("po", "architect", "delivery-manager", "review-lead", "operations-director", "lab-1-dev", "lab-1-validator")
+sys.exit(not {str(home / "settings" / f"{agent}.json") for agent in agents} <= named)
+ /tmp/cfuat-37/home
+po web True ask False agent-deny False acceptEdits launched True
+architect web True ask False agent-deny False acceptEdits launched True
+delivery-manager web True ask False agent-deny False acceptEdits launched True
+review-lead web True ask False agent-deny False acceptEdits launched True
+operations-director web True ask False agent-deny False acceptEdits launched True
+lab-1-dev web True ask False agent-deny False acceptEdits launched True
+lab-1-validator web True ask False agent-deny False acceptEdits launched True
+CASE-DONE
+tmux_stopped=0
+home_removed=0
+CLEANUP-DONE

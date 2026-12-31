@@ -1,0 +1,2 @@
+tmux_stopped=0
+home_removed=0

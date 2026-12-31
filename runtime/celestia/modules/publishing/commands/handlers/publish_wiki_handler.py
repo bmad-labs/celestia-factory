@@ -1,6 +1,7 @@
 import logging
 import shutil
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import ClassVar
@@ -98,9 +99,9 @@ class PublishWikiHandler:
             return
         if not pages:
             # A Wiki nobody wrote yet: record the empty digest so the gate stops asking (AD-4).
-            self._states.save(WikiPublishState(digest=digest))
+            self._states.save(replace(state, digest=digest))
             return
-        self._publish(self._now().astimezone().date().isoformat(), pages, state, prefix)
+        self._publish(_local_day(self._now()), pages, state, prefix)
 
     def _publish(self, day: str, pages: Mapping[str, str], state: WikiPublishState, prefix: str) -> None:
         """Commit the pages on the day's branch, push it, and merge its PR."""
@@ -111,13 +112,15 @@ class PublishWikiHandler:
         self._check_paths(head, prefix)
         pending = WikiPublishPending(day, digest, wiki_key(day, head))
         # Written before the push: a crash after it leaves the key the next trigger finds the PR by.
-        self._states.save(WikiPublishState(digest=state.digest, pending=pending))
+        self._states.save(replace(state, pending=pending))
         with_token(self._app_token, lambda token: self._git.push(worktree, wiki_branch(day), token))
         pr = self._github.find_pr(wiki_branch(day)) or self._open(pending, prefix)
+        # The day has its one PR now, whether or not the merge below lands or is saved.
+        self._states.save(replace(state, pending=pending, day=_local_day(self._now())))
         # A PR that a cut publish left open can lack it, and the merge comes before the next watch.
         label_category(self._github, pr.number, wiki_branch(day))
         self._merge(pr.number, head, pending, prefix)
-        self._states.save(WikiPublishState(digest=digest))
+        self._states.save(WikiPublishState(digest=digest, day=_local_day(self._now())))
 
     def _finish(self, pending: WikiPublishPending, state: WikiPublishState, prefix: str) -> None:
         """Finish a cut publish through its open PR, or clear the state when the cut never landed.
@@ -130,11 +133,12 @@ class PublishWikiHandler:
             logger.warning(
                 "the %s Wiki publish left no open PR; the next trigger cuts a fresh one", pending.day
             )
-            self._states.save(WikiPublishState(digest=state.digest))
+            self._states.save(replace(state, pending=None))
             return
         pr = self._github.read_pr(found.number)
         if pr.merged_at is not None:
-            self._states.save(WikiPublishState(digest=pending.digest))
+            merged = _local_day(datetime.fromisoformat(pr.merged_at))
+            self._states.save(WikiPublishState(digest=pending.digest, day=merged))
             return
         if pr.is_draft:
             self._github.ready_pr(pr.number)
@@ -221,11 +225,10 @@ class PublishWikiHandler:
     def _worktree(self, day: str) -> Path:
         """The gate's `wiki/` worktree, detached at the publish base (D17, `git.md:33`).
 
-        A day that already published starts its second publish on the day's own branch, so the push is a
-        fast-forward and the PR shows only what changed since: `wiki/<date>` is one branch per day, not one
-        publish per day (AD-7). That branch first merges `origin/staging`: the squash-merge of the first
-        publish left its commit out of `staging`, so both sides added the same pages and the PR would
-        conflict. The worktree is the publish's own: `merge/` stays on `origin/staging`, where the board
+        A day branch that origin holds already, such as that of a cut publish, is the start, so the push is
+        a fast-forward and the PR shows only what changed since (AD-7). That branch first merges
+        `origin/staging`: a squash-merge leaves the branch's commit out of `staging`, so both sides added
+        the same pages and the PR would conflict. The worktree is the publish's own: `merge/` stays on `origin/staging`, where the board
         sync leaves the plan and the Story specs the claim path reads.
         """
         if not self._git.is_repository(self._gate):
@@ -261,3 +264,7 @@ class PublishWikiHandler:
                 ErrorCode.STALE_BASE,
                 f"`{wiki_branch(day)}` conflicts with `{STAGING_BRANCH}` in {', '.join(left)}",
             )
+
+
+def _local_day(moment: datetime) -> str:
+    return moment.astimezone().date().isoformat()

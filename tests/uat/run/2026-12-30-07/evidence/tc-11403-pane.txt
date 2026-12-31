@@ -1,0 +1,24 @@
+  When it stops: Up to 8 retries in 4 hours (changelog, which I saw only as a
+  search result). The subscription is removed if failures persist.
+  ────────────────────────────────────────
+  Service: GitHub
+  Spacing of tries: No automatic retry
+  When it stops: You redeliver by hand or with a script.
+
+  Svix, Stripe and Standard Webhooks also offer or recommend a manual resend. I
+  recorded this answer and its sources in my Diary.
+
+  A risk before the build: I read the Story and its Scenario file. The Scenario
+  is more exact than the Story's two acceptance criteria, and Keqing is not
+  allowed to read it. A build that meets the Story and follows common practice
+  could still fail my check. If the exact behaviour is a real requirement, have
+  it added to the Story's acceptance criteria before the build starts. I have
+  not passed any Scenario detail to anyone.
+
+✻ Cogitated for 1m 8s · done 11:21 AM
+
+──────────────────────────────────────────────────────────────────────── Ganyu ─
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  Ganyu · App Validator · claude-sonnet-5-6 medium · 0 sub · $0.46 · ctx 8 · …
+  ⏵⏵ accept edits on (shift+tab to cycle)

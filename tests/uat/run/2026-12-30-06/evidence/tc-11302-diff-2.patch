@@ -1,0 +1,33 @@
+diff --git a/.factory-runtime/celestia/shared/domain/rules/proposal.py b/.factory-runtime/celestia/shared/domain/rules/proposal.py
+index 71cccb1..90fd5e8 100644
+--- a/.factory-runtime/celestia/shared/domain/rules/proposal.py
++++ b/.factory-runtime/celestia/shared/domain/rules/proposal.py
+@@ -40,7 +40,7 @@ def proposal_problem(body: str, cost: bool = False) -> str | None:
+         if not sections.get(heading):
+             return f"body: add `{heading}` with at least one line under it; every Proposal carries it"
+     if LINK_OR_PATH.search(sections["## Evidence"]) is None:
+-        return "body: `## Evidence` names no link or path; give the report, record, issue or PR it stands on"
++        return "body: `## Evidence` names no link or path; give the report, record, issue or PR behind the change"
+     metric = sections["## Metric"]
+     if METRIC_ID.search(metric) is None:
+         return "body: `## Metric` names no metric id; say which `SM-<n>` the change should move"
+diff --git a/.factory-runtime/celestia/shared/domain/rules/test_proposal.py b/.factory-runtime/celestia/shared/domain/rules/test_proposal.py
+new file mode 100644
+index 0000000..d262cda
+--- /dev/null
++++ b/.factory-runtime/celestia/shared/domain/rules/test_proposal.py
+@@ -0,0 +1,14 @@
++from celestia.shared.domain.rules.proposal import proposal_problem
++
++
++def test_should_name_what_to_give_when_the_evidence_holds_no_link():
++    # Arrange
++    body = "A text.\n\n## Evidence\n\n- a note\n\n## Metric\n\nSM-3, keep.\n\n## Past cases\n\nOne.\n"
++
++    # Act
++    problem = proposal_problem(body)
++
++    # Assert
++    assert problem == (
++        "body: `## Evidence` names no link or path; give the report, record, issue or PR behind the change"
++    )

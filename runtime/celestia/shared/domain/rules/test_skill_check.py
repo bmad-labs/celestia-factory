@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from celestia.shared.domain.enums.role import Role
 from celestia.shared.domain.rules.skill_check import (
     SkillNeed,
     missing_factory_message,
@@ -297,9 +298,16 @@ def test_should_pin_the_shipped_role_declarations_when_the_skills_are_read():
         "factory-architect": (
             SkillNeed("factory-architect", "bmad-architecture", None),
             SkillNeed("factory-architect", "bmad-correct-course", None),
+            SkillNeed("factory-architect", "bmad-deep-recon", None),
         ),
-        "factory-delivery-manager": (SkillNeed("factory-delivery-manager", "bmad-retrospective", None),),
-        "factory-dev": (SkillNeed("factory-dev", "bmad-build-auto", "bmad-build"),),
+        "factory-delivery-manager": (
+            SkillNeed("factory-delivery-manager", "bmad-retrospective", None),
+            SkillNeed("factory-delivery-manager", "bmad-deep-recon", None),
+        ),
+        "factory-dev": (
+            SkillNeed("factory-dev", "bmad-build-auto", "bmad-build"),
+            SkillNeed("factory-dev", "bmad-deep-recon", None),
+        ),
         "factory-operations-director": (SkillNeed("factory-operations-director", "bmad-deep-recon", None),),
         "factory-po": (
             SkillNeed("factory-po", "bmad-spec", None),
@@ -307,7 +315,10 @@ def test_should_pin_the_shipped_role_declarations_when_the_skills_are_read():
             SkillNeed("factory-po", "bmad-correct-course", None),
             SkillNeed("factory-po", "bmad-create-epics-and-stories", None),
             SkillNeed("factory-po", "bmad-sprint-planning", None),
+            SkillNeed("factory-po", "bmad-deep-recon", None),
         ),
+        "factory-review-lead": (SkillNeed("factory-review-lead", "bmad-deep-recon", None),),
+        "factory-validator": (SkillNeed("factory-validator", "bmad-deep-recon", None),),
     }
 
     # Act
@@ -318,8 +329,24 @@ def test_should_pin_the_shipped_role_declarations_when_the_skills_are_read():
 
     # Assert
     assert actual == expected
-    assert named_skills("factory-review-lead", (skills / "factory-review-lead/SKILL.md").read_text()) == ()
-    assert named_skills("factory-validator", (skills / "factory-validator/SKILL.md").read_text()) == ()
+
+
+def test_should_report_the_research_skill_for_every_role_when_the_product_lacks_it():
+    # Arrange
+    skills = Path(__file__).resolve().parents[5] / "skills"
+    needs = tuple(
+        need
+        for role in Role
+        for need in named_skills(f"factory-{role}", (skills / f"factory-{role}/SKILL.md").read_text("utf-8"))
+    )
+
+    # Act
+    missing = missing_skills(needs, lambda name: name != "bmad-deep-recon")
+
+    # Assert
+    assert [(need.role, need.name) for need in missing] == [
+        (f"factory-{role}", "bmad-deep-recon") for role in Role
+    ]
 
 
 def test_should_name_the_fallback_in_the_dev_skill_when_the_check_reports_it():

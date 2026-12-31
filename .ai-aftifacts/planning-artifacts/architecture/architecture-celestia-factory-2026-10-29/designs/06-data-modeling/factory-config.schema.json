@@ -90,17 +90,22 @@
     },
     "director_merges_proposals": {
       "type": "boolean",
-      "description": "default false; true lets the runner merge a Proposal or a design-only Blueprint Change that touches no User-only path (AD-9, AD-16)"
+      "description": "default true; true lets the runner merge a Proposal that touches no User-only path (AD-9, AD-16)"
     },
     "gold_approver": {
       "type": "string",
       "enum": ["factory", "user"],
-      "description": "Who approves the merge of a Gold Story PR; default \"factory\" (AD-16, FR-33)"
+      "description": "Who approves the merge of a Gold Story PR or Blueprint Change PR; default \"factory\" (AD-16, FR-33)"
     },
     "silver_approver": {
       "type": "string",
       "enum": ["factory", "user"],
-      "description": "Who approves the merge of a Silver Story PR; default \"user\" (AD-16, FR-33)"
+      "description": "Who approves the merge of a Silver Story PR or Blueprint Change PR; default \"user\" (AD-16, FR-33)"
+    },
+    "bronze_approver": {
+      "type": "string",
+      "enum": ["factory", "user"],
+      "description": "Who approves the merge of a Bronze Blueprint Change PR; default \"user\". A Bronze Story PR never merges (AD-16, FR-33)"
     },
     "factory_wiki_path": {
       "type": "string",

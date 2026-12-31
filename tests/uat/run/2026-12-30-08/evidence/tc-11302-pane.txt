@@ -1,0 +1,24 @@
+  │ Test              │ passed when I called it directly, because pytest    │
+  │                   │ isn't installed here                                │
+  ├───────────────────┼─────────────────────────────────────────────────────┤
+  │ Other uses of the │ None in the code or the skills, leaving out the     │
+  │  old sentence     │ hidden checks, which I don't read                   │
+  ├───────────────────┼─────────────────────────────────────────────────────┤
+  │ Earlier fixes     │ None taken back                                     │
+  └───────────────────┴─────────────────────────────────────────────────────┘
+
+  I ran only the new test, not the full Factory checks. The runner checks those
+  itself before it merges.
+
+  PR 71 is still sent back and waits for its repair.
+
+  The full review is at
+  https://github.com/acme/uat37/pull/72#pullrequestreview-1001.
+
+✻ Brewed for 39s · done 11:51 AM
+
+────────────────────────────────────────────────────────────────── Neuvillette ─
+❯ 
+────────────────────────────────────────────────────────────────────────────────
+  Neuvillette · Review Lead · claude-opus-5-6 high · 0 sub · $1.38 · ctx 9 · …
+  ⏵⏵ accept edits on (shift+tab to cycle) · /tasks to see subagents

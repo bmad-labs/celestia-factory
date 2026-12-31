@@ -130,7 +130,7 @@ class ErrorCode(Enum):
     GRADE_BLOCKS_MERGE = (
         "CF401",
         Status.REFUSED,
-        "The PR is Bronze, or its grade waits for the User (`gold_approver`, `silver_approver`) and no Decision Record approves it, or a Plan PR has no Decision Record, at this SHA",
+        "A Bronze Story PR never merges; or the grade of a Story PR waits for the User (`gold_approver`, `silver_approver`) and no Decision Record approves it, or a Plan PR has no Decision Record, at this SHA; or a `merge-proposal` PR waits for the User (`director_merges_proposals`, the approver key of its grade, or the label `Manual`)",
     )
     STALE_BASE = (
         "CF402",

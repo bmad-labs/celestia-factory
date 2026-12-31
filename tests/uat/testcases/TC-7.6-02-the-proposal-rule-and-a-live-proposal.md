@@ -1,9 +1,9 @@
 # TC-7.6-02: The Proposal rule reaches the installed skill, and a live Proposal is authored
 
 Proves Story 7.6 acceptance criteria 1 to 5 (`epics.md:1907-1921`, FR-25): the installed Operations
-Director skill holds one small change per Proposal, the `proposal/<slug>` branch and `main` base, the
-plain summary, the evidence, the metric and its movement, the `## Past cases` line, the cost Proposal's
-`## Cost` rule, the Blueprint Change PR routing, the locked deploy after the User merges, and the rollback.
+Director skill holds one small commit per change, the `proposal/<date>`, `proposal/repair-<slug>` and
+`proposal/user-<slug>` branches and the `main` base, the plain summary, the evidence, the metric and its movement, the `## Past cases` line, the cost Proposal's
+`## Cost` rule, the Blueprint Change PR routing, the locked deploy after the merge, and the rollback.
 
 **Status**: Part A NOT RUN; Part B BLOCKED — no harness runs a live Operations Director turn that writes
 a Proposal, replays it over past Stories, and judges the next daily report
@@ -42,8 +42,10 @@ awk '/^## Proposals$/{inside=1; next} inside && /^## /{exit} inside' "$SKILL" > 
   printf 'section '; grep -c '^## Proposals$' "$SKILL"
   printf 'section-lines '; awk 'END {print NR}' "$SECTION"
   for wording in \
-    'one small change' \
-    'proposal/<slug>' \
+    'Keep each change small' \
+    'proposal/<date>' \
+    'proposal/repair-<slug>' \
+    'proposal/user-<slug>' \
     'The PR base is `main`' \
     'plain summary' \
     '## Evidence' \
@@ -57,7 +59,7 @@ awk '/^## Proposals$/{inside=1; next} inside && /^## /{exit} inside' "$SKILL" > 
     'locked deploy' \
     'next daily reports' \
     'rollback Proposal' \
-    'You never merge one'
+    'You never merge with `gh`'
   do
     printf '%s ' "$wording"; grep -cF -- "$wording" "$SECTION"
   done
@@ -73,10 +75,10 @@ cat "$RUN_DIR/evidence/tc-7602-skill.txt"
 **And** every wording is read inside that section and has at least one line there, so a copy elsewhere in
 the skill cannot satisfy the check — verify: the last line of `tc-7602-skill.txt` is `missing 0` —
 verify: `grep -c '^missing 0$' "$RUN_DIR/evidence/tc-7602-skill.txt"` prints `1`  
-**And** it names the one change, the branch, the `main` base, the plain summary and the four section
+**And** it names the small change, the three branches, the `main` base, the plain summary and the four section
 headings, the metric with its direction and amount, the past cases, the cost per finished Story, the four
 quality metrics, the Blueprint Change PR, the locked deploy, the next daily reports, the rollback and that
-the Agent never merges  
+the Agent never merges with `gh`  
 
 ---
 
@@ -88,25 +90,26 @@ the Agent never merges
 
 **Given** the Operations Director's daily report named a change to a Factory rule, an Agent Profile or a
 skill, and the Operations Director ran it over past finished Stories  
-**When** it writes the Proposal, pushes `proposal/<slug>` and opens the PR with `celestia pr open`, and the
-User merges it  
-**Then** the Proposal PR holds one change, its `## Evidence`, its `## Metric` with the movement, and one
+**When** it writes the Proposal, pushes `proposal/<date>`, opens the PR with `celestia pr open`, and asks for
+its merge after the Review Lead's `approve`  
+**Then** the Proposal PR of the day holds the change in its own commit, with its `## Evidence`, its `## Metric` with the movement, and one
 `## Past cases` line per Story it replayed (verify: the PR body read back with `gh pr view` holds the four
 headings and one line per past Story)  
 **And** a cost Proposal states its expected cost per finished Story in `## Cost`, with past evidence and
 the quality effect, and it expects no drop in SM-2, SM-3, SM-5 or SM-8 (verify: the PR body's `## Cost`
 section names the figure, the Stories and the four metrics)  
-**And** the User's merge is the only approval: no Agent and no runner merged it (verify: the PR's
-`mergedBy` is the User's login, and no `merge` request names the Proposal)  
+**And** the runner merged it on the Operations Director's request, after the Review Lead's `approve` at that head
+(verify: `requests.jsonl` holds one `merge-proposal` request for the PR, `reviews/<pr>/<sha>.json` holds
+`approve`, and the PR's `mergedBy` is the Factory App)  
 **And** the locked deploy applies the merged change without an Agent's push (verify: the runner log's
 deploy line names the merged SHA, and the runtime copy matches it)  
 **And** the next daily report states whether the metric moved (verify: `reports/<date>.md` names the
 Proposal and the metric's before and after)  
 **And** when SM-2, SM-3, SM-5 or SM-8 dropped after the merge, the same report says so and a rollback
-Proposal waits (verify: the report names the dropped metric, and a `proposal/<slug>` PR exists that
+Proposal waits (verify: the report names the dropped metric, and a `proposal/repair-<slug>` PR exists that
 reverts the change)  
 **BLOCKED**: no harness makes a live Operations Director turn choose a change, replay it over past
-Stories and write the Proposal, and no harness runs the User's merge and the following day's report.
+Stories and write the Proposal, and no harness runs the following day's report.
 The unit tests assert the body the runner refuses and the text the skill holds; the judgement stays the
 User's.
 

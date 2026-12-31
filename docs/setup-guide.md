@@ -227,13 +227,41 @@ Optional keys:
 | `app_env_keys` | `[]` | your app needs secrets from the keychain while it is tested |
 | `open_browser` | `true` | the Mac has no browser, for example a VM |
 | `warn_on_battery` | `true` | your Mac often runs on battery and you want no warning about it: set `false` |
-| `director_merges_proposals` | `false` | the Operations Director may merge safe changes to the Factory and to the design without you. The Review Lead checks each one, and one issue per day lists them: `Blueprint Changed — <date>`. Merge rules, permissions, workflows, the budget, settings and the product scope still wait for you with the label `Manual`. After you set it to `true`, remove that label from an open PR you want to hand over |
-| `gold_approver` | `"factory"` | you want to approve each Gold PR (no risk found) before it merges: set `"user"` |
-| `silver_approver` | `"user"` | you do not want to approve Silver PRs (a risk to look at): set `"factory"`. The Review Lead's approval is then enough, also for a new package, a changed test and your `always_review` paths |
+| `director_merges_proposals` | `true` | you want to merge each Factory change yourself: set `false`, and you merge each Proposal, as before. With `true`, or with no key, the Operations Director merges a change of the Factory without you: its code, skills, Profiles, term sets and `_bmad/custom/`. The Review Lead checks each one, and one issue per day lists them: `Blueprint Changed — <date>`. A change of `factory.toml`, `quality.toml`, an Agent permission or a workflow, and a change outside the Factory folders, still waits for you with the label `Manual`. This key does not decide for a Blueprint change: the three keys below do. An open PR keeps the label `Manual` after you change the key: remove it to hand the PR over. A PR that changes a file that waits for you gets the label again: merge that PR yourself |
+| `gold_approver` | `"factory"` | you want to approve each Gold PR before it merges: set `"user"`. This holds for Story PRs and for technical design changes |
+| `silver_approver` | `"user"` | you do not want to approve Silver PRs: set `"factory"`. The Review Lead's approval is then enough, for a Story PR with a new package, a changed test or one of your `always_review` paths, and for a change of the PRD, the spec or the architecture |
+| `bronze_approver` | `"user"` | you do not want to approve changes of the intent or of a holdout: set `"factory"`. A Blueprint change that conflicts with your direction then merges without you too. It covers a Blueprint change only: a Bronze Story PR never merges. A PR that changes the settings, an Agent permission or a workflow still waits for you. Add this key only after the Factory runs a version that knows it; an older version refuses to start |
 | `main_branch` | `main` | your releases go to another branch; set it with `--main-branch` in step 6, so the quality workflow names it too |
 | `[layout]` | from `_bmad/config.toml`, else `.ai-aftifacts/...` | your BMAD folders, holdouts folder or Blueprint parts sit elsewhere. Keys: `planning_artifacts`, `implementation_artifacts`, `specs`, `holdouts`, `[layout.blueprint]` part globs, `[layout.files]` file names. Every path is relative to the repo root; a bad one refuses with `CF608` and names the key. Keep the top-level keys above this table |
 
 Leave `claude_code_version = "2.1.308"` as it is. A start on another version refuses (`CF605`).
+
+Each Story PR and each PR that changes the Blueprint gets a grade. The PR shows it as a label. The lowest grade
+that matches counts.
+
+| Grade | Story PR | PR that changes the Blueprint | Who merges by default |
+| --- | --- | --- | --- |
+| `gold` | every check passed, no risk found | only technical design files | the Factory |
+| `silver` | every check passed, one risk to look at | the PRD, the spec or the architecture | you |
+| `bronze` | a check failed; it goes back to be repaired | the intent, a holdout, a file that is no part of the Blueprint, or a conflict with your direction | you, for a Blueprint change |
+
+A Blueprint change that waits for you has the label `Manual`, and GitHub assigns you. You merge it on GitHub. A red
+check, a missing approval of the Review Lead or an open review comment stops each merge by the Factory, whatever a
+key says. The Factory never removes the label `Manual`. After you set a key to `"factory"`, remove that label from
+each open PR you want to hand over.
+
+The Operations Director compares each Blueprint change with your intent and your decisions. You read the result in two
+places, each time with a short summary and a picture:
+
+- on the PR, before the merge: one comment of the Operations Director;
+- in the issue `Blueprint Changed — <date>`, after the merge: one row per change, and below the table one closed block per
+  change. Click the block to open it. When the merged version has no such check, the row shows the title of the PR and
+  says so, and there is no block.
+
+A Story PR can change a design file too. You find its picture on the PR only, not in that issue.
+
+A conflict makes the PR `bronze`. It then gets the label `Manual`, unless `bronze_approver` is `"factory"`. The label
+stays after the conflict is repaired: remove it to let the Factory merge, or merge the PR yourself.
 
 For a Progress Board, see [GitHub App setup, section 6](setup-github-app.md#6-the-progress-board).
 
@@ -349,8 +377,8 @@ pane.
 | `celestia hold <agent>` | stop wake lines in one Agent's pane while you type there; `--off` to release |
 | `celestia stop` | each Agent saves its work, then the Factory stops; this can take 3 minutes |
 
-By default Gold PRs merge to `staging` by themselves, and Silver PRs wait for you. `gold_approver` and
-`silver_approver` in `factory.toml` change this. The Factory never merges to `main`: you
+By default Gold Story PRs merge to `staging` by themselves, and Silver Story PRs wait for you. `gold_approver` and
+`silver_approver` in `factory.toml` change this. The Factory never merges a release to `main`: you
 move a tested release from `staging` to `main`.
 
 ## Upgrade the Factory
@@ -366,10 +394,11 @@ celestia start
 The installer replaces the Factory folders. It keeps every file in `.factory-runtime/config/`, so your
 settings stay.
 
-When you changed a Factory file yourself, the installer stops with `CF615`, lists the files and copies nothing.
-Commit your work first. Then install with `--force`, read `git diff`, and put back each change that the new
-release does not hold. Releases up to 0.7.0 kept no list of their files. An upgrade from one of them stops one
-time, and it can only say how many files differ from the new release.
+When a Factory file changed, the installer stops with `CF615`, lists the files and copies nothing. Your own changes
+count, and so do the changes that the Operations Director merged. The `Blueprint Changed — <date>` issues list those.
+Commit your work first. Then install with `--force`, which removes these changes. Read `git diff`, and put back each
+change that the new release does not hold. Releases up to 0.7.0 kept no list of their files. An upgrade from one of
+them stops one time, and it can only say how many files differ from the new release.
 
 You can also push the new release while the Factory runs. Then do not add a new setting to `factory.toml` in the
 same push. The running version checks the new files first, and it refuses a setting that it does not know. Push
@@ -382,11 +411,52 @@ git fetch origin && git rev-parse "origin/$MAIN:.factory-runtime"
 
 This can take more than an hour, because each Agent finishes its step before it restarts.
 
+A release that knows `bronze_approver` also changes who merges a Blueprint change:
+
+- A technical design change merges without you, also when `director_merges_proposals` is `false`. To keep these
+  changes, set `gold_approver = "user"`. Then each Gold Story PR waits for you too.
+- `silver_approver = "factory"` now also covers a change of the PRD, the spec or the architecture.
+
+A release where `director_merges_proposals` is `true` by default also changes who merges a Factory change:
+
+- With no key in `factory.toml`, the Operations Director merges a change of the Factory without you, after the Review
+  Lead approves it. Only a change of `factory.toml`, `quality.toml`, an Agent permission or a workflow, and a change
+  outside the Factory folders, waits for you.
+- The installer keeps your `factory.toml`, and earlier releases wrote `director_merges_proposals = false` into it.
+  With `false`, you merge each Proposal, as before. To hand them over, set `true` or delete the line.
+- An open Proposal keeps its label `Manual`. Remove the label to hand the PR over. A PR that changes a file that
+  waits for you gets the label again: merge that PR yourself.
+
+A release where every Agent can research gives each Agent the Claude Code tools `WebSearch` and `WebFetch`:
+
+- An Agent gets them when it starts again.
+- An Agent sends its search words and web addresses to outside services. Only the Role skills keep secrets and
+  private code out of them.
+- A web page can hold false text or false orders. The Role skills tell the Agents to take it as information only.
+
+A release where work of the same kind shares one PR gives you fewer PRs:
+
+- The Wiki publishes at most once a day. A merged Retro PR publishes none.
+- The Factory changes of one day go into one Proposal PR, one commit for each change. A repair of a fault that stops
+  an Agent or a Story, and a change that only you may merge, have their own PR.
+- A work unit has one open Plan PR, and each Agent has one open Blueprint Change PR per grade. PRs that are open at
+  the upgrade stay open: nothing closes them.
+- The `Blueprint Changed — <date>` issue has one row for each change. To undo one row, write its number in a comment,
+  for example `undo #12 change 2`. `undo #12` takes back the whole PR. A Blueprint Change PR that you merged
+  yourself has one row.
+- When a design section changes and a Story still fits it, the PO writes the new hash of that section on `staging`
+  in one commit, with no PR.
+- One setup Story holds all the setup work of a work unit, so you merge one setup PR for it.
+- A change of an Agent Profile, a term set or `bronze_approver` no longer sends an open Story PR back.
+- An open Proposal keeps its label `Manual`. Remove the label to hand the PR over.
+- An Operations Director that did not start again yet asks for a merge in the old way, and gets `CF101`. The message
+  names `changes`.
+
 ## Troubleshooting
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `CF615` on `npx celestia-factory install` | you changed Factory files, or the installed release is 0.7.0 or older | "Upgrade the Factory" above |
+| `CF615` on `npx celestia-factory install` | you or the Operations Director changed Factory files, or the installed release is 0.7.0 or older | "Upgrade the Factory" above |
 | the health problem `CF608 factory.toml: ... was unexpected` after an upgrade | the running version does not know the new setting | remove the setting, push, then follow "Upgrade the Factory" above |
 | `CF607` on `npx celestia-factory install`, `claude ... missing` | the pinned Claude Code is not installed yet | step 5 |
 | `CF607` naming another tool | a tool is missing or too old | run the `Install:` line it prints |

@@ -28,6 +28,10 @@ def _prose(text: str) -> str:
     "wording",
     [
         "settled every finding",
+        "`$CELESTIA_BLUEPRINT_DESIGN`",
+        "ask the Operations Director with one `SendMessage` for the Blueprint review",
+        "`celestia blueprint review`",
+        "`blueprint-conflict`",
         "`celestia request`",
         "`action: grade`",
         "`delivery-manager:request:grade:<pr>:<sha12>`",
@@ -123,3 +127,26 @@ def test_should_not_claim_cf302_when_the_dm_grades_the_same_sha_again():
     # Assert
     assert stale is False
     assert "answers the stored `grade.pr`" in grade
+
+
+@pytest.mark.parametrize(
+    "wording",
+    [
+        "`celestia records tail --record health --n 1`",
+        "`blueprint:drift` problem names this Story, do not grade it yet",
+        "`stale-blueprint`",
+        "Send the PO one `SendMessage` to check the Story",
+        "With `stale-blueprint`, ask the PO to check the Story first",
+        "The grade at one SHA never changes",
+        "the Dev Agent merges `origin/staging` into the Story branch and pushes",
+    ],
+)
+def test_should_have_the_po_check_the_story_first_when_its_blueprint_moved(wording):
+    # Arrange
+    grade = _prose(section(SECTION, DM_SKILL))
+
+    # Act
+    stated = wording in grade
+
+    # Assert
+    assert stated

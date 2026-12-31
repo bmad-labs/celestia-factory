@@ -1,0 +1,58 @@
+== block 1
+  0s: not yet
+met after 1s (attempt 2): tmux -L celestia has-session -t factory
+pane %2
+== block 2
+  0s: not yet
+  15s: not yet
+  30s: not yet
+  45s: not yet
+  60s: not yet
+met after 75s (attempt 6): grep -q http /tmp/cfuat-37/home/gate/state/.factory/labs/lab-1/agents/lab-1-dev/diary/entries.jsonl
+  0s: not yet
+  5s: not yet
+met after 11s (attempt 3): python3 ~/celestia-factory/tests/uat/harness/story-3-7/turn-ended.py lab-1-dev 2026-12-30T11:24:47.715Z
+== block 3
+  0s: not yet
+  10s: not yet
+met after 20s (attempt 3): grep -q Research: /tmp/cfuat-37/home/gate/state/.factory/help/requests.jsonl
+  0s: not yet
+  10s: not yet
+  20s: not yet
+  30s: not yet
+  40s: not yet
+  50s: not yet
+  60s: not yet
+  70s: not yet
+  80s: not yet
+  90s: not yet
+  100s: not yet
+  110s: not yet
+  120s: not yet
+  130s: not yet
+  140s: not yet
+  150s: not yet
+  160s: not yet
+  170s: not yet
+  180s: not yet
+  190s: not yet
+  200s: not yet
+met after 210s (attempt 22): grep -Eq "helpers": ?\["delivery-manager"\] /tmp/cfuat-37/home/gate/state/.factory/help/requests.jsonl
+pane %3
+met after 0s (attempt 1): grep -Eq "reply": ?"wait" /tmp/cfuat-37/home/gate/state/.factory/help/requests.jsonl
+met after 0s (attempt 1): grep -Eq "reply": ?"answer" /tmp/cfuat-37/home/gate/state/.factory/help/requests.jsonl
+met after 0s (attempt 1): sh -c test "$(grep -Ec "\"item\": ?\"help-reply\"" "$1")" -ge 2 _ /tmp/cfuat-37/home/gate/state/.factory/labs/lab-1/agents/lab-1-dev/inbox.jsonl
+== block 4
+q1 web-call True
+q1 deep-recon True
+q1 help-opened 1
+q1 diary-url True
+web refused False
+q2 research-request True
+q2 dev-web-calls 0
+q2 wait-then-answer True
+q2 dm-agent-call True
+q2 dm-subagent-web True
+q2 help-reply-item True
+version 2.1.308
+CASE-DONE

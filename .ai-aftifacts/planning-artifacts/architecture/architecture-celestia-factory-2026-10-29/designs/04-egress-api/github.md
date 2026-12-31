@@ -34,7 +34,7 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Read the review comments with their state | `gh api graphql --paginate -f query=<q> -f owner=<owner> -f name=<repo> -F number=<n>`, once for `reviewThreads` and once for `comments` | gate | `SubmitVerdictUseCase` (`approve`), `ExecuteRequestUseCase` (`grade`, `merge`), `MergeProposalUseCase`, `PostCommentUseCase` (`in_reply_to`, `resolves`), `ShowPrUseCase` | `reviewThreads.nodes[]`: `id`, `isResolved`, the first and the last comment; `comments.nodes[]`: `id`, `isMinimized`; for each comment `fullDatabaseId`, `url`, `createdAt`, `body`, `author.login`, `author.__typename` | — |
 | Resolve a review thread | `gh api graphql -f query=<resolveReviewThread> -f id=<thread id>` | bot | `PostCommentUseCase` (`resolves`) | exit code | the state read above; resolving twice is harmless |
 | Hide a finding at PR level | `gh api graphql -f query=<minimizeComment, classifier RESOLVED> -f id=<comment id>` | bot | `PostCommentUseCase` (`resolves`) | exit code | the state read above; hiding twice is harmless |
-| Comment on an issue or PR | `gh issue comment <n> --repo <r> --body-file -` | bot | `PostCommentUseCase`, `RecordDecisionUseCase` (copy) | comment URL on stdout | `gh issue view <n> --repo <r> --json comments` |
+| Comment on an issue or PR | `gh issue comment <n> --repo <r> --body-file -` | bot | `PostCommentUseCase`, `RecordDecisionUseCase` (copy), `ReviewBlueprintUseCase` | comment URL on stdout | `gh issue view <n> --repo <r> --json comments` |
 | Edit the open question comment | `gh api repos/<r>/issues/comments/<id> --method PATCH --input -` | bot | `OpenEscalationUseCase` (`pr`), `PostCommentUseCase` (`question`) | `id`, `html_url` | `gh issue view <n> --repo <r> --json comments` (a question marker by the bot); for a PR also its reviews |
 | Set the grade label | `gh label create <grade> --repo <r> --color <hex> --force` for `gold`, `silver`, `bronze`, then `gh pr edit <n> --repo <r> --add-label <grade> --remove-label <other> --remove-label <other>` | bot | `ExecuteRequestUseCase` (`grade`) | exit code; a failure is logged | — (setting twice is harmless) |
 | Set the category label | `gh label create <category> --repo <r> --color <hex> --force`, then `gh pr edit <n> --repo <r> --add-label <category>` | bot | `OpenPrUseCase`, `PublishWikiCommand` handler, `WatchGitHubUseCase` | exit code; a failure is logged, and the next loop tries again on an open PR | the `labels` of the open PR list: a PR that has it gets no write |
@@ -62,7 +62,8 @@ https://docs.github.com/en/rest. Every command below is checked against the inst
 | Watch PRs that wait for the User (an approval, Plan, an open Escalation) | `gh pr view <n> --repo <r> --json comments`; `gh api repos/<r>/pulls/<n>/reviews --paginate` | gate | `WatchGitHubUseCase` | `comments[]` by the User with `body`; `reviews[].id`, `author.login`, `state`, `submittedAt`, `body` | — |
 | Watch PR inline review comments | `gh api repos/<r>/pulls/<n>/comments --paginate` | gate | `WatchGitHubUseCase` | `id`, `body`, `path`, `line`, `user.login`, `created_at` | one inline comment becomes a `user-reply` item keyed `review-comment:<id>`; its `ref` is the `#discussion_r<id>` permalink |
 | Watch new User issues | `gh issue list --repo <r> --author <user login> --state all --limit 50 --json number,url,title,createdAt,body` | gate | `WatchGitHubUseCase` | issues newer than the cursor with no Factory marker | — |
-| Watch open PRs | `gh pr list --repo <r> --state open --limit 100 --json number,headRefName,baseRefName,labels,author,isCrossRepository,isDraft,assignees` | gate | `WatchGitHubUseCase` | `number`, `headRefName` (`plan/` is a Plan PR); for the `Manual` label also `baseRefName`, `labels[].name`, `author.login` (`app/<slug>` is the Factory), `isCrossRepository`; for the end of an assignment `isDraft`, `assignees[].login` | — |
+| Watch open PRs | `gh pr list --repo <r> --state open --limit 100 --json number,headRefName,headRefOid,baseRefName,labels,author,isCrossRepository,isDraft,assignees` | gate | `WatchGitHubUseCase`, `OpenPrUseCase` (the open Plan and Blueprint Change PRs), `AnnounceDailyReviewUseCase` | `number`, `headRefName` (`plan/` is a Plan PR); `headRefOid`, the SHA a Blueprint review must name; for the `Manual` label also `baseRefName`, `labels[].name`, `author.login` (`app/<slug>` is the Factory), `isCrossRepository`; for the end of an assignment `isDraft`, `assignees[].login` | — |
+| Merged PRs of a branch | `gh pr list --repo <r> --head <branch> --state merged --json number,url,body` | gate | `OpenPrUseCase`, for a `plan/`, `blueprint/` or `proposal/` branch with no open PR | `number`, `url`, `body` (the outside-action key of a repeated call) | — |
 | Watch `main` | `gh api repos/<r>/commits/main` | gate | `WatchGitHubUseCase` | `.sha` | — |
 | Labels | `gh label create <name> --repo <r> --force` | bot | `StartFactoryUseCase` (`factory:story`, `factory:escalation`, `factory:release`) | exit code | `--force` makes it safe to repeat |
 
@@ -126,7 +127,7 @@ An approval question shows what the change does before it shows any code. The Re
 6. A closed block with each file and its changed lines.
 
 A verdict from before this layout has no `explanation`; the question then says so. An approval question does not name the grade: the PR label shows it. `gold_approver` and
-`silver_approver` say which grades ask it. When a changed key makes the question needless, the runner closes the
+`silver_approver` say which grades of a Story PR ask it. When a changed key makes the question needless, the runner closes the
 record and ends the assignment. The comment stays as it is. On a Setup PR (its
 base is `main_branch`) it says that the User presses **Merge** after reply 1, because the runner never merges that PR.
 
@@ -150,30 +151,40 @@ The grade label and `Manual` stand beside it.
 ## The `Manual` label
 
 A PR that only the User can merge carries `Manual`: an open PR the Factory opened, whose base is `main_branch` and whose
-branch starts with `setup/`, or with `blueprint/` or `proposal/` when the PR changes a path AD-9 keeps for the User or when
-`director_merges_proposals` is `false`. The User may put it on any other `blueprint/` or `proposal/` PR: `merge-proposal` then
+branch starts with `setup/`; with `proposal/` when the PR changes a path AD-9 keeps for the User or when
+`director_merges_proposals` is `false`; or with `blueprint/` when the approver key of its grade is `user` (AD-16) or the PR changes a path AD-9 keeps for the User. The User may put it on any other `blueprint/` or `proposal/` PR: `merge-proposal` then
 refuses that PR. The watch adds it within one loop, also to a PR that is already
 open. It is separate from the grade label: a Setup PR can carry both, and a new grade leaves `Manual` in place. The Factory
 never puts it on a PR it merges itself (Story, Plan, Retro, Wiki).
 
 A PR is assigned to the User only while it waits for them, because GitHub sends a notice for every event of an assigned PR:
-a draft Plan PR with the split question, a PR with an open question, a validated Setup PR, a Blueprint Change of the PO, and
-a design PR when it carries `Manual`. A Story, a Proposal, a Retro and a design PR that merges without the User have no
-assignee.
+a draft Plan PR with the split question, a PR with an open question, a validated Setup PR, and
+a Blueprint Change PR when it carries `Manual`. A Story, a Proposal, a Retro and a Blueprint Change PR that merges without
+the User have no assignee.
 
-## The issue "Blueprint Changed" (D32)
+## The Blueprint review comment (D34)
 
-One issue per day lists every change that merged without the User. Its title is `Blueprint Changed — <YYYY-MM-DD>`, the day
+`celestia blueprint review` posts one comment on the PR. It holds, in plain words: the result (`fits` or `conflicts`, with the
+part of the intent or the Decision Record it conflicts with), what the Blueprint said before, what it says now, why, and one
+` ```mermaid ` diagram of the change. The body ends with the marker
+`<!-- factory-agent=operations-director; key=blueprint-review:<pr>:<sha12> -->`, which finds the comment after a lost answer.
+A review of a new head is a new comment.
+
+## The issue "Blueprint Changed" (D32, D34)
+
+One issue per day lists every change that merged without the User, and every Blueprint Change PR that the User merged. A PR that the User merged with no review shows its title and says that no review exists. Its title is `Blueprint Changed — <YYYY-MM-DD>`, the day
 in the Mac's time zone, and its assignee is the User. The first merge of the day opens it; each later one edits its body, so
-the User gets one notification per day. The body is plain words and one table:
+the User gets one notification per day. The body is plain words and one table with one row per change, also when one PR holds many:
 
 | Column | Holds |
 | --- | --- |
-| What changed | the request's `change`: the old and the new behavior, in words the User knows |
-| Why | the request's `reason` |
-| Pull request | `#<n>` |
+| What changed | the `change` of one entry of the request's `changes`: the old and the new behavior, in words the User knows |
+| Why | the `reason` of that entry |
+| Pull request | `#<n>`, or `#<n> (change <k>)` when the PR has several rows |
 
-Below the table it says how to undo a change: write "undo #<n>" in a comment. The comment reaches the Operations Director,
+Below the table stands one closed block per reviewed Blueprint change, with its summary and its Mermaid diagram. GitHub refuses a body over
+65536 characters, so a block that does not fit is left out, and one line names its PR. Then the body says how
+to undo a change: write "undo #<n>" in a comment, and name the row when the PR has more than one. The comment reaches the Operations Director,
 who opens the revert. The User closes the issue after the review. The runner reads the comments of an issue that nobody closed for 7 days, because each open one costs two reads per loop. The body ends with the marker
 `<!-- factory-agent=runner; key=change-issue:<first pr>:<date> -->`, which finds the issue after a lost answer.
 

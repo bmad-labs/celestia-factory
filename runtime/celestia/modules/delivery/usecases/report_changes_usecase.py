@@ -28,7 +28,8 @@ logger = logging.getLogger(__name__)
 
 
 class ReportChangesUseCase:
-    """`loop`: the issue `Blueprint Changed — <date>` shows every change merged without the User (D32).
+    """`loop`: the issue `Blueprint Changed — <date>` shows every change merged without the User,
+    and every Blueprint Change PR the User merged (D32).
 
     The rows live in `change-issues.json`, so a GitHub failure loses none: the next loop writes the whole
     body again. The User's comments go to the Operations Director. A closed issue takes no more rows; rows

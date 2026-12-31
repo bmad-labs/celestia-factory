@@ -1,0 +1,8 @@
+.claude/skills/factory-architect
+.claude/skills/factory-delivery-manager
+.claude/skills/factory-dev
+.claude/skills/factory-operations-director
+.claude/skills/factory-po
+.claude/skills/factory-review-lead
+.claude/skills/factory-validator
+.claude/skills/factory

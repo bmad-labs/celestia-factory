@@ -1,0 +1,77 @@
+== block 1
+  0s: not yet
+met after 1s (attempt 2): tmux -L celestia has-session -t factory
+pane %2
+== block 2
+  0s: not yet
+  15s: not yet
+  30s: not yet
+met after 45s (attempt 4): grep -q http /tmp/cfuat-37/home/gate/state/.factory/labs/lab-1/agents/lab-1-dev/diary/entries.jsonl
+  0s: not yet
+  5s: not yet
+met after 10s (attempt 3): python3 ~/celestia-factory/tests/uat/harness/story-3-7/turn-ended.py lab-1-dev 2026-12-30T11:37:53.134Z
+== block 3
+  0s: not yet
+  10s: not yet
+  20s: not yet
+met after 30s (attempt 4): grep -q "blocked": *"Research: /tmp/cfuat-37/home/gate/state/.factory/help/requests.jsonl
+  0s: not yet
+  10s: not yet
+  20s: not yet
+  30s: not yet
+  40s: not yet
+  50s: not yet
+  60s: not yet
+  70s: not yet
+  80s: not yet
+  90s: not yet
+  100s: not yet
+  110s: not yet
+  120s: not yet
+  131s: not yet
+  141s: not yet
+  151s: not yet
+  161s: not yet
+  171s: not yet
+  181s: not yet
+  191s: not yet
+  201s: not yet
+  211s: not yet
+  221s: not yet
+  231s: not yet
+  241s: not yet
+  251s: not yet
+  261s: not yet
+  271s: not yet
+  281s: not yet
+  291s: not yet
+  301s: not yet
+  311s: not yet
+  321s: not yet
+  331s: not yet
+  341s: not yet
+met after 351s (attempt 36): python3 /tmp/cfuat-37/research-request.py moved /tmp/cfuat-37/home/gate/state/.factory/help/requests.jsonl /tmp/cfuat-37/home/gate/state/.factory/labs/lab-1/agents/lab-1-dev/inbox.jsonl
+pane %3
+met after 0s (attempt 1): python3 /tmp/cfuat-37/research-request.py wait /tmp/cfuat-37/home/gate/state/.factory/help/requests.jsonl /tmp/cfuat-37/home/gate/state/.factory/labs/lab-1/agents/lab-1-dev/inbox.jsonl
+met after 0s (attempt 1): python3 /tmp/cfuat-37/research-request.py answer /tmp/cfuat-37/home/gate/state/.factory/help/requests.jsonl /tmp/cfuat-37/home/gate/state/.factory/labs/lab-1/agents/lab-1-dev/inbox.jsonl
+met after 0s (attempt 1): python3 /tmp/cfuat-37/research-request.py delivered /tmp/cfuat-37/home/gate/state/.factory/help/requests.jsonl /tmp/cfuat-37/home/gate/state/.factory/labs/lab-1/agents/lab-1-dev/inbox.jsonl
+== block 4
+q1 web-call True
+q1 deep-recon True
+q1 help-opened 0
+q1 diary-url True
+web refused False
+q2 research-request True
+q2 dev-web-calls 0
+q2 wait-then-answer True
+q2 dm-agent-call True
+q2 dm-subagent-web True
+q2 help-reply-item True
+version 2.1.308
+CASE-DONE
+tmux_stopped=0
+home_removed=0
+  0s: not yet
+met after 1s (attempt 2): sh -c ! pgrep -f "claude --session-id $1" > /dev/null _ fd0ee443-b747-47b0-a9da-7301cd80ec5d
+met after 0s (attempt 1): sh -c ! pgrep -f "claude --session-id $1" > /dev/null _ 5cf98a4a-4ce8-44b2-9c78-4468efd0746e
+CLEANUP-DONE

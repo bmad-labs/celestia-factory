@@ -1,0 +1,26 @@
+{
+ "pane": "%2",
+ "session_id": "98a1351c-64cc-41e8-8681-c974e65f7fef",
+ "argv": [
+  "--session-id",
+  "98a1351c-64cc-41e8-8681-c974e65f7fef",
+  "--name",
+  "Ganyu",
+  "--settings",
+  "/tmp/cfuat-37/home/settings/lab-1-validator.json",
+  "--setting-sources",
+  "project",
+  "--strict-mcp-config",
+  "--disallowedTools",
+  "AskUserQuestion",
+  "--permission-mode",
+  "acceptEdits",
+  "--model",
+  "claude-sonnet-5-6",
+  "--effort",
+  "medium",
+  "--autocompact",
+  "1000000",
+  "Load the factory-validator skill and follow its boot read order."
+ ]
+}

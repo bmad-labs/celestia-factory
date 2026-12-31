@@ -1,0 +1,53 @@
+== block 1 07:48:28
+28b6df2fc11822d9076a809bfdb4706281e87080
+== block 2 07:49:33
+  0s: not yet
+  5s: not yet
+  10s: not yet
+  15s: not yet
+  20s: not yet
+  25s: not yet
+  30s: not yet
+  35s: not yet
+  40s: not yet
+  45s: not yet
+  50s: not yet
+  55s: not yet
+  60s: not yet
+  65s: not yet
+  70s: not yet
+  75s: not yet
+met after 80s (attempt 17): grep -q "63", "--add-label", "Manual" /Users/admin/celestia-factory/tests/uat/run/2026-12-30-04/evidence/gh-calls.jsonl
+{"61": ["silver", "Manual"], "62": ["bronze", "Manual"], "63": ["Manual"]}
+== block 3 07:50:53
+  0s: not yet
+  5s: not yet
+  10s: not yet
+  15s: not yet
+  20s: not yet
+  25s: not yet
+  30s: not yet
+  35s: not yet
+  40s: not yet
+  45s: not yet
+  50s: not yet
+  55s: not yet
+  60s: not yet
+  65s: not yet
+  70s: not yet
+  76s: not yet
+  81s: not yet
+  86s: not yet
+  91s: not yet
+  96s: not yet
+  101s: not yet
+  106s: not yet
+  111s: not yet
+  116s: not yet
+met after 121s (attempt 25): sh -c test "$(grep -c "\"--limit\", \"100\"" "$1")" -ge "$2" _ /Users/admin/celestia-factory/tests/uat/run/2026-12-30-04/evidence/gh-calls.jsonl 4
+lists 2 then 4
+3
+1
+== block 4 07:52:54
+tmux_stopped=0
+home_removed=0

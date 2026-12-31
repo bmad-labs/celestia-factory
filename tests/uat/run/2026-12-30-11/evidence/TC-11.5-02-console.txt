@@ -1,0 +1,33 @@
+pane %0
+  0s: not yet
+  15s: not yet
+  30s: not yet
+  45s: not yet
+  60s: not yet
+met after 75s (attempt 6): python3 ~/celestia-factory/tests/uat/harness/story-3-7/turn-ended.py operations-director 2026-12-30T15:07:34.517Z
+  0s: not yet
+  15s: not yet
+  30s: not yet
+  46s: not yet
+met after 61s (attempt 5): python3 ~/celestia-factory/tests/uat/harness/story-3-7/turn-ended.py operations-director 2026-12-30T15:08:50.241Z
+  0s: not yet
+  15s: not yet
+  30s: not yet
+  45s: not yet
+met after 60s (attempt 5): python3 ~/celestia-factory/tests/uat/harness/story-3-7/turn-ended.py operations-director 2026-12-30T15:09:40.591Z
+  0s: not yet
+  15s: not yet
+  30s: not yet
+  45s: not yet
+  60s: not yet
+met after 75s (attempt 6): python3 ~/celestia-factory/tests/uat/harness/story-3-7/turn-ended.py operations-director 2026-12-30T15:10:45.566Z
+day-prs 1
+user-prs 1
+repair-prs 1
+all-prs 3
+day-comments 2
+day-commits=2
+.claude/skills/factory-dev/SKILL.md
+.claude/skills/factory-review-lead/SKILL.md
+tmux_stopped=0
+home_removed=0

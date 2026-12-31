@@ -104,7 +104,7 @@ group one append each
     REPO --> ER : ok
     deactivate REPO
 end
-ER -> AFTER : SummarizeStoryCost; SyncBoard (Plan PR);\nPublishWiki + EpicRestart (Retro PR)
+ER -> AFTER : SummarizeStoryCost; SyncBoard (Plan PR);\nEpicRestart (Retro PR)
 activate AFTER $UC
 note right of AFTER : If lost: ReconcileRunsUseCase replays from the last record; each outside action carries its key and finds done work
 deactivate AFTER

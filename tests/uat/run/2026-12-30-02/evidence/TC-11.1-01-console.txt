@@ -1,0 +1,119 @@
+== block 1 04:55:23
+== block 2 04:56:28
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  18s: not yet
+  21s: not yet
+  24s: not yet
+  27s: not yet
+  30s: not yet
+  33s: not yet
+  36s: not yet
+  39s: not yet
+  42s: not yet
+  45s: not yet
+  48s: not yet
+  51s: not yet
+  54s: not yet
+  57s: not yet
+  60s: not yet
+  63s: not yet
+  66s: not yet
+  69s: not yet
+  72s: not yet
+  75s: not yet
+  78s: not yet
+  81s: not yet
+  84s: not yet
+  87s: not yet
+met after 90s (attempt 31): grep -q "83", "--add-label", "Manual" /Users/admin/celestia-factory/tests/uat/run/2026-12-30-02/evidence/gh-calls.jsonl
+met after 0s (attempt 1): grep -q "84", "--add-label", "gold" /Users/admin/celestia-factory/tests/uat/run/2026-12-30-02/evidence/gh-calls.jsonl
+81 gold | 
+82 silver Manual | octocat
+83 bronze Manual | octocat
+84 gold | 
+== block 3 04:57:58
+met after 0s (attempt 1): python3 /tmp/cfuat-37/outcomes.py silver
+main_moved_silver=1
+met after 0s (attempt 1): python3 /tmp/cfuat-37/outcomes.py gold
+main_is_81=0
+silver | CF401 | PR 82 is silver and `silver_approver` is `user` in factory.toml, so the User merges it
+gold | done | PR 81 squash-merged to main
+== block 4 04:58:02
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  18s: not yet
+  21s: not yet
+  24s: not yet
+  27s: not yet
+  30s: not yet
+  33s: not yet
+  36s: not yet
+  39s: not yet
+  42s: not yet
+  45s: not yet
+  48s: not yet
+  51s: not yet
+  54s: not yet
+  57s: not yet
+  61s: not yet
+met after 64s (attempt 22): grep -q "84", "--add-label", "Manual" /Users/admin/celestia-factory/tests/uat/run/2026-12-30-02/evidence/gh-calls.jsonl
+84 bronze Manual | octocat
+== block 5 04:59:06
+  0s: not yet
+  5s: not yet
+  10s: not yet
+  15s: not yet
+  20s: not yet
+  25s: not yet
+  30s: not yet
+  35s: not yet
+  40s: not yet
+  45s: not yet
+  50s: not yet
+  55s: not yet
+  60s: not yet
+  65s: not yet
+  70s: not yet
+  75s: not yet
+  80s: not yet
+  85s: not yet
+  90s: not yet
+  95s: not yet
+  100s: not yet
+  105s: not yet
+  110s: not yet
+  115s: not yet
+  120s: not yet
+  125s: not yet
+  130s: not yet
+  135s: not yet
+  141s: not yet
+  146s: not yet
+  151s: not yet
+  156s: not yet
+  161s: not yet
+  166s: not yet
+  171s: not yet
+  176s: not yet
+met after 181s (attempt 37): sh -c test "$(grep -c "\"--limit\", \"100\"" "$1")" -ge "$2" _ /Users/admin/celestia-factory/tests/uat/run/2026-12-30-02/evidence/gh-calls.jsonl 6
+83 bronze | 
+84 bronze Manual | octocat
+== block 6 05:02:07
+met after 0s (attempt 1): python3 /tmp/cfuat-37/outcomes.py red
+main_moved_red=1
+met after 0s (attempt 1): python3 /tmp/cfuat-37/outcomes.py bronze
+main_is_83=0
+red | CF304 | PR 83 does not merge while a check is red or not finished: test: failure
+bronze | done | PR 83 squash-merged to main
+== block 7 05:02:09
+tmux_stopped=0
+home_removed=0

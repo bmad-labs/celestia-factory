@@ -1,0 +1,204 @@
+== block 1 10:03:04
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  18s: not yet
+  21s: not yet
+  24s: not yet
+  27s: not yet
+  30s: not yet
+  33s: not yet
+  36s: not yet
+  39s: not yet
+  42s: not yet
+  45s: not yet
+  48s: not yet
+  51s: not yet
+  54s: not yet
+  57s: not yet
+  60s: not yet
+  63s: not yet
+  66s: not yet
+  69s: not yet
+  72s: not yet
+  75s: not yet
+  78s: not yet
+  81s: not yet
+met after 84s (attempt 29): grep -q "94", "--add-label", "gold" /Users/admin/celestia-factory/tests/uat/run/2026-12-30-05/evidence/gh-calls.jsonl
+== block 2 10:05:36
+met after 0s (attempt 1): python3 /tmp/cfuat-37/outcomes.py early
+early | CF304 | PR 91 changes the Blueprint and has no Blueprint review at `42bd4c25350a`; the Operations Director must call `celestia blueprint review` for PR 91 at that SHA before it merges
+main_moved=1
+reviews=0
+== block 3 10:05:36
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  18s: not yet
+  21s: not yet
+  24s: not yet
+  27s: not yet
+  30s: not yet
+  33s: not yet
+  36s: not yet
+  39s: not yet
+  42s: not yet
+  45s: not yet
+met after 48s (attempt 17): grep -q "94", "--add-label", "Manual" /Users/admin/celestia-factory/tests/uat/run/2026-12-30-05/evidence/gh-calls.jsonl
+PR 91 comments=1 pictures=1
+**[Asmoday · Operations Director]**
+
+**This change fits your direction.**
+
+**Before:** The design did not say it.
+
+**Now:** A lock ends after 15 minutes.
+
+**Why:** You asked for it.
+
+```mermaid
+flowchart LR
+    A["5 wrong passwords"] --> B["Account locked"]
+```
+
+<!-- factory-agent=operations-director; key=blueprint-review:91:42bd4c25350a -->
+PR 94 comments=1 pictures=1
+**[Asmoday · Operations Director]**
+
+**This change conflicts with your direction:** You want one sign-in page.
+
+**Before:** The design did not say it.
+
+**Now:** There are two sign-in pages.
+
+**Why:** You asked for it.
+
+```mermaid
+flowchart LR
+    A["5 wrong passwords"] --> B["Account locked"]
+```
+
+<!-- factory-agent=operations-director; key=blueprint-review:94:a5eb474cb70c -->
+['Design', 'bronze', 'Manual']
+== block 4 10:06:38
+met after 0s (attempt 1): python3 /tmp/cfuat-37/outcomes.py stale
+main_moved=1
+met after 0s (attempt 1): python3 /tmp/cfuat-37/outcomes.py ok
+main_is_91=0
+stale | CF304 | PR 91 changes the Blueprint and has no Blueprint review at `7bf0f02c4445`; the Operations Director must call `celestia blueprint review` for PR 91 at that SHA before it merges
+ok | done | PR 91 squash-merged to main
+== block 5 10:06:46
+  0s: not yet
+  3s: not yet
+  6s: not yet
+  9s: not yet
+  12s: not yet
+  15s: not yet
+  18s: not yet
+  21s: not yet
+  24s: not yet
+  27s: not yet
+  30s: not yet
+  33s: not yet
+  36s: not yet
+  39s: not yet
+  42s: not yet
+  45s: not yet
+met after 48s (attempt 17): sh -c test "$(grep -c "\"--limit\", \"100\"" "$1")" -gt "$2" _ /Users/admin/celestia-factory/tests/uat/run/2026-12-30-05/evidence/gh-calls.jsonl 3
+  0s: not yet
+  5s: not yet
+  10s: not yet
+  15s: not yet
+  20s: not yet
+  25s: not yet
+  30s: not yet
+  35s: not yet
+  40s: not yet
+  45s: not yet
+  51s: not yet
+  56s: not yet
+met after 61s (attempt 13): grep -q No Blueprint review exists for the merged version /tmp/cfuat-37/gh-state.json
+  0s: not yet
+  5s: not yet
+  10s: not yet
+  15s: not yet
+  20s: not yet
+  25s: not yet
+  30s: not yet
+  35s: not yet
+  40s: not yet
+  45s: not yet
+  50s: not yet
+  55s: not yet
+  60s: not yet
+  65s: not yet
+  70s: not yet
+  75s: not yet
+  80s: not yet
+  85s: not yet
+  90s: not yet
+  95s: not yet
+  100s: not yet
+  105s: not yet
+  110s: not yet
+  115s: not yet
+met after 120s (attempt 25): sh -c test "$(grep -c "\"--limit\", \"100\"" "$1")" -ge "$2" _ /Users/admin/celestia-factory/tests/uat/run/2026-12-30-05/evidence/gh-calls.jsonl 7
+issues=1 blocks=2 pictures=2 row91=1 row92=1 row93=1 row94=0
+These changes to the Factory or to the Blueprint merged on this day. The Factory merges some of them without you, so please read this list.
+
+| What changed | Why | Pull request |
+| --- | --- | --- |
+| A locked account had no end. Now it opens after 15 minutes. | You asked for it. | #91 |
+| The cache keeps a page for one hour. | You asked for it. | #92 |
+| Add refunds | No Blueprint review exists for the merged version. | #93 |
+
+<details>
+<summary>#91: summary and picture</summary>
+
+**This change fits your direction.**
+
+**Before:** The design did not say it.
+
+**Now:** A lock ends after 15 minutes.
+
+**Why:** You asked for it.
+
+```mermaid
+flowchart LR
+    A["5 wrong passwords"] --> B["Account locked"]
+```
+
+</details>
+
+<details>
+<summary>#92: summary and picture</summary>
+
+**This change fits your direction.**
+
+**Before:** The design did not say it.
+
+**Now:** The cache keeps a page for one hour.
+
+**Why:** You asked for it.
+
+```mermaid
+flowchart LR
+    A["5 wrong passwords"] --> B["Account locked"]
+```
+
+</details>
+
+**To undo a change**, write a comment here, for example `undo #91`. The Operations Director reads it and takes the change back.
+
+**When all is good**, close this issue. The Factory reads comments here for 7 days.
+
+<!-- factory-agent=runner; key=change-issue:91:2026-12-30 -->
+== block 6 10:10:40
+tmux_stopped=0
+home_removed=0

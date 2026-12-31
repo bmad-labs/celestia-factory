@@ -10,7 +10,7 @@ def test_should_hold_the_whole_day_in_the_key_when_the_daily_item_is_built():
     day = "2026-11-02"
 
     # Act
-    item = daily_review_item(day, NOW)
+    item = daily_review_item(day, NOW, ())
 
     # Assert
     assert item.request_id == daily_request_id(day)

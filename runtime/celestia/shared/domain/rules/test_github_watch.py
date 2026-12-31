@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 import pytest
 
 from celestia.shared.domain.rules.github_watch import (
+    blueprint_prs,
     cursor,
     issue_item,
     issues_since,
@@ -89,7 +90,7 @@ def test_should_write_every_cursor_of_the_watch_document_when_one_moves():
     target = watch_document
 
     # Act
-    document = target({58: LATER, 57: EARLIER}, {52: EARLIER}, {51: EARLIER}, EARLIER, MAIN, NOW)
+    document = target({58: LATER, 57: EARLIER}, {52: EARLIER}, {51: EARLIER}, {83, 81}, EARLIER, MAIN, NOW)
 
     # Assert
     assert document == {
@@ -101,8 +102,25 @@ def test_should_write_every_cursor_of_the_watch_document_when_one_moves():
         ],
         "silver_prs": [{"pr": 52, "seen_until": "2026-11-02T08:30:00Z"}],
         "plan_prs": [{"pr": 51, "seen_until": "2026-11-02T08:30:00Z"}],
+        "blueprint_prs": [81, 83],
         "updated_at": "2026-11-02T09:00:00Z",
     }
+
+
+@pytest.mark.parametrize(
+    ("document", "expected"),
+    [(None, set()), (DOCUMENT, set()), (DOCUMENT | {"blueprint_prs": [81, 83]}, {81, 83})],
+    ids=["no file", "an older release", "this release"],
+)
+def test_should_read_the_open_blueprint_prs_when_the_file_has_them(document, expected):
+    # Arrange
+    target = blueprint_prs
+
+    # Act
+    numbers = target(document)
+
+    # Assert
+    assert numbers == expected
 
 
 def test_should_write_no_silver_cursor_when_no_silver_pr_waits():
@@ -110,7 +128,7 @@ def test_should_write_no_silver_cursor_when_no_silver_pr_waits():
     target = watch_document
 
     # Act
-    document = target({}, {}, {}, EARLIER, MAIN, NOW)
+    document = target({}, {}, {}, (), EARLIER, MAIN, NOW)
 
     # Assert
     assert (document["silver_prs"], document["plan_prs"]) == ([], [])

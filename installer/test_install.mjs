@@ -570,6 +570,32 @@ test("should leave an existing factory.toml and its layout alone when the produc
   assert.equal(read(inTarget(...FACTORY_TOML)), kept);
 });
 
+test("should let the Operations Director merge Proposals when the product is installed the first time", async () => {
+  // Arrange
+  const target = install;
+
+  // Act
+  await target(options());
+
+  // Assert
+  assert.match(read(inTarget(...FACTORY_TOML)), /^director_merges_proposals = true /m);
+});
+
+test("should keep the merge switch off when a product that set it to false is installed again", async () => {
+  // Arrange
+  await install(options());
+  const shipped = read(inTarget(...FACTORY_TOML));
+  const off = shipped.replace(/^director_merges_proposals = true/m, "director_merges_proposals = false");
+  fs.writeFileSync(inTarget(...FACTORY_TOML), off);
+  const target = install;
+
+  // Act
+  await target(options());
+
+  // Assert
+  assert.match(read(inTarget(...FACTORY_TOML)), /^director_merges_proposals = false /m);
+});
+
 test("should write the other preset when stdin is not a terminal and no --stack is given", async () => {
   // Arrange
   const pipedStdin = { isTTY: false };

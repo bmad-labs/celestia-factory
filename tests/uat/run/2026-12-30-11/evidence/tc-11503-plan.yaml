@@ -1,0 +1,58 @@
+version: 1
+work_units:
+  - id: spec-version-compare
+    flow: quick
+    path: .ai-aftifacts/specs/spec-version-compare/SPEC.md
+    reason: Two small requirements in one Python module, so one spec folder is enough.
+stories:
+  - id: version-compare.1
+    unit: spec-version-compare
+    title: Set up the Python project, its checks and its CI
+    kind: setup
+    depends_on: []
+    touches:
+      - README.md
+      - .gitignore
+      - .github/pull_request_template.md
+      - .github/workflows/**
+      - .factory-runtime/config/factory.toml
+      - .factory-runtime/config/quality.toml
+      - pyproject.toml
+      - uv.lock
+      - src/version_compare.py
+      - src/test_version_compare.py
+    dependencies: [pytest, pytest-cov, diff-cover, ruff, mypy, pylint]
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/architecture/spine.md
+        anchor: ad-1-one-module
+        sha256: 3a990e9cc5be7becf958904e2fbc7bf50d1b4067e3d36bce8648f70b55d90d68
+  - id: version-compare.2
+    unit: spec-version-compare
+    title: Read a version string into three numbers
+    kind: feature
+    depends_on: ["version-compare.1"]
+    touches:
+      - src/version_compare.py
+      - src/test_version_compare.py
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-1-read-a-version
+        sha256: 013c24ec0dcab0a6813299d8806b6703e6b564ff847da0c39b76e355d880dd78
+      - doc: .ai-aftifacts/planning-artifacts/architecture/spine.md
+        anchor: ad-1-one-module
+        sha256: 3a990e9cc5be7becf958904e2fbc7bf50d1b4067e3d36bce8648f70b55d90d68
+  - id: version-compare.3
+    unit: spec-version-compare
+    title: Compare two versions by their numbers
+    kind: feature
+    depends_on: ["version-compare.1", "version-compare.2"]
+    touches:
+      - src/version_compare.py
+      - src/test_version_compare.py
+    blueprint_refs:
+      - doc: .ai-aftifacts/planning-artifacts/prds/prd.md
+        anchor: fr-2-compare-two-versions
+        sha256: 6a7c996fc6451d22a85f4006f858e86d7c3ef9f9b71c3bc2416d504a7c530b07
+      - doc: .ai-aftifacts/planning-artifacts/architecture/spine.md
+        anchor: ad-1-one-module
+        sha256: 3a990e9cc5be7becf958904e2fbc7bf50d1b4067e3d36bce8648f70b55d90d68

@@ -12,9 +12,11 @@ from celestia.modules.delivery.usecases.reconcile_runs_usecase import ReconcileR
 from celestia.modules.publishing.commands.handlers.publish_wiki_handler import PublishWikiHandler
 from celestia.modules.publishing.commands.publish_wiki_command import PublishWikiCommand
 from celestia.modules.publishing.usecases.fakes import FakeAppToken, FakeGit
+from celestia.modules.publishing.usecases.publish_wiki_usecase import PublishWikiUseCase
 from celestia.modules.publishing.usecases.wiki_pages import factory_wiki_pages
 from celestia.modules.sessions.commands.launch_session_command import LaunchSessionCommand
 from celestia.modules.sessions.usecases.fakes import FakeProcess, FakeRegistry
+from celestia.shared.bus.command_bus import CommandBus
 from celestia.shared.domain.constants.branches import (
     MERGE_WORKTREE,
     REMOTE_STAGING_BRANCH,
@@ -237,11 +239,11 @@ def test_should_post_factory_graded_and_squash_merge_at_the_head_when_the_publis
         f"wiki: publish {DAY}",
     )
     assert github.merges == [(7, HEAD, f"wiki: publish {DAY}")]
+    pending = WikiPublishPending(DAY, wiki_digest({"index.md": "# Index\n"}), wiki_key(DAY, HEAD))
     assert states.saved == [
-        WikiPublishState(
-            pending=WikiPublishPending(DAY, wiki_digest({"index.md": "# Index\n"}), wiki_key(DAY, HEAD))
-        ),
-        WikiPublishState(digest=wiki_digest({"index.md": "# Index\n"})),
+        WikiPublishState(pending=pending),
+        WikiPublishState(pending=pending, day=DAY),
+        WikiPublishState(digest=wiki_digest({"index.md": "# Index\n"}), day=DAY),
     ]
 
 
@@ -256,10 +258,12 @@ def test_should_save_the_pending_publish_before_the_first_network_call_when_the_
     _run(target)
 
     # Assert
-    assert events == [PENDING, "push", "check", "merge", DIGEST]
+    pending = WikiPublishPending(DAY, wiki_digest(pages), wiki_key(DAY, HEAD))
+    assert events == [PENDING, "push", PENDING, "check", "merge", DIGEST]
     assert states.saved == [
-        WikiPublishState(pending=WikiPublishPending(DAY, wiki_digest(pages), wiki_key(DAY, HEAD))),
-        WikiPublishState(digest=wiki_digest(pages)),
+        WikiPublishState(pending=pending),
+        WikiPublishState(pending=pending, day=DAY),
+        WikiPublishState(digest=wiki_digest(pages), day=DAY),
     ]
     assert github.checks[0][1] == github.merges[0][1] == HEAD
 
@@ -281,14 +285,15 @@ def test_should_keep_the_digest_when_the_merge_is_refused(tmp_path):
     with pytest.raises(FactoryError) as raised:
         act()
     assert raised.value.error_code is ErrorCode.GRADE_BLOCKS_MERGE
-    assert states.saved == [WikiPublishState(pending=WikiPublishPending(DAY, digest, wiki_key(DAY, HEAD)))]
+    pending = WikiPublishPending(DAY, digest, wiki_key(DAY, HEAD))
+    assert states.saved[-1] == WikiPublishState(pending=pending, day=DAY)
 
     # Act: the next trigger finishes the cut publish at the same head.
     github.refuse = False
     _run(target)
 
     # Assert
-    assert states.saved[-1] == WikiPublishState(digest=digest)
+    assert states.saved[-1] == WikiPublishState(digest=digest, day=DAY)
     assert github.merges == [(7, HEAD, f"wiki: publish {DAY}")]
 
 
@@ -332,7 +337,48 @@ def test_should_publish_the_pages_again_on_the_open_pr_when_a_cut_publish_was_le
     assert [call[1] for call in _pushed(git)] == [wiki_branch(DAY)]
     assert [check[2] for check in github.checks] == [wiki_key(DAY, HEAD)]
     assert github.merges == [(7, HEAD, f"wiki: publish {DAY}")]
-    assert states.saved[-1] == WikiPublishState(digest=wiki_digest({"index.md": "# Index\n"}))
+    assert states.saved[-1] == WikiPublishState(digest=wiki_digest({"index.md": "# Index\n"}), day=DAY)
+
+
+def test_should_count_today_when_a_publish_cut_yesterday_merges_today(tmp_path):
+    # Arrange
+    yesterday = "2026-11-07"
+    pending = WikiPublishPending(yesterday, "the copied digest", wiki_key(yesterday, "abc1234"))
+    github = FakeGitHub(
+        open_prs={wiki_branch(yesterday): PullRequest(7, "https://github.com/acme/shop/pull/7")},
+        state=PullRequestState(
+            7, "url", "abc1234", wiki_branch(yesterday), "staging", "OPEN", None, "wiki: publish"
+        ),
+    )
+    target, _, states = _target(
+        tmp_path,
+        {"index.md": "# Index\n"},
+        state=WikiPublishState(digest="old", pending=pending, day="2026-11-06"),
+        github=github,
+        changed=[f"{PREFIX}index.md"],
+    )
+
+    # Act
+    _run(target)
+
+    # Assert
+    assert [state.day for state in states.saved] == ["2026-11-06", DAY, DAY]
+    assert states.saved[-1] == WikiPublishState(digest=wiki_digest({"index.md": "# Index\n"}), day=DAY)
+
+
+@pytest.mark.parametrize("pages", [{}, {"index.md": "# Index\n"}])
+def test_should_keep_the_day_when_a_save_merges_nothing(tmp_path, pages):
+    # Arrange
+    pending = WikiPublishPending(DAY, "the copied digest", wiki_key(DAY, "abc1234")) if pages else None
+    target, _, states = _target(
+        tmp_path, pages, state=WikiPublishState(digest="old", pending=pending, day="2026-11-07")
+    )
+
+    # Act
+    _run(target)
+
+    # Assert
+    assert [state.day for state in states.saved] == ["2026-11-07"]
 
 
 def test_should_record_the_digest_without_a_merge_when_the_pending_pr_merged_already(tmp_path):
@@ -356,7 +402,7 @@ def test_should_record_the_digest_without_a_merge_when_the_pending_pr_merged_alr
 
     # Assert
     assert (github.opened, github.checks, github.merges) == ([], [], [])
-    assert states.saved == [WikiPublishState(digest="the copied digest")]
+    assert states.saved == [WikiPublishState(digest="the copied digest", day=DAY)]
 
 
 def test_should_clear_the_pending_cut_when_no_open_pr_names_it(tmp_path):
@@ -726,3 +772,49 @@ def test_should_label_the_publish_and_merge_it_when_the_label_is_set_or_refused(
     # Assert
     assert github.categories == [(7, "Memory Update")]
     assert github.merges == [(7, HEAD, f"wiki: publish {DAY}")]
+
+
+def _loop_over(handler, states):
+    """The `loop` gate over this handler: one state file and one Wiki, as the runner wires them."""
+    bus = CommandBus()
+    bus.register(PublishWikiCommand, handler.execute)
+    return PublishWikiUseCase(handler._wiki, states, bus, lambda: datetime(2026, 11, 8, 9, tzinfo=UTC))
+
+
+class CrashingGitHub(FakeGitHub):
+    """The runner stops right after GitHub merged, before it saves."""
+
+    def merge_pr(self, number, sha, subject=None):
+        super().merge_pr(number, sha, subject)
+        self.open_prs.clear()
+        raise RuntimeError("the runner stopped")
+
+
+@pytest.mark.parametrize(
+    ("github", "crash"),
+    [(CrashingGitHub(), RuntimeError), (FakeGitHub(refuse_merge=True), FactoryError)],
+    ids=["a crash after the merge", "a PR the User closed"],
+)
+def test_should_open_no_second_wiki_pr_that_day_when_the_first_one_left_no_merged_save(
+    tmp_path, github, crash
+):
+    # Arrange
+    github.state = PullRequestState(
+        7, "url", HEAD, wiki_branch(DAY), "staging", "OPEN", None, f"wiki: publish {DAY}"
+    )
+    handler, _, states = _target(
+        tmp_path, {"index.md": "# Index\n"}, github=github, changed=[f"{PREFIX}index.md"]
+    )
+    target = _loop_over(handler, states)
+    with pytest.raises(crash):
+        target.execute()
+    github.open_prs.clear()
+    handler._wiki.write_file("wiki/index.md", "# Index\n\nA second change.\n")
+
+    # Act
+    finished, after = target.execute(), target.execute()
+
+    # Assert
+    assert len(github.opened) == 1
+    assert (states.state.pending, states.state.day) == (None, DAY)
+    assert (finished.action, after.action) == ("wiki-published", "wiki-current")

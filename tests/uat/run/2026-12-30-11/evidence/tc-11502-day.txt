@@ -1,0 +1,3 @@
+day-commits=2
+.claude/skills/factory-dev/SKILL.md
+.claude/skills/factory-review-lead/SKILL.md

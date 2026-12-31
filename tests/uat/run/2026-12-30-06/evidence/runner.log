@@ -1,0 +1,15 @@
+2026-12-30 10:18:18,651 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-12-30 10:19:18,653 INFO celestia.modules.publishing.usecases.publish_wiki_usecase: the Factory Wiki changed since the last publish; publishing it
+2026-12-30 10:19:18,653 INFO celestia.modules.publishing.commands.handlers.publish_wiki_handler: publishing the Factory Wiki (changed)
+2026-12-30 10:19:19,438 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime 2611653bc285c01125c4130ef5955dddb11a43c8 at /tmp/cfuat-37/home/runtime/2611653bc285c01125c4130ef5955dddb11a43c8
+2026-12-30 10:19:19,605 WARNING celestia.modules.delivery.usecases.blueprint_drift_report: .ai-aftifacts/implementation-artifacts/factory-plan.yaml at HEAD is absent; a repo with no plan has no drift
+2026-12-30 10:19:19,773 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 10:19:19,775 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-30 10:19:19,776 INFO celestia.modules.control.usecases.restart_runner_usecase: the runner reloads into runtime 2611653bc285c01125c4130ef5955dddb11a43c8 when its sessions have restarted
+2026-12-30 10:20:23,244 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 10:20:23,252 WARNING celestia.shared.transports.rpc.rpc_server: runner socket call dropped: ConnectionResetError('Connection lost')
+2026-12-30 10:20:57,312 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-30 10:21:07,916 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-30 10:21:23,622 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 10:21:24,865 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-30 10:22:11,865 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake

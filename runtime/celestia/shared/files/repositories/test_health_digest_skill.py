@@ -80,4 +80,4 @@ def test_should_place_the_health_section_after_the_park_section():
     park, health, help = headings.index(PARK), headings.index(SECTION), headings.index(HELP)
 
     # Assert
-    assert (health, help) == (park + 1, park + 2)
+    assert (health, headings.index("## Research"), help) == (park + 1, park + 2, park + 3)

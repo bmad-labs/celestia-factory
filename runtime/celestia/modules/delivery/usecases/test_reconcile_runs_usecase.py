@@ -866,4 +866,20 @@ def test_should_replay_a_merge_proposal_as_the_director_when_no_outcome_names_it
     # Assert
     [replayed] = case.execute_request.requests
     assert (replayed.agent_id, replayed.role) == ("operations-director", Role.OPERATIONS_DIRECTOR)
+    assert [(entry.change, entry.reason) for entry in replayed.changes] == [("New", "Asked")]
+    assert replayed.submitted_fields() == fields
+
+
+def test_should_replay_every_change_when_the_record_holds_a_list():
+    # Arrange
+    changes = [{"change": "New", "reason": "Asked"}, {"change": "Newer", "reason": "Asked again"}]
+    fields = {"action": "merge-proposal", "pr": 141, "sha": "a" * 40, "changes": changes}
+    request = Record.create("operations-director", SUBMITTED, "operations-director:request:2", fields, _now())
+
+    # Act
+    case = _case({}, requests=[request])
+    case.run()
+
+    # Assert
+    [replayed] = case.execute_request.requests
     assert replayed.submitted_fields() == fields

@@ -119,14 +119,14 @@ def test_should_answer_deny_naming_the_tool_when_the_tool_is_not_a_write():
     runner = FakeRunner()
     spool = FakeSpool()
     target = _use_case(runner, spool)
-    request = _request("WebFetch", {"url": "https://example.com"})
+    request = _request("CronCreate", {"cron": "0 9 * * *", "prompt": "report"})
 
     # Act
     decision = target.execute(request)
 
     # Assert
     message = (
-        "CF201 WebFetch prompted for a permission this Role does not hold (AD-23); "
+        "CF201 CronCreate prompted for a permission this Role does not hold (AD-23); "
         "use a `celestia` command or ask the owning Agent"
     )
     assert decision.stdout == {
@@ -253,7 +253,7 @@ def test_should_not_report_an_alert_when_the_deny_names_no_rule():
     runner = FakeRunner()
     spool = FakeSpool()
     target = _use_case(runner, spool)
-    request = _request("WebFetch", {"url": "https://example.com"})
+    request = _request("CronCreate", {"cron": "0 9 * * *", "prompt": "report"})
 
     # Act
     target.execute(request)
@@ -416,7 +416,7 @@ def test_should_allow_an_absolute_write_inside_a_symlinked_home_when_the_launch_
     [
         ("Edit", {"file_path": f"{REVIEW_WORKTREE}/docs/README.md"}),
         ("Write", {"file_path": f"{REVIEW_WORKTREE}/.github/workflows/ci.yml"}),
-        ("WebFetch", {"url": "https://example.com"}),
+        ("CronCreate", {"cron": "0 9 * * *", "prompt": "report"}),
         ("AskUserQuestion", {"questions": [{"question": "Which unit first?"}]}),
         ("Write", {}),
     ],

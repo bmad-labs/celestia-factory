@@ -1,0 +1,2 @@
+off | CF401 | `director_merges_proposals` is false in factory.toml, so the User merges PR 80
+main_moved=1

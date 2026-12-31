@@ -270,6 +270,10 @@ class ProductLayout:
         """AD-23 Plan row: the paths a Plan PR may carry."""
         return (self.epics, join(self.specs, "**"), self.sprint_status, self.epic_context, self.plan_index)
 
+    def epic_context_pattern(self) -> re.Pattern[str]:
+        """A compiled Epic context path; group 1 is the Epic number."""
+        return re.compile(f"^{_name_pattern(self.implementation_artifacts, self.files.epic_context)}$")
+
     def epic_retro_pattern(self) -> re.Pattern[str]:
         """A project-flow retrospective path; group 1 is the Epic number."""
         return re.compile(f"^{_name_pattern(self.implementation_artifacts, self.files.epic_retro)}$")

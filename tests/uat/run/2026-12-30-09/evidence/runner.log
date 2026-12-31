@@ -1,0 +1,38 @@
+2026-12-30 14:32:02,991 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-12-30 14:32:08,124 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-30 14:32:13,178 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-30 14:32:18,244 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-30 14:32:23,306 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-30 14:32:28,365 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-30 14:32:33,412 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-30 14:32:38,468 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-30 14:32:43,523 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-30 14:32:48,589 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-30 14:32:53,647 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-30 14:32:58,709 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-30 14:33:02,998 INFO celestia.modules.publishing.usecases.publish_wiki_usecase: the Factory Wiki changed since the last publish; publishing it
+2026-12-30 14:33:02,998 INFO celestia.modules.publishing.commands.handlers.publish_wiki_handler: publishing the Factory Wiki (changed)
+2026-12-30 14:33:03,811 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime e332842c280ed64002e38fa97dfe208499d64e08 at /tmp/cfuat-37/home/runtime/e332842c280ed64002e38fa97dfe208499d64e08
+2026-12-30 14:33:03,964 WARNING celestia.modules.delivery.usecases.blueprint_drift_report: .ai-aftifacts/implementation-artifacts/factory-plan.yaml at HEAD is absent; a repo with no plan has no drift
+2026-12-30 14:33:04,110 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 14:33:04,128 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-30 14:33:04,129 INFO celestia.modules.control.usecases.restart_runner_usecase: the runner reloads into runtime e332842c280ed64002e38fa97dfe208499d64e08 when its sessions have restarted
+2026-12-30 14:33:04,147 WARNING celestia.modules.sessions.usecases.refresh_session_status_usecase: the tmux windows did not read, every session status is kept: tmux list-panes failed: error connecting to /private/tmp/tmux-501/celestia (No such file or directory)
+2026-12-30 14:33:45,540 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: delivery-manager: no session to wake
+2026-12-30 14:34:04,166 WARNING celestia.modules.publishing.usecases.commit_state_usecase: rejected a change the runner did not write: .factory/grades/readiness.jsonl (kept as .factory/archive/rejected/20261230T143404165559Z/.factory/grades/readiness.jsonl)
+2026-12-30 14:34:04,960 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime 84ebbdb1725994b02f1a8a5ceacf6e58486ff9ef at /tmp/cfuat-37/home/runtime/84ebbdb1725994b02f1a8a5ceacf6e58486ff9ef
+2026-12-30 14:34:05,109 WARNING celestia.modules.delivery.usecases.blueprint_drift_report: .ai-aftifacts/implementation-artifacts/factory-plan.yaml at HEAD is absent; a repo with no plan has no drift
+2026-12-30 14:34:05,305 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 14:34:05,305 INFO celestia.modules.control.usecases.restart_runner_usecase: the runner reloads into runtime 84ebbdb1725994b02f1a8a5ceacf6e58486ff9ef when its sessions have restarted
+2026-12-30 14:34:05,350 INFO celestia.modules.sessions.usecases.restart_on_signal_usecase: po: restarts at its next safe point (runtime-update)
+2026-12-30 14:34:37,978 INFO celestia.modules.sessions.usecases.confirm_final_save_usecase: po: the final save is written
+2026-12-30 14:34:50,548 INFO celestia.modules.sessions.usecases.advance_stop_usecase: po: pid 18985 ends; its children are none
+2026-12-30 14:35:00,659 WARNING celestia.modules.sessions.usecases.restart_on_signal_usecase: po: the relaunch waits for the next tick: claude auth status --json did not answer; the runner log has the detail
+2026-12-30 14:35:05,638 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 14:35:15,768 WARNING celestia.modules.sessions.usecases.restart_on_signal_usecase: po: the relaunch waits for the next tick: claude auth status --json did not answer; the runner log has the detail
+2026-12-30 14:35:30,902 WARNING celestia.modules.sessions.usecases.restart_on_signal_usecase: po: the relaunch waits for the next tick: claude auth status --json did not answer; the runner log has the detail
+2026-12-30 14:36:05,890 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 14:37:06,142 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 14:38:06,391 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 14:39:06,663 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 14:40:06,905 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced

@@ -1,0 +1,18 @@
+2026-12-30 14:41:31,285 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-12-30 14:42:31,290 INFO celestia.modules.publishing.usecases.publish_wiki_usecase: the Factory Wiki changed since the last publish; publishing it
+2026-12-30 14:42:31,290 INFO celestia.modules.publishing.commands.handlers.publish_wiki_handler: publishing the Factory Wiki (changed)
+2026-12-30 14:42:32,261 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime e332842c280ed64002e38fa97dfe208499d64e08 at /tmp/cfuat-37/home/runtime/e332842c280ed64002e38fa97dfe208499d64e08
+2026-12-30 14:42:32,401 WARNING celestia.modules.delivery.usecases.blueprint_drift_report: .ai-aftifacts/implementation-artifacts/factory-plan.yaml at HEAD is absent; a repo with no plan has no drift
+2026-12-30 14:42:32,550 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 14:42:32,570 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-30 14:42:32,570 INFO celestia.modules.control.usecases.restart_runner_usecase: the runner reloads into runtime e332842c280ed64002e38fa97dfe208499d64e08 when its sessions have restarted
+2026-12-30 14:43:33,423 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime 84ebbdb1725994b02f1a8a5ceacf6e58486ff9ef at /tmp/cfuat-37/home/runtime/84ebbdb1725994b02f1a8a5ceacf6e58486ff9ef
+2026-12-30 14:43:33,611 WARNING celestia.modules.delivery.usecases.blueprint_drift_report: .ai-aftifacts/implementation-artifacts/factory-plan.yaml at HEAD is absent; a repo with no plan has no drift
+2026-12-30 14:43:33,613 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: po: no session to wake
+2026-12-30 14:43:33,711 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 14:43:33,711 INFO celestia.modules.control.usecases.restart_runner_usecase: the runner reloads into runtime 84ebbdb1725994b02f1a8a5ceacf6e58486ff9ef when its sessions have restarted
+2026-12-30 14:44:33,750 WARNING celestia.modules.publishing.usecases.commit_state_usecase: rejected a change the runner did not write: .factory/grades/readiness.jsonl (kept as .factory/archive/rejected/20261230T144433749092Z/.factory/grades/readiness.jsonl)
+2026-12-30 14:44:34,052 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 14:45:34,344 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 14:46:34,633 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 14:47:34,923 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced

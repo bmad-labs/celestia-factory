@@ -41,6 +41,11 @@ class FakeGitHub(FakeQuestionThread):
     pr_state: str = "closed"
     pr_body: str = "The work.\n\n<!-- factory-agent=po; key=pr:plan/epic-2:0a1b2c3d4e5f -->"
     by_factory: bool = True
+    open_pull_list: tuple = ()
+    merged_by_branch: dict[str, tuple] = field(default_factory=dict)
+    merged_error: FactoryError | None = None
+    bodies: dict[int, str] = field(default_factory=dict)
+    paths_by_pull: dict[int, tuple] = field(default_factory=dict)
     label_error: FactoryError | None = None
     comment_error: FactoryError | None = None
     created_labels: list[str] = field(default_factory=list)
@@ -70,6 +75,15 @@ class FakeGitHub(FakeQuestionThread):
     def open_pr(self, request: NewPullRequest) -> PullRequest:
         self.pulled.append(request)
         return PR
+
+    def merged_pulls(self, branch: str) -> tuple:
+        self.lookups.append(("merged", branch))
+        if self.merged_error is not None:
+            raise self.merged_error
+        return self.merged_by_branch.get(branch, ())
+
+    def pull_paths(self, number: int) -> tuple:
+        return self.paths_by_pull.get(number, ())
 
     def find_comment(self, number: int, key: str, review_thread: bool) -> Comment | None:
         self.lookups.append(("comment", number, key, review_thread))
@@ -119,7 +133,7 @@ class FakeGitHub(FakeQuestionThread):
             self.pr_state,
             self.merged_at,
             "5-9: readiness",
-            body=self.pr_body,
+            body=self.bodies.get(number, self.pr_body),
             by_factory=self.by_factory,
         )
 
@@ -148,8 +162,8 @@ class FakeGitHub(FakeQuestionThread):
         return REVIEW
 
     def open_pulls(self) -> tuple:
-        """No Plan PR waits in these tests; the watch reads an empty list."""
-        return ()
+        """The open PRs a test seeds; none for the watch tests."""
+        return self.open_pull_list
 
     def user_issues(self, login: str) -> tuple:
         """No issue the User filed waits in these tests; the watch reads an empty list."""
@@ -181,9 +195,7 @@ class FakeConfig:
         login: str = "phanes",
         always_review: tuple[str, ...] = (),
         project_number: int = 3,
-        director_merges: bool = False,
     ) -> None:
-        self.director_merges = director_merges
         self.login = login
         self.always_review = always_review
         self.project_number = project_number
@@ -195,6 +207,5 @@ class FakeConfig:
                 board_owner=None,
                 always_review=self.always_review,
                 board_project_number=self.project_number,
-                director_merges_proposals=self.director_merges,
             )
         )

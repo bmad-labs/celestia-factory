@@ -37,7 +37,7 @@ The user wants a factory of AI agents that turns a BMAD Blueprint into a finishe
 - The user makes the Blueprint with BMAD-METHOD: intent, PRD, spec, architecture, technical design. [S, D C6]
 - The factory splits it, builds it story by story, reviews each PR against the Blueprint, merges approved PRs to a staging branch, and reports each finished epic. [S, D C7, C8]
 - The factory asks the user only when the documents and the team cannot answer. It asks in plain words. [S]
-- The factory studies its own history every day and proposes how to get better. The user approves each change. [S, D C9, D Q24]
+- The factory studies its own history every day and improves itself. The user approves only changes to the budget, settings, permissions and workflows. [S, D C9, D Q24]
 - Boundary: the factory does not create the Blueprint, does not deploy to production (unless the user turns it on; off by default, PRD FR-38), and does not plan the user's own work. The user does these. [D C14]
 
 ## Why
@@ -122,7 +122,7 @@ User makes Blueprint (BMAD) → user asks Claude Code to start the factory
   → user tests release on staging
       → problem → new issue → back into the factory
       → right → user moves it on (Q13)
-Every day: operations director reviews history and metrics → proposal PR → review lead checks → merged and listed in the day's "Blueprint Changed" issue (safety, money, settings: user merges or not)
+Every day: operations director reviews history and metrics → proposal PR → review lead checks → merged and listed in the day's "Blueprint Changed" issue (budget, settings, permissions, workflows: user merges or not)
 ```
 
 ## Features
@@ -182,7 +182,8 @@ No source defines status values. All rows are proposals.
 | Who asks the user | Delivery Manager, review lead, operations director; PO and Architect only through Blueprint PRs | Q15 |
 | Holdout scenarios | App validator runs them; dev agent never sees them; review lead sees results | Q28 |
 | Notifications | Only when a decision or a rescue is needed; no daily limit | Q17 |
-| Factory changes | The user approves every one; every merged change can be undone | Q24 |
+| Factory changes | The user approves changes to the budget, settings, permissions and workflows; every merged change can be undone | Q24 |
+| PR grades | Bronze, Silver, Gold; the user sets who merges each one; a failed check always stops the merge | FR-4.5 |
 | Framework | The factory uses BMAD-METHOD for project management and documents: Sofia-style PO, ticket tree, `bmad-build-auto` per story, delivery manager as orchestrator | C18 |
 | Other business rules | The user accepted all remaining proposals (Q2, Q3, Q5, Q8, Q9, Q11–Q14, Q16, Q18–Q23, Q25–Q27) | C17 |
 | After the MVP | Seven milestones in the user's order: 2 BMAD v7, 3 OpenCode, 4 Linux, 5 Slack and Telegram, 6 sandbox image, 7 web UI, 8 dynamic workflow and gates | C41, C42 |

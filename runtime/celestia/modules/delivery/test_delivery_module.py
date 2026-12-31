@@ -49,6 +49,11 @@ class StubChanges:
         pass
 
 
+class StubReview:
+    def execute(self, request) -> None:
+        pass
+
+
 def _controller() -> DeliveryController:
     return DeliveryController(
         StubRequest(),
@@ -59,10 +64,11 @@ def _controller() -> DeliveryController:
         StubRelease(),
         StubSetupReady(),
         StubChanges(),
+        StubReview(),
     )
 
 
-def test_should_hold_the_request_board_and_stop_commands_when_the_module_is_read():
+def test_should_hold_every_agent_and_hook_command_when_the_module_is_read():
     # Arrange
     target = delivery_module
 
@@ -70,7 +76,12 @@ def test_should_hold_the_request_board_and_stop_commands_when_the_module_is_read
     methods = target.rpc_methods(_controller())
 
     # Assert
-    assert sorted(methods) == ["agent.board.status", "agent.request", "hook.stop"]
+    assert sorted(methods) == [
+        "agent.blueprint.review",
+        "agent.board.status",
+        "agent.request",
+        "hook.stop",
+    ]
 
 
 def test_should_hold_the_refresh_first_on_the_loop_when_the_module_is_read():

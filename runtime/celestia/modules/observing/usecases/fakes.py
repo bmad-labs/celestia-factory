@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
+from celestia.shared.domain.rules.change_issue import CHANGE_ISSUES
 from celestia.shared.domain.types.github_objects import (
     IssueComment,
     OpenPull,
@@ -55,7 +56,9 @@ class FakeConfig:
         director_merges: bool = False,
         gold_approver: str = "factory",
         silver_approver: str = "user",
+        bronze_approver: str = "user",
     ) -> None:
+        self.bronze_approver = bronze_approver
         self.gold_approver = gold_approver
         self.silver_approver = silver_approver
         self.director_merges = director_merges
@@ -73,6 +76,7 @@ class FakeConfig:
                 director_merges_proposals=self.director_merges,
                 gold_approver=self.gold_approver,
                 silver_approver=self.silver_approver,
+                bronze_approver=self.bronze_approver,
             ),
         )
 
@@ -128,17 +132,28 @@ class FakeJournal:
 
 @dataclass
 class FakeSnapshots:
-    """`github-watch.json` in memory; `writes` counts the replaces, so a quiet loop is visible."""
+    """One snapshot in memory; `writes` counts its replaces, so a quiet loop is visible. The daily issue and
+    the Blueprint reviews, which the watch reads beside its own file, stand in `others`."""
 
     document: dict[str, Any] | None = None
     writes: int = 0
+    others: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def read(self, name: str) -> dict[str, Any] | None:
+        if _is_other(name):
+            return self.others.get(name)
         return None if self.document is None else dict(self.document)
 
     def replace(self, name: str, document) -> None:
+        if _is_other(name):
+            self.others[name] = document
+            return
         self.document = dict(document)
         self.writes += 1
+
+
+def _is_other(name: str) -> bool:
+    return name == CHANGE_ISSUES or name.startswith("blueprint-reviews/")
 
 
 @dataclass
@@ -168,12 +183,15 @@ class FakeGitHub:
     closed: list[int] = field(default_factory=list)
     label_error: FactoryError | None = None
     manual_labels: list[int] = field(default_factory=list)
+    grade_labels: list[tuple[int, str]] = field(default_factory=list)
     categories: list[tuple[int, str]] = field(default_factory=list)
     assigned: list[tuple[int, str]] = field(default_factory=list)
+    assign_error: FactoryError | None = None
     unassigned: list[tuple[int, str]] = field(default_factory=list)
     unassign_error: FactoryError | None = None
     paths: dict[int, tuple[str, ...]] = field(default_factory=dict)
     paths_error: FactoryError | None = None
+    unreadable: frozenset[int] = frozenset()
     path_reads: list[int] = field(default_factory=list)
     asked: list[int] = field(default_factory=list)
     reviewed: list[int] = field(default_factory=list)
@@ -228,10 +246,14 @@ class FakeGitHub:
         self.path_reads.append(number)
         if self.paths_error is not None:
             raise self.paths_error
+        if number in self.unreadable:
+            raise FactoryError(ErrorCode.GITHUB_UNAVAILABLE, "the files read was cut")
         return self.paths[number]
 
     def assign(self, number: int, login: str) -> None:
         self.assigned.append((number, login))
+        if self.assign_error is not None:
+            raise self.assign_error
 
     def unassign(self, number: int, login: str) -> None:
         self.unassigned.append((number, login))
@@ -243,6 +265,11 @@ class FakeGitHub:
 
     def add_category_label(self, number: int, category: str) -> None:
         self.categories.append((number, category))
+        if self.label_error is not None:
+            raise self.label_error
+
+    def set_grade_label(self, number: int, grade: str) -> None:
+        self.grade_labels.append((number, grade))
         if self.label_error is not None:
             raise self.label_error
 

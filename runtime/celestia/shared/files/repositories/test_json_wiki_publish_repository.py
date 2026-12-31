@@ -88,3 +88,29 @@ def test_should_write_the_digest_and_the_pending_key_when_the_state_is_saved(tmp
         "digest": "new",
         "pending": {"day": "2026-11-08", "digest": "new", "key": "wiki:2026-11-08:sha"},
     }
+
+
+def test_should_answer_the_day_of_the_last_merge_when_it_is_saved(tmp_path):
+    # Arrange
+    target = _target(tmp_path)
+    target.save(WikiPublishState(digest="abc", day="2026-11-08"))
+
+    # Act
+    result = target.read()
+
+    # Assert
+    assert result == WikiPublishState(digest="abc", day="2026-11-08")
+
+
+def test_should_answer_no_day_when_the_file_of_an_older_release_has_none(tmp_path):
+    # Arrange
+    path = tmp_path / "registry" / "wiki-publish.json"
+    path.parent.mkdir()
+    path.write_text(json.dumps({"digest": "abc"}))
+    target = JsonWikiPublishRepository(path)
+
+    # Act
+    result = target.read()
+
+    # Assert
+    assert result.day is None

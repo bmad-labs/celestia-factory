@@ -1047,6 +1047,33 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                                                   'severity': {'enum': ['blocking',
                                                                                         'should-fix',
                                                                                         'suggestion']},
+                                                                  'breaking': {'type': 'boolean',
+                                                                               'description': 'true: '
+                                                                                              'the '
+                                                                                              'change '
+                                                                                              'breaks '
+                                                                                              'code '
+                                                                                              'or '
+                                                                                              'stored '
+                                                                                              'data '
+                                                                                              'that '
+                                                                                              'exists '
+                                                                                              '(FR-33). '
+                                                                                              'Such '
+                                                                                              'a '
+                                                                                              'finding '
+                                                                                              'raises '
+                                                                                              'a '
+                                                                                              'risk '
+                                                                                              'flag, '
+                                                                                              'also '
+                                                                                              'after '
+                                                                                              'it '
+                                                                                              'is '
+                                                                                              'settled; '
+                                                                                              'absent '
+                                                                                              'means '
+                                                                                              'false'},
                                                                   'cites': {'type': 'string',
                                                                             'minLength': 1,
                                                                             'description': 'Blueprint '
@@ -1221,9 +1248,9 @@ COMMANDS: tuple[dict[str, object], ...] = (
     {
         "command": "celestia request",
         "method": "agent.request",
-        "description": "Delivery Manager: ask the runner to grade, merge, sync staging, or create or destroy a Lab. A `merge` of a Story PR names `story_id`; a `merge` of a Plan PR names `work_unit`. Operations Director: `merge-proposal` alone, for a Proposal PR or a design-only Blueprint Change PR the Review Lead approved. The runner checks every precondition; the outcome comes to your inbox.",
+        "description": "Delivery Manager: ask the runner to grade, merge, sync staging, or create or destroy a Lab. A `merge` of a Story PR names `story_id`; a `merge` of a Plan PR names `work_unit`. Operations Director: `merge-proposal` alone, for a Proposal PR or a Blueprint Change PR the Review Lead approved; `gold_approver`, `silver_approver` or `bronze_approver` says for the grade of a Blueprint Change PR whether the runner merges it or the User. PO: `refresh-refs` alone, with `story_ids` and `sha`, after you checked at that `staging` commit that each of those Stories still fits its changed sections; the runner writes their new hashes on `staging` in one commit, with no PR. The runner checks every precondition; the outcome comes to your inbox.",
         "roles": (
-            "delivery-manager", "operations-director",
+            "delivery-manager", "operations-director", "po",
         ),
         "schema": (
             {'type': 'object',
@@ -1239,12 +1266,22 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                                 'sync-staging',
                                                 'lab-create',
                                                 'lab-destroy',
-                                                'merge-proposal']},
+                                                'merge-proposal',
+                                                'refresh-refs']},
                             'story_id': {'type': 'string',
                                          'pattern': '^([1-9][0-9]*-[1-9][0-9]*|[a-z0-9][a-z0-9-]*\\.[A-Za-z0-9][A-Za-z0-9._-]*)$',
                                          'description': 'Factory Story id: project flow '
                                                         '<epic>-<story>, quick flow '
                                                         '<spec-slug>.<id> (AD-6)'},
+                            'story_ids': {'type': 'array',
+                                          'minItems': 1,
+                                          'items': {'type': 'string',
+                                                    'pattern': '^([1-9][0-9]*-[1-9][0-9]*|[a-z0-9][a-z0-9-]*\\.[A-Za-z0-9][A-Za-z0-9._-]*)$',
+                                                    'description': 'Factory Story id: project flow '
+                                                                   '<epic>-<story>, quick flow '
+                                                                   '<spec-slug>.<id> (AD-6)'},
+                                          'description': 'refresh-refs: the Stories you checked; '
+                                                         'only their hashes change'},
                             'pr': {'type': 'integer',
                                    'minimum': 1,
                                    'description': 'GitHub pull request number'},
@@ -1340,17 +1377,34 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                                                               'additionalProperties': False}]}},
                                       'required': ['lab', 'dev', 'validator'],
                                       'additionalProperties': False},
-                            'change': {'type': 'string',
-                                       'minLength': 1,
-                                       'maxLength': 600,
-                                       'description': 'merge-proposal: what changed, before and '
-                                                      "after, in the User's words; it goes into "
-                                                      "the day's `Blueprint Changed` issue"},
-                            'reason': {'type': 'string',
-                                       'minLength': 1,
-                                       'maxLength': 600,
-                                       'description': 'merge-proposal: why it changed, in the '
-                                                      "User's words"}},
+                            'changes': {'type': 'array',
+                                        'minItems': 1,
+                                        'maxItems': 20,
+                                        'description': 'merge-proposal: one entry for each change '
+                                                       'in the PR, in commit order; each is one '
+                                                       "row of the day's `Blueprint Changed` issue",
+                                        'items': {'type': 'object',
+                                                  'properties': {'change': {'type': 'string',
+                                                                            'minLength': 1,
+                                                                            'maxLength': 600,
+                                                                            'description': 'What '
+                                                                                           'changed, '
+                                                                                           'before '
+                                                                                           'and '
+                                                                                           'after, '
+                                                                                           'in the '
+                                                                                           "User's "
+                                                                                           'words'},
+                                                                 'reason': {'type': 'string',
+                                                                            'minLength': 1,
+                                                                            'maxLength': 600,
+                                                                            'description': 'Why it '
+                                                                                           'changed, '
+                                                                                           'in the '
+                                                                                           "User's "
+                                                                                           'words'}},
+                                                  'required': ['change', 'reason'],
+                                                  'additionalProperties': False}}},
              'required': ['request_id', 'action'],
              'additionalProperties': False,
              'allOf': [{'if': {'properties': {'action': {'const': 'lab-create'}}},
@@ -1365,18 +1419,91 @@ COMMANDS: tuple[dict[str, object], ...] = (
                                'not': {'required': ['story_id']}},
                         'then': {'required': ['work_unit']}},
                        {'if': {'properties': {'action': {'const': 'merge-proposal'}}},
-                        'then': {'required': ['pr', 'sha', 'change', 'reason']}}]}
+                        'then': {'required': ['pr', 'sha', 'changes']}},
+                       {'if': {'properties': {'action': {'const': 'refresh-refs'}}},
+                        'then': {'required': ['story_ids', 'sha']}}]}
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),
             ("CF101", "Input does not match the schema"),
             ("CF104", "Request id reused with other input"),
-            ("CF201", "Not the Delivery Manager, or not the Operations Director for `merge-proposal`"),
+            ("CF201", "Not the Delivery Manager, not the Operations Director for `merge-proposal`, or not the PO for `refresh-refs`"),
+            ("CF402", "A named section changed on `staging` after `sha`"),
+            ("CF503", "`staging` took another push twice; run the command again"),
+            ("CF610", "The plan on `staging` does not read, or the runner cannot change its hashes alone"),
             ("CF410", "Paused"),
             ("CF411", "Unknown Story"),
             ("CF601", "The runner does not answer; run the command again in a minute"),
             ("CF301", "The record file stayed locked"),
             ("CF611", "This command is not built yet"),
+        ),
+    },
+    {
+        "command": "celestia blueprint review",
+        "method": "agent.blueprint.review",
+        "description": "Operations Director only: say whether a PR that changes a Blueprint file fits the User's direction, and show the change as a picture. Records one review per PR and head SHA, and posts it as one PR comment. A new head needs a new review. `conflicts` makes the grade Bronze.",
+        "roles": (
+            "operations-director",
+        ),
+        "schema": (
+            {'type': 'object',
+             'properties': {'request_id': {'type': 'string',
+                                           'minLength': 8,
+                                           'maxLength': 128,
+                                           'pattern': '^[A-Za-z0-9:._/-]+$',
+                                           'description': 'Idempotency key you choose, unique per '
+                                                          'call. Retry with the same key after a '
+                                                          'cut call'},
+                            'pr': {'type': 'integer',
+                                   'minimum': 1,
+                                   'description': 'GitHub pull request number'},
+                            'sha': {'type': 'string',
+                                    'pattern': '^[0-9a-f]{40}$',
+                                    'description': 'The head SHA of the PR'},
+                            'result': {'enum': ['fits', 'conflicts'],
+                                       'description': 'Whether the change fits the intent and the '
+                                                      'Decision Records'},
+                            'conflicts_with': {'type': 'string',
+                                               'minLength': 1,
+                                               'maxLength': 300,
+                                               'description': 'The part of the intent or the '
+                                                              'Decision Record it conflicts with, '
+                                                              'in words. Required with '
+                                                              '`conflicts`, refused with `fits`'},
+                            'before': {'type': 'string',
+                                       'minLength': 1,
+                                       'maxLength': 600,
+                                       'description': 'What the Blueprint said before, in plain '
+                                                      'words for the User'},
+                            'after': {'type': 'string',
+                                      'minLength': 1,
+                                      'maxLength': 600,
+                                      'description': 'What it says now, in plain words for the '
+                                                     'User'},
+                            'why': {'type': 'string',
+                                    'minLength': 1,
+                                    'maxLength': 600,
+                                    'description': 'Why it changes, in plain words for the User'},
+                            'diagram': {'type': 'string',
+                                        'minLength': 1,
+                                        'maxLength': 3000,
+                                        'description': 'Mermaid source of the change, with no code '
+                                                       'fence. The first line names the kind: '
+                                                       '`flowchart`, `graph`, `sequenceDiagram`, '
+                                                       '`stateDiagram-v2`, `stateDiagram`, '
+                                                       '`classDiagram` or `erDiagram`'}},
+             'required': ['request_id', 'pr', 'sha', 'result', 'before', 'after', 'why', 'diagram'],
+             'additionalProperties': False,
+             'allOf': [{'if': {'properties': {'result': {'const': 'conflicts'}}},
+                        'then': {'required': ['conflicts_with']}}]}
+        ),
+        "errors": (
+            ("CF207", "The caller is not inside a session the runner started"),
+            ("CF101", "Input does not match the schema; the PR is not open, is at another head or changes no Blueprint file; the diagram holds a code fence or an unknown kind; or a text mentions the User"),
+            ("CF104", "This PR and SHA already have a review with other input"),
+            ("CF201", "Not the Operations Director"),
+            ("CF501", "GitHub did not answer"),
+            ("CF502", "GitHub refused"),
         ),
     },
     {
@@ -1467,7 +1594,7 @@ COMMANDS: tuple[dict[str, object], ...] = (
         ),
         "errors": (
             ("CF207", "The caller is not inside a session the runner started"),
-            ("CF101", "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User"),
+            ("CF101", "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User; a second open Plan PR of a work unit, or a second open Blueprint Change PR of your Role and grade; or a `plan/`, `blueprint/` or `proposal/` branch whose PR already merged (D34)"),
             ("CF104", "Request id reused with other input"),
             ("CF201", "Your Role cannot open this PR kind (AD-23)"),
             ("CF206", "Not your branch"),
@@ -1788,6 +1915,7 @@ CONTRACT_METHODS: frozenset[str] = frozenset({
     "agent.worktree.list",
     "agent.board.status",
     "agent.request",
+    "agent.blueprint.review",
     "agent.push",
     "agent.pr.open",
     "agent.pr.show",

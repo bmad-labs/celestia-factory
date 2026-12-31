@@ -7,7 +7,7 @@ writing a second item.
 """
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -72,6 +72,11 @@ def plan_cursor(document: Mapping[str, Any] | None) -> dict[int, datetime]:
     return _comments_read(document, "plan_prs", "pr")
 
 
+def blueprint_prs(document: Mapping[str, Any] | None) -> set[int]:
+    """The Blueprint Change PRs the last loop saw open; a file of an older release holds none."""
+    return set((document or {}).get("blueprint_prs", ()))
+
+
 def silver_cursor(document: Mapping[str, Any] | None) -> dict[int, datetime]:
     """The last User message time read, per Silver PR that waits; a PR that left `parked` is dropped."""
     return _comments_read(document, "silver_prs", "pr")
@@ -102,6 +107,7 @@ def watch_document(
     seen: Mapping[int, datetime],
     silver: Mapping[int, datetime],
     plans: Mapping[int, datetime],
+    blueprints: Iterable[int],
     issues_since: datetime,
     main_sha: str,
     now: datetime,
@@ -115,6 +121,7 @@ def watch_document(
         ],
         "silver_prs": [{"pr": pr, "seen_until": _text(moment)} for pr, moment in sorted(silver.items())],
         "plan_prs": [{"pr": pr, "seen_until": _text(moment)} for pr, moment in sorted(plans.items())],
+        "blueprint_prs": sorted(blueprints),
         "updated_at": _text(now),
     }
 

@@ -12,6 +12,7 @@ from celestia.shared.domain.constants.labels import CATEGORY_LABELS
 from celestia.shared.domain.rules.github_watch import FACTORY_MARKER
 from celestia.shared.domain.types.app_identity import AppIdentity
 from celestia.shared.domain.types.github_objects import (
+    MergedPull,
     NewIssue,
     NewPullRequest,
     NewReview,
@@ -1008,7 +1009,9 @@ def test_should_read_who_opened_each_pull_and_its_labels_when_the_watch_lists_th
     factory = {"login": f"app/{FakeToken().identity().slug}", "is_bot": True}
     user = {"login": "octocat", "is_bot": False}
     waits = {"isDraft": True, "assignees": [user]}
-    setup = {"headRefName": "setup/ci", "baseRefName": "main", "labels": [{"name": "silver"}]}
+    head = "a" * 40
+    setup = {"headRefName": "setup/ci", "headRefOid": head, "baseRefName": "main"}
+    setup["labels"] = [{"name": "silver"}]
     answer = [
         {"number": 51, **setup, "author": factory, "isCrossRepository": False},
         {"number": 52, **setup, "author": user, "isCrossRepository": False},
@@ -1022,11 +1025,13 @@ def test_should_read_who_opened_each_pull_and_its_labels_when_the_watch_lists_th
 
     # Assert
     assert pulls == (
-        OpenPull(51, "setup/ci", "main", ("silver",), True),
-        OpenPull(52, "setup/ci", "main", ("silver",), False),
-        OpenPull(53, "setup/ci", "main", ("silver",), False, True, ("octocat",)),
+        OpenPull(51, "setup/ci", "main", ("silver",), True, head_sha=head),
+        OpenPull(52, "setup/ci", "main", ("silver",), False, head_sha=head),
+        OpenPull(53, "setup/ci", "main", ("silver",), False, True, ("octocat",), head),
     )
-    assert mock_run.argvs[0][:7] == ["gh", "pr", "list", "--state", "open", "--limit", "100"]
+    fields = "number,headRefName,headRefOid,baseRefName,labels,author,isCrossRepository,isDraft,assignees"
+    argv = ["gh", "pr", "list", "--state", "open", "--limit", "100", "--json", fields]
+    assert mock_run.argvs[0] == [*argv, "--repo", "acme/shop"]
 
 
 def test_should_add_manual_and_remove_no_label_when_only_the_user_can_merge():
@@ -2562,3 +2567,20 @@ def test_should_add_the_category_and_remove_no_label_when_a_pr_opens(category):
     assert "--color" in created
     assert edited[:6] == ["gh", "pr", "edit", "51", "--add-label", category]
     assert "--remove-label" not in edited
+
+
+def test_should_list_the_merged_prs_of_a_branch_with_their_body_when_the_branch_merged():
+    # Arrange
+    own = {"number": 42, "url": PR_URL, "body": "key=pr:plan/epic-2:0a", "isCrossRepository": False}
+    fork = {"number": 43, "url": PR_URL, "body": "from a fork", "isCrossRepository": True}
+    mock_run = FakeRun((0, json.dumps([fork, own]), ""))
+    target = _target(mock_run)
+
+    # Act
+    result = target.merged_pulls("plan/epic-2")
+
+    # Assert
+    assert result == (MergedPull(42, PR_URL, "key=pr:plan/epic-2:0a"),)
+    fields = "number,url,body,isCrossRepository"
+    argv = ["gh", "pr", "list", "--head", "plan/epic-2", "--state", "merged", "--json", fields]
+    assert mock_run.argvs[0] == [*argv, "--repo", "acme/shop"]

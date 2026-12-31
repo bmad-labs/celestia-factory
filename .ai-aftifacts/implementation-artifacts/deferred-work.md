@@ -497,9 +497,6 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-8-6-one-window-two-tabs.md`
   summary: No structural test forbids `subprocess` in `shared/transports/`, so a transport can start a process even though a transport is a driver into a module controller.
   evidence: medium, and a design gap. `report-build-8-6-r2.md:61` and `report-verify-8-6-final.md:164`. Story 8.6 briefly added `import subprocess` to `shared/transports/cli/iterm_view.py` only to name `subprocess.TimeoutExpired` in a fault tuple; the micro round removed it (`report-verify-8-6-micro.md:78`). The import guard, `test_domain_imports.py`, walks `shared/domain/` only, while D18 puts third-party imports in `shared/transports/` too. The bars are no process call from a transport, and `shared/api/impl/` keeps the ones that exist (`macos_iterm_api.py:79,106`). Blocker: the rule is unwritten in the design package. Unblock: one clause in `01-project-structure/README.md` and an import test over `shared/transports/` that fails on `subprocess`, `os.system` and `os.popen`.
-- source_spec: `.ai-aftifacts/implementation-artifacts/spec-8-1-contacts-seed.md`
-  summary: The runner's loop publishes the Wiki before it commits the state, so one unmergeable Wiki PR stops every `state:` commit.
-  evidence: high. `publishing_controller.py:27-32` runs `_publish_wiki.execute()` before `_commit_state.execute()`. In run `tests/uat/run/2026-11-30-07/` the loop failed ten times and no `state:` commit appeared in 302 s while PR #17 could not merge; closing PR #17 let the same case pass at `21a0dfc` in `tests/uat/run/2026-11-30-08/`. Blocker: each step needs its own isolation, so a refused publish still leaves the state commit to run. Unblocks: the next Story that touches `publishing`.
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-9-2-a-celestia-call-never-waits-on-its-own-input.md`
   summary: `control.hold --clear-draft` is design-only on the 9.2 branch; the CLI flag, the request field and the use case come with Story 9.9.
   evidence: medium. `designs/03-ingress-api/user-control.md:14` and `rpc/control.hold.schema.json` carry the flag, while `cli_app.py` has no `--clear-draft` parser and `set_hold_usecase.py` does not clear a draft. Blocker: Story 9.9 owns RD-2. Unblock: 9.9 ships the command and its record.
@@ -642,3 +639,7 @@ A Story that fixes an item removes it here and from the spec it came from. The E
 - source_spec: `.ai-aftifacts/implementation-artifacts/spec-agents-finish-prs-1-own-prs.md`
   summary: An Agent cannot withdraw a plain question, so a PR with a question that nobody needs any more waits for one word of the User before it closes.
   evidence: `question_waits` ends for a word of the User or an ended Escalation; a `celestia comment` with `question: true` has no Escalation.
+
+- source_spec: `.ai-aftifacts/implementation-artifacts/spec-11-5-work-of-the-same-kind-shares-one-pr.md`
+  summary: The limit of one open Plan PR per work unit and one Blueprint Change PR per Role and grade is checked at `pr open` only, so a later push to an open PR can break it.
+  evidence: medium. `push_own_branch_usecase.py` runs no unit or grade check; only the skill text keeps one unit and one grade in a PR. Blocker: the Story names `pr open`; a refusal at push is new behavior. Unblock: a decision by the User, then one clause in AD-16 or D34 and the same check at push.

@@ -37,6 +37,7 @@
           },
           "changes": {
             "type": "array",
+            "description": "One row per change. The rows of one PR repeat its number, stand together and only the first holds `review`",
             "minItems": 1,
             "items": {
               "type": "object",
@@ -62,6 +63,51 @@
                 },
                 "merged_at": {
                   "$ref": "_common.schema.json#/$defs/date"
+                },
+                "review": {
+                  "type": "object",
+                  "required": [
+                    "result",
+                    "before",
+                    "after",
+                    "why",
+                    "diagram"
+                  ],
+                  "properties": {
+                    "result": {
+                      "enum": [
+                        "fits",
+                        "conflicts"
+                      ]
+                    },
+                    "conflicts_with": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    },
+                    "before": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 600
+                    },
+                    "after": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 600
+                    },
+                    "why": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 600
+                    },
+                    "diagram": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 3000
+                    }
+                  },
+                  "additionalProperties": false,
+                  "description": "The Blueprint review at the merged head; absent for a Proposal, and for a change with no review"
                 }
               },
               "additionalProperties": false

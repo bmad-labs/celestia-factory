@@ -260,20 +260,32 @@ Source: CHAT C23 — "The PR evaluate is for checking if the PR can be auto merg
 **AC1 — Gold merges alone** [D C23]
 - **Given** a PR passed every check and has no risk flag
 - **Then** it is graded Gold and merges to the staging branch automatically
+- **Given** a PR changes the technical design only
+- **Then** it is graded Gold
 
 **AC2 — Silver needs the user** [D C23]
 - **Given** a PR passed every check but has a risk flag
 - **Then** it is graded Silver
 - **And** the delivery manager asks the user to review it, quoting the code each flag is about
+- **Given** a PR changes the PRD, the spec or the architecture
+- **Then** it is graded Silver
 
 **AC3 — Bronze goes back** [D C23]
 - **Given** any check fails
 - **Then** the PR is graded Bronze and goes back to the lab as one review cycle
+- **Given** a PR changes the intent or a holdout scenario, or conflicts with the user's intent or direction
+- **Then** it is graded Bronze, and the user's setting says who merges it (AC5)
 
 **AC4 — Checks and risk flags** [P]
 - **Given** the PR grade is computed
 - **Then** the checks are CI green, all acceptance criteria and holdout scenarios pass, review lead approved with no open findings; PR size and cycle count are not checks (C26)
 - **And** the risk flags are an "always review" area the user lists in the Blueprint (default none), a dependency the Blueprint does not plan or an incompatible upgrade, or a breaking or unsafe database schema or public API change
+
+**AC5 — The user sets who merges each grade** [D 2026-12-30]
+- **Given** the user set a grade to merge without them
+- **Then** a PR of that grade merges after its checks, and the user gets no question
+- **And** a failed check still stops the merge, whatever the setting says
+- **And** by default Gold merges alone, and Silver and Bronze wait for the user
 
 **Decision (C24):** still Gold: a compatible dependency upgrade, a new dependency the Blueprint plans, a minor and safe schema or API change. A delivery manager-review lead disagreement is not a risk flag: the delivery manager and the review lead must talk until they agree before the PR is graded.
 
@@ -293,7 +305,7 @@ Source: CHAT A9 — "The supervisor approves a PR. Then the PR merges into a sta
 - **Given** the review lead approved a PR
 - **Then** the PR merges into the staging branch
 
-**Decision (C23):** before merge, each PR gets a PR grade. Gold merges automatically; Silver waits for the user's review; Bronze goes back to the lab. See FR-4.5.
+**Decision (C23):** before merge, each PR gets a PR grade. By default Gold merges automatically and Silver waits for the user's review; a PR with a failed check goes back to the lab. See FR-4.5.
 
 **AC2 — Never main** [D C8]
 - **Given** any agent in the factory
@@ -632,12 +644,14 @@ Source: IDEA "Imagination" — "interview the other agents to understand what th
 **AC2 — Research** [S]
 - **Given** the operations director has findings
 - **Then** it researches best practice on the internet and adds its own opinion
+- **Given** any other agent needs an outside answer for its work
+- **Then** it can research too; for bigger research in a lab, the delivery manager starts a research agent
 
 **Decision (Q25):** interview questions and answers stay in a factory channel. The daily report has a short summary.
 
 **Technical (T9):** how interviews work.
 
-### FR-8.3 Proposals the user approves
+### FR-8.3 Proposals
 
 Source: IDEA "Imagination" — "create the proposal for update the factory or improve the blueprint". CHAT A11 — "PO and architecture agent update blueprint by create PR for user". V-HARNESS.
 
@@ -651,21 +665,23 @@ Source: IDEA "Imagination" — "create the proposal for update the factory or im
 
 **AC2 — Blueprint changes by PR** [D C10]
 - **Given** the Blueprint must change
-- **Then** the PO agent or Architect agent opens a PR for the user
+- **Then** the PO agent or Architect agent opens a PR, and its grade says who merges it (FR-4.5)
+- **And** the operations director checks that the change does not conflict with the user's intent and direction
+- **And** it shows the change as a summary with a diagram, on the PR and in the issue of that day
 
 **AC3 — User approval** [D Q24]
-- **Given** a proposal changes safety, money or a setting of the factory, or what the product must do
+- **Given** a proposal changes the budget, a setting, an agent permission or a workflow of the factory
 - **Then** it applies only after the user merges it
-- **Given** a proposal changes any other part of the factory, or the design
+- **Given** a proposal changes any other part of the factory
 - **Then** it applies after a second agent approved it
 - **And** one issue of that day, "Blueprint Changed", lists it for the user to review
 - **And** it can be undone
 
-**Decision (Q24, changed by the user on 2026-12-24):** the operations director may change the factory itself and merge design changes. The user approves changes to safety, money, settings, the intent, the PRD and the holdouts. Every merged change can be undone.
+**Decision (Q24, changed by the user on 2026-12-30):** the operations director may change the factory itself without the user, except the budget, the settings, the agent permissions and the workflows. A Blueprint change follows its PR grade, and the user sets who merges each grade. Every merged change can be undone.
 
 **AC4 — Small with evidence** [P]
 - **Given** a proposal
-- **Then** it holds one small change, links its evidence, and names the measure it should improve (V-HARNESS, RESEARCH)
+- **Then** each change in it is small, links its evidence, and names the measure it should improve (V-HARNESS, RESEARCH)
 
 **Decision (Q23):** the operations director sends a Blueprint finding to the PO or Architect agent, and they open the PR. The operations director opens factory-change PRs itself.
 

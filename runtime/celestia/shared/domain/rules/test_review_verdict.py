@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from celestia.shared.domain.enums.role import Role
@@ -348,3 +350,14 @@ def test_should_build_a_bounded_stable_key_when_the_item_key_is_built():
     assert key.startswith(f"runner:verdict:{SHA[:12]}:")
     assert len(key) < 128
     assert key != other
+
+
+def test_should_record_the_breaking_mark_when_the_finding_has_it():
+    # Arrange
+    target = replace(COUNT, breaking=True)
+
+    # Act
+    document = target.recorded(2)
+
+    # Assert
+    assert document["breaking"] is True

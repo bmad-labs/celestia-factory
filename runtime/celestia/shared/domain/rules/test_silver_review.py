@@ -183,7 +183,7 @@ def test_should_quote_each_flags_code_and_recommend_a_next_step_when_a_silver_es
     assert "Read the changed lines" in context
     assert "2. `package.json`: a new package that the plan does not name" in context
     assert "Read this flag's changed lines before you approve." in context
-    assert "3. `src/api/routes.py`: the reviewer left an open remark" in context
+    assert "3. `src/api/routes.py`: the reviewer says that this change can break other code" in context
     assert "check the code that calls it" in context
     assert "Read every flag; approve only when its risk is acceptable" not in context
 
@@ -198,8 +198,7 @@ def test_should_name_the_migration_check_when_the_flag_is_a_breaking_schema():
 
     # Assert
     assert (
-        "1. `db/migrations/0001_add.sql`: the reviewer left an open remark about this change of the stored data"
-        in context
+        "1. `db/migrations/0001_add.sql`: the reviewer says that this change can break stored data" in context
     )
     assert "migration and every caller" in context
 
@@ -555,7 +554,7 @@ def test_should_explain_the_change_and_close_no_block_when_a_gold_pr_asks():
         ),
         (
             (RiskFlag("breaking-api", "src/a.py"),),
-            "The reviewer left an open remark: the change can break other code that uses this part (1 file).",
+            "The reviewer says that this change can break other code that uses this part (1 file).",
         ),
         ((RiskFlag("weakened-test", "tests/a.py"),), "- A test checks less than before (1 file)."),
         ((RiskFlag("holds-no-path", ""),), "- The change needs a human look."),

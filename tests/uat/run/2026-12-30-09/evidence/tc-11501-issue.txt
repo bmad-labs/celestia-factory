@@ -1,0 +1,12 @@
+These changes to the Factory or to the Blueprint merged on this day. The Factory merges some of them without you, so please read this list.
+
+| What changed | Why | Pull request |
+| --- | --- | --- |
+| The PO now reads the Handover Note first. | It builds nothing twice. | #71 (change 1) |
+| Each finding now names its file. | You find the place faster. | #71 (change 2) |
+
+**To undo a change**, write a comment here, for example `undo #71 change 2`. The Operations Director reads it and takes the change back.
+
+**When all is good**, close this issue. The Factory reads comments here for 7 days.
+
+<!-- factory-agent=runner; key=change-issue:71:2026-12-30 -->

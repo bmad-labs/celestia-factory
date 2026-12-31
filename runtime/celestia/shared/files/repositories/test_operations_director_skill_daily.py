@@ -22,6 +22,8 @@ def _prose(text: str) -> str:
 @pytest.mark.parametrize(
     "wording",
     [
+        "names the shared PRs that are open and wait to merge",
+        "send the PO one `SendMessage` for a Plan PR",
         "`cost.summary`",
         "cost per Role",
         "Help Requests",

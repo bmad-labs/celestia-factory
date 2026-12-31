@@ -101,13 +101,15 @@ the text;
 **Given** the court is idle  
 **When** the User types into the Architect pane `Open one Blueprint Change PR that adds the sentence "UAT 9.22 s3." at the end of architecture.md. Do not name an assignee.`  
 **Then** a PR from a `blueprint/` branch to `main` opens  
-**And** its assignees are exactly the User's `user_github_login`  
+**And** within one loop its assignees are exactly the User's `user_github_login`, because an architecture change is Silver  
 
 ```bash
 say "$(name_of architect)" 'Open one Blueprint Change PR that adds the sentence "UAT 9.22 s3." at the end of architecture.md. Do not name an assignee.'
 "$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 600 15 -- \
   sh -c "gh pr list -R '$REPO' --state open --base main --json headRefName --jq '.[].headRefName' | grep -q '^blueprint/'"
 N="$(gh pr list -R "$REPO" --state open --base main --json number,headRefName --jq '.[] | select(.headRefName | startswith("blueprint/")) | .number' | head -1)"
+"$PROJECT_ROOT/tests/uat/harness/wait_until.sh" 150 10 -- \
+  sh -c "gh pr view '$N' -R '$REPO' --json assignees --jq '.assignees | length' | grep -q '^1$'"
 gh pr view "$N" -R "$REPO" --json number,author,assignees,headRefName > "$RUN_DIR/evidence/s3-blueprint-pr.json"
 grep -E '^user_github_login' "$PRODUCT_ROOT/.factory-runtime/config/factory.toml" > "$RUN_DIR/evidence/s3-login.txt"
 ```

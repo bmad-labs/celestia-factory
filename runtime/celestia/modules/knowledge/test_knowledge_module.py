@@ -67,7 +67,7 @@ def _lint(tmp_path):
 
 def _daily_review(tmp_path):
     store = records(tmp_path, NOW)
-    return AnnounceDailyReviewUseCase(store, FakeBus(), lambda: NOW)
+    return AnnounceDailyReviewUseCase(store, FakeBus(), None, lambda: NOW)
 
 
 def test_should_hold_the_three_wiki_methods_when_the_module_is_read(tmp_path):

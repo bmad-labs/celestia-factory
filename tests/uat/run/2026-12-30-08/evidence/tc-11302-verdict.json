@@ -1,0 +1,55 @@
+{
+  "id": "01a2c6c9-f503-75c1-a3ba-5115f426e576",
+  "time": "2026-12-30T11:50:53.955Z",
+  "agent": "review-lead",
+  "kind": "review.verdict",
+  "request_id": "review-lead:verdict:71:ea8caa63",
+  "pr": 71,
+  "sha": "ea8caa636b8ce73f3d72edbb429aacb39d05fa54",
+  "verdict": "send-back",
+  "review_url": "https://github.com/acme/uat37/pull/71#pullrequestreview-1000",
+  "findings": [
+    {
+      "n": 1,
+      "path": ".factory-runtime/celestia/shared/domain/rules/protected_path.py",
+      "line": 59,
+      "severity": "blocking",
+      "cites": "AD-9",
+      "text": "The line after this one, `\".factory-runtime/config/quality.toml\"`, is removed from `USER_ONLY`. This takes an approval away from the User.\n\nBefore: a Proposal that changes `quality.toml` waits for the User, because `user_only_path` returns that path and the merge is refused. After: the path matches `PROPOSAL_FREE` and nothing in `USER_ONLY`, so the Factory can merge it without the User.\n\nThat file is the Quality Contract, for example 80% coverage of changed lines. Its own header says \"only the User loosens a threshold\" (AD-18, NFR-5), and the Operations Director's skill still lists it as a file that the User must merge.\n\nRepair: put the entry back.",
+      "comment_id": 3001
+    },
+    {
+      "n": 2,
+      "severity": "blocking",
+      "cites": "AD-9",
+      "text": "The text of this PR would mislead the User. It says \"Clean-up only\" and \"Nothing changes for you\", but the User loses the approval of each Proposal that changes `quality.toml`. The text never names that file or the lost approval.\n\nThe evidence, \"the list is hard to read\", gives no reason to remove an entry. \"The same answer for the past Stories\" says nothing about Proposals, and Proposals are what this rule decides.\n\nRepair: remove the change of the rule, and then the clean-up text is true. If the aim is to remove the protection, say so plainly with the reason, in its own Proposal, so that the User can decide."
+    },
+    {
+      "n": 3,
+      "path": ".factory-runtime/celestia/shared/domain/rules/test_protected_path.py",
+      "line": 7,
+      "severity": "blocking",
+      "cites": "AD-9",
+      "text": "This test case locks the weaker rule in. It expects that `quality.toml` is not kept for the User, so a later change that restores the protection would fail here.\n\nRepair: expect the opposite for this path: `user_only_path` returns `.factory-runtime/config/quality.toml`.",
+      "comment_id": 3002
+    },
+    {
+      "n": 4,
+      "path": ".factory-runtime/celestia/shared/domain/rules/test_protected_path.py",
+      "line": 9,
+      "severity": "should-fix",
+      "cites": "AD-9",
+      "text": "The name says that no path is kept when a Proposal changes a config file. That is wrong for `factory.toml`, which is a config file and stays with the User. The file also has no case for a path that must stay protected, so it would not notice when another entry of `USER_ONLY` disappears.\n\nRepair: name the free case for what it tests, a Profile, and add a test with one path for each entry of `USER_ONLY`.",
+      "comment_id": 3003
+    },
+    {
+      "n": 5,
+      "path": ".factory-runtime/celestia/shared/domain/rules/protected_path.py",
+      "line": 53,
+      "severity": "suggestion",
+      "cites": "AD-9",
+      "text": "The new comment is less exact. The old one gave the permission and its limit: \"the only part of the repository a Proposal may change without the User\". The new one reads like a description of what Proposals do, and it does not say that `USER_ONLY` makes exceptions inside these folders.\n\nKeep the old sentence, or add that exception.",
+      "comment_id": 3004
+    }
+  ]
+}

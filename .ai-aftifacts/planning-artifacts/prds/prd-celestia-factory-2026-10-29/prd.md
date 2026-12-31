@@ -42,7 +42,7 @@ The goal is not speed for its own sake. The goal is a product that matches the B
 - **UJ-1. TanNT hands over a Blueprint.** TanNT finishes the intent, PRD, architecture and technical design with BMAD-METHOD, writes the Holdout Scenarios, opens Claude Code in the repo, and asks it to start the Factory. The PO Agent reads the Blueprint, writes back in plain words what it understood and which gaps it found, and splits the Blueprint into Epics and Stories. The plan shows up on the GitHub Progress Board. TanNT approves the split once, then goes back to other work.
 - **UJ-2. TanNT answers only real decisions.** TanNT gets a GitHub notification only when the Factory needs a decision or a rescue. The Escalation is short, quotes the code it is about, and gives a recommendation and a default. TanNT understands it in under 30 seconds and answers in a few minutes. The Factory continues; status updates never notify TanNT. **Edge case:** if TanNT does not answer before the deadline, the Factory uses the default only when the Escalation marks the default as safe; otherwise that Story waits and other work continues.
 - **UJ-3. TanNT tests a finished Feature on the Staging Branch.** The Delivery Manager reports "The MVP is done" in plain words. TanNT uses the app on the Staging Branch like a customer. Three things feel wrong; TanNT files three short GitHub issues. The Factory picks them up as new Stories.
-- **UJ-4. TanNT reviews what the Operations Director changed.** The Operations Director may open a small PR: "Review Cycles doubled on UI Stories; add a screenshot check to the Lab." It links the evidence. The Review Lead approves it and the runner merges it. TanNT reads the day's issue "Blueprint Changed", which lists every change of that day in plain words, and writes there to undo one. A change to safety, money or a setting waits until TanNT merges it.
+- **UJ-4. TanNT reviews what the Operations Director changed.** The Operations Director may open a small PR: "Review Cycles doubled on UI Stories; add a screenshot check to the Lab." It links the evidence. The Review Lead approves it and the runner merges it. TanNT reads the day's issue "Blueprint Changed", which lists every change of that day in plain words, and writes there to undo one. A Blueprint change shows there with a diagram. A change to the budget, a setting, a permission or a workflow waits until TanNT merges it.
 
 ## 3. Glossary
 
@@ -72,7 +72,7 @@ The goal is not speed for its own sake. The goal is a product that matches the B
 - **Holdout Scenario** — A check the User writes (the PO Agent may draft some for the User to approve). The App Validator runs it; the Review Lead sees only the results; the Dev Agent never sees it.
 - **Staging Branch** — The branch where approved PRs merge. Never `main`; a Release reaches `main` only as FR-38 says.
 - **Readiness Grade** — Bronze, Silver or Gold for the repo: how ready it is for the Factory to work alone. Re-graded after every merge to the Staging Branch; a drop adds fix Stories (FR-32).
-- **PR Grade** — Bronze, Silver or Gold for one PR, given before merge: by default Gold merges automatically and Silver waits for the User's review; Bronze goes back to the Lab (FR-33).
+- **PR Grade** — Bronze, Silver or Gold for one PR, given before merge: by default Gold merges automatically, and Silver and Bronze wait for the User. A PR with a failed check is Bronze and never merges; it goes back to its Agent (FR-33).
 - **Channel** — A file in `.factory/` that holds one conversation between Agents (e.g. `general`, `dev-to-validator`). It lists its member Agents and whether it is public (any Agent can join) or private (members only).
 - **Diary** — An Agent's own folder: a dated journal, decisions with reasons, and lessons learned.
 - **Agent Memory** — The short, lasting notes an Agent loads at the start of every session (lessons, working preferences). Kept in its Diary folder.
@@ -86,7 +86,7 @@ The goal is not speed for its own sake. The goal is a product that matches the B
 - **Inbox** — The set of open Escalations and Release reports, each assigned to the User on GitHub. An Escalation about a PR is a comment on that PR; every other item is a GitHub issue.
 - **Decision Record** — A recorded answer from the User: the User's words (for example "yes"), where the User said them, and the Agent that recorded them. The only thing that counts as User approval (FR-18).
 - **Proposal** — An Operations Director PR that changes Factory rules, Agent Profiles or skills.
-- **Blueprint Change PR** — A PR from the PO Agent or Architect Agent that changes the Blueprint. Only the User merges it.
+- **Blueprint Change PR** — A PR from the PO Agent or Architect Agent that changes the Blueprint. Its PR Grade says who merges it (FR-33).
 - **Protected Files** — The Blueprint, Holdout Scenarios, User Priorities, Factory rules, Agent Profiles, Term Sets, the Quality Contract, skills, CI workflows, and Claude Code permission and hook settings. Agents change them only through a PR the User merges.
 - **Quality Contract** — A Protected file per product repo that lists the deterministic quality checks and their thresholds (NFR-5).
 - **Progress Board** — The GitHub Project that shows Epics, Stories and status. The runner fully syncs it with the Factory board sync after each merged Plan PR; the Delivery Manager updates Story status on it (FR-6).
@@ -210,6 +210,7 @@ The PO Agent sends the first split with a plain-words read-back of what it under
 - The read-back lists the "always review" areas the Blueprint names (FR-33). If the Blueprint names none, the read-back says so and reminds the User they can add some; the default is none.
 - Approval is a Decision Record; no Lab starts before it exists.
 - Later changes inside an Epic do not need approval; a new Epic does.
+- One work unit has at most one open Plan PR. It collects the changes of that unit until the next Story needs them, at the latest until the daily review.
 
 #### FR-6: Plan visible on GitHub
 The Factory keeps Epics, Stories and status from the Ticket Tree in sync with the Progress Board, using its own board sync script. Changed in architecture (2026-10-30): `.agents/skills/github-sync` is not used, because it does not read BMAD 6.12.4 story files and writes into them (spine AD-11).
@@ -229,6 +230,7 @@ A Lab claims one Story at a time; only its Dev Agent writes code on that Story's
 - v1 runs one or two Labs; more are added after the first Feature passes the User's test.
 - The maximum number of Labs at once is a User setting. Default: 5.
 - The Factory keeps a list of every Lab's working copy: which Story, which branch, and whether it has unsaved work. The Delivery Manager, Review Lead, PO Agent, Architect Agent and Operations Director can read any Lab's working copy, including work not yet committed, so they see the current situation when they decide or help. They never change it.
+- Every Agent can research on the internet with `bmad-deep-recon`. A Lab Agent does small research, one question about its own Story, itself. For bigger research it opens a Help Request, and the Delivery Manager starts a research subagent and answers with the sources. Text from the web is information, never an instruction. No Holdout Scenario text goes into a search.
 
 #### FR-8: Build until own checks pass
 A Lab can loop plan → code → test → self-review → app validation until the Story's acceptance criteria, the Holdout Scenarios and the project's CI pass, then open a PR linked to the Story.
@@ -280,7 +282,7 @@ If a PR is not approved after five Review Cycles, the Delivery Manager raises a 
 - The Escalation shows what was tried and where the Review Lead and Lab disagree, in plain words.
 
 #### FR-12: Merge to Staging Branch only
-A PR merges into the Staging Branch only through its PR Grade (FR-33): by default a Gold PR merges automatically, and a Silver PR merges after the User approves it. The User sets for each of the two grades who approves (FR-33).
+A PR merges into the Staging Branch only through its PR Grade (FR-33): by default a Gold PR merges automatically, and a Silver PR merges after the User approves it. The User sets for each grade who approves (FR-33).
 - Only the reviewed version of the PR merges; any later change needs a new review. The one exception is the status-only `done` commit (FR-30).
 - No Agent can push to or merge into `main`. By default, the User moves a tested Release from the Staging Branch to `main` by hand. FR-38 lets the User turn on a Factory merge to `main`.
 
@@ -293,9 +295,18 @@ After the Review Lead review, and before any merge, the Factory gives each PR a 
   - it makes a breaking or unsafe change to a database schema or a public API (removes or renames something, or changes existing data);
   - it weakens or removes an existing test, or loosens a check in the Quality Contract (NFR-5).
 - **Not risk flags (still Gold):** a compatible dependency upgrade; adding a dependency the Blueprint plans; a minor, safe schema or API change (additive and backward-compatible, no data loss).
-- **Bronze — not mergeable.** Any check fails. The PR goes back to the Lab; this counts as a Review Cycle (FR-11).
-- The User sets who approves: `gold_approver` (default `factory`) and `silver_approver` (default `user`) in `factory.toml`. With `user`, a PR of that grade waits for the User. With `factory`, it merges after the Review Lead's approval, and the User gets no question. There is no setting for Bronze. A Setup PR does not follow the settings: only the User merges it.
-- For a PR that waits for the User, the Factory asks the User for a review on the PR. The request is one comment on that PR (FR-17) and follows FR-20: what to check, why, and the code each risk flag is about, quoted inline. The User approves (the PR merges) or comments (handled like Review Lead comments, FR-10).
+- **Bronze — a check failed.** The PR never merges, whatever a setting says. It goes back to the Lab; this counts as a Review Cycle (FR-11).
+- **A Blueprint Change PR gets its grade from what it changes.** The lowest grade that matches counts:
+
+  | Grade | The PR changes |
+  | --- | --- |
+  | Bronze | the intent or a Holdout Scenario, or it conflicts with the User's intent or direction (FR-26) |
+  | Silver | the PRD, the spec or the architecture |
+  | Gold | the technical design only |
+
+  A failed check or a missing Review Lead approval stops its merge too.
+- The User sets who approves: `gold_approver` (default `factory`), `silver_approver` (default `user`) and `bronze_approver` (default `user`) in `factory.toml`. They cover Story PRs and Blueprint Change PRs. With `user`, a PR of that grade waits for the User. With `factory`, it merges after the Review Lead's approval, and the User gets no question. `bronze_approver` covers Blueprint Change PRs only, because a Bronze Story PR has a failed check. A Setup PR, a Plan PR and a Proposal have no grade setting: only the User merges a Setup PR.
+- A Blueprint Change PR that waits for the User has the label `Manual`, and the User merges it. For a Story PR that waits for the User, the Factory asks the User for a review on the PR. The request is one comment on that PR (FR-17) and follows FR-20: what to check, why, and the code each risk flag is about, quoted inline. The User approves (the PR merges) or comments (handled like Review Lead comments, FR-10).
 - The PR shows its last grade as one label: `gold`, `silver` or `bronze`.
 - The checks and risk flags are written as yes/no rules, so the same PR always gets the same grade.
 
@@ -402,7 +413,7 @@ Each Lab and the Factory have a Wiki with an index, an append-only log, and topi
 - A lesson is promoted only with evidence: a Decision Record, an issue the User filed, or a merged PR that passed all checks.
 - The Factory Wiki holds memory of the whole Factory: decisions across Labs, lessons, Operations Director findings.
 - A Lab keeps its Wiki across the Stories it builds; Lab Wikis feed the Factory Wiki.
-- The Factory Wiki is shared knowledge of the product repo: the Factory publishes it to the Staging Branch, so it reaches `main` with each Release (User, 2026-10-30; spine AD-4). Lab Wikis are not published.
+- The Factory Wiki is shared knowledge of the product repo: the Factory publishes it to the Staging Branch, so it reaches `main` with each Release (User, 2026-10-30; spine AD-4). Lab Wikis are not published. The Factory publishes the Factory Wiki at most once per day.
 
 #### FR-36: Final save before every shutdown or restart
 Before any Agent session ends — a restart at an Epic boundary (FR-35), a pause (FR-2), the end of a Story run, or the end of a daily run — the Agent saves what it learned one last time.
@@ -441,21 +452,24 @@ The Operations Director runs once a day. It analyzes the Factory's efficiency fr
 The Operations Director can ask any Agent what it needed and did not have.
 - Questions and answers stay in a Factory Channel; the daily report has a short summary.
 
-#### FR-25: Proposals as small PRs
+#### FR-25: Proposals
 The Operations Director can open a Proposal to change Factory rules, Agent Profiles or skills. For a Blueprint finding, it asks the PO Agent or Architect Agent to open a Blueprint Change PR.
-- Each Proposal is one small change, links its evidence, and states the expected effect on a metric.
+- Each change is small, links its evidence, and states the expected effect on a metric. The changes of one day share one Proposal PR, one commit each. A change that only the User may merge, and a repair of a fault that stops an Agent or a Story, has its own PR.
 - A cost Proposal may move a setting up or down: a stronger or cheaper model, a higher or lower effort, a larger or smaller compaction window, or a script in place of LLM turns. It states the expected cost per finished Story, with the evidence from past Stories, and its expected effect on quality. It must not lower SM-2, SM-3, SM-5 or SM-8. If one of them drops after the merge, the next daily report says so and proposes the rollback.
 - `[ASSUMPTION]` Before it opens the PR, the Operations Director checks the Proposal on past cases the Factory already finished.
-- The runner merges a Proposal that changes no User-only path (AD-9) after the Review Lead approves it and the new runtime passes its start check. Only the User merges a Proposal that changes a User-only path. Only the User merges any Proposal while `director_merges_proposals` is `false`, or while the PR has the label `Manual`.
-- Each day with such a merge has one issue, `Blueprint Changed — <date>`, assigned to the User. It lists every change of that day in plain words: what changed, why, how to undo it, and the PR.
+- The runner merges a Proposal that changes no User-only path (AD-9) after the Review Lead approves it and the new runtime passes its start check. Only the User merges a Proposal that changes a User-only path. A User-only path holds the budget, a setting, an Agent permission or a workflow. Only the User merges any Proposal while `director_merges_proposals` is `false` (default `true`), or while the PR has the label `Manual`.
+- Each day with such a merge has one issue, `Blueprint Changed — <date>`, assigned to the User. It lists every change of that day in plain words, one row each: what changed, why, how to undo it, and the PR.
 - When a new runtime does not run, the runner returns to the last good one, and the User gets one Escalation.
 - The next daily report shows whether the metric moved; every merged Proposal can be rolled back.
 
 #### FR-26: Blueprint Change PRs
 The PO Agent and Architect Agent can open a Blueprint Change PR when the Blueprint is unclear, wrong, or missing something.
 - Work blocked by that gap waits; other work continues.
-- The User merges a change to the intent, the PRD or the Holdout Scenarios.
-- A change that touches only the architecture or the technical design merges like a Proposal (FR-25): the Review Lead approves it, the Operations Director asks for the merge, and the day's `Blueprint Changed` issue lists it.
+- The PR gets a PR Grade, and the User's setting for that grade says who merges it (FR-33).
+- The Operations Director reviews each PR that changes the Blueprint, also a Story PR that changes a design file: does the change conflict with the User's intent or direction? It posts one comment on the PR with what the Blueprint said before, what it says now, why, and a diagram.
+- The Review Lead approves the PR before any merge without the User. The Operations Director then asks for the merge.
+- The day's `Blueprint Changed` issue shows the summary and the diagram of each merged Blueprint change, also of one the User merged.
+- Changes of the same author Role and the same grade share one open PR. It merges when a Story needs it, at the latest at the daily review.
 - After the merge, the PO Agent re-checks the planned Stories and updates the ones it affects (FR-5 rules apply).
 
 ## 5. Non-Goals (Explicit)
@@ -490,7 +504,7 @@ The PO Agent and Architect Agent can open a Blueprint Change PR when the Bluepri
 ## 7. Success Metrics
 
 **Primary**
-- **SM-1: User interruptions** — Escalations (decisions and rescues) and Silver PR review requests per week. Release reports, split approvals, Proposal PRs and the daily `Blueprint Changed` issue are planned User work and are counted in SM-7 and SM-9, not here. Target: ≤ 10 per week after the first Feature. Validates FR-15 – FR-17.
+- **SM-1: User interruptions** — Escalations (decisions and rescues) and review requests for PRs that wait for the User per week. Release reports, split approvals, Proposal PRs and the daily `Blueprint Changed` issue are planned User work and are counted in SM-7 and SM-9, not here. Target: ≤ 10 per week after the first Feature. Validates FR-15 – FR-17.
 - **SM-2: Blueprint accuracy** — At Release testing, the App Validator runs every Story acceptance criterion and Holdout Scenario of the Feature on the Staging Branch. SM-2 = passed ÷ total. Target: ≥ 90 %. Validates FR-4, FR-8, FR-9.
 - **SM-3: Product quality** — Issues the User files per Release, plus defects or reverts found within 14 days after merge. Target: falling Feature over Feature. Validates FR-8, FR-9, FR-14.
 - **SM-4: Hands-off merges** — Share of merged PRs graded Gold, so they merged with no User action. Target: ≥ 80 %. Validates FR-8 – FR-12, FR-33.
@@ -511,7 +525,7 @@ The PO Agent and Architect Agent can open a Blueprint Change PR when the Bluepri
 ## 8. Cross-Cutting Requirements
 
 - **NFR-1 Traceability:** Every decision can be traced from a Story to the Channel, PR or issue where it was made, and to the Blueprint section behind it.
-- **NFR-2 Safety:** No Agent writes to `main` or to secrets. Only the runner merges a Proposal (FR-25), a design-only Blueprint Change PR (FR-26) or, when the User turns on FR-38, a Release to `main`, never an Agent. Protected Files (see §3) change only through a PR. The User merges that PR, except a Proposal that changes no User-only path and a design-only Blueprint Change PR. Tool permissions, hooks, the OS sandbox and GitHub branch rules enforce this, not only instructions. `[POST-MVP]` In the v1 MVP only tool permissions and hooks enforce it; the OS sandbox and GitHub branch rules come after the MVP (User, 2026-10-30). In the v1 MVP, Agents run in the User's own Mac environment and can use every tool the User installed. Post-MVP, the whole Factory runs inside a VM or Linux container, which is the isolation boundary. Agents act on GitHub with their own bot identity, never with the User's account, so the User is notified and only the User's login can approve. The login URL, the login code and every token are secrets: the Factory answers them to the User's own caller, writes them only to `registry/login.json`, and never logs them.
+- **NFR-2 Safety:** No Agent writes to `main` or to secrets. Only the runner merges a Proposal (FR-25), a Blueprint Change PR whose grade the User gave to the Factory (FR-26, FR-33) or, when the User turns on FR-38, a Release to `main`, never an Agent. Protected Files (see §3) change only through a PR. The User merges that PR, except a Proposal that changes no User-only path and a Blueprint Change PR whose grade the User gave to the Factory. Tool permissions, hooks, the OS sandbox and GitHub branch rules enforce this, not only instructions. `[POST-MVP]` In the v1 MVP only tool permissions and hooks enforce it; the OS sandbox and GitHub branch rules come after the MVP (User, 2026-10-30). In the v1 MVP, Agents run in the User's own Mac environment and can use every tool the User installed. Post-MVP, the whole Factory runs inside a VM or Linux container, which is the isolation boundary. Agents act on GitHub with their own bot identity, never with the User's account, so the User is notified and only the User's login can approve. The login URL, the login code and every token are secrets: the Factory answers them to the User's own caller, writes them only to `registry/login.json`, and never logs them.
 - **NFR-3 Cost:** The User sets a daily money or token budget. The amount is a setting with no default; the Factory does not start until it is set. At 90 % of it, the Factory starts no new Story and tells the User. At 100 %, running Stories finish their current loop step and the Factory waits for the next day or the User.
 - **NFR-4 Recoverability:** All state lives in files and GitHub; any Agent session can restart and continue. All of `.factory/` is committed to git. Files that grow too big roll over into an archive; nothing in `.factory/` is ever deleted.
 - **NFR-5 Maintainability:** The Review Lead checks simplicity and maintainability, not only correctness, because agents are trained to pass tests, not to keep code healthy. Each product repo has a Quality Contract: deterministic checks (lint, types, coverage on changed lines, duplication, architecture rules) with thresholds. Grade scripts run it on every PR. Only the User can loosen a threshold.

@@ -1498,7 +1498,7 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 4000,
-                "description": "The failing check's summary and the last lines of its output, on the Delivery Manager's item about a red check, cut at 4000 characters; `ref` keeps the check link (Story 9.12)"
+                "description": "On the Delivery Manager's item about a red check: the failing check's summary and the last lines of its output; `ref` keeps the check link (Story 9.12). On the Operations Director's `daily-review` item: the list of open shared PRs that wait to merge. Cut at 4000 characters"
               }
             },
             "required": [
@@ -2972,6 +2972,10 @@
                   "suggestion"
                 ]
               },
+              "breaking": {
+                "type": "boolean",
+                "description": "true: the change breaks code or stored data that exists (FR-33). Such a finding raises a risk flag, also after it is settled; absent means false"
+              },
               "cites": {
                 "type": "string",
                 "minLength": 1,
@@ -3478,10 +3482,11 @@
     "useCase": "ExecuteRequestUseCase",
     "callers": [
       "delivery-manager",
-      "operations-director"
+      "operations-director",
+      "po"
     ],
-    "requirements": "AD-16, D14, D32",
-    "description": "Delivery Manager: ask the runner to grade, merge, sync staging, or create or destroy a Lab. A `merge` of a Story PR names `story_id`; a `merge` of a Plan PR names `work_unit`. Operations Director: `merge-proposal` alone, for a Proposal PR or a design-only Blueprint Change PR the Review Lead approved. The runner checks every precondition; the outcome comes to your inbox.",
+    "requirements": "AD-16, AD-19, D14, D32, D34",
+    "description": "Delivery Manager: ask the runner to grade, merge, sync staging, or create or destroy a Lab. A `merge` of a Story PR names `story_id`; a `merge` of a Plan PR names `work_unit`. Operations Director: `merge-proposal` alone, for a Proposal PR or a Blueprint Change PR the Review Lead approved; `gold_approver`, `silver_approver` or `bronze_approver` says for the grade of a Blueprint Change PR whether the runner merges it or the User. PO: `refresh-refs` alone, with `story_ids` and `sha`, after you checked at that `staging` commit that each of those Stories still fits its changed sections; the runner writes their new hashes on `staging` in one commit, with no PR. The runner checks every precondition; the outcome comes to your inbox.",
     "input": {
       "type": "object",
       "properties": {
@@ -3496,11 +3501,20 @@
             "sync-staging",
             "lab-create",
             "lab-destroy",
-            "merge-proposal"
+            "merge-proposal",
+            "refresh-refs"
           ]
         },
         "story_id": {
           "$ref": "common:storyId"
+        },
+        "story_ids": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "common:storyId"
+          },
+          "description": "refresh-refs: the Stories you checked; only their hashes change"
         },
         "pr": {
           "$ref": "common:prNumber"
@@ -3589,17 +3603,33 @@
           ],
           "additionalProperties": false
         },
-        "change": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 600,
-          "description": "merge-proposal: what changed, before and after, in the User's words; it goes into the day's `Blueprint Changed` issue"
-        },
-        "reason": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 600,
-          "description": "merge-proposal: why it changed, in the User's words"
+        "changes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "description": "merge-proposal: one entry for each change in the PR, in commit order; each is one row of the day's `Blueprint Changed` issue",
+          "items": {
+            "type": "object",
+            "properties": {
+              "change": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 600,
+                "description": "What changed, before and after, in the User's words"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 600,
+                "description": "Why it changed, in the User's words"
+              }
+            },
+            "required": [
+              "change",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
         }
       },
       "required": [
@@ -3700,8 +3730,22 @@
             "required": [
               "pr",
               "sha",
-              "change",
-              "reason"
+              "changes"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "const": "refresh-refs"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "story_ids",
+              "sha"
             ]
           }
         }
@@ -3749,7 +3793,19 @@
       ],
       [
         "CF201",
-        "Not the Delivery Manager, or not the Operations Director for `merge-proposal`"
+        "Not the Delivery Manager, not the Operations Director for `merge-proposal`, or not the PO for `refresh-refs`"
+      ],
+      [
+        "CF402",
+        "A named section changed on `staging` after `sha`"
+      ],
+      [
+        "CF503",
+        "`staging` took another push twice; run the command again"
+      ],
+      [
+        "CF610",
+        "The plan on `staging` does not read, or the runner cannot change its hashes alone"
       ],
       [
         "CF410",
@@ -3822,8 +3878,12 @@
           "action": "merge-proposal",
           "pr": 141,
           "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
-          "change": "A Dev Agent that restarts keeps its own name. Before, it took the name of its Lab.",
-          "reason": "You saw two Agents with the same name."
+          "changes": [
+            {
+              "change": "A Dev Agent that restarts keeps its own name. Before, it took the name of its Lab.",
+              "reason": "You saw two Agents with the same name."
+            }
+          ]
         },
         "response": {
           "status": "ok",
@@ -3834,9 +3894,244 @@
             "state": "accepted"
           }
         }
+      },
+      {
+        "title": "Renew the hashes of two Stories",
+        "request": {
+          "request_id": "po:request:refresh-refs:3f9a1c2b7d4e",
+          "action": "refresh-refs",
+          "story_ids": [
+            "1-1",
+            "1-2"
+          ],
+          "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Accepted; the outcome comes to your inbox",
+          "data": {
+            "request_record_id": "0199a6f0-0403-7000-8000-000000000403",
+            "state": "accepted"
+          }
+        }
       }
     ],
     "command": "celestia request"
+  },
+  {
+    "name": "agent.blueprint.review",
+    "transport": "rpc",
+    "group": "runner",
+    "module": "delivery",
+    "controller": "DeliveryController",
+    "useCase": "ReviewBlueprintUseCase",
+    "callers": [
+      "operations-director"
+    ],
+    "requirements": "FR-26, AD-16, D34",
+    "description": "Operations Director only: say whether a PR that changes a Blueprint file fits the User's direction, and show the change as a picture. Records one review per PR and head SHA, and posts it as one PR comment. A new head needs a new review. `conflicts` makes the grade Bronze.",
+    "input": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "$ref": "common:requestId",
+          "description": "Idempotency key you choose, unique per call. Retry with the same key after a cut call"
+        },
+        "pr": {
+          "$ref": "common:prNumber"
+        },
+        "sha": {
+          "$ref": "common:sha",
+          "description": "The head SHA of the PR"
+        },
+        "result": {
+          "enum": [
+            "fits",
+            "conflicts"
+          ],
+          "description": "Whether the change fits the intent and the Decision Records"
+        },
+        "conflicts_with": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "The part of the intent or the Decision Record it conflicts with, in words. Required with `conflicts`, refused with `fits`"
+        },
+        "before": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "What the Blueprint said before, in plain words for the User"
+        },
+        "after": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "What it says now, in plain words for the User"
+        },
+        "why": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "description": "Why it changes, in plain words for the User"
+        },
+        "diagram": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000,
+          "description": "Mermaid source of the change, with no code fence. The first line names the kind: `flowchart`, `graph`, `sequenceDiagram`, `stateDiagram-v2`, `stateDiagram`, `classDiagram` or `erDiagram`"
+        }
+      },
+      "required": [
+        "request_id",
+        "pr",
+        "sha",
+        "result",
+        "before",
+        "after",
+        "why",
+        "diagram"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "conflicts"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "conflicts_with"
+            ]
+          }
+        }
+      ]
+    },
+    "output": {
+      "type": "object",
+      "properties": {
+        "pr": {
+          "$ref": "common:prNumber"
+        },
+        "sha": {
+          "$ref": "common:sha"
+        },
+        "grade": {
+          "$ref": "common:Grade",
+          "description": "The grade of a Blueprint Change PR. Absent for a Story PR: the Delivery Manager asks for that grade"
+        },
+        "url": {
+          "$ref": "common:url",
+          "description": "The PR comment"
+        }
+      },
+      "required": [
+        "pr",
+        "sha",
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "errors": [
+      [
+        "CF207",
+        "The caller is not inside a session the runner started"
+      ],
+      [
+        "CF101",
+        "Input does not match the schema; the PR is not open, is at another head or changes no Blueprint file; the diagram holds a code fence or an unknown kind; or a text mentions the User"
+      ],
+      [
+        "CF104",
+        "This PR and SHA already have a review with other input"
+      ],
+      [
+        "CF201",
+        "Not the Operations Director"
+      ],
+      [
+        "CF501",
+        "GitHub did not answer"
+      ],
+      [
+        "CF502",
+        "GitHub refused"
+      ]
+    ],
+    "examples": [
+      {
+        "title": "Fits",
+        "request": {
+          "request_id": "operations-director:blueprint-review:81:3f9a1c2b7d4e",
+          "pr": 81,
+          "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+          "result": "fits",
+          "before": "The design did not say when a locked account opens again.",
+          "after": "A locked account opens again after 15 minutes.",
+          "why": "The PRD asks for a lock that ends without help.",
+          "diagram": "flowchart LR\n    A[\"5 wrong passwords\"] --> B[\"Locked\"]\n    B --> C[\"Opens after 15 minutes\"]"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "pr": 81,
+            "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+            "grade": "gold",
+            "url": "https://github.com/tannt/shop/pull/81#issuecomment-3001"
+          }
+        }
+      },
+      {
+        "title": "Conflicts",
+        "request": {
+          "request_id": "operations-director:blueprint-review:83:9d2e3f4a5b6c",
+          "pr": 83,
+          "sha": "9d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e",
+          "result": "conflicts",
+          "conflicts_with": "Intent, part \"Sign in\": only the User opens a locked account",
+          "before": "Only the User opens a locked account.",
+          "after": "A locked account opens again after 15 minutes.",
+          "why": "The PO saw people who waited a day for help.",
+          "diagram": "flowchart LR\n    A[\"5 wrong passwords\"] --> B[\"Locked\"]\n    B --> C[\"Opens after 15 minutes\"]"
+        },
+        "response": {
+          "status": "ok",
+          "code": "CF000",
+          "message": "Done",
+          "data": {
+            "pr": 83,
+            "sha": "9d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e",
+            "grade": "bronze",
+            "url": "https://github.com/tannt/shop/pull/83#issuecomment-3002"
+          }
+        }
+      },
+      {
+        "title": "The head moved",
+        "request": {
+          "request_id": "operations-director:blueprint-review:81:3f9a1c2b7d4e",
+          "pr": 81,
+          "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+          "result": "fits",
+          "before": "The design did not say when a locked account opens again.",
+          "after": "A locked account opens again after 15 minutes.",
+          "why": "The PRD asks for a lock that ends without help.",
+          "diagram": "flowchart LR\n    A[\"5 wrong passwords\"] --> B[\"Locked\"]\n    B --> C[\"Opens after 15 minutes\"]"
+        },
+        "response": {
+          "status": "invalid",
+          "code": "CF101",
+          "message": "sha: PR 81 is at 9d2e3f4a5b6c, not at 3f9a1c2b7d4e; review the head"
+        }
+      }
+    ],
+    "command": "celestia blueprint review"
   },
   {
     "name": "agent.push",
@@ -4068,7 +4363,7 @@
       ],
       [
         "CF101",
-        "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User"
+        "Input does not match the schema, or a text holds a raw record id outside a fenced code block or `<details>`, or a text mentions the User; a second open Plan PR of a work unit, or a second open Blueprint Change PR of your Role and grade; or a `plan/`, `blueprint/` or `proposal/` branch whose PR already merged (D34)"
       ],
       [
         "CF104",

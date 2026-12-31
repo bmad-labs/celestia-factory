@@ -1,9 +1,10 @@
 """What makes a Proposal good enough for the User to read (FR-25).
 
-A Proposal is one small change to the Factory, and the User is its only approver. The body opens with a
-plain summary, then holds the evidence the change stands on, the metric it should move, and the result of
-running it over past finished Stories. A change to what a Story costs adds the expected cost and its
-quality effect. These are the pure rules; the use case raises `CF101` with the named problem.
+A Proposal is one small change to the Factory. The User merges it, or the runner does after the Review
+Lead's approve (AD-9, AD-16). The body opens with a plain summary, then holds the evidence the change
+stands on, the metric it should move, and the result of running it over past finished Stories. A change
+to what a Story costs adds the expected cost and its quality effect. These are the pure
+rules; the use case raises `CF101` with the named problem.
 """
 
 import re

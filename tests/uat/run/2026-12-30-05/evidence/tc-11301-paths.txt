@@ -1,0 +1,9 @@
+72 CF202 True .factory-runtime/config/factory.toml
+73 CF202 True .factory-runtime/config/quality.toml
+74 CF202 True .factory-runtime/settings/uat.json
+75 CF202 True .factory-runtime/sandbox/uat.sb
+76 CF202 True .claude/settings.json
+77 CF202 True .mcp.json
+78 CF202 True .github/workflows/uat.yml
+79 CF202 True docs/uat.md
+main_moved=1

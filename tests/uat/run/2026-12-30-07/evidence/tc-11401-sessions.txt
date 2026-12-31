@@ -1,0 +1,5 @@
+registered po po Nahida 1846
+registered architect architect Zhongli 1846
+registered delivery-manager delivery-manager Domain Keeper 1846
+registered review-lead review-lead Neuvillette 1846
+registered operations-director operations-director Asmoday 1846

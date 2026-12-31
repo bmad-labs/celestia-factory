@@ -6,7 +6,7 @@ Proves Story 7.7 acceptance criteria 1 and 2 (`epics.md`, FR-22, AD-4, AD-16, AD
 outside key `wiki:<date>:<sha>`, squash-merges at the checked head, and records the digest. A second loop
 with no Wiki change writes nothing.
 
-**Status**: PENDING — written for the Story 7.7 VM run
+**Status**: PASS 2026-12-30 (VM, run `tests/uat/run/2026-12-30-09/`)
 
 **Host / environment**: the VM `factory-lab`, the shared harness
 `$PROJECT_ROOT/tests/uat/harness/story-3-7/` and its scratch home `/tmp/cfuat-37/home`, served by the real
@@ -15,7 +15,7 @@ every call. No real GitHub, keychain, product repo, Claude Code turn or User tmu
 
 ## Preconditions
 
-- [ ] `RUN_DIR` names this run's folder and the VM `factory-lab` is running (verify: `tart-box status` prints `tart-box: factory-lab is on`)  
+- [ ] `RUN_DIR` names this run's folder and the VM `factory-lab` is running (verify: `tart-box status` starts with `tart-box: factory-lab is running`)  
 - [ ] `PROJECT_ROOT` names the Factory checkout (verify: `test -f "$PROJECT_ROOT/tests/uat/harness/story-3-7/start-harness.sh"; echo $?` prints `0`)  
 - [ ] No scratch home exists yet (verify: `test ! -e /tmp/cfuat-37; echo $?` prints `0`)  
 

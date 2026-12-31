@@ -12,7 +12,9 @@
       "Write",
       "Read",
       "Grep",
-      "Glob"
+      "Glob",
+      "WebSearch",
+      "WebFetch"
     ],
     "deny": [
       "Read(//Users/tannt/.celestia/tannt-shop/work/lab-1/story-1-2/.ai-aftifacts/planning-artifacts/holdouts/**)",

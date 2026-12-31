@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-30-2026 23:38
-last_updated: 12-07-2026 22:55
+last_updated: 2026-12-30
 project: celestia-factory
 project_key: NOKEY
 tracking_system: file-system
@@ -172,6 +172,13 @@ development_status:
   9-29-a-broken-factory-update-returns-to-the-last-good-one: done
   9-30-the-operations-director-updates-the-factory-and-the-design-by-itself: done
   epic-9-retrospective: done  # epic-9-retro-2026-12-06.md (accepted-with-open-items)
+  epic-11: in-progress
+  11-1-each-blueprint-change-gets-a-grade-and-each-grade-has-a-setting: review
+  11-2-the-operations-director-reviews-each-blueprint-change-and-shows-it-as-a-picture: review
+  11-3-the-operations-director-merges-prs-that-improve-the-factory: review
+  11-4-every-agent-can-research: review
+  11-5-work-of-the-same-kind-shares-one-pr: review
+  epic-11-retrospective: optional
 action_items:
   - id: RETRO-1-01
     summary: A wake's socket rung needed the auth line; the spine, context and 

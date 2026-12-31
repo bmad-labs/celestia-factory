@@ -1813,14 +1813,85 @@
     ]
   },
   {
+    "kind": "blueprint.review",
+    "name": "Blueprint Review",
+    "path": "blueprint-reviews/<pr>/<sha>.json",
+    "class": "snap, written once",
+    "schema": "P_BLUEPRINT_REVIEW",
+    "writer": "Operations Director (`celestia blueprint review`)",
+    "module": "delivery",
+    "when": "The Operations Director compared one PR SHA that changes a Blueprint file with the User's direction (AD-16, D34).",
+    "readers": "The runner: the Blueprint grade, the merge, the grade of a Story PR, and the issue `Blueprint Changed`.",
+    "requirements": "FR-26, AD-16, D34",
+    "examples": [
+      {
+        "title": "Fits",
+        "message": {
+          "id": "0199a6f0-0027-7000-8000-000000000027",
+          "time": "2026-12-30T09:00:00Z",
+          "agent": "operations-director",
+          "kind": "blueprint.review",
+          "request_id": "operations-director:blueprint-review:81:3f9a1c2b7d4e",
+          "pr": 81,
+          "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+          "result": "fits",
+          "before": "The design did not say when a locked account opens again.",
+          "after": "A locked account opens again after 15 minutes.",
+          "why": "The PRD asks for a lock that ends without help.",
+          "diagram": "flowchart LR\n    A[\"5 wrong passwords\"] --> B[\"Locked\"]\n    B --> C[\"Opens after 15 minutes\"]"
+        }
+      },
+      {
+        "title": "Conflicts",
+        "message": {
+          "id": "0199a6f0-0028-7000-8000-000000000028",
+          "time": "2026-12-30T10:00:00Z",
+          "agent": "operations-director",
+          "kind": "blueprint.review",
+          "request_id": "operations-director:blueprint-review:83:9d2e3f4a5b6c",
+          "pr": 83,
+          "sha": "9d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e",
+          "result": "conflicts",
+          "conflicts_with": "Intent, part \"Sign in\": only the User opens a locked account",
+          "before": "Only the User opens a locked account.",
+          "after": "A locked account opens again after 15 minutes.",
+          "why": "The PO saw people who waited a day for help.",
+          "diagram": "flowchart LR\n    A[\"5 wrong passwords\"] --> B[\"Locked\"]\n    B --> C[\"Opens after 15 minutes\"]"
+        }
+      }
+    ],
+    "errors": [
+      [
+        "Reader gets an unknown `kind` or field",
+        "Ignore it",
+        "\u2014"
+      ],
+      [
+        "The same input comes again for this PR SHA",
+        "Write nothing; post the PR comment when it is missing",
+        "\u2014"
+      ],
+      [
+        "Other input comes for a PR SHA that already has a review",
+        "Refuse; the first review stays",
+        "`CF104`"
+      ],
+      [
+        "The PR is not open, its head is another SHA, or it changes no Blueprint file",
+        "Refuse",
+        "`CF101`"
+      ]
+    ]
+  },
+  {
     "kind": "request.submitted",
     "name": "Request Submitted",
     "path": "requests.jsonl",
     "class": "log",
     "schema": "P_REQUEST_SUBMITTED",
-    "writer": "runner, on the request of the DM or the Operations Director (`celestia request`, `celestia board status`)",
+    "writer": "runner, on the request of the DM, the Operations Director or the PO (`celestia request`, `celestia board status`)",
     "module": "delivery",
-    "when": "The DM, or the Operations Director for `merge-proposal`, asked the runner for a privileged action (AD-16).",
+    "when": "The DM, the Operations Director for `merge-proposal`, or the PO for `refresh-refs`, asked the runner for a privileged action (AD-16).",
     "readers": "The runner; its loop replays a request with no outcome.",
     "requirements": "AD-16, D14, D15",
     "examples": [
@@ -1836,6 +1907,25 @@
           "story_id": "1-2",
           "pr": 42,
           "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345"
+        }
+      },
+      {
+        "title": "Merge a Proposal",
+        "message": {
+          "id": "0199a6f0-0402-7000-8000-000000000402",
+          "time": "2026-11-02T09:00:00Z",
+          "agent": "operations-director",
+          "kind": "request.submitted",
+          "request_id": "operations-director:request:merge-proposal:141:3f9a1c2b7d4e",
+          "action": "merge-proposal",
+          "pr": 141,
+          "sha": "3f9a1c2b7d4e5f60718293a4b5c6d7e8f9012345",
+          "changes": [
+            {
+              "change": "A Dev Agent that restarts keeps its own name. Before, it took the name of its Lab.",
+              "reason": "You saw two Agents with the same name."
+            }
+          ]
         }
       },
       {

@@ -173,9 +173,9 @@ def test_should_raise_unplanned_dependency_when_the_blueprint_plans_the_dependen
     assert target == (RiskFlag(UNPLANNED_DEPENDENCY, "package.json", "left-pad ^1.3.0"),)
 
 
-def test_should_name_breaking_schema_when_a_blocking_finding_names_a_migration():
+def test_should_name_breaking_schema_when_a_breaking_finding_names_a_migration():
     # Arrange
-    findings = ({"severity": "blocking", "path": "db/migrations/0001_add.sql"},)
+    findings = ({"severity": "suggestion", "breaking": True, "path": "db/migrations/0001_add.sql"},)
 
     # Act
     target = finding_flags(findings, ("db/migrations/0001_add.sql",))
@@ -184,9 +184,10 @@ def test_should_name_breaking_schema_when_a_blocking_finding_names_a_migration()
     assert target == (RiskFlag(BREAKING_SCHEMA, "db/migrations/0001_add.sql"),)
 
 
-def test_should_name_breaking_api_when_a_blocking_finding_names_other_code():
+@pytest.mark.parametrize("mark", [{"severity": "should-fix", "breaking": True}, {"severity": "blocking"}])
+def test_should_name_breaking_api_when_a_breaking_or_blocking_finding_names_other_code(mark):
     # Arrange
-    findings = ({"severity": "blocking", "path": "src/auth/login.py"},)
+    findings = ({**mark, "path": "src/auth/login.py"},)
 
     # Act
     target = finding_flags(findings, ("src/auth/login.py",))
@@ -195,9 +196,9 @@ def test_should_name_breaking_api_when_a_blocking_finding_names_other_code():
     assert target == (RiskFlag(BREAKING_API, "src/auth/login.py"),)
 
 
-def test_should_name_the_first_changed_path_when_a_blocking_finding_names_no_path():
+def test_should_name_the_first_changed_path_when_a_breaking_finding_names_no_path():
     # Arrange
-    findings = ({"severity": "blocking"},)
+    findings = ({"severity": "should-fix", "breaking": True},)
 
     # Act
     target = finding_flags(findings, ("src/auth/login.py", "src/auth/token.py"))
@@ -309,15 +310,19 @@ def test_should_compare_always_review_case_insensitively_when_the_glob_and_path_
     assert target == (RiskFlag(ALWAYS_REVIEW, "SRC/Payments/Refund.py"),)
 
 
-def test_should_name_a_should_fix_finding_when_an_approve_verdict_still_holds_it():
+@pytest.mark.parametrize("severity", ["should-fix", "suggestion"])
+def test_should_raise_nothing_when_an_approve_verdict_holds_a_finding_that_breaks_nothing(severity):
     # Arrange
-    findings = ({"severity": "should-fix", "path": "src/auth/login.py"},)
+    findings = (
+        {"severity": severity, "path": "src/auth/login.py"},
+        {"severity": severity, "path": "db/migrations/0001_add.sql", "breaking": False},
+    )
 
     # Act
     target = finding_flags(findings, ("src/auth/login.py",))
 
     # Assert
-    assert target == (RiskFlag(BREAKING_API, "src/auth/login.py"),)
+    assert target == ()
 
 
 @pytest.mark.parametrize(

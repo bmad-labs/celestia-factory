@@ -1,0 +1,16 @@
+factory-architect: bmad-architecture ok
+factory-architect: bmad-correct-course ok
+factory-architect: bmad-deep-recon ok
+factory-delivery-manager: bmad-retrospective ok
+factory-delivery-manager: bmad-deep-recon ok
+factory-dev: bmad-build-auto ok
+factory-dev: bmad-deep-recon ok
+factory-operations-director: bmad-deep-recon ok
+factory-po: bmad-spec ok
+factory-po: bmad-build ok
+factory-po: bmad-correct-course ok
+factory-po: bmad-create-epics-and-stories ok
+factory-po: bmad-sprint-planning ok
+factory-po: bmad-deep-recon ok
+factory-review-lead: bmad-deep-recon ok
+factory-validator: bmad-deep-recon ok

@@ -1,0 +1,204 @@
+{
+  "next_pr": 44,
+  "next_issue": 61,
+  "next_comment": 3001,
+  "main_sha": "1d7898208f1a9bbb677fc113b90c7b181921d2d3",
+  "prs": [
+    {
+      "number": 42,
+      "url": "https://github.com/acme/uat37/pull/42",
+      "head": "proposal/repair-undo-finding-file",
+      "base": "main",
+      "title": "Undo: each finding names its file",
+      "body": "**[Asmoday \u00b7 Operations Director]**\n\nYou asked to take back one change of today: the rule that each finding names its file. This PR removes that rule from the PO, the Agent that plans the work. The other change of today stays.\n\nYou asked to take back the second change of PR #71. That change told the PO (the Agent that plans the work) to name the file in each finding. This PR removes it.\n\n| Change | Reason |\n| --- | --- |\n| The PO no longer has the rule to name the file in each finding. | You asked to undo it. |\n\nThe first change of PR #71 stays: the PO still reads the Handover Note (the note its last session left) first.\n\n```mermaid\nflowchart LR\n    A[\"PR 71: two changes\"] --> B[\"Change 1 stays\"]\n    A --> C[\"Change 2 is removed\"]\n```\n\n## Evidence\n\n- https://github.com/acme/uat37/issues/60#issuecomment-9001 : your comment, `undo #71 change 2`.\n- https://github.com/acme/uat37/pull/71 : the PR that brought the change in. Its second change is the one that this PR removes.\n\n## Metric\n\nSM-5 (PRs approved at the first review): keep. This PR takes back a rule because you asked for it, so no metric is expected to move.\n\n## Past cases\n\nThe Factory has no finished Story yet, so there was no past Story to run this change over. Two checks were done instead: the files after this PR are the same as the files with only the first change of PR #71, and no other Factory file names the removed note. The change holds no code, so it has no test.\n\n<details>\n<summary>Technical details</summary>\n\n- Reverted commit: `7fc3a667ad46d00e6a906e68506c175e1e3089f8`\n- Kept commit: `e170eb0e4f629eb7adc531e1014f7330f2bb541a`\n- Removed file: `.claude/skills/factory-po/NOTE2.md`, with its one line: `Name the file in each finding.`\n\n</details>\n\n\n<!-- factory-agent=operations-director; key=pr:proposal/repair-undo-finding-file:92c62442445f -->"
+    },
+    {
+      "number": 43,
+      "url": "https://github.com/acme/uat37/pull/43",
+      "head": "wiki/2026-12-30",
+      "base": "staging",
+      "title": "wiki: publish 2026-12-30",
+      "body": "Publish the Factory Wiki to `docs/wiki/` from `.factory/wiki/`.\n\n<!-- factory-agent=runner; key=wiki:2026-12-30:9346e1ee919c3e8d72b41fa0a4cf1ac8503cd6ac -->"
+    }
+  ],
+  "issues": [
+    {
+      "number": 60,
+      "url": "https://github.com/acme/uat37/issues/60",
+      "title": "Blueprint Changed \u2014 2026-12-30",
+      "body": "These changes to the Factory or to the Blueprint merged on this day. The Factory merges some of them without you, so please read this list.\n\n| What changed | Why | Pull request |\n| --- | --- | --- |\n| The PO now reads the Handover Note first. | It builds nothing twice. | #71 (change 1) |\n| Each finding now names its file. | You find the place faster. | #71 (change 2) |\n\n**To undo a change**, write a comment here, for example `undo #71 change 2`. The Operations Director reads it and takes the change back.\n\n**When all is good**, close this issue. The Factory reads comments here for 7 days.\n\n<!-- factory-agent=runner; key=change-issue:71:2026-12-30 -->",
+      "labels": [],
+      "assignee": "octocat"
+    }
+  ],
+  "comments": {
+    "60": [
+      {
+        "id": 9001,
+        "url": "https://github.com/acme/uat37/issues/60#issuecomment-9001",
+        "body": "undo #71 change 2",
+        "author": {
+          "login": "octocat"
+        },
+        "createdAt": "2026-12-30T15:01:54Z"
+      }
+    ]
+  },
+  "reviews": [
+    {
+      "id": 1000,
+      "html_url": "https://github.com/acme/uat37/pull/71#pullrequestreview-1000",
+      "body": "Approve.",
+      "commit_id": "7fc3a667ad46d00e6a906e68506c175e1e3089f8",
+      "event": "COMMENT",
+      "user": {
+        "login": "celestia-factory[bot]"
+      },
+      "comments": []
+    }
+  ],
+  "labels": [
+    "create",
+    "create"
+  ],
+  "pulls": [],
+  "merges": [
+    {
+      "number": 71,
+      "argv": [
+        "merge",
+        "71",
+        "--squash",
+        "--match-head-commit",
+        "7fc3a667ad46d00e6a906e68506c175e1e3089f8",
+        "--repo",
+        "acme/uat37"
+      ]
+    },
+    {
+      "number": 43,
+      "argv": [
+        "merge",
+        "43",
+        "--squash",
+        "--match-head-commit",
+        "9346e1ee919c3e8d72b41fa0a4cf1ac8503cd6ac",
+        "--subject",
+        "wiki: publish 2026-12-30",
+        "--repo",
+        "acme/uat37"
+      ]
+    }
+  ],
+  "check_runs": [
+    {
+      "name": "factory/graded",
+      "head_sha": "7fc3a667ad46d00e6a906e68506c175e1e3089f8",
+      "status": "completed",
+      "conclusion": "success",
+      "external_id": "merge:71:7fc3a667ad46d00e6a906e68506c175e1e3089f8",
+      "output": {
+        "title": "Approved by the Review Lead",
+        "summary": "Review Lead approved 7fc3a667ad46; no path is kept for the User"
+      }
+    },
+    {
+      "name": "factory/graded",
+      "head_sha": "9346e1ee919c3e8d72b41fa0a4cf1ac8503cd6ac",
+      "status": "completed",
+      "conclusion": "success",
+      "external_id": "wiki:2026-12-30:9346e1ee919c3e8d72b41fa0a4cf1ac8503cd6ac",
+      "output": {
+        "title": "wiki: publish 2026-12-30",
+        "summary": "every path is under `docs/wiki/`"
+      }
+    }
+  ],
+  "checks": {
+    "7fc3a667ad46d00e6a906e68506c175e1e3089f8": [
+      {
+        "name": "test",
+        "status": "completed",
+        "conclusion": "success",
+        "app": {
+          "slug": "github-actions"
+        }
+      }
+    ]
+  },
+  "commit_pulls": {},
+  "pr_labels": {
+    "42": [
+      "Factory Enhancement"
+    ],
+    "43": [
+      "Memory Update"
+    ]
+  },
+  "pr_assignees": {
+    "42": [],
+    "43": []
+  },
+  "merged_pulls": {
+    "71": {
+      "number": 71,
+      "title": "Factory changes of 2026-12-30",
+      "headRefName": "proposal/2026-12-30",
+      "headRefOid": "7fc3a667ad46d00e6a906e68506c175e1e3089f8",
+      "baseRefName": "main",
+      "url": "https://github.com/acme/uat37/pull/71",
+      "state": "MERGED",
+      "mergedAt": "2026-12-30T15:00:53Z",
+      "author": {
+        "login": "app/celestia-factory",
+        "is_bot": true
+      },
+      "labels": [],
+      "reviews": [
+        {
+          "id": "1000",
+          "author": {
+            "login": "celestia-factory[bot]"
+          },
+          "state": "COMMENT",
+          "submittedAt": "2026-12-30T15:00:53Z"
+        }
+      ]
+    }
+  },
+  "settled": [],
+  "list_created": true,
+  "next_review": 1001,
+  "pr": {
+    "number": 43,
+    "url": "https://github.com/acme/uat37/pull/43",
+    "head": "wiki/2026-12-30",
+    "base": "staging",
+    "title": "wiki: publish 2026-12-30",
+    "body": "Publish the Factory Wiki to `docs/wiki/` from `.factory/wiki/`.\n\n<!-- factory-agent=runner; key=wiki:2026-12-30:9346e1ee919c3e8d72b41fa0a4cf1ac8503cd6ac -->",
+    "headRefName": "wiki/2026-12-30",
+    "baseRefName": "staging",
+    "headRefOid": "9346e1ee919c3e8d72b41fa0a4cf1ac8503cd6ac",
+    "state": "MERGED",
+    "mergedAt": "2026-12-30T15:04:56Z",
+    "author": {
+      "login": "app/celestia-factory",
+      "is_bot": true
+    },
+    "labels": [
+      {
+        "name": "Memory Update"
+      }
+    ],
+    "reviews": [
+      {
+        "id": "1000",
+        "author": {
+          "login": "celestia-factory[bot]"
+        },
+        "state": "COMMENT",
+        "submittedAt": "2026-12-30T15:04:56Z"
+      }
+    ]
+  }
+}

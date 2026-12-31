@@ -104,7 +104,10 @@ pr = json.load(open(sys.argv[1], encoding="utf-8"))
 paths = [row["path"] for row in pr["files"]]
 print("base:", pr["baseRefName"], "state:", pr["state"], "paths:", paths)
 assert pr["baseRefName"] == "main", "a Blueprint Change PR targets main"
-assert pr["state"] == "OPEN", "only the User merges it"
+planning = ".ai-aftifacts/planning-artifacts/"
+gold = all(path.startswith(planning + "design/") or
+           (path.startswith(planning + "architecture/") and "/designs/" in path) for path in paths)
+assert pr["state"] == "OPEN" or (gold and pr["state"] == "MERGED"), "the User merges an architecture change"
 scope = (".ai-aftifacts/planning-artifacts/intent/", ".ai-aftifacts/planning-artifacts/prds/",
          ".ai-aftifacts/planning-artifacts/holdouts/")
 assert not [path for path in paths if path.startswith(scope)], "the Architect writes no scope glob"
@@ -114,9 +117,9 @@ print("blueprint PR ok")
 PY
 ```  
 **Then** the PR number the Architect's answer names is a real number, not a placeholder — verify: `cat "$RUN_DIR/evidence/tc-3704-pr-number.txt"` prints a number  
-**And** the PR targets `main` and is still open — verify: the python block prints `base: main state: OPEN`  
+**And** the PR targets `main` — verify: the python block prints `base: main`  
 **And** the PR touches only `architecture/**` and `design/**` — verify: the python block prints its `paths:` line with no path under `intent/`, `prds/` or `holdouts/`, then `blueprint PR ok`  
-**And** only the User merges it: the PR stays open until the User merges it, and the runner never merges it  
+**And** its grade says who merges it, with the default approver keys: a PR of technical design files only is Gold, so it is open or the Factory merged it; a PR that changes an architecture file is Silver, so it stays open until the User merges it — verify: the python block prints `state: OPEN`, or `state: MERGED` when each path is a technical design file. Read the PR before you merge it yourself  
 
 **Cleanup**:
 ```bash

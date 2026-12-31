@@ -43,6 +43,7 @@ def _controller(tmp_path):
             FakeSnapshots(),
             YamlPlanRepository(tmp_path / "merge", PyYamlParser(), JsonschemaValidator()),
             main_branch=MainBranch(),
+            app_token=FakeAppToken(),
         ),
         PostCommentUseCase(github, sessions, FakeRecords(), FakeConfig()),
         OpenIssueUseCase(github, sessions, FakeConfig()),

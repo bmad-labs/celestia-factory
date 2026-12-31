@@ -8,7 +8,7 @@ import difflib
 import re
 
 FIELD = "approved_by"
-_ENTRY = re.compile(r"^(?P<lead>\s*)-\s+id:\s*(?P<id>[^\s#]+)")
+_ENTRY = re.compile(r"""^(?P<lead>\s*)-\s+id:\s*["']?(?P<id>[^\s#"']+)""")
 
 
 def with_approved_by(text: str, work_unit: str, decision_id: str) -> str | None:
@@ -18,7 +18,7 @@ def with_approved_by(text: str, work_unit: str, decision_id: str) -> str | None:
     diff check could no longer tell the approval from a rewrite.
     """
     lines = text.split("\n")
-    block = _block(lines, work_unit)
+    block = entry_block(lines, work_unit)
     if block is None:
         return None
     start, end, indent = block
@@ -41,11 +41,11 @@ def done_diff_only(before: str, after: str, work_unit: str) -> bool:
     """
     old = before.split("\n")
     new = after.split("\n")
-    block = _block(new, work_unit)
+    block = entry_block(new, work_unit)
     if block is None:
         return False
     start, end, indent = block
-    if _address(_block(old, work_unit)) != _address(block):
+    if _address(entry_block(old, work_unit)) != _address(block):
         return False
     changed = [
         opcode
@@ -69,11 +69,11 @@ def _address(block: tuple[int, int, str] | None) -> tuple[int, str] | None:
     return None if block is None else (block[0], block[2])
 
 
-def _block(lines: list[str], work_unit: str) -> tuple[int, int, str] | None:
-    """The unit's entry: where its `- id:` line is, where it ends, and the indent of its keys."""
+def entry_block(lines: list[str], entry_id: str) -> tuple[int, int, str] | None:
+    """A unit's or Story's entry: where its `- id:` line is, where it ends, and the indent of its keys."""
     for index, line in enumerate(lines):
         match = _ENTRY.match(line)
-        if match is None or match.group("id") != work_unit:
+        if match is None or match.group("id") != entry_id:
             continue
         indent = len(match.group("lead")) + 2
         return index, _end_of_block(lines, index, len(match.group("lead")), indent), " " * indent

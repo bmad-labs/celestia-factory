@@ -196,7 +196,7 @@ def test_should_read_the_default_mode_when_permissions_hold_one():
 def test_should_render_the_agent_identity_and_keep_every_pin_when_a_shipped_template_is_rendered(role):
     # Arrange
     template = (TEMPLATES / f"{role}.json").read_text()
-    base = ["Bash", "Edit", "Write", "Read", "Grep", "Glob"]
+    base = ["Bash", "Edit", "Write", "Read", "Grep", "Glob", "WebSearch", "WebFetch"]
     lab_read = f"Read(/{HOME}/work/lab-*/**)"
 
     # Act
@@ -207,6 +207,26 @@ def test_should_render_the_agent_identity_and_keep_every_pin_when_a_shipped_temp
     assert broken_pins(result, "n-1") == []
     assert permission_mode(result) == "acceptEdits"
     assert result["permissions"]["allow"] == (base if role is Role.VALIDATOR else [*base, lab_read])
+
+
+def test_should_allow_the_web_tools_with_no_ask_or_agent_rule_when_every_shipped_template_is_rendered():
+    # Arrange
+    templates = sorted(TEMPLATES.glob("*.json"))
+
+    # Act
+    rendered = {
+        path.stem: render_settings(path.read_text(), HOME, "n-1", path.stem, path.stem, HOLDOUTS)[
+            "permissions"
+        ]
+        for path in templates
+    }
+
+    # Assert
+    assert set(rendered) == {str(role) for role in Role}
+    for role, permissions in rendered.items():
+        assert {"WebSearch", "WebFetch"} <= set(permissions["allow"]), role
+        assert "ask" not in permissions, role
+        assert not [rule for rule in permissions["deny"] if rule.startswith("Agent")], role
 
 
 def test_should_name_the_two_worktree_depths_when_the_holdout_rules_are_rendered():

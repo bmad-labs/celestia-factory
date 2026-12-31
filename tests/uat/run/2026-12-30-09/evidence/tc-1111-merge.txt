@@ -1,0 +1,2 @@
+main_moved_silver=1
+main_is_81=0

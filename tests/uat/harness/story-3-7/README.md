@@ -34,6 +34,7 @@ Files:
 | `claude-stand-in.py` | answers `--version` and `agents --json` from the scratch registry; a launch records its `argv` in `registry/claude-argv.jsonl` and sleeps, so the pane stays alive and a case can read the prompt |
 | `seed-silver.sh` | puts one commit on the Story branch of PR 51 and seeds the run, the Holdout result, the verdict and the CI answer a grade at that commit reads |
 | `push-factory-change.sh` | puts files on a branch from `main`, or on `main` itself; with `PR=<n>` it also opens that PR in the stand-in, with a green check |
+| `start-agent.sh`, `launch-agent.py`, `turn-ended.py` | start one real Claude Code 2.1.308 session as a shared Agent, or as a Lab Agent with `start-agent.sh <role> <agent_id> <worktree> <story_id>` in an existing worktree, with the product's own launch code: its flags, its Role settings and its environment. launchd starts it, because only the GUI session reads the sign-in of the guest. `UAT_CLAUDE_CONFIG` names the signed-in Claude Code config folder |
 | `as-agent.sh` | runs one `celestia` command as one Agent, for a case with more than one Role |
 | `start-harness.sh`, `stop-harness.sh` | the lifecycle above |
 
@@ -41,9 +42,10 @@ No real GitHub, keychain, product repo or tmux server is touched. The App token 
 runtime copy (`uat-token-N`). The launchd reload is a stand-in too: the runner keeps its first process, because a
 launchd process would not see the stand-in `gh`.
 
-Two settings, exported before `start-harness.sh fresh`:
+Three settings, exported before `start-harness.sh fresh`:
 
 | Setting | Effect |
 | --- | --- |
-| `UAT_DIRECTOR_MERGES=1` | `director_merges_proposals = true` in the scratch `factory.toml` |
+| `UAT_DIRECTOR_MERGES=0` | `director_merges_proposals = false` in the scratch `factory.toml`; unset keeps the shipped `true` |
+| `UAT_INSTALLED=1` | `main` and `staging` look like an installed product: the runtime without its tests, the Factory skills and `docs/priorities.md` |
 | `UAT_REAL_LAUNCHD=1` | the reload is real: launchd loads the job `dev.celestia.acme-uat37.runner` in the guest and starts the runner through its launcher. The stand-ins still answer. `stop-harness.sh` removes the job |

@@ -1,0 +1,14 @@
+2026-12-30 11:48:27,575 INFO celestia.runner: runner for acme/uat37 serving /tmp/cfuat-37/home/registry/runner.sock
+2026-12-30 11:49:27,580 INFO celestia.modules.publishing.usecases.publish_wiki_usecase: the Factory Wiki changed since the last publish; publishing it
+2026-12-30 11:49:27,580 INFO celestia.modules.publishing.commands.handlers.publish_wiki_handler: publishing the Factory Wiki (changed)
+2026-12-30 11:49:28,608 INFO celestia.modules.control.usecases.deploy_runtime_usecase: deployed runtime a07b2681707f85b2ea59fed29e22703a9520cc9d at /tmp/cfuat-37/home/runtime/a07b2681707f85b2ea59fed29e22703a9520cc9d
+2026-12-30 11:49:28,740 WARNING celestia.modules.delivery.usecases.blueprint_drift_report: .ai-aftifacts/implementation-artifacts/factory-plan.yaml at HEAD is absent; a repo with no plan has no drift
+2026-12-30 11:49:28,884 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 11:49:28,886 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-30 11:49:28,886 INFO celestia.modules.control.usecases.restart_runner_usecase: the runner reloads into runtime a07b2681707f85b2ea59fed29e22703a9520cc9d when its sessions have restarted
+2026-12-30 11:50:32,366 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 11:50:53,957 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-30 11:51:05,521 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-30 11:51:32,739 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
+2026-12-30 11:51:51,431 INFO celestia.modules.sessions.commands.handlers.wake_agent_handler: operations-director: no session to wake
+2026-12-30 11:52:33,153 INFO celestia.modules.delivery.usecases.announce_release_usecase: release report: the plan on staging names no Story; nothing announced
